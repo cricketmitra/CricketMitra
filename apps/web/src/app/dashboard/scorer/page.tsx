@@ -1,0 +1,558 @@
+'use client';
+
+import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
+import {
+  Activity,
+  LayoutDashboard,
+  Calendar,
+  CheckCircle,
+  Clock,
+  MapPin,
+  RefreshCw,
+  Shield,
+  Smartphone,
+  ArrowRight,
+  Wifi,
+  WifiOff,
+  Coins,
+  Play,
+  RotateCcw,
+  Menu,
+  X,
+  LogOut,
+  Layers,
+  Check,
+  Share2,
+  Award,
+  Sparkles,
+  BookOpen,
+  CloudRain,
+} from 'lucide-react';
+import { getCurrentSession, clearSession, UserSession } from '../../../lib/authService';
+import { MatchPosterModal } from '../../../components/MatchPosterModal';
+import { AiUmpireBotModal } from '../../../components/AiUmpireBotModal';
+import { RainDlsModal } from '../../../components/RainDlsModal';
+
+export default function ScorerDashboardPage() {
+  const [session, setSession] = useState<UserSession | null>(null);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [posterModalOpen, setPosterModalOpen] = useState(false);
+  const [aiUmpireOpen, setAiUmpireOpen] = useState(false);
+  const [dlsOpen, setDlsOpen] = useState(false);
+  const [activeMenu, setActiveMenu] = useState<
+    'overview' | 'assigned' | 'toss' | 'offline' | 'corrections'
+  >('overview');
+
+  const [offlineCount, setOfflineCount] = useState(3);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [syncStatus, setSyncStatus] = useState<string | null>(null);
+
+  // Active match setup state (Toss & Decision)
+  const [tossWinner, setTossWinner] = useState('Mahagama Royals');
+  const [tossDecision, setTossDecision] = useState<'bat' | 'bowl'>('bat');
+
+  useEffect(() => {
+    setSession(getCurrentSession());
+  }, []);
+
+  const handleLogout = () => {
+    clearSession();
+    window.location.href = '/login';
+  };
+
+  const handleSyncOfflineEvents = () => {
+    setIsSyncing(true);
+    setTimeout(() => {
+      setIsSyncing(false);
+      setOfflineCount(0);
+      setSyncStatus('Successfully synced 3 offline deliveries from SQLite to Supabase PostgreSQL.');
+      setTimeout(() => setSyncStatus(null), 4000);
+    }, 1200);
+  };
+
+  const handleSaveToss = (e: React.FormEvent) => {
+    e.preventDefault();
+    setSyncStatus(`Toss recorded: ${tossWinner} chose to ${tossDecision} first.`);
+    setTimeout(() => setSyncStatus(null), 3000);
+  };
+
+  const assignedMatches = [
+    {
+      id: 'm1111111-1111-1111-1111-111111111111',
+      tournament: 'Sarotiya Premier League 2026',
+      matchNumber: 'Match 7 (Group A)',
+      team1: 'Mahagama Royals',
+      score1: '164/7 (20.0)',
+      team2: 'Sarotiya Super Kings',
+      score2: '118/3 (12.2)',
+      equation: 'Sarotiya Super Kings need 47 runs in 46 balls (Req RR: 6.13)',
+      venue: 'Gandhi Maidan, Sarotiya',
+      status: 'live',
+      date: 'Today, 10:00 AM',
+      activeInnings: 2,
+    },
+    {
+      id: 'm2222222-2222-2222-2222-222222222222',
+      tournament: 'Sarotiya Premier League 2026',
+      matchNumber: 'Match 8 (Group B)',
+      team1: 'Urjanagar Blasters',
+      score1: 'Yet to bat',
+      team2: 'Godda Warriors',
+      score2: 'Yet to bat',
+      equation: 'Match begins at 02:30 PM (Pre-match Toss setup ready)',
+      venue: 'Gandhi Maidan, Sarotiya',
+      status: 'scheduled',
+      date: 'Today, 02:30 PM',
+      activeInnings: 1,
+    },
+  ];
+
+  const correctionLogs = [
+    { id: 'c1', over: 'Over 11.4', change: 'Extra converted from Bye to Leg Bye', time: '12 mins ago', match: 'SPL Match 7' },
+    { id: 'c2', over: 'Over 9.2', change: 'Striker swap adjusted after run-out review', time: '35 mins ago', match: 'SPL Match 7' },
+    { id: 'c3', over: 'Over 4.1', change: 'Wide ball marked (1 extra run added)', time: '1 hour ago', match: 'SPL Match 7' },
+  ];
+
+  const menuItems = [
+    { id: 'overview', label: 'Scorer Overview', icon: LayoutDashboard },
+    { id: 'assigned', label: 'Assigned Matches', icon: Calendar, count: assignedMatches.length },
+    { id: 'toss', label: 'Pre-Match Toss Setup', icon: Coins },
+    { id: 'offline', label: 'SQLite Offline Queue', icon: RefreshCw, count: offlineCount, badgeColor: offlineCount > 0 ? 'bg-amber-400 text-black' : undefined },
+    { id: 'corrections', label: 'Correction Audit Log', icon: Layers, count: correctionLogs.length },
+  ];
+
+  return (
+    <div className="min-h-screen bg-[#F4F7F5] flex flex-col">
+      {/* Top Bar */}
+      <div className="bg-[#102D24] text-white px-4 py-3 flex items-center justify-between border-b border-[#16A36A]/30 sticky top-0 z-40">
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => setSidebarOpen(!sidebarOpen)}
+            className="lg:hidden p-2 rounded-xl bg-emerald-950 text-emerald-200 border border-emerald-800"
+          >
+            {sidebarOpen ? <X size={18} /> : <Menu size={18} />}
+          </button>
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="text-base font-black text-white">Scorer Console Hub</span>
+              <span className="text-[10px] bg-blue-500 text-white font-bold px-2 py-0.5 rounded-full uppercase">
+                Official Scorer
+              </span>
+            </div>
+            <p className="text-[11px] text-emerald-300">
+              {session?.name || 'Md. Imran'} • Ground: Gandhi Maidan, Sarotiya
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 text-xs">
+          <button
+            onClick={() => setDlsOpen(true)}
+            className="flex items-center gap-1.5 bg-blue-900/80 hover:bg-blue-800 border border-blue-400/50 text-white font-bold px-3 py-1.5 rounded-xl transition-colors shadow"
+          >
+            <CloudRain size={13} />
+            <span>Rain DLS</span>
+          </button>
+          <button
+            onClick={() => setAiUmpireOpen(true)}
+            className="flex items-center gap-1.5 bg-blue-950 hover:bg-blue-900 border border-blue-500/40 text-blue-300 font-bold px-3 py-1.5 rounded-xl transition-colors"
+          >
+            <BookOpen size={13} />
+            <span>Umpire Mitra AI</span>
+          </button>
+          <button
+            onClick={() => setPosterModalOpen(true)}
+            className="flex items-center gap-1.5 bg-emerald-950 hover:bg-emerald-900 border border-emerald-500/40 text-emerald-300 font-bold px-3 py-1.5 rounded-xl transition-colors"
+          >
+            <Share2 size={13} />
+            <span>Match Poster</span>
+          </button>
+          <Link
+            href="/scorer/m1111111-1111-1111-1111-111111111111"
+            className="hidden sm:flex items-center gap-1.5 bg-[#16A36A] hover:bg-emerald-600 text-white font-bold px-3 py-1.5 rounded-xl shadow transition-colors"
+          >
+            <Activity size={14} />
+            <span>Open Live Console</span>
+          </Link>
+          <button
+            onClick={handleLogout}
+            className="flex items-center gap-1.5 bg-red-600/80 hover:bg-red-700 text-white font-bold px-3 py-1.5 rounded-xl transition-colors"
+          >
+            <LogOut size={13} />
+            <span>Sign Out</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Main Layout: Left Sidebar + Right Work Area */}
+      <div className="flex-1 flex max-w-7xl w-full mx-auto">
+        {/* LEFT SIDEBAR MENU */}
+        <aside
+          className={`fixed inset-y-0 left-0 z-30 w-64 bg-[#102D24] text-white pt-16 lg:pt-0 transform transition-transform lg:translate-x-0 lg:static lg:block border-r border-[#16A36A]/30 shrink-0 ${
+            sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+          }`}
+        >
+          <div className="p-4 space-y-1">
+            <div className="text-[10px] font-black text-emerald-400 uppercase tracking-wider px-3 mb-2">
+              Scorer Menu
+            </div>
+
+            {menuItems.map((item) => {
+              const Icon = item.icon;
+              const isActive = activeMenu === item.id;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => {
+                    setActiveMenu(item.id as any);
+                    setSidebarOpen(false);
+                  }}
+                  className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold transition-all ${
+                    isActive
+                      ? 'bg-[#16A36A] text-white shadow-md'
+                      : 'text-emerald-100 hover:bg-emerald-900/60 hover:text-white'
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5">
+                    <Icon size={16} />
+                    <span>{item.label}</span>
+                  </div>
+                  {item.count !== undefined && (
+                    <span
+                      className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
+                        item.badgeColor || (isActive ? 'bg-[#102D24] text-white' : 'bg-emerald-950 text-emerald-300')
+                      }`}
+                    >
+                      {item.count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="p-4 mt-6 border-t border-emerald-900/60 text-xs space-y-2">
+            <div className="text-[10px] font-bold text-slate-400 uppercase">Ground Connectivity</div>
+            <div className="flex items-center gap-1.5 text-emerald-300 font-bold text-[11px]">
+              <Wifi size={14} className="text-[#16A36A]" />
+              <span>Offline SQLite Sync Enabled</span>
+            </div>
+            <Link
+              href="/"
+              className="text-amber-400 hover:underline block text-[11px] font-bold pt-2"
+            >
+              ← Public Home
+            </Link>
+          </div>
+        </aside>
+
+        {/* RIGHT WORK AREA */}
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 space-y-6 overflow-y-auto">
+          {syncStatus && (
+            <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-center gap-2 text-xs font-bold text-emerald-900 animate-fadeIn">
+              <CheckCircle size={18} className="text-[#16A36A]" />
+              <span>{syncStatus}</span>
+            </div>
+          )}
+
+          {/* 1. OVERVIEW */}
+          {activeMenu === 'overview' && (
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-2xl font-black text-[#102D24]">Official Match Scorer Operations</h2>
+                <p className="text-xs text-slate-500 mt-1">Ground scoring console for Sarotiya Premier League 2026 fixtures.</p>
+              </div>
+
+              {/* KPI Cards */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm">
+                  <div className="text-xs font-bold text-slate-400 uppercase">Assigned Matches</div>
+                  <div className="text-3xl font-black text-[#102D24] mt-1">2 Matches</div>
+                  <div className="text-xs text-blue-600 font-semibold mt-1">Match 7 (Live) & Match 8 (Upcoming)</div>
+                </div>
+
+                <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm">
+                  <div className="text-xs font-bold text-slate-400 uppercase">Offline SQLite Deliveries</div>
+                  <div className="text-3xl font-black text-[#16A36A] mt-1">{offlineCount} Balls</div>
+                  <div className="text-xs text-slate-500 mt-1">Ready for background upload</div>
+                </div>
+
+                <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm">
+                  <div className="text-xs font-bold text-slate-400 uppercase">Scoring Reliability</div>
+                  <div className="text-3xl font-black text-[#102D24] mt-1">100%</div>
+                  <div className="text-xs text-emerald-600 font-semibold mt-1">Idempotent Keys Active</div>
+                </div>
+              </div>
+
+              {/* Quick Launch Card */}
+              <div className="bg-gradient-to-r from-[#102D24] to-[#0f382c] text-white p-6 rounded-3xl border border-emerald-800 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <span className="text-[10px] bg-red-600 text-white font-extrabold px-2 py-0.5 rounded uppercase">
+                    Live Match Active
+                  </span>
+                  <h3 className="text-lg font-black text-white">SPL Match 7: SSK vs MR</h3>
+                  <p className="text-xs text-emerald-200">Sarotiya Super Kings 118/3 in 12.2 overs • Chasing 165</p>
+                </div>
+
+                <Link
+                  href="/scorer/m1111111-1111-1111-1111-111111111111"
+                  className="bg-[#16A36A] hover:bg-emerald-600 text-white font-black px-5 py-3 rounded-2xl text-xs flex items-center gap-2 shadow-lg transition-transform active:scale-95"
+                >
+                  <Activity size={18} />
+                  <span>Launch Scoring Console →</span>
+                </Link>
+              </div>
+
+              {/* Live MVP / Man of the Match Prediction Card */}
+              <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm space-y-4">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                  <div className="flex items-center gap-2">
+                    <Award className="w-5 h-5 text-amber-500" />
+                    <h3 className="font-black text-[#102D24] text-sm">Automated MVP & Man of the Match Engine</h3>
+                  </div>
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                    Live Calculation
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <div className="p-3.5 rounded-2xl bg-amber-50/60 border border-amber-200/80 flex items-center justify-between">
+                    <div>
+                      <span className="text-[10px] font-bold text-amber-800 uppercase block">1st MVP Leader</span>
+                      <strong className="text-sm font-black text-slate-900 block">Md. Faisal (SSK)</strong>
+                      <span className="text-slate-600">68 runs (28b, 4x6, 5x4)</span>
+                    </div>
+                    <div className="text-right">
+                      <span className="text-base font-black text-amber-700">113.0</span>
+                      <span className="text-[10px] text-slate-500 block">points</span>
+                    </div>
+                  </div>
+
+                  <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+                    <div>
+                      <span className="text-[10px] font-bold text-slate-500 uppercase block">2nd Contender</span>
+                      <strong className="text-sm font-black text-slate-900 block">Alok Kumar (MR)</strong>
+                      <span className="text-slate-600">3/18 (4 ov, 1 maiden)</span>
+                    </div>
+                    <div className="text-right">
+                      <span className="text-base font-black text-slate-800">106.0</span>
+                      <span className="text-[10px] text-slate-500 block">points</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 2. ASSIGNED MATCHES */}
+          {activeMenu === 'assigned' && (
+            <div className="space-y-4">
+              <div>
+                <h2 className="text-2xl font-black text-[#102D24]">Assigned Match Fixtures</h2>
+                <p className="text-xs text-slate-500">Fixtures designated to you by the tournament organizer.</p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {assignedMatches.map((m) => (
+                  <div
+                    key={m.id}
+                    className={`bg-white rounded-3xl p-6 border shadow-sm flex flex-col justify-between space-y-4 ${
+                      m.status === 'live' ? 'border-[#16A36A] ring-2 ring-[#16A36A]/20' : 'border-slate-200'
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between mb-3">
+                        <span
+                          className={`text-xs font-black px-2.5 py-1 rounded-full uppercase ${
+                            m.status === 'live'
+                              ? 'bg-red-100 text-red-700 animate-pulse'
+                              : 'bg-slate-100 text-slate-600'
+                          }`}
+                        >
+                          {m.status === 'live' ? '● LIVE SCORING' : 'UPCOMING'}
+                        </span>
+                        <span className="text-xs text-slate-400 font-semibold">{m.date}</span>
+                      </div>
+
+                      <div className="text-xs font-bold text-[#16A36A]">{m.tournament}</div>
+                      <h3 className="text-lg font-black text-[#102D24] mt-0.5">{m.matchNumber}</h3>
+
+                      <div className="bg-[#F4F7F5] rounded-2xl p-4 my-3 space-y-2">
+                        <div className="flex justify-between items-center text-xs font-bold">
+                          <span className="text-slate-700">{m.team1}</span>
+                          <span className="text-slate-900">{m.score1}</span>
+                        </div>
+                        <div className="flex justify-between items-center text-xs font-bold">
+                          <span className="text-[#102D24]">{m.team2} *</span>
+                          <span className="text-[#16A36A] text-sm">{m.score2}</span>
+                        </div>
+                        <p className="text-[11px] font-semibold text-amber-700 pt-1 border-t border-slate-200">
+                          {m.equation}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-2 text-xs text-slate-500">
+                        <MapPin size={14} className="text-[#16A36A]" />
+                        <span>{m.venue}</span>
+                      </div>
+                    </div>
+
+                    <Link
+                      href={`/scorer/${m.id}`}
+                      className="w-full bg-[#102D24] hover:bg-[#16A36A] text-white font-bold py-3 px-4 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 transition-all shadow-md"
+                    >
+                      <Activity size={16} />
+                      <span>Open Ground Scoring Console</span>
+                      <ArrowRight size={16} />
+                    </Link>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* 3. TOSS SETUP */}
+          {activeMenu === 'toss' && (
+            <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div>
+                  <h2 className="text-2xl font-black text-[#102D24]">Pre-Match Toss Setup</h2>
+                  <p className="text-xs text-slate-500">Record toss winner and elected decision before opening deliveries.</p>
+                </div>
+              </div>
+
+              <form onSubmit={handleSaveToss} className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Toss Winner Team</label>
+                  <select
+                    value={tossWinner}
+                    onChange={(e) => setTossWinner(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold"
+                  >
+                    <option value="Mahagama Royals">Mahagama Royals</option>
+                    <option value="Sarotiya Super Kings">Sarotiya Super Kings</option>
+                    <option value="Urjanagar Blasters">Urjanagar Blasters</option>
+                    <option value="Godda Warriors">Godda Warriors</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Elected Decision</label>
+                  <select
+                    value={tossDecision}
+                    onChange={(e) => setTossDecision(e.target.value as any)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold"
+                  >
+                    <option value="bat">Bat First</option>
+                    <option value="bowl">Bowl First</option>
+                  </select>
+                </div>
+
+                <div className="flex items-end">
+                  <button
+                    type="submit"
+                    className="w-full bg-[#102D24] hover:bg-[#16A36A] text-white font-bold py-2.5 px-4 rounded-xl transition-colors"
+                  >
+                    Save Toss Record
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
+
+          {/* 4. OFFLINE SYNC */}
+          {activeMenu === 'offline' && (
+            <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+                <div>
+                  <h2 className="text-2xl font-black text-[#102D24]">Expo SQLite Offline Queue</h2>
+                  <p className="text-xs text-slate-500">Deliveries recorded while ground internet connectivity was offline.</p>
+                </div>
+                <button
+                  onClick={handleSyncOfflineEvents}
+                  disabled={isSyncing || offlineCount === 0}
+                  className="bg-[#16A36A] hover:bg-emerald-600 disabled:opacity-40 text-white font-bold px-4 py-2 rounded-xl text-xs flex items-center gap-2 shadow"
+                >
+                  <RefreshCw size={14} className={isSyncing ? 'animate-spin' : ''} />
+                  <span>{isSyncing ? 'Syncing...' : `Batch Sync ${offlineCount} Events`}</span>
+                </button>
+              </div>
+
+              <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-2 text-xs">
+                <div className="font-bold text-slate-800">Local Journal Status: {offlineCount} Unsynced Deliveries</div>
+                <p className="text-slate-500">
+                  Each delivery carries an immutable idempotency key (<code className="font-mono bg-slate-200 px-1 rounded">idemp-evt-...</code>) preventing duplicate counting when synced.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* 5. CORRECTIONS AUDIT */}
+          {activeMenu === 'corrections' && (
+            <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
+              <h2 className="text-2xl font-black text-[#102D24]">Scoring Correction Ledger</h2>
+              <p className="text-xs text-slate-500">Audit trail of scoring edits made during the match.</p>
+
+              <div className="space-y-2.5">
+                {correctionLogs.map((log) => (
+                  <div key={log.id} className="p-3.5 bg-slate-50 rounded-2xl flex items-center justify-between text-xs border border-slate-100">
+                    <div>
+                      <span className="font-mono font-bold text-[10px] bg-slate-200 px-2 py-0.5 rounded text-slate-800">
+                        {log.over}
+                      </span>
+                      <span className="font-bold text-[#102D24] ml-2">{log.change}</span>
+                    </div>
+                    <div className="text-[11px] text-slate-400">
+                      {log.time} • {log.match}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </main>
+      </div>
+
+      <MatchPosterModal
+        isOpen={posterModalOpen}
+        onClose={() => setPosterModalOpen(false)}
+        tournamentName="Sarotiya Premier League 2026"
+        matchTitle="Match 7 • Group A"
+        locality="Gandhi Maidan, Sarotiya (Godda 814165)"
+        teamA={{
+          name: 'Mahagama Royals',
+          score: '164/7',
+          overs: '20.0 ov',
+        }}
+        teamB={{
+          name: 'Sarotiya Super Kings',
+          score: '118/3',
+          overs: '12.2 ov',
+        }}
+        resultSummary="Sarotiya Super Kings need 47 runs in 46 balls"
+        manOfTheMatch={{
+          name: 'Md. Faisal',
+          team: 'Sarotiya Super Kings',
+          performance: '68 runs (28b, 4x6, 5x4)',
+          points: 113,
+        }}
+      />
+
+      {/* AI Umpire Dispute Resolver Modal */}
+      <AiUmpireBotModal
+        isOpen={aiUmpireOpen}
+        onClose={() => setAiUmpireOpen(false)}
+      />
+
+      {/* Rain DLS Revised Target Modal */}
+      <RainDlsModal
+        isOpen={dlsOpen}
+        onClose={() => setDlsOpen(false)}
+        initialOriginalOvers={16}
+        initialTeam1Score={168}
+        initialTeam1Wickets={4}
+      />
+    </div>
+  );
+}

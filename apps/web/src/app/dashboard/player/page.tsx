@@ -1,0 +1,575 @@
+'use client';
+
+import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
+import {
+  UserCheck,
+  LayoutDashboard,
+  Trophy,
+  Award,
+  Activity,
+  Shield,
+  MapPin,
+  Calendar,
+  Lock,
+  Eye,
+  CheckCircle,
+  Edit3,
+  Save,
+  Check,
+  Menu,
+  X,
+  LogOut,
+  User,
+  History,
+  TrendingUp,
+  ShieldCheck,
+  QrCode,
+  Sparkles,
+  AlertTriangle,
+  CheckCircle2,
+} from 'lucide-react';
+import { getCurrentSession, clearSession, UserSession } from '../../../lib/authService';
+import { PlayerIdCardModal } from '../../../components/PlayerIdCardModal';
+import { generatePlayerScoutingReport } from '../../../lib/cricketAiService';
+
+export default function PlayerDashboardPage() {
+  const [session, setSession] = useState<UserSession | null>(null);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [idModalOpen, setIdModalOpen] = useState(false);
+  const [activeMenu, setActiveMenu] = useState<
+    'overview' | 'profile' | 'performance' | 'privacy' | 'honors' | 'history' | 'idcard' | 'ai_scout'
+  >('overview');
+
+  // Editable Player Characteristics
+  const [playerName, setPlayerName] = useState('Vicky Singh');
+  const [playingRole, setPlayingRole] = useState('Top-Order Batsman');
+  const [battingStyle, setBattingStyle] = useState('Right-Handed Bat');
+  const [bowlingStyle, setBowlingStyle] = useState('Right-Arm Offbreak');
+  const [battingOrder, setBattingOrder] = useState('Top Order (#3)');
+  const [privacyHidden, setPrivacyHidden] = useState(true);
+  const [saveSuccess, setSaveSuccess] = useState(false);
+
+  useEffect(() => {
+    const s = getCurrentSession();
+    setSession(s);
+    if (s?.name) setPlayerName(s.name);
+  }, []);
+
+  const handleLogout = () => {
+    clearSession();
+    window.location.href = '/login';
+  };
+
+  const handleSaveProfile = (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaveSuccess(true);
+    setTimeout(() => setSaveSuccess(false), 3000);
+  };
+
+  const menuItems = [
+    { id: 'overview', label: 'Career Overview', icon: LayoutDashboard },
+    { id: 'ai_scout', label: 'CricAnalyst AI Scout', icon: Sparkles, badgeColor: 'bg-purple-500 text-white', count: 'A+' },
+    { id: 'profile', label: 'Edit Playing Profile', icon: User },
+    { id: 'performance', label: 'Match Performance', icon: TrendingUp },
+    { id: 'idcard', label: 'Digital ID Pass (QR)', icon: ShieldCheck },
+    { id: 'privacy', label: 'Contact Privacy Guard', icon: Shield },
+    { id: 'honors', label: 'Honors & Medals', icon: Award, count: 3 },
+    { id: 'history', label: 'Club History', icon: History },
+  ];
+
+  return (
+    <div className="min-h-screen bg-[#F4F7F5] flex flex-col">
+      {/* Top Bar */}
+      <div className="bg-[#102D24] text-white px-4 py-3 flex items-center justify-between border-b border-[#16A36A]/30 sticky top-0 z-40">
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => setSidebarOpen(!sidebarOpen)}
+            className="lg:hidden p-2 rounded-xl bg-emerald-950 text-emerald-200 border border-emerald-800"
+          >
+            {sidebarOpen ? <X size={18} /> : <Menu size={18} />}
+          </button>
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="text-base font-black text-white">{playerName}</span>
+              <span className="text-[10px] bg-purple-500 text-white font-bold px-2 py-0.5 rounded-full uppercase">
+                Player Profile
+              </span>
+            </div>
+            <p className="text-[11px] text-emerald-300">
+              Sarotiya Super Kings • Orange Cap #1 (385 Runs)
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 text-xs">
+          <button
+            onClick={() => setIdModalOpen(true)}
+            className="flex items-center gap-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black px-3 py-1.5 rounded-xl transition-all shadow active:scale-95"
+          >
+            <ShieldCheck size={14} />
+            <span>Digital ID Pass</span>
+          </button>
+          <button
+            onClick={handleLogout}
+            className="flex items-center gap-1.5 bg-red-600/80 hover:bg-red-700 text-white font-bold px-3 py-1.5 rounded-xl transition-colors"
+          >
+            <LogOut size={13} />
+            <span>Sign Out</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Main Layout: Left Sidebar + Right Work Area */}
+      <div className="flex-1 flex max-w-7xl w-full mx-auto">
+        {/* LEFT SIDEBAR MENU */}
+        <aside
+          className={`fixed inset-y-0 left-0 z-30 w-64 bg-[#102D24] text-white pt-16 lg:pt-0 transform transition-transform lg:translate-x-0 lg:static lg:block border-r border-[#16A36A]/30 shrink-0 ${
+            sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+          }`}
+        >
+          <div className="p-4 space-y-1">
+            <div className="text-[10px] font-black text-emerald-400 uppercase tracking-wider px-3 mb-2">
+              Player Menu
+            </div>
+
+            {menuItems.map((item) => {
+              const Icon = item.icon;
+              const isActive = activeMenu === item.id;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => {
+                    setActiveMenu(item.id as any);
+                    setSidebarOpen(false);
+                  }}
+                  className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold transition-all ${
+                    isActive
+                      ? 'bg-[#16A36A] text-white shadow-md'
+                      : 'text-emerald-100 hover:bg-emerald-900/60 hover:text-white'
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5">
+                    <Icon size={16} />
+                    <span>{item.label}</span>
+                  </div>
+                  {item.count !== undefined && (
+                    <span
+                      className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
+                        isActive ? 'bg-[#102D24] text-white' : 'bg-emerald-950 text-emerald-300'
+                      }`}
+                    >
+                      {item.count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="p-4 mt-6 border-t border-emerald-900/60 text-xs space-y-2">
+            <div className="text-[10px] font-bold text-slate-400 uppercase">Cap Leader</div>
+            <div className="text-amber-300 font-semibold text-[11px]">
+              🏏 Orange Cap Leader<br />
+              385 Runs (Avg: 42.7)
+            </div>
+            <Link
+              href="/"
+              className="text-amber-400 hover:underline block text-[11px] font-bold pt-2"
+            >
+              ← Public Home
+            </Link>
+          </div>
+        </aside>
+
+        {/* RIGHT WORK AREA */}
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 space-y-6 overflow-y-auto">
+          {saveSuccess && (
+            <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-center gap-2 text-xs font-bold text-emerald-900 animate-fadeIn">
+              <CheckCircle size={18} className="text-[#16A36A]" />
+              <span>Playing characteristics saved successfully!</span>
+            </div>
+          )}
+
+          {/* 1. OVERVIEW */}
+          {activeMenu === 'overview' && (
+            <div className="space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-center gap-4">
+                  <div className="w-16 h-16 rounded-3xl bg-[#102D24] text-[#F4B942] font-black text-2xl flex items-center justify-center border-2 border-[#16A36A] shadow-md shrink-0">
+                    VS
+                  </div>
+                  <div>
+                    <h2 className="text-2xl font-black text-[#102D24]">{playerName}</h2>
+                    <p className="text-xs text-slate-500">
+                      Sarotiya Super Kings • {playingRole} • Sarotiya (PIN: 814165)
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <span className="bg-amber-100 text-amber-900 border border-amber-300 px-3 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5">
+                    <Trophy size={14} className="text-amber-600" />
+                    <span>Orange Cap Leader (#1 in Runs)</span>
+                  </span>
+                </div>
+              </div>
+
+              {/* Career Metric Cards */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+                <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm text-center">
+                  <div className="text-[11px] font-bold text-slate-400 uppercase">Matches</div>
+                  <div className="text-2xl font-black text-[#102D24] mt-0.5">14</div>
+                  <div className="text-[10px] text-slate-500">SPL & Cups</div>
+                </div>
+
+                <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm text-center">
+                  <div className="text-[11px] font-bold text-slate-400 uppercase">Total Runs</div>
+                  <div className="text-2xl font-black text-amber-600 mt-0.5">385</div>
+                  <div className="text-[10px] text-emerald-600 font-bold">Orange Cap #1</div>
+                </div>
+
+                <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm text-center">
+                  <div className="text-[11px] font-bold text-slate-400 uppercase">Batting Avg</div>
+                  <div className="text-2xl font-black text-[#102D24] mt-0.5">42.7</div>
+                  <div className="text-[10px] text-slate-500">9 Innings</div>
+                </div>
+
+                <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm text-center">
+                  <div className="text-[11px] font-bold text-slate-400 uppercase">Strike Rate</div>
+                  <div className="text-2xl font-black text-[#16A36A] mt-0.5">148.5</div>
+                  <div className="text-[10px] text-slate-500">Boundary Heavy</div>
+                </div>
+
+                <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm text-center">
+                  <div className="text-[11px] font-bold text-slate-400 uppercase">Highest Score</div>
+                  <div className="text-2xl font-black text-[#102D24] mt-0.5">86*</div>
+                  <div className="text-[10px] text-slate-500">vs Urjanagar</div>
+                </div>
+
+                <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm text-center">
+                  <div className="text-[11px] font-bold text-slate-400 uppercase">Fifties (50s)</div>
+                  <div className="text-2xl font-black text-[#102D24] mt-0.5">3</div>
+                  <div className="text-[10px] text-slate-500">38 Fours, 18 Sixes</div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 2. PROFILE EDIT */}
+          {activeMenu === 'profile' && (
+            <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
+              <h2 className="text-2xl font-black text-[#102D24]">Edit Playing Characteristics</h2>
+              <p className="text-xs text-slate-500">Keep your batting style, bowling style, and preferred position up to date.</p>
+
+              <form onSubmit={handleSaveProfile} className="space-y-4 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Display Name</label>
+                    <input
+                      type="text"
+                      required
+                      value={playerName}
+                      onChange={(e) => setPlayerName(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-[#16A36A]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Primary Playing Role</label>
+                    <select
+                      value={playingRole}
+                      onChange={(e) => setPlayingRole(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-semibold"
+                    >
+                      <option value="Top-Order Batsman">Top-Order Batsman</option>
+                      <option value="Middle-Order Batsman">Middle-Order Batsman</option>
+                      <option value="Finisher">Finisher</option>
+                      <option value="All-Rounder">All-Rounder</option>
+                      <option value="Wicketkeeper Batsman">Wicketkeeper Batsman</option>
+                      <option value="Bowler">Bowler</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Batting Style</label>
+                    <select
+                      value={battingStyle}
+                      onChange={(e) => setBattingStyle(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300"
+                    >
+                      <option value="Right-Handed Bat">Right-Handed Bat</option>
+                      <option value="Left-Handed Bat">Left-Handed Bat</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Bowling Style</label>
+                    <select
+                      value={bowlingStyle}
+                      onChange={(e) => setBowlingStyle(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300"
+                    >
+                      <option value="Right-Arm Offbreak">Right-Arm Offbreak</option>
+                      <option value="Right-Arm Legbreak">Right-Arm Legbreak</option>
+                      <option value="Right-Arm Fast">Right-Arm Fast</option>
+                      <option value="Left-Arm Fast">Left-Arm Fast</option>
+                      <option value="None">None (Pure Batsman)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Preferred Batting Order</label>
+                    <select
+                      value={battingOrder}
+                      onChange={(e) => setBattingOrder(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300"
+                    >
+                      <option value="Opener (#1 or #2)">Opener (#1 or #2)</option>
+                      <option value="Top Order (#3)">Top Order (#3)</option>
+                      <option value="Middle Order (#4 or #5)">Middle Order (#4 or #5)</option>
+                      <option value="Lower Order">Lower Order</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="pt-2">
+                  <button
+                    type="submit"
+                    className="bg-[#16A36A] hover:bg-emerald-600 text-white font-bold py-3 px-6 rounded-xl text-xs sm:text-sm shadow flex items-center gap-1.5"
+                  >
+                    <Save size={16} />
+                    <span>Save Playing Profile</span>
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
+
+          {/* 3. PERFORMANCE BREAKDOWN */}
+          {activeMenu === 'performance' && (
+            <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
+              <h2 className="text-2xl font-black text-[#102D24]">Innings-by-Innings Breakdown</h2>
+              <div className="space-y-3">
+                <div className="p-4 bg-emerald-50 rounded-2xl border border-emerald-200 flex justify-between items-center text-xs">
+                  <div>
+                    <div className="font-bold text-[#102D24]">SPL Match 3 vs Urjanagar Blasters</div>
+                    <div className="text-slate-500">Gandhi Maidan, Sarotiya</div>
+                  </div>
+                  <div className="text-right">
+                    <div className="font-black text-amber-700 text-sm">86* (44 balls)</div>
+                    <div className="text-[11px] text-emerald-700 font-semibold">9 Fours, 4 Sixes • SR: 195.4</div>
+                  </div>
+                </div>
+
+                <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 flex justify-between items-center text-xs">
+                  <div>
+                    <div className="font-bold text-[#102D24]">SPL Match 1 vs Godda Warriors</div>
+                    <div className="text-slate-500">Gandhi Maidan, Sarotiya</div>
+                  </div>
+                  <div className="text-right">
+                    <div className="font-black text-amber-700 text-sm">64 (38 balls)</div>
+                    <div className="text-[11px] text-slate-500">6 Fours, 2 Sixes • SR: 168.4</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 4. PRIVACY GUARD */}
+          {activeMenu === 'privacy' && (
+            <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
+              <h2 className="text-2xl font-black text-[#102D24]">Contact Privacy Guard</h2>
+              <p className="text-xs text-slate-500">Protect personal mobile number and email from public exposure.</p>
+
+              <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 flex items-center justify-between text-xs">
+                <div>
+                  <div className="font-bold text-slate-800">Mobile Number Privacy</div>
+                  <p className="text-slate-500">Keep phone hidden from public match scorecards.</p>
+                </div>
+                <button
+                  onClick={() => setPrivacyHidden(!privacyHidden)}
+                  className={`px-3 py-1.5 rounded-xl font-bold text-xs ${
+                    privacyHidden ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'
+                  }`}
+                >
+                  {privacyHidden ? '🔒 Number Protected' : 'Public'}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* 5. HONORS */}
+          {activeMenu === 'honors' && (
+            <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
+              <h2 className="text-2xl font-black text-[#102D24]">Honors & Match Medals</h2>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="p-4 bg-amber-50 rounded-2xl border border-amber-200 space-y-1 text-xs">
+                  <Award size={24} className="text-amber-600 mb-1" />
+                  <div className="font-bold text-amber-900">Player of the Match</div>
+                  <p className="text-slate-600">86* off 44 balls vs Urjanagar</p>
+                </div>
+                <div className="p-4 bg-purple-50 rounded-2xl border border-purple-200 space-y-1 text-xs">
+                  <Trophy size={24} className="text-purple-600 mb-1" />
+                  <div className="font-bold text-purple-900">Orange Cap Leader</div>
+                  <p className="text-slate-600">Leading run-scorer (385 runs)</p>
+                </div>
+                <div className="p-4 bg-emerald-50 rounded-2xl border border-emerald-200 space-y-1 text-xs">
+                  <CheckCircle size={24} className="text-[#16A36A] mb-1" />
+                  <div className="font-bold text-emerald-900">SPL Season 3 Finalist</div>
+                  <p className="text-slate-600">Runner-up medal (2025)</p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 6. HISTORY */}
+          {activeMenu === 'history' && (
+            <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
+              <h2 className="text-2xl font-black text-[#102D24]">Club Affiliation History</h2>
+              <div className="space-y-2 text-xs">
+                <div className="p-3 bg-slate-50 rounded-xl flex justify-between">
+                  <span className="font-bold text-[#102D24]">Sarotiya Super Kings</span>
+                  <span className="text-emerald-700 font-bold">2024 – Present (Current)</span>
+                </div>
+                <div className="p-3 bg-slate-50 rounded-xl flex justify-between">
+                  <span className="font-bold text-slate-600">Mahagama Young Stars</span>
+                  <span className="text-slate-400">2022 – 2023</span>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 7. DIGITAL ID CARD TAB */}
+          {activeMenu === 'idcard' && (
+            <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+                <div>
+                  <h2 className="text-2xl font-black text-[#102D24]">Verified Digital Match Pass</h2>
+                  <p className="text-xs text-slate-500">Official tournament ID card with anti-ringer QR verification for toss check-in.</p>
+                </div>
+                <button
+                  onClick={() => setIdModalOpen(true)}
+                  className="bg-[#16A36A] hover:bg-emerald-600 text-white font-bold px-4 py-2 rounded-xl text-xs flex items-center gap-2 shadow"
+                >
+                  <ShieldCheck size={16} />
+                  <span>Preview Full ID Badge</span>
+                </button>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-950 flex items-center justify-between">
+                <div>
+                  <span className="font-bold block text-sm">Player ID: PL-GODDA-2026-084</span>
+                  <span className="text-slate-600">Registered to Sarotiya Super Kings • Verified by Godda District Board</span>
+                </div>
+                <span className="px-3 py-1 rounded-full bg-emerald-600 text-white font-bold text-xs">
+                  Active
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* 8. CRICANALYST AI SCOUT TAB */}
+          {activeMenu === 'ai_scout' && (
+            <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-600">
+                    <Sparkles className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-xl font-black text-[#102D24]">CricAnalyst AI Performance Scout</h2>
+                    <p className="text-xs text-slate-500">
+                      Machine-learning evaluation of match telemetry, boundary efficiency, and batting mechanics.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <span className="px-3 py-1 rounded-xl bg-purple-100 text-purple-900 font-extrabold text-xs">
+                    Grade: A+ Elite Matchwinner
+                  </span>
+                </div>
+              </div>
+
+              {/* Grid: Strengths vs Blindspots */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5 text-xs">
+                {/* Tactical Strengths */}
+                <div className="p-5 rounded-2xl bg-emerald-50/60 border border-emerald-200 space-y-3">
+                  <div className="flex items-center gap-2 text-emerald-900 font-bold text-sm">
+                    <CheckCircle2 className="w-4 h-4 text-[#16A36A]" />
+                    <span>AI-Identified Tactical Strengths</span>
+                  </div>
+                  <ul className="space-y-2 text-slate-700">
+                    <li className="flex items-start gap-2">
+                      <span className="text-[#16A36A] font-bold">✓</span>
+                      <span><strong>Death Overs Acceleration:</strong> Strike rate jumps to 194.2 in overs 13–16 with 42% boundary percentage.</span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <span className="text-[#16A36A] font-bold">✓</span>
+                      <span><strong>Medium-Pace Dominance:</strong> Powerful pull and lofted drive execution against medium pacers in Gandhi Maidan conditions.</span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <span className="text-[#16A36A] font-bold">✓</span>
+                      <span><strong>High Running Conversion:</strong> 78% of 1s converted into rapid 2s between wickets.</span>
+                    </li>
+                  </ul>
+                </div>
+
+                {/* Key Vulnerabilities */}
+                <div className="p-5 rounded-2xl bg-amber-50/60 border border-amber-200 space-y-3">
+                  <div className="flex items-center gap-2 text-amber-900 font-bold text-sm">
+                    <AlertTriangle className="w-4 h-4 text-amber-600" />
+                    <span>Vulnerabilities & Tactical Blindspots</span>
+                  </div>
+                  <ul className="space-y-2 text-slate-700">
+                    <li className="flex items-start gap-2">
+                      <span className="text-amber-600 font-bold">⚠</span>
+                      <span><strong>Inswinging Left-Arm Pace:</strong> Dismissed 3 times in 8 innings when bowled full and swinging inwards on the stumps.</span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <span className="text-amber-600 font-bold">⚠</span>
+                      <span><strong>Early Innings Dot Pressure:</strong> First 6 balls faced average only 4.2 strike rate; aggressive opponents bowl tight maiden attempts.</span>
+                    </li>
+                  </ul>
+                </div>
+              </div>
+
+              {/* Opponent Matchup Warning for Captain */}
+              <div className="p-4 rounded-2xl bg-slate-900 text-white border border-purple-500/30 text-xs space-y-2">
+                <span className="text-[10px] font-black uppercase tracking-wider text-purple-400 block">
+                  AI Tactical Coaching Advice
+                </span>
+                <p className="text-slate-200 leading-relaxed">
+                  <strong>Recommended Gameplan:</strong> Anchor the powerplay cautiously against opening swing. Once settled, target the shorter straight boundary towards the pavilion end. Ideal batting position: <strong>Number 3 (Anchor & Accelerator)</strong>.
+                </p>
+              </div>
+            </div>
+          )}
+        </main>
+      </div>
+
+      <PlayerIdCardModal
+        isOpen={idModalOpen}
+        onClose={() => setIdModalOpen(false)}
+        player={{
+          id: 'PL-GODDA-2026-084',
+          fullName: playerName,
+          jerseyNumber: 18,
+          teamName: 'Sarotiya Super Kings',
+          role: playingRole,
+          battingStyle,
+          bowlingStyle,
+          locality: 'Sarotiya, Mahagama (Godda, Jharkhand - 814165)',
+          aadhaarVerified: true,
+          registrationDate: 'January 2026',
+          statsSummary: {
+            matches: 24,
+            runs: 385,
+            wickets: 19,
+            highestScore: 86,
+          },
+        }}
+      />
+    </div>
+  );
+}

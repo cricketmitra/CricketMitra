@@ -1,0 +1,422 @@
+'use client';
+
+import React, { useState } from 'react';
+import {
+  MatchScoreSnapshot,
+  BallEventInput,
+  ExtraType,
+  DismissalType,
+  applyBallEvent,
+  formatOvers,
+} from '@cricketmitra/shared';
+import { updateScoreSnapshot } from '../lib/supabaseClient';
+import {
+  Wifi,
+  WifiOff,
+  RotateCcw,
+  Zap,
+  CheckCircle,
+  AlertTriangle,
+  Users,
+} from 'lucide-react';
+
+interface ScoringConsoleProps {
+  initialSnapshot: MatchScoreSnapshot;
+}
+
+export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps) {
+  const [snapshot, setSnapshot] = useState<MatchScoreSnapshot>(initialSnapshot);
+  const [history, setHistory] = useState<MatchScoreSnapshot[]>([initialSnapshot]);
+  const [isOnline, setIsOnline] = useState(true);
+  const [pendingSyncCount, setPendingSyncCount] = useState(0);
+  const [showWicketModal, setShowWicketModal] = useState(false);
+  const [selectedDismissal, setSelectedDismissal] = useState<DismissalType>('bowled');
+  const [extraType, setExtraType] = useState<ExtraType>('none');
+  const [lastActionMessage, setLastActionMessage] = useState<string>('Console ready for scoring');
+
+  // Submit scoring delivery
+  const handleScoreBall = (runsBat: number, isWicket = false) => {
+    const isLegal = extraType !== 'wide' && extraType !== 'no_ball' && extraType !== 'penalty';
+    const eventId = `evt-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+
+    const event: BallEventInput = {
+      id: eventId,
+      match_id: snapshot.match_id,
+      innings: snapshot.current_innings,
+      over_number: Math.floor(snapshot.legal_balls / 6),
+      ball_number_in_over: (snapshot.legal_balls % 6) + 1,
+      bowler_id: snapshot.current_bowler.player_id,
+      striker_id: snapshot.current_striker.player_id,
+      non_striker_id: snapshot.current_non_striker.player_id,
+      runs_bat: runsBat,
+      extra_type: extraType,
+      extra_runs: extraType === 'wide' || extraType === 'no_ball' ? 0 : 0,
+      is_wicket: isWicket,
+      dismissal_type: isWicket ? selectedDismissal : undefined,
+      dismissed_player_id: isWicket ? snapshot.current_striker.player_id : undefined,
+      is_legal_delivery: isLegal,
+      timestamp: new Date().toISOString(),
+      idempotency_key: `idemp-${eventId}`,
+    };
+
+    const result = applyBallEvent(snapshot, event);
+
+    // Save snapshot state
+    setHistory((prev) => [...prev, snapshot]);
+    setSnapshot(result.nextState);
+    updateScoreSnapshot(snapshot.match_id, result.nextState);
+
+    // Reset extras selection
+    setExtraType('none');
+    setShowWicketModal(false);
+
+    if (result.isMatchComplete && result.winMessage) {
+      setLastActionMessage(`🏆 Match Finished: ${result.winMessage}`);
+    } else if (result.isOverComplete) {
+      setLastActionMessage('🔔 Over Completed! Please rotate strike and select next bowler.');
+    } else {
+      setLastActionMessage(`Ball Recorded: ${result.commentary}`);
+    }
+
+    if (!isOnline) {
+      setPendingSyncCount((c) => c + 1);
+    }
+  };
+
+  // Undo Last Ball
+  const handleUndo = () => {
+    if (history.length <= 1) return;
+    const previousSnapshot = history[history.length - 1];
+    setHistory((prev) => prev.slice(0, -1));
+    setSnapshot(previousSnapshot);
+    updateScoreSnapshot(snapshot.match_id, previousSnapshot);
+    setLastActionMessage('Last ball reverted successfully (Undo)');
+  };
+
+  // Swap striker and non-striker manually
+  const handleManualStrikeSwap = () => {
+    const swappedState: MatchScoreSnapshot = {
+      ...snapshot,
+      current_striker: snapshot.current_non_striker,
+      current_non_striker: snapshot.current_striker,
+      last_updated: new Date().toISOString(),
+    };
+    setSnapshot(swappedState);
+    updateScoreSnapshot(snapshot.match_id, swappedState);
+    setLastActionMessage('Strike swapped manually between batsmen');
+  };
+
+  return (
+    <div className="max-w-4xl mx-auto p-3 sm:p-6 select-none font-sans">
+      {/* Top Status Bar: Outdoor High-Contrast Readability */}
+      <div className="bg-[#102D24] text-white rounded-2xl p-4 sm:p-6 shadow-xl mb-4 border-2 border-[#16A36A]">
+        {/* Connection & Match Header */}
+        <div className="flex items-center justify-between border-b border-emerald-800 pb-3 mb-3">
+          <div className="flex items-center gap-2">
+            <span className="w-3 h-3 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span className="font-extrabold text-sm sm:text-base tracking-wide text-amber-300">
+              {snapshot.batting_team_name}
+            </span>
+            <span className="text-xs text-emerald-300">vs {snapshot.bowling_team_name}</span>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => setIsOnline(!isOnline)}
+              className={`flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-full border ${
+                isOnline
+                  ? 'bg-emerald-950 text-emerald-300 border-emerald-700'
+                  : 'bg-red-950 text-red-300 border-red-700'
+              }`}
+            >
+              {isOnline ? <Wifi size={14} /> : <WifiOff size={14} />}
+              <span>{isOnline ? 'Online Sync' : 'Offline Mode (SQLite)'}</span>
+            </button>
+
+            {pendingSyncCount > 0 && (
+              <span className="text-xs bg-amber-500 text-black font-extrabold px-2 py-0.5 rounded-full">
+                {pendingSyncCount} Pending
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Big Giant Score Numbers for Bright Sun Readability */}
+        <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-3">
+          <div className="flex items-baseline gap-3">
+            <div className="text-5xl sm:text-7xl font-black text-[#F4B942] tracking-tighter">
+              {snapshot.total_runs}/{snapshot.total_wickets}
+            </div>
+            <div className="text-xl sm:text-3xl font-extrabold text-emerald-100">
+              ({snapshot.overs_formatted} <span className="text-sm sm:text-lg font-normal text-emerald-300">/ {snapshot.max_overs} ov</span>)
+            </div>
+          </div>
+
+          {/* CRR & RRR Stats */}
+          <div className="text-right sm:text-right text-xs sm:text-sm font-semibold text-emerald-200">
+            <div>CRR: <strong className="text-white text-base">{snapshot.current_run_rate}</strong></div>
+            {snapshot.runs_needed !== undefined && snapshot.balls_remaining !== undefined && (
+              <div className="text-amber-300">
+                Need: <strong>{snapshot.runs_needed}</strong> runs ({snapshot.balls_remaining} balls)
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Action message ticker */}
+        <div className="mt-3 pt-2 border-t border-emerald-800/70 text-xs text-emerald-200 flex items-center justify-between">
+          <span className="truncate">{lastActionMessage}</span>
+          <button
+            onClick={handleUndo}
+            disabled={history.length <= 1}
+            className="flex items-center gap-1 text-xs bg-emerald-900/80 hover:bg-emerald-800 disabled:opacity-40 text-amber-300 font-bold px-2.5 py-1 rounded-lg border border-emerald-700/60"
+          >
+            <RotateCcw size={12} />
+            <span>Undo Ball</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Players on Crease Control Box */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+        {/* Batsmen */}
+        <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between text-xs font-bold text-slate-500 uppercase mb-2">
+              <span>Batsmen at Crease</span>
+              <button
+                onClick={handleManualStrikeSwap}
+                className="flex items-center gap-1 text-[11px] bg-slate-100 hover:bg-slate-200 text-slate-700 px-2 py-0.5 rounded font-semibold"
+              >
+                <Users size={12} />
+                <span>Swap Strike</span>
+              </button>
+            </div>
+
+            {/* Striker */}
+            <div className="bg-emerald-50 border border-emerald-300 rounded-xl p-2.5 mb-2 flex justify-between items-center">
+              <div>
+                <span className="text-xs font-black text-emerald-800 block">
+                  ★ Striker: {snapshot.current_striker.player_name}
+                </span>
+                <span className="text-[11px] text-emerald-600">
+                  {snapshot.current_striker.runs} runs ({snapshot.current_striker.balls} balls) • 4s: {snapshot.current_striker.fours} • 6s: {snapshot.current_striker.sixes}
+                </span>
+              </div>
+              <span className="text-xs font-extrabold text-emerald-900">
+                SR: {snapshot.current_striker.strike_rate}
+              </span>
+            </div>
+
+            {/* Non-Striker */}
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-2.5 flex justify-between items-center">
+              <div>
+                <span className="text-xs font-bold text-slate-700 block">
+                  Non-Striker: {snapshot.current_non_striker.player_name}
+                </span>
+                <span className="text-[11px] text-slate-500">
+                  {snapshot.current_non_striker.runs} runs ({snapshot.current_non_striker.balls} balls)
+                </span>
+              </div>
+              <span className="text-xs font-semibold text-slate-600">
+                SR: {snapshot.current_non_striker.strike_rate}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Bowler & Over Stats */}
+        <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-col justify-between">
+          <div>
+            <div className="text-xs font-bold text-slate-500 uppercase mb-2">
+              Current Bowler
+            </div>
+            <div className="bg-amber-50 border border-amber-200 rounded-xl p-2.5 mb-3 flex justify-between items-center">
+              <div>
+                <span className="text-sm font-black text-amber-950 block">
+                  {snapshot.current_bowler.player_name}
+                </span>
+                <span className="text-xs text-amber-800">
+                  {snapshot.current_bowler.overs_formatted} ov • {snapshot.current_bowler.maidens} maidens • {snapshot.current_bowler.runs_conceded} runs • {snapshot.current_bowler.wickets} wkts
+                </span>
+              </div>
+              <span className="text-xs font-bold text-amber-900">
+                Eco: {snapshot.current_bowler.economy}
+              </span>
+            </div>
+
+            <div className="text-xs text-slate-600 flex items-center justify-between">
+              <span>Partnership: <strong>{snapshot.partnership.runs} runs</strong> ({snapshot.partnership.balls} balls)</span>
+              <span>Max Overs: <strong>{snapshot.max_overs}</strong></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Extras Selector Mode Bar */}
+      <div className="bg-slate-100 rounded-2xl p-2 mb-4 flex items-center justify-around gap-1 border border-slate-300">
+        <span className="text-xs font-bold text-slate-500 px-2">Extras:</span>
+        {(['none', 'wide', 'no_ball', 'bye', 'leg_bye'] as ExtraType[]).map((t) => (
+          <button
+            key={t}
+            onClick={() => setExtraType(t)}
+            className={`flex-1 py-2 text-xs font-bold rounded-xl transition-all ${
+              extraType === t
+                ? 'bg-[#102D24] text-white shadow'
+                : 'bg-white text-slate-700 hover:bg-slate-200'
+            }`}
+          >
+            {t === 'none'
+              ? 'Normal'
+              : t === 'wide'
+              ? 'Wide (+1)'
+              : t === 'no_ball'
+              ? 'No-Ball (+1)'
+              : t === 'bye'
+              ? 'Bye'
+              : 'Leg Bye'}
+          </button>
+        ))}
+      </div>
+
+      {/* Giant Fast Scoring Touch Buttons */}
+      <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5 sm:gap-4 mb-4">
+        {/* Dot ball */}
+        <button
+          onClick={() => handleScoreBall(0)}
+          className="h-20 sm:h-24 bg-white border-2 border-slate-300 hover:border-slate-500 active:scale-95 rounded-2xl flex flex-col items-center justify-center font-black text-2xl sm:text-3xl text-slate-800 shadow-sm"
+        >
+          <span>0</span>
+          <span className="text-[10px] sm:text-xs font-semibold text-slate-500">Dot Ball</span>
+        </button>
+
+        {/* 1 Run */}
+        <button
+          onClick={() => handleScoreBall(1)}
+          className="h-20 sm:h-24 bg-white border-2 border-[#16A36A] hover:bg-emerald-50 active:scale-95 rounded-2xl flex flex-col items-center justify-center font-black text-2xl sm:text-3xl text-[#16A36A] shadow-sm"
+        >
+          <span>1</span>
+          <span className="text-[10px] sm:text-xs font-semibold text-slate-600">Single</span>
+        </button>
+
+        {/* 2 Runs */}
+        <button
+          onClick={() => handleScoreBall(2)}
+          className="h-20 sm:h-24 bg-white border-2 border-slate-300 hover:bg-slate-50 active:scale-95 rounded-2xl flex flex-col items-center justify-center font-black text-2xl sm:text-3xl text-slate-800 shadow-sm"
+        >
+          <span>2</span>
+          <span className="text-[10px] sm:text-xs font-semibold text-slate-500">Double</span>
+        </button>
+
+        {/* 3 Runs */}
+        <button
+          onClick={() => handleScoreBall(3)}
+          className="h-20 sm:h-24 bg-white border-2 border-slate-300 hover:bg-slate-50 active:scale-95 rounded-2xl flex flex-col items-center justify-center font-black text-2xl sm:text-3xl text-slate-800 shadow-sm"
+        >
+          <span>3</span>
+          <span className="text-[10px] sm:text-xs font-semibold text-slate-500">Three</span>
+        </button>
+
+        {/* Four (4) */}
+        <button
+          onClick={() => handleScoreBall(4)}
+          className="h-20 sm:h-24 bg-blue-600 hover:bg-blue-700 active:scale-95 rounded-2xl flex flex-col items-center justify-center font-black text-3xl sm:text-4xl text-white shadow-md col-span-1"
+        >
+          <span>4</span>
+          <span className="text-[11px] sm:text-xs font-bold text-blue-100">FOUR</span>
+        </button>
+
+        {/* Six (6) */}
+        <button
+          onClick={() => handleScoreBall(6)}
+          className="h-20 sm:h-24 bg-purple-700 hover:bg-purple-800 active:scale-95 rounded-2xl flex flex-col items-center justify-center font-black text-3xl sm:text-4xl text-white shadow-md col-span-1"
+        >
+          <span>6</span>
+          <span className="text-[11px] sm:text-xs font-bold text-purple-200">SIX</span>
+        </button>
+
+        {/* WICKET */}
+        <button
+          onClick={() => setShowWicketModal(true)}
+          className="h-20 sm:h-24 bg-red-600 hover:bg-red-700 active:scale-95 rounded-2xl flex flex-col items-center justify-center font-black text-2xl sm:text-3xl text-white shadow-md col-span-1 sm:col-span-2"
+        >
+          <span>WICKET!</span>
+          <span className="text-[11px] sm:text-xs font-bold text-red-100">Out Delivery</span>
+        </button>
+      </div>
+
+      {/* Recent Balls Reel display */}
+      <div className="bg-white p-3 rounded-2xl border border-slate-200 flex items-center justify-between">
+        <span className="text-xs font-bold text-slate-500">Recent Deliveries:</span>
+        <div className="flex items-center gap-1.5 flex-wrap">
+          {snapshot.recent_balls.map((b, i) => (
+            <span
+              key={i}
+              className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-black ${
+                b.includes('W')
+                  ? 'bg-red-600 text-white'
+                  : b === '6'
+                  ? 'bg-purple-600 text-white'
+                  : b === '4'
+                  ? 'bg-blue-600 text-white'
+                  : b.includes('wd') || b.includes('nb')
+                  ? 'bg-amber-100 text-amber-900 border border-amber-400'
+                  : 'bg-slate-100 text-slate-800 border border-slate-200'
+              }`}
+            >
+              {b}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      {/* Wicket Dismissal Selection Modal */}
+      {showWicketModal && (
+        <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl p-6 max-w-sm w-full space-y-4 shadow-2xl">
+            <h3 className="text-lg font-black text-red-600">Select Dismissal Type</h3>
+            <div className="grid grid-cols-2 gap-2">
+              {(
+                [
+                  'bowled',
+                  'caught',
+                  'lbw',
+                  'run_out',
+                  'stumped',
+                  'hit_wicket',
+                ] as DismissalType[]
+              ).map((type) => (
+                <button
+                  key={type}
+                  onClick={() => setSelectedDismissal(type)}
+                  className={`py-2 px-3 text-xs font-bold rounded-xl border text-center uppercase ${
+                    selectedDismissal === type
+                      ? 'bg-red-600 text-white border-red-600'
+                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  {type.replace('_', ' ')}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex gap-2 pt-2">
+              <button
+                onClick={() => setShowWicketModal(false)}
+                className="flex-1 py-2 text-xs font-bold bg-slate-100 text-slate-700 rounded-xl"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => handleScoreBall(0, true)}
+                className="flex-1 py-2 text-xs font-bold bg-red-600 hover:bg-red-700 text-white rounded-xl"
+              >
+                Confirm Out
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

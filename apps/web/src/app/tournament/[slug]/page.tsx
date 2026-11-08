@@ -1,0 +1,210 @@
+import React from 'react';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import {
+  getTournamentBySlug,
+  getStandings,
+  getTeams,
+  getAllMatches,
+} from '../../../lib/supabaseClient';
+import PointsTable from '../../../components/PointsTable';
+import {
+  Trophy,
+  Calendar,
+  MapPin,
+  Users,
+  Award,
+  Shield,
+  Phone,
+  FileText,
+  Clock,
+  ArrowRight,
+} from 'lucide-react';
+
+export const revalidate = 60;
+
+export default async function TournamentDetailPage({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  const { slug } = await params;
+  const tournament = await getTournamentBySlug(slug);
+
+  if (!tournament) {
+    notFound();
+  }
+
+  const [standings, teams, matches] = await Promise.all([
+    getStandings(tournament.id),
+    getTeams(),
+    getAllMatches(),
+  ]);
+
+  const tournamentMatches = matches.filter((m) => m.tournament_id === tournament.id);
+
+  return (
+    <div className="space-y-8 pb-16">
+      {/* Tournament Hero Banner */}
+      <div className="bg-[#102D24] text-white pt-10 pb-12 px-4 sm:px-6 lg:px-8 border-b border-emerald-900">
+        <div className="max-w-7xl mx-auto space-y-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="bg-[#16A36A] text-white text-xs font-black px-2.5 py-0.5 rounded-full uppercase">
+              {tournament.status.replace('_', ' ')}
+            </span>
+            <span className="bg-emerald-900 text-emerald-200 text-xs font-semibold px-2.5 py-0.5 rounded-full">
+              {tournament.format.toUpperCase()} • {tournament.match_type}
+            </span>
+            <span className="bg-[#F4B942] text-[#102D24] text-xs font-bold px-2.5 py-0.5 rounded-full">
+              {tournament.ball_type === 'green_tennis' ? 'Green Tennis Ball' : 'Red Tennis Ball'}
+            </span>
+          </div>
+
+          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-white">
+            {tournament.name}
+          </h1>
+
+          <p className="text-emerald-200 text-sm sm:text-base max-w-3xl leading-relaxed">
+            {tournament.description}
+          </p>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 pt-4 border-t border-emerald-800/80 text-xs sm:text-sm">
+            <div className="flex items-center gap-2">
+              <MapPin size={18} className="text-[#16A36A] shrink-0" />
+              <span>{tournament.venue_name}</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Calendar size={18} className="text-[#16A36A] shrink-0" />
+              <span>{tournament.start_date} to {tournament.end_date}</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Users size={18} className="text-[#16A36A] shrink-0" />
+              <span>{tournament.registered_teams_count} / {tournament.team_limit} Teams</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Phone size={18} className="text-[#F4B942] shrink-0" />
+              <span>Organizer: {tournament.contact_number}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Grid */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
+        {/* Prize Pool Spotlight Card */}
+        <div className="bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500 p-0.5 rounded-3xl shadow-lg">
+          <div className="bg-[#102D24] rounded-[22px] p-6 text-white grid grid-cols-1 md:grid-cols-4 gap-6 items-center">
+            <div className="md:col-span-1 space-y-1">
+              <div className="flex items-center gap-2 text-amber-300 font-bold text-xs uppercase">
+                <Trophy size={16} />
+                <span>Prizes & Awards</span>
+              </div>
+              <div className="text-3xl font-black text-[#F4B942]">
+                ₹{tournament.prize_first.toLocaleString('en-IN')}
+              </div>
+              <div className="text-xs text-emerald-200">First Prize + Grand Trophy</div>
+            </div>
+
+            <div className="border-l border-emerald-800 md:pl-6 space-y-1">
+              <div className="text-xs text-slate-300 font-bold uppercase">Runner-Up Prize</div>
+              <div className="text-2xl font-black text-white">
+                ₹{tournament.prize_second ? tournament.prize_second.toLocaleString('en-IN') : '25,000'}
+              </div>
+              <div className="text-xs text-emerald-300">Second Place Trophy</div>
+            </div>
+
+            <div className="border-l border-emerald-800 md:pl-6 space-y-1">
+              <div className="text-xs text-slate-300 font-bold uppercase">Man of the Series</div>
+              <div className="text-base font-black text-amber-300">
+                {tournament.prize_details.man_of_the_series || 'Motorcycle + Award Trophy'}
+              </div>
+            </div>
+
+            <div className="md:col-span-1 flex justify-end">
+              <Link
+                href={`/dashboard/tournaments/new`}
+                className="w-full text-center bg-[#16A36A] hover:bg-emerald-500 text-white font-black py-3 px-4 rounded-xl text-xs sm:text-sm shadow-md transition-all"
+              >
+                Register Your Team
+              </Link>
+            </div>
+          </div>
+        </div>
+
+        {/* Section: Points Table */}
+        <div className="space-y-4">
+          <h2 className="text-2xl font-black text-[#102D24]">
+            Tournament Standings
+          </h2>
+          <PointsTable standings={standings} tournamentName={tournament.name} />
+        </div>
+
+        {/* Section: Matches / Fixtures */}
+        <div className="space-y-4">
+          <h2 className="text-2xl font-black text-[#102D24]">
+            Matches & Fixtures
+          </h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {tournamentMatches.map((m) => (
+              <div
+                key={m.id}
+                className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex flex-col justify-between space-y-3"
+              >
+                <div className="flex items-center justify-between text-xs text-slate-500 border-b border-slate-100 pb-2">
+                  <span className="font-bold text-[#102D24]">{m.round_name}</span>
+                  <span className={`font-semibold px-2 py-0.5 rounded text-[11px] ${
+                    m.status === 'in_progress'
+                      ? 'bg-red-100 text-red-700 font-bold'
+                      : m.status === 'completed'
+                      ? 'bg-slate-100 text-slate-700'
+                      : 'bg-emerald-100 text-emerald-800'
+                  }`}>
+                    {m.status === 'in_progress' ? '● LIVE' : m.status.toUpperCase()}
+                  </span>
+                </div>
+
+                <div className="space-y-1">
+                  <div className="text-base font-bold text-[#102D24]">
+                    {m.team_a_name} <span className="text-slate-400 font-normal">vs</span> {m.team_b_name}
+                  </div>
+                  {m.win_margin && (
+                    <div className="text-xs font-semibold text-[#16A36A]">
+                      ✓ {m.win_margin}
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-between pt-2 text-xs">
+                  <span className="text-slate-500">{m.venue}</span>
+                  <Link
+                    href={`/match/${m.id}`}
+                    className="text-[#16A36A] font-bold hover:underline flex items-center gap-1"
+                  >
+                    <span>View Scorecard</span>
+                    <ArrowRight size={14} />
+                  </Link>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Section: Tournament Rules */}
+        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-4">
+          <h2 className="text-xl font-black text-[#102D24] flex items-center gap-2">
+            <FileText size={20} className="text-[#16A36A]" />
+            <span>Tournament Rules & Regulations</span>
+          </h2>
+          <ul className="space-y-2.5 text-xs sm:text-sm text-slate-700">
+            {tournament.rules.map((rule, idx) => (
+              <li key={idx} className="flex items-start gap-2">
+                <span className="text-[#16A36A] font-black shrink-0">{idx + 1}.</span>
+                <span>{rule}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,27 @@
+{
+  "expo": {
+    "name": "CricketMitra",
+    "slug": "cricket-mitra",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#102D24"
+    },
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#102D24"
+      },
+      "package": "in.cricketmitra.app"
+    },
+    "plugins": ["expo-router", "expo-sqlite"],
+    "scheme": "cricketmitra"
+  }
+}

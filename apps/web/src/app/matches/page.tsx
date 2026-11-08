@@ -1,0 +1,98 @@
+import React from 'react';
+import Link from 'next/link';
+import LiveMatchCard from '../../components/LiveMatchCard';
+import { getAllMatches, getScoreSnapshot } from '../../lib/supabaseClient';
+import { Activity, Calendar, Trophy, ArrowRight } from 'lucide-react';
+
+export const revalidate = 30;
+
+export default async function MatchesPage() {
+  const [matches, liveSnapshot] = await Promise.all([
+    getAllMatches(),
+    getScoreSnapshot('m3333333-3333-3333-3333-333333333333'),
+  ]);
+
+  const liveMatches = matches.filter((m) => m.status === 'in_progress');
+  const pastMatches = matches.filter((m) => m.status === 'completed');
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-10">
+      <div>
+        <div className="text-xs font-bold text-[#16A36A] uppercase tracking-wider">
+          Match Center
+        </div>
+        <h1 className="text-3xl font-black text-[#102D24] tracking-tight">
+          Matches & Results
+        </h1>
+        <p className="text-xs sm:text-sm text-slate-500 mt-1">
+          Live games, fixtures, and verified scorecards from Sarotiya, Mahagama, and Godda tournaments.
+        </p>
+      </div>
+
+      {/* LIVE SECTION */}
+      {liveMatches.length > 0 && (
+        <section className="space-y-4">
+          <div className="flex items-center gap-2">
+            <span className="w-2.5 h-2.5 rounded-full bg-red-600 animate-pulse"></span>
+            <h2 className="text-xl font-black text-[#102D24]">
+              Live Now
+            </h2>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <LiveMatchCard
+              snapshot={liveSnapshot}
+              tournamentName="Sarotiya Premier League 2026"
+              roundName="Group Derby Match"
+              venueName="Gandhi Maidan, Sarotiya"
+            />
+          </div>
+        </section>
+      )}
+
+      {/* COMPLETED MATCHES */}
+      <section className="space-y-4">
+        <h2 className="text-xl font-black text-[#102D24] flex items-center gap-2">
+          <span>🏆</span>
+          <span>Recent Match Results</span>
+        </h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {pastMatches.map((m) => (
+            <div
+              key={m.id}
+              className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex flex-col justify-between space-y-3"
+            >
+              <div className="flex items-center justify-between text-xs text-slate-500 border-b border-slate-100 pb-2">
+                <span className="font-bold text-[#102D24]">{m.tournament_name || 'SPL 2026'}</span>
+                <span className="bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-semibold text-[10px]">
+                  Completed
+                </span>
+              </div>
+
+              <div>
+                <div className="text-base font-bold text-[#102D24]">
+                  {m.team_a_name} <span className="text-slate-400 font-normal">vs</span> {m.team_b_name}
+                </div>
+                {m.win_margin && (
+                  <div className="text-xs font-semibold text-[#16A36A] mt-1">
+                    ✓ {m.win_margin}
+                  </div>
+                )}
+              </div>
+
+              <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
+                <span className="text-slate-500">{m.venue}</span>
+                <Link
+                  href={`/match/${m.id}`}
+                  className="bg-[#102D24] hover:bg-[#16A36A] text-white font-semibold px-3 py-1.5 rounded-lg text-xs flex items-center gap-1 transition-colors"
+                >
+                  <span>Full Scorecard</span>
+                  <ArrowRight size={14} />
+                </Link>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}

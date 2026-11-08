@@ -1,0 +1,103 @@
+import React from 'react';
+import Link from 'next/link';
+import TournamentCard from '../../components/TournamentCard';
+import { getTournaments } from '../../lib/supabaseClient';
+import { Trophy, Filter, Search, PlusCircle } from 'lucide-react';
+
+export const revalidate = 60;
+
+export default async function TournamentsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ status?: string; q?: string }>;
+}) {
+  const params = await searchParams;
+  const statusFilter = params?.status || 'all';
+  const query = params?.q?.toLowerCase() || '';
+
+  const allTournaments = await getTournaments();
+
+  const filteredTournaments = allTournaments.filter((t) => {
+    const matchesStatus =
+      statusFilter === 'all'
+        ? true
+        : statusFilter === 'live'
+        ? t.status === 'ongoing'
+        : t.status === statusFilter;
+    const matchesQuery = query
+      ? t.name.toLowerCase().includes(query) ||
+        t.venue_name.toLowerCase().includes(query)
+      : true;
+    return matchesStatus && matchesQuery;
+  });
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-5">
+        <div>
+          <div className="text-xs font-bold text-[#16A36A] uppercase tracking-wider">
+            Grassroots Tournaments Directory
+          </div>
+          <h1 className="text-3xl font-black text-[#102D24] tracking-tight">
+            Cricket Tournaments
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-500 mt-1">
+            Browse active, upcoming, and past local tournaments across Godda, Mahagama, and Sarotiya.
+          </p>
+        </div>
+
+        <Link
+          href="/dashboard/tournaments/new"
+          className="inline-flex items-center gap-2 bg-[#16A36A] hover:bg-emerald-600 text-white font-bold px-4 py-2.5 rounded-xl text-xs sm:text-sm shadow transition-colors self-start sm:self-auto"
+        >
+          <PlusCircle size={16} />
+          <span>Host a Tournament</span>
+        </Link>
+      </div>
+
+      {/* Filter Tabs */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
+        {[
+          { label: 'All Tournaments', value: 'all', href: '/tournaments' },
+          { label: 'Live / Ongoing', value: 'live', href: '/tournaments?status=live' },
+          { label: 'Registration Open', value: 'registration_open', href: '/tournaments?status=registration_open' },
+          { label: 'Upcoming', value: 'published', href: '/tournaments?status=published' },
+          { label: 'Completed', value: 'completed', href: '/tournaments?status=completed' },
+        ].map((tab) => {
+          const isActive = statusFilter === tab.value;
+          return (
+            <Link
+              key={tab.value}
+              href={tab.href}
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                isActive
+                  ? 'bg-[#102D24] text-white shadow-sm'
+                  : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
+              }`}
+            >
+              {tab.label}
+            </Link>
+          );
+        })}
+      </div>
+
+      {/* Grid of Tournaments */}
+      {filteredTournaments.length > 0 ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {filteredTournaments.map((tournament) => (
+            <TournamentCard key={tournament.id} tournament={tournament} />
+          ))}
+        </div>
+      ) : (
+        <div className="bg-white rounded-2xl p-12 text-center border border-slate-200 space-y-3">
+          <Trophy size={40} className="mx-auto text-slate-300" />
+          <h3 className="text-base font-bold text-slate-700">No Tournaments Found</h3>
+          <p className="text-xs text-slate-500">
+            No tournaments found matching the selected filter.
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}

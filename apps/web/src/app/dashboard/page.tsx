@@ -1,0 +1,1231 @@
+'use client';
+
+import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
+import {
+  Trophy,
+  LayoutDashboard,
+  PlusCircle,
+  Users,
+  Calendar,
+  MessageSquare,
+  Mail,
+  Shield,
+  ArrowRight,
+  AlertCircle,
+  Smartphone,
+  CheckCircle,
+  XCircle,
+  Clock,
+  MapPin,
+  Activity,
+  Edit,
+  UserCheck,
+  Menu,
+  X,
+  LogOut,
+  Settings,
+  ChevronRight,
+  Bell,
+  SlidersHorizontal,
+  Wallet,
+  Share2,
+  ShieldCheck,
+  DollarSign,
+  Plus,
+  Sparkles,
+  BookOpen,
+  Gavel,
+  CloudRain,
+  Award,
+} from 'lucide-react';
+import { getCurrentSession, clearSession, UserSession } from '../../lib/authService';
+import { MatchPosterModal } from '../../components/MatchPosterModal';
+import { PlayerIdCardModal } from '../../components/PlayerIdCardModal';
+import { AiMatchReportModal } from '../../components/AiMatchReportModal';
+import { AiUmpireBotModal } from '../../components/AiUmpireBotModal';
+import { AuctionRoomModal } from '../../components/AuctionRoomModal';
+import { SponsorPitchModal } from '../../components/SponsorPitchModal';
+import { RainDlsModal } from '../../components/RainDlsModal';
+import { TournamentScheduleManager } from '../../components/TournamentScheduleManager';
+
+export default function OrganizerDashboardPage() {
+  const [session, setSession] = useState<UserSession | null>(null);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [posterModalOpen, setPosterModalOpen] = useState(false);
+  const [playerIdModalOpen, setPlayerIdModalOpen] = useState(false);
+  const [aiReportModalOpen, setAiReportModalOpen] = useState(false);
+  const [aiUmpireModalOpen, setAiUmpireModalOpen] = useState(false);
+  const [auctionModalOpen, setAuctionModalOpen] = useState(false);
+  const [sponsorModalOpen, setSponsorModalOpen] = useState(false);
+  const [rainDlsModalOpen, setRainDlsModalOpen] = useState(false);
+  const [activeMenu, setActiveMenu] = useState<
+    'overview' | 'tournaments' | 'teams' | 'fixtures' | 'scorers' | 'rules' | 'budget' | 'auction' | 'sponsors' | 'dls' | 'ai_tools' | 'whatsapp' | 'settings'
+  >('overview');
+
+  // Budget & Ledger State
+  const [entryFeeList, setEntryFeeList] = useState([
+    { id: 'ef1', team: 'Sarotiya Super Kings', fee: 2000, status: 'paid', date: '01 Nov 2026' },
+    { id: 'ef2', team: 'Mahagama Royals', fee: 2000, status: 'paid', date: '02 Nov 2026' },
+    { id: 'ef3', team: 'Urjanagar Blasters', fee: 2000, status: 'paid', date: '02 Nov 2026' },
+    { id: 'ef4', team: 'Kahalgaon Panthers', fee: 2000, status: 'pending', date: 'Pending' },
+    { id: 'ef5', team: 'Pirpainti Strikers', fee: 2000, status: 'pending', date: 'Pending' },
+  ]);
+
+  const [expensesList, setExpensesList] = useState([
+    { id: 'ex1', title: 'Tournament Tennis Balls (2 Boxes)', amount: 2400, category: 'Equipment' },
+    { id: 'ex2', title: 'Official Umpire Honorarium (4 Days)', amount: 4000, category: 'Officials' },
+    { id: 'ex3', title: 'Ground Preparation & Boundary Ropes', amount: 3000, category: 'Ground' },
+    { id: 'ex4', title: 'Sound Commentary System & Tent Rental', amount: 3500, category: 'Facilities' },
+    { id: 'ex5', title: 'Winner & Runner-up Trophies + Medals', amount: 6000, category: 'Awards' },
+  ]);
+
+  const [sponsorList, setSponsorList] = useState([
+    { id: 'sp1', sponsor: 'Sarotiya Agro & Fertilizer', amount: 15000, tier: 'Title Partner' },
+    { id: 'sp2', sponsor: 'Mahagama Power & Hardware', amount: 10000, tier: 'Co-Sponsor' },
+  ]);
+
+  // Tournament Rules Preset State
+  const [rulesPreset, setRulesPreset] = useState({
+    ballType: 'green_tennis',
+    oversPerInnings: 10,
+    maxOversPerBowler: 2,
+    powerplayOvers: 3,
+    freeHitOnNoBall: true,
+    boxBoundaryRule: false,
+    lastManBatting: false,
+    widePenalty: 1,
+    noBallPenalty: 1,
+    superOver: true,
+  });
+
+  // Organizer Tournaments State
+  const [myTournaments, setMyTournaments] = useState([
+    {
+      id: 'tr1',
+      name: 'Sarotiya Premier League 2026 (Season 4)',
+      slug: 'sarotiya-premier-league-2026',
+      venue: 'Gandhi Maidan, Sarotiya',
+      status: 'ongoing',
+      format: 'T20',
+      ballType: 'Green Heavy Tennis',
+      registeredTeams: 12,
+      teamLimit: 16,
+      entryFee: 1500,
+      firstPrize: 51000,
+      dates: '01 Nov – 15 Nov 2026',
+    },
+    {
+      id: 'tr2',
+      name: 'Sarotiya Republic Cup 2027',
+      slug: 'sarotiya-republic-cup-2027',
+      venue: 'Gandhi Maidan, Sarotiya',
+      status: 'draft',
+      format: 'T10',
+      ballType: 'Red Tennis',
+      registeredTeams: 0,
+      teamLimit: 16,
+      entryFee: 1000,
+      firstPrize: 25000,
+      dates: '20 Jan – 26 Jan 2027',
+    },
+  ]);
+
+  // Team Registration Applications State
+  const [teamApplications, setTeamApplications] = useState([
+    { id: 'app1', teamName: 'Mahagama Royals', manager: 'Rizwan Ahmad', phone: '+91 98765 43211', locality: 'Mahagama Bazar', tournament: 'SPL 2026', players: 15, status: 'approved' },
+    { id: 'app2', teamName: 'Sarotiya Super Kings', manager: 'Aman Verma', phone: '+91 98765 43213', locality: 'Sarotiya (814165)', tournament: 'SPL 2026', players: 14, status: 'approved' },
+    { id: 'app3', teamName: 'Urjanagar Blasters', manager: 'Suresh Soren', phone: '+91 98765 43222', locality: 'Urjanagar', tournament: 'SPL 2026', players: 13, status: 'approved' },
+    { id: 'app4', teamName: 'Kahalgaon Panthers', manager: 'Prince Tiwari', phone: '+91 98765 43233', locality: 'Kahalgaon (Bihar)', tournament: 'SPL 2026', players: 14, status: 'pending' },
+    { id: 'app5', teamName: 'Pirpainti Strikers', manager: 'Anuj Singh', phone: '+91 98765 43244', locality: 'Pirpainti', tournament: 'SPL 2026', players: 12, status: 'pending' },
+  ]);
+
+  // Fixtures State
+  const [fixtures, setFixtures] = useState([
+    { id: 'fx1', matchNumber: 'Match 7 (Group A)', team1: 'Mahagama Royals', team2: 'Sarotiya Super Kings', date: 'Today, 10:00 AM', venue: 'Gandhi Maidan, Sarotiya', scorer: 'Md. Imran', status: 'live' },
+    { id: 'fx2', matchNumber: 'Match 8 (Group B)', team1: 'Urjanagar Blasters', team2: 'Godda Warriors', date: 'Today, 02:30 PM', venue: 'Gandhi Maidan, Sarotiya', scorer: 'Rajesh Kumar', status: 'scheduled' },
+    { id: 'fx3', matchNumber: 'Semi Final 1', team1: 'Group A Winner', team2: 'Group B Runner-up', date: '14 Nov 2026, 10:00 AM', venue: 'Gandhi Maidan, Sarotiya', scorer: 'Unassigned', status: 'scheduled' },
+  ]);
+
+  // Available Scorers for assignment
+  const [availableScorers] = useState([
+    { id: 'sc1', name: 'Md. Imran', phone: '+91 98765 43212', assignedMatch: 'Match 7' },
+    { id: 'sc2', name: 'Rajesh Kumar', phone: '+91 98765 43215', assignedMatch: 'Match 8' },
+    { id: 'sc3', name: 'Praveen Das', phone: '+91 98765 43216', assignedMatch: 'Unassigned' },
+  ]);
+
+  const [notificationStatus, setNotificationStatus] = useState<string | null>(null);
+
+  useEffect(() => {
+    setSession(getCurrentSession());
+  }, []);
+
+  const handleLogout = () => {
+    clearSession();
+    window.location.href = '/login';
+  };
+
+  const approveTeam = (id: string) => {
+    setTeamApplications((prev) =>
+      prev.map((t) => (t.id === id ? { ...t, status: 'approved' } : t))
+    );
+  };
+
+  const rejectTeam = (id: string) => {
+    setTeamApplications((prev) =>
+      prev.map((t) => (t.id === id ? { ...t, status: 'rejected' } : t))
+    );
+  };
+
+  const assignScorerToFixture = (fixtureId: string, scorerName: string) => {
+    setFixtures((prev) =>
+      prev.map((f) => (f.id === fixtureId ? { ...f, scorer: scorerName } : f))
+    );
+  };
+
+  const triggerScheduleBroadcast = () => {
+    setNotificationStatus('Match schedule announcement sent to all 12 team captains via Email & WhatsApp!');
+    setTimeout(() => setNotificationStatus(null), 4000);
+  };
+
+  const pendingAppsCount = teamApplications.filter((a) => a.status === 'pending').length;
+
+  const sidebarItems = [
+    { id: 'overview', label: 'Dashboard Overview', icon: LayoutDashboard },
+    { id: 'tournaments', label: 'My Tournaments', icon: Trophy, count: myTournaments.length },
+    { id: 'teams', label: 'Team Applications', icon: Users, count: pendingAppsCount, badgeColor: 'bg-amber-400 text-black' },
+    { id: 'fixtures', label: 'Fixtures & Schedule', icon: Calendar, count: fixtures.length },
+    { id: 'scorers', label: 'Assign Scorers', icon: Activity, count: availableScorers.length },
+    { id: 'rules', label: 'Rules & Match Presets', icon: SlidersHorizontal },
+    { id: 'budget', label: 'Budget & Ledger', icon: Wallet, count: '₹25k+' },
+    { id: 'auction', label: 'Player Auction Room', icon: Gavel, badgeColor: 'bg-amber-400 text-black', count: 'Live' },
+    { id: 'sponsors', label: 'Sponsor Kit & Certs', icon: Award, count: 'Deck' },
+    { id: 'dls', label: 'Rain DLS Calculator', icon: CloudRain },
+    { id: 'ai_tools', label: 'AI Press & Umpire Bot', icon: Sparkles, badgeColor: 'bg-purple-500 text-white', count: 'AI' },
+    { id: 'whatsapp', label: 'WhatsApp & Notices', icon: Smartphone },
+    { id: 'settings', label: 'Club Settings', icon: Settings },
+  ];
+
+  return (
+    <div className="min-h-screen bg-[#F4F7F5] flex flex-col">
+      {/* Top Mobile & Desktop Bar */}
+      <div className="bg-[#102D24] text-white px-4 py-3 flex items-center justify-between border-b border-[#16A36A]/30 sticky top-0 z-40">
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => setSidebarOpen(!sidebarOpen)}
+            className="lg:hidden p-2 rounded-xl bg-emerald-950 text-emerald-200 border border-emerald-800"
+          >
+            {sidebarOpen ? <X size={18} /> : <Menu size={18} />}
+          </button>
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="text-base font-black text-white">Organizer Hub</span>
+              <span className="text-[10px] bg-[#16A36A] text-white font-bold px-2 py-0.5 rounded-full uppercase">
+                Sarotiya Youth Club
+              </span>
+            </div>
+            <p className="text-[11px] text-emerald-300">Sarotiya, Mahagama (PIN: 814165)</p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 text-xs">
+          <button
+            onClick={() => setAuctionModalOpen(true)}
+            className="flex items-center gap-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black px-3 py-1.5 rounded-xl transition-all shadow active:scale-95"
+          >
+            <Gavel size={13} />
+            <span>IPL Auction Room</span>
+          </button>
+          <button
+            onClick={() => setSponsorModalOpen(true)}
+            className="hidden md:flex items-center gap-1.5 bg-amber-950 hover:bg-amber-900 border border-amber-500/40 text-amber-300 font-bold px-3 py-1.5 rounded-xl transition-colors"
+          >
+            <Award size={13} />
+            <span>Sponsor Kit</span>
+          </button>
+          <button
+            onClick={() => setRainDlsModalOpen(true)}
+            className="hidden md:flex items-center gap-1.5 bg-blue-950 hover:bg-blue-900 border border-blue-500/40 text-blue-300 font-bold px-3 py-1.5 rounded-xl transition-colors"
+          >
+            <CloudRain size={13} />
+            <span>Rain DLS</span>
+          </button>
+          <button
+            onClick={() => setAiReportModalOpen(true)}
+            className="hidden lg:flex items-center gap-1.5 bg-purple-950 hover:bg-purple-900 border border-purple-500/40 text-purple-300 font-bold px-3 py-1.5 rounded-xl transition-colors"
+          >
+            <Sparkles size={13} />
+            <span>AI Press Release</span>
+          </button>
+          <button
+            onClick={() => setAiUmpireModalOpen(true)}
+            className="hidden lg:flex items-center gap-1.5 bg-blue-950 hover:bg-blue-900 border border-blue-500/40 text-blue-300 font-bold px-3 py-1.5 rounded-xl transition-colors"
+          >
+            <BookOpen size={13} />
+            <span>Umpire Mitra AI</span>
+          </button>
+          <button
+            onClick={() => setPosterModalOpen(true)}
+            className="hidden md:flex items-center gap-1.5 bg-emerald-950 hover:bg-emerald-900 border border-emerald-500/40 text-emerald-300 font-bold px-3 py-1.5 rounded-xl transition-colors"
+          >
+            <Share2 size={13} />
+            <span>Match Poster</span>
+          </button>
+          <button
+            onClick={() => setPlayerIdModalOpen(true)}
+            className="hidden md:flex items-center gap-1.5 bg-emerald-950 hover:bg-emerald-900 border border-emerald-500/40 text-emerald-300 font-bold px-3 py-1.5 rounded-xl transition-colors"
+          >
+            <ShieldCheck size={13} />
+            <span>Verify Player ID</span>
+          </button>
+          <Link
+            href="/dashboard/tournaments/new"
+            className="hidden sm:flex items-center gap-1.5 bg-[#16A36A] hover:bg-emerald-600 text-white font-bold px-3 py-1.5 rounded-xl shadow transition-colors"
+          >
+            <PlusCircle size={14} />
+            <span>Host Tournament</span>
+          </Link>
+          <button
+            onClick={handleLogout}
+            className="flex items-center gap-1.5 bg-red-600/80 hover:bg-red-700 text-white font-bold px-3 py-1.5 rounded-xl transition-colors"
+          >
+            <LogOut size={13} />
+            <span>Sign Out</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Main Layout: Left Sidebar + Right Content Area */}
+      <div className="flex-1 flex max-w-7xl w-full mx-auto">
+        {/* LEFT SIDEBAR MENU */}
+        <aside
+          className={`fixed inset-y-0 left-0 z-30 w-64 bg-[#102D24] text-white pt-16 lg:pt-0 transform transition-transform lg:translate-x-0 lg:static lg:block border-r border-[#16A36A]/30 shrink-0 ${
+            sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+          }`}
+        >
+          <div className="p-4 space-y-1">
+            <div className="text-[10px] font-black text-emerald-400 uppercase tracking-wider px-3 mb-2">
+              Organizer Menu
+            </div>
+
+            {sidebarItems.map((item) => {
+              const Icon = item.icon;
+              const isActive = activeMenu === item.id;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => {
+                    setActiveMenu(item.id as any);
+                    setSidebarOpen(false);
+                  }}
+                  className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold transition-all ${
+                    isActive
+                      ? 'bg-[#16A36A] text-white shadow-md'
+                      : 'text-emerald-100 hover:bg-emerald-900/60 hover:text-white'
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5">
+                    <Icon size={16} />
+                    <span>{item.label}</span>
+                  </div>
+                  {item.count !== undefined && (
+                    <span
+                      className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
+                        item.badgeColor || (isActive ? 'bg-[#102D24] text-white' : 'bg-emerald-950 text-emerald-300')
+                      }`}
+                    >
+                      {item.count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="p-4 mt-6 border-t border-emerald-900/60 text-xs space-y-2">
+            <div className="text-[10px] font-bold text-slate-400 uppercase">Organizer Status</div>
+            <div className="text-emerald-300 font-semibold text-[11px]">
+              ✓ Verified Community Host<br />
+              4 Tournaments Organized
+            </div>
+            <Link
+              href="/"
+              className="text-amber-400 hover:underline block text-[11px] font-bold pt-2"
+            >
+              ← Public Match View
+            </Link>
+          </div>
+        </aside>
+
+        {/* RIGHT CONTENT PANEL */}
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 space-y-6 overflow-y-auto">
+          {notificationStatus && (
+            <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-center gap-2 text-xs font-bold text-emerald-900 animate-fadeIn">
+              <CheckCircle size={18} className="text-[#16A36A]" />
+              <span>{notificationStatus}</span>
+            </div>
+          )}
+
+          {/* 1. OVERVIEW */}
+          {activeMenu === 'overview' && (
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-2xl font-black text-[#102D24]">Organizer Operations Center</h2>
+                <p className="text-xs text-slate-500 mt-1">Manage Sarotiya Premier League 2026, team approvals, and match officials.</p>
+              </div>
+
+              {/* KPI Cards */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm">
+                  <div className="text-xs font-bold text-slate-400 uppercase">Tournaments</div>
+                  <div className="text-3xl font-black text-[#102D24] mt-1">{myTournaments.length}</div>
+                  <div className="text-xs text-emerald-600 font-semibold mt-1">1 Ongoing (SPL 2026)</div>
+                </div>
+
+                <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm">
+                  <div className="text-xs font-bold text-slate-400 uppercase">Applications</div>
+                  <div className="text-3xl font-black text-amber-600 mt-1">{pendingAppsCount} New</div>
+                  <div className="text-xs text-slate-500 mt-1">Pending Squad Review</div>
+                </div>
+
+                <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm">
+                  <div className="text-xs font-bold text-slate-400 uppercase">Fixtures</div>
+                  <div className="text-3xl font-black text-[#16A36A] mt-1">{fixtures.length} Matches</div>
+                  <div className="text-xs text-slate-500 mt-1">1 Match Live Now</div>
+                </div>
+
+                <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm">
+                  <div className="text-xs font-bold text-slate-400 uppercase">Scorers</div>
+                  <div className="text-3xl font-black text-[#102D24] mt-1">{availableScorers.length} Assigned</div>
+                  <div className="text-xs text-emerald-600 font-semibold mt-1">All Ground Officials Ready</div>
+                </div>
+              </div>
+
+              {/* Quick Actions */}
+              <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4">
+                <h3 className="font-black text-sm text-[#102D24] uppercase tracking-wider">
+                  Quick Organizer Actions
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <button
+                    onClick={() => setActiveMenu('teams')}
+                    className="p-4 bg-amber-50 hover:bg-amber-100 rounded-2xl border border-amber-200 text-left transition-colors"
+                  >
+                    <Users size={20} className="text-amber-600 mb-2" />
+                    <div className="font-bold text-xs text-[#102D24]">Review Team Entries ({pendingAppsCount})</div>
+                    <div className="text-[11px] text-slate-500">Approve squads for SPL 2026</div>
+                  </button>
+
+                  <button
+                    onClick={() => setActiveMenu('fixtures')}
+                    className="p-4 bg-emerald-50 hover:bg-emerald-100 rounded-2xl border border-emerald-200 text-left transition-colors"
+                  >
+                    <Calendar size={20} className="text-[#16A36A] mb-2" />
+                    <div className="font-bold text-xs text-[#102D24]">Schedule Fixtures</div>
+                    <div className="text-[11px] text-slate-500">Set match dates & times</div>
+                  </button>
+
+                  <button
+                    onClick={() => setActiveMenu('whatsapp')}
+                    className="p-4 bg-blue-50 hover:bg-blue-100 rounded-2xl border border-blue-200 text-left transition-colors"
+                  >
+                    <Smartphone size={20} className="text-blue-600 mb-2" />
+                    <div className="font-bold text-xs text-[#102D24]">WhatsApp QR Settings</div>
+                    <div className="text-[11px] text-slate-500">Link your phone for match notices</div>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 2. TOURNAMENTS */}
+          {activeMenu === 'tournaments' && (
+            <div className="space-y-4">
+              <div className="flex justify-between items-center">
+                <div>
+                  <h2 className="text-2xl font-black text-[#102D24]">My Managed Tournaments</h2>
+                  <p className="text-xs text-slate-500">Host, edit, and configure rules for local competitions.</p>
+                </div>
+                <Link
+                  href="/dashboard/tournaments/new"
+                  className="bg-[#16A36A] hover:bg-emerald-600 text-white font-bold px-4 py-2 rounded-xl text-xs flex items-center gap-1.5 shadow"
+                >
+                  <PlusCircle size={14} />
+                  <span>+ Host Tournament</span>
+                </Link>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {myTournaments.map((t) => (
+                  <div key={t.id} className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4">
+                    <div className="flex items-center justify-between">
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${
+                        t.status === 'ongoing' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700'
+                      }`}>
+                        {t.status}
+                      </span>
+                      <span className="text-xs text-slate-400 font-semibold">{t.dates}</span>
+                    </div>
+
+                    <div>
+                      <h4 className="text-lg font-black text-[#102D24]">{t.name}</h4>
+                      <p className="text-xs text-slate-500 mt-0.5">📍 {t.venue}</p>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2 bg-[#F4F7F5] p-3 rounded-2xl text-center text-xs">
+                      <div>
+                        <div className="text-[10px] text-slate-400 font-bold uppercase">Teams</div>
+                        <div className="font-bold text-slate-800">{t.registeredTeams}/{t.teamLimit}</div>
+                      </div>
+                      <div>
+                        <div className="text-[10px] text-slate-400 font-bold uppercase">Format</div>
+                        <div className="font-bold text-slate-800">{t.format}</div>
+                      </div>
+                      <div>
+                        <div className="text-[10px] text-slate-400 font-bold uppercase">1st Prize</div>
+                        <div className="font-bold text-amber-700">₹{t.firstPrize.toLocaleString()}</div>
+                      </div>
+                    </div>
+
+                    <div className="pt-2 flex justify-between items-center text-xs">
+                      <Link
+                        href={`/tournament/${t.slug}`}
+                        className="text-[#102D24] font-bold hover:underline"
+                      >
+                        Public Scoreboard →
+                      </Link>
+                      <button
+                        onClick={() => setActiveMenu('teams')}
+                        className="bg-[#102D24] text-white font-bold px-3 py-1.5 rounded-xl hover:bg-[#16A36A]"
+                      >
+                        Manage Teams
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* 3. TEAMS REVIEW */}
+          {activeMenu === 'teams' && (
+            <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden space-y-4">
+              <div className="p-5 border-b border-slate-100 flex justify-between items-center">
+                <div>
+                  <h2 className="text-xl font-black text-[#102D24]">Team Registration Approvals</h2>
+                  <p className="text-xs text-slate-500">Approve or decline teams applying to enter your tournaments.</p>
+                </div>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-[#F4F7F5] text-slate-500 font-bold border-b border-slate-200">
+                    <tr>
+                      <th className="px-5 py-3.5">Team Name</th>
+                      <th className="px-5 py-3.5">Captain</th>
+                      <th className="px-5 py-3.5">Locality</th>
+                      <th className="px-5 py-3.5">Squad</th>
+                      <th className="px-5 py-3.5">Status</th>
+                      <th className="px-5 py-3.5 text-right">Decision</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {teamApplications.map((app) => (
+                      <tr key={app.id} className="hover:bg-slate-50 transition-colors">
+                        <td className="px-5 py-4 font-bold text-[#102D24]">{app.teamName}</td>
+                        <td className="px-5 py-4 text-slate-600">
+                          <div>{app.manager}</div>
+                          <div className="text-[11px] text-slate-400">{app.phone}</div>
+                        </td>
+                        <td className="px-5 py-4 text-slate-500">{app.locality}</td>
+                        <td className="px-5 py-4 font-bold text-slate-700">{app.players} Players</td>
+                        <td className="px-5 py-4">
+                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${
+                            app.status === 'approved'
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : app.status === 'rejected'
+                              ? 'bg-red-100 text-red-800'
+                              : 'bg-amber-100 text-amber-800'
+                          }`}>
+                            {app.status}
+                          </span>
+                        </td>
+                        <td className="px-5 py-4 text-right space-x-2">
+                          {app.status === 'pending' ? (
+                            <>
+                              <button
+                                onClick={() => approveTeam(app.id)}
+                                className="bg-[#16A36A] hover:bg-emerald-600 text-white font-bold px-3 py-1.5 rounded-lg text-xs"
+                              >
+                                Approve
+                              </button>
+                              <button
+                                onClick={() => rejectTeam(app.id)}
+                                className="bg-red-50 hover:bg-red-100 text-red-700 font-bold px-3 py-1.5 rounded-lg text-xs border border-red-200"
+                              >
+                                Reject
+                              </button>
+                            </>
+                          ) : (
+                            <span className="text-slate-400 text-xs">Decision Finalized</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* 4. FIXTURES & TOURNAMENT BRACKET */}
+          {activeMenu === 'fixtures' && (
+            <div className="space-y-6">
+              <TournamentScheduleManager />
+
+              {/* Scorer Ground Allocation Box */}
+              <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+                  <div>
+                    <h3 className="text-lg font-black text-[#102D24]">Assigned Match Scorers</h3>
+                    <p className="text-xs text-slate-500">Ensure each fixture has a certified digital scorer at the ground.</p>
+                  </div>
+                  <button
+                    onClick={triggerScheduleBroadcast}
+                    className="bg-[#102D24] hover:bg-[#16A36A] text-white font-bold px-4 py-2 rounded-xl text-xs flex items-center gap-1.5"
+                  >
+                    <Mail size={14} />
+                    <span>Broadcast Schedule via Email</span>
+                  </button>
+                </div>
+
+                <div className="space-y-3">
+                  {fixtures.map((fx) => (
+                    <div key={fx.id} className="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-[#16A36A]">{fx.matchNumber}</span>
+                          <span className="text-slate-400">• {fx.date}</span>
+                        </div>
+                        <h4 className="font-bold text-sm text-[#102D24] mt-0.5">{fx.team1} vs {fx.team2}</h4>
+                        <div className="text-slate-500">📍 {fx.venue} • Assigned Scorer: <strong className="text-slate-800">{fx.scorer}</strong></div>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <select
+                          value={fx.scorer}
+                          onChange={(e) => assignScorerToFixture(fx.id, e.target.value)}
+                          className="px-2.5 py-1.5 rounded-lg border border-slate-300 font-bold bg-white text-xs"
+                        >
+                          <option value="Md. Imran">Scorer: Md. Imran</option>
+                          <option value="Rajesh Kumar">Scorer: Rajesh Kumar</option>
+                          <option value="Praveen Das">Scorer: Praveen Das</option>
+                        </select>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 5. SCORERS */}
+          {activeMenu === 'scorers' && (
+            <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
+              <h2 className="text-xl font-black text-[#102D24]">Assign Official Scorers</h2>
+              <p className="text-xs text-slate-500">Ensure each match fixture is operated by an authorized ground scorer.</p>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
+                {availableScorers.map((sc) => (
+                  <div key={sc.id} className="p-4 rounded-2xl border border-slate-200 bg-[#F4F7F5] space-y-2 text-xs">
+                    <div className="flex justify-between items-center">
+                      <span className="font-bold text-[#102D24]">{sc.name}</span>
+                      <span className="bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded text-[10px]">
+                        Verified
+                      </span>
+                    </div>
+                    <div className="text-slate-500">{sc.phone}</div>
+                    <div className="text-[#16A36A] font-bold">Current: {sc.assignedMatch}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* 6. RULES & MATCH PRESETS */}
+          {activeMenu === 'rules' && (
+            <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                <div>
+                  <h2 className="text-xl font-black text-[#102D24]">Tournament Rules & Match Formats</h2>
+                  <p className="text-xs text-slate-500">
+                    Configure local tennis, tape-ball, or leather match presets for fair and dispute-free play.
+                  </p>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => {
+                      setRulesPreset({
+                        ballType: 'green_tennis',
+                        oversPerInnings: 10,
+                        maxOversPerBowler: 2,
+                        powerplayOvers: 3,
+                        freeHitOnNoBall: true,
+                        boxBoundaryRule: false,
+                        lastManBatting: false,
+                        widePenalty: 1,
+                        noBallPenalty: 1,
+                        superOver: true,
+                      });
+                      setNotificationStatus('10-Over Tennis Ball preset applied!');
+                      setTimeout(() => setNotificationStatus(null), 3000);
+                    }}
+                    className="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-800 text-xs font-bold transition-colors"
+                  >
+                    10-Ov Tennis Preset
+                  </button>
+                  <button
+                    onClick={() => {
+                      setRulesPreset({
+                        ballType: 'red_tennis',
+                        oversPerInnings: 8,
+                        maxOversPerBowler: 2,
+                        powerplayOvers: 2,
+                        freeHitOnNoBall: true,
+                        boxBoundaryRule: true,
+                        lastManBatting: false,
+                        widePenalty: 1,
+                        noBallPenalty: 1,
+                        superOver: true,
+                      });
+                      setNotificationStatus('8-Over Tape Ball preset applied!');
+                      setTimeout(() => setNotificationStatus(null), 3000);
+                    }}
+                    className="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-800 text-xs font-bold transition-colors"
+                  >
+                    8-Ov Tape Ball Preset
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 text-xs">
+                {/* Ball Type */}
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                  <label className="font-bold text-slate-700 block">Match Ball Category</label>
+                  <select
+                    value={rulesPreset.ballType}
+                    onChange={(e) => setRulesPreset({ ...rulesPreset, ballType: e.target.value as any })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold bg-white text-slate-900"
+                  >
+                    <option value="green_tennis">Green Heavy Tennis (Guru / Flash / Wilson)</option>
+                    <option value="red_tennis">Red Tennis (Cosco / Nivia)</option>
+                    <option value="leather_ball">Official Red/White Leather Ball</option>
+                  </select>
+                  <p className="text-[11px] text-slate-500">Determines bounce dynamics and field boundary limits.</p>
+                </div>
+
+                {/* Overs Per Innings */}
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                  <label className="font-bold text-slate-700 block">Overs Per Innings</label>
+                  <select
+                    value={rulesPreset.oversPerInnings}
+                    onChange={(e) => {
+                      const overs = Number(e.target.value);
+                      setRulesPreset({
+                        ...rulesPreset,
+                        oversPerInnings: overs,
+                        maxOversPerBowler: Math.ceil(overs / 5),
+                        powerplayOvers: Math.max(1, Math.floor(overs * 0.3)),
+                      });
+                    }}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold bg-white text-slate-900"
+                  >
+                    <option value={8}>8 Overs (Village Quick Match)</option>
+                    <option value={10}>10 Overs (Standard Tennis Cup)</option>
+                    <option value={12}>12 Overs (Extended League)</option>
+                    <option value={16}>16 Overs (Quarter/Semi Finals)</option>
+                    <option value={20}>20 Overs (T20 Tournament)</option>
+                  </select>
+                  <p className="text-[11px] text-slate-500">Auto-adjusts bowler quotas and powerplays.</p>
+                </div>
+
+                {/* Bowler Quota */}
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                  <label className="font-bold text-slate-700 block">Max Overs Per Bowler</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={rulesPreset.oversPerInnings}
+                    value={rulesPreset.maxOversPerBowler}
+                    onChange={(e) => setRulesPreset({ ...rulesPreset, maxOversPerBowler: Number(e.target.value) })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold bg-white text-slate-900"
+                  />
+                  <p className="text-[11px] text-slate-500">Prevents single bowler dominance.</p>
+                </div>
+
+                {/* Powerplay Overs */}
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                  <label className="font-bold text-slate-700 block">Powerplay Overs (Mandatory)</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={Math.floor(rulesPreset.oversPerInnings / 2)}
+                    value={rulesPreset.powerplayOvers}
+                    onChange={(e) => setRulesPreset({ ...rulesPreset, powerplayOvers: Number(e.target.value) })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold bg-white text-slate-900"
+                  />
+                  <p className="text-[11px] text-slate-500">Only 2 fielders allowed outside 30-yard circle.</p>
+                </div>
+
+                {/* Free Hit & Extras Toggle */}
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                  <label className="font-bold text-slate-700 block">Free Hit on Foot/Height No-Ball</label>
+                  <div className="flex items-center gap-4 pt-1">
+                    <label className="flex items-center gap-2 font-bold cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={rulesPreset.freeHitOnNoBall}
+                        onChange={(e) => setRulesPreset({ ...rulesPreset, freeHitOnNoBall: e.target.checked })}
+                        className="w-4 h-4 text-emerald-600 rounded"
+                      />
+                      <span>Active</span>
+                    </label>
+                    <label className="flex items-center gap-2 font-bold cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={rulesPreset.superOver}
+                        onChange={(e) => setRulesPreset({ ...rulesPreset, superOver: e.target.checked })}
+                        className="w-4 h-4 text-emerald-600 rounded"
+                      />
+                      <span>Super Over on Tie</span>
+                    </label>
+                  </div>
+                </div>
+
+                {/* Box Boundary & Last Man Batting */}
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                  <label className="font-bold text-slate-700 block">Local Ground Constraints</label>
+                  <div className="flex items-center gap-4 pt-1">
+                    <label className="flex items-center gap-2 font-bold cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={rulesPreset.boxBoundaryRule}
+                        onChange={(e) => setRulesPreset({ ...rulesPreset, boxBoundaryRule: e.target.checked })}
+                        className="w-4 h-4 text-emerald-600 rounded"
+                      />
+                      <span>Box Boundary (School Ground)</span>
+                    </label>
+                  </div>
+                  <p className="text-[11px] text-slate-500">Direct hit to wall counts as 1 or 2 runs based on agreement.</p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 7. BUDGET & LEDGER */}
+          {activeMenu === 'budget' && (
+            <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                <div>
+                  <h2 className="text-xl font-black text-[#102D24]">Tournament Cash & Expense Ledger</h2>
+                  <p className="text-xs text-slate-500">
+                    Transparent financial bookkeeping for entry fees, sponsor funds, ground logistics, and prize payouts.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => {
+                      setNotificationStatus('Ledger export generated in CSV!');
+                      setTimeout(() => setNotificationStatus(null), 3000);
+                    }}
+                    className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition-colors"
+                  >
+                    Export Statement
+                  </button>
+                </div>
+              </div>
+
+              {/* Financial Summary Cards */}
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+                <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-950">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 block">Entry Fees Collected</span>
+                  <div className="text-2xl font-black text-[#16A36A] mt-1">
+                    ₹{entryFeeList.filter(e => e.status === 'paid').reduce((a, c) => a + c.fee, 0).toLocaleString()}
+                  </div>
+                  <span className="text-[11px] text-emerald-700 font-semibold">
+                    {entryFeeList.filter(e => e.status === 'paid').length} of {entryFeeList.length} teams paid
+                  </span>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-blue-50 border border-blue-200 text-blue-950">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-blue-700 block">Sponsor Inflows</span>
+                  <div className="text-2xl font-black text-blue-700 mt-1">
+                    ₹{sponsorList.reduce((a, c) => a + c.amount, 0).toLocaleString()}
+                  </div>
+                  <span className="text-[11px] text-blue-700 font-semibold">{sponsorList.length} local sponsors</span>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-red-50 border border-red-200 text-red-950">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-red-700 block">Total Expenses</span>
+                  <div className="text-2xl font-black text-red-600 mt-1">
+                    ₹{expensesList.reduce((a, c) => a + c.amount, 0).toLocaleString()}
+                  </div>
+                  <span className="text-[11px] text-red-700 font-semibold">{expensesList.length} expense line items</span>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-slate-900 border border-emerald-500/30 text-white">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-400 block">Net Surplus in Hand</span>
+                  <div className="text-2xl font-black text-emerald-300 mt-1">
+                    ₹{(
+                      entryFeeList.filter(e => e.status === 'paid').reduce((a, c) => a + c.fee, 0) +
+                      sponsorList.reduce((a, c) => a + c.amount, 0) -
+                      expensesList.reduce((a, c) => a + c.amount, 0)
+                    ).toLocaleString()}
+                  </div>
+                  <span className="text-[11px] text-slate-300 font-semibold">Allocated for Champion Prizes</span>
+                </div>
+              </div>
+
+              {/* Two Column Breakdown: Entry Fees & Expenses */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 text-xs">
+                {/* Team Entry Fee Ledger */}
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                  <h3 className="font-bold text-slate-800 text-sm flex items-center justify-between">
+                    <span>Team Entry Fee Ledger (₹2,000 / team)</span>
+                    <span className="text-xs text-amber-600 font-semibold">
+                      ₹{entryFeeList.filter(e => e.status === 'pending').reduce((a, c) => a + c.fee, 0).toLocaleString()} Pending
+                    </span>
+                  </h3>
+                  <div className="space-y-2">
+                    {entryFeeList.map((entry) => (
+                      <div key={entry.id} className="p-2.5 rounded-xl bg-white border border-slate-200 flex items-center justify-between">
+                        <div>
+                          <span className="font-bold text-slate-900 block">{entry.team}</span>
+                          <span className="text-[11px] text-slate-500">Status: {entry.date}</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono font-bold text-slate-800">₹{entry.fee}</span>
+                          {entry.status === 'paid' ? (
+                            <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                              Paid
+                            </span>
+                          ) : (
+                            <button
+                              onClick={() => {
+                                setEntryFeeList(entryFeeList.map(item => item.id === entry.id ? { ...item, status: 'paid', date: 'Just Now' } : item));
+                                setNotificationStatus(`Marked ${entry.team} entry fee as Paid!`);
+                                setTimeout(() => setNotificationStatus(null), 3000);
+                              }}
+                              className="px-2 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-[10px] transition-colors"
+                            >
+                              Collect ₹2,000
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Tournament Expenses List */}
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                  <h3 className="font-bold text-slate-800 text-sm flex items-center justify-between">
+                    <span>Tournament Expenses Breakdown</span>
+                    <span className="text-xs text-slate-500">Verified Vouchers</span>
+                  </h3>
+                  <div className="space-y-2">
+                    {expensesList.map((expense) => (
+                      <div key={expense.id} className="p-2.5 rounded-xl bg-white border border-slate-200 flex items-center justify-between">
+                        <div>
+                          <span className="font-bold text-slate-900 block">{expense.title}</span>
+                          <span className="text-[10px] text-slate-500 uppercase">{expense.category}</span>
+                        </div>
+                        <span className="font-mono font-bold text-red-600">-₹{expense.amount.toLocaleString()}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* AUCTION TAB */}
+          {activeMenu === 'auction' && (
+            <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-600">
+                    <Gavel className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-xl font-black text-[#102D24]">Live IPL-Style Player Auction Stage</h2>
+                    <p className="text-xs text-slate-500">
+                      Live bidding podium, team purse allocations, and real-time squad acquisitions.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setAuctionModalOpen(true)}
+                  className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs transition-all shadow active:scale-95 flex items-center gap-2"
+                >
+                  <Gavel size={14} />
+                  <span>Launch Live Auction Stage</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
+                  <span className="text-[10px] text-slate-500 uppercase font-bold block">Participating Clubs</span>
+                  <div className="text-2xl font-black text-[#102D24]">4 Clubs</div>
+                  <span className="text-slate-500 text-[11px]">₹50,000 purse per team</span>
+                </div>
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
+                  <span className="text-[10px] text-slate-500 uppercase font-bold block">Registered Auction Pool</span>
+                  <div className="text-2xl font-black text-[#16A36A]">48 Players</div>
+                  <span className="text-slate-500 text-[11px]">Base price from ₹1,000</span>
+                </div>
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
+                  <span className="text-[10px] text-slate-500 uppercase font-bold block">Auction Status</span>
+                  <div className="text-2xl font-black text-amber-600">Ready to Bid</div>
+                  <span className="text-slate-500 text-[11px]">Stage online & synchronized</span>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* SPONSORS TAB */}
+          {activeMenu === 'sponsors' && (
+            <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-600">
+                    <Award className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-xl font-black text-[#102D24]">Local Business Sponsor Kit & Certificates</h2>
+                    <p className="text-xs text-slate-500">
+                      Generate official sponsorship proposals for local market shops and frameable certificates of honor.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setSponsorModalOpen(true)}
+                  className="px-4 py-2 rounded-xl bg-[#16A36A] hover:bg-emerald-600 text-white font-bold text-xs transition-all shadow flex items-center gap-2"
+                >
+                  <Award size={14} />
+                  <span>Open Sponsor Proposal Kit</span>
+                </button>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-950 flex items-center justify-between">
+                <div>
+                  <span className="font-bold text-sm block">Mahagama & Sarotiya Market Sponsorship Outreach</span>
+                  <p className="text-slate-600 mt-0.5">Title Partner (₹25k), Powered-By (₹15k), and Match Ball (₹5k) templates ready for instant export.</p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* DLS TAB */}
+          {activeMenu === 'dls' && (
+            <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-600">
+                    <CloudRain className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-xl font-black text-[#102D24]">Rain DLS Revised Target Calculator</h2>
+                    <p className="text-xs text-slate-500">
+                      Mathematically accurate, dispute-free revised target calculations for rain-interrupted matches.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setRainDlsModalOpen(true)}
+                  className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs transition-all shadow flex items-center gap-2"
+                >
+                  <CloudRain size={14} />
+                  <span>Calculate Revised Target</span>
+                </button>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-blue-50 border border-blue-200 text-xs text-blue-950 flex items-center justify-between">
+                <div>
+                  <span className="font-bold text-sm block">Standard T10/T16/T20 Rain Curtailment Algorithm</span>
+                  <p className="text-slate-600 mt-0.5">Calculates required targets for both between-innings curtailment and mid-chase stoppages.</p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 8. AI PRESS & UMPIRE BOT */}
+          {activeMenu === 'ai_tools' && (
+            <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-600">
+                    <Sparkles className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-xl font-black text-[#102D24]">AI Match Press & Umpire Assistant Suite</h2>
+                    <p className="text-xs text-slate-500">
+                      Automated press release writer for Hindi/English newspapers and instant rulebook dispute assistant.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5 text-xs">
+                {/* Press Release Card */}
+                <div className="p-5 rounded-2xl bg-purple-50/60 border border-purple-200 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="font-black text-sm text-purple-950">AI Newspaper Press Release Generator</span>
+                    <span className="px-2 py-0.5 rounded-full bg-purple-200 text-purple-900 font-bold text-[10px]">
+                      Hindi & English
+                    </span>
+                  </div>
+                  <p className="text-slate-600 leading-relaxed">
+                    Instantly draft publication-ready press releases for local dailies (Dainik Jagran, Prabhat Khabar, Hindustan) with official match quotes and top performer highlights.
+                  </p>
+                  <button
+                    onClick={() => setAiReportModalOpen(true)}
+                    className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold transition-all shadow active:scale-95"
+                  >
+                    <Sparkles className="w-4 h-4" />
+                    <span>Launch AI Press Release Writer</span>
+                  </button>
+                </div>
+
+                {/* Umpire Assistant Card */}
+                <div className="p-5 rounded-2xl bg-blue-50/60 border border-blue-200 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="font-black text-sm text-blue-950">Umpire Mitra Rulebook AI</span>
+                    <span className="px-2 py-0.5 rounded-full bg-blue-200 text-blue-900 font-bold text-[10px]">
+                      Dispute Resolver
+                    </span>
+                  </div>
+                  <p className="text-slate-600 leading-relaxed">
+                    Resolve heated ground disagreements on bowler quotas, school box boundary rules, no-ball free hits, or super overs in seconds with official citations.
+                  </p>
+                  <button
+                    onClick={() => setAiUmpireModalOpen(true)}
+                    className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold transition-all shadow active:scale-95"
+                  >
+                    <BookOpen className="w-4 h-4" />
+                    <span>Open Umpire Mitra Assistant</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 9. WHATSAPP */}
+          {activeMenu === 'whatsapp' && (
+            <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
+              <div className="flex items-center justify-between border-b pb-3">
+                <div>
+                  <h2 className="text-xl font-black text-[#102D24]">WhatsApp Linked Device Connection</h2>
+                  <p className="text-xs text-slate-500">Optional QR-based linked device for automated tournament updates.</p>
+                </div>
+                <Link
+                  href="/dashboard/whatsapp"
+                  className="bg-[#102D24] hover:bg-[#16A36A] text-white font-bold px-4 py-2 rounded-xl text-xs"
+                >
+                  Open QR Scanner →
+                </Link>
+              </div>
+              <div className="p-4 bg-amber-50 rounded-2xl border border-amber-200 text-xs text-amber-950 space-y-1">
+                <div className="font-bold flex items-center gap-1.5 text-amber-900">
+                  <Shield size={16} />
+                  <span>Decoupled Experimental Session</span>
+                </div>
+                <p>
+                  Linking your WhatsApp number uses web linked device sessions. It is isolated from Vercel serverless functions, protecting tournament scoring even if WhatsApp updates platform policies.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* 9. SETTINGS */}
+          {activeMenu === 'settings' && (
+            <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
+              <h2 className="text-xl font-black text-[#102D24]">Organizer Club Profile</h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Club Name</label>
+                  <input
+                    type="text"
+                    disabled
+                    value="Sarotiya Youth Cricket Club"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-slate-600 font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Registered Ground</label>
+                  <input
+                    type="text"
+                    disabled
+                    value="Gandhi Maidan, Sarotiya (PIN: 814165)"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-slate-600 font-bold"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+        </main>
+      </div>
+
+      {/* Match Poster & WhatsApp Graphic Modal */}
+      <MatchPosterModal
+        isOpen={posterModalOpen}
+        onClose={() => setPosterModalOpen(false)}
+        tournamentName="Sarotiya Premier League 2026"
+        matchTitle="Match 7 • Group A"
+        locality="Gandhi Maidan, Sarotiya (Godda 814165)"
+      />
+
+      {/* Official Digital Player ID Pass Modal */}
+      <PlayerIdCardModal
+        isOpen={playerIdModalOpen}
+        onClose={() => setPlayerIdModalOpen(false)}
+      />
+
+      {/* AI Match Press Release Modal */}
+      <AiMatchReportModal
+        isOpen={aiReportModalOpen}
+        onClose={() => setAiReportModalOpen(false)}
+      />
+
+      {/* AI Umpire Mitra Rule Resolver Modal */}
+      <AiUmpireBotModal
+        isOpen={aiUmpireModalOpen}
+        onClose={() => setAiUmpireModalOpen(false)}
+      />
+
+      {/* IPL-Style Live Player Auction Room Modal */}
+      <AuctionRoomModal
+        isOpen={auctionModalOpen}
+        onClose={() => setAuctionModalOpen(false)}
+        tournamentName="Sarotiya Premier League 2026"
+      />
+
+      {/* Local Sponsor Proposal & Certificate Modal */}
+      <SponsorPitchModal
+        isOpen={sponsorModalOpen}
+        onClose={() => setSponsorModalOpen(false)}
+        tournamentName="Sarotiya Premier League 2026"
+        organizerName="Sarotiya Youth Cricket Club"
+      />
+
+      {/* Rain DLS Revised Target Modal */}
+      <RainDlsModal
+        isOpen={rainDlsModalOpen}
+        onClose={() => setRainDlsModalOpen(false)}
+        initialOriginalOvers={16}
+        initialTeam1Score={168}
+        initialTeam1Wickets={4}
+      />
+    </div>
+  );
+}

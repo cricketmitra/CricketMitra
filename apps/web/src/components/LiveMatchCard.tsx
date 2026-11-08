@@ -1,0 +1,322 @@
+'use client';
+
+import React, { useState } from 'react';
+import Link from 'next/link';
+import { MatchScoreSnapshot } from '@cricketmitra/shared';
+import { Activity, ArrowRight, Shield, Zap, Share2, Sparkles, CloudRain } from 'lucide-react';
+import { MatchPosterModal } from './MatchPosterModal';
+import { AiMatchReportModal } from './AiMatchReportModal';
+import { RainDlsModal } from './RainDlsModal';
+import { FanCheerMeter } from './FanCheerMeter';
+import { calculateWinProbability } from '../lib/cricketAiService';
+
+interface LiveMatchCardProps {
+  snapshot: MatchScoreSnapshot;
+  tournamentName?: string;
+  roundName?: string;
+  venueName?: string;
+}
+
+export default function LiveMatchCard({
+  snapshot,
+  tournamentName = 'Sarotiya Premier League 2026',
+  roundName = 'Group Match (Live)',
+  venueName = 'Gandhi Maidan, Sarotiya',
+}: LiveMatchCardProps) {
+  const [showPoster, setShowPoster] = useState(false);
+  const [showAiReport, setShowAiReport] = useState(false);
+  const [showDls, setShowDls] = useState(false);
+
+  const winProb = calculateWinProbability({
+    target: snapshot.target_runs || 165,
+    currentRuns: snapshot.total_runs,
+    currentWickets: snapshot.total_wickets,
+    ballsRemaining: snapshot.balls_remaining || 46,
+    currentRunRate: snapshot.current_run_rate,
+    requiredRunRate: snapshot.required_run_rate || 6.13,
+  });
+  return (
+    <div className="bg-white rounded-2xl border-2 border-[#16A36A] shadow-xl overflow-hidden transition-all hover:shadow-2xl">
+      {/* Top Header */}
+      <div className="bg-[#102D24] text-white px-4 py-3 flex items-center justify-between border-b border-emerald-800">
+        <div className="flex items-center gap-2">
+          <span className="flex h-3 w-3 relative">
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+            <span className="relative inline-flex rounded-full h-3 w-3 bg-red-500"></span>
+          </span>
+          <span className="text-xs font-black tracking-wider text-red-400 uppercase">
+            LIVE MATCH
+          </span>
+          <span className="text-xs text-emerald-300">• {tournamentName}</span>
+        </div>
+        <span className="text-xs text-amber-300 font-medium">{roundName}</span>
+      </div>
+
+      {/* Main Scoreboard Area */}
+      <div className="p-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+          {/* Batting Team (Chasing or Setting) */}
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="text-xs bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded">
+                Batting
+              </span>
+              <span className="text-xs text-slate-500">2nd Innings</span>
+            </div>
+            <h3 className="text-xl sm:text-2xl font-black text-[#102D24] mt-1">
+              {snapshot.batting_team_name}
+            </h3>
+          </div>
+
+          {/* Big Score Display */}
+          <div className="flex items-baseline gap-2">
+            <span className="text-4xl sm:text-5xl font-black text-[#16A36A] tracking-tight">
+              {snapshot.total_runs}/{snapshot.total_wickets}
+            </span>
+            <span className="text-sm sm:text-base font-semibold text-slate-500">
+              ({snapshot.overs_formatted} / {snapshot.max_overs} ov)
+            </span>
+          </div>
+        </div>
+
+        {/* Target and Equation Box */}
+        {snapshot.target_runs && snapshot.runs_needed !== undefined && snapshot.balls_remaining !== undefined && (
+          <div className="my-3 bg-emerald-50 border border-emerald-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+            <div className="flex items-center gap-2 font-bold text-emerald-950">
+              <Zap size={16} className="text-[#16A36A]" />
+              <span>
+                Need <span className="text-[#16A36A] text-base font-black">{snapshot.runs_needed}</span> runs to win ({snapshot.balls_remaining} balls remaining)
+              </span>
+            </div>
+            <div className="flex items-center gap-3 text-slate-600 font-medium">
+              <span>CRR: <strong className="text-slate-900">{snapshot.current_run_rate}</strong></span>
+              {snapshot.required_run_rate !== undefined && (
+                <span>RRR: <strong className="text-amber-600">{snapshot.required_run_rate}</strong></span>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* AI Win-Probability Win-O-Meter */}
+        <div className="my-3 p-3 bg-gradient-to-r from-emerald-950 via-slate-900 to-blue-950 rounded-xl border border-emerald-500/30 text-white space-y-2">
+          <div className="flex items-center justify-between text-xs">
+            <div className="flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+              <span className="font-bold text-amber-300">AI Win-O-Meter</span>
+            </div>
+            <span className="text-[11px] text-slate-300">{winProb.narrativeText}</span>
+          </div>
+
+          <div className="space-y-1">
+            <div className="h-2 rounded-full bg-slate-800 flex overflow-hidden">
+              <div
+                style={{ width: `${winProb.battingTeamWinPercent}%` }}
+                className="bg-emerald-500 transition-all duration-500"
+              />
+              <div
+                style={{ width: `${winProb.bowlingTeamWinPercent}%` }}
+                className="bg-blue-500 transition-all duration-500"
+              />
+            </div>
+            <div className="flex justify-between text-[11px] font-bold">
+              <span className="text-emerald-400">{snapshot.batting_team_name}: {winProb.battingTeamWinPercent}%</span>
+              <span className="text-blue-400">Defending: {winProb.bowlingTeamWinPercent}%</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Batsmen and Bowler on Field */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 my-4 bg-slate-50 p-3 rounded-xl border border-slate-200">
+          {/* Batsmen */}
+          <div className="space-y-1.5 text-xs sm:text-sm">
+            <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+              Batsmen at Crease
+            </div>
+            <div className="flex justify-between items-center font-bold text-slate-800">
+              <span className="flex items-center gap-1 text-emerald-800">
+                {snapshot.current_striker.player_name} *
+              </span>
+              <span>
+                {snapshot.current_striker.runs}{' '}
+                <span className="text-slate-400 font-normal">({snapshot.current_striker.balls}b)</span>
+              </span>
+            </div>
+            <div className="flex justify-between items-center font-medium text-slate-700">
+              <span>{snapshot.current_non_striker.player_name}</span>
+              <span>
+                {snapshot.current_non_striker.runs}{' '}
+                <span className="text-slate-400 font-normal">({snapshot.current_non_striker.balls}b)</span>
+              </span>
+            </div>
+          </div>
+
+          {/* Bowler */}
+          <div className="space-y-1.5 text-xs sm:text-sm sm:border-l sm:border-slate-200 sm:pl-3">
+            <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+              Current Bowler
+            </div>
+            <div className="flex justify-between items-center font-bold text-slate-800">
+              <span>{snapshot.current_bowler.player_name}</span>
+              <span className="text-slate-600">
+                {snapshot.current_bowler.wickets}/{snapshot.current_bowler.runs_conceded}{' '}
+                <span className="text-slate-400 font-normal">({snapshot.current_bowler.overs_formatted} ov)</span>
+              </span>
+            </div>
+            <div className="text-xs text-slate-500 flex justify-between">
+              <span>Economy: {snapshot.current_bowler.economy}</span>
+              <span>Partnership: {snapshot.partnership.runs} ({snapshot.partnership.balls}b)</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Fan Cheering & Noise Meter */}
+        <div className="my-4">
+          <FanCheerMeter
+            teamAName={snapshot.batting_team_name}
+            teamBName="Sarotiya Super Kings"
+          />
+        </div>
+
+        {/* Recent Balls Reel */}
+        <div className="flex items-center justify-between gap-2 mt-3 pt-3 border-t border-slate-100">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-600">
+            <span>Recent Balls:</span>
+            <div className="flex items-center gap-1 flex-wrap">
+              {snapshot.recent_balls.map((ball, idx) => {
+                const isWicket = ball.includes('W');
+                const isSix = ball === '6';
+                const isFour = ball === '4';
+                const isExtra = ball.includes('wd') || ball.includes('nb');
+                return (
+                  <span
+                    key={idx}
+                    className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-black ${
+                      isWicket
+                        ? 'bg-red-600 text-white'
+                        : isSix
+                        ? 'bg-purple-600 text-white'
+                        : isFour
+                        ? 'bg-blue-600 text-white'
+                        : isExtra
+                        ? 'bg-amber-100 text-amber-900 border border-amber-300'
+                        : 'bg-slate-200 text-slate-700'
+                    }`}
+                  >
+                    {ball}
+                  </span>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* CTAs */}
+        <div className="mt-4 pt-3 flex items-center justify-between gap-2">
+          <span className="text-xs text-slate-500 flex items-center gap-1">
+            📍 {venueName}
+          </span>
+          <div className="flex items-center gap-2 flex-wrap justify-end">
+            <button
+              onClick={() => setShowDls(true)}
+              className="bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-300 font-bold px-3 py-1.5 rounded-lg text-xs flex items-center gap-1.5 transition-colors"
+            >
+              <CloudRain size={13} className="text-blue-600" />
+              <span>Rain DLS</span>
+            </button>
+            <button
+              onClick={() => setShowAiReport(true)}
+              className="bg-purple-50 hover:bg-purple-100 text-purple-900 border border-purple-300 font-bold px-3 py-1.5 rounded-lg text-xs flex items-center gap-1.5 transition-colors"
+            >
+              <Sparkles size={13} className="text-purple-600" />
+              <span>AI News Report</span>
+            </button>
+            <button
+              onClick={() => setShowPoster(true)}
+              className="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 font-bold px-3 py-1.5 rounded-lg text-xs flex items-center gap-1.5 transition-colors"
+            >
+              <Share2 size={13} />
+              <span>Share Poster</span>
+            </button>
+            <Link
+              href={`/scorer/${snapshot.match_id}`}
+              className="bg-amber-100 hover:bg-amber-200 text-amber-900 font-semibold px-3 py-1.5 rounded-lg text-xs transition-colors"
+            >
+              Scorer Console
+            </Link>
+            <Link
+              href={`/match/${snapshot.match_id}`}
+              className="bg-[#102D24] hover:bg-emerald-900 text-white font-semibold px-3.5 py-1.5 rounded-lg text-xs flex items-center gap-1 transition-colors"
+            >
+              <span>Full Scorecard</span>
+              <ArrowRight size={14} />
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      <AiMatchReportModal
+        isOpen={showAiReport}
+        onClose={() => setShowAiReport(false)}
+        matchData={{
+          tournamentName,
+          matchNumber: roundName,
+          venue: venueName,
+          teamA: {
+            name: 'Sarotiya Super Kings',
+            score: 168,
+            wickets: 4,
+            overs: '16.0',
+            topBatter: { name: 'Md. Faisal', runs: 68, balls: 28, fours: 5, sixes: 4 },
+          },
+          teamB: {
+            name: snapshot.batting_team_name,
+            score: snapshot.total_runs,
+            wickets: snapshot.total_wickets,
+            overs: snapshot.overs_formatted,
+            topBatter: { name: snapshot.current_striker.player_name, runs: snapshot.current_striker.runs, balls: snapshot.current_striker.balls, fours: 4, sixes: 2 },
+          },
+          result: 'Match in Progress',
+          winnerTeam: 'Sarotiya Super Kings',
+          margin: '18 runs',
+          manOfTheMatch: {
+            name: 'Md. Faisal',
+            team: 'Sarotiya Super Kings',
+            performance: '68 runs (28b, 4x6, 5x4)',
+            points: 113,
+          },
+        }}
+      />
+
+      <MatchPosterModal
+        isOpen={showPoster}
+        onClose={() => setShowPoster(false)}
+        tournamentName={tournamentName}
+        matchTitle={roundName}
+        locality={venueName}
+        teamA={{
+          name: snapshot.batting_team_name,
+          score: `${snapshot.total_runs}/${snapshot.total_wickets}`,
+          overs: `${snapshot.overs_formatted} ov`,
+        }}
+        teamB={{
+          name: 'Sarotiya Super Kings',
+          score: '168/4',
+          overs: '16.0 ov',
+        }}
+        resultSummary={
+          snapshot.runs_needed !== undefined && snapshot.balls_remaining !== undefined
+            ? `Need ${snapshot.runs_needed} runs to win in ${snapshot.balls_remaining} balls`
+            : 'Match in Progress'
+        }
+      />
+
+      <RainDlsModal
+        isOpen={showDls}
+        onClose={() => setShowDls(false)}
+        initialOriginalOvers={16}
+        initialTeam1Score={168}
+        initialTeam1Wickets={4}
+      />
+    </div>
+  );
+}

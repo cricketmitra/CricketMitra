@@ -1,0 +1,61 @@
+/**
+ * CricketMitra - Admin Authentication Bridge
+ * Compatible with Unified Multi-Role Authentication Service
+ */
+
+import { DEMO_ACCOUNTS, UserSession } from './authService';
+
+export const DEFAULT_ADMIN_CREDENTIALS = {
+  loginId: DEMO_ACCOUNTS.admin.loginId,
+  username: DEMO_ACCOUNTS.admin.username,
+  password: DEMO_ACCOUNTS.admin.password,
+  role: 'admin',
+  name: DEMO_ACCOUNTS.admin.name,
+} as const;
+
+export interface AdminUser {
+  id: string;
+  loginId: string;
+  name: string;
+  role: 'admin';
+  authenticatedAt: string;
+}
+
+const ADMIN_STORAGE_KEY = 'cricketmitra_admin_session';
+
+export function verifyAdminCredentials(loginId: string, password: string): boolean {
+  const normalizedInput = loginId.trim().toLowerCase();
+  const validId =
+    normalizedInput === DEFAULT_ADMIN_CREDENTIALS.loginId.toLowerCase() ||
+    normalizedInput === DEFAULT_ADMIN_CREDENTIALS.username.toLowerCase();
+
+  return validId && password === DEFAULT_ADMIN_CREDENTIALS.password;
+}
+
+export function saveAdminSession(adminUser: AdminUser): void {
+  if (typeof window !== 'undefined') {
+    localStorage.setItem(ADMIN_STORAGE_KEY, JSON.stringify(adminUser));
+  }
+}
+
+export function getAdminSession(): AdminUser | null {
+  if (typeof window === 'undefined') return null;
+  const raw = localStorage.getItem(ADMIN_STORAGE_KEY);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as AdminUser;
+  } catch {
+    return null;
+  }
+}
+
+export function clearAdminSession(): void {
+  if (typeof window !== 'undefined') {
+    localStorage.removeItem(ADMIN_STORAGE_KEY);
+    localStorage.removeItem('cricketmitra_user_session');
+  }
+}
+
+export function isAdminAuthenticated(): boolean {
+  return getAdminSession() !== null;
+}

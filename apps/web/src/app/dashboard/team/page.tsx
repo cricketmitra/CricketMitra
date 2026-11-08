@@ -1,0 +1,668 @@
+'use client';
+
+import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
+import {
+  Users,
+  LayoutDashboard,
+  Trophy,
+  Shield,
+  PlusCircle,
+  Calendar,
+  MapPin,
+  CheckCircle,
+  Clock,
+  UserPlus,
+  ArrowRight,
+  TrendingUp,
+  Shirt,
+  Trash2,
+  Edit2,
+  Check,
+  Menu,
+  X,
+  LogOut,
+  Settings,
+  ShieldCheck,
+  Gavel,
+} from 'lucide-react';
+import { getCurrentSession, clearSession, UserSession } from '../../../lib/authService';
+import { PlayerIdCardModal } from '../../../components/PlayerIdCardModal';
+import { AuctionRoomModal } from '../../../components/AuctionRoomModal';
+
+export default function TeamCaptainDashboardPage() {
+  const [session, setSession] = useState<UserSession | null>(null);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [cardModalOpen, setCardModalOpen] = useState(false);
+  const [auctionOpen, setAuctionOpen] = useState(false);
+  const [selectedPlayer, setSelectedPlayer] = useState<any>(null);
+  const [activeMenu, setActiveMenu] = useState<
+    'overview' | 'squad' | 'playing_xi' | 'enroll' | 'tournaments' | 'matches' | 'settings' | 'auction'
+  >('overview');
+
+  const handleOpenPlayerCard = (p: any) => {
+    setSelectedPlayer({
+      id: `PL-GODDA-2026-${p.jersey * 11}`,
+      fullName: p.name.replace(/ \((C|VC|WK)\)/, ''),
+      jerseyNumber: p.jersey,
+      teamName: 'Sarotiya Super Kings',
+      role: p.role,
+      battingStyle: p.batting,
+      bowlingStyle: p.bowling,
+      locality: 'Sarotiya, Mahagama (Godda, 814165)',
+      aadhaarVerified: true,
+      registrationDate: 'January 2026',
+      statsSummary: {
+        matches: 12,
+        runs: p.runs,
+        wickets: p.wickets,
+        highestScore: p.runs > 100 ? 76 : 38,
+      },
+    });
+    setCardModalOpen(true);
+  };
+
+  const [squad, setSquad] = useState([
+    { id: 'p1', name: 'Aman Kumar (C)', role: 'All-Rounder', batting: 'Right Hand', bowling: 'Right-arm Fast', runs: 342, wickets: 14, inPlayingXI: true, jersey: 7 },
+    { id: 'p2', name: 'Vicky Singh (VC)', role: 'Batsman', batting: 'Right Hand', bowling: 'Right-arm Offbreak', runs: 385, wickets: 0, inPlayingXI: true, jersey: 18 },
+    { id: 'p3', name: 'Rohit Mandal (WK)', role: 'Wicketkeeper Batsman', batting: 'Right Hand', bowling: 'None', runs: 184, wickets: 0, inPlayingXI: true, jersey: 1 },
+    { id: 'p4', name: 'Md. Imran', role: 'Bowler', batting: 'Right Hand', bowling: 'Left-arm Fast Medium', runs: 42, wickets: 16, inPlayingXI: true, jersey: 99 },
+    { id: 'p5', name: 'Pankaj Kumar', role: 'All-Rounder', batting: 'Left Hand', bowling: 'Right-arm Legbreak', runs: 198, wickets: 11, inPlayingXI: true, jersey: 10 },
+    { id: 'p6', name: 'Suraj Soren', role: 'Batsman', batting: 'Right Hand', bowling: 'None', runs: 154, wickets: 0, inPlayingXI: true, jersey: 45 },
+    { id: 'p7', name: 'Deepak Murmu', role: 'Bowler', batting: 'Right Hand', bowling: 'Right-arm Medium', runs: 28, wickets: 12, inPlayingXI: true, jersey: 8 },
+    { id: 'p8', name: 'Ashish Paswan', role: 'Bowler', batting: 'Right Hand', bowling: 'Right-arm Offbreak', runs: 16, wickets: 9, inPlayingXI: true, jersey: 23 },
+    { id: 'p9', name: 'Bittu Kumar', role: 'Batsman', batting: 'Left Hand', bowling: 'None', runs: 112, wickets: 0, inPlayingXI: true, jersey: 11 },
+    { id: 'p10', name: 'Gautam Sharma', role: 'All-Rounder', batting: 'Right Hand', bowling: 'Right-arm Medium', runs: 85, wickets: 6, inPlayingXI: true, jersey: 5 },
+    { id: 'p11', name: 'Kunal Roy', role: 'Bowler', batting: 'Right Hand', bowling: 'Right-arm Fast', runs: 12, wickets: 8, inPlayingXI: true, jersey: 17 },
+    { id: 'p12', name: 'Manish Pandey', role: 'Batsman', batting: 'Right Hand', bowling: 'Right-arm Medium', runs: 45, wickets: 0, inPlayingXI: false, jersey: 19 },
+    { id: 'p13', name: 'Ravi Teja', role: 'Bowler', batting: 'Right Hand', bowling: 'Left-arm Orthodox', runs: 15, wickets: 3, inPlayingXI: false, jersey: 33 },
+  ]);
+
+  const [newPlayer, setNewPlayer] = useState({ name: '', role: 'All-Rounder', batting: 'Right Hand', bowling: 'Right-arm Medium', jersey: 25 });
+  const [teamNotice, setTeamNotice] = useState<string | null>(null);
+
+  // Tournament applications state
+  const [tournaments, setTournaments] = useState([
+    {
+      id: 'tr1',
+      name: 'Sarotiya Premier League 2026',
+      organizer: 'Sarotiya Youth Cricket Club',
+      format: 'T20 Leather Ball',
+      status: 'approved',
+      entryFee: 1500,
+      dates: '01 Nov – 15 Nov 2026',
+      points: 6,
+      rank: 1,
+    },
+    {
+      id: 'tr2',
+      name: 'Mahagama Champions Trophy 2026',
+      organizer: 'Mahagama Sports Association',
+      format: 'T10 Tennis Ball',
+      status: 'pending',
+      entryFee: 1000,
+      dates: 'Starts 18 Nov 2026',
+      points: 0,
+      rank: null,
+    },
+  ]);
+
+  useEffect(() => {
+    setSession(getCurrentSession());
+  }, []);
+
+  const handleLogout = () => {
+    clearSession();
+    window.location.href = '/login';
+  };
+
+  const handleTogglePlayingXI = (id: string) => {
+    const currentXI = squad.filter((p) => p.inPlayingXI);
+    const targetPlayer = squad.find((p) => p.id === id);
+
+    if (targetPlayer && !targetPlayer.inPlayingXI && currentXI.length >= 11) {
+      setTeamNotice('Playing XI limit reached (11 players). Please uncheck a player first.');
+      setTimeout(() => setTeamNotice(null), 3000);
+      return;
+    }
+
+    setSquad((prev) =>
+      prev.map((p) => (p.id === id ? { ...p, inPlayingXI: !p.inPlayingXI } : p))
+    );
+  };
+
+  const handleAddPlayer = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newPlayer.name.trim()) return;
+
+    setSquad([
+      ...squad,
+      {
+        id: `p-${Date.now()}`,
+        name: newPlayer.name.trim(),
+        role: newPlayer.role,
+        batting: newPlayer.batting,
+        bowling: newPlayer.bowling,
+        runs: 0,
+        wickets: 0,
+        inPlayingXI: squad.filter((p) => p.inPlayingXI).length < 11,
+        jersey: Number(newPlayer.jersey),
+      },
+    ]);
+    setNewPlayer({ name: '', role: 'All-Rounder', batting: 'Right Hand', bowling: 'Right-arm Medium', jersey: 25 });
+    setTeamNotice('New player successfully enrolled into Sarotiya Super Kings squad.');
+    setActiveMenu('squad');
+    setTimeout(() => setTeamNotice(null), 3000);
+  };
+
+  const playingXICount = squad.filter((p) => p.inPlayingXI).length;
+
+  const menuItems = [
+    { id: 'overview', label: 'Team Overview', icon: LayoutDashboard },
+    { id: 'squad', label: 'Full Squad Roster', icon: Users, count: squad.length },
+    { id: 'playing_xi', label: 'Starting XI Lineup', icon: Shirt, count: `${playingXICount}/11`, badgeColor: playingXICount === 11 ? 'bg-emerald-400 text-black' : 'bg-amber-400 text-black' },
+    { id: 'auction', label: 'Player Auction Stage', icon: Gavel, badgeColor: 'bg-amber-400 text-black', count: 'Live' },
+    { id: 'enroll', label: 'Enroll New Player', icon: UserPlus },
+    { id: 'tournaments', label: 'Tournament Entries', icon: Trophy, count: tournaments.length },
+    { id: 'matches', label: 'Fixtures & Results', icon: Calendar },
+    { id: 'settings', label: 'Club Information', icon: Settings },
+  ];
+
+  return (
+    <div className="min-h-screen bg-[#F4F7F5] flex flex-col">
+      {/* Top Bar */}
+      <div className="bg-[#102D24] text-white px-4 py-3 flex items-center justify-between border-b border-[#16A36A]/30 sticky top-0 z-40">
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => setSidebarOpen(!sidebarOpen)}
+            className="lg:hidden p-2 rounded-xl bg-emerald-950 text-emerald-200 border border-emerald-800"
+          >
+            {sidebarOpen ? <X size={18} /> : <Menu size={18} />}
+          </button>
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="text-base font-black text-white">Sarotiya Super Kings (SSK)</span>
+              <span className="text-[10px] bg-[#F4B942] text-[#102D24] font-black px-2 py-0.5 rounded-full uppercase">
+                Rank #1
+              </span>
+            </div>
+            <p className="text-[11px] text-emerald-300">
+              Captain: {session?.name || 'Aman Verma'} • Sarotiya (PIN: 814165)
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 text-xs">
+          <button
+            onClick={() => setAuctionOpen(true)}
+            className="flex items-center gap-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black px-3 py-1.5 rounded-xl transition-all shadow active:scale-95"
+          >
+            <Gavel size={14} />
+            <span>Join Auction</span>
+          </button>
+          <button
+            onClick={() => setActiveMenu('enroll')}
+            className="hidden sm:flex items-center gap-1.5 bg-[#16A36A] hover:bg-emerald-600 text-white font-bold px-3 py-1.5 rounded-xl shadow transition-colors"
+          >
+            <UserPlus size={14} />
+            <span>+ Enroll Player</span>
+          </button>
+          <button
+            onClick={handleLogout}
+            className="flex items-center gap-1.5 bg-red-600/80 hover:bg-red-700 text-white font-bold px-3 py-1.5 rounded-xl transition-colors"
+          >
+            <LogOut size={13} />
+            <span>Sign Out</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Main Layout: Left Sidebar + Right Work Area */}
+      <div className="flex-1 flex max-w-7xl w-full mx-auto">
+        {/* LEFT SIDEBAR MENU */}
+        <aside
+          className={`fixed inset-y-0 left-0 z-30 w-64 bg-[#102D24] text-white pt-16 lg:pt-0 transform transition-transform lg:translate-x-0 lg:static lg:block border-r border-[#16A36A]/30 shrink-0 ${
+            sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+          }`}
+        >
+          <div className="p-4 space-y-1">
+            <div className="text-[10px] font-black text-emerald-400 uppercase tracking-wider px-3 mb-2">
+              Team Menu
+            </div>
+
+            {menuItems.map((item) => {
+              const Icon = item.icon;
+              const isActive = activeMenu === item.id;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => {
+                    setActiveMenu(item.id as any);
+                    setSidebarOpen(false);
+                  }}
+                  className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold transition-all ${
+                    isActive
+                      ? 'bg-[#16A36A] text-white shadow-md'
+                      : 'text-emerald-100 hover:bg-emerald-900/60 hover:text-white'
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5">
+                    <Icon size={16} />
+                    <span>{item.label}</span>
+                  </div>
+                  {item.count !== undefined && (
+                    <span
+                      className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
+                        item.badgeColor || (isActive ? 'bg-[#102D24] text-white' : 'bg-emerald-950 text-emerald-300')
+                      }`}
+                    >
+                      {item.count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="p-4 mt-6 border-t border-emerald-900/60 text-xs space-y-2">
+            <div className="text-[10px] font-bold text-slate-400 uppercase">Season Record</div>
+            <div className="text-emerald-300 font-semibold text-[11px]">
+              3 Matches • 3 Wins • 0 Losses<br />
+              Net Run Rate: +1.450
+            </div>
+            <Link
+              href="/"
+              className="text-amber-400 hover:underline block text-[11px] font-bold pt-2"
+            >
+              ← Public Home
+            </Link>
+          </div>
+        </aside>
+
+        {/* RIGHT WORK AREA */}
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 space-y-6 overflow-y-auto">
+          {teamNotice && (
+            <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-center gap-2 text-xs font-bold text-emerald-900 animate-fadeIn">
+              <CheckCircle size={18} className="text-[#16A36A]" />
+              <span>{teamNotice}</span>
+            </div>
+          )}
+
+          {/* 1. OVERVIEW */}
+          {activeMenu === 'overview' && (
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-2xl font-black text-[#102D24]">Sarotiya Super Kings Headquarters</h2>
+                <p className="text-xs text-slate-500 mt-1">Manage squad lineup, player roles, and tournament entries.</p>
+              </div>
+
+              {/* KPI Cards */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm">
+                  <div className="text-xs font-bold text-slate-400 uppercase">SPL Standings</div>
+                  <div className="text-3xl font-black text-[#102D24] mt-1">Rank #1</div>
+                  <div className="text-xs text-emerald-600 font-semibold mt-1">6 Pts • Undefeated</div>
+                </div>
+
+                <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm">
+                  <div className="text-xs font-bold text-slate-400 uppercase">Match Record</div>
+                  <div className="text-3xl font-black text-[#16A36A] mt-1">3W - 0L</div>
+                  <div className="text-xs text-slate-500 mt-1">100% Win Rate</div>
+                </div>
+
+                <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm">
+                  <div className="text-xs font-bold text-slate-400 uppercase">Playing XI Lineup</div>
+                  <div className="text-3xl font-black text-[#102D24] mt-1">{playingXICount}/11</div>
+                  <div className="text-xs text-emerald-600 font-bold mt-1">Ready for Toss</div>
+                </div>
+
+                <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm">
+                  <div className="text-xs font-bold text-slate-400 uppercase">Total Squad</div>
+                  <div className="text-3xl font-black text-[#102D24] mt-1">{squad.length}</div>
+                  <div className="text-xs text-slate-500 mt-1">11 XI + 2 Reserves</div>
+                </div>
+              </div>
+
+              {/* Quick Actions */}
+              <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4">
+                <h3 className="font-black text-sm text-[#102D24] uppercase tracking-wider">
+                  Captain Actions
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <button
+                    onClick={() => setActiveMenu('playing_xi')}
+                    className="p-4 bg-emerald-50 hover:bg-emerald-100 rounded-2xl border border-emerald-200 text-left transition-colors"
+                  >
+                    <Shirt size={20} className="text-[#16A36A] mb-2" />
+                    <div className="font-bold text-xs text-[#102D24]">Set Starting XI Lineup</div>
+                    <div className="text-[11px] text-slate-500">Pick starting 11 players for today</div>
+                  </button>
+
+                  <button
+                    onClick={() => setActiveMenu('enroll')}
+                    className="p-4 bg-blue-50 hover:bg-blue-100 rounded-2xl border border-blue-200 text-left transition-colors"
+                  >
+                    <UserPlus size={20} className="text-blue-600 mb-2" />
+                    <div className="font-bold text-xs text-[#102D24]">Enroll New Player</div>
+                    <div className="text-[11px] text-slate-500">Add player with batting/bowling style</div>
+                  </button>
+
+                  <button
+                    onClick={() => setActiveMenu('tournaments')}
+                    className="p-4 bg-amber-50 hover:bg-amber-100 rounded-2xl border border-amber-200 text-left transition-colors"
+                  >
+                    <Trophy size={20} className="text-amber-600 mb-2" />
+                    <div className="font-bold text-xs text-[#102D24]">Browse Tournaments</div>
+                    <div className="text-[11px] text-slate-500">Register SSK into upcoming cups</div>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 2. FULL SQUAD */}
+          {activeMenu === 'squad' && (
+            <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden space-y-4">
+              <div className="p-5 border-b border-slate-100 flex justify-between items-center">
+                <div>
+                  <h2 className="text-xl font-black text-[#102D24]">Registered Squad Members ({squad.length})</h2>
+                  <p className="text-xs text-slate-500">Official player list registered with Godda District Cricket Circuit.</p>
+                </div>
+                <button
+                  onClick={() => setActiveMenu('enroll')}
+                  className="bg-[#102D24] hover:bg-[#16A36A] text-white font-bold px-3.5 py-1.5 rounded-xl text-xs flex items-center gap-1.5"
+                >
+                  <UserPlus size={14} />
+                  <span>Enroll Player</span>
+                </button>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-[#F4F7F5] text-slate-500 font-bold border-b border-slate-200">
+                    <tr>
+                      <th className="px-5 py-3.5">#</th>
+                      <th className="px-5 py-3.5">Player Name</th>
+                      <th className="px-5 py-3.5">Playing Role</th>
+                      <th className="px-5 py-3.5">Batting Hand</th>
+                      <th className="px-5 py-3.5">Bowling Type</th>
+                      <th className="px-5 py-3.5 text-right">Runs</th>
+                      <th className="px-5 py-3.5 text-right">Wickets</th>
+                      <th className="px-5 py-3.5 text-center">ID Pass</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {squad.map((p) => (
+                      <tr key={p.id} className="hover:bg-slate-50 transition-colors">
+                        <td className="px-5 py-3.5 font-mono font-bold text-slate-400">{p.jersey}</td>
+                        <td className="px-5 py-3.5 font-bold text-[#102D24]">
+                          {p.name}
+                          {p.inPlayingXI && (
+                            <span className="ml-2 text-[10px] bg-emerald-100 text-emerald-800 px-1.5 py-0.2 rounded font-extrabold uppercase">
+                              XI
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-5 py-3.5 text-slate-600">{p.role}</td>
+                        <td className="px-5 py-3.5 text-slate-500">{p.batting}</td>
+                        <td className="px-5 py-3.5 text-slate-500">{p.bowling}</td>
+                        <td className="px-5 py-3.5 text-right font-black text-amber-700">{p.runs}</td>
+                        <td className="px-5 py-3.5 text-right font-black text-purple-700">{p.wickets}</td>
+                        <td className="px-5 py-3.5 text-center">
+                          <button
+                            onClick={() => handleOpenPlayerCard(p)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[11px] font-bold border border-emerald-300 transition-colors active:scale-95"
+                          >
+                            <ShieldCheck size={13} className="text-[#16A36A]" />
+                            <span>View QR</span>
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* 3. PLAYING XI SELECTION */}
+          {activeMenu === 'playing_xi' && (
+            <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden space-y-4">
+              <div className="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-xl font-black text-[#102D24]">Starting Playing XI Selector</h2>
+                  <p className="text-xs text-slate-500">Toggle checkboxes to designate the 11 starting players for today&apos;s match.</p>
+                </div>
+                <div className="bg-emerald-50 text-emerald-800 text-xs font-bold px-3 py-1.5 rounded-xl border border-emerald-200">
+                  Selected: {playingXICount}/11 Players
+                </div>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-[#F4F7F5] text-slate-500 font-bold border-b border-slate-200">
+                    <tr>
+                      <th className="px-4 py-3 text-center">XI</th>
+                      <th className="px-4 py-3">#</th>
+                      <th className="px-5 py-3">Player Name</th>
+                      <th className="px-5 py-3">Role</th>
+                      <th className="px-5 py-3">Batting Style</th>
+                      <th className="px-5 py-3">Bowling Style</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {squad.map((p) => (
+                      <tr
+                        key={p.id}
+                        className={`transition-colors ${
+                          p.inPlayingXI ? 'bg-emerald-50/50 hover:bg-emerald-50' : 'hover:bg-slate-50'
+                        }`}
+                      >
+                        <td className="px-4 py-3.5 text-center">
+                          <input
+                            type="checkbox"
+                            checked={p.inPlayingXI}
+                            onChange={() => handleTogglePlayingXI(p.id)}
+                            className="w-4 h-4 rounded text-[#16A36A] focus:ring-[#16A36A] cursor-pointer"
+                          />
+                        </td>
+                        <td className="px-4 py-3.5 font-mono font-bold text-slate-400">{p.jersey}</td>
+                        <td className="px-5 py-3.5 font-bold text-[#102D24]">
+                          {p.name}
+                          {p.inPlayingXI && (
+                            <span className="ml-2 text-[10px] bg-emerald-100 text-emerald-800 px-1.5 py-0.2 rounded font-extrabold uppercase">
+                              Playing XI
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-5 py-3.5 text-slate-600">{p.role}</td>
+                        <td className="px-5 py-3.5 text-slate-500">{p.batting}</td>
+                        <td className="px-5 py-3.5 text-slate-500">{p.bowling}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* 4. ENROLL PLAYER */}
+          {activeMenu === 'enroll' && (
+            <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
+              <h2 className="text-2xl font-black text-[#102D24]">Enroll New Player to Squad</h2>
+              <p className="text-xs text-slate-500">Provide player credentials and primary playing skill set.</p>
+
+              <form onSubmit={handleAddPlayer} className="space-y-4 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Full Name</label>
+                    <input
+                      type="text"
+                      required
+                      value={newPlayer.name}
+                      onChange={(e) => setNewPlayer({ ...newPlayer, name: e.target.value })}
+                      placeholder="e.g. Mukesh Kumar"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-[#16A36A]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Primary Playing Role</label>
+                    <select
+                      value={newPlayer.role}
+                      onChange={(e) => setNewPlayer({ ...newPlayer, role: e.target.value })}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-semibold"
+                    >
+                      <option value="Batsman">Batsman</option>
+                      <option value="Bowler">Bowler</option>
+                      <option value="All-Rounder">All-Rounder</option>
+                      <option value="Wicketkeeper Batsman">Wicketkeeper Batsman</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Batting Style</label>
+                    <select
+                      value={newPlayer.batting}
+                      onChange={(e) => setNewPlayer({ ...newPlayer, batting: e.target.value })}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300"
+                    >
+                      <option value="Right Hand">Right Hand</option>
+                      <option value="Left Hand">Left Hand</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Bowling Style</label>
+                    <select
+                      value={newPlayer.bowling}
+                      onChange={(e) => setNewPlayer({ ...newPlayer, bowling: e.target.value })}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300"
+                    >
+                      <option value="Right-arm Medium">Right-arm Medium</option>
+                      <option value="Right-arm Fast">Right-arm Fast</option>
+                      <option value="Left-arm Fast Medium">Left-arm Fast Medium</option>
+                      <option value="Right-arm Offbreak">Right-arm Offbreak</option>
+                      <option value="Right-arm Legbreak">Right-arm Legbreak</option>
+                      <option value="None">None</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Jersey Number</label>
+                    <input
+                      type="number"
+                      value={newPlayer.jersey}
+                      onChange={(e) => setNewPlayer({ ...newPlayer, jersey: Number(e.target.value) })}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-mono"
+                    />
+                  </div>
+                </div>
+
+                <div className="pt-2">
+                  <button
+                    type="submit"
+                    className="bg-[#16A36A] hover:bg-emerald-600 text-white font-bold py-3 px-6 rounded-xl text-xs sm:text-sm shadow"
+                  >
+                    Confirm Enrollment
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
+
+          {/* 5. TOURNAMENTS */}
+          {activeMenu === 'tournaments' && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {tournaments.map((t) => (
+                <div key={t.id} className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${
+                      t.status === 'approved' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+                    }`}>
+                      {t.status === 'approved' ? '✓ Registration Approved' : '⏳ Application Submitted'}
+                    </span>
+                    <span className="text-xs text-slate-400 font-semibold">{t.format}</span>
+                  </div>
+                  <h4 className="text-base font-black text-[#102D24]">{t.name}</h4>
+                  <p className="text-xs text-slate-500">{t.organizer} • {t.dates}</p>
+
+                  <div className="pt-3 border-t border-slate-100 flex justify-between items-center text-xs">
+                    <span className="font-bold text-slate-700">Entry Fee: ₹{t.entryFee}</span>
+                    {t.status === 'approved' ? (
+                      <span className="font-black text-[#16A36A]">Points: {t.points} (Rank #1)</span>
+                    ) : (
+                      <span className="text-amber-700 font-bold">Pending Host Approval</span>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* 6. MATCHES */}
+          {activeMenu === 'matches' && (
+            <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
+              <h2 className="text-2xl font-black text-[#102D24]">Team Match Center</h2>
+              <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                <div>
+                  <span className="text-[11px] bg-red-600 text-white font-black px-2 py-0.5 rounded">LIVE INNINGS 2</span>
+                  <h4 className="font-bold text-sm text-[#102D24] mt-1">Sarotiya Super Kings vs Mahagama Royals</h4>
+                  <p className="text-slate-600">Gandhi Maidan, Sarotiya • Chasing 165 runs (118/3 in 12.2 overs)</p>
+                </div>
+                <Link
+                  href="/live"
+                  className="bg-[#16A36A] hover:bg-emerald-600 text-white font-bold px-4 py-2 rounded-xl text-xs text-center"
+                >
+                  Watch Live Scorecard
+                </Link>
+              </div>
+            </div>
+          )}
+
+          {/* 7. SETTINGS */}
+          {activeMenu === 'settings' && (
+            <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
+              <h2 className="text-2xl font-black text-[#102D24]">Club Identity</h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Club Name</label>
+                  <input
+                    type="text"
+                    disabled
+                    value="Sarotiya Super Kings"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Short Code</label>
+                  <input
+                    type="text"
+                    disabled
+                    value="SSK"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 font-bold"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+        </main>
+      </div>
+
+      {/* Official Digital Player ID Pass Modal */}
+      {selectedPlayer && (
+        <PlayerIdCardModal
+          isOpen={cardModalOpen}
+          onClose={() => setCardModalOpen(false)}
+          player={selectedPlayer}
+        />
+      )}
+
+      {/* Live Player Auction Stage Modal */}
+      <AuctionRoomModal
+        isOpen={auctionOpen}
+        onClose={() => setAuctionOpen(false)}
+        tournamentName="Sarotiya Premier League 2026"
+      />
+    </div>
+  );
+}
