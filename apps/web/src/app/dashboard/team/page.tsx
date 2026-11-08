@@ -25,16 +25,33 @@ import {
   Settings,
   ShieldCheck,
   Gavel,
+  QrCode,
+  CreditCard,
 } from 'lucide-react';
 import { getCurrentSession, clearSession, UserSession } from '../../../lib/authService';
 import { PlayerIdCardModal } from '../../../components/PlayerIdCardModal';
 import { AuctionRoomModal } from '../../../components/AuctionRoomModal';
+import { TeamTournamentEntryModal } from '../../../components/TeamTournamentEntryModal';
 
 export default function TeamCaptainDashboardPage() {
   const [session, setSession] = useState<UserSession | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [cardModalOpen, setCardModalOpen] = useState(false);
   const [auctionOpen, setAuctionOpen] = useState(false);
+  const [entryModalOpen, setEntryModalOpen] = useState(false);
+  const [selectedTournamentForEntry, setSelectedTournamentForEntry] = useState<any>({
+    tournamentId: 'tr2',
+    tournamentName: 'Mahagama Champions Trophy 2026',
+    organizerName: 'Mahagama Sports Association',
+    organizerUpiId: 'mahagama.cricket@upi',
+    venue: 'Mahagama Stadium Ground, Godda',
+    dates: 'Starts 18 Nov 2026',
+    totalEntryFee: 2000,
+    advanceDepositRequired: 1000,
+    lbwRule: 'No (Tennis Standard / नो LBW)',
+    localityRule: 'Single Block / District Only (केवल महगामा / गोड्डा के खिलाड़ी)',
+    freeHitRule: 'Yes (All No-Balls)',
+  });
   const [selectedPlayer, setSelectedPlayer] = useState<any>(null);
   const [activeMenu, setActiveMenu] = useState<
     'overview' | 'squad' | 'playing_xi' | 'enroll' | 'tournaments' | 'matches' | 'settings' | 'auction'
@@ -586,16 +603,66 @@ export default function TeamCaptainDashboardPage() {
                   <h4 className="text-base font-black text-[#102D24]">{t.name}</h4>
                   <p className="text-xs text-slate-500">{t.organizer} • {t.dates}</p>
 
-                  <div className="pt-3 border-t border-slate-100 flex justify-between items-center text-xs">
+                  <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                     <span className="font-bold text-slate-700">Entry Fee: ₹{t.entryFee}</span>
                     {t.status === 'approved' ? (
                       <span className="font-black text-[#16A36A]">Points: {t.points} (Rank #1)</span>
                     ) : (
-                      <span className="text-amber-700 font-bold">Pending Host Approval</span>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setEntryModalOpen(true)}
+                          className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-black px-3 py-1.5 rounded-xl text-xs flex items-center gap-1 shadow active:scale-95 transition-all"
+                        >
+                          <CreditCard size={12} />
+                          <span>Pay Advance & Submit UTR</span>
+                        </button>
+                      </div>
                     )}
                   </div>
                 </div>
               ))}
+
+              {/* Apply for New Upcoming Tournament Card */}
+              <div className="bg-gradient-to-br from-emerald-50 to-teal-50 p-6 rounded-3xl border-2 border-dashed border-emerald-300 flex flex-col justify-between space-y-4">
+                <div>
+                  <span className="text-[10px] font-black uppercase tracking-wider text-[#16A36A]">
+                    Upcoming Championship
+                  </span>
+                  <h4 className="text-base font-black text-[#102D24] mt-0.5">Godda District Trophy 2026</h4>
+                  <p className="text-xs text-slate-500">
+                    Gandhi Maidan, Godda • Starts 05 Dec 2026 • Leather Ball
+                  </p>
+                  <div className="text-xs font-bold text-slate-700 mt-2 space-y-0.5">
+                    <div>Entry Fee: ₹2,500 (Advance to lock spot: ₹1,000)</div>
+                    <div className="text-emerald-800 text-[11px]">Rule: Godda District Residents Only</div>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedTournamentForEntry({
+                      tournamentId: 'tr3',
+                      tournamentName: 'Godda District Trophy 2026',
+                      organizerName: 'Godda District Cricket Association',
+                      organizerUpiId: 'godda.dca@upi',
+                      venue: 'Gandhi Maidan, Godda Town',
+                      dates: '05 Dec – 20 Dec 2026',
+                      totalEntryFee: 2500,
+                      advanceDepositRequired: 1000,
+                      lbwRule: 'Yes (Official Leather Ball / LBW Applicable)',
+                      localityRule: 'District Level (Godda District Residents Only)',
+                      freeHitRule: 'Yes (All No-Balls)',
+                    });
+                    setEntryModalOpen(true);
+                  }}
+                  className="w-full bg-[#16A36A] hover:bg-emerald-600 text-white font-black py-2.5 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow"
+                >
+                  <CreditCard size={14} />
+                  <span>Apply & Pay Advance via UPI QR</span>
+                </button>
+              </div>
             </div>
           )}
 
@@ -663,6 +730,25 @@ export default function TeamCaptainDashboardPage() {
         onClose={() => setAuctionOpen(false)}
         tournamentName="Sarotiya Premier League 2026"
       />
+
+      {/* Tournament Entry & UPI Advance Fee Modal */}
+      {selectedTournamentForEntry && (
+        <TeamTournamentEntryModal
+          isOpen={entryModalOpen}
+          onClose={() => setEntryModalOpen(false)}
+          tournament={selectedTournamentForEntry}
+          teamName="Sarotiya Super Kings"
+          captainName={session?.name || 'Aman Verma'}
+          captainPhone="+91 98765 43213"
+          onApplicationSubmitted={({ tournamentId, utrNumber, amountPaid }) => {
+            setTournaments((prev) =>
+              prev.map((t) => (t.id === tournamentId ? { ...t, status: 'pending' } : t))
+            );
+            setTeamNotice(`Application submitted with UTR #${utrNumber}! Advance fee: ₹${amountPaid}`);
+            setTimeout(() => setTeamNotice(null), 4000);
+          }}
+        />
+      )}
     </div>
   );
 }

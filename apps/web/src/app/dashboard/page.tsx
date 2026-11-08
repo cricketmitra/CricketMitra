@@ -138,11 +138,86 @@ export default function OrganizerDashboardPage() {
 
   // Team Registration Applications State
   const [teamApplications, setTeamApplications] = useState([
-    { id: 'app1', teamName: 'Mahagama Royals', manager: 'Rizwan Ahmad', phone: '+91 98765 43211', locality: 'Mahagama Bazar', tournament: 'SPL 2026', players: 15, status: 'approved' },
-    { id: 'app2', teamName: 'Sarotiya Super Kings', manager: 'Aman Verma', phone: '+91 98765 43213', locality: 'Sarotiya (814165)', tournament: 'SPL 2026', players: 14, status: 'approved' },
-    { id: 'app3', teamName: 'Urjanagar Blasters', manager: 'Suresh Soren', phone: '+91 98765 43222', locality: 'Urjanagar', tournament: 'SPL 2026', players: 13, status: 'approved' },
-    { id: 'app4', teamName: 'Kahalgaon Panthers', manager: 'Prince Tiwari', phone: '+91 98765 43233', locality: 'Kahalgaon (Bihar)', tournament: 'SPL 2026', players: 14, status: 'pending' },
-    { id: 'app5', teamName: 'Pirpainti Strikers', manager: 'Anuj Singh', phone: '+91 98765 43244', locality: 'Pirpainti', tournament: 'SPL 2026', players: 12, status: 'pending' },
+    {
+      id: 'app1',
+      teamName: 'Mahagama Royals',
+      manager: 'Rizwan Ahmad',
+      phone: '+91 98765 43211',
+      locality: 'Mahagama Bazar',
+      tournament: 'SPL 2026',
+      players: 15,
+      status: 'approved',
+      utrNumber: '408192837461',
+      amountPaid: 1000,
+      totalFee: 2000,
+      paymentStatus: 'verified',
+      localityDeclaration: 'Mahagama Block (Verified)',
+      lbwAccepted: true,
+    },
+    {
+      id: 'app2',
+      teamName: 'Sarotiya Super Kings',
+      manager: 'Aman Verma',
+      phone: '+91 98765 43213',
+      locality: 'Sarotiya (814165)',
+      tournament: 'SPL 2026',
+      players: 14,
+      status: 'approved',
+      utrNumber: '408273645192',
+      amountPaid: 1000,
+      totalFee: 2000,
+      paymentStatus: 'verified',
+      localityDeclaration: 'Sarotiya Panchayat (100% Local)',
+      lbwAccepted: true,
+    },
+    {
+      id: 'app3',
+      teamName: 'Urjanagar Blasters',
+      manager: 'Suresh Soren',
+      phone: '+91 98765 43222',
+      locality: 'Urjanagar',
+      tournament: 'SPL 2026',
+      players: 13,
+      status: 'approved',
+      utrNumber: '408918273645',
+      amountPaid: 1000,
+      totalFee: 2000,
+      paymentStatus: 'verified',
+      localityDeclaration: 'Urjanagar Township (Verified)',
+      lbwAccepted: true,
+    },
+    {
+      id: 'app4',
+      teamName: 'Kahalgaon Panthers',
+      manager: 'Prince Tiwari',
+      phone: '+91 98765 43233',
+      locality: 'Kahalgaon (Bihar)',
+      tournament: 'SPL 2026',
+      players: 14,
+      status: 'pending',
+      utrNumber: '409182736450',
+      amountPaid: 1000,
+      totalFee: 2000,
+      paymentStatus: 'pending_utr',
+      localityDeclaration: 'Kahalgaon (2 Guest Players Declared)',
+      lbwAccepted: true,
+    },
+    {
+      id: 'app5',
+      teamName: 'Pirpainti Strikers',
+      manager: 'Anuj Singh',
+      phone: '+91 98765 43244',
+      locality: 'Pirpainti',
+      tournament: 'SPL 2026',
+      players: 12,
+      status: 'pending',
+      utrNumber: '409283746501',
+      amountPaid: 1000,
+      totalFee: 2000,
+      paymentStatus: 'pending_utr',
+      localityDeclaration: 'Pirpainti (100% Local Players)',
+      lbwAccepted: true,
+    },
   ]);
 
   // Fixtures State
@@ -171,15 +246,22 @@ export default function OrganizerDashboardPage() {
   };
 
   const approveTeam = (id: string) => {
+    const target = teamApplications.find((t) => t.id === id);
     setTeamApplications((prev) =>
-      prev.map((t) => (t.id === id ? { ...t, status: 'approved' } : t))
+      prev.map((t) => (t.id === id ? { ...t, status: 'approved', paymentStatus: 'verified' } : t))
     );
+    setNotificationStatus(`✅ Spot Confirmed for ${target?.teamName}! UTR #${target?.utrNumber} verified. Entry approved.`);
+    setTimeout(() => setNotificationStatus(null), 4000);
   };
 
-  const rejectTeam = (id: string) => {
+  const rejectTeam = (id: string, reason?: string) => {
+    const defaultReason = reason || 'Ineligible outside player detected / Locality rule violated';
+    const target = teamApplications.find((t) => t.id === id);
     setTeamApplications((prev) =>
-      prev.map((t) => (t.id === id ? { ...t, status: 'rejected' } : t))
+      prev.map((t) => (t.id === id ? { ...t, status: 'rejected', rejectionReason: defaultReason } : t))
     );
+    setNotificationStatus(`❌ Application rejected for ${target?.teamName}: ${defaultReason}`);
+    setTimeout(() => setNotificationStatus(null), 4000);
   };
 
   const assignScorerToFixture = (fixtureId: string, scorerName: string) => {
@@ -514,67 +596,123 @@ export default function OrganizerDashboardPage() {
             </div>
           )}
 
-          {/* 3. TEAMS REVIEW */}
+          {/* 3. TEAMS REVIEW & UTR VERIFICATION */}
           {activeMenu === 'teams' && (
             <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden space-y-4">
-              <div className="p-5 border-b border-slate-100 flex justify-between items-center">
+              <div className="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <h2 className="text-xl font-black text-[#102D24]">Team Registration Approvals</h2>
-                  <p className="text-xs text-slate-500">Approve or decline teams applying to enter your tournaments.</p>
+                  <h2 className="text-xl font-black text-[#102D24]">
+                    Team Registration & UPI Payment Approvals
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    Verify captain UTR transaction IDs and validate local village/panchayat player eligibility before approving entry.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 text-xs">
+                  <span className="bg-amber-100 text-amber-900 font-bold px-2.5 py-1 rounded-lg">
+                    {teamApplications.filter((a) => a.status === 'pending').length} Pending UTR Verification
+                  </span>
                 </div>
               </div>
 
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-[#F4F7F5] text-slate-500 font-bold border-b border-slate-200">
+                  <thead className="bg-[#F4F7F5] text-slate-600 font-bold border-b border-slate-200">
                     <tr>
-                      <th className="px-5 py-3.5">Team Name</th>
-                      <th className="px-5 py-3.5">Captain</th>
-                      <th className="px-5 py-3.5">Locality</th>
-                      <th className="px-5 py-3.5">Squad</th>
-                      <th className="px-5 py-3.5">Status</th>
-                      <th className="px-5 py-3.5 text-right">Decision</th>
+                      <th className="px-4 py-3.5">Team & Captain</th>
+                      <th className="px-4 py-3.5">Payment & UPI UTR</th>
+                      <th className="px-4 py-3.5">Village & Rules Declaration</th>
+                      <th className="px-4 py-3.5">Squad</th>
+                      <th className="px-4 py-3.5">Status</th>
+                      <th className="px-4 py-3.5 text-right">Organizer Action</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {teamApplications.map((app) => (
-                      <tr key={app.id} className="hover:bg-slate-50 transition-colors">
-                        <td className="px-5 py-4 font-bold text-[#102D24]">{app.teamName}</td>
-                        <td className="px-5 py-4 text-slate-600">
-                          <div>{app.manager}</div>
-                          <div className="text-[11px] text-slate-400">{app.phone}</div>
+                      <tr key={app.id} className="hover:bg-slate-50/80 transition-colors">
+                        <td className="px-4 py-4">
+                          <div className="font-bold text-[#102D24] text-sm">{app.teamName}</div>
+                          <div className="text-slate-500 text-[11px]">
+                            Captain: <strong className="text-slate-800">{app.manager}</strong> ({app.phone})
+                          </div>
                         </td>
-                        <td className="px-5 py-4 text-slate-500">{app.locality}</td>
-                        <td className="px-5 py-4 font-bold text-slate-700">{app.players} Players</td>
-                        <td className="px-5 py-4">
-                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${
-                            app.status === 'approved'
-                              ? 'bg-emerald-100 text-emerald-800'
+
+                        <td className="px-4 py-4 space-y-1">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-mono font-bold text-slate-900 bg-slate-100 px-2 py-0.5 rounded text-[11px]">
+                              UTR #{app.utrNumber}
+                            </span>
+                            {app.paymentStatus === 'verified' ? (
+                              <span className="text-[10px] bg-emerald-100 text-emerald-800 font-bold px-1.5 py-0.5 rounded">
+                                Paid ₹{app.amountPaid} ✓
+                              </span>
+                            ) : (
+                              <span className="text-[10px] bg-amber-100 text-amber-800 font-bold px-1.5 py-0.5 rounded">
+                                ₹{app.amountPaid} Pending Check ⏳
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[10px] text-slate-400">Total Fee: ₹{app.totalFee}</div>
+                        </td>
+
+                        <td className="px-4 py-4 space-y-1">
+                          <div className="text-[#102D24] font-bold text-[11px] flex items-center gap-1">
+                            <span>📍</span>
+                            <span>{app.localityDeclaration}</span>
+                          </div>
+                          <div className="text-[10px] text-slate-500">
+                            Ground Rules: <span className="text-emerald-700 font-bold">No LBW Accepted ✓</span>
+                          </div>
+                        </td>
+
+                        <td className="px-4 py-4 font-bold text-slate-700">
+                          {app.players} Players
+                        </td>
+
+                        <td className="px-4 py-4">
+                          <span
+                            className={`text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider ${
+                              app.status === 'approved'
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : app.status === 'rejected'
+                                ? 'bg-red-100 text-red-800'
+                                : 'bg-amber-100 text-amber-800'
+                            }`}
+                          >
+                            {app.status === 'approved'
+                              ? 'Spot Confirmed'
                               : app.status === 'rejected'
-                              ? 'bg-red-100 text-red-800'
-                              : 'bg-amber-100 text-amber-800'
-                          }`}>
-                            {app.status}
+                              ? 'Rejected'
+                              : 'Pending'}
                           </span>
                         </td>
-                        <td className="px-5 py-4 text-right space-x-2">
+
+                        <td className="px-4 py-4 text-right space-x-1.5 whitespace-nowrap">
                           {app.status === 'pending' ? (
                             <>
                               <button
                                 onClick={() => approveTeam(app.id)}
-                                className="bg-[#16A36A] hover:bg-emerald-600 text-white font-bold px-3 py-1.5 rounded-lg text-xs"
+                                className="bg-[#16A36A] hover:bg-emerald-600 text-white font-bold px-3 py-1.5 rounded-lg text-xs shadow-sm active:scale-95 transition-all"
+                                title="Verify UTR and Confirm Entry Spot"
                               >
-                                Approve
+                                Verify UTR & Approve
                               </button>
                               <button
-                                onClick={() => rejectTeam(app.id)}
-                                className="bg-red-50 hover:bg-red-100 text-red-700 font-bold px-3 py-1.5 rounded-lg text-xs border border-red-200"
+                                onClick={() =>
+                                  rejectTeam(
+                                    app.id,
+                                    'Invalid UTR / Payment Not Received or Outside Ringer Disqualified'
+                                  )
+                                }
+                                className="bg-red-50 hover:bg-red-100 text-red-700 font-bold px-2.5 py-1.5 rounded-lg text-xs border border-red-200 active:scale-95 transition-all"
                               >
                                 Reject
                               </button>
                             </>
                           ) : (
-                            <span className="text-slate-400 text-xs">Decision Finalized</span>
+                            <span className="text-slate-400 text-xs font-medium">
+                              {app.status === 'approved' ? '✓ Receipt Issued' : 'Declined'}
+                            </span>
                           )}
                         </td>
                       </tr>

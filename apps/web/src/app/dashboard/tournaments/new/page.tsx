@@ -8,7 +8,17 @@ import {
   MATCH_TYPES,
   BALL_TYPES,
 } from '@cricketmitra/shared';
-import { Trophy, ArrowLeft, CheckCircle, ShieldAlert } from 'lucide-react';
+import {
+  Trophy,
+  ArrowLeft,
+  CheckCircle,
+  ShieldAlert,
+  ShieldCheck,
+  QrCode,
+  CreditCard,
+  MapPin,
+  Sparkles,
+} from 'lucide-react';
 
 export default function NewTournamentPage() {
   const router = useRouter();
@@ -24,17 +34,23 @@ export default function NewTournamentPage() {
     end_date: '2026-11-30',
     registration_start_date: '2026-11-10',
     registration_end_date: '2026-11-18',
-    format: 'league',
+    format: 'group_knockout',
     match_type: 'T20',
     overs: 20,
     ball_type: 'green_tennis',
-    entry_fee: 1000,
-    prize_first: 31000,
-    prize_second: 15000,
+    entry_fee: 2000,
+    advance_deposit_fee: 1000,
+    organizer_upi_id: 'sarotiya.sports@upi',
+    organizer_upi_name: 'Sarotiya Youth Cricket Club',
+    prize_first: 25000,
+    prize_second: 11000,
     team_limit: 16,
-    contact_number: '+919876543210',
+    contact_number: '+91 98765 43211',
     description: '',
-    rules: '1 bowler can bowl max 4 overs\nTennis ball 125g green\nUmpire decision final',
+    lbw_rule: 'No (Tennis Standard / नो LBW - गली व टेनिस में मान्य नहीं)',
+    locality_rule: 'Single Village / Panchayat Only (सिर्फ एक ही गांव/पंचायत के खिलाड़ी - No Ringers)',
+    free_hit_rule: 'Yes (All No-Balls)',
+    box_boundary_rule: 'No Obstruction (Open Ground)',
   });
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -199,7 +215,7 @@ export default function NewTournamentPage() {
         </div>
 
         {/* Prizes and Fees */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-slate-100">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
           <div>
             <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
               First Prize (₹) *
@@ -224,17 +240,174 @@ export default function NewTournamentPage() {
               className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-[#16A36A]"
             />
           </div>
+        </div>
 
-          <div>
-            <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-              Entry Fee (₹)
-            </label>
-            <input
-              type="number"
-              value={formData.entry_fee}
-              onChange={(e) => setFormData({ ...formData, entry_fee: Number(e.target.value) })}
-              className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-[#16A36A]"
-            />
+        {/* Entry Fee & Advance Deposit with Organizer UPI Setup */}
+        <div className="bg-emerald-50/50 border border-emerald-200 rounded-3xl p-5 space-y-4">
+          <div className="flex items-center gap-2">
+            <span className="p-2 bg-emerald-100 text-[#16A36A] rounded-xl">
+              <CreditCard size={18} />
+            </span>
+            <div>
+              <h3 className="font-black text-sm text-[#102D24]">
+                Entry Fee & Advance Spot Booking via Organizer UPI
+              </h3>
+              <p className="text-xs text-slate-500">
+                Teams pay an advance deposit via UPI QR; spot is confirmed once UTR is verified.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                Total Team Entry Fee (₹) *
+              </label>
+              <input
+                type="number"
+                required
+                value={formData.entry_fee}
+                onChange={(e) => setFormData({ ...formData, entry_fee: Number(e.target.value) })}
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm bg-white font-bold"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                Advance Deposit Required to Lock Spot (₹) *
+              </label>
+              <input
+                type="number"
+                required
+                value={formData.advance_deposit_fee}
+                onChange={(e) =>
+                  setFormData({ ...formData, advance_deposit_fee: Number(e.target.value) })
+                }
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm bg-white font-bold text-emerald-800"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                Organizer UPI ID (for receiving entry fees) *
+              </label>
+              <input
+                type="text"
+                required
+                placeholder="e.g. sarotiya.sports@upi or 9876543210@paytm"
+                value={formData.organizer_upi_id}
+                onChange={(e) => setFormData({ ...formData, organizer_upi_id: e.target.value })}
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm bg-white font-mono font-bold"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                Organizer Account / Club Name (on UPI) *
+              </label>
+              <input
+                type="text"
+                required
+                placeholder="e.g. Sarotiya Youth Cricket Club"
+                value={formData.organizer_upi_name}
+                onChange={(e) => setFormData({ ...formData, organizer_upi_name: e.target.value })}
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm bg-white font-bold"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Local Rules & Eligibility Restrictions */}
+        <div className="bg-slate-50 border border-slate-200 rounded-3xl p-5 space-y-4">
+          <div className="flex items-center gap-2">
+            <span className="p-2 bg-slate-200 text-slate-700 rounded-xl">
+              <ShieldCheck size={18} />
+            </span>
+            <div>
+              <h3 className="font-black text-sm text-[#102D24]">
+                Tournament Ground Rules & Locality Restrictions
+              </h3>
+              <p className="text-xs text-slate-500">
+                Specify LBW, village boundaries, outside player limits, and ground obstacle rules.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                LBW Rule *
+              </label>
+              <select
+                value={formData.lbw_rule}
+                onChange={(e) => setFormData({ ...formData, lbw_rule: e.target.value })}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm bg-white font-bold"
+              >
+                <option value="No (Tennis Standard / नो LBW - गली व टेनिस में मान्य नहीं)">
+                  No (Grassroots Standard / नो LBW)
+                </option>
+                <option value="Yes (Official Leather / ICC Rules / LBW मान्य है)">
+                  Yes (Official Leather / LBW मान्य है)
+                </option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                Village / Locality Restriction (Anti-Ringer Rule) *
+              </label>
+              <select
+                value={formData.locality_rule}
+                onChange={(e) => setFormData({ ...formData, locality_rule: e.target.value })}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm bg-white font-bold"
+              >
+                <option value="Single Village / Panchayat Only (सिर्फ एक ही गांव/पंचायत के खिलाड़ी - No Ringers)">
+                  Single Village / Panchayat Only (सिर्फ एक ही गांव/पंचायत के खिलाड़ी)
+                </option>
+                <option value="Single Block / District Only (केवल संबंधित प्रखंड / जिले के खिलाड़ी)">
+                  Single Block / District Only (केवल प्रखंड/जिले के खिलाड़ी)
+                </option>
+                <option value="Open Tournament (ओपन टूर्नामेंट - किसी भी गांव/जिले/राज्य के खिलाड़ी)">
+                  Open Tournament (ओपन टूर्नामेंट - सभी खिलाड़ी मान्य)
+                </option>
+                <option value="Restricted (अधिकतम 2 बाहरी / गेस्ट खिलाड़ी प्रति टीम)">
+                  Restricted (अधिकतम 2 बाहरी/गेस्ट खिलाड़ी प्रति टीम)
+                </option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                Free Hit on No-Ball
+              </label>
+              <select
+                value={formData.free_hit_rule}
+                onChange={(e) => setFormData({ ...formData, free_hit_rule: e.target.value })}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm bg-white"
+              >
+                <option value="Yes (All No-Balls)">Yes (All No-Balls)</option>
+                <option value="Yes (Only Front Foot Overstep)">Yes (Only Front Foot Overstep)</option>
+                <option value="No Free Hit">No Free Hit</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                Box / Boundary Wall Obstruction
+              </label>
+              <select
+                value={formData.box_boundary_rule}
+                onChange={(e) => setFormData({ ...formData, box_boundary_rule: e.target.value })}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm bg-white"
+              >
+                <option value="No Obstruction (Open Ground)">No Obstruction (Open Ground)</option>
+                <option value="Wall Boundary (Direct = 4/6, Bounce = 1/2 Runs)">
+                  Wall Boundary (Direct = 4/6, Bounce = 1/2 Runs)
+                </option>
+              </select>
+            </div>
           </div>
         </div>
 
