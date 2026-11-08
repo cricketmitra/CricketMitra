@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   MatchScoreSnapshot,
   BallEventInput,
@@ -33,6 +33,22 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
   const [selectedDismissal, setSelectedDismissal] = useState<DismissalType>('bowled');
   const [extraType, setExtraType] = useState<ExtraType>('none');
   const [lastActionMessage, setLastActionMessage] = useState<string>('Console ready for scoring');
+
+  // Load initialized match data from local storage if available
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = localStorage.getItem(`cricketmitra_match_${initialSnapshot.match_id}`);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed && parsed.batting_team_name) {
+            setSnapshot(parsed);
+            setHistory([parsed]);
+          }
+        }
+      } catch (e) {}
+    }
+  }, [initialSnapshot.match_id]);
 
   // Submit scoring delivery
   const handleScoreBall = (runsBat: number, isWicket = false) => {

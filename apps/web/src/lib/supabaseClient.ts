@@ -102,7 +102,24 @@ export async function getMatchById(id: string): Promise<Match | null> {
 }
 
 // In-memory score store for local interactive live scorer demo
+const scoreSnapshotsMap: Record<string, MatchScoreSnapshot> = {
+  [MOCK_LIVE_SNAPSHOT.match_id]: { ...MOCK_LIVE_SNAPSHOT },
+  'm1111111-1111-1111-1111-111111111111': { ...MOCK_LIVE_SNAPSHOT, match_id: 'm1111111-1111-1111-1111-111111111111' },
+};
 let dynamicScoreSnapshot: MatchScoreSnapshot = { ...MOCK_LIVE_SNAPSHOT };
+
+export function setMatchSnapshot(matchId: string, snapshot: MatchScoreSnapshot): void {
+  scoreSnapshotsMap[matchId] = snapshot;
+  dynamicScoreSnapshot = snapshot;
+  if (typeof window !== 'undefined') {
+    try {
+      localStorage.setItem(`cricketmitra_match_${matchId}`, JSON.stringify(snapshot));
+      localStorage.setItem('cricketmitra_latest_live_id', matchId);
+    } catch (e) {
+      // storage quota or private browsing
+    }
+  }
+}
 
 export async function getScoreSnapshot(matchId: string): Promise<MatchScoreSnapshot> {
   if (isSupabaseConfigured && supabase) {
@@ -116,11 +133,35 @@ export async function getScoreSnapshot(matchId: string): Promise<MatchScoreSnaps
       return data.snapshot as MatchScoreSnapshot;
     }
   }
+
+  // Check in-memory store by matchId
+  if (scoreSnapshotsMap[matchId]) {
+    return scoreSnapshotsMap[matchId];
+  }
+
+  // Check client storage if running in browser
+  if (typeof window !== 'undefined') {
+    try {
+      const saved = localStorage.getItem(`cricketmitra_match_${matchId}`);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        scoreSnapshotsMap[matchId] = parsed;
+        return parsed;
+      }
+    } catch (e) {}
+  }
+
   return dynamicScoreSnapshot;
 }
 
 export async function updateScoreSnapshot(matchId: string, nextState: MatchScoreSnapshot): Promise<void> {
+  scoreSnapshotsMap[matchId] = nextState;
   dynamicScoreSnapshot = nextState;
+  if (typeof window !== 'undefined') {
+    try {
+      localStorage.setItem(`cricketmitra_match_${matchId}`, JSON.stringify(nextState));
+    } catch (e) {}
+  }
   if (isSupabaseConfigured && supabase) {
     await supabase
       .from('match_score_snapshots')

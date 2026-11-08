@@ -39,6 +39,7 @@ import {
   CloudRain,
   Award,
   Coins,
+  Play,
 } from 'lucide-react';
 import { getCurrentSession, clearSession, UserSession } from '../../lib/authService';
 import { MatchPosterModal } from '../../components/MatchPosterModal';
@@ -51,6 +52,7 @@ import { RainDlsModal } from '../../components/RainDlsModal';
 import { TournamentScheduleManager } from '../../components/TournamentScheduleManager';
 import { DigitalTossModal } from '../../components/DigitalTossModal';
 import { DreamTeamAndPrizeChequeModal } from '../../components/DreamTeamAndPrizeChequeModal';
+import { StartMatchModal, MatchFixtureData } from '../../components/StartMatchModal';
 
 export default function OrganizerDashboardPage() {
   const [session, setSession] = useState<UserSession | null>(null);
@@ -64,6 +66,8 @@ export default function OrganizerDashboardPage() {
   const [rainDlsModalOpen, setRainDlsModalOpen] = useState(false);
   const [prizeKitModalOpen, setPrizeKitModalOpen] = useState(false);
   const [tossModalOpen, setTossModalOpen] = useState(false);
+  const [startMatchModalOpen, setStartMatchModalOpen] = useState(false);
+  const [selectedFixtureToStart, setSelectedFixtureToStart] = useState<MatchFixtureData | null>(null);
   const [activeMenu, setActiveMenu] = useState<
     'overview' | 'tournaments' | 'teams' | 'fixtures' | 'scorers' | 'rules' | 'budget' | 'auction' | 'sponsors' | 'dls' | 'ai_tools' | 'whatsapp' | 'settings' | 'prize_kit' | 'toss_room'
   >('overview');
@@ -273,6 +277,40 @@ export default function OrganizerDashboardPage() {
   const triggerScheduleBroadcast = () => {
     setNotificationStatus('Match schedule announcement sent to all 12 team captains via Email & WhatsApp!');
     setTimeout(() => setNotificationStatus(null), 4000);
+  };
+
+  const handleOpenStartMatch = (fx: any) => {
+    setSelectedFixtureToStart({
+      id: fx.id,
+      matchNumber: fx.matchNumber,
+      tournamentName: 'Sarotiya Premier League 2026',
+      team1: fx.team1,
+      team2: fx.team2,
+      date: fx.date,
+      venue: fx.venue,
+      scorer: fx.scorer,
+      status: fx.status,
+      overs: 12,
+    });
+    setStartMatchModalOpen(true);
+  };
+
+  const handleMatchLaunched = (data: any) => {
+    setFixtures((prev) =>
+      prev.map((f) =>
+        f.id === data.fixtureId
+          ? {
+              ...f,
+              status: 'live',
+              scorer: data.scorer,
+            }
+          : f
+      )
+    );
+    setNotificationStatus(
+      `🔴 MATCH LIVE! ${data.fixtureId.toUpperCase()}: ${data.battingTeam} vs ${data.bowlingTeam} launched! Scorer: ${data.scorer}`
+    );
+    setTimeout(() => setNotificationStatus(null), 5000);
   };
 
   const pendingAppsCount = teamApplications.filter((a) => a.status === 'pending').length;
@@ -489,6 +527,36 @@ export default function OrganizerDashboardPage() {
                   <div className="text-xs text-emerald-600 font-semibold mt-1">All Ground Officials Ready</div>
                 </div>
               </div>
+
+              {/* Match Day Action: Next Upcoming Match Launch Card */}
+              {fixtures.some((f) => f.status === 'scheduled') && (
+                <div className="bg-gradient-to-r from-[#102D24] via-[#0f382c] to-[#166534] text-white p-6 rounded-3xl border border-emerald-700 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] bg-amber-400 text-slate-950 font-black px-2 py-0.5 rounded uppercase tracking-wider">
+                        Match Day Live Control
+                      </span>
+                      <span className="text-xs text-emerald-200">
+                        {fixtures.find((f) => f.status === 'scheduled')?.matchNumber} • {fixtures.find((f) => f.status === 'scheduled')?.date}
+                      </span>
+                    </div>
+                    <h3 className="text-lg sm:text-xl font-black text-white">
+                      {fixtures.find((f) => f.status === 'scheduled')?.team1} vs {fixtures.find((f) => f.status === 'scheduled')?.team2}
+                    </h3>
+                    <p className="text-xs text-emerald-200">
+                      📍 {fixtures.find((f) => f.status === 'scheduled')?.venue} • Ground Scorer: <strong>{fixtures.find((f) => f.status === 'scheduled')?.scorer}</strong>
+                    </p>
+                  </div>
+
+                  <button
+                    onClick={() => handleOpenStartMatch(fixtures.find((f) => f.status === 'scheduled'))}
+                    className="bg-amber-400 hover:bg-amber-300 text-slate-950 font-black px-6 py-3 rounded-2xl text-xs sm:text-sm flex items-center gap-2 shadow-lg transition-transform active:scale-95 shrink-0"
+                  >
+                    <Play size={16} className="fill-slate-950" />
+                    <span>▶ Start Match (मैच शुरू करें)</span>
+                  </button>
+                </div>
+              )}
 
               {/* Quick Actions */}
               <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4">
@@ -746,25 +814,56 @@ export default function OrganizerDashboardPage() {
 
                 <div className="space-y-3">
                   {fixtures.map((fx) => (
-                    <div key={fx.id} className="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                    <div key={fx.id} className="p-4 bg-slate-50 border border-slate-200 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                       <div>
                         <div className="flex items-center gap-2">
                           <span className="font-bold text-[#16A36A]">{fx.matchNumber}</span>
                           <span className="text-slate-400">• {fx.date}</span>
+                          {fx.status === 'live' ? (
+                            <span className="bg-red-600 text-white font-black px-2 py-0.5 rounded text-[10px] animate-pulse">
+                              ● LIVE SCORING
+                            </span>
+                          ) : (
+                            <span className="bg-slate-200 text-slate-700 font-bold px-2 py-0.5 rounded text-[10px] uppercase">
+                              {fx.status}
+                            </span>
+                          )}
                         </div>
-                        <h4 className="font-bold text-sm text-[#102D24] mt-0.5">{fx.team1} vs {fx.team2}</h4>
+                        <h4 className="font-black text-sm text-[#102D24] mt-0.5">{fx.team1} vs {fx.team2}</h4>
                         <div className="text-slate-500">📍 {fx.venue} • Assigned Scorer: <strong className="text-slate-800">{fx.scorer}</strong></div>
                       </div>
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {fx.status === 'scheduled' && (
+                          <button
+                            type="button"
+                            onClick={() => handleOpenStartMatch(fx)}
+                            className="bg-[#16A36A] hover:bg-emerald-600 text-white font-black px-4 py-2 rounded-xl text-xs flex items-center gap-1.5 shadow active:scale-95 transition-all"
+                          >
+                            <Play size={13} className="fill-white" />
+                            <span>Start Match (मैच शुरू करें)</span>
+                          </button>
+                        )}
+
+                        {fx.status === 'live' && (
+                          <Link
+                            href={`/scorer/${fx.id}`}
+                            className="bg-red-600 hover:bg-red-700 text-white font-black px-4 py-2 rounded-xl text-xs flex items-center gap-1.5 shadow active:scale-95 transition-all"
+                          >
+                            <Activity size={13} />
+                            <span>Scorer Console →</span>
+                          </Link>
+                        )}
+
                         <select
                           value={fx.scorer}
                           onChange={(e) => assignScorerToFixture(fx.id, e.target.value)}
-                          className="px-2.5 py-1.5 rounded-lg border border-slate-300 font-bold bg-white text-xs"
+                          className="px-2.5 py-2 rounded-xl border border-slate-300 font-bold bg-white text-xs"
                         >
                           <option value="Md. Imran">Scorer: Md. Imran</option>
                           <option value="Rajesh Kumar">Scorer: Rajesh Kumar</option>
                           <option value="Praveen Das">Scorer: Praveen Das</option>
+                          <option value="Unassigned">Unassigned</option>
                         </select>
                       </div>
                     </div>
@@ -1475,6 +1574,14 @@ export default function OrganizerDashboardPage() {
         team1Name="Sarotiya Super Kings"
         team2Name="Godda Warriors"
         matchTitle="Sarotiya Premier League 2026 • Match 7"
+      />
+
+      {/* Official Ground Match Launch Wizard Modal */}
+      <StartMatchModal
+        isOpen={startMatchModalOpen}
+        onClose={() => setStartMatchModalOpen(false)}
+        fixture={selectedFixtureToStart}
+        onMatchStarted={handleMatchLaunched}
       />
     </div>
   );

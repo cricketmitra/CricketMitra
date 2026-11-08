@@ -16,7 +16,10 @@ import {
   MapPin,
   Award,
   ChevronDown,
+  Play,
+  Activity,
 } from 'lucide-react';
+import { StartMatchModal, MatchFixtureData } from './StartMatchModal';
 
 export interface FixtureItem {
   id: string;
@@ -38,6 +41,23 @@ export function TournamentScheduleManager() {
   const [activeTab, setActiveTab] = useState<'bracket' | 'league' | 'standings' | 'export'>('bracket');
   const [tournamentFormat, setTournamentFormat] = useState<'league_knockout' | 'direct_knockout'>('league_knockout');
   const [copiedNotice, setCopiedNotice] = useState(false);
+  const [startMatchModalOpen, setStartMatchModalOpen] = useState(false);
+  const [selectedFixtureToStart, setSelectedFixtureToStart] = useState<MatchFixtureData | null>(null);
+
+  const handleLaunchScheduledMatch = (match: { id: string; stageName: string; team1: string; team2: string; venue?: string }) => {
+    setSelectedFixtureToStart({
+      id: match.id,
+      matchNumber: match.stageName,
+      tournamentName: 'Sarotiya Premier League 2026',
+      team1: match.team1,
+      team2: match.team2,
+      date: 'Today',
+      venue: match.venue || 'Sarotiya High School Ground',
+      status: 'scheduled',
+      overs: 12,
+    });
+    setStartMatchModalOpen(true);
+  };
 
   // Registered Teams
   const [teams, setTeams] = useState([
@@ -74,6 +94,7 @@ export function TournamentScheduleManager() {
     { id: 'm4', stage: 'league', stageName: 'Group Match 4', matchNumber: 4, pool: 'Pool B', team1: 'Pirpainti Strikers', team2: 'Meharma Challengers', date: '13 Feb 2026', timeSlot: '01:30 PM', venue: 'Sarotiya High School Ground', winner: 'Pirpainti Strikers', status: 'completed', scoreSummary: 'PS 132/5 def MC 129/9 by 5 wkts' },
     { id: 'm5', stage: 'league', stageName: 'Group Match 5', matchNumber: 5, pool: 'Pool A', team1: 'Sarotiya Super Kings', team2: 'Kahalgaon Panthers', date: '14 Feb 2026', timeSlot: '09:30 AM', venue: 'Sarotiya High School Ground', winner: 'Sarotiya Super Kings', status: 'completed', scoreSummary: 'SSK 182/3 def KP 130/10 by 52 runs' },
     { id: 'm6', stage: 'league', stageName: 'Group Match 6', matchNumber: 6, pool: 'Pool B', team1: 'Mahagama Royals', team2: 'Pirpainti Strikers', date: '14 Feb 2026', timeSlot: '01:30 PM', venue: 'Sarotiya High School Ground', winner: 'Mahagama Royals', status: 'completed', scoreSummary: 'MR 140/4 def PS 139/7 by 6 wkts' },
+    { id: 'm7', stage: 'league', stageName: 'Group Match 7', matchNumber: 7, pool: 'Pool A', team1: 'Urjanagar Blasters', team2: 'Godda Warriors', date: 'Today', timeSlot: '02:30 PM', venue: 'Sarotiya High School Ground', status: 'upcoming' },
   ]);
 
   // Knockout Playoff Matches (Quarter Finals, Semi Finals, Grand Final)
@@ -538,6 +559,27 @@ export function TournamentScheduleManager() {
                     </button>
                   </div>
 
+                  {!playoffs.finalMatch.winner && (
+                    <div className="pt-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleLaunchScheduledMatch({
+                            id: 'spl-grand-final',
+                            stageName: 'Grand Final (SPL 2026)',
+                            team1: playoffs.finalMatch.team1,
+                            team2: playoffs.finalMatch.team2,
+                            venue: 'Sarotiya High School Ground, Mahagama',
+                          })
+                        }
+                        className="w-full bg-[#16A36A] hover:bg-emerald-600 text-white font-black py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow active:scale-95 transition-all"
+                      >
+                        <Play size={13} className="fill-white" />
+                        <span>Start Grand Final Live (मैच शुरू करें)</span>
+                      </button>
+                    </div>
+                  )}
+
                   {playoffs.finalMatch.winner && (
                     <div className="bg-emerald-600 text-white rounded-2xl p-3 text-xs font-black animate-bounce shadow">
                       🏆 WINNER: {playoffs.finalMatch.winner} (SPL 2026 CHAMPIONS)
@@ -593,9 +635,29 @@ export function TournamentScheduleManager() {
                   <span className="flex items-center gap-1">
                     <MapPin size={11} /> {m.venue.split(',')[0]}
                   </span>
-                  <span className="bg-slate-200 text-slate-700 px-2 py-0.5 rounded font-bold uppercase text-[10px]">
-                    {m.status}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    {m.status === 'upcoming' && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleLaunchScheduledMatch({
+                            id: m.id,
+                            stageName: `${m.stageName} (${m.pool})`,
+                            team1: m.team1,
+                            team2: m.team2,
+                            venue: m.venue,
+                          })
+                        }
+                        className="bg-[#16A36A] hover:bg-emerald-600 text-white font-black px-3 py-1 rounded-lg text-[11px] flex items-center gap-1 shadow active:scale-95 transition-all"
+                      >
+                        <Play size={11} className="fill-white" />
+                        <span>Start Match</span>
+                      </button>
+                    )}
+                    <span className="bg-slate-200 text-slate-700 px-2 py-0.5 rounded font-bold uppercase text-[10px]">
+                      {m.status}
+                    </span>
+                  </div>
                 </div>
               </div>
             ))}
@@ -734,6 +796,13 @@ export function TournamentScheduleManager() {
           </div>
         </div>
       )}
+
+      {/* Official Ground Match Launch Wizard Modal */}
+      <StartMatchModal
+        isOpen={startMatchModalOpen}
+        onClose={() => setStartMatchModalOpen(false)}
+        fixture={selectedFixtureToStart}
+      />
     </div>
   );
 }
