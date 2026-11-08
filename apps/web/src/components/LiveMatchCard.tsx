@@ -3,11 +3,13 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { MatchScoreSnapshot } from '@cricketmitra/shared';
-import { Activity, ArrowRight, Shield, Zap, Share2, Sparkles, CloudRain } from 'lucide-react';
+import { Activity, ArrowRight, Shield, Zap, Share2, Sparkles, CloudRain, Coins, Gift } from 'lucide-react';
 import { MatchPosterModal } from './MatchPosterModal';
 import { AiMatchReportModal } from './AiMatchReportModal';
 import { RainDlsModal } from './RainDlsModal';
 import { FanCheerMeter } from './FanCheerMeter';
+import { DigitalTossModal } from './DigitalTossModal';
+import { PlayerInaamModal } from './PlayerInaamModal';
 import { calculateWinProbability } from '../lib/cricketAiService';
 
 interface LiveMatchCardProps {
@@ -26,6 +28,8 @@ export default function LiveMatchCard({
   const [showPoster, setShowPoster] = useState(false);
   const [showAiReport, setShowAiReport] = useState(false);
   const [showDls, setShowDls] = useState(false);
+  const [showToss, setShowToss] = useState(false);
+  const [inaamPlayer, setInaamPlayer] = useState<{ name: string; team: string; role: string } | null>(null);
 
   const winProb = calculateWinProbability({
     target: snapshot.target_runs || 165,
@@ -133,8 +137,23 @@ export default function LiveMatchCard({
               Batsmen at Crease
             </div>
             <div className="flex justify-between items-center font-bold text-slate-800">
-              <span className="flex items-center gap-1 text-emerald-800">
-                {snapshot.current_striker.player_name} *
+              <span className="flex items-center gap-1.5 text-emerald-800">
+                <span>{snapshot.current_striker.player_name} *</span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setInaamPlayer({
+                      name: snapshot.current_striker.player_name,
+                      team: snapshot.batting_team_name,
+                      role: 'Striker Batsman',
+                    })
+                  }
+                  className="text-[10px] bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold px-1.5 py-0.5 rounded flex items-center gap-0.5 active:scale-95 transition-all shadow-2xs"
+                  title="Send Cash Inaam via UPI"
+                >
+                  <Gift size={10} />
+                  <span>Inaam</span>
+                </button>
               </span>
               <span>
                 {snapshot.current_striker.runs}{' '}
@@ -156,7 +175,24 @@ export default function LiveMatchCard({
               Current Bowler
             </div>
             <div className="flex justify-between items-center font-bold text-slate-800">
-              <span>{snapshot.current_bowler.player_name}</span>
+              <span className="flex items-center gap-1.5">
+                <span>{snapshot.current_bowler.player_name}</span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setInaamPlayer({
+                      name: snapshot.current_bowler.player_name,
+                      team: snapshot.bowling_team_name,
+                      role: 'Bowler',
+                    })
+                  }
+                  className="text-[10px] bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold px-1.5 py-0.5 rounded flex items-center gap-0.5 active:scale-95 transition-all shadow-2xs"
+                  title="Send Cash Inaam via UPI"
+                >
+                  <Gift size={10} />
+                  <span>Inaam</span>
+                </button>
+              </span>
               <span className="text-slate-600">
                 {snapshot.current_bowler.wickets}/{snapshot.current_bowler.runs_conceded}{' '}
                 <span className="text-slate-400 font-normal">({snapshot.current_bowler.overs_formatted} ov)</span>
@@ -216,6 +252,13 @@ export default function LiveMatchCard({
             📍 {venueName}
           </span>
           <div className="flex items-center gap-2 flex-wrap justify-end">
+            <button
+              onClick={() => setShowToss(true)}
+              className="bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-bold px-3 py-1.5 rounded-lg text-xs flex items-center gap-1.5 transition-colors"
+            >
+              <Coins size={13} className="text-amber-600" />
+              <span>Digital Toss</span>
+            </button>
             <button
               onClick={() => setShowDls(true)}
               className="bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-300 font-bold px-3 py-1.5 rounded-lg text-xs flex items-center gap-1.5 transition-colors"
@@ -316,6 +359,22 @@ export default function LiveMatchCard({
         initialOriginalOvers={16}
         initialTeam1Score={168}
         initialTeam1Wickets={4}
+      />
+
+      <DigitalTossModal
+        isOpen={showToss}
+        onClose={() => setShowToss(false)}
+        team1Name="Sarotiya Super Kings"
+        team2Name={snapshot.batting_team_name}
+        matchTitle={`${tournamentName} • ${roundName}`}
+      />
+
+      <PlayerInaamModal
+        isOpen={!!inaamPlayer}
+        onClose={() => setInaamPlayer(null)}
+        playerName={inaamPlayer?.name}
+        teamName={inaamPlayer?.team}
+        playerRole={inaamPlayer?.role}
       />
     </div>
   );

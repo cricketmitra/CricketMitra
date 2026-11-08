@@ -38,6 +38,7 @@ import {
   Gavel,
   CloudRain,
   Award,
+  Coins,
 } from 'lucide-react';
 import { getCurrentSession, clearSession, UserSession } from '../../lib/authService';
 import { MatchPosterModal } from '../../components/MatchPosterModal';
@@ -48,6 +49,8 @@ import { AuctionRoomModal } from '../../components/AuctionRoomModal';
 import { SponsorPitchModal } from '../../components/SponsorPitchModal';
 import { RainDlsModal } from '../../components/RainDlsModal';
 import { TournamentScheduleManager } from '../../components/TournamentScheduleManager';
+import { DigitalTossModal } from '../../components/DigitalTossModal';
+import { DreamTeamAndPrizeChequeModal } from '../../components/DreamTeamAndPrizeChequeModal';
 
 export default function OrganizerDashboardPage() {
   const [session, setSession] = useState<UserSession | null>(null);
@@ -59,8 +62,10 @@ export default function OrganizerDashboardPage() {
   const [auctionModalOpen, setAuctionModalOpen] = useState(false);
   const [sponsorModalOpen, setSponsorModalOpen] = useState(false);
   const [rainDlsModalOpen, setRainDlsModalOpen] = useState(false);
+  const [prizeKitModalOpen, setPrizeKitModalOpen] = useState(false);
+  const [tossModalOpen, setTossModalOpen] = useState(false);
   const [activeMenu, setActiveMenu] = useState<
-    'overview' | 'tournaments' | 'teams' | 'fixtures' | 'scorers' | 'rules' | 'budget' | 'auction' | 'sponsors' | 'dls' | 'ai_tools' | 'whatsapp' | 'settings'
+    'overview' | 'tournaments' | 'teams' | 'fixtures' | 'scorers' | 'rules' | 'budget' | 'auction' | 'sponsors' | 'dls' | 'ai_tools' | 'whatsapp' | 'settings' | 'prize_kit' | 'toss_room'
   >('overview');
 
   // Budget & Ledger State
@@ -203,6 +208,8 @@ export default function OrganizerDashboardPage() {
     { id: 'dls', label: 'Rain DLS Calculator', icon: CloudRain },
     { id: 'ai_tools', label: 'AI Press & Umpire Bot', icon: Sparkles, badgeColor: 'bg-purple-500 text-white', count: 'AI' },
     { id: 'whatsapp', label: 'WhatsApp & Notices', icon: Smartphone },
+    { id: 'prize_kit', label: 'Dream XI & Prize Cheque', icon: Award, badgeColor: 'bg-amber-400 text-black', count: 'Honors' },
+    { id: 'toss_room', label: 'Ground Coin Toss Room', icon: Coins, count: '3D' },
     { id: 'settings', label: 'Club Settings', icon: Settings },
   ];
 
@@ -1173,6 +1180,94 @@ export default function OrganizerDashboardPage() {
               </div>
             </div>
           )}
+
+          {/* 10. PRIZE CEREMONY & DREAM XI */}
+          {activeMenu === 'prize_kit' && (
+            <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+                <div>
+                  <h2 className="text-xl font-black text-[#102D24]">Tournament Honors, Dream XI & Giant Cheque Kit</h2>
+                  <p className="text-xs text-slate-500">Generate official tournament Dream Playing XI and giant dummy cheques for presentation stage.</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPrizeKitModalOpen(true)}
+                  className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-black px-4 py-2.5 rounded-xl text-xs flex items-center gap-2 shadow active:scale-95 transition-all self-start sm:self-auto"
+                >
+                  <Award size={16} />
+                  <span>Open Dream XI & Prize Cheque Kit</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="p-5 rounded-2xl border-2 border-emerald-200 bg-emerald-50/50 space-y-3">
+                  <span className="text-2xl">🏆</span>
+                  <h3 className="font-black text-sm text-emerald-950">Official Dream Playing XI</h3>
+                  <p className="text-xs text-slate-600">
+                    Mathematically picks the best 11 players of the tournament (Top Batsmen, All-rounders, Wicketkeeper, Bowlers, Purple & Orange Cap holders).
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setPrizeKitModalOpen(true)}
+                    className="text-xs font-bold text-emerald-800 underline flex items-center gap-1"
+                  >
+                    View Dream XI Squad & Print Poster →
+                  </button>
+                </div>
+
+                <div className="p-5 rounded-2xl border-2 border-amber-200 bg-amber-50/50 space-y-3">
+                  <span className="text-2xl">💳</span>
+                  <h3 className="font-black text-sm text-amber-950">Giant Stage Presentation Cheque</h3>
+                  <p className="text-xs text-slate-600">
+                    A4 and landscape printable bank cheque with tournament header, President signature, prize amount (e.g. ₹21,000/-), and payee team name.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setPrizeKitModalOpen(true)}
+                    className="text-xs font-bold text-amber-900 underline flex items-center gap-1"
+                  >
+                    Customize & Print Dummy Cheque →
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 11. GROUND COIN TOSS ROOM */}
+          {activeMenu === 'toss_room' && (
+            <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+                <div>
+                  <h2 className="text-xl font-black text-[#102D24]">Ground Digital Coin Toss Room</h2>
+                  <p className="text-xs text-slate-500">Conduct fair pre-match coin flips in front of both team captains and umpires.</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setTossModalOpen(true)}
+                  className="bg-[#16A36A] hover:bg-emerald-600 text-white font-black px-4 py-2.5 rounded-xl text-xs flex items-center gap-2 shadow active:scale-95 transition-all self-start sm:self-auto"
+                >
+                  <Coins size={16} />
+                  <span>Launch 3D Coin Toss Arena</span>
+                </button>
+              </div>
+
+              <div className="p-6 bg-gradient-to-br from-slate-900 to-[#102D24] text-white rounded-2xl text-center space-y-3">
+                <span className="text-4xl block">🪙</span>
+                <h3 className="text-lg font-black text-amber-300">Official Ground Coin Toss</h3>
+                <p className="text-xs text-emerald-200 max-w-md mx-auto">
+                  Fair randomized coin toss with animated 3D spin, Heads/Tails selection, Bat/Bowl decision, and instant WhatsApp match day broadcast copy.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setTossModalOpen(true)}
+                  className="mt-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs px-6 py-2.5 rounded-xl shadow active:scale-95 transition-all inline-flex items-center gap-2"
+                >
+                  <Coins size={15} />
+                  <span>Spin Coin for Match 7 (SSK vs Godda)</span>
+                </button>
+              </div>
+            </div>
+          )}
         </main>
       </div>
 
@@ -1225,6 +1320,23 @@ export default function OrganizerDashboardPage() {
         initialOriginalOvers={16}
         initialTeam1Score={168}
         initialTeam1Wickets={4}
+      />
+
+      {/* Tournament Dream XI & Giant Dummy Cheque Modal */}
+      <DreamTeamAndPrizeChequeModal
+        isOpen={prizeKitModalOpen}
+        onClose={() => setPrizeKitModalOpen(false)}
+        tournamentName="Sarotiya Premier League 2026"
+        organizerName="Sarotiya Youth Cricket Club"
+      />
+
+      {/* Ground 3D Digital Coin Toss Modal */}
+      <DigitalTossModal
+        isOpen={tossModalOpen}
+        onClose={() => setTossModalOpen(false)}
+        team1Name="Sarotiya Super Kings"
+        team2Name="Godda Warriors"
+        matchTitle="Sarotiya Premier League 2026 • Match 7"
       />
     </div>
   );

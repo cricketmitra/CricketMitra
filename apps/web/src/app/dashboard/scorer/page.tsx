@@ -33,6 +33,7 @@ import { getCurrentSession, clearSession, UserSession } from '../../../lib/authS
 import { MatchPosterModal } from '../../../components/MatchPosterModal';
 import { AiUmpireBotModal } from '../../../components/AiUmpireBotModal';
 import { RainDlsModal } from '../../../components/RainDlsModal';
+import { DigitalTossModal } from '../../../components/DigitalTossModal';
 
 export default function ScorerDashboardPage() {
   const [session, setSession] = useState<UserSession | null>(null);
@@ -40,6 +41,7 @@ export default function ScorerDashboardPage() {
   const [posterModalOpen, setPosterModalOpen] = useState(false);
   const [aiUmpireOpen, setAiUmpireOpen] = useState(false);
   const [dlsOpen, setDlsOpen] = useState(false);
+  const [digitalTossOpen, setDigitalTossOpen] = useState(false);
   const [activeMenu, setActiveMenu] = useState<
     'overview' | 'assigned' | 'toss' | 'offline' | 'corrections'
   >('overview');
@@ -415,11 +417,20 @@ export default function ScorerDashboardPage() {
           {/* 3. TOSS SETUP */}
           {activeMenu === 'toss' && (
             <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
                 <div>
                   <h2 className="text-2xl font-black text-[#102D24]">Pre-Match Toss Setup</h2>
                   <p className="text-xs text-slate-500">Record toss winner and elected decision before opening deliveries.</p>
                 </div>
+
+                <button
+                  type="button"
+                  onClick={() => setDigitalTossOpen(true)}
+                  className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-black px-4 py-2 rounded-xl text-xs flex items-center gap-2 shadow active:scale-95 transition-all self-start sm:self-auto"
+                >
+                  <Coins size={15} />
+                  <span>Launch 3D Coin Toss (सिक्का उछालें)</span>
+                </button>
               </div>
 
               <form onSubmit={handleSaveToss} className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
@@ -552,6 +563,20 @@ export default function ScorerDashboardPage() {
         initialOriginalOvers={16}
         initialTeam1Score={168}
         initialTeam1Wickets={4}
+      />
+
+      {/* 3D Digital Coin Toss Modal */}
+      <DigitalTossModal
+        isOpen={digitalTossOpen}
+        onClose={() => setDigitalTossOpen(false)}
+        team1Name="Mahagama Royals"
+        team2Name="Sarotiya Super Kings"
+        matchTitle="SPL 2026 • Match 7"
+        onTossComplete={({ winnerTeam, decision }) => {
+          setTossWinner(winnerTeam);
+          setTossDecision(decision);
+          setSyncStatus(`Toss recorded: ${winnerTeam} chose to ${decision} first.`);
+        }}
       />
     </div>
   );

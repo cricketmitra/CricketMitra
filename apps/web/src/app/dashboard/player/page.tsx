@@ -28,17 +28,21 @@ import {
   Sparkles,
   AlertTriangle,
   CheckCircle2,
+  Gift,
 } from 'lucide-react';
 import { getCurrentSession, clearSession, UserSession } from '../../../lib/authService';
 import { PlayerIdCardModal } from '../../../components/PlayerIdCardModal';
+import { PlayerInaamModal } from '../../../components/PlayerInaamModal';
 import { generatePlayerScoutingReport } from '../../../lib/cricketAiService';
 
 export default function PlayerDashboardPage() {
   const [session, setSession] = useState<UserSession | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [idModalOpen, setIdModalOpen] = useState(false);
+  const [inaamModalOpen, setInaamModalOpen] = useState(false);
+  const [upiId, setUpiId] = useState('vickysingh18@upi');
   const [activeMenu, setActiveMenu] = useState<
-    'overview' | 'profile' | 'performance' | 'privacy' | 'honors' | 'history' | 'idcard' | 'ai_scout'
+    'overview' | 'profile' | 'performance' | 'privacy' | 'honors' | 'history' | 'idcard' | 'ai_scout' | 'inaam'
   >('overview');
 
   // Editable Player Characteristics
@@ -75,6 +79,7 @@ export default function PlayerDashboardPage() {
     { id: 'idcard', label: 'Digital ID Pass (QR)', icon: ShieldCheck },
     { id: 'privacy', label: 'Contact Privacy Guard', icon: Shield },
     { id: 'honors', label: 'Honors & Medals', icon: Award, count: 3 },
+    { id: 'inaam', label: 'UPI Rewards (इनाम)', icon: Gift, badgeColor: 'bg-amber-400 text-black', count: '₹1.5k' },
     { id: 'history', label: 'Club History', icon: History },
   ];
 
@@ -545,6 +550,87 @@ export default function PlayerDashboardPage() {
               </div>
             </div>
           )}
+
+          {/* 9. UPI REWARDS & INAAM LEDGER */}
+          {activeMenu === 'inaam' && (
+            <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+                <div>
+                  <h2 className="text-xl font-black text-[#102D24] flex items-center gap-2">
+                    <span>Direct UPI Inaam Ledger (खिलाड़ी इनाम)</span>
+                    <Gift size={18} className="text-amber-500" />
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    Spectators and village elders send cash rewards straight to your UPI ID during matches.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setInaamModalOpen(true)}
+                  className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-black px-4 py-2 rounded-xl text-xs flex items-center gap-1.5 shadow active:scale-95 transition-all self-start sm:self-auto"
+                >
+                  <Gift size={14} />
+                  <span>Test Fan Inaam QR</span>
+                </button>
+              </div>
+
+              {/* UPI ID Setting Card */}
+              <div className="p-4 rounded-2xl border border-amber-200 bg-amber-50/60 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs">
+                <div>
+                  <span className="text-[10px] font-black uppercase tracking-wider text-amber-900 block">
+                    Your Registered UPI Payment Address
+                  </span>
+                  <div className="font-mono font-black text-sm text-[#102D24] mt-0.5">{upiId}</div>
+                  <p className="text-slate-500 mt-1">
+                    All fan tips and boundary rewards are deposited directly into your bank via UPI. 0% platform fee.
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={upiId}
+                    onChange={(e) => setUpiId(e.target.value)}
+                    className="px-3 py-1.5 rounded-lg border border-slate-300 font-mono text-xs bg-white font-bold"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => alert(`UPI ID updated to: ${upiId}`)}
+                    className="px-3 py-1.5 rounded-lg bg-[#102D24] text-white font-bold text-xs"
+                  >
+                    Save
+                  </button>
+                </div>
+              </div>
+
+              {/* Rewards Received Ledger */}
+              <div className="space-y-3">
+                <h3 className="font-black text-sm text-[#102D24]">Recent Rewards Received (कुल: ₹1,504)</h3>
+                <div className="space-y-2">
+                  {[
+                    { from: 'Mukhiya Sanjay Yadav', amount: 501, reason: '3 Consecutive Sixes vs Godda Warriors', date: 'Yesterday' },
+                    { from: 'Urjanagar Cricket Fans Club', amount: 251, reason: '76* Match-Winning Knock', date: '3 days ago' },
+                    { from: 'Sarotiya Youth Club Committee', amount: 501, reason: 'Man of the Match Performance', date: 'Last week' },
+                    { from: 'Village Cricket Supporter', amount: 251, reason: 'Spectacular Diving Boundary Catch', date: 'Last week' },
+                  ].map((r, i) => (
+                    <div key={i} className="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl flex items-center justify-between text-xs">
+                      <div className="space-y-0.5">
+                        <div className="font-bold text-[#102D24]">{r.from}</div>
+                        <div className="text-slate-500 text-[11px]">{r.reason}</div>
+                        <div className="text-[10px] text-slate-400 font-mono">{r.date}</div>
+                      </div>
+                      <div className="text-right">
+                        <div className="font-mono font-black text-emerald-700 text-sm">₹{r.amount}</div>
+                        <span className="text-[10px] bg-emerald-100 text-emerald-800 font-bold px-1.5 py-0.2 rounded">
+                          Deposited
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
         </main>
       </div>
 
@@ -569,6 +655,15 @@ export default function PlayerDashboardPage() {
             highestScore: 86,
           },
         }}
+      />
+
+      <PlayerInaamModal
+        isOpen={inaamModalOpen}
+        onClose={() => setInaamModalOpen(false)}
+        playerName={playerName}
+        teamName="Sarotiya Super Kings"
+        playerRole={playingRole}
+        upiId={upiId}
       />
     </div>
   );
