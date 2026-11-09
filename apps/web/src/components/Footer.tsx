@@ -89,11 +89,13 @@ export default function Footer() {
           {/* Col 1: Brand & Ground Community Anchor */}
           <div className="space-y-4">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#16A36A] to-[#F4B942] p-0.5 flex items-center justify-center shadow">
-                <div className="w-full h-full bg-[#102D24] rounded-[10px] flex items-center justify-center font-black text-sm text-[#F4B942]">
-                  ⚡
-                </div>
-              </div>
+              <img
+                src="/favicon.svg"
+                alt="CricketMitra"
+                width={36}
+                height={36}
+                className="w-9 h-9 rounded-xl shadow shrink-0"
+              />
               <div>
                 <span className="text-lg font-black tracking-tight text-white">CricketMitra</span>
                 <span className="block text-[10px] text-emerald-400 font-medium">Your Grassroots Cricket Companion</span>

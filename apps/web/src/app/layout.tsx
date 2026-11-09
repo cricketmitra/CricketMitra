@@ -23,6 +23,15 @@ export const metadata: Metadata = {
     statusBarStyle: 'black-translucent',
     title: 'CricketMitra',
   },
+  icons: {
+    icon: [
+      { url: '/favicon.svg', type: 'image/svg+xml' },
+      { url: '/favicon.ico', sizes: 'any' },
+    ],
+    apple: [
+      { url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' },
+    ],
+  },
   keywords: [
     'CricketMitra',
     'Sarotiya cricket tournament',

@@ -132,13 +132,15 @@ export default function Navbar() {
         {/* Main Navigation Bar */}
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">
-            {/* Brand Logo */}
+            {/* Brand Logo with Official CricketMitra Emblem */}
             <Link href="/" className="flex items-center gap-3 group shrink-0">
-              <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#16A36A] via-[#F4B942] to-[#16A36A] p-[2px] shadow-lg group-hover:scale-105 transition-transform">
-                <div className="w-full h-full bg-[#102D24] rounded-[14px] flex items-center justify-center">
-                  <Zap size={20} className="text-[#F4B942] fill-[#F4B942]" />
-                </div>
-              </div>
+              <img
+                src="/favicon.svg"
+                alt="CricketMitra"
+                width={40}
+                height={40}
+                className="w-10 h-10 rounded-2xl shadow-lg group-hover:scale-105 transition-transform shrink-0"
+              />
               <div className="flex flex-col">
                 <div className="flex items-center gap-1.5">
                   <span className="text-xl font-black tracking-tight text-white">

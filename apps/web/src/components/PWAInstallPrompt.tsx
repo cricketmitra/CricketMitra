@@ -69,9 +69,13 @@ export function PWAInstallPrompt() {
       <div className="bg-slate-900/95 backdrop-blur-md border border-emerald-500/40 rounded-2xl p-4 shadow-2xl text-white">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 shrink-0">
-              <Smartphone className="w-5 h-5" />
-            </div>
+            <img
+              src="/favicon.svg"
+              alt="CricketMitra Icon"
+              width={40}
+              height={40}
+              className="w-10 h-10 rounded-xl shadow shrink-0"
+            />
             <div>
               <h4 className="font-bold text-sm text-white">Install CricketMitra App</h4>
               <p className="text-xs text-slate-300">Fast offline scoring on Android & iOS without app store</p>
