@@ -112,7 +112,7 @@ export class NotificationEngine {
             idempotencyKey,
             payload: {
               title: payload.title,
-              message: `${payload.messageHi}\n\n${payload.messageEn}`,
+              message: payload.messageEn, // Strictly 100% English for official emails
             },
           };
           this.jobQueue.push(job);

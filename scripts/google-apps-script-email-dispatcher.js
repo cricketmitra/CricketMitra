@@ -39,12 +39,12 @@ function doPost(e) {
       ).setMimeType(ContentService.MimeType.JSON);
     }
 
-    // High-contrast clean HTML Email Template for CricketMitra
+    // High-contrast clean HTML Email Template for CricketMitra (100% English)
     var htmlContent = `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #F4F7F5; border-radius: 20px; overflow: hidden; border: 1px solid #e2e8f0;">
         <div style="background: #102D24; padding: 24px; text-align: center; border-bottom: 3px solid #16A36A;">
           <h1 style="color: #F4B942; margin: 0; font-size: 22px; font-weight: 900; letter-spacing: 0.5px;">CRICKET MITRA</h1>
-          <p style="color: #86efac; margin: 4px 0 0; font-size: 12px;">आपकी प्रतियोगिता, आपका समुदाय • Official Alert</p>
+          <p style="color: #86efac; margin: 4px 0 0; font-size: 12px;">Your Cricket, Your Community • Official Alert</p>
         </div>
         
         <div style="padding: 28px 24px; background: #ffffff;">
@@ -56,13 +56,13 @@ ${message}
 
           <div style="text-align: center; margin: 26px 0 10px;">
             <a href="${matchUrl}" style="background: #16A36A; color: #ffffff; text-decoration: none; font-weight: bold; padding: 12px 24px; border-radius: 12px; font-size: 13px; display: inline-block;">
-              View Live Scorecard & Details →
+              View Live Scorecard & Match Details →
             </a>
           </div>
         </div>
 
         <div style="background: #f1f5f9; padding: 16px 24px; text-align: center; font-size: 11px; color: #64748b; border-top: 1px solid #e2e8f0;">
-          <p style="margin: 0 0 4px;">यह ईमेल CricketMitra ऑफिशियल सिस्टम (<strong>cricketmitraofficial@gmail.com</strong>) द्वारा भेजा गया है।</p>
+          <p style="margin: 0 0 4px;">This official communication was dispatched by the CricketMitra Notification System (<strong>cricketmitraofficial@gmail.com</strong>).</p>
           <p style="margin: 0;">Sarotiya, Mahagama, Godda (Jharkhand - 814165)</p>
         </div>
       </div>
@@ -70,7 +70,7 @@ ${message}
 
     // Send email from cricketmitraofficial@gmail.com
     GmailApp.sendEmail(recipient, subject, message, {
-      name: "CricketMitra Official (क्रिकेटमित्र)",
+      name: "CricketMitra Official",
       htmlBody: htmlContent,
       replyTo: "cricketmitraofficial@gmail.com",
     });
