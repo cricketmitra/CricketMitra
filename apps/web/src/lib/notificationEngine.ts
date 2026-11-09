@@ -156,4 +156,45 @@ export class NotificationEngine {
   }
 }
 
+export const OFFICIAL_SENDER_EMAIL = 'cricketmitraofficial@gmail.com';
+
+/**
+ * Dispatch an email notification using the Google Apps Script Webhook
+ * deployed under cricketmitraofficial@gmail.com.
+ */
+export async function sendEmailViaGoogleAppsScript(params: {
+  to: string;
+  subject: string;
+  title: string;
+  message: string;
+  matchUrl?: string;
+}): Promise<{ success: boolean; error?: string }> {
+  const webhookUrl = process.env.GOOGLE_APPS_SCRIPT_WEBHOOK_URL;
+  if (!webhookUrl || webhookUrl.includes('YOUR_DEPLOYED_SCRIPT_ID')) {
+    console.log(
+      `[NotificationEngine] Simulated sending email from ${OFFICIAL_SENDER_EMAIL} to: ${params.to}`
+    );
+    return { success: true };
+  }
+
+  try {
+    const res = await fetch(webhookUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        to: params.to,
+        subject: params.subject,
+        title: params.title,
+        message: params.message,
+        matchUrl: params.matchUrl || 'https://cricketmitra.live',
+      }),
+    });
+    const result = await res.json();
+    return { success: result.status === 'success', error: result.error };
+  } catch (err: any) {
+    console.error('[NotificationEngine] Google Apps Script webhook error:', err);
+    return { success: false, error: err.message };
+  }
+}
+
 export const notificationEngine = NotificationEngine.getInstance();

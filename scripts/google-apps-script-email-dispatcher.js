@@ -1,0 +1,106 @@
+/**
+ * ====================================================================
+ * CricketMitra Official Email & Alert Dispatcher (Google Apps Script)
+ * Sender Account: cricketmitraofficial@gmail.com
+ * ====================================================================
+ * 
+ * SETUP INSTRUCTIONS (सेटअप कैसे करें):
+ * 1. अपने ब्राउज़र में केवल cricketmitraofficial@gmail.com से लॉगिन करें।
+ * 2. एड्रेस बार में टाइप करें: script.new (Google Apps Script खुलेगा)।
+ * 3. प्रोजेक्ट का नाम रखें: "CricketMitra Notifier"
+ * 4. सारा पुराना कोड हटाकर यह पूरा कोड पेस्ट करें।
+ * 5. ऊपर "Deploy" -> "New deployment" पर क्लिक करें:
+ *    - Select type: "Web app" (गियर आइकन पर क्लिक करें)
+ *    - Description: "CricketMitra Production Webhook"
+ *    - Execute as: "Me (cricketmitraofficial@gmail.com)"
+ *    - Who has access: "Anyone" (यह जरूरी है ताकि आपका ऐप ईमेल भेज सके)
+ * 6. "Deploy" दबाएं और Google परमिट (Authorize access) दें।
+ * 7. आपको एक "Web App URL" मिलेगा (जैसे https://script.google.com/macros/s/.../exec)
+ * 8. उस URL को अपने .env.local में GOOGLE_APPS_SCRIPT_WEBHOOK_URL के रूप में सेव करें।
+ */
+
+function doPost(e) {
+  try {
+    var raw = e.postData ? e.postData.contents : "{}";
+    var data = JSON.parse(raw);
+
+    var recipient = data.to;
+    var subject = data.subject || "CricketMitra Official Alert 🏏";
+    var title = data.title || "CricketMitra Tournament Update";
+    var message = data.message || "Match notification from CricketMitra.";
+    var matchUrl = data.matchUrl || "https://cricketmitra.live";
+
+    if (!recipient) {
+      return ContentService.createTextOutput(
+        JSON.stringify({
+          status: "error",
+          error: "Recipient email ('to') is required.",
+        })
+      ).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    // High-contrast clean HTML Email Template for CricketMitra
+    var htmlContent = `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #F4F7F5; border-radius: 20px; overflow: hidden; border: 1px solid #e2e8f0;">
+        <div style="background: #102D24; padding: 24px; text-align: center; border-bottom: 3px solid #16A36A;">
+          <h1 style="color: #F4B942; margin: 0; font-size: 22px; font-weight: 900; letter-spacing: 0.5px;">CRICKET MITRA</h1>
+          <p style="color: #86efac; margin: 4px 0 0; font-size: 12px;">आपकी प्रतियोगिता, आपका समुदाय • Official Alert</p>
+        </div>
+        
+        <div style="padding: 28px 24px; background: #ffffff;">
+          <h2 style="color: #102D24; font-size: 18px; margin-top: 0; font-weight: 800;">${title}</h2>
+          
+          <div style="background: #f8fafc; border-left: 4px solid #16A36A; padding: 14px; border-radius: 8px; margin: 18px 0; font-size: 14px; line-height: 1.6; color: #334155; white-space: pre-wrap;">
+${message}
+          </div>
+
+          <div style="text-align: center; margin: 26px 0 10px;">
+            <a href="${matchUrl}" style="background: #16A36A; color: #ffffff; text-decoration: none; font-weight: bold; padding: 12px 24px; border-radius: 12px; font-size: 13px; display: inline-block;">
+              View Live Scorecard & Details →
+            </a>
+          </div>
+        </div>
+
+        <div style="background: #f1f5f9; padding: 16px 24px; text-align: center; font-size: 11px; color: #64748b; border-top: 1px solid #e2e8f0;">
+          <p style="margin: 0 0 4px;">यह ईमेल CricketMitra ऑफिशियल सिस्टम (<strong>cricketmitraofficial@gmail.com</strong>) द्वारा भेजा गया है।</p>
+          <p style="margin: 0;">Sarotiya, Mahagama, Godda (Jharkhand - 814165)</p>
+        </div>
+      </div>
+    `;
+
+    // Send email from cricketmitraofficial@gmail.com
+    GmailApp.sendEmail(recipient, subject, message, {
+      name: "CricketMitra Official (क्रिकेटमित्र)",
+      htmlBody: htmlContent,
+      replyTo: "cricketmitraofficial@gmail.com",
+    });
+
+    return ContentService.createTextOutput(
+      JSON.stringify({
+        status: "success",
+        message: "Email dispatched successfully from cricketmitraofficial@gmail.com",
+        recipient: recipient,
+        timestamp: new Date().toISOString(),
+      })
+    ).setMimeType(ContentService.MimeType.JSON);
+
+  } catch (err) {
+    return ContentService.createTextOutput(
+      JSON.stringify({
+        status: "error",
+        error: err.toString(),
+      })
+    ).setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
+function doGet(e) {
+  return ContentService.createTextOutput(
+    JSON.stringify({
+      status: "online",
+      service: "CricketMitra Google Apps Script Dispatcher",
+      sender: "cricketmitraofficial@gmail.com",
+      uptime: "Ready to send notifications"
+    })
+  ).setMimeType(ContentService.MimeType.JSON);
+}
