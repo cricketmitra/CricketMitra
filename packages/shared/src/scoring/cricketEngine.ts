@@ -7,12 +7,12 @@
 import {
   ExtraType,
   DismissalType,
-} from '../constants/index.js';
+} from '../constants/index';
 import {
   MatchScoreSnapshot,
   BallEventInput,
   StandingsRow,
-} from '../types/index.js';
+} from '../types/index';
 
 /**
  * Checks if a delivery is counted as a legal ball towards the over quota.

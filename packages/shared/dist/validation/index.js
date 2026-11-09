@@ -6,7 +6,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.adminLoginSchema = exports.notificationPreferenceSchema = exports.ballEventInputSchema = exports.playerSchema = exports.teamSchema = exports.tournamentSchema = exports.emailSchema = exports.phoneSchema = exports.phoneRegex = void 0;
 const zod_1 = require("zod");
-const index_js_1 = require("../constants/index.js");
+const index_1 = require("../constants/index");
 // E.164 Indian phone format regex: +91 followed by 10 digits starting with 6, 7, 8, or 9
 exports.phoneRegex = /^\+91[6-9]\d{9}$/;
 exports.phoneSchema = zod_1.z
@@ -31,10 +31,10 @@ exports.tournamentSchema = zod_1.z.object({
     prize_first: zod_1.z.number().positive('First prize amount is required'),
     prize_second: zod_1.z.number().nonnegative().optional(),
     prize_third: zod_1.z.number().nonnegative().optional(),
-    format: zod_1.z.enum(index_js_1.TOURNAMENT_FORMATS),
-    match_type: zod_1.z.enum(index_js_1.MATCH_TYPES),
+    format: zod_1.z.enum(index_1.TOURNAMENT_FORMATS),
+    match_type: zod_1.z.enum(index_1.MATCH_TYPES),
     overs: zod_1.z.number().min(5, 'Minimum 5 overs required').max(50, 'Maximum 50 overs allowed'),
-    ball_type: zod_1.z.enum(index_js_1.BALL_TYPES),
+    ball_type: zod_1.z.enum(index_1.BALL_TYPES),
     team_limit: zod_1.z.number().min(2, 'Minimum 2 teams').max(64, 'Maximum 64 teams').default(16),
     description: zod_1.z.string().max(2000).optional().default(''),
     contact_number: exports.phoneSchema,
@@ -82,10 +82,10 @@ exports.ballEventInputSchema = zod_1.z.object({
     striker_id: zod_1.z.string().uuid(),
     non_striker_id: zod_1.z.string().uuid(),
     runs_bat: zod_1.z.number().min(0).max(6),
-    extra_type: zod_1.z.enum(index_js_1.EXTRA_TYPES),
+    extra_type: zod_1.z.enum(index_1.EXTRA_TYPES),
     extra_runs: zod_1.z.number().nonnegative().default(0),
     is_wicket: zod_1.z.boolean().default(false),
-    dismissal_type: zod_1.z.enum(index_js_1.DISMISSAL_TYPES).optional(),
+    dismissal_type: zod_1.z.enum(index_1.DISMISSAL_TYPES).optional(),
     dismissed_player_id: zod_1.z.string().uuid().optional(),
     assisted_by_player_id: zod_1.z.string().uuid().optional(),
     is_legal_delivery: zod_1.z.boolean(),

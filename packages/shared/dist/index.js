@@ -17,11 +17,11 @@ var __exportStar = (this && this.__exportStar) || function(m, exports) {
     for (var p in m) if (p !== "default" && !Object.prototype.hasOwnProperty.call(exports, p)) __createBinding(exports, m, p);
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-__exportStar(require("./constants/index.js"), exports);
-__exportStar(require("./constants/rulesPresets.js"), exports);
-__exportStar(require("./types/index.js"), exports);
-__exportStar(require("./scoring/cricketEngine.js"), exports);
-__exportStar(require("./scoring/mvpCalculator.js"), exports);
-__exportStar(require("./validation/index.js"), exports);
-__exportStar(require("./i18n/index.js"), exports);
+__exportStar(require("./constants/index"), exports);
+__exportStar(require("./constants/rulesPresets"), exports);
+__exportStar(require("./types/index"), exports);
+__exportStar(require("./scoring/cricketEngine"), exports);
+__exportStar(require("./scoring/mvpCalculator"), exports);
+__exportStar(require("./validation/index"), exports);
+__exportStar(require("./i18n/index"), exports);
 //# sourceMappingURL=index.js.map

@@ -2,10 +2,10 @@
  * CricketMitra - Shared Package Entrypoint
  */
 
-export * from './constants/index.js';
-export * from './constants/rulesPresets.js';
-export * from './types/index.js';
-export * from './scoring/cricketEngine.js';
-export * from './scoring/mvpCalculator.js';
-export * from './validation/index.js';
-export * from './i18n/index.js';
+export * from './constants/index';
+export * from './constants/rulesPresets';
+export * from './types/index';
+export * from './scoring/cricketEngine';
+export * from './scoring/mvpCalculator';
+export * from './validation/index';
+export * from './i18n/index';

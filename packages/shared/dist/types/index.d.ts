@@ -1,7 +1,7 @@
 /**
  * CricketMitra - Shared TypeScript Domain Types
  */
-import { UserRole, TournamentStatus, TournamentFormat, MatchType, BallType, MatchStatus, DismissalType, ExtraType, NotificationChannel, NotificationStatus } from '../constants/index.js';
+import { UserRole, TournamentStatus, TournamentFormat, MatchType, BallType, MatchStatus, DismissalType, ExtraType, NotificationChannel, NotificationStatus } from '../constants/index';
 export interface Profile {
     id: string;
     phone: string;

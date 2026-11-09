@@ -3,8 +3,8 @@
  * Pure functional core for scoring calculations, legal deliveries,
  * strike rotation, overs, run rates, and Net Run Rate (NRR).
  */
-import { ExtraType } from '../constants/index.js';
-import { MatchScoreSnapshot, BallEventInput, StandingsRow } from '../types/index.js';
+import { ExtraType } from '../constants/index';
+import { MatchScoreSnapshot, BallEventInput, StandingsRow } from '../types/index';
 /**
  * Checks if a delivery is counted as a legal ball towards the over quota.
  * Wides and No-balls are NOT legal deliveries.

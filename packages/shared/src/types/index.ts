@@ -13,7 +13,7 @@ import {
   ExtraType,
   NotificationChannel,
   NotificationStatus,
-} from '../constants/index.js';
+} from '../constants/index';
 
 export interface Profile {
   id: string;

@@ -10,7 +10,7 @@ import {
   BALL_TYPES,
   DISMISSAL_TYPES,
   EXTRA_TYPES,
-} from '../constants/index.js';
+} from '../constants/index';
 
 // E.164 Indian phone format regex: +91 followed by 10 digits starting with 6, 7, 8, or 9
 export const phoneRegex = /^\+91[6-9]\d{9}$/;
