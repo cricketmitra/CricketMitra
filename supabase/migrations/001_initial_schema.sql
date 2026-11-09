@@ -199,7 +199,7 @@ CREATE TABLE IF NOT EXISTS venues (
 -- --------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS organizer_profiles (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id UUID UNIQUE NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  user_id UUID UNIQUE REFERENCES profiles(id) ON DELETE CASCADE,
   organization_name VARCHAR(150) NOT NULL,
   contact_phone VARCHAR(20) NOT NULL,
   contact_email VARCHAR(255),

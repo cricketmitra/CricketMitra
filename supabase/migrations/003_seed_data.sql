@@ -23,17 +23,17 @@ ON CONFLICT (district_id, name) DO NOTHING;
 
 -- 3. LOCALITIES (Targeting Sarotiya 814165)
 INSERT INTO localities (id, block_id, name, pincode, latitude, longitude, is_active) VALUES
-('l1111111-1111-1111-1111-111111111111', 'b1111111-1111-1111-1111-111111111111', 'Sarotiya', '814165', 25.018500, 87.312900, TRUE),
-('l2222222-2222-2222-2222-222222222222', 'b1111111-1111-1111-1111-111111111111', 'Mahagama Bazaar', '814154', 25.022100, 87.319000, TRUE),
-('l3333333-3333-3333-3333-333333333333', 'b1111111-1111-1111-1111-111111111111', 'Urjanagar', '814154', 25.045000, 87.332000, TRUE),
-('l4444444-4444-4444-4444-444444444444', 'b4444444-4444-4444-4444-444444444444', 'Godda Town', '814133', 24.826700, 87.213600, TRUE)
+('c1111111-1111-1111-1111-111111111111', 'b1111111-1111-1111-1111-111111111111', 'Sarotiya', '814165', 25.018500, 87.312900, TRUE),
+('c2222222-2222-2222-2222-222222222222', 'b1111111-1111-1111-1111-111111111111', 'Mahagama Bazaar', '814154', 25.022100, 87.319000, TRUE),
+('c3333333-3333-3333-3333-333333333333', 'b1111111-1111-1111-1111-111111111111', 'Urjanagar', '814154', 25.045000, 87.332000, TRUE),
+('c4444444-4444-4444-4444-444444444444', 'b4444444-4444-4444-4444-444444444444', 'Godda Town', '814133', 24.826700, 87.213600, TRUE)
 ON CONFLICT (block_id, name, pincode) DO NOTHING;
 
 -- 4. VENUES
 INSERT INTO venues (id, locality_id, name, address, pitch_type, boundary_distance_meters, latitude, longitude, is_verified) VALUES
-('v1111111-1111-1111-1111-111111111111', 'l1111111-1111-1111-1111-111111111111', 'Gandhi Maidan, Sarotiya', 'Near Primary Health Centre, Sarotiya, Mahagama, Godda 814165', 'soil', 65, 25.0186, 87.3130, TRUE),
-('v2222222-2222-2222-2222-222222222222', 'l2222222-2222-2222-2222-222222222222', 'High School Stadium, Mahagama', 'Main Road, Mahagama, Godda 814154', 'matting', 70, 25.0225, 87.3195, TRUE),
-('v3333333-3333-3333-3333-333333333333', 'l3333333-3333-3333-3333-333333333333', 'ECL Urjanagar Ground', 'Urjanagar Township, Mahagama, Godda 814154', 'soil', 75, 25.0455, 87.3325, TRUE)
+('a1111111-1111-1111-1111-111111111111', 'c1111111-1111-1111-1111-111111111111', 'Gandhi Maidan, Sarotiya', 'Near Primary Health Centre, Sarotiya, Mahagama, Godda 814165', 'soil', 65, 25.0186, 87.3130, TRUE),
+('a2222222-2222-2222-2222-222222222222', 'c2222222-2222-2222-2222-222222222222', 'High School Stadium, Mahagama', 'Main Road, Mahagama, Godda 814154', 'matting', 70, 25.0225, 87.3195, TRUE),
+('a3333333-3333-3333-3333-333333333333', 'c3333333-3333-3333-3333-333333333333', 'ECL Urjanagar Ground', 'Urjanagar Township, Mahagama, Godda 814154', 'soil', 75, 25.0455, 87.3325, TRUE)
 ON CONFLICT DO NOTHING;
 
 -- 5. FEATURE FLAGS & SETTINGS
@@ -52,37 +52,37 @@ ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;
 
 -- 6. TEAMS
 INSERT INTO teams (id, name, short_name, slug, city, district, matches_played, matches_won, matches_lost, matches_tied) VALUES
-('t1111111-1111-1111-1111-111111111111', 'Sarotiya Super Kings', 'SSK', 'sarotiya-super-kings', 'Sarotiya', 'Godda', 4, 3, 1, 0),
-('t2222222-2222-2222-2222-222222222222', 'Mahagama Royals', 'MR', 'mahagama-royals', 'Mahagama', 'Godda', 4, 2, 2, 0),
-('t3333333-3333-3333-3333-333333333333', 'Godda Warriors', 'GW', 'godda-warriors', 'Godda', 'Godda', 4, 2, 2, 0),
-('t4444444-4444-4444-4444-444444444444', 'Urjanagar Blasters', 'UB', 'urjanagar-blasters', 'Urjanagar', 'Godda', 4, 1, 3, 0),
-('t5555555-5555-5555-5555-555555555555', 'Kahalgaon Strikers', 'KS', 'kahalgaon-strikers', 'Kahalgaon', 'Bhagalpur', 3, 2, 1, 0),
-('t6666666-6666-6666-6666-666666666666', 'Banka Titans', 'BT', 'banka-titans', 'Banka', 'Banka', 3, 1, 2, 0)
+('e1111111-1111-1111-1111-111111111111', 'Sarotiya Super Kings', 'SSK', 'sarotiya-super-kings', 'Sarotiya', 'Godda', 4, 3, 1, 0),
+('e2222222-2222-2222-2222-222222222222', 'Mahagama Royals', 'MR', 'mahagama-royals', 'Mahagama', 'Godda', 4, 2, 2, 0),
+('e3333333-3333-3333-3333-333333333333', 'Godda Warriors', 'GW', 'godda-warriors', 'Godda', 'Godda', 4, 2, 2, 0),
+('e4444444-4444-4444-4444-444444444444', 'Urjanagar Blasters', 'UB', 'urjanagar-blasters', 'Urjanagar', 'Godda', 4, 1, 3, 0),
+('e5555555-5555-5555-5555-555555555555', 'Kahalgaon Strikers', 'KS', 'kahalgaon-strikers', 'Kahalgaon', 'Bhagalpur', 3, 2, 1, 0),
+('e6666666-6666-6666-6666-666666666666', 'Banka Titans', 'BT', 'banka-titans', 'Banka', 'Banka', 3, 1, 2, 0)
 ON CONFLICT (slug) DO NOTHING;
 
 -- 7. PLAYERS
 INSERT INTO players (id, full_name, slug, batting_style, bowling_style, playing_role, city, matches, innings, runs, highest_score, highest_score_not_out, batting_average, batting_strike_rate, fifties, hundreds, fours, sixes, wickets, overs_bowled, runs_conceded, bowling_average, bowling_economy, best_bowling_figures, catches) VALUES
-('p1111111-1111-1111-1111-111111111111', 'Aman Kumar', 'aman-kumar-sarotiya', 'Right-hand bat', 'Right-arm medium', 'All-rounder', 'Sarotiya', 12, 11, 342, 78, TRUE, 38.00, 142.50, 3, 0, 34, 18, 14, 38.2, 248, 17.71, 6.47, '4/18', 8),
-('p2222222-2222-2222-2222-222222222222', 'Rahul Ansari', 'rahul-ansari-mahagama', 'Right-hand bat', 'Right-arm fast', 'Bowler', 'Mahagama', 14, 8, 86, 24, FALSE, 14.33, 110.25, 0, 0, 6, 4, 22, 48.0, 312, 14.18, 6.50, '5/21', 5),
-('p3333333-3333-3333-3333-333333333333', 'Vicky Singh', 'vicky-singh-sarotiya', 'Right-hand bat', 'None', 'Top-order Batter', 'Sarotiya', 10, 10, 385, 92, FALSE, 42.77, 155.24, 4, 0, 42, 22, 0, 0.0, 0, 0.00, 0.00, '0/0', 6),
-('p4444444-4444-4444-4444-444444444444', 'Md. Arbaaz', 'md-arbaaz-mahagama', 'Left-hand bat', 'None', 'Wicketkeeper Batter', 'Mahagama', 12, 12, 290, 64, TRUE, 32.22, 131.81, 2, 0, 28, 12, 0, 0.0, 0, 0.00, 0.00, '0/0', 12),
-('p5555555-5555-5555-5555-555555555555', 'Deepak Murmu', 'deepak-murmu-godda', 'Right-hand bat', 'Right-arm fast', 'All-rounder', 'Godda', 11, 10, 245, 58, FALSE, 24.50, 138.41, 1, 0, 22, 14, 12, 34.0, 230, 19.16, 6.76, '3/16', 7),
-('p6666666-6666-6666-6666-666666666666', 'Sachin Yadav', 'sachin-yadav-urjanagar', 'Right-hand bat', 'Right-arm spin', 'Bowler', 'Urjanagar', 9, 6, 52, 18, TRUE, 13.00, 96.29, 0, 0, 4, 1, 15, 32.4, 198, 13.20, 6.06, '4/14', 4),
-('p7777777-7777-7777-7777-777777777777', 'Prince Tiwari', 'prince-tiwari-kahalgaon', 'Left-hand bat', 'Right-arm medium', 'Top-order Batter', 'Kahalgaon', 8, 8, 310, 84, FALSE, 38.75, 148.32, 3, 0, 31, 16, 4, 12.0, 88, 22.00, 7.33, '2/18', 3)
+('f1111111-1111-1111-1111-111111111111', 'Aman Kumar', 'aman-kumar-sarotiya', 'Right-hand bat', 'Right-arm medium', 'All-rounder', 'Sarotiya', 12, 11, 342, 78, TRUE, 38.00, 142.50, 3, 0, 34, 18, 14, 38.2, 248, 17.71, 6.47, '4/18', 8),
+('f2222222-2222-2222-2222-222222222222', 'Rahul Ansari', 'rahul-ansari-mahagama', 'Right-hand bat', 'Right-arm fast', 'Bowler', 'Mahagama', 14, 8, 86, 24, FALSE, 14.33, 110.25, 0, 0, 6, 4, 22, 48.0, 312, 14.18, 6.50, '5/21', 5),
+('f3333333-3333-3333-3333-333333333333', 'Vicky Singh', 'vicky-singh-sarotiya', 'Right-hand bat', 'None', 'Top-order Batter', 'Sarotiya', 10, 10, 385, 92, FALSE, 42.77, 155.24, 4, 0, 42, 22, 0, 0.0, 0, 0.00, 0.00, '0/0', 6),
+('f4444444-4444-4444-4444-444444444444', 'Md. Arbaaz', 'md-arbaaz-mahagama', 'Left-hand bat', 'None', 'Wicketkeeper Batter', 'Mahagama', 12, 12, 290, 64, TRUE, 32.22, 131.81, 2, 0, 28, 12, 0, 0.0, 0, 0.00, 0.00, '0/0', 12),
+('f5555555-5555-5555-5555-555555555555', 'Deepak Murmu', 'deepak-murmu-godda', 'Right-hand bat', 'Right-arm fast', 'All-rounder', 'Godda', 11, 10, 245, 58, FALSE, 24.50, 138.41, 1, 0, 22, 14, 12, 34.0, 230, 19.16, 6.76, '3/16', 7),
+('f6666666-6666-6666-6666-666666666666', 'Sachin Yadav', 'sachin-yadav-urjanagar', 'Right-hand bat', 'Right-arm spin', 'Bowler', 'Urjanagar', 9, 6, 52, 18, TRUE, 13.00, 96.29, 0, 0, 4, 1, 15, 32.4, 198, 13.20, 6.06, '4/14', 4),
+('f7777777-7777-7777-7777-777777777777', 'Prince Tiwari', 'prince-tiwari-kahalgaon', 'Left-hand bat', 'Right-arm medium', 'Top-order Batter', 'Kahalgaon', 8, 8, 310, 84, FALSE, 38.75, 148.32, 3, 0, 31, 16, 4, 12.0, 88, 22.00, 7.33, '2/18', 3)
 ON CONFLICT (slug) DO NOTHING;
 
 -- Associate captains with teams
-UPDATE teams SET captain_id = 'p1111111-1111-1111-1111-111111111111' WHERE id = 't1111111-1111-1111-1111-111111111111';
-UPDATE teams SET captain_id = 'p2222222-2222-2222-2222-222222222222' WHERE id = 't2222222-2222-2222-2222-222222222222';
-UPDATE teams SET captain_id = 'p5555555-5555-5555-5555-555555555555' WHERE id = 't3333333-3333-3333-3333-333333333333';
-UPDATE teams SET captain_id = 'p6666666-6666-6666-6666-666666666666' WHERE id = 't4444444-4444-4444-4444-444444444444';
-UPDATE teams SET captain_id = 'p7777777-7777-7777-7777-777777777777' WHERE id = 't5555555-5555-5555-5555-555555555555';
+UPDATE teams SET captain_id = 'f1111111-1111-1111-1111-111111111111' WHERE id = 'e1111111-1111-1111-1111-111111111111';
+UPDATE teams SET captain_id = 'f2222222-2222-2222-2222-222222222222' WHERE id = 'e2222222-2222-2222-2222-222222222222';
+UPDATE teams SET captain_id = 'f5555555-5555-5555-5555-555555555555' WHERE id = 'e3333333-3333-3333-3333-333333333333';
+UPDATE teams SET captain_id = 'f6666666-6666-6666-6666-666666666666' WHERE id = 'e4444444-4444-4444-4444-444444444444';
+UPDATE teams SET captain_id = 'f7777777-7777-7777-7777-777777777777' WHERE id = 'e5555555-5555-5555-5555-555555555555';
 
 -- 8. ORGANIZERS (Mock organizer for Sarotiya Youth Club)
 -- Using a known UUID for demo organizer
 INSERT INTO organizer_profiles (id, user_id, organization_name, contact_phone, contact_email, address, is_verified) VALUES
-('o1111111-1111-1111-1111-111111111111', '00000000-0000-0000-0000-000000000001', 'Sarotiya Youth Cricket Club', '+919876543210', 'sarotiya.cricket@cricketmitra.in', 'Gandhi Maidan Road, Sarotiya, Mahagama, Godda 814165', TRUE),
-('o2222222-2222-2222-2222-222222222222', '00000000-0000-0000-0000-000000000002', 'Mahagama Sports Association', '+919876543211', 'mahagama.sports@cricketmitra.in', 'Main Market, Mahagama 814154', TRUE)
+('0c111111-1111-1111-1111-111111111111', NULL, 'Sarotiya Youth Cricket Club', '+919876543210', 'sarotiya.cricket@cricketmitra.in', 'Gandhi Maidan Road, Sarotiya, Mahagama, Godda 814165', TRUE),
+('0c222222-2222-2222-2222-222222222222', NULL, 'Mahagama Sports Association', '+919876543211', 'mahagama.sports@cricketmitra.in', 'Main Market, Mahagama 814154', TRUE)
 ON CONFLICT DO NOTHING;
 
 -- 9. TOURNAMENTS
@@ -94,11 +94,11 @@ INSERT INTO tournaments (
   description, contact_number, status
 ) VALUES
 (
-  'tr111111-1111-1111-1111-111111111111',
+  '0a111111-1111-1111-1111-111111111111',
   'Sarotiya Premier League 2026 (SPL Season 4)',
   'sarotiya-premier-league-2026',
-  'o1111111-1111-1111-1111-111111111111',
-  'l1111111-1111-1111-1111-111111111111',
+  '0c111111-1111-1111-1111-111111111111',
+  'c1111111-1111-1111-1111-111111111111',
   'Gandhi Maidan, Sarotiya',
   CURRENT_DATE - INTERVAL '3 days',
   CURRENT_DATE + INTERVAL '5 days',
@@ -121,11 +121,11 @@ INSERT INTO tournaments (
   'ongoing'
 ),
 (
-  'tr222222-2222-2222-2222-222222222222',
+  '0a222222-2222-2222-2222-222222222222',
   'Mahagama Champions Trophy 2026',
   'mahagama-champions-trophy-2026',
-  'o2222222-2222-2222-2222-222222222222',
-  'l2222222-2222-2222-2222-222222222222',
+  '0c222222-2222-2222-2222-222222222222',
+  'c2222222-2222-2222-2222-222222222222',
   'High School Ground, Mahagama',
   CURRENT_DATE + INTERVAL '10 days',
   CURRENT_DATE + INTERVAL '18 days',
@@ -148,11 +148,11 @@ INSERT INTO tournaments (
   'registration_open'
 ),
 (
-  'tr333333-3333-3333-3333-333333333333',
+  '0a333333-3333-3333-3333-333333333333',
   'Godda District Rural Cup 2026',
   'godda-district-rural-cup-2026',
-  'o1111111-1111-1111-1111-111111111111',
-  'l4444444-4444-4444-4444-444444444444',
+  '0c111111-1111-1111-1111-111111111111',
+  'c4444444-4444-4444-4444-444444444444',
   'Godda Town Stadium',
   CURRENT_DATE + INTERVAL '25 days',
   CURRENT_DATE + INTERVAL '35 days',
@@ -184,58 +184,58 @@ INSERT INTO matches (
   status, current_innings, winner_team_id, win_margin, player_of_the_match_id
 ) VALUES
 (
-  'm1111111-1111-1111-1111-111111111111',
-  'tr111111-1111-1111-1111-111111111111',
+  '0b111111-1111-1111-1111-111111111111',
+  '0a111111-1111-1111-1111-111111111111',
   1,
   'Group A - Match 1',
-  't1111111-1111-1111-1111-111111111111', -- Sarotiya Super Kings
-  't2222222-2222-2222-2222-222222222222', -- Mahagama Royals
+  'e1111111-1111-1111-1111-111111111111', -- Sarotiya Super Kings
+  'e2222222-2222-2222-2222-222222222222', -- Mahagama Royals
   'Gandhi Maidan, Sarotiya',
   CURRENT_DATE - INTERVAL '2 days',
   20,
   'T20',
   'green_tennis',
-  't1111111-1111-1111-1111-111111111111',
+  'e1111111-1111-1111-1111-111111111111',
   'bat',
   'completed',
   2,
-  't1111111-1111-1111-1111-111111111111',
+  'e1111111-1111-1111-1111-111111111111',
   'Sarotiya Super Kings won by 22 runs',
-  'p1111111-1111-1111-1111-111111111111'
+  'f1111111-1111-1111-1111-111111111111'
 ),
 (
-  'm2222222-2222-2222-2222-222222222222',
-  'tr111111-1111-1111-1111-111111111111',
+  '0b222222-2222-2222-2222-222222222222',
+  '0a111111-1111-1111-1111-111111111111',
   2,
   'Group A - Match 2',
-  't3333333-3333-3333-3333-333333333333', -- Godda Warriors
-  't4444444-4444-4444-4444-444444444444', -- Urjanagar Blasters
+  'e3333333-3333-3333-3333-333333333333', -- Godda Warriors
+  'e4444444-4444-4444-4444-444444444444', -- Urjanagar Blasters
   'Gandhi Maidan, Sarotiya',
   CURRENT_DATE - INTERVAL '1 day',
   20,
   'T20',
   'green_tennis',
-  't4444444-4444-4444-4444-444444444444',
+  'e4444444-4444-4444-4444-444444444444',
   'bat',
   'completed',
   2,
-  't3333333-3333-3333-3333-333333333333',
+  'e3333333-3333-3333-3333-333333333333',
   'Godda Warriors won by 6 wickets',
-  'p5555555-5555-5555-5555-555555555555'
+  'f5555555-5555-5555-5555-555555555555'
 ),
 (
-  'm3333333-3333-3333-3333-333333333333',
-  'tr111111-1111-1111-1111-111111111111',
+  '0b333333-3333-3333-3333-333333333333',
+  '0a111111-1111-1111-1111-111111111111',
   3,
   'Group A - Match 3 (Big Derby)',
-  't1111111-1111-1111-1111-111111111111', -- Sarotiya Super Kings
-  't3333333-3333-3333-3333-333333333333', -- Godda Warriors
+  'e1111111-1111-1111-1111-111111111111', -- Sarotiya Super Kings
+  'e3333333-3333-3333-3333-333333333333', -- Godda Warriors
   'Gandhi Maidan, Sarotiya',
   NOW(),
   20,
   'T20',
   'green_tennis',
-  't3333333-3333-3333-3333-333333333333',
+  'e3333333-3333-3333-3333-333333333333',
   'bat',
   'in_progress',
   2,
@@ -245,16 +245,16 @@ INSERT INTO matches (
 )
 ON CONFLICT DO NOTHING;
 
--- 11. MATCH SCORE SNAPSHOT (For the active LIVE match m3333333)
+-- 11. MATCH SCORE SNAPSHOT (For the active LIVE match 0b333333)
 INSERT INTO match_score_snapshots (match_id, snapshot, updated_at) VALUES
 (
-  'm3333333-3333-3333-3333-333333333333',
+  '0b333333-3333-3333-3333-333333333333',
   '{
-    "match_id": "m3333333-3333-3333-3333-333333333333",
+    "match_id": "0b333333-3333-3333-3333-333333333333",
     "current_innings": 2,
-    "batting_team_id": "t1111111-1111-1111-1111-111111111111",
+    "batting_team_id": "e1111111-1111-1111-1111-111111111111",
     "batting_team_name": "Sarotiya Super Kings",
-    "bowling_team_id": "t3333333-3333-3333-3333-333333333333",
+    "bowling_team_id": "e3333333-3333-3333-3333-333333333333",
     "bowling_team_name": "Godda Warriors",
     "total_runs": 118,
     "total_wickets": 3,
@@ -267,7 +267,7 @@ INSERT INTO match_score_snapshots (match_id, snapshot, updated_at) VALUES
     "current_run_rate": 9.57,
     "required_run_rate": 6.13,
     "current_striker": {
-      "player_id": "p1111111-1111-1111-1111-111111111111",
+      "player_id": "f1111111-1111-1111-1111-111111111111",
       "player_name": "Aman Kumar",
       "runs": 48,
       "balls": 30,
@@ -276,7 +276,7 @@ INSERT INTO match_score_snapshots (match_id, snapshot, updated_at) VALUES
       "strike_rate": 160.00
     },
     "current_non_striker": {
-      "player_id": "p3333333-3333-3333-3333-333333333333",
+      "player_id": "f3333333-3333-3333-3333-333333333333",
       "player_name": "Vicky Singh",
       "runs": 32,
       "balls": 21,
@@ -285,7 +285,7 @@ INSERT INTO match_score_snapshots (match_id, snapshot, updated_at) VALUES
       "strike_rate": 152.38
     },
     "current_bowler": {
-      "player_id": "p5555555-5555-5555-5555-555555555555",
+      "player_id": "f5555555-5555-5555-5555-555555555555",
       "player_name": "Deepak Murmu",
       "legal_balls": 14,
       "overs_formatted": "2.2",
@@ -311,8 +311,8 @@ INSERT INTO team_tournament_stats (
   tournament_id, team_id, played, won, lost, tied, no_result,
   points, runs_scored, overs_faced, runs_conceded, overs_bowled, net_run_rate, rank
 ) VALUES
-('tr111111-1111-1111-1111-111111111111', 't1111111-1111-1111-1111-111111111111', 2, 2, 0, 0, 0, 4, 328, 40.0, 278, 40.0, 1.250, 1),
-('tr111111-1111-1111-1111-111111111111', 't3333333-3333-3333-3333-333333333333', 2, 1, 1, 0, 0, 2, 301, 37.4, 277, 40.0, 0.450, 2),
-('tr111111-1111-1111-1111-111111111111', 't2222222-2222-2222-2222-222222222222', 2, 1, 1, 0, 0, 2, 285, 40.0, 292, 40.0, -0.175, 3),
-('tr111111-1111-1111-1111-111111111111', 't4444444-4444-4444-4444-444444444444', 2, 0, 2, 0, 0, 0, 252, 40.0, 319, 37.4, -1.530, 4)
+('0a111111-1111-1111-1111-111111111111', 'e1111111-1111-1111-1111-111111111111', 2, 2, 0, 0, 0, 4, 328, 40.0, 278, 40.0, 1.250, 1),
+('0a111111-1111-1111-1111-111111111111', 'e3333333-3333-3333-3333-333333333333', 2, 1, 1, 0, 0, 2, 301, 37.4, 277, 40.0, 0.450, 2),
+('0a111111-1111-1111-1111-111111111111', 'e2222222-2222-2222-2222-222222222222', 2, 1, 1, 0, 0, 2, 285, 40.0, 292, 40.0, -0.175, 3),
+('0a111111-1111-1111-1111-111111111111', 'e4444444-4444-4444-4444-444444444444', 2, 0, 2, 0, 0, 0, 252, 40.0, 319, 37.4, -1.530, 4)
 ON CONFLICT (tournament_id, team_id) DO NOTHING;
