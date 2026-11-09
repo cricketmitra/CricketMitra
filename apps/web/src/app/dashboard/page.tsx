@@ -40,8 +40,26 @@ import {
   Award,
   Coins,
   Play,
+  UserPlus,
+  Key,
+  Eye,
+  EyeOff,
+  Copy,
+  Check,
+  MessageCircle,
+  RefreshCw,
+  Trash2,
 } from 'lucide-react';
-import { getCurrentSession, clearSession, UserSession } from '../../lib/authService';
+import {
+  getCurrentSession,
+  clearSession,
+  UserSession,
+  ManagedAccount,
+  getManagedAccounts,
+  fetchRemoteManagedAccounts,
+  saveManagedAccount,
+  deleteManagedAccount,
+} from '../../lib/authService';
 import { MatchPosterModal } from '../../components/MatchPosterModal';
 import { PlayerIdCardModal } from '../../components/PlayerIdCardModal';
 import { AiMatchReportModal } from '../../components/AiMatchReportModal';
@@ -231,18 +249,159 @@ export default function OrganizerDashboardPage() {
     { id: 'fx3', matchNumber: 'Semi Final 1', team1: 'Group A Winner', team2: 'Group B Runner-up', date: '14 Nov 2026, 10:00 AM', venue: 'Gandhi Maidan, Sarotiya', scorer: 'Unassigned', status: 'scheduled' },
   ]);
 
-  // Available Scorers for assignment
-  const [availableScorers] = useState([
-    { id: 'sc1', name: 'Md. Imran', phone: '+91 98765 43212', assignedMatch: 'Match 7' },
-    { id: 'sc2', name: 'Rajesh Kumar', phone: '+91 98765 43215', assignedMatch: 'Match 8' },
-    { id: 'sc3', name: 'Praveen Das', phone: '+91 98765 43216', assignedMatch: 'Unassigned' },
-  ]);
+  // Managed Scorers & Officials State (Dynamic Host-Created & Supabase-synced)
+  const [managedAccounts, setManagedAccounts] = useState<ManagedAccount[]>([]);
+  const [isCreatingScorer, setIsCreatingScorer] = useState(false);
+  const [showPasswordMap, setShowPasswordMap] = useState<Record<string, boolean>>({});
+  const [copiedAccountId, setCopiedAccountId] = useState<string | null>(null);
+  const [isSavingOfficial, setIsSavingOfficial] = useState(false);
+  const [officialCreateError, setOfficialCreateError] = useState<string | null>(null);
+  const [officialCreateSuccess, setOfficialCreateSuccess] = useState<string | null>(null);
+
+  // New Official form state
+  const [newOfficialForm, setNewOfficialForm] = useState({
+    name: '',
+    role: 'scorer' as 'scorer' | 'umpire' | 'organizer',
+    username: '',
+    password: 'Scorer@2026',
+    phone: '',
+    assignedMatch: 'SPL Match 7 (Group A)',
+    tournamentName: 'Sarotiya Premier League 2026',
+  });
 
   const [notificationStatus, setNotificationStatus] = useState<string | null>(null);
 
+  const generateStrongPassword = () => {
+    const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+    const numbers = '23456789';
+    const p1 = letters[Math.floor(Math.random() * letters.length)];
+    const p2 = numbers[Math.floor(Math.random() * numbers.length)];
+    const rest = Math.random().toString(36).substring(2, 6);
+    return `Score@${p1}${p2}${rest}`;
+  };
+
   useEffect(() => {
-    setSession(getCurrentSession());
+    const currentSession = getCurrentSession();
+    setSession(currentSession);
+
+    if (currentSession?.tournamentName) {
+      setNewOfficialForm((prev) => ({
+        ...prev,
+        tournamentName: currentSession.tournamentName || 'Sarotiya Premier League 2026',
+      }));
+    }
+
+    // Load local accounts immediately
+    const local = getManagedAccounts();
+    setManagedAccounts(local);
+
+    // Sync from Supabase remote database
+    fetchRemoteManagedAccounts().then((remote) => {
+      if (remote && remote.length > 0) {
+        setManagedAccounts(remote);
+      }
+    });
   }, []);
+
+  const handleOfficialNameChange = (name: string) => {
+    const clean = name.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 10);
+    const prefix = newOfficialForm.role === 'umpire' ? 'umpire_' : newOfficialForm.role === 'organizer' ? 'host_' : 'scorer_';
+    setNewOfficialForm((prev) => ({
+      ...prev,
+      name,
+      username: prev.username && !prev.username.startsWith('scorer_') && !prev.username.startsWith('umpire_') && !prev.username.startsWith('host_') 
+        ? prev.username 
+        : `${prefix}${clean}`,
+    }));
+  };
+
+  const handleCreateOfficial = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setOfficialCreateError(null);
+    setOfficialCreateSuccess(null);
+
+    if (!newOfficialForm.name.trim()) {
+      setOfficialCreateError('Please enter the official\'s full name.');
+      return;
+    }
+    if (!newOfficialForm.username.trim()) {
+      setOfficialCreateError('Please specify a unique Login ID / Username.');
+      return;
+    }
+    if (!newOfficialForm.password.trim() || newOfficialForm.password.length < 5) {
+      setOfficialCreateError('Password must be at least 5 characters long.');
+      return;
+    }
+
+    setIsSavingOfficial(true);
+    try {
+      const res = await saveManagedAccount({
+        organizer_id: session?.id,
+        organizer_name: session?.name || 'Tournament Organizer',
+        tournament_name: newOfficialForm.tournamentName || session?.tournamentName || 'Sarotiya Premier League 2026',
+        role: newOfficialForm.role,
+        name: newOfficialForm.name.trim(),
+        username: newOfficialForm.username.trim().toLowerCase(),
+        password: newOfficialForm.password.trim(),
+        phone: newOfficialForm.phone.trim() || '+91 98765 00000',
+        assigned_match: newOfficialForm.assignedMatch,
+        status: 'active',
+      });
+
+      if (!res.success) {
+        setOfficialCreateError(res.message || 'Could not save official.');
+        setIsSavingOfficial(false);
+        return;
+      }
+
+      setManagedAccounts(getManagedAccounts());
+      setOfficialCreateSuccess(`✅ Created official ${newOfficialForm.name} with Login ID: ${newOfficialForm.username}`);
+      setNotificationStatus(`Generated credentials for ${newOfficialForm.name}!`);
+      setTimeout(() => setNotificationStatus(null), 4000);
+
+      // Reset
+      setNewOfficialForm({
+        name: '',
+        role: 'scorer',
+        username: '',
+        password: generateStrongPassword(),
+        phone: '',
+        assignedMatch: 'SPL Match 7 (Group A)',
+        tournamentName: session?.tournamentName || 'Sarotiya Premier League 2026',
+      });
+      setIsCreatingScorer(false);
+    } catch (err: any) {
+      setOfficialCreateError(err?.message || 'Error saving official account.');
+    } finally {
+      setIsSavingOfficial(false);
+    }
+  };
+
+  const handleDeleteOfficial = async (id: string, name: string) => {
+    if (!confirm(`Revoke login access and delete official account for ${name}?`)) return;
+    await deleteManagedAccount(id);
+    setManagedAccounts((prev) => prev.filter((a) => a.id !== id));
+    setNotificationStatus(`Revoked access for ${name}.`);
+    setTimeout(() => setNotificationStatus(null), 3000);
+  };
+
+  const handleCopyCredentials = (acc: ManagedAccount) => {
+    const text = `🏏 CricketMitra Official ${acc.role === 'umpire' ? 'Umpire' : 'Scorer'} Login Credentials\n\nOfficial Name: ${acc.name}\nRole: ${acc.role.toUpperCase()}\nTournament: ${acc.tournament_name || 'Sarotiya Premier League 2026'}\nAssigned Fixture: ${acc.assigned_match || 'All Matches'}\n\n🔗 Login URL: https://cricketmitra.vercel.app/login\n👤 Login ID: ${acc.username}\n🔑 Password: ${acc.password}\n\nPlease keep your phone charged for ground scoring operations.`;
+    navigator.clipboard.writeText(text);
+    setCopiedAccountId(acc.id);
+    setTimeout(() => setCopiedAccountId(null), 2500);
+    setNotificationStatus(`Copied credentials for ${acc.name} to clipboard!`);
+    setTimeout(() => setNotificationStatus(null), 3000);
+  };
+
+  const handleShareWhatsApp = (acc: ManagedAccount) => {
+    const rawPhone = acc.phone ? acc.phone.replace(/[^0-9]/g, '') : '';
+    const phoneParam = rawPhone.length === 10 ? `91${rawPhone}` : rawPhone;
+    const msg = `🏏 *CricketMitra - Official ${acc.role === 'umpire' ? 'Umpire' : 'Scorer'} Login Credentials*\n\nHello *${acc.name}*,\nYou have been appointed as Official ${acc.role === 'umpire' ? 'Umpire' : 'Scorer'} for *${acc.tournament_name || 'Sarotiya Premier League 2026'}*.\n\n🔗 *Login Portal:* https://cricketmitra.vercel.app/login\n👤 *Login ID / Username:* ${acc.username}\n🔑 *Password:* ${acc.password}\n📌 *Assigned Match:* ${acc.assigned_match || 'All Tournament Matches'}\n\nPlease log in from your mobile and keep it ready for match scoring.\nPowered by CricketMitra.`;
+    const encoded = encodeURIComponent(msg);
+    const waUrl = phoneParam ? `https://wa.me/${phoneParam}?text=${encoded}` : `https://wa.me/?text=${encoded}`;
+    window.open(waUrl, '_blank');
+  };
 
   const handleLogout = () => {
     clearSession();
@@ -333,7 +492,7 @@ export default function OrganizerDashboardPage() {
     { id: 'tournaments', label: 'My Tournaments', icon: Trophy, count: myTournaments.length },
     { id: 'teams', label: 'Team Applications', icon: Users, count: pendingAppsCount, badgeColor: 'bg-amber-400 text-black' },
     { id: 'fixtures', label: 'Fixtures & Schedule', icon: Calendar, count: fixtures.length },
-    { id: 'scorers', label: 'Assign Scorers', icon: Activity, count: availableScorers.length },
+    { id: 'scorers', label: 'Scorers & Officials', icon: UserPlus, count: managedAccounts.filter((a) => a.role === 'scorer' || a.role === 'umpire').length },
     { id: 'rules', label: 'Rules & Match Presets', icon: SlidersHorizontal },
     { id: 'budget', label: 'Budget & Ledger', icon: Wallet, count: '₹25k+' },
     { id: 'auction', label: 'Player Auction Room', icon: Gavel, badgeColor: 'bg-amber-400 text-black', count: 'Live' },
@@ -534,11 +693,17 @@ export default function OrganizerDashboardPage() {
                   <div className="text-xs text-slate-500 mt-1">1 Match Live Now</div>
                 </div>
 
-                <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm">
-                  <div className="text-xs font-bold text-slate-400 uppercase">Scorers</div>
-                  <div className="text-3xl font-black text-[#102D24] mt-1">{availableScorers.length} Assigned</div>
-                  <div className="text-xs text-emerald-600 font-semibold mt-1">All Ground Officials Ready</div>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveMenu('scorers')}
+                  className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm text-left hover:border-emerald-400 transition-all cursor-pointer"
+                >
+                  <div className="text-xs font-bold text-slate-400 uppercase">Scorers & Umpires</div>
+                  <div className="text-3xl font-black text-[#102D24] mt-1">
+                    {managedAccounts.filter((a) => a.role === 'scorer' || a.role === 'umpire').length} Ready
+                  </div>
+                  <div className="text-xs text-emerald-600 font-semibold mt-1">Manage Logins & Passes →</div>
+                </button>
               </div>
 
               {/* Match Day Action: Next Upcoming Match Launch Card */}
@@ -871,12 +1036,16 @@ export default function OrganizerDashboardPage() {
                         <select
                           value={fx.scorer}
                           onChange={(e) => assignScorerToFixture(fx.id, e.target.value)}
-                          className="px-2.5 py-2 rounded-xl border border-slate-300 font-bold bg-white text-xs"
+                          className="px-2.5 py-2 rounded-xl border border-slate-300 font-bold bg-white text-xs text-[#102D24]"
                         >
-                          <option value="Md. Imran">Scorer: Md. Imran</option>
-                          <option value="Rajesh Kumar">Scorer: Rajesh Kumar</option>
-                          <option value="Praveen Das">Scorer: Praveen Das</option>
-                          <option value="Unassigned">Unassigned</option>
+                          <option value="Unassigned">Assign Official / Scorer...</option>
+                          {managedAccounts
+                            .filter((a) => a.role === 'scorer' || a.role === 'umpire')
+                            .map((sc) => (
+                              <option key={sc.id} value={sc.name}>
+                                {sc.role === 'umpire' ? 'Umpire' : 'Scorer'}: {sc.name} ({sc.username})
+                              </option>
+                            ))}
                         </select>
                       </div>
                     </div>
@@ -886,25 +1055,475 @@ export default function OrganizerDashboardPage() {
             </div>
           )}
 
-          {/* 5. SCORERS */}
+          {/* 5. SCORERS & OFFICIALS MANAGEMENT */}
           {activeMenu === 'scorers' && (
-            <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
-              <h2 className="text-xl font-black text-[#102D24]">Assign Official Scorers</h2>
-              <p className="text-xs text-slate-500">Ensure each match fixture is operated by an authorized ground scorer.</p>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
-                {availableScorers.map((sc) => (
-                  <div key={sc.id} className="p-4 rounded-2xl border border-slate-200 bg-[#F4F7F5] space-y-2 text-xs">
-                    <div className="flex justify-between items-center">
-                      <span className="font-bold text-[#102D24]">{sc.name}</span>
-                      <span className="bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded text-[10px]">
-                        Verified
-                      </span>
-                    </div>
-                    <div className="text-slate-500">{sc.phone}</div>
-                    <div className="text-[#16A36A] font-bold">Current: {sc.assignedMatch}</div>
+            <div className="space-y-6">
+              {/* Header Card */}
+              <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] bg-emerald-100 text-emerald-800 font-black px-2.5 py-0.5 rounded-full uppercase tracking-wider">
+                      Tournament Host Control
+                    </span>
+                    <span className="text-xs text-slate-400 font-semibold">
+                      {session?.tournamentName || 'Sarotiya Premier League 2026'}
+                    </span>
                   </div>
-                ))}
+                  <h2 className="text-2xl font-black text-[#102D24]">Official Scorers & Ground Umpires</h2>
+                  <p className="text-xs text-slate-500 max-w-2xl">
+                    Create unique Login IDs and Passwords for ground scorers and umpires. Scorers can log in from mobile at <code className="bg-slate-100 px-1 py-0.5 rounded text-emerald-700 font-bold">/login</code> to operate live ball-by-ball scoring.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsSavingOfficial(true);
+                      fetchRemoteManagedAccounts().then((remote) => {
+                        if (remote && remote.length > 0) setManagedAccounts(remote);
+                        setIsSavingOfficial(false);
+                        setNotificationStatus('Cloud officials synced from Supabase PostgreSQL!');
+                        setTimeout(() => setNotificationStatus(null), 3000);
+                      });
+                    }}
+                    className="p-2.5 rounded-2xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 text-xs font-bold flex items-center gap-1.5 transition-colors"
+                    title="Refresh from cloud database"
+                  >
+                    <RefreshCw size={14} className={isSavingOfficial ? 'animate-spin' : ''} />
+                    <span className="hidden sm:inline">Sync Cloud</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNewOfficialForm({
+                        name: '',
+                        role: 'scorer',
+                        username: '',
+                        password: generateStrongPassword(),
+                        phone: '',
+                        assignedMatch: 'SPL Match 7 (Group A)',
+                        tournamentName: session?.tournamentName || 'Sarotiya Premier League 2026',
+                      });
+                      setOfficialCreateError(null);
+                      setOfficialCreateSuccess(null);
+                      setIsCreatingScorer(true);
+                    }}
+                    className="bg-[#16A36A] hover:bg-emerald-600 text-white font-black px-4 py-2.5 rounded-2xl text-xs flex items-center gap-2 shadow-md transition-all active:scale-95"
+                  >
+                    <UserPlus size={16} />
+                    <span>+ Create Scorer / Umpire Login</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Status alerts */}
+              {officialCreateSuccess && (
+                <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-2xl text-xs font-bold flex items-center gap-2 animate-fadeIn">
+                  <CheckCircle size={18} className="text-[#16A36A] shrink-0" />
+                  <span>{officialCreateSuccess}</span>
+                </div>
+              )}
+              {officialCreateError && (
+                <div className="p-4 bg-red-50 border border-red-200 text-red-900 rounded-2xl text-xs font-bold flex items-center gap-2 animate-fadeIn">
+                  <AlertCircle size={18} className="text-red-600 shrink-0" />
+                  <span>{officialCreateError}</span>
+                </div>
+              )}
+
+              {/* CREATE OFFICIAL MODAL / FORM CARD */}
+              {isCreatingScorer && (
+                <div className="bg-gradient-to-br from-emerald-50/70 via-white to-[#F4F7F5] rounded-3xl p-6 border-2 border-[#16A36A]/30 shadow-lg space-y-5 animate-fadeIn">
+                  <div className="flex items-center justify-between border-b border-emerald-100 pb-3">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-8 h-8 rounded-xl bg-[#16A36A] text-white flex items-center justify-center font-bold">
+                        <Key size={16} />
+                      </div>
+                      <div>
+                        <h3 className="font-black text-lg text-[#102D24]">Generate Official Login Credentials</h3>
+                        <p className="text-[11px] text-slate-500">Provide login credentials for your tournament scorer or umpire</p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setIsCreatingScorer(false)}
+                      className="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-500 transition-colors"
+                    >
+                      <X size={16} />
+                    </button>
+                  </div>
+
+                  <form onSubmit={handleCreateOfficial} className="space-y-4">
+                    {/* Role Selection */}
+                    <div>
+                      <label className="block text-xs font-black text-[#102D24] mb-1.5">Official Role</label>
+                      <div className="grid grid-cols-3 gap-2">
+                        {[
+                          { id: 'scorer', label: 'Ground Scorer', desc: 'Live Ball-by-Ball' },
+                          { id: 'umpire', label: 'Field Umpire', desc: 'Toss & Decision Review' },
+                          { id: 'organizer', label: 'Co-Host / Official', desc: 'Tournament Support' },
+                        ].map((r) => (
+                          <button
+                            key={r.id}
+                            type="button"
+                            onClick={() => {
+                              const prefix = r.id === 'umpire' ? 'umpire_' : r.id === 'organizer' ? 'host_' : 'scorer_';
+                              const clean = newOfficialForm.name.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 10);
+                              setNewOfficialForm((prev) => ({
+                                ...prev,
+                                role: r.id as any,
+                                username: clean ? `${prefix}${clean}` : prev.username,
+                              }));
+                            }}
+                            className={`p-3 rounded-2xl border text-left transition-all ${
+                              newOfficialForm.role === r.id
+                                ? 'bg-[#102D24] text-white border-[#102D24] shadow-sm'
+                                : 'bg-white text-slate-700 border-slate-200 hover:border-emerald-300'
+                            }`}
+                          >
+                            <div className="text-xs font-black">{r.label}</div>
+                            <div className={`text-[10px] mt-0.5 ${newOfficialForm.role === r.id ? 'text-emerald-300' : 'text-slate-400'}`}>
+                              {r.desc}
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      {/* Name */}
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1">
+                          Official Full Name <span className="text-red-500">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={newOfficialForm.name}
+                          onChange={(e) => handleOfficialNameChange(e.target.value)}
+                          placeholder="e.g. Md. Tariq or Rajesh Kumar"
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#16A36A] bg-white font-medium"
+                        />
+                      </div>
+
+                      {/* Phone Number */}
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1">
+                          WhatsApp Mobile Number <span className="text-red-500">*</span>
+                        </label>
+                        <input
+                          type="tel"
+                          required
+                          value={newOfficialForm.phone}
+                          onChange={(e) => setNewOfficialForm((prev) => ({ ...prev, phone: e.target.value }))}
+                          placeholder="e.g. 9876543210 (for sending credentials)"
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#16A36A] bg-white font-medium"
+                        />
+                      </div>
+
+                      {/* Login ID / Username */}
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1">
+                          Login ID / Username <span className="text-red-500">*</span>
+                        </label>
+                        <div className="relative">
+                          <input
+                            type="text"
+                            required
+                            value={newOfficialForm.username}
+                            onChange={(e) => setNewOfficialForm((prev) => ({ ...prev, username: e.target.value.toLowerCase().trim() }))}
+                            placeholder="e.g. scorer_tariq"
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#16A36A] bg-white font-mono font-bold"
+                          />
+                        </div>
+                        <p className="text-[10px] text-slate-400 mt-1">
+                          Used by the official to log in at /login
+                        </p>
+                      </div>
+
+                      {/* Password */}
+                      <div>
+                        <div className="flex items-center justify-between mb-1">
+                          <label className="text-xs font-bold text-slate-700">
+                            Password <span className="text-red-500">*</span>
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => setNewOfficialForm((prev) => ({ ...prev, password: generateStrongPassword() }))}
+                            className="text-[11px] font-bold text-[#16A36A] hover:underline"
+                          >
+                            🎲 Generate New
+                          </button>
+                        </div>
+                        <div className="relative">
+                          <input
+                            type="text"
+                            required
+                            value={newOfficialForm.password}
+                            onChange={(e) => setNewOfficialForm((prev) => ({ ...prev, password: e.target.value }))}
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#16A36A] bg-white font-mono font-bold"
+                          />
+                        </div>
+                      </div>
+
+                      {/* Assigned Match */}
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1">Assigned Fixture</label>
+                        <select
+                          value={newOfficialForm.assignedMatch}
+                          onChange={(e) => setNewOfficialForm((prev) => ({ ...prev, assignedMatch: e.target.value }))}
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#16A36A] bg-white font-medium"
+                        >
+                          <option value="SPL Match 7 (Group A)">SPL Match 7 (Mahagama vs Sarotiya)</option>
+                          <option value="SPL Match 8 (Group B)">SPL Match 8 (Urjanagar vs Godda)</option>
+                          <option value="Semi Final 1">Semi Final 1</option>
+                          <option value="All Tournament Matches">All Tournament Matches</option>
+                        </select>
+                      </div>
+
+                      {/* Tournament Name */}
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1">Tournament</label>
+                        <input
+                          type="text"
+                          value={newOfficialForm.tournamentName}
+                          onChange={(e) => setNewOfficialForm((prev) => ({ ...prev, tournamentName: e.target.value }))}
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#16A36A] bg-white font-medium"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
+                      <button
+                        type="button"
+                        onClick={() => setIsCreatingScorer(false)}
+                        className="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 font-bold text-xs hover:bg-slate-100 transition-colors"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={isSavingOfficial}
+                        className="bg-[#102D24] hover:bg-[#16A36A] text-white font-black px-6 py-2.5 rounded-xl text-xs flex items-center gap-2 shadow-md transition-all active:scale-95 disabled:opacity-50"
+                      >
+                        {isSavingOfficial ? (
+                          <RefreshCw size={14} className="animate-spin" />
+                        ) : (
+                          <Check size={14} />
+                        )}
+                        <span>Save & Activate Credentials</span>
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              )}
+
+              {/* KPI Summary Bar */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="bg-white p-4 rounded-2xl border border-slate-200">
+                  <div className="text-[10px] font-bold text-slate-400 uppercase">Total Officials</div>
+                  <div className="text-2xl font-black text-[#102D24] mt-0.5">{managedAccounts.length}</div>
+                </div>
+                <div className="bg-white p-4 rounded-2xl border border-slate-200">
+                  <div className="text-[10px] font-bold text-slate-400 uppercase">Ground Scorers</div>
+                  <div className="text-2xl font-black text-emerald-700 mt-0.5">
+                    {managedAccounts.filter((a) => a.role === 'scorer').length}
+                  </div>
+                </div>
+                <div className="bg-white p-4 rounded-2xl border border-slate-200">
+                  <div className="text-[10px] font-bold text-slate-400 uppercase">Match Umpires</div>
+                  <div className="text-2xl font-black text-blue-700 mt-0.5">
+                    {managedAccounts.filter((a) => a.role === 'umpire').length}
+                  </div>
+                </div>
+                <div className="bg-white p-4 rounded-2xl border border-slate-200">
+                  <div className="text-[10px] font-bold text-slate-400 uppercase">Database Status</div>
+                  <div className="text-xs font-black text-emerald-600 mt-2 flex items-center gap-1">
+                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    <span>PostgreSQL Synced</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Officials Cards Grid */}
+              <div className="space-y-3">
+                <h3 className="text-sm font-black text-[#102D24] uppercase tracking-wider">
+                  Active Tournament Officials ({managedAccounts.length})
+                </h3>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {managedAccounts.map((acc) => {
+                    const isVisible = showPasswordMap[acc.id];
+                    const isCopied = copiedAccountId === acc.id;
+                    const roleBadgeColor =
+                      acc.role === 'umpire'
+                        ? 'bg-blue-100 text-blue-800'
+                        : acc.role === 'organizer'
+                        ? 'bg-purple-100 text-purple-800'
+                        : 'bg-emerald-100 text-emerald-800';
+
+                    return (
+                      <div
+                        key={acc.id}
+                        className="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm flex flex-col justify-between space-y-4 hover:border-emerald-300 transition-all"
+                      >
+                        <div className="space-y-3">
+                          {/* Header info */}
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex items-center gap-2.5">
+                              <div className="w-10 h-10 rounded-2xl bg-slate-100 text-[#102D24] font-black text-sm flex items-center justify-center border border-slate-200">
+                                {acc.name.charAt(0).toUpperCase()}
+                              </div>
+                              <div>
+                                <h4 className="font-black text-sm text-[#102D24] leading-tight">{acc.name}</h4>
+                                <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full uppercase tracking-wider inline-block mt-0.5 ${roleBadgeColor}`}>
+                                  {acc.role === 'umpire' ? 'Umpire' : acc.role === 'organizer' ? 'Host/Organizer' : 'Scorer'}
+                                </span>
+                              </div>
+                            </div>
+                            <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                              Active
+                            </span>
+                          </div>
+
+                          {/* Contact & Match info */}
+                          <div className="bg-[#F4F7F5] rounded-2xl p-3 space-y-1.5 text-xs">
+                            <div className="flex items-center justify-between text-slate-500">
+                              <span>Phone:</span>
+                              <strong className="text-slate-800 font-mono">{acc.phone || 'N/A'}</strong>
+                            </div>
+                            <div className="flex items-center justify-between text-slate-500">
+                              <span>Assigned:</span>
+                              <strong className="text-emerald-700 text-right truncate max-w-[160px]">
+                                {acc.assigned_match || 'All Matches'}
+                              </strong>
+                            </div>
+                            {acc.tournament_name && (
+                              <div className="flex items-center justify-between text-slate-500 border-t border-slate-200 pt-1 text-[11px]">
+                                <span>Event:</span>
+                                <span className="font-semibold text-slate-700 truncate max-w-[160px]">{acc.tournament_name}</span>
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Credentials Box */}
+                          <div className="p-3 bg-emerald-950 text-white rounded-2xl space-y-2 text-xs">
+                            <div className="text-[10px] font-black uppercase text-amber-300 tracking-wider flex items-center justify-between">
+                              <span>Login Credentials</span>
+                              <span className="text-[9px] text-emerald-400">Portal: /login</span>
+                            </div>
+
+                            <div className="flex items-center justify-between font-mono bg-emerald-900/60 px-2.5 py-1.5 rounded-xl text-[11px]">
+                              <span className="text-emerald-200">ID:</span>
+                              <strong className="text-white select-all">{acc.username}</strong>
+                            </div>
+
+                            <div className="flex items-center justify-between font-mono bg-emerald-900/60 px-2.5 py-1.5 rounded-xl text-[11px]">
+                              <span className="text-emerald-200">Pass:</span>
+                              <div className="flex items-center gap-2">
+                                <strong className="text-amber-300 select-all">
+                                  {isVisible ? acc.password : '••••••••'}
+                                </strong>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setShowPasswordMap((prev) => ({
+                                      ...prev,
+                                      [acc.id]: !prev[acc.id],
+                                    }))
+                                  }
+                                  className="text-emerald-400 hover:text-white p-0.5"
+                                  title={isVisible ? 'Hide Password' : 'Show Password'}
+                                >
+                                  {isVisible ? <EyeOff size={13} /> : <Eye size={13} />}
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Action Buttons */}
+                        <div className="space-y-2 pt-2 border-t border-slate-100">
+                          <div className="grid grid-cols-2 gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleShareWhatsApp(acc)}
+                              className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-sm transition-colors"
+                              title="Send credentials to official via WhatsApp"
+                            >
+                              <MessageCircle size={14} />
+                              <span>WhatsApp</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => handleCopyCredentials(acc)}
+                              className="bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold py-2 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 transition-colors"
+                            >
+                              {isCopied ? <Check size={14} className="text-emerald-600" /> : <Copy size={14} />}
+                              <span>{isCopied ? 'Copied!' : 'Copy'}</span>
+                            </button>
+                          </div>
+
+                          <div className="flex items-center justify-between pt-1">
+                            {acc.role === 'scorer' && (
+                              <Link
+                                href="/dashboard/scorer"
+                                className="text-[11px] font-bold text-emerald-700 hover:underline flex items-center gap-1"
+                              >
+                                <span>Preview Console</span>
+                                <ArrowRight size={12} />
+                              </Link>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteOfficial(acc.id, acc.name)}
+                              className="text-[11px] font-bold text-red-500 hover:text-red-700 ml-auto flex items-center gap-1 transition-colors"
+                            >
+                              <Trash2 size={12} />
+                              <span>Revoke Access</span>
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Instructions Guide Card */}
+              <div className="bg-[#102D24] text-white rounded-3xl p-6 border border-emerald-800 shadow-md space-y-3">
+                <div className="flex items-center gap-2">
+                  <ShieldCheck size={20} className="text-[#16A36A]" />
+                  <h3 className="font-black text-base text-white">How Official Login Works on CricketMitra</h3>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 text-xs pt-1">
+                  <div className="bg-emerald-950/60 p-4 rounded-2xl border border-emerald-800/60 space-y-1">
+                    <div className="font-black text-amber-300">1. Host Generates ID</div>
+                    <p className="text-emerald-200 text-[11px]">
+                      The tournament host creates a unique Scorer or Umpire username and password above.
+                    </p>
+                  </div>
+                  <div className="bg-emerald-950/60 p-4 rounded-2xl border border-emerald-800/60 space-y-1">
+                    <div className="font-black text-amber-300">2. Share on WhatsApp</div>
+                    <p className="text-emerald-200 text-[11px]">
+                      Click &quot;WhatsApp&quot; on any official&apos;s card to deliver their credentials directly to their phone.
+                    </p>
+                  </div>
+                  <div className="bg-emerald-950/60 p-4 rounded-2xl border border-emerald-800/60 space-y-1">
+                    <div className="font-black text-amber-300">3. Scorer Logs In</div>
+                    <p className="text-emerald-200 text-[11px]">
+                      The scorer navigates to <code className="bg-emerald-900 px-1 py-0.5 rounded text-amber-200">/login</code> on mobile and enters their ID & Password.
+                    </p>
+                  </div>
+                  <div className="bg-emerald-950/60 p-4 rounded-2xl border border-emerald-800/60 space-y-1">
+                    <div className="font-black text-amber-300">4. Live Ground Scoring</div>
+                    <p className="text-emerald-200 text-[11px]">
+                      They are immediately routed to the live match console with offline SQLite caching enabled.
+                    </p>
+                  </div>
+                </div>
               </div>
             </div>
           )}

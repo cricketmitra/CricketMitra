@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import {
   loginWithCredentials,
+  loginWithCredentialsAsync,
   loginWithOtp,
   DEMO_ACCOUNTS,
   getRoleDashboardUrl,
@@ -63,35 +64,37 @@ function LoginFormContent() {
   }, [searchParams]);
 
   // Handle Login submission
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage('');
     setIsLoading(true);
 
-    setTimeout(() => {
+    if (loginMethod === 'password') {
+      if (!loginId || !password) {
+        setIsLoading(false);
+        setErrorMessage('Please provide both your Login ID and Password.');
+        return;
+      }
+
+      const res = await loginWithCredentialsAsync(loginId, password);
       setIsLoading(false);
 
-      if (loginMethod === 'password') {
-        if (!loginId || !password) {
-          setErrorMessage('Please provide both your Login ID and Password.');
-          return;
-        }
-
-        const res = loginWithCredentials(loginId, password);
-        if (res.success && res.session) {
-          const redirectUrl = getRoleDashboardUrl(res.session.role);
-          setSuccessInfo({
-            name: res.session.name,
-            role: res.session.role,
-            redirectUrl,
-          });
-          setTimeout(() => {
-            router.push(redirectUrl);
-          }, 1000);
-        } else {
-          setErrorMessage(res.message || 'Invalid credentials.');
-        }
+      if (res.success && res.session) {
+        const redirectUrl = getRoleDashboardUrl(res.session.role);
+        setSuccessInfo({
+          name: res.session.name,
+          role: res.session.role,
+          redirectUrl,
+        });
+        setTimeout(() => {
+          router.push(redirectUrl);
+        }, 800);
       } else {
+        setErrorMessage(res.message || 'Invalid credentials.');
+      }
+    } else {
+      setTimeout(() => {
+        setIsLoading(false);
         // Mobile OTP Flow
         if (!otpSent) {
           if (!phoneNumber || phoneNumber.length < 10) {
@@ -116,8 +119,8 @@ function LoginFormContent() {
             setErrorMessage(res.message || 'Invalid OTP code.');
           }
         }
-      }
-    }, 600);
+      }, 600);
+    }
   };
 
   // Quick 1-click login for demo accounts
@@ -229,9 +232,12 @@ function LoginFormContent() {
                     required
                     value={loginId}
                     onChange={(e) => setLoginId(e.target.value)}
-                    placeholder="e.g. admin@cricketmitra.in or organizer@sarotiya.com"
+                    placeholder="e.g. scorer, organizer@sarotiya.com, or admin"
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:border-[#16A36A] focus:ring-1 focus:ring-[#16A36A]"
                   />
+                  <p className="text-[11px] text-slate-400 mt-1">
+                    Enter your Email, Phone number, or Organizer-created Login ID (e.g. <span className="font-mono text-emerald-700 font-bold">scorer</span>, <span className="font-mono text-emerald-700 font-bold">organizer</span>).
+                  </p>
                 </div>
               </div>
 

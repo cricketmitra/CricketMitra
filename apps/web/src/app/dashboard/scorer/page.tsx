@@ -81,8 +81,8 @@ export default function ScorerDashboardPage() {
 
   const assignedMatches = [
     {
-      id: 'm1111111-1111-1111-1111-111111111111',
-      tournament: 'Sarotiya Premier League 2026',
+      id: '0b111111-1111-1111-1111-111111111111',
+      tournament: session?.tournamentName || 'Sarotiya Premier League 2026',
       matchNumber: 'Match 7 (Group A)',
       team1: 'Mahagama Royals',
       score1: '164/7 (20.0)',
@@ -95,8 +95,8 @@ export default function ScorerDashboardPage() {
       activeInnings: 2,
     },
     {
-      id: 'm2222222-2222-2222-2222-222222222222',
-      tournament: 'Sarotiya Premier League 2026',
+      id: '0b222222-2222-2222-2222-222222222222',
+      tournament: session?.tournamentName || 'Sarotiya Premier League 2026',
       matchNumber: 'Match 8 (Group B)',
       team1: 'Urjanagar Blasters',
       score1: 'Yet to bat',
@@ -171,7 +171,7 @@ export default function ScorerDashboardPage() {
             <span>Match Poster</span>
           </button>
           <Link
-            href="/scorer/m1111111-1111-1111-1111-111111111111"
+            href="/scorer/0b111111-1111-1111-1111-111111111111"
             className="hidden sm:flex items-center gap-1.5 bg-[#16A36A] hover:bg-emerald-600 text-white font-bold px-3 py-1.5 rounded-xl shadow transition-colors"
           >
             <Activity size={14} />
@@ -261,9 +261,27 @@ export default function ScorerDashboardPage() {
           {/* 1. OVERVIEW */}
           {activeMenu === 'overview' && (
             <div className="space-y-6">
-              <div>
-                <h2 className="text-2xl font-black text-[#102D24]">Official Match Scorer Operations</h2>
-                <p className="text-xs text-slate-500 mt-1">Ground scoring console for Sarotiya Premier League 2026 fixtures.</p>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-5 rounded-3xl border border-slate-200 shadow-sm">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                      Active Scorer Session
+                    </span>
+                    <span className="text-xs font-bold text-slate-400">ID: {session?.loginId || 'scorer'}</span>
+                  </div>
+                  <h2 className="text-2xl font-black text-[#102D24] mt-1">
+                    Welcome, {session?.name || 'Md. Imran'}
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Authorized Match Scorer for <strong className="text-emerald-700">{session?.tournamentName || 'Sarotiya Premier League 2026'}</strong>
+                  </p>
+                </div>
+                {session?.assignedMatch && (
+                  <div className="bg-[#102D24] text-white p-3.5 rounded-2xl text-xs space-y-1">
+                    <div className="text-[10px] font-black uppercase text-amber-300">Your Designated Fixture</div>
+                    <div className="font-bold">{session.assignedMatch}</div>
+                  </div>
+                )}
               </div>
 
               {/* KPI Cards */}
@@ -298,7 +316,7 @@ export default function ScorerDashboardPage() {
                 </div>
 
                 <Link
-                  href="/scorer/m1111111-1111-1111-1111-111111111111"
+                  href="/scorer/0b111111-1111-1111-1111-111111111111"
                   className="bg-[#16A36A] hover:bg-emerald-600 text-white font-black px-5 py-3 rounded-2xl text-xs flex items-center gap-2 shadow-lg transition-transform active:scale-95"
                 >
                   <Activity size={18} />
