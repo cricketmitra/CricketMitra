@@ -18,7 +18,10 @@ import {
   CreditCard,
   MapPin,
   Sparkles,
+  Camera,
 } from 'lucide-react';
+import ImageUpload from '../../../../components/ImageUpload';
+import { supabase, isSupabaseConfigured } from '../../../../lib/supabaseClient';
 
 export default function NewTournamentPage() {
   const router = useRouter();
@@ -47,23 +50,62 @@ export default function NewTournamentPage() {
     team_limit: 16,
     contact_number: '+91 98765 43211',
     description: '',
+    banner_url: '',
+    logo_url: '',
     lbw_rule: 'No (Tennis Standard / नो LBW - गली व टेनिस में मान्य नहीं)',
     locality_rule: 'Single Village / Panchayat Only (सिर्फ एक ही गांव/पंचायत के खिलाड़ी - No Ringers)',
     free_hit_rule: 'Yes (All No-Balls)',
     box_boundary_rule: 'No Obstruction (Open Ground)',
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
 
+    if (isSupabaseConfigured && supabase) {
+      try {
+        const slug =
+          formData.name
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/(^-|-$)/g, '') +
+          '-' +
+          Date.now().toString(36);
+        await supabase.from('tournaments').insert([
+          {
+            name: formData.name,
+            slug: slug,
+            venue_name: formData.venue_name,
+            start_date: formData.start_date,
+            end_date: formData.end_date,
+            registration_start_date: formData.registration_start_date,
+            registration_end_date: formData.registration_end_date,
+            format: formData.format,
+            match_type: formData.match_type,
+            overs: formData.overs,
+            ball_type: formData.ball_type,
+            entry_fee: formData.entry_fee,
+            prize_first: formData.prize_first,
+            prize_second: formData.prize_second,
+            team_limit: formData.team_limit,
+            contact_number: formData.contact_number,
+            description: formData.description,
+            banner_url: formData.banner_url || '/favicon.svg',
+            logo_url: formData.logo_url || '/favicon.svg',
+            status: 'registration_open',
+            registered_teams_count: 0,
+          },
+        ]);
+      } catch (err) {
+        console.warn('Supabase insert tournament error:', err);
+      }
+    }
+
+    setIsSubmitting(false);
+    setSuccess(true);
     setTimeout(() => {
-      setIsSubmitting(false);
-      setSuccess(true);
-      setTimeout(() => {
-        router.push('/tournaments');
-      }, 1400);
-    }, 700);
+      router.push('/tournaments');
+    }, 1400);
   };
 
   return (
@@ -436,6 +478,17 @@ export default function NewTournamentPage() {
               onChange={(e) => setFormData({ ...formData, description: e.target.value })}
               placeholder="Sarotiya's premier grassroots tennis ball cricket championship..."
               className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-[#16A36A]"
+            />
+          </div>
+
+          <div className="pt-2 border-t border-slate-100">
+            <ImageUpload
+              label="Tournament Poster / Banner Photo"
+              value={formData.banner_url}
+              onChange={(url) => setFormData({ ...formData, banner_url: url })}
+              aspectRatio="banner"
+              placeholderText="Upload Tournament Poster / Banner"
+              helperText="Banner photo shown on the tournament profile and fixtures"
             />
           </div>
         </div>

@@ -17,8 +17,10 @@ import {
   ExternalLink,
   Sparkles,
 } from 'lucide-react';
+import { useSiteBranding } from '../lib/brandingContext';
 
 export default function Footer() {
+  const { branding } = useSiteBranding();
   const [emailInput, setEmailInput] = useState('');
   const [subscribed, setSubscribed] = useState(false);
 
@@ -90,20 +92,20 @@ export default function Footer() {
           <div className="space-y-4">
             <div className="flex items-center gap-2.5">
               <img
-                src="/favicon.svg"
-                alt="CricketMitra"
+                src={branding.logo_url || '/favicon.svg'}
+                alt={branding.site_name}
                 width={36}
                 height={36}
-                className="w-9 h-9 rounded-xl shadow shrink-0"
+                className="w-9 h-9 rounded-xl shadow shrink-0 object-contain"
               />
               <div>
-                <span className="text-lg font-black tracking-tight text-white">CricketMitra</span>
-                <span className="block text-[10px] text-emerald-400 font-medium">Your Grassroots Cricket Companion</span>
+                <span className="text-lg font-black tracking-tight text-white">{branding.site_name}</span>
+                <span className="block text-[10px] text-emerald-400 font-medium">{branding.tagline_en}</span>
               </div>
             </div>
 
             <p className="text-xs text-emerald-200/80 leading-relaxed">
-              Dedicated to local cricket tournament organizers, teams, scorers, and fans. Empowering grassroots sports across Godda, Mahagama, and neighbouring Bihar regions.
+              {branding.tagline_hi} – Dedicated to local cricket tournament organizers, teams, scorers, and fans. Empowering grassroots sports across Godda, Mahagama, and neighbouring Bihar regions.
             </p>
 
             <div className="bg-[#102D24] p-3 rounded-2xl border border-emerald-800/80 space-y-1 text-xs">
@@ -112,7 +114,7 @@ export default function Footer() {
                 <span>Locality Headquarters</span>
               </div>
               <p className="text-[11px] text-emerald-200 pl-5">
-                Gandhi Maidan Road, Sarotiya, Block Mahagama, District Godda, Jharkhand – 814165
+                {branding.contact_address || 'Gandhi Maidan Road, Sarotiya, Block Mahagama, District Godda, Jharkhand – 814165'}
               </p>
             </div>
           </div>
@@ -146,7 +148,7 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
-                <Link href="/scorer/m1111111-1111-1111-1111-111111111111" className="hover:text-amber-300 transition-colors">
+                <Link href="/scorer/0b111111-1111-1111-1111-111111111111" className="hover:text-amber-300 transition-colors">
                   Ground Scorer Console
                 </Link>
               </li>

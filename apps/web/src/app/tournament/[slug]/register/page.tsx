@@ -1,0 +1,748 @@
+'use client';
+
+import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
+import { useParams, useRouter } from 'next/navigation';
+import {
+  Trophy,
+  ArrowLeft,
+  Users,
+  CheckCircle2,
+  AlertCircle,
+  QrCode,
+  CreditCard,
+  Copy,
+  Share2,
+  Plus,
+  Trash2,
+  ShieldCheck,
+  Calendar,
+  MapPin,
+  Phone,
+  Sparkles,
+} from 'lucide-react';
+import ImageUpload from '../../../../components/ImageUpload';
+import { supabase, isSupabaseConfigured } from '../../../../lib/supabaseClient';
+import { MOCK_TOURNAMENTS } from '../../../../lib/mockData';
+import { Tournament } from '@cricketmitra/shared';
+
+interface SquadMember {
+  name: string;
+  role: 'Batsman' | 'Bowler' | 'All-Rounder' | 'Wicket-Keeper';
+  phone?: string;
+  locality?: string;
+}
+
+export default function TournamentTeamRegisterPage() {
+  const params = useParams();
+  const router = useRouter();
+  const slug = params?.slug as string;
+
+  const [tournament, setTournament] = useState<Tournament | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const [registrationReceipt, setRegistrationReceipt] = useState<{
+    id: string;
+    teamName: string;
+    captainName: string;
+    utrNumber: string;
+    tournamentName: string;
+    amountPaid: number;
+    submittedAt: string;
+  } | null>(null);
+
+  // Form Fields
+  const [teamName, setTeamName] = useState('');
+  const [shortName, setShortName] = useState('');
+  const [villageLocality, setVillageLocality] = useState('Sarotiya');
+  const [logoUrl, setLogoUrl] = useState('');
+  const [captainName, setCaptainName] = useState('');
+  const [captainPhone, setCaptainPhone] = useState('');
+  const [managerName, setManagerName] = useState('');
+  const [managerPhone, setManagerPhone] = useState('');
+
+  // Payment Fields
+  const [paymentMethod, setPaymentMethod] = useState<'upi' | 'cash'>('upi');
+  const [utrNumber, setUtrNumber] = useState('');
+  const [copiedUpi, setCopiedUpi] = useState(false);
+  const [declaredRules, setDeclaredRules] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  // Squad Members (Default 11 slots)
+  const [squad, setSquad] = useState<SquadMember[]>([
+    { name: '', role: 'Batsman', locality: 'Sarotiya' },
+    { name: '', role: 'Batsman', locality: 'Sarotiya' },
+    { name: '', role: 'Wicket-Keeper', locality: 'Sarotiya' },
+    { name: '', role: 'All-Rounder', locality: 'Sarotiya' },
+    { name: '', role: 'All-Rounder', locality: 'Sarotiya' },
+    { name: '', role: 'Bowler', locality: 'Sarotiya' },
+    { name: '', role: 'Bowler', locality: 'Sarotiya' },
+    { name: '', role: 'Bowler', locality: 'Sarotiya' },
+  ]);
+
+  // Load tournament info
+  useEffect(() => {
+    async function loadTourney() {
+      if (isSupabaseConfigured && supabase) {
+        try {
+          const { data } = await supabase
+            .from('tournaments')
+            .select('*')
+            .eq('slug', slug)
+            .single();
+          if (data) {
+            setTournament(data as Tournament);
+            setLoading(false);
+            return;
+          }
+        } catch (err) {
+          console.warn('Error fetching tourney:', err);
+        }
+      }
+      const match = MOCK_TOURNAMENTS.find((t) => t.slug === slug);
+      setTournament(match || MOCK_TOURNAMENTS[0]);
+      setLoading(false);
+    }
+    loadTourney();
+  }, [slug]);
+
+  const addPlayer = () => {
+    if (squad.length < 16) {
+      setSquad([...squad, { name: '', role: 'All-Rounder', locality: villageLocality }]);
+    }
+  };
+
+  const removePlayer = (index: number) => {
+    if (squad.length > 1) {
+      setSquad(squad.filter((_, idx) => idx !== index));
+    }
+  };
+
+  const updatePlayer = (index: number, field: keyof SquadMember, val: string) => {
+    const updated = [...squad];
+    updated[index] = { ...updated[index], [field]: val };
+    setSquad(updated);
+  };
+
+  const handleCopyUpi = () => {
+    const upi = tournament?.contact_number || 'sarotiya.sports@upi';
+    navigator.clipboard.writeText(upi);
+    setCopiedUpi(true);
+    setTimeout(() => setCopiedUpi(false), 2000);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError(null);
+
+    if (!teamName.trim()) {
+      setFormError('Please enter your Team Name.');
+      return;
+    }
+    if (!captainName.trim()) {
+      setFormError('Please enter Captain Name.');
+      return;
+    }
+    if (!captainPhone.trim()) {
+      setFormError('Please enter Captain WhatsApp / Contact Number.');
+      return;
+    }
+    if (paymentMethod === 'upi' && (tournament?.entry_fee || 0) > 0 && !utrNumber.trim()) {
+      setFormError('Please enter your 12-digit UPI UTR / Transaction Reference Number.');
+      return;
+    }
+    if (!declaredRules) {
+      setFormError('Please accept the eligibility declaration and tournament rules.');
+      return;
+    }
+
+    // Filter valid players
+    const validPlayers = squad.filter((p) => p.name.trim().length > 0);
+    if (validPlayers.length < 4) {
+      setFormError('Please enter at least 4 registered squad players (Captain + playing core).');
+      return;
+    }
+
+    setSubmitting(true);
+    const regId = `REG-${Date.now().toString(36).toUpperCase()}`;
+
+    const payload = {
+      tournament_id: tournament?.id,
+      team_name: teamName.trim(),
+      captain_name: captainName.trim(),
+      captain_phone: captainPhone.trim(),
+      city_village: villageLocality.trim(),
+      logo_url: logoUrl || '/favicon.svg',
+      utr_number: utrNumber.trim() || 'CASH_ON_GROUND',
+      payment_method: paymentMethod,
+      amount_paid: paymentMethod === 'upi' ? tournament?.entry_fee || 0 : 0,
+      status: 'pending_approval',
+      payment_status: paymentMethod === 'upi' ? 'verified' : 'pay_on_ground',
+      notes: `Registered via Web Portal. Manager: ${managerName || 'N/A'} (${managerPhone || 'N/A'})`,
+      squad: validPlayers,
+    };
+
+    try {
+      if (isSupabaseConfigured && supabase && tournament?.id) {
+        await supabase.from('tournament_registrations').insert([payload]);
+      }
+    } catch (err) {
+      console.warn('Could not insert to remote Supabase, proceeding with confirmation:', err);
+    }
+
+    setRegistrationReceipt({
+      id: regId,
+      teamName: teamName.trim(),
+      captainName: captainName.trim(),
+      utrNumber: utrNumber.trim() || 'CASH_ON_GROUND',
+      tournamentName: tournament?.name || 'Tournament',
+      amountPaid: tournament?.entry_fee || 0,
+      submittedAt: new Date().toLocaleString('en-IN'),
+    });
+
+    setSubmitting(false);
+    setSubmitted(true);
+  };
+
+  if (loading) {
+    return (
+      <div className="max-w-3xl mx-auto px-4 py-16 text-center space-y-3">
+        <div className="w-10 h-10 border-4 border-[#16A36A] border-t-transparent rounded-full animate-spin mx-auto"></div>
+        <p className="text-xs text-slate-500 font-bold">Loading Tournament Registration Form...</p>
+      </div>
+    );
+  }
+
+  if (submitted && registrationReceipt) {
+    return (
+      <div className="max-w-2xl mx-auto px-4 py-10 space-y-6">
+        <div className="bg-white rounded-3xl border border-emerald-200 shadow-xl overflow-hidden p-6 sm:p-8 text-center space-y-6">
+          <div className="w-16 h-16 bg-emerald-100 text-[#16A36A] rounded-full flex items-center justify-center mx-auto shadow-inner">
+            <CheckCircle2 size={36} />
+          </div>
+
+          <div>
+            <span className="bg-emerald-100 text-emerald-800 text-xs font-black px-3 py-1 rounded-full uppercase tracking-wider">
+              Registration Submitted Successfully
+            </span>
+            <h1 className="text-2xl sm:text-3xl font-black text-[#102D24] mt-3">
+              {registrationReceipt.teamName}
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-500 mt-1">
+              Your team registration for <strong className="text-slate-800">{registrationReceipt.tournamentName}</strong> has been received by the organizing committee.
+            </p>
+          </div>
+
+          <div className="bg-slate-50 rounded-2xl p-5 border border-slate-200 text-left space-y-3 text-xs sm:text-sm">
+            <div className="flex justify-between border-b pb-2">
+              <span className="text-slate-500">Registration Ref ID:</span>
+              <span className="font-mono font-bold text-[#102D24]">{registrationReceipt.id}</span>
+            </div>
+            <div className="flex justify-between border-b pb-2">
+              <span className="text-slate-500">Captain / Point of Contact:</span>
+              <span className="font-bold text-slate-800">{registrationReceipt.captainName} ({captainPhone})</span>
+            </div>
+            <div className="flex justify-between border-b pb-2">
+              <span className="text-slate-500">Payment Status:</span>
+              <span className="font-bold text-emerald-700">
+                {paymentMethod === 'upi' ? `Verified (UTR: ${registrationReceipt.utrNumber})` : 'Pay Cash on Ground'}
+              </span>
+            </div>
+            <div className="flex justify-between border-b pb-2">
+              <span className="text-slate-500">Entry Fee:</span>
+              <span className="font-bold text-slate-800">₹{registrationReceipt.amountPaid}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-500">Submitted Timestamp:</span>
+              <span className="font-mono text-slate-600 text-xs">{registrationReceipt.submittedAt}</span>
+            </div>
+          </div>
+
+          <div className="p-4 bg-amber-50 rounded-2xl border border-amber-200 text-xs text-amber-900 flex items-start gap-2.5 text-left">
+            <ShieldCheck size={18} className="text-amber-700 shrink-0 mt-0.5" />
+            <div>
+              <strong>Next Steps:</strong> The tournament organizers will review your squad eligibility. Once approved in the Admin Console, your team will appear in the official tournament fixtures.
+            </div>
+          </div>
+
+          <div className="flex flex-col sm:flex-row gap-3">
+            <Link
+              href={`/tournament/${slug}`}
+              className="flex-1 bg-[#102D24] hover:bg-[#16A36A] text-white font-bold py-3 px-4 rounded-xl text-xs sm:text-sm transition-all"
+            >
+              Back to Tournament
+            </Link>
+            <a
+              href={`https://wa.me/?text=${encodeURIComponent(
+                `🏏 My team *${registrationReceipt.teamName}* has officially registered for *${registrationReceipt.tournamentName}* on CricketMitra! Ref ID: ${registrationReceipt.id}`
+              )}`}
+              target="_blank"
+              rel="noreferrer"
+              className="flex-1 bg-[#16A36A] hover:bg-emerald-600 text-white font-bold py-3 px-4 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 shadow"
+            >
+              <Share2 size={16} />
+              <span>Share on WhatsApp</span>
+            </a>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const organizerUpi = 'sarotiya.sports@upi';
+  const entryFee = tournament?.entry_fee || 0;
+  const upiUri = `upi://pay?pa=${encodeURIComponent(organizerUpi)}&pn=${encodeURIComponent(
+    tournament?.name || 'Cricket Tournament'
+  )}&am=${entryFee}&cu=INR&tn=${encodeURIComponent(
+    `Entry Fee: ${teamName || 'Team'} (${tournament?.name || 'Tournament'})`
+  )}`;
+  const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(
+    upiUri
+  )}`;
+
+  return (
+    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+      {/* Back Link */}
+      <Link
+        href={`/tournament/${slug}`}
+        className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-[#102D24]"
+      >
+        <ArrowLeft size={16} />
+        <span>Back to {tournament?.name}</span>
+      </Link>
+
+      {/* Header Spotlight Card */}
+      <div className="bg-[#102D24] rounded-3xl p-6 sm:p-8 text-white space-y-4 border border-emerald-900 shadow-lg">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="bg-[#16A36A] text-white text-[11px] font-black px-3 py-1 rounded-full uppercase">
+            Official Team Registration
+          </span>
+          <span className="bg-emerald-900 text-emerald-200 text-[11px] font-bold px-3 py-1 rounded-full">
+            {tournament?.match_type} • {tournament?.overs} Overs
+          </span>
+          <span className="bg-[#F4B942] text-[#102D24] text-[11px] font-bold px-3 py-1 rounded-full">
+            {tournament?.ball_type === 'green_tennis' ? 'Green Tennis Ball' : 'Red Tennis Ball'}
+          </span>
+        </div>
+
+        <div>
+          <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-white">
+            Register Team for {tournament?.name}
+          </h1>
+          <p className="text-xs sm:text-sm text-emerald-200 mt-1 max-w-2xl">
+            Fill in your team details, captain contact, and playing squad. Ensure all players meet local eligibility rules.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-emerald-800 text-xs">
+          <div>
+            <div className="text-slate-400 font-bold uppercase text-[10px]">Venue Ground</div>
+            <div className="font-semibold text-white">{tournament?.venue_name}</div>
+          </div>
+          <div>
+            <div className="text-slate-400 font-bold uppercase text-[10px]">Dates</div>
+            <div className="font-semibold text-white">{tournament?.start_date} to {tournament?.end_date}</div>
+          </div>
+          <div>
+            <div className="text-slate-400 font-bold uppercase text-[10px]">1st Prize</div>
+            <div className="font-black text-[#F4B942]">₹{tournament?.prize_first.toLocaleString('en-IN')}</div>
+          </div>
+          <div>
+            <div className="text-slate-400 font-bold uppercase text-[10px]">Entry Fee</div>
+            <div className="font-black text-white">{entryFee > 0 ? `₹${entryFee}` : 'FREE ENTRY'}</div>
+          </div>
+        </div>
+      </div>
+
+      {formError && (
+        <div className="p-4 bg-red-50 border border-red-300 rounded-2xl flex items-center gap-3 text-red-900 font-bold text-xs sm:text-sm">
+          <AlertCircle size={20} className="text-red-600 shrink-0" />
+          <span>{formError}</span>
+        </div>
+      )}
+
+      {/* Main Registration Form */}
+      <form onSubmit={handleSubmit} className="space-y-8">
+        {/* Section 1: Team Information */}
+        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6">
+          <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
+            <div className="w-8 h-8 rounded-xl bg-emerald-50 text-[#16A36A] flex items-center justify-center font-black text-sm">
+              1
+            </div>
+            <div>
+              <h2 className="text-base sm:text-lg font-black text-[#102D24]">
+                Team Profile & Identity
+              </h2>
+              <p className="text-xs text-slate-500">Name of the team and local village/locality</p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="sm:col-span-2 space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                  Team Full Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Sarotiya Super Kings"
+                  value={teamName}
+                  onChange={(e) => setTeamName(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                    Short Name / Abbr. (3-4 chars)
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={5}
+                    placeholder="e.g. SSK"
+                    value={shortName}
+                    onChange={(e) => setShortName(e.target.value.toUpperCase())}
+                    className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                    Village / Locality *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Sarotiya, Mahagama"
+                    value={villageLocality}
+                    onChange={(e) => setVillageLocality(e.target.value)}
+                    className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Team Logo Photo Upload */}
+            <div>
+              <ImageUpload
+                label="Team Logo / Crest"
+                value={logoUrl}
+                onChange={setLogoUrl}
+                aspectRatio="square"
+                placeholderText="Upload Team Logo"
+                helperText="Square crest photo"
+                presets={[
+                  { label: '🏏 Ball', url: '/favicon.svg' },
+                  { label: '🏆 Gold', url: '/icon-192.png' },
+                ]}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Section 2: Captain & Contact */}
+        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6">
+          <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
+            <div className="w-8 h-8 rounded-xl bg-emerald-50 text-[#16A36A] flex items-center justify-center font-black text-sm">
+              2
+            </div>
+            <div>
+              <h2 className="text-base sm:text-lg font-black text-[#102D24]">
+                Captain & Manager Contact
+              </h2>
+              <p className="text-xs text-slate-500">Official point of contact for match timings and toss call</p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                Captain Full Name *
+              </label>
+              <input
+                type="text"
+                required
+                placeholder="e.g. Aman Kumar"
+                value={captainName}
+                onChange={(e) => setCaptainName(e.target.value)}
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                Captain WhatsApp / Mobile *
+              </label>
+              <input
+                type="tel"
+                required
+                placeholder="e.g. +91 98765 43213"
+                value={captainPhone}
+                onChange={(e) => setCaptainPhone(e.target.value)}
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                Manager / Coach Name (Optional)
+              </label>
+              <input
+                type="text"
+                placeholder="e.g. Sanjay Verma"
+                value={managerName}
+                onChange={(e) => setManagerName(e.target.value)}
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                Manager Mobile Number (Optional)
+              </label>
+              <input
+                type="tel"
+                placeholder="e.g. +91 98765 43211"
+                value={managerPhone}
+                onChange={(e) => setManagerPhone(e.target.value)}
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Section 3: Playing Squad (Dynamic Roster) */}
+        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+            <div className="flex items-center gap-2">
+              <div className="w-8 h-8 rounded-xl bg-emerald-50 text-[#16A36A] flex items-center justify-center font-black text-sm">
+                3
+              </div>
+              <div>
+                <h2 className="text-base sm:text-lg font-black text-[#102D24]">
+                  Playing Squad & Player Roles
+                </h2>
+                <p className="text-xs text-slate-500">Minimum 4 players required (Max 16). Additional players can be added.</p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={addPlayer}
+              className="inline-flex items-center gap-1.5 bg-emerald-50 hover:bg-emerald-100 text-[#16A36A] font-bold px-3 py-1.5 rounded-xl text-xs transition-colors self-start sm:self-auto cursor-pointer"
+            >
+              <Plus size={15} />
+              <span>Add Player</span>
+            </button>
+          </div>
+
+          <div className="space-y-3">
+            {squad.map((player, idx) => (
+              <div
+                key={idx}
+                className="p-3 sm:p-4 bg-slate-50 rounded-2xl border border-slate-200 grid grid-cols-1 sm:grid-cols-12 gap-3 items-center"
+              >
+                <div className="sm:col-span-1 text-center font-black text-xs text-slate-400">
+                  #{idx + 1}
+                </div>
+                <div className="sm:col-span-5">
+                  <input
+                    type="text"
+                    placeholder={`Player ${idx + 1} Name`}
+                    value={player.name}
+                    onChange={(e) => updatePlayer(idx, 'name', e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
+                  />
+                </div>
+                <div className="sm:col-span-3">
+                  <select
+                    value={player.role}
+                    onChange={(e) =>
+                      updatePlayer(idx, 'role', e.target.value as SquadMember['role'])
+                    }
+                    className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
+                  >
+                    <option value="Batsman">Batsman</option>
+                    <option value="Bowler">Bowler</option>
+                    <option value="All-Rounder">All-Rounder</option>
+                    <option value="Wicket-Keeper">Wicket-Keeper</option>
+                  </select>
+                </div>
+                <div className="sm:col-span-2">
+                  <input
+                    type="text"
+                    placeholder="Village / Locality"
+                    value={player.locality || ''}
+                    onChange={(e) => updatePlayer(idx, 'locality', e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
+                  />
+                </div>
+                <div className="sm:col-span-1 text-center">
+                  {squad.length > 4 && (
+                    <button
+                      type="button"
+                      onClick={() => removePlayer(idx)}
+                      className="text-slate-400 hover:text-red-600 transition-colors cursor-pointer"
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Section 4: Entry Fee & Payment */}
+        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6">
+          <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
+            <div className="w-8 h-8 rounded-xl bg-emerald-50 text-[#16A36A] flex items-center justify-center font-black text-sm">
+              4
+            </div>
+            <div>
+              <h2 className="text-base sm:text-lg font-black text-[#102D24]">
+                Entry Fee Payment & Verification
+              </h2>
+              <p className="text-xs text-slate-500">Official tournament entry fee settlement</p>
+            </div>
+          </div>
+
+          {entryFee > 0 ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
+              <div className="bg-slate-50 rounded-2xl p-5 border border-slate-200 flex flex-col items-center text-center space-y-3">
+                <div className="text-xs font-black text-slate-500 uppercase tracking-wider">
+                  Scan to Pay Entry Fee
+                </div>
+                <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-xs">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={qrImageUrl}
+                    alt="UPI QR Code"
+                    width={180}
+                    height={180}
+                    className="rounded-xl mx-auto"
+                  />
+                </div>
+                <div className="text-lg font-black text-[#102D24]">
+                  ₹{entryFee.toLocaleString('en-IN')}
+                </div>
+                <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-mono">
+                  <span>{organizerUpi}</span>
+                  <button
+                    type="button"
+                    onClick={handleCopyUpi}
+                    className="text-[#16A36A] hover:text-emerald-700 cursor-pointer"
+                  >
+                    {copiedUpi ? <CheckCircle2 size={15} /> : <Copy size={15} />}
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                    Payment Method *
+                  </label>
+                  <div className="grid grid-cols-2 gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setPaymentMethod('upi')}
+                      className={`p-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                        paymentMethod === 'upi'
+                          ? 'border-[#16A36A] bg-emerald-50 text-emerald-900 shadow-xs'
+                          : 'border-slate-200 bg-white text-slate-600'
+                      }`}
+                    >
+                      <CreditCard size={15} />
+                      <span>UPI Online</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPaymentMethod('cash')}
+                      className={`p-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                        paymentMethod === 'cash'
+                          ? 'border-[#16A36A] bg-emerald-50 text-emerald-900 shadow-xs'
+                          : 'border-slate-200 bg-white text-slate-600'
+                      }`}
+                    >
+                      <Users size={15} />
+                      <span>Pay on Ground (Cash)</span>
+                    </button>
+                  </div>
+                </div>
+
+                {paymentMethod === 'upi' && (
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                      12-Digit UPI Transaction Reference / UTR *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. 431289012345 or UPI reference"
+                      value={utrNumber}
+                      onChange={(e) => setUtrNumber(e.target.value)}
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-mono font-bold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
+                    />
+                    <p className="text-[11px] text-slate-500 mt-1">
+                      Found in PhonePe / GooglePay / Paytm receipt after paying.
+                    </p>
+                  </div>
+                )}
+
+                {paymentMethod === 'cash' && (
+                  <div className="p-3 bg-amber-50 rounded-xl border border-amber-200 text-xs text-amber-900">
+                    <strong>Cash on Ground:</strong> Entry fee must be submitted in cash to the tournament organizer at the toss.
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="p-4 bg-emerald-50 rounded-2xl border border-emerald-200 text-xs text-emerald-900 font-bold flex items-center gap-2">
+              <CheckCircle2 size={18} className="text-[#16A36A]" />
+              <span>This tournament is Free Entry. No payment required.</span>
+            </div>
+          )}
+        </div>
+
+        {/* Section 5: Rules Declaration */}
+        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-4">
+          <label className="flex items-start gap-3 cursor-pointer">
+            <input
+              type="checkbox"
+              required
+              checked={declaredRules}
+              onChange={(e) => setDeclaredRules(e.target.checked)}
+              className="w-5 h-5 rounded text-[#16A36A] focus:ring-[#16A36A] mt-0.5"
+            />
+            <div className="text-xs text-slate-700 space-y-1">
+              <p className="font-bold text-[#102D24]">
+                Locality & Fair Play Declaration
+              </p>
+              <p className="text-slate-500">
+                I hereby declare that all players in my squad satisfy the tournament eligibility rules, belong to the stated locality/village, and will adhere to the umpires and committee decisions without dispute.
+              </p>
+            </div>
+          </label>
+        </div>
+
+        {/* Submit Button */}
+        <div className="pt-2">
+          <button
+            type="submit"
+            disabled={submitting}
+            className="w-full bg-[#16A36A] hover:bg-emerald-600 active:scale-[0.99] text-white font-black py-4 px-6 rounded-2xl text-base shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+          >
+            {submitting ? (
+              <span>Submitting Registration...</span>
+            ) : (
+              <>
+                <CheckCircle2 size={20} />
+                <span>Confirm & Submit Team Registration</span>
+              </>
+            )}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}

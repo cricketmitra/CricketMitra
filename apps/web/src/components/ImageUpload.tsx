@@ -1,0 +1,209 @@
+'use client';
+
+import React, { useState, useRef } from 'react';
+import { Upload, X, Image as ImageIcon, Camera, Check, RefreshCw } from 'lucide-react';
+
+interface ImageUploadProps {
+  label: string;
+  value: string;
+  onChange: (url: string) => void;
+  aspectRatio?: 'square' | 'banner' | 'auto';
+  helperText?: string;
+  placeholderText?: string;
+  presets?: { label: string; url: string }[];
+  maxSizeMB?: number;
+}
+
+export default function ImageUpload({
+  label,
+  value,
+  onChange,
+  aspectRatio = 'square',
+  helperText = 'PNG, JPG, SVG or WEBP up to 5MB',
+  placeholderText = 'Click to browse or drop image here',
+  presets,
+  maxSizeMB = 5,
+}: ImageUploadProps) {
+  const [isDragging, setIsDragging] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const processFile = (file: File) => {
+    setError(null);
+
+    // Validate type
+    if (!file.type.startsWith('image/')) {
+      setError('Please select a valid image file (PNG, JPG, SVG, WEBP).');
+      return;
+    }
+
+    // Validate size
+    if (file.size > maxSizeMB * 1024 * 1024) {
+      setError(`Image size exceeds ${maxSizeMB}MB limit.`);
+      return;
+    }
+
+    setIsLoading(true);
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const result = e.target?.result as string;
+      if (result) {
+        onChange(result);
+      }
+      setIsLoading(false);
+    };
+    reader.onerror = () => {
+      setError('Failed to read image file. Please try another.');
+      setIsLoading(false);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      processFile(file);
+    }
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragging(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) {
+      processFile(file);
+    }
+  };
+
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragging(true);
+  };
+
+  const handleDragLeave = () => {
+    setIsDragging(false);
+  };
+
+  const handleRemove = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    onChange('');
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
+  const aspectClass =
+    aspectRatio === 'square'
+      ? 'aspect-square max-w-[160px]'
+      : aspectRatio === 'banner'
+      ? 'aspect-[21/9] w-full'
+      : 'min-h-[140px] w-full';
+
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between">
+        <label className="block text-xs font-bold text-slate-700 uppercase tracking-wide">
+          {label}
+        </label>
+        {value && (
+          <button
+            type="button"
+            onClick={handleRemove}
+            className="text-xs text-red-600 hover:text-red-700 font-bold flex items-center gap-1 cursor-pointer"
+          >
+            <X size={13} />
+            <span>Remove</span>
+          </button>
+        )}
+      </div>
+
+      {value ? (
+        <div className="relative group rounded-2xl overflow-hidden border-2 border-emerald-500 bg-slate-900/5 flex items-center justify-center p-2 transition-all">
+          <div className={`${aspectClass} relative flex items-center justify-center overflow-hidden rounded-xl bg-white/50`}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={value}
+              alt={label}
+              className="w-full h-full object-contain transition-transform group-hover:scale-105"
+            />
+          </div>
+          <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="bg-white text-slate-900 text-xs font-bold px-3 py-1.5 rounded-xl shadow-md flex items-center gap-1.5 hover:bg-slate-100"
+            >
+              <RefreshCw size={13} />
+              <span>Change Photo</span>
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div
+          onClick={() => fileInputRef.current?.click()}
+          onDrop={handleDrop}
+          onDragOver={handleDragOver}
+          onDragLeave={handleDragLeave}
+          className={`border-2 border-dashed rounded-2xl p-4 text-center cursor-pointer transition-all flex flex-col items-center justify-center gap-2 ${
+            isDragging
+              ? 'border-[#16A36A] bg-emerald-50'
+              : 'border-slate-300 hover:border-[#16A36A] hover:bg-slate-50/80 bg-white'
+          }`}
+        >
+          <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-[#16A36A] flex items-center justify-center shadow-xs">
+            {isLoading ? (
+              <RefreshCw size={22} className="animate-spin text-[#16A36A]" />
+            ) : (
+              <Upload size={22} />
+            )}
+          </div>
+          <div className="space-y-0.5">
+            <p className="text-xs font-bold text-slate-800">{placeholderText}</p>
+            <p className="text-[11px] text-slate-500">{helperText}</p>
+          </div>
+          <div className="flex items-center gap-2 text-[11px] font-semibold text-emerald-700 bg-emerald-50/80 px-2.5 py-1 rounded-lg">
+            <Camera size={13} />
+            <span>Camera or Gallery</span>
+          </div>
+        </div>
+      )}
+
+      {error && (
+        <p className="text-xs text-red-600 font-semibold flex items-center gap-1">
+          <X size={13} />
+          <span>{error}</span>
+        </p>
+      )}
+
+      {/* Preset avatars / icons if provided */}
+      {presets && presets.length > 0 && !value && (
+        <div className="pt-1.5">
+          <div className="text-[11px] text-slate-400 font-bold uppercase mb-1">
+            Or pick a quick preset:
+          </div>
+          <div className="flex items-center gap-2 flex-wrap">
+            {presets.map((preset, idx) => (
+              <button
+                key={idx}
+                type="button"
+                onClick={() => onChange(preset.url)}
+                className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-emerald-50 hover:text-emerald-800 border border-slate-200 transition-colors flex items-center gap-1"
+              >
+                <span>{preset.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/jpg,image/svg+xml,image/webp"
+        onChange={handleFileChange}
+        className="hidden"
+      />
+    </div>
+  );
+}

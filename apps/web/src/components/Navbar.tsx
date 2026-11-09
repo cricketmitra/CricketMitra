@@ -30,9 +30,11 @@ import {
   UserSession,
   getRoleDashboardUrl,
 } from '../lib/authService';
+import { useSiteBranding } from '../lib/brandingContext';
 
 export default function Navbar() {
   const pathname = usePathname();
+  const { branding } = useSiteBranding();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [currentSession, setCurrentSession] = useState<UserSession | null>(null);
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
@@ -135,23 +137,23 @@ export default function Navbar() {
             {/* Brand Logo with Official CricketMitra Emblem */}
             <Link href="/" className="flex items-center gap-3 group shrink-0">
               <img
-                src="/favicon.svg"
-                alt="CricketMitra"
+                src={branding.logo_url || '/favicon.svg'}
+                alt={branding.site_name}
                 width={40}
                 height={40}
-                className="w-10 h-10 rounded-2xl shadow-lg group-hover:scale-105 transition-transform shrink-0"
+                className="w-10 h-10 rounded-2xl shadow-lg group-hover:scale-105 transition-transform shrink-0 object-contain"
               />
               <div className="flex flex-col">
                 <div className="flex items-center gap-1.5">
                   <span className="text-xl font-black tracking-tight text-white">
-                    CricketMitra
+                    {branding.site_name}
                   </span>
                   <span className="text-[10px] bg-[#F4B942] text-[#102D24] font-black px-1.5 py-0.2 rounded uppercase">
                     Godda
                   </span>
                 </div>
-                <span className="text-[11px] text-emerald-300 font-medium -mt-0.5">
-                  Your Cricket, Your Community.
+                <span className="text-[11px] text-emerald-300 font-medium -mt-0.5 truncate max-w-[200px]">
+                  {branding.tagline_en}
                 </span>
               </div>
             </Link>

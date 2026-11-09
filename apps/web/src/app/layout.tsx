@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import '../styles/globals.css';
 import { LanguageProvider } from '../lib/languageContext';
+import { BrandingProvider } from '../lib/brandingContext';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import { PWAInstallPrompt } from '../components/PWAInstallPrompt';
@@ -59,12 +60,14 @@ export default function RootLayout({
   return (
     <html lang="en" className="h-full" suppressHydrationWarning>
       <body className="bg-[#F4F7F5] text-[#0F1F17] flex flex-col min-h-screen selection:bg-emerald-200 selection:text-emerald-950">
-        <LanguageProvider>
-          <Navbar />
-          <main className="flex-grow pb-20 md:pb-0">{children}</main>
-          <Footer />
-          <PWAInstallPrompt />
-        </LanguageProvider>
+        <BrandingProvider>
+          <LanguageProvider>
+            <Navbar />
+            <main className="flex-grow pb-20 md:pb-0">{children}</main>
+            <Footer />
+            <PWAInstallPrompt />
+          </LanguageProvider>
+        </BrandingProvider>
       </body>
     </html>
   );

@@ -261,3 +261,161 @@ export async function getStandings(tournamentId?: string): Promise<StandingsRow[
   }
   return MOCK_STANDINGS;
 }
+
+export interface SiteBranding {
+  site_name: string;
+  tagline_hi: string;
+  tagline_en: string;
+  logo_url: string;
+  favicon_url: string;
+  theme_color: string;
+  contact_email: string;
+  contact_phone: string;
+  contact_address: string;
+  hero_announcement: string;
+  social_youtube: string;
+  social_facebook: string;
+  social_instagram: string;
+  social_whatsapp: string;
+}
+
+export const DEFAULT_SITE_BRANDING: SiteBranding = {
+  site_name: 'CricketMitra',
+  tagline_hi: 'क्रिकेट का अपना साथी',
+  tagline_en: 'Your Cricket, Your Community.',
+  logo_url: '/favicon.svg',
+  favicon_url: '/favicon.ico',
+  theme_color: '#102D24',
+  contact_email: 'cricketmitraofficial@gmail.com',
+  contact_phone: '+91 98765 43210',
+  contact_address: 'Sarotiya, Mahagama, Godda, Jharkhand - 814165',
+  hero_announcement: 'Live scores & grassroots tournaments from Sarotiya, Mahagama & Godda',
+  social_youtube: 'https://youtube.com/@cricketmitra',
+  social_facebook: 'https://facebook.com/cricketmitra',
+  social_instagram: 'https://instagram.com/cricketmitra',
+  social_whatsapp: 'https://chat.whatsapp.com/cricketmitra',
+};
+
+export async function getSiteBranding(): Promise<SiteBranding> {
+  if (isSupabaseConfigured && supabase) {
+    try {
+      const { data, error } = await supabase
+        .from('platform_settings')
+        .select('value')
+        .eq('key', 'site_branding')
+        .single();
+
+      if (!error && data?.value) {
+        return { ...DEFAULT_SITE_BRANDING, ...(data.value as Partial<SiteBranding>) };
+      }
+    } catch (err) {
+      console.warn('Supabase getSiteBranding fallback:', err);
+    }
+  }
+  return DEFAULT_SITE_BRANDING;
+}
+
+export async function updateSiteBranding(branding: Partial<SiteBranding>): Promise<boolean> {
+  if (isSupabaseConfigured && supabase) {
+    try {
+      const current = await getSiteBranding();
+      const updated = { ...current, ...branding };
+      const { error } = await supabase.from('platform_settings').upsert({
+        key: 'site_branding',
+        value: updated,
+        description: 'Complete CMS site branding and platform metadata',
+        updated_at: new Date().toISOString(),
+      });
+      return !error;
+    } catch (err) {
+      console.warn('Supabase updateSiteBranding error:', err);
+      return false;
+    }
+  }
+  return true;
+}
+
+export interface TournamentRegistrationItem {
+  id: string;
+  tournament_id: string;
+  team_name: string;
+  captain_name: string;
+  captain_phone: string;
+  city_village: string;
+  logo_url?: string;
+  utr_number?: string;
+  payment_method?: string;
+  amount_paid?: number;
+  status: 'pending_approval' | 'approved' | 'rejected';
+  payment_status: 'pending' | 'verified' | 'pay_on_ground';
+  notes?: string;
+  squad?: Array<{ name: string; role: string; phone?: string; locality?: string }>;
+  created_at: string;
+  tournament_name?: string;
+}
+
+export async function getTournamentRegistrations(): Promise<TournamentRegistrationItem[]> {
+  if (isSupabaseConfigured && supabase) {
+    try {
+      const { data, error } = await supabase
+        .from('tournament_registrations')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (!error && data) {
+        return data as TournamentRegistrationItem[];
+      }
+    } catch (err) {
+      console.warn('Supabase getTournamentRegistrations fallback:', err);
+    }
+  }
+  return [
+    {
+      id: 'reg-demo-1',
+      tournament_id: 'c1111111-1111-1111-1111-111111111111',
+      team_name: 'Banka Rising Stars',
+      captain_name: 'Sunil Paswan',
+      captain_phone: '+91 98765 43233',
+      city_village: 'Banka Sadar',
+      logo_url: '/favicon.svg',
+      utr_number: 'UPI202611090123',
+      payment_method: 'upi',
+      amount_paid: 1500,
+      status: 'pending_approval',
+      payment_status: 'verified',
+      notes: 'Locality verified, playing 11 squad ready',
+      squad: [
+        { name: 'Sunil Paswan', role: 'All-Rounder', phone: '+91 98765 43233' },
+        { name: 'Rakesh Soren', role: 'Wicket-Keeper', phone: '+91 98765 43234' },
+        { name: 'Amit Kumar', role: 'Batsman', phone: '+91 98765 43235' },
+        { name: 'Munna Yadav', role: 'Bowler', phone: '+91 98765 43236' },
+      ],
+      created_at: new Date().toISOString(),
+      tournament_name: 'Sarotiya Premier League 2026 (Season 4)',
+    },
+  ];
+}
+
+export async function updateRegistrationStatus(
+  id: string,
+  status: 'pending_approval' | 'approved' | 'rejected',
+  payment_status?: 'pending' | 'verified' | 'pay_on_ground'
+): Promise<boolean> {
+  if (isSupabaseConfigured && supabase) {
+    try {
+      const payload: Record<string, any> = { status, updated_at: new Date().toISOString() };
+      if (payment_status) payload.payment_status = payment_status;
+
+      const { error } = await supabase
+        .from('tournament_registrations')
+        .update(payload)
+        .eq('id', id);
+
+      return !error;
+    } catch (err) {
+      console.warn('Supabase updateRegistrationStatus error:', err);
+      return false;
+    }
+  }
+  return true;
+}

@@ -32,6 +32,7 @@ import { getCurrentSession, clearSession, UserSession } from '../../../lib/authS
 import { PlayerIdCardModal } from '../../../components/PlayerIdCardModal';
 import { AuctionRoomModal } from '../../../components/AuctionRoomModal';
 import { TeamTournamentEntryModal } from '../../../components/TeamTournamentEntryModal';
+import ImageUpload from '../../../components/ImageUpload';
 
 export default function TeamCaptainDashboardPage() {
   const [session, setSession] = useState<UserSession | null>(null);
@@ -39,6 +40,7 @@ export default function TeamCaptainDashboardPage() {
   const [cardModalOpen, setCardModalOpen] = useState(false);
   const [auctionOpen, setAuctionOpen] = useState(false);
   const [entryModalOpen, setEntryModalOpen] = useState(false);
+  const [teamLogoUrl, setTeamLogoUrl] = useState('/favicon.svg');
   const [selectedTournamentForEntry, setSelectedTournamentForEntry] = useState<any>({
     tournamentId: 'tr2',
     tournamentName: 'Mahagama Champions Trophy 2026',
@@ -709,6 +711,17 @@ export default function TeamCaptainDashboardPage() {
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 font-bold"
                   />
                 </div>
+              </div>
+
+              <div className="pt-2">
+                <ImageUpload
+                  label="Official Team Crest / Logo"
+                  value={teamLogoUrl}
+                  onChange={setTeamLogoUrl}
+                  aspectRatio="square"
+                  placeholderText="Upload Club Logo"
+                  helperText="Official emblem shown on points table and match scorecards"
+                />
               </div>
             </div>
           )}

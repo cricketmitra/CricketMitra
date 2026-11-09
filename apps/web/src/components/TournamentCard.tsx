@@ -134,14 +134,32 @@ export default function TournamentCard({ tournament }: TournamentCardProps) {
       </div>
 
       {/* Card Footer CTA (Touch Friendly) */}
-      <div className="p-5 pt-0">
-        <Link
-          href={`/tournament/${tournament.slug}`}
-          className="w-full bg-[#102D24] hover:bg-[#16A36A] active:scale-[0.98] text-white font-bold py-3 px-4 rounded-xl text-xs flex items-center justify-center gap-2 transition-all shadow-sm min-h-[44px] cursor-pointer"
-        >
-          <span>View Tournament Fixtures & Rules</span>
-          <ArrowRight size={15} />
-        </Link>
+      <div className="p-5 pt-0 space-y-2">
+        {tournament.status === 'registration_open' ? (
+          <div className="grid grid-cols-2 gap-2">
+            <Link
+              href={`/tournament/${tournament.slug}/register`}
+              className="bg-[#16A36A] hover:bg-emerald-600 active:scale-[0.98] text-white font-extrabold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 transition-all shadow-sm min-h-[44px] cursor-pointer"
+            >
+              <span>Register Team</span>
+              <ArrowRight size={14} />
+            </Link>
+            <Link
+              href={`/tournament/${tournament.slug}`}
+              className="bg-[#102D24] hover:bg-slate-800 active:scale-[0.98] text-white font-bold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 transition-all shadow-sm min-h-[44px] cursor-pointer"
+            >
+              <span>View Details</span>
+            </Link>
+          </div>
+        ) : (
+          <Link
+            href={`/tournament/${tournament.slug}`}
+            className="w-full bg-[#102D24] hover:bg-[#16A36A] active:scale-[0.98] text-white font-bold py-3 px-4 rounded-xl text-xs flex items-center justify-center gap-2 transition-all shadow-sm min-h-[44px] cursor-pointer"
+          >
+            <span>View Tournament Fixtures & Rules</span>
+            <ArrowRight size={15} />
+          </Link>
+        )}
       </div>
     </div>
   );

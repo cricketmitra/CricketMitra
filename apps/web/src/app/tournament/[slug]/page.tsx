@@ -122,8 +122,8 @@ export default async function TournamentDetailPage({
 
             <div className="md:col-span-1 flex justify-end">
               <Link
-                href={`/dashboard/tournaments/new`}
-                className="w-full text-center bg-[#16A36A] hover:bg-emerald-500 text-white font-black py-3 px-4 rounded-xl text-xs sm:text-sm shadow-md transition-all"
+                href={`/tournament/${tournament.slug}/register`}
+                className="w-full text-center bg-[#16A36A] hover:bg-emerald-500 text-white font-black py-3 px-4 rounded-xl text-xs sm:text-sm shadow-md transition-all active:scale-95"
               >
                 Register Your Team
               </Link>

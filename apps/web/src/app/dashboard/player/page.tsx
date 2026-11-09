@@ -34,6 +34,7 @@ import { getCurrentSession, clearSession, UserSession } from '../../../lib/authS
 import { PlayerIdCardModal } from '../../../components/PlayerIdCardModal';
 import { PlayerInaamModal } from '../../../components/PlayerInaamModal';
 import { generatePlayerScoutingReport } from '../../../lib/cricketAiService';
+import ImageUpload from '../../../components/ImageUpload';
 
 export default function PlayerDashboardPage() {
   const [session, setSession] = useState<UserSession | null>(null);
@@ -52,6 +53,7 @@ export default function PlayerDashboardPage() {
   const [bowlingStyle, setBowlingStyle] = useState('Right-Arm Offbreak');
   const [battingOrder, setBattingOrder] = useState('Top Order (#3)');
   const [privacyHidden, setPrivacyHidden] = useState(true);
+  const [profilePhotoUrl, setProfilePhotoUrl] = useState('');
   const [saveSuccess, setSaveSuccess] = useState(false);
 
   useEffect(() => {
@@ -268,6 +270,17 @@ export default function PlayerDashboardPage() {
               <p className="text-xs text-slate-500">Keep your batting style, bowling style, and preferred position up to date.</p>
 
               <form onSubmit={handleSaveProfile} className="space-y-4 text-xs">
+                <div>
+                  <ImageUpload
+                    label="Player Profile Photo"
+                    value={profilePhotoUrl}
+                    onChange={setProfilePhotoUrl}
+                    aspectRatio="square"
+                    placeholderText="Upload Profile Photo or Headshot"
+                    helperText="Square photo displayed on digital ID card and rankings"
+                  />
+                </div>
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block font-bold text-slate-700 mb-1">Display Name</label>
