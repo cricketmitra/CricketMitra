@@ -32,7 +32,7 @@ export default async function RankingsPage() {
         <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
           <div className="bg-[#102D24] text-white p-4 flex items-center justify-between border-b border-emerald-900">
             <h3 className="font-bold text-sm flex items-center gap-2">
-              <span className="text-amber-400">🏏</span>
+              <Flame size={16} className="text-amber-400" />
               <span>Most Runs (Orange Cap)</span>
             </h3>
             <span className="text-xs text-amber-300 font-semibold">Godda Region</span>
@@ -67,7 +67,7 @@ export default async function RankingsPage() {
         <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
           <div className="bg-[#102D24] text-white p-4 flex items-center justify-between border-b border-emerald-900">
             <h3 className="font-bold text-sm flex items-center gap-2">
-              <span className="text-purple-400">⚾</span>
+              <Trophy size={16} className="text-purple-400" />
               <span>Most Wickets (Purple Cap)</span>
             </h3>
             <span className="text-xs text-purple-300 font-semibold">Godda Region</span>

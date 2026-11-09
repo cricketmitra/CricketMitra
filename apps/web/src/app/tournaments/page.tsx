@@ -56,8 +56,8 @@ export default async function TournamentsPage({
         </Link>
       </div>
 
-      {/* Filter Tabs */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
+      {/* Mobile-Friendly Horizontal Filter Tabs */}
+      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-3 -mx-4 px-4 sm:mx-0 sm:px-0 border-b border-slate-200">
         {[
           { label: 'All Tournaments', value: 'all', href: '/tournaments' },
           { label: 'Live / Ongoing', value: 'live', href: '/tournaments?status=live' },
@@ -70,10 +70,10 @@ export default async function TournamentsPage({
             <Link
               key={tab.value}
               href={tab.href}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
+              className={`shrink-0 px-4 py-2 rounded-xl text-xs font-bold transition-all min-h-[38px] flex items-center active:scale-95 ${
                 isActive
-                  ? 'bg-[#102D24] text-white shadow-sm'
-                  : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
+                  ? 'bg-[#102D24] text-white shadow-md'
+                  : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200'
               }`}
             >
               {tab.label}

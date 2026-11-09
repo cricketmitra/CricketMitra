@@ -6,31 +6,37 @@ import Footer from '../components/Footer';
 import { PWAInstallPrompt } from '../components/PWAInstallPrompt';
 
 export const viewport: Viewport = {
-  themeColor: '#059669',
+  themeColor: '#091E16',
   width: 'device-width',
   initialScale: 1,
   maximumScale: 1,
+  viewportFit: 'cover',
 };
 
 export const metadata: Metadata = {
   title: 'CricketMitra – Your Cricket, Your Community',
   description:
-    'Local cricket tournament discovery and management platform. Live scores, fixtures, and rankings across Sarotiya, Mahagama, Godda (Jharkhand) and neighbouring regions.',
+    'Grassroots cricket tournament discovery and live ball-by-ball scoring platform. Real scores, fixtures, and standings across Sarotiya, Mahagama, Godda (Jharkhand) and surrounding districts.',
   manifest: '/manifest.json',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'black-translucent',
+    title: 'CricketMitra',
+  },
   keywords: [
     'CricketMitra',
-    'Local cricket Godda',
     'Sarotiya cricket tournament',
+    'SPL Season 4',
     'Mahagama cricket',
-    'Jharkhand cricket',
-    'Bihar cricket',
+    'Godda Jharkhand cricket',
     'Live cricket scoring',
+    'Grassroots cricket platform',
   ],
   authors: [{ name: 'CricketMitra Team' }],
   metadataBase: new URL('https://cricketmitra.in'),
   openGraph: {
     title: 'CricketMitra – Your Cricket, Your Community',
-    description: 'Local cricket tournaments, live scores, and rankings in Sarotiya, Mahagama, Godda (Jharkhand).',
+    description: 'Grassroots cricket tournaments, verified live scorecards, and player rankings in Sarotiya, Mahagama, Godda (Jharkhand).',
     locale: 'en_IN',
     type: 'website',
   },
@@ -42,11 +48,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" suppressHydrationWarning>
-      <body className="bg-[#F4F7F5] text-[#17221D] flex flex-col min-h-screen">
+    <html lang="en" className="h-full" suppressHydrationWarning>
+      <body className="bg-[#F4F7F5] text-[#0F1F17] flex flex-col min-h-screen selection:bg-emerald-200 selection:text-emerald-950">
         <LanguageProvider>
           <Navbar />
-          <main className="flex-grow">{children}</main>
+          <main className="flex-grow pb-20 md:pb-0">{children}</main>
           <Footer />
           <PWAInstallPrompt />
         </LanguageProvider>

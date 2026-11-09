@@ -22,6 +22,7 @@ import {
   Sparkles,
   MapPin,
   Flame,
+  Zap,
 } from 'lucide-react';
 import {
   getCurrentSession,
@@ -83,8 +84,9 @@ export default function Navbar() {
         <div className="bg-[#0b1f19] text-[11px] px-3 sm:px-6 py-1.5 text-emerald-300 flex justify-between items-center border-b border-emerald-900/60">
           <div className="flex items-center gap-2 overflow-hidden text-ellipsis whitespace-nowrap">
             <span className="inline-block w-2 h-2 rounded-full bg-[#16A36A] animate-pulse shrink-0"></span>
+            <MapPin size={12} className="text-emerald-400 shrink-0" />
             <span className="font-semibold text-emerald-200">
-              📍 Sarotiya, Mahagama (Godda – 814165)
+              Sarotiya, Mahagama (Godda – 814165)
             </span>
             <span className="hidden md:inline text-emerald-500">•</span>
             <Link
@@ -134,7 +136,7 @@ export default function Navbar() {
             <Link href="/" className="flex items-center gap-3 group shrink-0">
               <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#16A36A] via-[#F4B942] to-[#16A36A] p-[2px] shadow-lg group-hover:scale-105 transition-transform">
                 <div className="w-full h-full bg-[#102D24] rounded-[14px] flex items-center justify-center">
-                  <span className="text-xl font-black text-[#F4B942]">⚡</span>
+                  <Zap size={20} className="text-[#F4B942] fill-[#F4B942]" />
                 </div>
               </div>
               <div className="flex flex-col">

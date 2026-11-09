@@ -3,7 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { Tournament } from '@cricketmitra/shared';
-import { Calendar, MapPin, Trophy, Users, ArrowRight } from 'lucide-react';
+import { Calendar, MapPin, Trophy, Users, ArrowRight, Sparkles } from 'lucide-react';
 
 interface TournamentCardProps {
   tournament: Tournament;
@@ -14,109 +14,133 @@ export default function TournamentCard({ tournament }: TournamentCardProps) {
     switch (status) {
       case 'ongoing':
         return (
-          <span className="bg-emerald-600 text-white text-[11px] font-extrabold px-2.5 py-0.5 rounded-full flex items-center gap-1">
-            <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>
-            LIVE / ONGOING
+          <span className="bg-emerald-600 text-white text-[11px] font-extrabold px-3 py-1 rounded-full flex items-center gap-1.5 shadow-xs">
+            <span className="w-2 h-2 rounded-full bg-white animate-pulse"></span>
+            LIVE NOW
           </span>
         );
       case 'registration_open':
         return (
-          <span className="bg-amber-500 text-[#102D24] text-[11px] font-black px-2.5 py-0.5 rounded-full">
-            REGISTRATION OPEN
+          <span className="bg-[#F4B942] text-[#102D24] text-[11px] font-black px-3 py-1 rounded-full shadow-xs">
+            ENTRIES OPEN
           </span>
         );
       case 'completed':
         return (
-          <span className="bg-slate-600 text-white text-[11px] font-semibold px-2.5 py-0.5 rounded-full">
+          <span className="bg-slate-700 text-white text-[11px] font-bold px-3 py-1 rounded-full">
             COMPLETED
           </span>
         );
       default:
         return (
-          <span className="bg-blue-600 text-white text-[11px] font-semibold px-2.5 py-0.5 rounded-full">
+          <span className="bg-blue-600 text-white text-[11px] font-bold px-3 py-1 rounded-full">
             UPCOMING
           </span>
         );
     }
   };
 
+  const percentFull = Math.min(
+    100,
+    Math.round(((tournament.registered_teams_count || 0) / (tournament.team_limit || 16)) * 100)
+  );
+
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-lg transition-all overflow-hidden flex flex-col justify-between">
+    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-xl transition-all duration-200 overflow-hidden flex flex-col justify-between hover:border-emerald-300 group">
       <div>
         {/* Card Header with Status and Ball Type */}
         <div className="p-5 pb-3">
-          <div className="flex items-center justify-between gap-2 mb-2.5">
+          <div className="flex items-center justify-between gap-2 mb-3">
             {getStatusBadge(tournament.status)}
-            <span className="text-xs font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
-              {tournament.match_type} • {tournament.ball_type === 'green_tennis' ? 'Green Tennis Ball' : 'Red Tennis Ball'}
+            <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200">
+              {tournament.match_type} • {tournament.ball_type === 'green_tennis' ? 'Green Tennis' : 'Red Tennis'}
             </span>
           </div>
 
           <Link href={`/tournament/${tournament.slug}`}>
-            <h3 className="text-lg font-bold text-[#102D24] hover:text-[#16A36A] transition-colors line-clamp-1">
+            <h3 className="text-lg font-black text-[#102D24] group-hover:text-[#16A36A] transition-colors line-clamp-1">
               {tournament.name}
             </h3>
           </Link>
-          <p className="text-xs text-slate-500 mt-1 line-clamp-2">
+          <p className="text-xs text-slate-500 mt-1 line-clamp-2 leading-relaxed">
             {tournament.description}
           </p>
         </div>
 
         {/* Prize & Metadata Box */}
-        <div className="px-5 py-3 bg-[#F4F7F5] border-y border-slate-100 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="p-2 bg-[#F4B942]/20 text-[#102D24] rounded-lg">
-              <Trophy size={18} className="text-amber-600" />
+        <div className="px-5 py-3.5 bg-gradient-to-r from-emerald-50/70 to-amber-50/40 border-y border-slate-100 flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="p-2.5 bg-[#F4B942]/25 text-[#102D24] rounded-xl shadow-xs">
+              <Trophy size={18} className="text-amber-700" />
             </div>
             <div>
-              <div className="text-[10px] uppercase font-bold text-slate-500">
-                First Prize
+              <div className="text-[10px] uppercase font-black tracking-wider text-slate-500">
+                1st Prize
               </div>
-              <div className="text-base font-black text-[#102D24]">
+              <div className="text-lg font-black text-[#102D24]">
                 ₹{tournament.prize_first.toLocaleString('en-IN')}
               </div>
             </div>
           </div>
 
           <div className="text-right">
-            <div className="text-[10px] uppercase font-bold text-slate-500">
+            <div className="text-[10px] uppercase font-black tracking-wider text-slate-500">
               Entry Fee
             </div>
-            <div className="text-sm font-bold text-slate-700">
+            <div className="text-sm font-black text-slate-800">
               {tournament.entry_fee > 0 ? `₹${tournament.entry_fee}` : 'FREE'}
             </div>
           </div>
         </div>
 
         {/* Details list */}
-        <div className="p-5 pt-3 space-y-2 text-xs text-slate-600">
-          <div className="flex items-center gap-2">
-            <MapPin size={14} className="text-[#16A36A] shrink-0" />
-            <span className="truncate">{tournament.venue_name}</span>
+        <div className="p-5 pt-3.5 space-y-2.5 text-xs text-slate-600">
+          <div className="flex items-center gap-2 font-medium">
+            <MapPin size={15} className="text-[#16A36A] shrink-0" />
+            <span className="truncate text-slate-800">{tournament.venue_name}</span>
           </div>
           <div className="flex items-center gap-2">
-            <Calendar size={14} className="text-[#16A36A] shrink-0" />
+            <Calendar size={15} className="text-[#16A36A] shrink-0" />
             <span>
               {tournament.start_date} to {tournament.end_date}
             </span>
           </div>
-          <div className="flex items-center gap-2">
-            <Users size={14} className="text-[#16A36A] shrink-0" />
-            <span>
-              {tournament.registered_teams_count} / {tournament.team_limit} Teams Registered
-            </span>
+
+          {/* Registration Progress Bar */}
+          <div className="space-y-1 pt-1">
+            <div className="flex justify-between items-center text-[11px] font-bold">
+              <span className="flex items-center gap-1.5 text-slate-600">
+                <Users size={13} className="text-[#16A36A]" />
+                <span>Teams Registered</span>
+              </span>
+              <span className="text-[#102D24]">
+                {tournament.registered_teams_count} / {tournament.team_limit} ({percentFull}%)
+              </span>
+            </div>
+            <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden border border-slate-200">
+              <div
+                className={`h-full rounded-full transition-all duration-500 ${
+                  percentFull >= 90
+                    ? 'bg-amber-500'
+                    : percentFull >= 50
+                    ? 'bg-emerald-500'
+                    : 'bg-blue-500'
+                }`}
+                style={{ width: `${percentFull}%` }}
+              />
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Card Footer CTA */}
+      {/* Card Footer CTA (Touch Friendly) */}
       <div className="p-5 pt-0">
         <Link
           href={`/tournament/${tournament.slug}`}
-          className="w-full bg-[#102D24] hover:bg-[#16A36A] text-white font-semibold py-2.5 px-4 rounded-xl text-xs flex items-center justify-center gap-1.5 transition-colors"
+          className="w-full bg-[#102D24] hover:bg-[#16A36A] active:scale-[0.98] text-white font-bold py-3 px-4 rounded-xl text-xs flex items-center justify-center gap-2 transition-all shadow-sm min-h-[44px] cursor-pointer"
         >
-          <span>View Tournament Details</span>
-          <ArrowRight size={14} />
+          <span>View Tournament Fixtures & Rules</span>
+          <ArrowRight size={15} />
         </Link>
       </div>
     </div>

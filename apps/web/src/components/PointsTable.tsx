@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { StandingsRow } from '@cricketmitra/shared';
+import { Trophy } from 'lucide-react';
 
 interface PointsTableProps {
   standings: StandingsRow[];
@@ -16,13 +17,13 @@ export default function PointsTable({
     <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
       <div className="bg-[#102D24] text-white px-5 py-3.5 flex items-center justify-between">
         <h3 className="font-bold text-sm tracking-wide flex items-center gap-2">
-          <span>🏆</span>
+          <Trophy size={16} className="text-amber-400" />
           <span>Tournament Standings & Points Table – {tournamentName}</span>
         </h3>
         <span className="text-xs text-amber-300 font-medium">Top 2 Teams Qualify for Semifinals</span>
       </div>
 
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto no-scrollbar">
         <table className="w-full text-left text-xs sm:text-sm">
           <thead className="bg-[#F4F7F5] text-slate-600 font-bold border-b border-slate-200 uppercase text-[11px]">
             <tr>

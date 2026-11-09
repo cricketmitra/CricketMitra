@@ -9,7 +9,7 @@ export const revalidate = 30;
 export default async function MatchesPage() {
   const [matches, liveSnapshot] = await Promise.all([
     getAllMatches(),
-    getScoreSnapshot('m3333333-3333-3333-3333-333333333333'),
+    getScoreSnapshot('0b333333-3333-3333-3333-333333333333'),
   ]);
 
   const liveMatches = matches.filter((m) => m.status === 'in_progress');
@@ -52,14 +52,14 @@ export default async function MatchesPage() {
       {/* COMPLETED MATCHES */}
       <section className="space-y-4">
         <h2 className="text-xl font-black text-[#102D24] flex items-center gap-2">
-          <span>🏆</span>
+          <Trophy size={20} className="text-amber-500" />
           <span>Recent Match Results</span>
         </h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {pastMatches.map((m) => (
             <div
               key={m.id}
-              className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex flex-col justify-between space-y-3"
+              className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between space-y-3"
             >
               <div className="flex items-center justify-between text-xs text-slate-500 border-b border-slate-100 pb-2">
                 <span className="font-bold text-[#102D24]">{m.tournament_name || 'SPL 2026'}</span>
@@ -79,13 +79,13 @@ export default async function MatchesPage() {
                 )}
               </div>
 
-              <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
-                <span className="text-slate-500">{m.venue}</span>
+              <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs gap-2">
+                <span className="text-slate-500 truncate">{m.venue}</span>
                 <Link
                   href={`/match/${m.id}`}
-                  className="bg-[#102D24] hover:bg-[#16A36A] text-white font-semibold px-3 py-1.5 rounded-lg text-xs flex items-center gap-1 transition-colors"
+                  className="bg-[#102D24] hover:bg-[#16A36A] active:scale-95 text-white font-bold px-3.5 py-2.5 rounded-xl text-xs flex items-center gap-1.5 transition-all shrink-0 min-h-[40px]"
                 >
-                  <span>Full Scorecard</span>
+                  <span>Scorecard</span>
                   <ArrowRight size={14} />
                 </Link>
               </div>
