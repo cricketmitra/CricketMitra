@@ -62,9 +62,9 @@ export const SYSTEM_ACCOUNTS: Record<UserRole, SystemAccount> = {
   admin: {
     role: 'admin',
     name: 'Platform Administrator',
-    loginId: 'admin@cricketmitra.in',
+    loginId: 'cricketmitraofficial@gmail.com',
     username: 'admin',
-    password: 'Admin@CricketMitra2026',
+    password: 'Badsh@h06437',
     phone: '+91 98765 43210',
     locality: 'Godda, Jharkhand (814133)',
     description: 'Master administrative backend to manage tournaments, users, roles, localities, feature flags, and system limits.',

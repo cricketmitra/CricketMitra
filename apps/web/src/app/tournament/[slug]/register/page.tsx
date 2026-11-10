@@ -20,11 +20,17 @@ import {
   MapPin,
   Phone,
   Sparkles,
+  Lock,
+  Key,
+  Eye,
+  EyeOff,
+  UserCheck,
 } from 'lucide-react';
 import ImageUpload from '../../../../components/ImageUpload';
 import { supabase, isSupabaseConfigured } from '../../../../lib/supabaseClient';
 import { MOCK_TOURNAMENTS } from '../../../../lib/mockData';
 import { Tournament } from '@cricketmitra/shared';
+import { saveManagedAccount, saveSession, UserSession } from '../../../../lib/authService';
 
 interface SquadMember {
   name: string;
@@ -46,6 +52,8 @@ export default function TournamentTeamRegisterPage() {
     id: string;
     teamName: string;
     captainName: string;
+    loginId?: string;
+    password?: string;
     utrNumber: string;
     tournamentName: string;
     amountPaid: number;
@@ -61,6 +69,12 @@ export default function TournamentTeamRegisterPage() {
   const [captainPhone, setCaptainPhone] = useState('');
   const [managerName, setManagerName] = useState('');
   const [managerPhone, setManagerPhone] = useState('');
+
+  // Team Manager Account Credentials
+  const [teamLoginId, setTeamLoginId] = useState('');
+  const [teamPassword, setTeamPassword] = useState('');
+  const [confirmTeamPassword, setConfirmTeamPassword] = useState('');
+  const [showTeamPassword, setShowTeamPassword] = useState(false);
 
   // Payment Fields
   const [paymentMethod, setPaymentMethod] = useState<'upi' | 'cash'>('upi');
@@ -148,6 +162,14 @@ export default function TournamentTeamRegisterPage() {
       setFormError('Please enter Captain WhatsApp / Contact Number.');
       return;
     }
+    if (!teamPassword.trim() || teamPassword.length < 6) {
+      setFormError('Please create an account password for your Team Manager account (minimum 6 characters).');
+      return;
+    }
+    if (teamPassword !== confirmTeamPassword) {
+      setFormError('Account Password and Confirm Password do not match.');
+      return;
+    }
     if (paymentMethod === 'upi' && (tournament?.entry_fee || 0) > 0 && !utrNumber.trim()) {
       setFormError('Please enter your 12-digit UPI UTR / Transaction Reference Number.');
       return;
@@ -167,6 +189,11 @@ export default function TournamentTeamRegisterPage() {
     setSubmitting(true);
     const regId = `REG-${Date.now().toString(36).toUpperCase()}`;
 
+    const cleanTeamLoginId =
+      teamLoginId.trim() ||
+      captainPhone.replace(/\D/g, '') ||
+      `team_${teamName.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8)}`;
+
     const payload = {
       tournament_id: tournament?.id,
       team_name: teamName.trim(),
@@ -179,7 +206,7 @@ export default function TournamentTeamRegisterPage() {
       amount_paid: paymentMethod === 'upi' ? tournament?.entry_fee || 0 : 0,
       status: 'pending_approval',
       payment_status: paymentMethod === 'upi' ? 'verified' : 'pay_on_ground',
-      notes: `Registered via Web Portal. Manager: ${managerName || 'N/A'} (${managerPhone || 'N/A'})`,
+      notes: `Registered via Web Portal. Manager: ${managerName || 'N/A'} (${managerPhone || 'N/A'}). Account: ${cleanTeamLoginId.toLowerCase()}`,
       squad: validPlayers,
     };
 
@@ -191,10 +218,43 @@ export default function TournamentTeamRegisterPage() {
       console.warn('Could not insert to remote Supabase, proceeding with confirmation:', err);
     }
 
+    // 1. Create Team Manager Account in Supabase & LocalStorage
+    try {
+      await saveManagedAccount({
+        role: 'team_manager',
+        name: `${captainName.trim()} (${teamName.trim()} Captain)`,
+        username: cleanTeamLoginId.toLowerCase(),
+        password: teamPassword.trim(),
+        phone: captainPhone.trim(),
+        tournament_name: tournament?.name || 'Tournament',
+        tournament_id: tournament?.id,
+        assigned_match: 'Team Captain / Squad Manager',
+        status: 'active',
+      });
+
+      // 2. Establish active session
+      const session: UserSession = {
+        id: `usr-tm-${Date.now()}`,
+        loginId: cleanTeamLoginId.toLowerCase(),
+        name: `${captainName.trim()} (${teamName.trim()})`,
+        role: 'team_manager',
+        phone: captainPhone.trim(),
+        locality: villageLocality.trim(),
+        teamName: teamName.trim(),
+        tournamentName: tournament?.name,
+        authenticatedAt: new Date().toISOString(),
+      };
+      saveSession(session);
+    } catch (err) {
+      console.warn('Error saving team manager account:', err);
+    }
+
     setRegistrationReceipt({
       id: regId,
       teamName: teamName.trim(),
       captainName: captainName.trim(),
+      loginId: cleanTeamLoginId.toLowerCase(),
+      password: teamPassword.trim(),
       utrNumber: utrNumber.trim() || 'CASH_ON_GROUND',
       tournamentName: tournament?.name || 'Tournament',
       amountPaid: tournament?.entry_fee || 0,
@@ -259,17 +319,45 @@ export default function TournamentTeamRegisterPage() {
             </div>
           </div>
 
+          {/* Team Manager Account Credentials Card */}
+          <div className="bg-emerald-950 text-white rounded-2xl p-5 border border-emerald-800 text-left space-y-3">
+            <div className="flex items-center gap-2 text-emerald-400 font-black text-xs uppercase tracking-wider">
+              <UserCheck size={16} />
+              <span>Team Manager Account Activated</span>
+            </div>
+            <p className="text-xs text-emerald-100">
+              Use these credentials to sign in at <code className="bg-emerald-900 px-1.5 py-0.5 rounded text-white font-mono">/login</code> to access your Team Dashboard. All players in your squad are managed exclusively from your team account — individual players do not need separate accounts.
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 text-xs font-mono">
+              <div className="bg-emerald-900/60 p-3 rounded-xl border border-emerald-700/50">
+                <span className="text-[10px] text-emerald-300 uppercase block font-bold">Team Login ID:</span>
+                <span className="font-bold text-white text-sm select-all">{registrationReceipt.loginId}</span>
+              </div>
+              <div className="bg-emerald-900/60 p-3 rounded-xl border border-emerald-700/50">
+                <span className="text-[10px] text-emerald-300 uppercase block font-bold">Password:</span>
+                <span className="font-bold text-white text-sm select-all">{registrationReceipt.password}</span>
+              </div>
+            </div>
+          </div>
+
           <div className="p-4 bg-amber-50 rounded-2xl border border-amber-200 text-xs text-amber-900 flex items-start gap-2.5 text-left">
             <ShieldCheck size={18} className="text-amber-700 shrink-0 mt-0.5" />
             <div>
-              <strong>Next Steps:</strong> The tournament organizers will review your squad eligibility. Once approved in the Admin Console, your team will appear in the official tournament fixtures.
+              <strong>Next Steps:</strong> The tournament organizers will review your squad eligibility. You can manage your Starting XI and squad players anytime from your Team Dashboard.
             </div>
           </div>
 
           <div className="flex flex-col sm:flex-row gap-3">
             <Link
+              href="/dashboard/team"
+              className="flex-1 bg-[#16A36A] hover:bg-emerald-600 text-white font-bold py-3.5 px-4 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 shadow"
+            >
+              <UserCheck size={16} />
+              <span>Open Team Dashboard to Manage Squad →</span>
+            </Link>
+            <Link
               href={`/tournament/${slug}`}
-              className="flex-1 bg-[#102D24] hover:bg-[#16A36A] text-white font-bold py-3 px-4 rounded-xl text-xs sm:text-sm transition-all"
+              className="bg-[#102D24] hover:bg-slate-800 text-white font-bold py-3.5 px-4 rounded-xl text-xs sm:text-sm transition-all text-center"
             >
               Back to Tournament
             </Link>
@@ -279,10 +367,10 @@ export default function TournamentTeamRegisterPage() {
               )}`}
               target="_blank"
               rel="noreferrer"
-              className="flex-1 bg-[#16A36A] hover:bg-emerald-600 text-white font-bold py-3 px-4 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 shadow"
+              className="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 font-bold py-3.5 px-4 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 shadow-xs"
             >
               <Share2 size={16} />
-              <span>Share on WhatsApp</span>
+              <span>WhatsApp Share</span>
             </a>
           </div>
         </div>
@@ -510,12 +598,100 @@ export default function TournamentTeamRegisterPage() {
           </div>
         </div>
 
-        {/* Section 3: Playing Squad (Dynamic Roster) */}
+        {/* Section 3: Team Manager Account & Login Credentials */}
+        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6">
+          <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
+            <div className="w-8 h-8 rounded-xl bg-emerald-50 text-[#16A36A] flex items-center justify-center font-black text-sm">
+              3
+            </div>
+            <div>
+              <h2 className="text-base sm:text-lg font-black text-[#102D24]">
+                Team Manager Account & Login Credentials
+              </h2>
+              <p className="text-xs text-slate-500">
+                Your team account is created automatically to manage all players and Playing XI
+              </p>
+            </div>
+          </div>
+
+          <div className="p-4 bg-emerald-50/80 rounded-2xl border border-emerald-200 text-xs text-emerald-950 space-y-1">
+            <div className="flex items-center gap-1.5 font-bold text-emerald-900">
+              <ShieldCheck size={16} className="text-[#16A36A]" />
+              <span>Full Squad Managed Exclusively by Team Account</span>
+            </div>
+            <p className="text-emerald-800">
+              Individual players in your squad do <strong>NOT</strong> need separate accounts. As Team Captain / Manager, you will use this login ID and password to manage your full playing squad, update player details, and select the Playing XI on match days.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                Team Login ID / Username (Optional - defaults to Captain Mobile)
+              </label>
+              <div className="relative">
+                <input
+                  type="text"
+                  placeholder={captainPhone ? captainPhone.replace(/\D/g, '') : "e.g. ssk_captain or leave blank to use phone"}
+                  value={teamLoginId}
+                  onChange={(e) => setTeamLoginId(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
+                />
+                <UserCheck size={18} className="absolute right-3.5 top-3 text-slate-400" />
+              </div>
+              <p className="text-[11px] text-slate-400 mt-1">
+                If left empty, your Captain Mobile number ({captainPhone || 'provided above'}) will be your login ID.
+              </p>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                Account Password * (Min. 6 chars)
+              </label>
+              <div className="relative">
+                <input
+                  type={showTeamPassword ? 'text' : 'password'}
+                  required
+                  placeholder="Create a secure password"
+                  value={teamPassword}
+                  onChange={(e) => setTeamPassword(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowTeamPassword(!showTeamPassword)}
+                  className="absolute right-3.5 top-3 text-slate-400 hover:text-slate-600"
+                >
+                  {showTeamPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                Confirm Account Password *
+              </label>
+              <div className="relative">
+                <input
+                  type={showTeamPassword ? 'text' : 'password'}
+                  required
+                  placeholder="Repeat your password"
+                  value={confirmTeamPassword}
+                  onChange={(e) => setConfirmTeamPassword(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
+                />
+                <Lock size={18} className="absolute right-3.5 top-3 text-slate-400" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Section 4: Playing Squad (Dynamic Roster) */}
         <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 rounded-xl bg-emerald-50 text-[#16A36A] flex items-center justify-center font-black text-sm">
-                3
+                4
               </div>
               <div>
                 <h2 className="text-base sm:text-lg font-black text-[#102D24]">
@@ -592,11 +768,11 @@ export default function TournamentTeamRegisterPage() {
           </div>
         </div>
 
-        {/* Section 4: Entry Fee & Payment */}
+        {/* Section 5: Entry Fee & Payment */}
         <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6">
           <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
             <div className="w-8 h-8 rounded-xl bg-emerald-50 text-[#16A36A] flex items-center justify-center font-black text-sm">
-              4
+              5
             </div>
             <div>
               <h2 className="text-base sm:text-lg font-black text-[#102D24]">
@@ -704,7 +880,7 @@ export default function TournamentTeamRegisterPage() {
           )}
         </div>
 
-        {/* Section 5: Rules Declaration */}
+        {/* Section 6: Rules Declaration */}
         <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-4">
           <label className="flex items-start gap-3 cursor-pointer">
             <input

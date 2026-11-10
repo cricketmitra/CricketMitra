@@ -200,13 +200,13 @@ export default function TeamCaptainDashboardPage() {
           </button>
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-base font-black text-white">Sarotiya Super Kings (SSK)</span>
+              <span className="text-base font-black text-white">{session?.teamName || 'Sarotiya Super Kings (SSK)'}</span>
               <span className="text-[10px] bg-[#F4B942] text-[#102D24] font-black px-2 py-0.5 rounded-full uppercase">
-                Rank #1
+                Active Team
               </span>
             </div>
             <p className="text-[11px] text-emerald-300">
-              Captain: {session?.name || 'Aman Verma'} • Sarotiya (PIN: 814165)
+              Captain: {session?.name || 'Team Captain'} • {session?.locality || 'Sarotiya (PIN: 814165)'}
             </p>
           </div>
         </div>
@@ -311,8 +311,21 @@ export default function TeamCaptainDashboardPage() {
           {activeMenu === 'overview' && (
             <div className="space-y-6">
               <div>
-                <h2 className="text-2xl font-black text-[#102D24]">Sarotiya Super Kings Headquarters</h2>
+                <h2 className="text-2xl font-black text-[#102D24]">{session?.teamName || 'Sarotiya Super Kings'} Headquarters</h2>
                 <p className="text-xs text-slate-500 mt-1">Manage squad lineup, player roles, and tournament entries.</p>
+              </div>
+
+              {/* Squad Ownership Guidance Card */}
+              <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-3xl flex items-start gap-3">
+                <ShieldCheck size={22} className="text-[#16A36A] shrink-0 mt-0.5" />
+                <div className="text-xs text-emerald-950 space-y-1">
+                  <div className="font-black text-sm text-[#102D24]">
+                    Centralized Squad Management (No Individual Player Logins Needed)
+                  </div>
+                  <p className="text-emerald-800 leading-relaxed">
+                    All players in your squad are managed exclusively from this team account. Individual players do not need separate accounts or logins. As Team Captain / Manager, you have full authority to enroll players, generate digital ID cards, update player profiles, and choose your Playing XI lineup for upcoming matches.
+                  </p>
+                </div>
               </div>
 
               {/* KPI Cards */}
@@ -385,7 +398,9 @@ export default function TeamCaptainDashboardPage() {
               <div className="p-5 border-b border-slate-100 flex justify-between items-center">
                 <div>
                   <h2 className="text-xl font-black text-[#102D24]">Registered Squad Members ({squad.length})</h2>
-                  <p className="text-xs text-slate-500">Official player list registered with Godda District Cricket Circuit.</p>
+                  <p className="text-xs text-slate-500">
+                    Managed directly under your team account ({session?.teamName || 'Sarotiya Super Kings'}). Players do not need separate logins.
+                  </p>
                 </div>
                 <button
                   onClick={() => setActiveMenu('enroll')}

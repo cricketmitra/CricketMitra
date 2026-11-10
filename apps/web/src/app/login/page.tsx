@@ -281,11 +281,17 @@ function LoginFormContent() {
           </button>
         </form>
 
-        <div className="border-t border-slate-100 pt-4 text-center">
-          <p className="text-xs text-slate-500">
-            Don&apos;t have an account yet?{' '}
+        <div className="border-t border-slate-100 pt-4 text-center space-y-2 text-xs">
+          <p className="text-slate-600">
+            Hosting a cricket tournament?{' '}
             <Link href="/register" className="font-bold text-[#16A36A] hover:underline">
-              Create an Account
+              Register as Tournament Organizer →
+            </Link>
+          </p>
+          <p className="text-slate-500 text-[11px]">
+            Leading a team?{' '}
+            <Link href="/tournaments" className="font-bold text-slate-700 hover:text-[#16A36A] hover:underline">
+              Browse Tournaments to Register Team & Squad →
             </Link>
           </p>
         </div>
@@ -296,7 +302,7 @@ function LoginFormContent() {
         <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
           <Shield size={18} className="text-[#16A36A]" />
           <h2 className="text-sm font-black text-[#102D24] uppercase tracking-wider">
-            Authorized Portals & Official Access
+            Account Architecture & Access Roles
           </h2>
         </div>
 
@@ -304,41 +310,50 @@ function LoginFormContent() {
           <div className="p-3.5 rounded-2xl bg-[#F4F7F5] border border-slate-200 space-y-1">
             <div className="flex items-center gap-1.5 font-black text-[#102D24]">
               <Trophy size={14} className="text-[#16A36A]" />
-              <span>Tournament Hosts & Organizers</span>
+              <span>1. Tournament Hosts & Organizers</span>
             </div>
             <p className="text-[11px] text-slate-500">
-              Sign in with your organizer account to host tournaments, approve team entries, schedule fixtures, and generate ground scorer passes.
-            </p>
-          </div>
-
-          <div className="p-3.5 rounded-2xl bg-[#F4F7F5] border border-slate-200 space-y-1">
-            <div className="flex items-center gap-1.5 font-black text-[#102D24]">
-              <Activity size={14} className="text-blue-600" />
-              <span>Match Scorers & Umpires</span>
-            </div>
-            <p className="text-[11px] text-slate-500">
-              Use the unique Login ID and Password provided by your tournament organizer to operate the live ball-by-ball scoring console.
+              Registered via <Link href="/register" className="text-[#16A36A] font-bold underline">/register</Link>. Host tournaments, approve team squads, schedule fixtures, and generate scorer & umpire credentials.
             </p>
           </div>
 
           <div className="p-3.5 rounded-2xl bg-[#F4F7F5] border border-slate-200 space-y-1">
             <div className="flex items-center gap-1.5 font-black text-[#102D24]">
               <Users size={14} className="text-amber-600" />
-              <span>Team Captains & Managers</span>
+              <span>2. Team Captains & Managers</span>
             </div>
             <p className="text-[11px] text-slate-500">
-              Sign in to register your squad into active local tournaments, track approval status, and view match fixtures.
+              Account created automatically when registering your team for a tournament. Sign in to manage your squad, player profiles, and Playing XI lineup.
             </p>
           </div>
 
           <div className="p-3.5 rounded-2xl bg-[#F4F7F5] border border-slate-200 space-y-1">
             <div className="flex items-center gap-1.5 font-black text-[#102D24]">
-              <UserCheck size={14} className="text-purple-600" />
-              <span>Players & Community</span>
+              <Activity size={14} className="text-blue-600" />
+              <span>3. Ground Scorers & Umpires</span>
             </div>
             <p className="text-[11px] text-slate-500">
-              Sign in with your registered mobile number or email to view career statistics, performance records, and tournament leaderboards.
+              Created directly by the Tournament Organizer from their dashboard. Use your assigned Login ID & password to operate the ball-by-ball scoring console.
             </p>
+          </div>
+
+          <div className="p-3.5 rounded-2xl bg-[#F4F7F5] border border-slate-200 space-y-1">
+            <div className="flex items-center gap-1.5 font-black text-[#102D24]">
+              <Shield size={14} className="text-purple-600" />
+              <span>4. Master Platform Admin</span>
+            </div>
+            <p className="text-[11px] text-slate-500">
+              Dedicated master administrator account (<code className="text-purple-700 font-bold font-mono">cricketmitraofficial@gmail.com</code>) to manage CMS, logos, settings, and platform health.
+            </p>
+          </div>
+        </div>
+
+        {/* Players Notice */}
+        <div className="p-3.5 bg-emerald-50 rounded-2xl border border-emerald-200 text-xs text-emerald-950 flex items-start gap-2.5">
+          <UserCheck size={18} className="text-[#16A36A] shrink-0 mt-0.5" />
+          <div>
+            <span className="font-bold text-emerald-900">Notice for Individual Players:</span>{' '}
+            Players do not need separate individual login accounts. All player details, batting/bowling statistics, and match lineups are managed directly by your Team Captain / Manager through their Team Dashboard.
           </div>
         </div>
 

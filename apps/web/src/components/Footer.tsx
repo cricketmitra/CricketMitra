@@ -188,8 +188,8 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
-                <Link href="/dashboard/player" className="hover:text-amber-300 transition-colors">
-                  Player Career & Stats Portal
+                <Link href="/rankings" className="hover:text-amber-300 transition-colors">
+                  Player Rankings & Leaderboard
                 </Link>
               </li>
               <li>

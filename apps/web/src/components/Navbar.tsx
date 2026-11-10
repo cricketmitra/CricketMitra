@@ -205,7 +205,7 @@ export default function Navbar() {
                       ? 'Scorer Console'
                       : currentSession.role === 'team_manager'
                       ? 'Team Captain'
-                      : 'Player Profile'
+                      : 'Dashboard'
                     : 'Admin Portal'}
                 </span>
               </Link>
