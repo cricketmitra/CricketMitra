@@ -34,8 +34,10 @@ import { MatchPosterModal } from '../../../components/MatchPosterModal';
 import { AiUmpireBotModal } from '../../../components/AiUmpireBotModal';
 import { RainDlsModal } from '../../../components/RainDlsModal';
 import { DigitalTossModal } from '../../../components/DigitalTossModal';
+import { useSiteBranding } from '../../../lib/brandingContext';
 
 export default function ScorerDashboardPage() {
+  const { branding } = useSiteBranding();
   const [session, setSession] = useState<UserSession | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [posterModalOpen, setPosterModalOpen] = useState(false);
@@ -117,11 +119,11 @@ export default function ScorerDashboardPage() {
   ];
 
   const menuItems = [
-    { id: 'overview', label: 'Scorer Overview', icon: LayoutDashboard },
+    { id: 'overview', label: 'Dashboard', icon: LayoutDashboard },
     { id: 'assigned', label: 'Assigned Matches', icon: Calendar, count: assignedMatches.length },
-    { id: 'toss', label: 'Pre-Match Toss Setup', icon: Coins },
-    { id: 'offline', label: 'SQLite Offline Queue', icon: RefreshCw, count: offlineCount, badgeColor: offlineCount > 0 ? 'bg-amber-400 text-black' : undefined },
-    { id: 'corrections', label: 'Correction Audit Log', icon: Layers, count: correctionLogs.length },
+    { id: 'toss', label: 'Coin Toss', icon: Coins },
+    { id: 'offline', label: 'Offline Queue', icon: RefreshCw, count: offlineCount, badgeColor: offlineCount > 0 ? 'bg-amber-400 text-black' : undefined },
+    { id: 'corrections', label: 'Correction Log', icon: Layers, count: correctionLogs.length },
   ];
 
   return (
@@ -135,17 +137,26 @@ export default function ScorerDashboardPage() {
           >
             {sidebarOpen ? <X size={18} /> : <Menu size={18} />}
           </button>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-base font-black text-white">Scorer Console Hub</span>
-              <span className="text-[10px] bg-blue-500 text-white font-bold px-2 py-0.5 rounded-full uppercase">
-                Official Scorer
-              </span>
+          <Link href="/" className="flex items-center gap-2.5 group">
+            <img
+              src={branding.logo_url || '/favicon.svg'}
+              alt={branding.site_name}
+              width={36}
+              height={36}
+              className="w-9 h-9 rounded-xl shadow group-hover:scale-105 transition-transform object-contain"
+            />
+            <div>
+              <div className="flex items-center gap-1.5">
+                <span className="text-base font-black text-white">{branding.site_name}</span>
+                <span className="text-[10px] bg-blue-500 text-white font-bold px-1.5 py-0.2 rounded uppercase">
+                  Scorer
+                </span>
+              </div>
+              <p className="text-[11px] text-emerald-300">
+                {session?.name || 'Official Match Scorer'}
+              </p>
             </div>
-            <p className="text-[11px] text-emerald-300">
-              {session?.name || 'Md. Imran'} • Ground: Gandhi Maidan, Sarotiya
-            </p>
-          </div>
+          </Link>
         </div>
 
         <div className="flex items-center gap-2 text-xs">
@@ -546,9 +557,9 @@ export default function ScorerDashboardPage() {
       <MatchPosterModal
         isOpen={posterModalOpen}
         onClose={() => setPosterModalOpen(false)}
-        tournamentName="Sarotiya Premier League 2026"
+        tournamentName={session?.tournamentName || "Championship 2026"}
         matchTitle="Match 7 • Group A"
-        locality="Gandhi Maidan, Sarotiya (Godda 814165)"
+        locality="Ground Stadium Venue"
         teamA={{
           name: 'Mahagama Royals',
           score: '164/7',

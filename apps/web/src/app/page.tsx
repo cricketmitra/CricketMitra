@@ -42,11 +42,10 @@ export default async function HomePage() {
       {/* 1. HERO SECTION */}
       <section className="bg-gradient-to-b from-[#091E16] via-[#102D24] to-[#16382e] text-white pt-6 sm:pt-10 pb-12 sm:pb-16 px-4 sm:px-6 lg:px-8 border-b border-emerald-900/60 shadow-inner">
         <div className="max-w-7xl mx-auto">
-          {/* Locality badge */}
+          {/* Live Platform Announcement Badge */}
           <div className="inline-flex items-center gap-2 bg-[#06140e]/90 border border-emerald-500/40 text-emerald-300 px-3.5 py-1.5 rounded-full text-xs font-semibold mb-5 shadow-sm">
             <span className="w-2 h-2 rounded-full bg-[#16A36A] animate-ping shrink-0"></span>
-            <MapPin size={13} className="text-emerald-400 shrink-0" />
-            <span className="truncate">Sarotiya, Mahagama, Godda (Jharkhand) – 814165</span>
+            <span className="truncate">Grassroots Cricket Tournaments & Live Digital Scoring</span>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
@@ -57,9 +56,8 @@ export default async function HomePage() {
                 <span className="text-[#F4B942]">Your Community.</span>
               </h1>
               <p className="text-emerald-100/90 text-sm sm:text-base max-w-xl leading-relaxed">
-                Discover grassroots cricket tournaments across Godda, Mahagama, Sarotiya,
-                and nearby regions. Follow verified ball-by-ball scorecards, fixtures,
-                and empower local talent.
+                Discover grassroots cricket tournaments, follow verified ball-by-ball scorecards,
+                view upcoming fixtures, and empower local cricket talent.
               </p>
 
               {/* CTAs */}
@@ -172,11 +170,11 @@ export default async function HomePage() {
           <div className="flex items-center justify-between">
             <div>
               <div className="text-xs font-bold text-[#16A36A] uppercase tracking-wider flex items-center gap-1.5">
-                <MapPin size={13} />
-                <span>Godda • Mahagama • Sarotiya</span>
+                <Trophy size={13} />
+                <span>Featured Competitions</span>
               </div>
               <h2 className="text-2xl sm:text-3xl font-black text-[#102D24] mt-0.5">
-                Local Tournaments
+                Active Tournaments
               </h2>
             </div>
             <Link
@@ -285,43 +283,6 @@ export default async function HomePage() {
                 <ArrowRight size={13} />
               </Link>
             </div>
-          </div>
-        </section>
-
-        {/* SECTION: COVERAGE DISTRICTS & LOCALITIES */}
-        <section className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-4">
-          <div className="flex items-center gap-2 text-xs font-bold text-[#16A36A] uppercase tracking-wider">
-            <MapPin size={16} />
-            <span>Coverage Region</span>
-          </div>
-          <h2 className="text-2xl font-black text-[#102D24]">
-            Jharkhand & Bihar Local Districts
-          </h2>
-          <p className="text-xs sm:text-sm text-slate-600 max-w-2xl leading-relaxed">
-            CricketMitra is tailored for grassroots cricket tournaments starting in Sarotiya (PIN: 814165),
-            Mahagama, and Godda (Jharkhand), with active coverage extending to Banka and Bhagalpur.
-          </p>
-
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3 pt-3">
-            {[
-              { name: 'Sarotiya', pin: '814165', district: 'Godda' },
-              { name: 'Mahagama', pin: '814154', district: 'Godda' },
-              { name: 'Urjanagar', pin: '814154', district: 'Godda' },
-              { name: 'Godda Town', pin: '814133', district: 'Godda' },
-              { name: 'Kahalgaon', pin: '813203', district: 'Bhagalpur' },
-              { name: 'Banka', pin: '813102', district: 'Banka' },
-            ].map((loc) => (
-              <div
-                key={loc.name}
-                className="bg-[#F4F7F5] border border-slate-200 p-3.5 rounded-xl text-center space-y-1 hover:border-[#16A36A] transition-colors"
-              >
-                <div className="font-bold text-xs text-[#102D24]">{loc.name}</div>
-                <div className="text-[10px] text-slate-500 font-mono">PIN: {loc.pin}</div>
-                <span className="inline-block text-[9px] bg-emerald-100 text-emerald-800 font-semibold px-2 py-0.5 rounded-md">
-                  Active Area
-                </span>
-              </div>
-            ))}
           </div>
         </section>
       </div>

@@ -90,9 +90,8 @@ export default function Navbar() {
         <div className="bg-[#0b1f19] text-[11px] px-3 sm:px-6 py-1.5 text-emerald-300 flex justify-between items-center border-b border-emerald-900/60">
           <div className="flex items-center gap-2 overflow-hidden text-ellipsis whitespace-nowrap">
             <span className="inline-block w-2 h-2 rounded-full bg-[#16A36A] animate-pulse shrink-0"></span>
-            <MapPin size={12} className="text-emerald-400 shrink-0" />
             <span className="font-semibold text-emerald-200">
-              Sarotiya, Mahagama (Godda – 814165)
+              Grassroots Cricket Platform
             </span>
             <span className="hidden md:inline text-emerald-500">•</span>
             <Link
@@ -100,7 +99,7 @@ export default function Navbar() {
               className="hidden md:flex items-center gap-1.5 text-amber-300 hover:text-white transition-colors"
             >
               <Flame size={12} className="text-amber-400 animate-bounce" />
-              <span>SPL 2026: SSK 118/3 (12.2 ov) • Need 47 in 46b</span>
+              <span>Live Matches & Ball-by-Ball Updates</span>
             </Link>
           </div>
 
@@ -151,9 +150,6 @@ export default function Navbar() {
                 <div className="flex items-center gap-1.5">
                   <span className="text-xl font-black tracking-tight text-white">
                     {branding.site_name}
-                  </span>
-                  <span className="text-[10px] bg-[#F4B942] text-[#102D24] font-black px-1.5 py-0.2 rounded uppercase">
-                    Godda
                   </span>
                 </div>
                 <span className="text-[11px] text-emerald-300 font-medium -mt-0.5 truncate max-w-[200px]">

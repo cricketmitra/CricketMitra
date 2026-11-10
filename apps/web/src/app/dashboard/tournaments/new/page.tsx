@@ -19,6 +19,10 @@ import {
   Info,
   LogIn,
   UserPlus,
+  Share2,
+  Copy,
+  Check,
+  MessageCircle,
 } from 'lucide-react';
 import ImageUpload from '../../../../components/ImageUpload';
 import { supabase, isSupabaseConfigured } from '../../../../lib/supabaseClient';
@@ -63,32 +67,37 @@ export default function NewTournamentPage() {
   const [loginInputId, setLoginInputId] = useState('');
   const [loginInputPassword, setLoginInputPassword] = useState('');
   const [isAuthenticating, setIsAuthenticating] = useState(false);
+  const [rulesLanguageTab, setRulesLanguageTab] = useState<'hi' | 'en'>('hi');
+  const [receiptLang, setReceiptLang] = useState<'hi' | 'en'>('hi');
+  const [copiedReceiptLink, setCopiedReceiptLink] = useState(false);
 
   // 2. Tournament Details States (NO locality restrictions)
   const [formData, setFormData] = useState({
     name: '',
-    locality: 'Sarotiya, Mahagama (814165)',
-    venue_name: 'Gandhi Maidan, Sarotiya',
+    locality: '',
+    venue_name: '',
     start_date: '2026-11-20',
     end_date: '2026-11-30',
     registration_start_date: '2026-11-10',
     registration_end_date: '2026-11-18',
     format: 'group_knockout',
     match_type: 'T20',
-    overs: 20,
+    overs: 12,
     ball_type: 'green_tennis',
-    entry_fee: 2000,
+    entry_fee: 1500,
     advance_deposit_fee: 1000,
-    organizer_upi_id: 'sarotiya.sports@upi',
-    organizer_upi_name: 'Sarotiya Youth Cricket Club',
-    prize_first: 25000,
+    organizer_upi_id: '',
+    organizer_upi_name: '',
+    prize_first: 21000,
     prize_second: 11000,
     team_limit: 16,
-    contact_number: '+91 98765 43211',
+    contact_number: '',
     description: '',
+    rules_hindi: '1. नो LBW नियम: टेनिस क्रिकेट में लेग बिफोर विकेट आउट नहीं होगा।\n2. नो-बॉल पर फ्री हिट: सभी नो-बॉल पर अगली गेंद फ्री हिट होगी।\n3. प्रति गेंदबाज अधिकतम 2/3 ओवर फेंकने की अनुमति होगी।\n4. ग्राउंड पर मुख्य अंपायर का निर्णय अंतिम एवं सर्वमान्य रहेगा।\n5. मैच समय से 30 मिनट पूर्व दोनों टीमों का मैदान पर उपस्थित होना अनिवार्य है।',
+    rules_english: '1. No LBW rule applicable for tennis/tape ball matches.\n2. Free hit on all front-foot and height no-balls.\n3. Maximum overs per bowler applies according to match length.\n4. Field umpire decision is final and binding on all participating squads.\n5. Both teams must report 30 minutes before official match time.',
     banner_url: '',
     logo_url: '',
-    lbw_rule: 'No (Tennis Standard / नो LBW - गली व टेनिस में मान्य नहीं)',
+    lbw_rule: 'No (Tennis Standard / नो LBW)',
     free_hit_rule: 'Yes (All No-Balls)',
     box_boundary_rule: 'No Obstruction (Open Ground)',
   });
@@ -321,6 +330,104 @@ export default function NewTournamentPage() {
                   <span className="font-bold text-white text-sm select-all">{submittedReceipt.organizerPassword}</span>
                 </div>
               )}
+            </div>
+          </div>
+
+          {/* Share Tournament Registration Flyer Card (WhatsApp & Facebook) */}
+          <div className="bg-[#F4F7F5] rounded-3xl p-5 border border-slate-200 text-left space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 pb-3">
+              <div>
+                <h4 className="font-black text-sm text-[#102D24] flex items-center gap-1.5">
+                  <Share2 size={16} className="text-[#16A36A]" />
+                  <span>Share Tournament Link & Registration Flyer</span>
+                </h4>
+                <p className="text-[11px] text-slate-500">
+                  Invite local cricket teams & players on WhatsApp and Facebook in 1-click
+                </p>
+              </div>
+
+              {/* Hindi / English Toggle */}
+              <div className="flex items-center bg-white p-0.5 rounded-xl border border-slate-300 text-xs font-bold shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setReceiptLang('en')}
+                  className={`px-2.5 py-1 rounded-lg transition-all ${
+                    receiptLang === 'en'
+                      ? 'bg-[#102D24] text-white font-black'
+                      : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  English
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReceiptLang('hi')}
+                  className={`px-2.5 py-1 rounded-lg transition-all ${
+                    receiptLang === 'hi'
+                      ? 'bg-[#16A36A] text-white font-black'
+                      : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  हिंदी (Hindi)
+                </button>
+              </div>
+            </div>
+
+            {/* Direct Link Box */}
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                readOnly
+                value={`https://cricketmitra.live/tournament/${submittedReceipt.tournamentSlug}/register`}
+                className="flex-1 text-xs px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white font-mono text-slate-700"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard.writeText(`https://cricketmitra.live/tournament/${submittedReceipt.tournamentSlug}/register`);
+                  setCopiedReceiptLink(true);
+                  setTimeout(() => setCopiedReceiptLink(false), 2500);
+                }}
+                className="px-4 py-2.5 rounded-xl bg-[#102D24] hover:bg-[#16A36A] text-white font-bold text-xs flex items-center gap-1.5 shrink-0 shadow-sm transition-colors"
+              >
+                {copiedReceiptLink ? <Check size={14} className="text-amber-400" /> : <Copy size={14} />}
+                <span>{copiedReceiptLink ? 'Copied!' : 'Copy Link'}</span>
+              </button>
+            </div>
+
+            {/* 1-Click WhatsApp & Facebook Share Buttons */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  const regUrl = `https://cricketmitra.live/tournament/${submittedReceipt.tournamentSlug}/register`;
+                  const post = receiptLang === 'hi'
+                    ? `🏏 *क्रिकेट टूर्नामेंट रजिस्ट्रेशन शुरू: ${submittedReceipt.tournamentName.toUpperCase()}* 🏏\n\n🏆 प्रथम पुरस्कार: ₹${formData.prize_first} | 🥈 द्वितीय पुरस्कार: ₹${formData.prize_second}\n📍 मैदान: ${formData.venue_name}\n📅 तारीख: ${formData.start_date} से ${formData.end_date}\n💰 टीम एंट्री फीस: ₹${formData.entry_fee}\n\n👉 अपनी टीम का ऑनलाइन रजिस्ट्रेशन यहाँ करें:\n${regUrl}\n\n📞 संपर्क: ${organizerPhone || formData.contact_number}\n\n_क्रिकेटमित्र • आपका क्रिकेट, आपका समुदाय_`
+                    : `🏏 *REGISTRATION OPEN: ${submittedReceipt.tournamentName.toUpperCase()}* 🏏\n\n🏆 1st Prize: ₹${formData.prize_first} | 🥈 2nd Prize: ₹${formData.prize_second}\n📍 Ground: ${formData.venue_name}\n📅 Dates: ${formData.start_date} to ${formData.end_date}\n💰 Entry Fee: ₹${formData.entry_fee}\n\n👉 Register your team online here:\n${regUrl}\n\n📞 Host Contact: ${organizerPhone || formData.contact_number}\n\n_Powered by CricketMitra_`;
+                  window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(post)}`, '_blank');
+                }}
+                className="py-3 rounded-2xl bg-[#25D366] hover:bg-[#20bd5a] text-white font-black text-xs flex items-center justify-center gap-2 shadow-sm transition-transform active:scale-95"
+              >
+                <MessageCircle size={18} className="fill-white" />
+                <span>1-Click Share on WhatsApp</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const regUrl = `https://cricketmitra.live/tournament/${submittedReceipt.tournamentSlug}/register`;
+                  const post = receiptLang === 'hi'
+                    ? `🏏 क्रिकेट टूर्नामेंट रजिस्ट्रेशन शुरू: ${submittedReceipt.tournamentName}! प्रथम पुरस्कार: ₹${formData.prize_first}. अपनी टीम रजिस्टर करें: ${regUrl}`
+                    : `🏏 Registration Open for ${submittedReceipt.tournamentName}! Register your team here: ${regUrl}`;
+                  window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(regUrl)}&quote=${encodeURIComponent(post)}`, '_blank');
+                }}
+                className="py-3 rounded-2xl bg-[#1877F2] hover:bg-[#166fe5] text-white font-black text-xs flex items-center justify-center gap-2 shadow-sm transition-transform active:scale-95"
+              >
+                <svg className="w-4 h-4 fill-white" viewBox="0 0 24 24">
+                  <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
+                </svg>
+                <span>Share on Facebook</span>
+              </button>
             </div>
           </div>
 
@@ -827,6 +934,95 @@ export default function NewTournamentPage() {
                   <option value="No Free Hit">No Free Hit</option>
                 </select>
               </div>
+            </div>
+
+            {/* Tournament Rules in Hindi & English */}
+            <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
+                <div>
+                  <label className="block text-xs font-bold text-slate-800 uppercase">
+                    Tournament Match Rules & Guidelines (टूर्नामेंट के नियम)
+                  </label>
+                  <p className="text-[11px] text-slate-500">
+                    Set official ground rules for participating captains (optionally in Hindi or English)
+                  </p>
+                </div>
+                <div className="flex items-center bg-white p-0.5 rounded-xl border border-slate-300 text-xs font-bold shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setRulesLanguageTab('hi')}
+                    className={`px-3 py-1 rounded-lg transition-all ${
+                      rulesLanguageTab === 'hi'
+                        ? 'bg-[#16A36A] text-white shadow-xs font-black'
+                        : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    हिंदी नियम (Hindi)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRulesLanguageTab('en')}
+                    className={`px-3 py-1 rounded-lg transition-all ${
+                      rulesLanguageTab === 'en'
+                        ? 'bg-[#102D24] text-white shadow-xs font-black'
+                        : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    English Rules
+                  </button>
+                </div>
+              </div>
+
+              {rulesLanguageTab === 'hi' ? (
+                <div>
+                  <textarea
+                    rows={4}
+                    value={formData.rules_hindi}
+                    onChange={(e) => setFormData({ ...formData, rules_hindi: e.target.value })}
+                    className="w-full p-3 rounded-xl border border-slate-300 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#16A36A] leading-relaxed"
+                    placeholder="टूर्नामेंट के स्थानीय नियम हिंदी में लिखें (जैसे: नो LBW, 10 ओवर मैच, अंपायरों का निर्णय अंतिम)..."
+                  />
+                  <div className="flex flex-wrap gap-2 pt-1 text-[11px]">
+                    <span className="text-slate-500">सुझाए गए नियम:</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setFormData({
+                          ...formData,
+                          rules_hindi:
+                            '1. टेनिस बॉल नियम: नो LBW मान्य रहेगा।\n2. सभी नो-बॉल पर फ्री हिट लागू होगी।\n3. 10 ओवर के मैच में अधिकतम 2 ओवर प्रति गेंदबाज।\n4. अंपायर का निर्णय अंतिम एवं सर्वमान्य होगा।',
+                        })
+                      }
+                      className="text-emerald-700 font-bold hover:underline"
+                    >
+                      + टेनिस बॉल नियम सेट
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setFormData({
+                          ...formData,
+                          rules_hindi:
+                            '1. लेदर बॉल मैच: MCC व BCCI मानक नियम लागू।\n2. LBW नियम मान्य रहेगा।\n3. फ्रंट-फुट नो-बॉल पर फ्री हिट लागू होगी।\n4. दोनों टीमों को मैच समय से 30 मिनट पूर्व रिपोर्ट करना होगा।',
+                        })
+                      }
+                      className="text-amber-800 font-bold hover:underline"
+                    >
+                      + लेदर बॉल नियम सेट
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div>
+                  <textarea
+                    rows={4}
+                    value={formData.rules_english}
+                    onChange={(e) => setFormData({ ...formData, rules_english: e.target.value })}
+                    className="w-full p-3 rounded-xl border border-slate-300 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#16A36A] leading-relaxed"
+                    placeholder="Enter tournament rules in English (e.g. No LBW, Free hits on no balls, Umpire decision final)..."
+                  />
+                </div>
+              )}
             </div>
 
             {/* Banner photo */}

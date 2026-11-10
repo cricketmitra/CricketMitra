@@ -33,8 +33,10 @@ import { PlayerIdCardModal } from '../../../components/PlayerIdCardModal';
 import { AuctionRoomModal } from '../../../components/AuctionRoomModal';
 import { TeamTournamentEntryModal } from '../../../components/TeamTournamentEntryModal';
 import ImageUpload from '../../../components/ImageUpload';
+import { useSiteBranding } from '../../../lib/brandingContext';
 
 export default function TeamCaptainDashboardPage() {
+  const { branding } = useSiteBranding();
   const [session, setSession] = useState<UserSession | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [cardModalOpen, setCardModalOpen] = useState(false);
@@ -177,14 +179,14 @@ export default function TeamCaptainDashboardPage() {
   const playingXICount = squad.filter((p) => p.inPlayingXI).length;
 
   const menuItems = [
-    { id: 'overview', label: 'Team Overview', icon: LayoutDashboard },
-    { id: 'squad', label: 'Full Squad Roster', icon: Users, count: squad.length },
-    { id: 'playing_xi', label: 'Starting XI Lineup', icon: Shirt, count: `${playingXICount}/11`, badgeColor: playingXICount === 11 ? 'bg-emerald-400 text-black' : 'bg-amber-400 text-black' },
-    { id: 'auction', label: 'Player Auction Stage', icon: Gavel, badgeColor: 'bg-amber-400 text-black', count: 'Live' },
-    { id: 'enroll', label: 'Enroll New Player', icon: UserPlus },
-    { id: 'tournaments', label: 'Tournament Entries', icon: Trophy, count: tournaments.length },
-    { id: 'matches', label: 'Fixtures & Results', icon: Calendar },
-    { id: 'settings', label: 'Club Information', icon: Settings },
+    { id: 'overview', label: 'Dashboard', icon: LayoutDashboard },
+    { id: 'squad', label: 'Squad', icon: Users, count: squad.length },
+    { id: 'playing_xi', label: 'Playing XI', icon: Shirt, count: `${playingXICount}/11`, badgeColor: playingXICount === 11 ? 'bg-emerald-400 text-black' : 'bg-amber-400 text-black' },
+    { id: 'auction', label: 'Player Auction', icon: Gavel, badgeColor: 'bg-amber-400 text-black', count: 'Live' },
+    { id: 'enroll', label: 'Add Player', icon: UserPlus },
+    { id: 'tournaments', label: 'Tournaments', icon: Trophy, count: tournaments.length },
+    { id: 'matches', label: 'Fixtures', icon: Calendar },
+    { id: 'settings', label: 'Settings', icon: Settings },
   ];
 
   return (
@@ -198,17 +200,26 @@ export default function TeamCaptainDashboardPage() {
           >
             {sidebarOpen ? <X size={18} /> : <Menu size={18} />}
           </button>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-base font-black text-white">{session?.teamName || 'Sarotiya Super Kings (SSK)'}</span>
-              <span className="text-[10px] bg-[#F4B942] text-[#102D24] font-black px-2 py-0.5 rounded-full uppercase">
-                Active Team
-              </span>
+          <Link href="/" className="flex items-center gap-2.5 group">
+            <img
+              src={branding.logo_url || '/favicon.svg'}
+              alt={branding.site_name}
+              width={36}
+              height={36}
+              className="w-9 h-9 rounded-xl shadow group-hover:scale-105 transition-transform object-contain"
+            />
+            <div>
+              <div className="flex items-center gap-1.5">
+                <span className="text-base font-black text-white">{session?.teamName || 'Team Manager'}</span>
+                <span className="text-[10px] bg-[#F4B942] text-[#102D24] font-black px-1.5 py-0.2 rounded uppercase">
+                  Team
+                </span>
+              </div>
+              <p className="text-[11px] text-emerald-300">
+                Captain: {session?.name || 'Team Captain'}
+              </p>
             </div>
-            <p className="text-[11px] text-emerald-300">
-              Captain: {session?.name || 'Team Captain'} • {session?.locality || 'Sarotiya (PIN: 814165)'}
-            </p>
-          </div>
+          </Link>
         </div>
 
         <div className="flex items-center gap-2 text-xs">
@@ -311,8 +322,8 @@ export default function TeamCaptainDashboardPage() {
           {activeMenu === 'overview' && (
             <div className="space-y-6">
               <div>
-                <h2 className="text-2xl font-black text-[#102D24]">{session?.teamName || 'Sarotiya Super Kings'} Headquarters</h2>
-                <p className="text-xs text-slate-500 mt-1">Manage squad lineup, player roles, and tournament entries.</p>
+                <h2 className="text-2xl font-black text-[#102D24]">{session?.teamName || 'Team'} Dashboard</h2>
+                <p className="text-xs text-slate-500 mt-1">Manage squad lineup, playing XI, and tournament fixtures.</p>
               </div>
 
               {/* Squad Ownership Guidance Card */}

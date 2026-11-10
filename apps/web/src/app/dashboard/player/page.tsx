@@ -35,8 +35,10 @@ import { PlayerIdCardModal } from '../../../components/PlayerIdCardModal';
 import { PlayerInaamModal } from '../../../components/PlayerInaamModal';
 import { generatePlayerScoutingReport } from '../../../lib/cricketAiService';
 import ImageUpload from '../../../components/ImageUpload';
+import { useSiteBranding } from '../../../lib/brandingContext';
 
 export default function PlayerDashboardPage() {
+  const { branding } = useSiteBranding();
   const [session, setSession] = useState<UserSession | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [idModalOpen, setIdModalOpen] = useState(false);
@@ -49,6 +51,7 @@ export default function PlayerDashboardPage() {
   // Editable Player Characteristics
   const [playerName, setPlayerName] = useState('Vicky Singh');
   const [playingRole, setPlayingRole] = useState('Top-Order Batsman');
+  const [jerseyNumber, setJerseyNumber] = useState('18');
   const [battingStyle, setBattingStyle] = useState('Right-Handed Bat');
   const [bowlingStyle, setBowlingStyle] = useState('Right-Arm Offbreak');
   const [battingOrder, setBattingOrder] = useState('Top Order (#3)');
@@ -74,15 +77,15 @@ export default function PlayerDashboardPage() {
   };
 
   const menuItems = [
-    { id: 'overview', label: 'Career Overview', icon: LayoutDashboard },
-    { id: 'ai_scout', label: 'CricAnalyst AI Scout', icon: Sparkles, badgeColor: 'bg-purple-500 text-white', count: 'A+' },
-    { id: 'profile', label: 'Edit Playing Profile', icon: User },
-    { id: 'performance', label: 'Match Performance', icon: TrendingUp },
-    { id: 'idcard', label: 'Digital ID Pass (QR)', icon: ShieldCheck },
-    { id: 'privacy', label: 'Contact Privacy Guard', icon: Shield },
-    { id: 'honors', label: 'Honors & Medals', icon: Award, count: 3 },
-    { id: 'inaam', label: 'UPI Rewards (इनाम)', icon: Gift, badgeColor: 'bg-amber-400 text-black', count: '₹1.5k' },
-    { id: 'history', label: 'Club History', icon: History },
+    { id: 'overview', label: 'Dashboard', icon: LayoutDashboard },
+    { id: 'ai_scout', label: 'AI Scout', icon: Sparkles, badgeColor: 'bg-purple-500 text-white', count: 'A+' },
+    { id: 'profile', label: 'Profile', icon: User },
+    { id: 'performance', label: 'Performance', icon: TrendingUp },
+    { id: 'idcard', label: 'Digital ID', icon: ShieldCheck },
+    { id: 'privacy', label: 'Privacy', icon: Shield },
+    { id: 'honors', label: 'Honors', icon: Award, count: 3 },
+    { id: 'inaam', label: 'Rewards', icon: Gift, badgeColor: 'bg-amber-400 text-black', count: '₹1.5k' },
+    { id: 'history', label: 'History', icon: History },
   ];
 
   return (
@@ -96,17 +99,26 @@ export default function PlayerDashboardPage() {
           >
             {sidebarOpen ? <X size={18} /> : <Menu size={18} />}
           </button>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-base font-black text-white">{playerName}</span>
-              <span className="text-[10px] bg-purple-500 text-white font-bold px-2 py-0.5 rounded-full uppercase">
-                Player Profile
-              </span>
+          <Link href="/" className="flex items-center gap-2.5 group">
+            <img
+              src={branding.logo_url || '/favicon.svg'}
+              alt={branding.site_name}
+              width={36}
+              height={36}
+              className="w-9 h-9 rounded-xl shadow group-hover:scale-105 transition-transform object-contain"
+            />
+            <div>
+              <div className="flex items-center gap-1.5">
+                <span className="text-base font-black text-white">{session?.name || playerName}</span>
+                <span className="text-[10px] bg-purple-500 text-white font-bold px-1.5 py-0.2 rounded uppercase">
+                  Player
+                </span>
+              </div>
+              <p className="text-[11px] text-emerald-300">
+                {playingRole} • #{jerseyNumber}
+              </p>
             </div>
-            <p className="text-[11px] text-emerald-300">
-              Sarotiya Super Kings • Orange Cap #1 (385 Runs)
-            </p>
-          </div>
+          </Link>
         </div>
 
         <div className="flex items-center gap-2 text-xs">
@@ -209,7 +221,7 @@ export default function PlayerDashboardPage() {
                   <div>
                     <h2 className="text-2xl font-black text-[#102D24]">{playerName}</h2>
                     <p className="text-xs text-slate-500">
-                      Sarotiya Super Kings • {playingRole} • Sarotiya (PIN: 814165)
+                      {playingRole} • Jersey #{jerseyNumber}
                     </p>
                   </div>
                 </div>

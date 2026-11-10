@@ -714,15 +714,15 @@ export default function AdminCMSPage() {
   const pendingRegistrationsCount = registrations.filter((r) => r.status === 'pending_approval').length;
 
   const menuItems = [
-    { id: 'overview', label: 'Platform Overview', icon: LayoutDashboard },
-    { id: 'site_settings', label: 'Site Branding & CMS', icon: Sparkles },
-    { id: 'users', label: 'Platform Users & Roles', icon: Users, count: users.length },
-    { id: 'tournaments', label: 'Global Tournaments Catalog', icon: Trophy, count: tournaments.length },
-    { id: 'organizers', label: 'Organizers Directory', icon: Building2, count: organizers.length },
-    { id: 'scorers', label: 'Scorer Allocations', icon: Activity, count: scorers.length },
-    { id: 'geography', label: 'Coverage Localities', icon: MapPin, count: coverageAreas.length },
-    { id: 'system', label: 'Database & Quotas', icon: Database, count: '43 Tables' },
-    { id: 'audit', label: 'System Audit Trail', icon: Layers, count: auditLogs.length },
+    { id: 'overview', label: 'Dashboard', icon: LayoutDashboard },
+    { id: 'site_settings', label: 'Branding & CMS', icon: Sparkles },
+    { id: 'users', label: 'Users & Roles', icon: Users, count: users.length },
+    { id: 'tournaments', label: 'Tournaments', icon: Trophy, count: tournaments.length },
+    { id: 'organizers', label: 'Organizers', icon: Building2, count: organizers.length },
+    { id: 'scorers', label: 'Scorers', icon: Activity, count: scorers.length },
+    { id: 'geography', label: 'Locations', icon: MapPin, count: coverageAreas.length },
+    { id: 'system', label: 'Database', icon: Database, count: '43 Tables' },
+    { id: 'audit', label: 'Audit Trail', icon: Layers, count: auditLogs.length },
   ];
 
   return (
@@ -736,19 +736,28 @@ export default function AdminCMSPage() {
           >
             {sidebarOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
-          <div className="flex items-center gap-2">
-            <span className="w-8 h-8 rounded-xl bg-[#16A36A] flex items-center justify-center text-white font-black text-xs shadow-xs">
-              CMS
-            </span>
+          <Link href="/" className="flex items-center gap-2.5 group">
+            <img
+              src={cmsBranding.logo_url || '/favicon.svg'}
+              alt={cmsBranding.site_name}
+              width={36}
+              height={36}
+              className="w-9 h-9 rounded-xl shadow group-hover:scale-105 transition-transform object-contain"
+            />
             <div>
-              <h1 className="text-base font-black text-white leading-none">
-                {cmsBranding.site_name} Control Center
-              </h1>
-              <span className="text-[10px] text-emerald-300 font-semibold">
-                Super Admin • {cmsBranding.tagline_en}
+              <div className="flex items-center gap-1.5">
+                <h1 className="text-base font-black text-white leading-none">
+                  {cmsBranding.site_name}
+                </h1>
+                <span className="text-[10px] bg-[#16A36A] text-white font-bold px-1.5 py-0.2 rounded uppercase">
+                  Admin
+                </span>
+              </div>
+              <span className="text-[10px] text-emerald-300 font-semibold block">
+                {cmsBranding.tagline_en}
               </span>
             </div>
-          </div>
+          </Link>
         </div>
 
         <div className="flex items-center gap-3 text-xs">
@@ -817,15 +826,10 @@ export default function AdminCMSPage() {
             })}
           </div>
 
-          <div className="p-4 mt-6 border-t border-emerald-900/60 text-xs space-y-2">
-            <div className="text-[10px] font-bold text-slate-400 uppercase">Locality Anchor</div>
-            <div className="text-emerald-300 font-semibold text-[11px]">
-              📍 Sarotiya, Mahagama (814165)<br />
-              Godda, Jharkhand
-            </div>
+          <div className="p-4 mt-6 border-t border-emerald-900/60 text-xs">
             <Link
               href="/"
-              className="text-amber-400 hover:underline block text-[11px] font-bold pt-2"
+              className="text-amber-400 hover:underline block text-xs font-bold"
             >
               ← View Public Website
             </Link>
@@ -848,8 +852,8 @@ export default function AdminCMSPage() {
           {activeMenu === 'overview' && (
             <div className="space-y-6">
               <div>
-                <h2 className="text-2xl font-black text-[#102D24]">Platform Command Overview</h2>
-                <p className="text-xs text-slate-500 mt-1">Real-time status of tournaments, active scorers, and free-tier infrastructure.</p>
+                <h2 className="text-2xl font-black text-[#102D24]">Dashboard</h2>
+                <p className="text-xs text-slate-500 mt-1">Real-time status of tournaments, active scorers, and platform infrastructure.</p>
               </div>
 
               {/* Metric Cards */}

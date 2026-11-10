@@ -71,12 +71,19 @@ import { TournamentScheduleManager } from '../../components/TournamentScheduleMa
 import { DigitalTossModal } from '../../components/DigitalTossModal';
 import { DreamTeamAndPrizeChequeModal } from '../../components/DreamTeamAndPrizeChequeModal';
 import { StartMatchModal, MatchFixtureData } from '../../components/StartMatchModal';
+import { TournamentShareModal, TournamentShareData } from '../../components/TournamentShareModal';
+import { HostWhatsAppManager } from '../../components/HostWhatsAppManager';
 import { supabase, isSupabaseConfigured } from '../../lib/supabaseClient';
 import { sendTeamStatusUpdateToCaptain } from '../../lib/emailAlerts';
+import { useSiteBranding } from '../../lib/brandingContext';
 
 export default function OrganizerDashboardPage() {
+  const { branding } = useSiteBranding();
   const [session, setSession] = useState<UserSession | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [shareModalOpen, setShareModalOpen] = useState(false);
+  const [selectedTournamentToShare, setSelectedTournamentToShare] = useState<TournamentShareData | null>(null);
+  const [rulesLang, setRulesLang] = useState<'en' | 'hi'>('en');
   const [posterModalOpen, setPosterModalOpen] = useState(false);
   const [playerIdModalOpen, setPlayerIdModalOpen] = useState(false);
   const [aiReportModalOpen, setAiReportModalOpen] = useState(false);
@@ -626,21 +633,21 @@ export default function OrganizerDashboardPage() {
   const pendingAppsCount = teamApplications.filter((a) => a.status === 'pending').length;
 
   const sidebarItems = [
-    { id: 'overview', label: 'Dashboard Overview', icon: LayoutDashboard },
-    { id: 'tournaments', label: 'My Tournaments', icon: Trophy, count: myTournaments.length },
-    { id: 'teams', label: 'Team Applications', icon: Users, count: pendingAppsCount, badgeColor: 'bg-amber-400 text-black' },
-    { id: 'fixtures', label: 'Fixtures & Schedule', icon: Calendar, count: fixtures.length },
-    { id: 'scorers', label: 'Scorers & Officials', icon: UserPlus, count: managedAccounts.filter((a) => a.role === 'scorer' || a.role === 'umpire').length },
-    { id: 'rules', label: 'Rules & Match Presets', icon: SlidersHorizontal },
-    { id: 'budget', label: 'Budget & Ledger', icon: Wallet, count: '₹25k+' },
-    { id: 'auction', label: 'Player Auction Room', icon: Gavel, badgeColor: 'bg-amber-400 text-black', count: 'Live' },
-    { id: 'sponsors', label: 'Sponsor Kit & Certs', icon: Award, count: 'Deck' },
-    { id: 'dls', label: 'Rain DLS Calculator', icon: CloudRain },
-    { id: 'ai_tools', label: 'AI Press & Umpire Bot', icon: Sparkles, badgeColor: 'bg-purple-500 text-white', count: 'AI' },
-    { id: 'whatsapp', label: 'WhatsApp & Notices', icon: Smartphone },
-    { id: 'prize_kit', label: 'Dream XI & Prize Cheque', icon: Award, badgeColor: 'bg-amber-400 text-black', count: 'Honors' },
-    { id: 'toss_room', label: 'Ground Coin Toss Room', icon: Coins, count: '3D' },
-    { id: 'settings', label: 'Club Settings', icon: Settings },
+    { id: 'overview', label: 'Dashboard', icon: LayoutDashboard },
+    { id: 'tournaments', label: 'Tournaments', icon: Trophy, count: myTournaments.length },
+    { id: 'teams', label: 'Teams', icon: Users, count: pendingAppsCount, badgeColor: 'bg-amber-400 text-black' },
+    { id: 'fixtures', label: 'Fixtures', icon: Calendar, count: fixtures.length },
+    { id: 'scorers', label: 'Scorers', icon: UserPlus, count: managedAccounts.filter((a) => a.role === 'scorer' || a.role === 'umpire').length },
+    { id: 'rules', label: 'Rules', icon: SlidersHorizontal },
+    { id: 'budget', label: 'Budget', icon: Wallet, count: '₹25k+' },
+    { id: 'auction', label: 'Player Auction', icon: Gavel, badgeColor: 'bg-amber-400 text-black', count: 'Live' },
+    { id: 'sponsors', label: 'Sponsors', icon: Award, count: 'Deck' },
+    { id: 'dls', label: 'Rain DLS', icon: CloudRain },
+    { id: 'ai_tools', label: 'AI Tools', icon: Sparkles, badgeColor: 'bg-purple-500 text-white', count: 'AI' },
+    { id: 'whatsapp', label: 'WhatsApp & Alerts', icon: Smartphone },
+    { id: 'prize_kit', label: 'Prize Kit', icon: Award, badgeColor: 'bg-amber-400 text-black', count: 'Honors' },
+    { id: 'toss_room', label: 'Ground Toss', icon: Coins, count: '3D' },
+    { id: 'settings', label: 'Settings', icon: Settings },
   ];
 
   return (
@@ -654,15 +661,26 @@ export default function OrganizerDashboardPage() {
           >
             {sidebarOpen ? <X size={18} /> : <Menu size={18} />}
           </button>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-base font-black text-white">Organizer Hub</span>
-              <span className="text-[10px] bg-[#16A36A] text-white font-bold px-2 py-0.5 rounded-full uppercase">
-                Sarotiya Youth Club
-              </span>
+          <Link href="/" className="flex items-center gap-2.5 group">
+            <img
+              src={branding.logo_url || '/favicon.svg'}
+              alt={branding.site_name}
+              width={36}
+              height={36}
+              className="w-9 h-9 rounded-xl shadow group-hover:scale-105 transition-transform object-contain"
+            />
+            <div>
+              <div className="flex items-center gap-1.5">
+                <span className="text-base font-black text-white">{branding.site_name}</span>
+                <span className="text-[10px] bg-[#16A36A] text-white font-bold px-1.5 py-0.2 rounded uppercase">
+                  Organizer
+                </span>
+              </div>
+              <p className="text-[11px] text-emerald-300 font-medium truncate max-w-[200px]">
+                {session?.tournamentName || session?.name || 'Tournament Organizer Dashboard'}
+              </p>
             </div>
-            <p className="text-[11px] text-emerald-300">Sarotiya, Mahagama (PIN: 814165)</p>
-          </div>
+          </Link>
         </div>
 
         <div className="flex items-center gap-2 text-xs">
@@ -807,8 +825,8 @@ export default function OrganizerDashboardPage() {
           {activeMenu === 'overview' && (
             <div className="space-y-6">
               <div>
-                <h2 className="text-2xl font-black text-[#102D24]">Organizer Operations Center</h2>
-                <p className="text-xs text-slate-500 mt-1">Manage Sarotiya Premier League 2026, team approvals, and match officials.</p>
+                <h2 className="text-2xl font-black text-[#102D24]">Dashboard</h2>
+                <p className="text-xs text-slate-500 mt-1">Manage tournaments, team applications, match fixtures, and ground officials.</p>
               </div>
 
               {/* KPI Cards */}
@@ -879,21 +897,46 @@ export default function OrganizerDashboardPage() {
                 <h3 className="font-black text-sm text-[#102D24] uppercase tracking-wider">
                   Quick Organizer Actions
                 </h3>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                   <button
                     onClick={() => setActiveMenu('teams')}
                     className="p-4 bg-amber-50 hover:bg-amber-100 rounded-2xl border border-amber-200 text-left transition-colors"
                   >
                     <Users size={20} className="text-amber-600 mb-2" />
                     <div className="font-bold text-xs text-[#102D24]">Review Team Entries ({pendingAppsCount})</div>
-                    <div className="text-[11px] text-slate-500">Approve squads for SPL 2026</div>
+                    <div className="text-[11px] text-slate-500">Approve squads & UPI UTR</div>
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      const firstT = myTournaments[0];
+                      if (firstT) {
+                        setSelectedTournamentToShare({
+                          name: firstT.name,
+                          slug: firstT.slug,
+                          venue: firstT.venue,
+                          dates: firstT.dates,
+                          firstPrize: firstT.firstPrize,
+                          entryFee: firstT.entryFee,
+                          teamLimit: firstT.teamLimit,
+                          contactPhone: session?.phone || '+91 98765 43210',
+                          organizerName: session?.name || 'Tournament Committee',
+                        });
+                        setShareModalOpen(true);
+                      }
+                    }}
+                    className="p-4 bg-emerald-50 hover:bg-emerald-100 rounded-2xl border border-emerald-200 text-left transition-colors"
+                  >
+                    <Share2 size={20} className="text-[#16A36A] mb-2" />
+                    <div className="font-bold text-xs text-[#102D24]">Share Registration Flyer</div>
+                    <div className="text-[11px] text-slate-500">1-Click WhatsApp & Facebook link</div>
                   </button>
 
                   <button
                     onClick={() => setActiveMenu('fixtures')}
-                    className="p-4 bg-emerald-50 hover:bg-emerald-100 rounded-2xl border border-emerald-200 text-left transition-colors"
+                    className="p-4 bg-slate-50 hover:bg-slate-100 rounded-2xl border border-slate-200 text-left transition-colors"
                   >
-                    <Calendar size={20} className="text-[#16A36A] mb-2" />
+                    <Calendar size={20} className="text-slate-700 mb-2" />
                     <div className="font-bold text-xs text-[#102D24]">Schedule Fixtures</div>
                     <div className="text-[11px] text-slate-500">Set match dates & times</div>
                   </button>
@@ -903,8 +946,8 @@ export default function OrganizerDashboardPage() {
                     className="p-4 bg-blue-50 hover:bg-blue-100 rounded-2xl border border-blue-200 text-left transition-colors"
                   >
                     <Smartphone size={20} className="text-blue-600 mb-2" />
-                    <div className="font-bold text-xs text-[#102D24]">WhatsApp QR Settings</div>
-                    <div className="text-[11px] text-slate-500">Link your phone for match notices</div>
+                    <div className="font-bold text-xs text-[#102D24]">WhatsApp QR & Alerts</div>
+                    <div className="text-[11px] text-slate-500">Auto-send match alerts</div>
                   </button>
                 </div>
               </div>
@@ -960,16 +1003,38 @@ export default function OrganizerDashboardPage() {
                       </div>
                     </div>
 
-                    <div className="pt-2 flex justify-between items-center text-xs">
-                      <Link
-                        href={`/tournament/${t.slug}`}
-                        className="text-[#102D24] font-bold hover:underline"
-                      >
-                        Public Scoreboard →
-                      </Link>
+                    <div className="pt-3 flex flex-wrap items-center justify-between gap-2 text-xs border-t border-slate-100">
+                      <div className="flex items-center gap-2">
+                        <Link
+                          href={`/tournament/${t.slug}`}
+                          className="text-[#102D24] font-bold hover:underline"
+                        >
+                          Public Page →
+                        </Link>
+                        <button
+                          onClick={() => {
+                            setSelectedTournamentToShare({
+                              name: t.name,
+                              slug: t.slug,
+                              venue: t.venue,
+                              dates: t.dates,
+                              firstPrize: t.firstPrize,
+                              entryFee: t.entryFee,
+                              teamLimit: t.teamLimit,
+                              contactPhone: session?.phone || '+91 98765 43210',
+                              organizerName: session?.name || 'Tournament Committee',
+                            });
+                            setShareModalOpen(true);
+                          }}
+                          className="bg-[#25D366] hover:bg-[#20bd5a] text-white font-bold px-3 py-1.5 rounded-xl flex items-center gap-1.5 shadow-xs active:scale-95 transition-all"
+                        >
+                          <Share2 size={13} />
+                          <span>Share Flyer (WhatsApp / FB)</span>
+                        </button>
+                      </div>
                       <button
                         onClick={() => setActiveMenu('teams')}
-                        className="bg-[#102D24] text-white font-bold px-3 py-1.5 rounded-xl hover:bg-[#16A36A]"
+                        className="bg-[#102D24] text-white font-bold px-3 py-1.5 rounded-xl hover:bg-[#16A36A] transition-colors"
                       >
                         Manage Teams
                       </button>
@@ -1683,7 +1748,33 @@ export default function OrganizerDashboardPage() {
                     Configure local tennis, tape-ball, or leather match presets for fair and dispute-free play.
                   </p>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  {/* Language Toggle for Rules */}
+                  <div className="flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200 text-xs font-bold">
+                    <button
+                      type="button"
+                      onClick={() => setRulesLang('en')}
+                      className={`px-3 py-1 rounded-lg transition-all ${
+                        rulesLang === 'en'
+                          ? 'bg-[#102D24] text-white shadow-xs font-black'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      English Rules
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRulesLang('hi')}
+                      className={`px-3 py-1 rounded-lg transition-all ${
+                        rulesLang === 'hi'
+                          ? 'bg-[#16A36A] text-white shadow-xs font-black'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      हिंदी नियम (Hindi Rules)
+                    </button>
+                  </div>
+
                   <button
                     onClick={() => {
                       setRulesPreset({
@@ -1728,6 +1819,52 @@ export default function OrganizerDashboardPage() {
                   </button>
                 </div>
               </div>
+
+              {/* HINDI OFFICIAL RULES DISPLAY & 1-CLICK SHARE BANNER */}
+              {rulesLang === 'hi' && (
+                <div className="bg-emerald-50/70 border-2 border-emerald-300 rounded-3xl p-5 space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-emerald-200 pb-3">
+                    <div>
+                      <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-emerald-200 text-emerald-900">
+                        आधिकारिक टूर्नामेंट ग्राउंड नियम (हिंदी)
+                      </span>
+                      <h3 className="text-base font-black text-[#102D24] mt-1">
+                        मैच नियम व शर्तें (कप्तान व खिलाड़ियों के लिए)
+                      </h3>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const hindiRulesText = `📋 *${session?.tournamentName || 'क्रिकेट टूर्नामेंट'} • आधिकारिक मैच नियम* 📋\n\n1. नो LBW नियम: टेनिस व टेप बॉल क्रिकेट में LBW आउट मान्य नहीं रहेगा।\n2. सभी नो-बॉल पर फ्री हिट लागू रहेगी।\n3. 10/12 ओवर मैच में अधिकतम 2 ओवर प्रति गेंदबाज सीमा लागू होगी।\n4. ग्राउंड पर मुख्य अंपायरों का निर्णय अंतिम एवं सर्वमान्य रहेगा।\n5. दोनों टीमों को मैच समय से 30 मिनट पूर्व मैदान पर उपस्थित होना अनिवार्य है।\n\nआयोजन समिति • ${session?.name || 'टूर्नामेंट होस्ट'}`;
+                        window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(hindiRulesText)}`, '_blank');
+                      }}
+                      className="bg-[#25D366] hover:bg-[#20bd5a] text-white font-black text-xs px-4 py-2 rounded-xl flex items-center gap-1.5 shadow-sm active:scale-95 transition-all self-start sm:self-auto cursor-pointer"
+                    >
+                      <MessageCircle size={15} className="fill-white" />
+                      <span>व्हाट्सएप पर कप्तानों को नियम भेजें (Share on WhatsApp)</span>
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs leading-relaxed text-slate-800">
+                    <div className="p-3 bg-white rounded-xl border border-emerald-200 space-y-1">
+                      <strong className="text-emerald-900 block font-bold">1. LBW नियम (लेग बिफोर विकेट)</strong>
+                      <p className="text-slate-600">टेनिस और टेप बॉल मैचों में LBW आउट नहीं दिया जाएगा (नो LBW मान्य)।</p>
+                    </div>
+                    <div className="p-3 bg-white rounded-xl border border-emerald-200 space-y-1">
+                      <strong className="text-emerald-900 block font-bold">2. नो-बॉल और फ्री हिट</strong>
+                      <p className="text-slate-600">गेंदबाज द्वारा फ्रंट-फुट या फुलटॉस हाइट नो-बॉल फेंकने पर अगली गेंद पर अनिवार्य फ्री हिट होगी।</p>
+                    </div>
+                    <div className="p-3 bg-white rounded-xl border border-emerald-200 space-y-1">
+                      <strong className="text-emerald-900 block font-bold">3. गेंदबाज ओवर सीमा</strong>
+                      <p className="text-slate-600">10 ओवर के मैच में कोई भी गेंदबाज अधिकतम 2 ओवर और 12 ओवर के मैच में अधिकतम 3 ओवर फेंक सकता है।</p>
+                    </div>
+                    <div className="p-3 bg-white rounded-xl border border-emerald-200 space-y-1">
+                      <strong className="text-emerald-900 block font-bold">4. अंपायर का निर्णय अंतिम</strong>
+                      <p className="text-slate-600">ग्राउंड पर मुख्य अंपायरों का फैसला अंतिम एवं सर्वमान्य होगा। किसी भी प्रकार के विवाद पर टीम डिसक्वालीफाई होगी।</p>
+                    </div>
+                  </div>
+                </div>
+              )}
 
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 text-xs">
                 {/* Ball Type */}
@@ -2141,31 +2278,15 @@ export default function OrganizerDashboardPage() {
             </div>
           )}
 
-          {/* 9. WHATSAPP */}
+          {/* 9. WHATSAPP & ALERTS HUB */}
           {activeMenu === 'whatsapp' && (
-            <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
-              <div className="flex items-center justify-between border-b pb-3">
-                <div>
-                  <h2 className="text-xl font-black text-[#102D24]">WhatsApp Linked Device Connection</h2>
-                  <p className="text-xs text-slate-500">Optional QR-based linked device for automated tournament updates.</p>
-                </div>
-                <Link
-                  href="/dashboard/whatsapp"
-                  className="bg-[#102D24] hover:bg-[#16A36A] text-white font-bold px-4 py-2 rounded-xl text-xs"
-                >
-                  Open QR Scanner →
-                </Link>
-              </div>
-              <div className="p-4 bg-amber-50 rounded-2xl border border-amber-200 text-xs text-amber-950 space-y-1">
-                <div className="font-bold flex items-center gap-1.5 text-amber-900">
-                  <Shield size={16} />
-                  <span>Decoupled Experimental Session</span>
-                </div>
-                <p>
-                  Linking your WhatsApp number uses web linked device sessions. It is isolated from Vercel serverless functions, protecting tournament scoring even if WhatsApp updates platform policies.
-                </p>
-              </div>
-            </div>
+            <HostWhatsAppManager
+              tournamentName={session?.tournamentName || 'Sarotiya Premier League 2026'}
+              hostName={session?.name || 'Tournament Host'}
+              hostPhone={session?.phone || '+91 98765 43210'}
+              organizerClub={session?.tournamentName || 'Sarotiya Youth Club'}
+              slug="spl-2026"
+            />
           )}
 
           {/* 9. SETTINGS */}
@@ -2480,6 +2601,13 @@ export default function OrganizerDashboardPage() {
           </div>
         </div>
       )}
+
+      {/* Tournament Registration Share Modal (WhatsApp & Facebook in Hindi & English) */}
+      <TournamentShareModal
+        isOpen={shareModalOpen}
+        onClose={() => setShareModalOpen(false)}
+        tournament={selectedTournamentToShare}
+      />
     </div>
   );
 }

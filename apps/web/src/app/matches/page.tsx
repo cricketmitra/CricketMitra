@@ -25,7 +25,7 @@ export default async function MatchesPage() {
           Matches & Results
         </h1>
         <p className="text-xs sm:text-sm text-slate-500 mt-1">
-          Live games, fixtures, and verified scorecards from Sarotiya, Mahagama, and Godda tournaments.
+          Live games, fixtures, and verified scorecards from active cricket tournaments.
         </p>
       </div>
 

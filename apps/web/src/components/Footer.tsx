@@ -55,10 +55,10 @@ export default function Footer() {
               </span>
             </div>
             <h3 className="text-xl font-black text-white tracking-tight">
-              Get Sarotiya & Godda Tournament Match Notices
+              Get Tournament & Match Notices
             </h3>
             <p className="text-xs text-emerald-200/80 leading-relaxed">
-              Receive verified fixture changes, toss updates, and final scores for local cups directly via email. Zero spam.
+              Receive verified fixture changes, toss updates, and final scores for tournaments directly via email. Zero spam.
             </p>
           </div>
 
@@ -111,18 +111,20 @@ export default function Footer() {
             </div>
 
             <p className="text-xs text-emerald-200/80 leading-relaxed">
-              {branding.tagline_hi} – Dedicated to local cricket tournament organizers, teams, scorers, and fans. Empowering grassroots sports across Godda, Mahagama, and neighbouring Bihar regions.
+              {branding.tagline_hi} – Dedicated to local cricket tournament organizers, teams, scorers, and fans. Empowering grassroots sports everywhere.
             </p>
 
-            <div className="bg-[#102D24] p-3 rounded-2xl border border-emerald-800/80 space-y-1 text-xs">
-              <div className="flex items-center gap-1.5 text-amber-300 font-bold">
-                <MapPin size={14} className="text-[#16A36A] shrink-0" />
-                <span>Locality Headquarters</span>
+            {branding.contact_address && (
+              <div className="bg-[#102D24] p-3 rounded-2xl border border-emerald-800/80 space-y-1 text-xs">
+                <div className="flex items-center gap-1.5 text-amber-300 font-bold">
+                  <MapPin size={14} className="text-[#16A36A] shrink-0" />
+                  <span>Contact & Support</span>
+                </div>
+                <p className="text-[11px] text-emerald-200 pl-5">
+                  {branding.contact_address}
+                </p>
               </div>
-              <p className="text-[11px] text-emerald-200 pl-5">
-                {branding.contact_address || 'Gandhi Maidan Road, Sarotiya, Block Mahagama, District Godda, Jharkhand – 814165'}
-              </p>
-            </div>
+            )}
           </div>
 
           {/* Col 2: Cricket Platform Navigation */}
@@ -284,9 +286,9 @@ export default function Footer() {
 
         {/* Bottom Copyright & Community Credit */}
         <div className="pt-6 border-t border-emerald-900/60 flex flex-col sm:flex-row justify-between items-center gap-4 text-xs text-emerald-400/80">
-          <p>© {new Date().getFullYear()} CricketMitra. Built for grassroots cricket in Jharkhand & Bihar.</p>
+          <p>© {new Date().getFullYear()} {branding.site_name}. Built for grassroots cricket tournaments.</p>
           <p className="flex items-center gap-1.5">
-            Crafted with <Heart size={13} className="text-red-500 fill-red-500" /> for Sarotiya, Mahagama & Godda (814165)
+            Crafted with <Heart size={13} className="text-red-500 fill-red-500" /> for cricket lovers
           </p>
         </div>
       </div>
