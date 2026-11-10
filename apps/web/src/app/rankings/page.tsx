@@ -1,149 +1,288 @@
-import React from 'react';
+'use client';
+
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { getPlayers } from '../../lib/supabaseClient';
-import { Trophy, Award, Flame, Zap } from 'lucide-react';
+import { Player } from '@cricketmitra/shared';
+import {
+  Trophy,
+  Award,
+  Flame,
+  Zap,
+  Target,
+  ShieldCheck,
+  Calendar,
+  Medal,
+  ChevronRight,
+  TrendingUp,
+  User,
+} from 'lucide-react';
 
-export const revalidate = 60;
+export default function RankingsPage() {
+  const [players, setPlayers] = useState<Player[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [activeCategory, setActiveCategory] = useState<
+    'runs' | 'wickets' | 'strike_rate' | 'sixes' | 'economy' | 'matches' | 'milestones' | 'fielding'
+  >('runs');
 
-export default async function RankingsPage() {
-  const players = await getPlayers();
+  useEffect(() => {
+    getPlayers().then((data) => {
+      setPlayers(data);
+      setLoading(false);
+    });
+  }, []);
 
-  const byRuns = [...players].sort((a, b) => b.runs - a.runs);
-  const byWickets = [...players].sort((a, b) => b.wickets - a.wickets);
-  const byStrikeRate = [...players].filter((p) => p.runs >= 100).sort((a, b) => b.batting_strike_rate - a.batting_strike_rate);
-  const byEconomy = [...players].filter((p) => p.overs_bowled >= 10).sort((a, b) => a.bowling_economy - b.bowling_economy);
+  // Top 10 Leaderboards
+  const top10Runs = [...players].sort((a, b) => b.runs - a.runs).slice(0, 10);
+  const top10Wickets = [...players].sort((a, b) => b.wickets - a.wickets).slice(0, 10);
+  const top10StrikeRate = [...players]
+    .filter((p) => p.runs >= 80)
+    .sort((a, b) => b.batting_strike_rate - a.batting_strike_rate)
+    .slice(0, 10);
+  const top10Sixes = [...players].sort((a, b) => b.sixes - a.sixes).slice(0, 10);
+  const top10Economy = [...players]
+    .filter((p) => p.overs_bowled >= 8)
+    .sort((a, b) => a.bowling_economy - b.bowling_economy)
+    .slice(0, 10);
+  const top10Matches = [...players].sort((a, b) => b.matches - a.matches).slice(0, 10);
+  const top10Milestones = [...players]
+    .sort((a, b) => b.hundreds * 2 + b.fifties - (a.hundreds * 2 + a.fifties))
+    .slice(0, 10);
+  const top10Fielding = [...players]
+    .sort((a, b) => b.catches + b.run_outs + b.stumpings - (a.catches + a.run_outs + a.stumpings))
+    .slice(0, 10);
+
+  const categories = [
+    { id: 'runs', label: 'Top 10 Runs (Orange Cap)', icon: Flame, color: 'text-amber-500' },
+    { id: 'wickets', label: 'Top 10 Wickets (Purple Cap)', icon: Trophy, color: 'text-purple-500' },
+    { id: 'strike_rate', label: 'Top 10 Strike Rate', icon: Zap, color: 'text-amber-400' },
+    { id: 'sixes', label: 'Top 10 Most Sixes (6s)', icon: Target, color: 'text-red-500' },
+    { id: 'economy', label: 'Top 10 Best Economy', icon: Award, color: 'text-emerald-500' },
+    { id: 'matches', label: 'Top 10 Most Matches', icon: Calendar, color: 'text-blue-500' },
+    { id: 'milestones', label: 'Top 10 50s & 100s', icon: Medal, color: 'text-amber-600' },
+    { id: 'fielding', label: 'Top 10 Fielders', icon: ShieldCheck, color: 'text-teal-500' },
+  ];
+
+  const getActiveList = () => {
+    switch (activeCategory) {
+      case 'runs':
+        return {
+          title: 'Most Runs Leaderboard (Orange Cap Top 10)',
+          primaryMetric: 'Runs',
+          metricKey: (p: Player) => `${p.runs} runs`,
+          secondaryKey: (p: Player) => `Avg: ${p.batting_average} | HS: ${p.highest_score} | SR: ${p.batting_strike_rate}`,
+          data: top10Runs,
+        };
+      case 'wickets':
+        return {
+          title: 'Most Wickets Leaderboard (Purple Cap Top 10)',
+          primaryMetric: 'Wickets',
+          metricKey: (p: Player) => `${p.wickets} wkts`,
+          secondaryKey: (p: Player) => `BBI: ${p.best_bowling_figures} | Eco: ${p.bowling_economy} | Avg: ${p.bowling_average}`,
+          data: top10Wickets,
+        };
+      case 'strike_rate':
+        return {
+          title: 'Highest Batting Strike Rate (Top 10)',
+          primaryMetric: 'Strike Rate',
+          metricKey: (p: Player) => `${p.batting_strike_rate}`,
+          secondaryKey: (p: Player) => `${p.runs} runs (${p.sixes} sixes, ${p.fours} fours)`,
+          data: top10StrikeRate,
+        };
+      case 'sixes':
+        return {
+          title: 'Maximum Sixes Hit (Top 10 Big Hitters)',
+          primaryMetric: 'Sixes',
+          metricKey: (p: Player) => `${p.sixes} 6s`,
+          secondaryKey: (p: Player) => `${p.runs} total runs | SR: ${p.batting_strike_rate}`,
+          data: top10Sixes,
+        };
+      case 'economy':
+        return {
+          title: 'Best Bowling Economy Rates (Top 10)',
+          primaryMetric: 'Economy',
+          metricKey: (p: Player) => `${p.bowling_economy} rpo`,
+          secondaryKey: (p: Player) => `${p.overs_bowled} overs | ${p.wickets} wkts | BBI: ${p.best_bowling_figures}`,
+          data: top10Economy,
+        };
+      case 'matches':
+        return {
+          title: 'Most Matches Played (Top 10 Grassroots Veterans)',
+          primaryMetric: 'Matches',
+          metricKey: (p: Player) => `${p.matches} matches`,
+          secondaryKey: (p: Player) => `${p.runs} runs | ${p.wickets} wkts | Last: ${p.last_match_date || 'Recent'}`,
+          data: top10Matches,
+        };
+      case 'milestones':
+        return {
+          title: 'Most 50s & 100s (Top 10 Milestone Makers)',
+          primaryMetric: 'Milestones',
+          metricKey: (p: Player) => `${p.hundreds}x100, ${p.fifties}x50`,
+          secondaryKey: (p: Player) => `HS: ${p.highest_score} | ${p.runs} total runs`,
+          data: top10Milestones,
+        };
+      case 'fielding':
+        return {
+          title: 'Best Fielders (Top 10 Catches & Dismissals)',
+          primaryMetric: 'Dismissals',
+          metricKey: (p: Player) => `${p.catches + p.run_outs + p.stumpings} outs`,
+          secondaryKey: (p: Player) => `${p.catches} catches, ${p.run_outs} run-outs, ${p.stumpings} stumpings`,
+          data: top10Fielding,
+        };
+    }
+  };
+
+  const activeData = getActiveList();
+
+  const getRankBadge = (rank: number) => {
+    if (rank === 1) {
+      return (
+        <span className="w-8 h-8 rounded-full bg-gradient-to-tr from-amber-500 to-amber-300 text-slate-950 flex items-center justify-center font-black text-xs shadow-md border border-amber-200">
+          🥇 1
+        </span>
+      );
+    }
+    if (rank === 2) {
+      return (
+        <span className="w-8 h-8 rounded-full bg-gradient-to-tr from-slate-300 to-slate-100 text-slate-800 flex items-center justify-center font-black text-xs shadow border border-slate-300">
+          🥈 2
+        </span>
+      );
+    }
+    if (rank === 3) {
+      return (
+        <span className="w-8 h-8 rounded-full bg-gradient-to-tr from-amber-700 to-amber-500 text-white flex items-center justify-center font-black text-xs shadow border border-amber-600">
+          🥉 3
+        </span>
+      );
+    }
+    return (
+      <span className="w-8 h-8 rounded-full bg-slate-100 text-slate-700 flex items-center justify-center font-black text-xs">
+        #{rank}
+      </span>
+    );
+  };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-10">
-      <div>
-        <div className="text-xs font-bold text-[#16A36A] uppercase tracking-wider">
-          Verified Match Data
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-5">
+        <div>
+          <div className="text-xs font-bold text-[#16A36A] uppercase tracking-wider flex items-center gap-1.5">
+            <Trophy size={14} />
+            <span>Verified Grassroots Statistics</span>
+          </div>
+          <h1 className="text-3xl font-black text-[#102D24] tracking-tight mt-1">
+            Top 10 Player Rankings
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-500 mt-1">
+            Official Top 10 leaderboards across runs, wickets, strike rate, sixes, economy, and matches played.
+          </p>
         </div>
-        <h1 className="text-3xl font-black text-[#102D24] tracking-tight">
-          Local Cricket Rankings
-        </h1>
-        <p className="text-xs sm:text-sm text-slate-500 mt-1">
-          Official leaderboards across Sarotiya, Mahagama, and Godda tournaments.
-        </p>
+
+        <Link
+          href="/players"
+          className="bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 font-bold px-4 py-2.5 rounded-xl text-xs flex items-center gap-2 shadow-sm self-start sm:self-auto transition-all"
+        >
+          <User size={15} className="text-[#16A36A]" />
+          <span>Browse All Players Directory</span>
+        </Link>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-        {/* Leaderboard 1: Most Runs */}
-        <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
-          <div className="bg-[#102D24] text-white p-4 flex items-center justify-between border-b border-emerald-900">
-            <h3 className="font-bold text-sm flex items-center gap-2">
-              <Flame size={16} className="text-amber-400" />
-              <span>Most Runs (Orange Cap)</span>
-            </h3>
-            <span className="text-xs text-amber-300 font-semibold">Godda Region</span>
+      {/* Category Pills Strip */}
+      <div className="flex items-center gap-2 overflow-x-auto pb-2 no-scrollbar">
+        {categories.map((cat) => {
+          const Icon = cat.icon;
+          const isActive = activeCategory === cat.id;
+          return (
+            <button
+              key={cat.id}
+              onClick={() => setActiveCategory(cat.id as any)}
+              className={`shrink-0 flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${
+                isActive
+                  ? 'bg-[#102D24] text-white shadow-md scale-[1.02]'
+                  : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
+              }`}
+            >
+              <Icon size={14} className={isActive ? 'text-[#F4B942]' : cat.color} />
+              <span>{cat.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Active Top 10 Table */}
+      <div className="bg-white rounded-3xl border border-slate-200 shadow-md overflow-hidden">
+        <div className="bg-gradient-to-r from-[#102D24] via-[#16382e] to-[#102D24] text-white p-5 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-white/10 flex items-center justify-center">
+              <Trophy size={20} className="text-[#F4B942]" />
+            </div>
+            <div>
+              <h2 className="text-base sm:text-lg font-black text-white">{activeData.title}</h2>
+              <p className="text-xs text-emerald-200">Total 10 verified grassroots records</p>
+            </div>
           </div>
 
-          <div className="divide-y divide-slate-100 text-xs sm:text-sm">
-            {byRuns.slice(0, 5).map((p, idx) => (
-              <div key={p.id} className="p-3.5 flex items-center justify-between hover:bg-slate-50">
-                <div className="flex items-center gap-3">
-                  <span className={`w-6 h-6 rounded-full flex items-center justify-center font-black text-xs ${
-                    idx === 0 ? 'bg-[#F4B942] text-[#102D24]' : 'bg-slate-100 text-slate-600'
-                  }`}>
-                    {idx + 1}
-                  </span>
-                  <div>
-                    <Link href={`/player/${p.slug}`} className="font-bold text-[#102D24] hover:text-[#16A36A]">
-                      {p.full_name}
+          <span className="bg-[#16A36A] text-white text-[11px] font-black px-3 py-1 rounded-full uppercase tracking-wider">
+            Top 10 Ranks
+          </span>
+        </div>
+
+        <div className="divide-y divide-slate-100">
+          {activeData.data.map((p, idx) => (
+            <div
+              key={p.id}
+              className={`p-4 sm:p-5 flex items-center justify-between transition-colors ${
+                idx === 0
+                  ? 'bg-amber-50/40 hover:bg-amber-50/70'
+                  : idx === 1
+                  ? 'bg-slate-50/50 hover:bg-slate-100/60'
+                  : idx === 2
+                  ? 'bg-amber-50/20 hover:bg-amber-50/50'
+                  : 'hover:bg-slate-50'
+              }`}
+            >
+              <div className="flex items-center gap-3.5 min-w-0">
+                {getRankBadge(idx + 1)}
+
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <Link
+                      href={`/player/${p.slug}`}
+                      className="font-black text-sm sm:text-base text-[#102D24] hover:text-[#16A36A] truncate flex items-center gap-1.5"
+                    >
+                      <span>{p.full_name}</span>
+                      <ChevronRight size={14} className="text-slate-400 shrink-0" />
                     </Link>
-                    <span className="text-[11px] text-slate-400 block">{p.city}</span>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 shrink-0">
+                      {p.playing_role}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-slate-500 truncate mt-0.5 flex items-center gap-2">
+                    <span className="font-semibold text-emerald-700">{p.city}</span>
+                    <span>•</span>
+                    <span>{p.matches} Matches Played</span>
+                    {p.last_match_date && (
+                      <>
+                        <span>•</span>
+                        <span className="text-slate-400">Last: {p.last_match_date}</span>
+                      </>
+                    )}
                   </div>
                 </div>
-                <div className="text-right">
-                  <span className="text-base font-black text-[#102D24]">{p.runs} runs</span>
-                  <span className="text-[11px] text-slate-500 block">Avg: {p.batting_average} | SR: {p.batting_strike_rate}</span>
-                </div>
               </div>
-            ))}
-          </div>
-        </div>
 
-        {/* Leaderboard 2: Most Wickets */}
-        <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
-          <div className="bg-[#102D24] text-white p-4 flex items-center justify-between border-b border-emerald-900">
-            <h3 className="font-bold text-sm flex items-center gap-2">
-              <Trophy size={16} className="text-purple-400" />
-              <span>Most Wickets (Purple Cap)</span>
-            </h3>
-            <span className="text-xs text-purple-300 font-semibold">Godda Region</span>
-          </div>
-
-          <div className="divide-y divide-slate-100 text-xs sm:text-sm">
-            {byWickets.slice(0, 5).map((p, idx) => (
-              <div key={p.id} className="p-3.5 flex items-center justify-between hover:bg-slate-50">
-                <div className="flex items-center gap-3">
-                  <span className={`w-6 h-6 rounded-full flex items-center justify-center font-black text-xs ${
-                    idx === 0 ? 'bg-purple-600 text-white' : 'bg-slate-100 text-slate-600'
-                  }`}>
-                    {idx + 1}
-                  </span>
-                  <div>
-                    <Link href={`/player/${p.slug}`} className="font-bold text-[#102D24] hover:text-[#16A36A]">
-                      {p.full_name}
-                    </Link>
-                    <span className="text-[11px] text-slate-400 block">{p.city}</span>
-                  </div>
-                </div>
-                <div className="text-right">
-                  <span className="text-base font-black text-purple-700">{p.wickets} wkts</span>
-                  <span className="text-[11px] text-slate-500 block">BBI: {p.best_bowling_figures} | Eco: {p.bowling_economy}</span>
-                </div>
+              <div className="text-right shrink-0 pl-3">
+                <span className="text-base sm:text-lg font-black text-[#102D24] block">
+                  {activeData.metricKey(p)}
+                </span>
+                <span className="text-[11px] text-slate-500 block font-medium">
+                  {activeData.secondaryKey(p)}
+                </span>
               </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Leaderboard 3: Best Strike Rate */}
-        <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
-          <div className="bg-[#102D24] text-white p-4 flex items-center justify-between border-b border-emerald-900">
-            <h3 className="font-bold text-sm flex items-center gap-2">
-              <Zap size={16} className="text-amber-400" />
-              <span>Highest Strike Rates (Min 100 Runs)</span>
-            </h3>
-          </div>
-          <div className="divide-y divide-slate-100 text-xs sm:text-sm">
-            {byStrikeRate.slice(0, 4).map((p, idx) => (
-              <div key={p.id} className="p-3.5 flex items-center justify-between hover:bg-slate-50">
-                <div className="flex items-center gap-3">
-                  <span className="font-bold text-slate-400 w-4">{idx + 1}.</span>
-                  <span className="font-bold text-[#102D24]">{p.full_name}</span>
-                </div>
-                <div className="text-right">
-                  <span className="font-mono font-black text-amber-700">{p.batting_strike_rate}</span>
-                  <span className="text-[10px] text-slate-400 block">{p.sixes} Sixes</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Leaderboard 4: Best Economy */}
-        <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
-          <div className="bg-[#102D24] text-white p-4 flex items-center justify-between border-b border-emerald-900">
-            <h3 className="font-bold text-sm flex items-center gap-2">
-              <Award size={16} className="text-[#16A36A]" />
-              <span>Best Bowling Economy (Min 10 Overs)</span>
-            </h3>
-          </div>
-          <div className="divide-y divide-slate-100 text-xs sm:text-sm">
-            {byEconomy.slice(0, 4).map((p, idx) => (
-              <div key={p.id} className="p-3.5 flex items-center justify-between hover:bg-slate-50">
-                <div className="flex items-center gap-3">
-                  <span className="font-bold text-slate-400 w-4">{idx + 1}.</span>
-                  <span className="font-bold text-[#102D24]">{p.full_name}</span>
-                </div>
-                <div className="text-right">
-                  <span className="font-mono font-black text-emerald-800">{p.bowling_economy}</span>
-                  <span className="text-[10px] text-slate-400 block">{p.overs_bowled} Overs</span>
-                </div>
-              </div>
-            ))}
-          </div>
+            </div>
+          ))}
         </div>
       </div>
     </div>

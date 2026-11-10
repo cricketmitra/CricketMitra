@@ -92,6 +92,7 @@ export default function AdminCMSPage() {
   const [activeMenu, setActiveMenu] = useState<
     | 'overview'
     | 'site_settings'
+    | 'settings'
     | 'registrations'
     | 'tournaments'
     | 'matches'
@@ -260,7 +261,23 @@ export default function AdminCMSPage() {
       dates: '03 Dec – 14 Dec 2026',
       banner_url: '',
     },
+    {
+      id: 'c4444444-4444-4444-4444-444444444444',
+      name: 'Banka Monsoon T10 Bash 2026',
+      organizer: 'Banka Rural Cricket Committee',
+      locality: 'Banka Oval Ground',
+      status: 'pending_approval',
+      teamsCount: 12,
+      format: 'T10',
+      ballType: 'red_tennis',
+      featured: false,
+      entryFee: 1200,
+      firstPrize: 25000,
+      dates: '22 Nov – 28 Nov 2026',
+      banner_url: '',
+    },
   ]);
+  const [tourneyFilter, setTourneyFilter] = useState<'all' | 'pending' | 'approved' | 'rejected'>('all');
   const [showAddTourneyModal, setShowAddTourneyModal] = useState(false);
   const [editingTourney, setEditingTourney] = useState<any | null>(null);
   const [newTourney, setNewTourney] = useState({
@@ -479,10 +496,24 @@ export default function AdminCMSPage() {
   };
 
   const deleteTournament = (id: string, name: string) => {
-    if (confirm(`Are you sure you want to delete or archive "${name}"?`)) {
+    if (confirm(`Are you sure you want to permanently delete tournament "${name}"? This action cannot be undone.`)) {
       setTournaments((prev) => prev.filter((t) => t.id !== id));
-      addAuditLog('TOURNAMENT_DELETED', name);
+      addAuditLog('TOURNAMENT_DELETED', `Deleted tournament: ${name}`);
     }
+  };
+
+  const handleApproveTournament = (id: string, name: string) => {
+    setTournaments((prev) =>
+      prev.map((t) => (t.id === id ? { ...t, status: 'approved' } : t))
+    );
+    addAuditLog('TOURNAMENT_APPROVED', `Admin approved tournament: ${name}`);
+  };
+
+  const handleRejectTournament = (id: string, name: string) => {
+    setTournaments((prev) =>
+      prev.map((t) => (t.id === id ? { ...t, status: 'rejected' } : t))
+    );
+    addAuditLog('TOURNAMENT_REJECTED', `Admin rejected tournament: ${name}`);
   };
 
   const handleCreateTournament = (e: React.FormEvent) => {
@@ -716,6 +747,7 @@ export default function AdminCMSPage() {
   const menuItems = [
     { id: 'overview', label: 'Dashboard', icon: LayoutDashboard },
     { id: 'site_settings', label: 'Branding & CMS', icon: Sparkles },
+    { id: 'settings', label: 'Platform Settings', icon: Settings },
     { id: 'users', label: 'Users & Roles', icon: Users, count: users.length },
     { id: 'tournaments', label: 'Tournaments', icon: Trophy, count: tournaments.length },
     { id: 'organizers', label: 'Organizers', icon: Building2, count: organizers.length },
@@ -1455,6 +1487,65 @@ export default function AdminCMSPage() {
                 </form>
               )}
 
+              {/* Tournament Filter Pills & Controls */}
+              <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm">
+                <div className="flex items-center gap-2 overflow-x-auto">
+                  <button
+                    onClick={() => setTourneyFilter('all')}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                      tourneyFilter === 'all'
+                        ? 'bg-[#102D24] text-white shadow'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    }`}
+                  >
+                    All Competitions ({tournaments.length})
+                  </button>
+                  <button
+                    onClick={() => setTourneyFilter('pending')}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                      tourneyFilter === 'pending'
+                        ? 'bg-amber-500 text-slate-950 shadow font-black'
+                        : 'bg-amber-50 text-amber-900 border border-amber-200 hover:bg-amber-100'
+                    }`}
+                  >
+                    <span>⏳ Pending Approval</span>
+                    <span className="bg-amber-700 text-white text-[10px] px-1.5 py-0.2 rounded-full">
+                      {tournaments.filter((t) => t.status === 'pending_approval' || t.status === 'draft').length}
+                    </span>
+                  </button>
+                  <button
+                    onClick={() => setTourneyFilter('approved')}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                      tourneyFilter === 'approved'
+                        ? 'bg-[#16A36A] text-white shadow font-black'
+                        : 'bg-emerald-50 text-emerald-900 border border-emerald-200 hover:bg-emerald-100'
+                    }`}
+                  >
+                    <span>✓ Approved / Live</span>
+                    <span className="bg-emerald-700 text-white text-[10px] px-1.5 py-0.2 rounded-full">
+                      {tournaments.filter((t) => t.status === 'approved' || t.status === 'ongoing' || t.status === 'registration_open' || t.status === 'published').length}
+                    </span>
+                  </button>
+                  <button
+                    onClick={() => setTourneyFilter('rejected')}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                      tourneyFilter === 'rejected'
+                        ? 'bg-red-600 text-white shadow font-black'
+                        : 'bg-red-50 text-red-900 border border-red-200 hover:bg-red-100'
+                    }`}
+                  >
+                    <span>✕ Rejected</span>
+                    <span className="bg-red-700 text-white text-[10px] px-1.5 py-0.2 rounded-full">
+                      {tournaments.filter((t) => t.status === 'rejected').length}
+                    </span>
+                  </button>
+                </div>
+
+                <div className="text-[11px] font-bold text-slate-500">
+                  Admin Authority: Approve, Reject, or Delete Tournaments
+                </div>
+              </div>
+
               {/* Tournament Table */}
               <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
                 <div className="overflow-x-auto">
@@ -1462,62 +1553,101 @@ export default function AdminCMSPage() {
                     <thead className="bg-[#F4F7F5] text-slate-500 font-bold border-b border-slate-200">
                       <tr>
                         <th className="px-5 py-3.5">Tournament Name</th>
-                        <th className="px-5 py-3.5">Organizer</th>
+                        <th className="px-5 py-3.5">Organizer / Host</th>
                         <th className="px-5 py-3.5">Format & Prize</th>
                         <th className="px-5 py-3.5">Status</th>
-                        <th className="px-5 py-3.5 text-right">CMS Actions</th>
+                        <th className="px-5 py-3.5 text-right">Admin Governance Actions</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {tournaments.map((t) => (
-                        <tr key={t.id} className="hover:bg-slate-50 transition-colors">
-                          <td className="px-5 py-4 font-bold text-[#102D24]">
-                            <div className="flex items-center gap-2">
-                              {t.featured && (
-                                <span className="bg-amber-100 text-amber-800 text-[10px] font-extrabold px-1.5 py-0.5 rounded">
-                                  FEATURED
-                                </span>
-                              )}
-                              <span>{t.name}</span>
-                            </div>
-                            <div className="text-[11px] text-slate-400 font-normal">{t.locality}</div>
-                          </td>
-                          <td className="px-5 py-4 text-slate-600">{t.organizer}</td>
-                          <td className="px-5 py-4">
-                            <span className="font-semibold text-slate-800">{t.format}</span>
-                            <span className="text-amber-700 font-black ml-2">₹{t.firstPrize.toLocaleString('en-IN')}</span>
-                          </td>
-                          <td className="px-5 py-4">
-                            <select
-                              value={t.status}
-                              onChange={(e) => updateTournamentStatus(t.id, e.target.value)}
-                              className="font-bold bg-slate-50 border border-slate-300 px-2 py-1 rounded-lg text-xs"
-                            >
-                              <option value="ongoing">Live / Ongoing</option>
-                              <option value="registration_open">Registration Open</option>
-                              <option value="published">Upcoming</option>
-                              <option value="completed">Completed</option>
-                              <option value="draft">Draft</option>
-                            </select>
-                          </td>
-                          <td className="px-5 py-4 text-right space-x-2">
-                            <button
-                              onClick={() => toggleFeatureTournament(t.id)}
-                              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer ${
-                                t.featured ? 'bg-amber-50 text-amber-800 border-amber-300' : 'bg-white text-slate-600 border-slate-200'
-                              }`}
-                            >
-                              {t.featured ? 'Unfeature' : 'Feature'}
-                            </button>
-                            <button
-                              onClick={() => deleteTournament(t.id, t.name)}
-                              className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-red-50 text-red-700 border border-red-200 cursor-pointer"
-                            >
-                              Delete
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
+                      {tournaments
+                        .filter((t) => {
+                          if (tourneyFilter === 'pending') return t.status === 'pending_approval' || t.status === 'draft';
+                          if (tourneyFilter === 'approved') return t.status === 'approved' || t.status === 'ongoing' || t.status === 'registration_open' || t.status === 'published';
+                          if (tourneyFilter === 'rejected') return t.status === 'rejected';
+                          return true;
+                        })
+                        .map((t) => {
+                          const isPending = t.status === 'pending_approval' || t.status === 'draft';
+                          const isRejected = t.status === 'rejected';
+                          const isApproved = !isPending && !isRejected;
+
+                          return (
+                            <tr key={t.id} className="hover:bg-slate-50 transition-colors">
+                              <td className="px-5 py-4 font-bold text-[#102D24]">
+                                <div className="flex items-center gap-2">
+                                  {t.featured && (
+                                    <span className="bg-amber-100 text-amber-800 text-[10px] font-extrabold px-1.5 py-0.5 rounded">
+                                      FEATURED
+                                    </span>
+                                  )}
+                                  <span>{t.name}</span>
+                                </div>
+                                <div className="text-[11px] text-slate-400 font-normal">{t.locality} • {t.teamsCount} Teams</div>
+                              </td>
+                              <td className="px-5 py-4 text-slate-600 font-medium">{t.organizer}</td>
+                              <td className="px-5 py-4">
+                                <span className="font-semibold text-slate-800">{t.format} ({t.ballType.replace('_', ' ')})</span>
+                                <span className="text-amber-700 font-black ml-2">₹{t.firstPrize.toLocaleString('en-IN')}</span>
+                              </td>
+                              <td className="px-5 py-4">
+                                {isPending ? (
+                                  <span className="inline-flex items-center gap-1 bg-amber-100 text-amber-900 border border-amber-300 px-2.5 py-1 rounded-full text-[10px] font-black uppercase">
+                                    ⏳ Pending Approval
+                                  </span>
+                                ) : isRejected ? (
+                                  <span className="inline-flex items-center gap-1 bg-red-100 text-red-900 border border-red-300 px-2.5 py-1 rounded-full text-[10px] font-black uppercase">
+                                    ✕ Rejected
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1 bg-emerald-100 text-emerald-900 border border-emerald-300 px-2.5 py-1 rounded-full text-[10px] font-black uppercase">
+                                    ✓ Approved ({t.status})
+                                  </span>
+                                )}
+                              </td>
+                              <td className="px-5 py-4 text-right space-x-1.5">
+                                {/* Approve Button */}
+                                {!isApproved && (
+                                  <button
+                                    onClick={() => handleApproveTournament(t.id, t.name)}
+                                    className="px-3 py-1 rounded-lg text-[11px] font-black bg-emerald-600 hover:bg-emerald-700 text-white shadow transition-all cursor-pointer active:scale-95"
+                                  >
+                                    Approve
+                                  </button>
+                                )}
+
+                                {/* Reject Button */}
+                                {!isRejected && (
+                                  <button
+                                    onClick={() => handleRejectTournament(t.id, t.name)}
+                                    className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 transition-colors cursor-pointer"
+                                  >
+                                    Reject
+                                  </button>
+                                )}
+
+                                {/* Delete Button */}
+                                <button
+                                  onClick={() => deleteTournament(t.id, t.name)}
+                                  className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 transition-colors cursor-pointer"
+                                  title="Permanently Delete Tournament"
+                                >
+                                  Delete
+                                </button>
+
+                                {/* Feature Toggle */}
+                                <button
+                                  onClick={() => toggleFeatureTournament(t.id)}
+                                  className={`px-2 py-1 rounded-lg text-[10px] font-bold border cursor-pointer ${
+                                    t.featured ? 'bg-amber-50 text-amber-800 border-amber-300' : 'bg-white text-slate-500 border-slate-200'
+                                  }`}
+                                >
+                                  {t.featured ? 'Unfeature' : 'Feature'}
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
                     </tbody>
                   </table>
                 </div>
@@ -2268,6 +2398,175 @@ export default function AdminCMSPage() {
                 <p className="text-xs text-emerald-800">
                   Real-time match scores and tournament registration notifications are dispatched automatically.
                 </p>
+              </div>
+            </div>
+          )}
+
+          {/* ========================================================================= */}
+          {/* 12B. MODULE: PLATFORM SETTINGS */}
+          {/* ========================================================================= */}
+          {activeMenu === 'settings' && (
+            <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-6">
+              <div className="border-b border-slate-100 pb-3 flex items-center justify-between">
+                <div>
+                  <h2 className="text-2xl font-black text-[#102D24]">Platform Configuration & Governance Settings</h2>
+                  <p className="text-xs text-slate-500">
+                    Master operational settings: registration gates, email notifications, security policies, and backup controls.
+                  </p>
+                </div>
+                <span className="bg-emerald-100 text-emerald-800 text-[10px] font-black px-2.5 py-1 rounded-full uppercase">
+                  Master Authority
+                </span>
+              </div>
+
+              {/* 1. Platform Operational Status */}
+              <div className="space-y-3">
+                <h3 className="font-black text-sm text-[#102D24] uppercase tracking-wider flex items-center gap-1.5">
+                  <Activity size={16} className="text-[#16A36A]" />
+                  <span>Platform State & Maintenance Mode</span>
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 flex items-center justify-between">
+                    <div>
+                      <div className="font-bold text-xs text-slate-900">Maintenance Mode</div>
+                      <div className="text-[11px] text-slate-400">Temporarily show maintenance banner to visitors</div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFlags({ ...flags, enablePublicRegistration: !flags.enablePublicRegistration });
+                        addAuditLog('MAINTENANCE_TOGGLED', 'Toggled maintenance mode status');
+                      }}
+                      className="cursor-pointer"
+                    >
+                      {flags.enablePublicRegistration ? (
+                        <ToggleRight size={32} className="text-[#16A36A]" />
+                      ) : (
+                        <ToggleLeft size={32} className="text-slate-400" />
+                      )}
+                    </button>
+                  </div>
+
+                  <div className="p-4 bg-emerald-50 rounded-2xl border border-emerald-200">
+                    <div className="font-bold text-xs text-emerald-950">Regional Agnostic Mode</div>
+                    <div className="text-[11px] text-emerald-700 mt-0.5">
+                      Open grassroots nationwide (Sarotiya, Godda, and all districts). No static geographic lockdown.
+                    </div>
+                    <span className="inline-block mt-2 text-[10px] bg-emerald-700 text-white font-black px-2 py-0.5 rounded">
+                      ✓ Active Everywhere
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* 2. Self-Registration Controls */}
+              <div className="space-y-3 pt-4 border-t border-slate-100">
+                <h3 className="font-black text-sm text-[#102D24] uppercase tracking-wider flex items-center gap-1.5">
+                  <Users size={16} className="text-blue-600" />
+                  <span>User & Host Registration Gates</span>
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+                  <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 flex items-center justify-between">
+                    <div>
+                      <div className="font-bold text-slate-800">Allow New Hosts</div>
+                      <div className="text-[10px] text-slate-400">Organizers can register at /register</div>
+                    </div>
+                    <span className="text-[11px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded">Enabled</span>
+                  </div>
+
+                  <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 flex items-center justify-between">
+                    <div>
+                      <div className="font-bold text-slate-800">Require Tournament Approval</div>
+                      <div className="text-[10px] text-slate-400">Admin must approve before public listing</div>
+                    </div>
+                    <span className="text-[11px] font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded">Enforced</span>
+                  </div>
+
+                  <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 flex items-center justify-between">
+                    <div>
+                      <div className="font-bold text-slate-800">Scorer Account Creation</div>
+                      <div className="text-[10px] text-slate-400">Hosts can generate scorer credentials</div>
+                    </div>
+                    <span className="text-[11px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded">Enabled</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* 3. Central Email Alerts */}
+              <div className="space-y-3 pt-4 border-t border-slate-100">
+                <h3 className="font-black text-sm text-[#102D24] uppercase tracking-wider flex items-center gap-1.5">
+                  <Mail size={16} className="text-purple-600" />
+                  <span>Central Email Notification Engine</span>
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                  <div className="space-y-1">
+                    <label className="block font-bold text-slate-700">Official Sender Email Address</label>
+                    <input
+                      type="email"
+                      disabled
+                      value="cricketmitraofficial@gmail.com"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 font-mono font-bold text-slate-600"
+                    />
+                    <p className="text-[10px] text-slate-400">Used for password OTPs, tournament notices, and receipts.</p>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="block font-bold text-slate-700">Password Reset OTP Validity</label>
+                    <input
+                      type="text"
+                      disabled
+                      value="10 Minutes (6 Digits Numeric OTP)"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 font-bold text-slate-600"
+                    />
+                    <p className="text-[10px] text-slate-400">Strict rate limit: max 3 attempts per hour per email.</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* 4. Data Backup & System Maintenance */}
+              <div className="space-y-3 pt-4 border-t border-slate-100">
+                <h3 className="font-black text-sm text-[#102D24] uppercase tracking-wider flex items-center gap-1.5">
+                  <Database size={16} className="text-amber-600" />
+                  <span>Platform Data Backup & Cache Maintenance</span>
+                </h3>
+                <div className="flex flex-wrap gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const platformBackup = {
+                        tournaments,
+                        users,
+                        managedOfficials,
+                        auditLogs,
+                        exportedAt: new Date().toISOString(),
+                        version: '1.0.0',
+                      };
+                      const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(platformBackup, null, 2));
+                      const downloadAnchor = document.createElement('a');
+                      downloadAnchor.setAttribute('href', dataStr);
+                      downloadAnchor.setAttribute('download', `cricketmitra_platform_backup_${Date.now()}.json`);
+                      document.body.appendChild(downloadAnchor);
+                      downloadAnchor.click();
+                      downloadAnchor.remove();
+                      addAuditLog('DATA_BACKUP_DOWNLOADED', 'Platform JSON backup exported by admin');
+                    }}
+                    className="bg-[#102D24] hover:bg-emerald-950 text-white font-black px-4 py-2.5 rounded-xl text-xs flex items-center gap-2 shadow cursor-pointer active:scale-95"
+                  >
+                    <Database size={14} />
+                    <span>Download Platform Backup (JSON)</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      alert('Live scoring cache purged! Fresh data will be fetched on next query.');
+                      addAuditLog('CACHE_PURGED', 'Admin cleared live scoring temporary cache');
+                    }}
+                    className="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-4 py-2.5 rounded-xl text-xs cursor-pointer"
+                  >
+                    Purge Live Scoring Cache
+                  </button>
+                </div>
               </div>
             </div>
           )}

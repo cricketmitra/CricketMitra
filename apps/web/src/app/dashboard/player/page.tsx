@@ -29,6 +29,11 @@ import {
   AlertTriangle,
   CheckCircle2,
   Gift,
+  Settings,
+  Bell,
+  KeyRound,
+  Download,
+  Smartphone,
 } from 'lucide-react';
 import { getCurrentSession, clearSession, UserSession } from '../../../lib/authService';
 import { PlayerIdCardModal } from '../../../components/PlayerIdCardModal';
@@ -45,7 +50,7 @@ export default function PlayerDashboardPage() {
   const [inaamModalOpen, setInaamModalOpen] = useState(false);
   const [upiId, setUpiId] = useState('vickysingh18@upi');
   const [activeMenu, setActiveMenu] = useState<
-    'overview' | 'profile' | 'performance' | 'privacy' | 'honors' | 'history' | 'idcard' | 'ai_scout' | 'inaam'
+    'overview' | 'profile' | 'performance' | 'privacy' | 'honors' | 'history' | 'idcard' | 'ai_scout' | 'inaam' | 'settings'
   >('overview');
 
   // Editable Player Characteristics
@@ -58,6 +63,13 @@ export default function PlayerDashboardPage() {
   const [privacyHidden, setPrivacyHidden] = useState(true);
   const [profilePhotoUrl, setProfilePhotoUrl] = useState('');
   const [saveSuccess, setSaveSuccess] = useState(false);
+
+  // Settings State
+  const [playerWhatsapp, setPlayerWhatsapp] = useState('+91 98765 43210');
+  const [matchAlertsWhatsapp, setMatchAlertsWhatsapp] = useState(true);
+  const [milestoneAlerts, setMilestoneAlerts] = useState(true);
+  const [scoutingPublic, setScoutingPublic] = useState(true);
+  const [settingsSaved, setSettingsSaved] = useState(false);
 
   useEffect(() => {
     const s = getCurrentSession();
@@ -86,6 +98,7 @@ export default function PlayerDashboardPage() {
     { id: 'honors', label: 'Honors', icon: Award, count: 3 },
     { id: 'inaam', label: 'Rewards', icon: Gift, badgeColor: 'bg-amber-400 text-black', count: '₹1.5k' },
     { id: 'history', label: 'History', icon: History },
+    { id: 'settings', label: 'Settings', icon: Settings },
   ];
 
   return (
@@ -652,6 +665,188 @@ export default function PlayerDashboardPage() {
                       </div>
                     </div>
                   ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Settings Section */}
+          {activeMenu === 'settings' && (
+            <div className="space-y-6">
+              <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-slate-100">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-100">
+                  <div>
+                    <h2 className="text-xl font-black text-[#102D24] flex items-center gap-2">
+                      <Settings className="w-5 h-5 text-emerald-600" />
+                      Player Profile & Account Settings
+                    </h2>
+                    <p className="text-sm text-slate-500 mt-1">
+                      Manage your contact details, match alert preferences, prize money UPI, and digital career resume.
+                    </p>
+                  </div>
+                  {settingsSaved && (
+                    <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold border border-emerald-200">
+                      <Check className="w-4 h-4" /> Settings Saved!
+                    </div>
+                  )}
+                </div>
+
+                <div className="mt-6 space-y-6">
+                  {/* Contact & Verification Info */}
+                  <div>
+                    <h3 className="text-xs font-black uppercase tracking-wider text-slate-400 mb-4 flex items-center gap-2">
+                      <Smartphone className="w-4 h-4 text-emerald-600" />
+                      WhatsApp & Verification Contact
+                    </h3>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1">
+                          WhatsApp Number (Used for Duplicate Identification)
+                        </label>
+                        <input
+                          type="text"
+                          value={playerWhatsapp}
+                          onChange={(e) => setPlayerWhatsapp(e.target.value)}
+                          className="w-full px-3.5 py-2.5 bg-slate-50 rounded-xl border border-slate-200 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                        />
+                        <p className="text-[11px] text-slate-400 mt-1">
+                          Guarantees your career stats stay linked even if you play for different tournament teams.
+                        </p>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1">
+                          Prize Money UPI ID (Inaam Direct Transfer)
+                        </label>
+                        <input
+                          type="text"
+                          value={upiId}
+                          onChange={(e) => setUpiId(e.target.value)}
+                          className="w-full px-3.5 py-2.5 bg-slate-50 rounded-xl border border-slate-200 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                        />
+                        <p className="text-[11px] text-slate-400 mt-1">
+                          Man of the Match cash prizes will be sent directly to this VPA.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Match Notifications */}
+                  <div>
+                    <h3 className="text-xs font-black uppercase tracking-wider text-slate-400 mb-4 flex items-center gap-2">
+                      <Bell className="w-4 h-4 text-amber-500" />
+                      Alerts & Notifications
+                    </h3>
+                    <div className="space-y-3">
+                      <label className="flex items-center justify-between p-4 rounded-2xl bg-slate-50 hover:bg-slate-100/80 cursor-pointer border border-slate-100 transition-colors">
+                        <div>
+                          <p className="font-bold text-sm text-[#102D24]">Playing XI WhatsApp Notification</p>
+                          <p className="text-xs text-slate-500">
+                            Receive an instant WhatsApp message when the team manager or captain adds you to the match lineup.
+                          </p>
+                        </div>
+                        <input
+                          type="checkbox"
+                          checked={matchAlertsWhatsapp}
+                          onChange={(e) => setMatchAlertsWhatsapp(e.target.checked)}
+                          className="w-5 h-5 rounded text-emerald-600 focus:ring-emerald-500"
+                        />
+                      </label>
+
+                      <label className="flex items-center justify-between p-4 rounded-2xl bg-slate-50 hover:bg-slate-100/80 cursor-pointer border border-slate-100 transition-colors">
+                        <div>
+                          <p className="font-bold text-sm text-[#102D24]">Personal Milestone & MoTM Alerts</p>
+                          <p className="text-xs text-slate-500">
+                            Get notified whenever you score 50+, take 3+ wickets, or win Man of the Match with poster download link.
+                          </p>
+                        </div>
+                        <input
+                          type="checkbox"
+                          checked={milestoneAlerts}
+                          onChange={(e) => setMilestoneAlerts(e.target.checked)}
+                          className="w-5 h-5 rounded text-emerald-600 focus:ring-emerald-500"
+                        />
+                      </label>
+                    </div>
+                  </div>
+
+                  {/* Scouting Visibility */}
+                  <div>
+                    <h3 className="text-xs font-black uppercase tracking-wider text-slate-400 mb-4 flex items-center gap-2">
+                      <ShieldCheck className="w-4 h-4 text-indigo-500" />
+                      Career Visibility & Scouting
+                    </h3>
+                    <div className="space-y-3">
+                      <label className="flex items-center justify-between p-4 rounded-2xl bg-slate-50 hover:bg-slate-100/80 cursor-pointer border border-slate-100 transition-colors">
+                        <div>
+                          <p className="font-bold text-sm text-[#102D24]">Public Scouting & Auction Pool</p>
+                          <p className="text-xs text-slate-500">
+                            Allow organizers and team owners across tournaments to scout your career batting & bowling stats for upcoming player auctions.
+                          </p>
+                        </div>
+                        <input
+                          type="checkbox"
+                          checked={scoutingPublic}
+                          onChange={(e) => setScoutingPublic(e.target.checked)}
+                          className="w-5 h-5 rounded text-emerald-600 focus:ring-emerald-500"
+                        />
+                      </label>
+                    </div>
+                  </div>
+
+                  {/* Export Resume */}
+                  <div>
+                    <h3 className="text-xs font-black uppercase tracking-wider text-slate-400 mb-4 flex items-center gap-2">
+                      <Download className="w-4 h-4 text-slate-500" />
+                      Career Data Backup
+                    </h3>
+                    <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-between">
+                      <div>
+                        <p className="font-bold text-sm text-[#102D24]">Export Digital Career Resume</p>
+                        <p className="text-xs text-slate-500">
+                          Download a complete verified record of all {session?.name || playerName} matches, venues played, and honors in JSON format.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const resumeData = {
+                            player: playerName,
+                            role: playingRole,
+                            jersey: jerseyNumber,
+                            totalMatches: 24,
+                            totalRuns: 385,
+                            totalWickets: 19,
+                            upi: upiId,
+                            exportedAt: new Date().toISOString()
+                          };
+                          const blob = new Blob([JSON.stringify(resumeData, null, 2)], { type: 'application/json' });
+                          const url = URL.createObjectURL(blob);
+                          const a = document.createElement('a');
+                          a.href = url;
+                          a.download = `${playerName.toLowerCase().replace(/\s+/g, '_')}_career_resume.json`;
+                          a.click();
+                        }}
+                        className="px-4 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-100 shadow-sm transition-all"
+                      >
+                        Download Resume
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Save button */}
+                  <div className="pt-4 flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSettingsSaved(true);
+                        setTimeout(() => setSettingsSaved(false), 3000);
+                      }}
+                      className="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm transition-all"
+                    >
+                      Save Player Settings
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>

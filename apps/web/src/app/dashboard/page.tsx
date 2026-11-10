@@ -49,6 +49,8 @@ import {
   MessageCircle,
   RefreshCw,
   Trash2,
+  Building2,
+  CreditCard,
 } from 'lucide-react';
 import {
   getCurrentSession,
@@ -142,6 +144,19 @@ export default function OrganizerDashboardPage() {
     noBallPenalty: 1,
     superOver: true,
   });
+
+  // Organizer Settings State
+  const [organizerClubName, setOrganizerClubName] = useState('Youth Cricket Club');
+  const [organizerGroundName, setOrganizerGroundName] = useState('Town Stadium Ground');
+  const [organizerContactPhone, setOrganizerContactPhone] = useState('+91 98765 43211');
+  const [organizerContactEmail, setOrganizerContactEmail] = useState('organizer@cricketmitra.in');
+  const [organizerUpiId, setOrganizerUpiId] = useState('cricketclub@upi');
+  const [organizerUpiName, setOrganizerUpiName] = useState('Sports Committee');
+  const [autoApproveTeams, setAutoApproveTeams] = useState(false);
+  const [allowReentrySetting, setAllowReentrySetting] = useState(false);
+  const [allowMultiTeamPlayerSetting, setAllowMultiTeamPlayerSetting] = useState(false);
+  const [allowGroundCash, setAllowGroundCash] = useState(true);
+  const [settingsSuccessNotice, setSettingsSuccessNotice] = useState(false);
 
   // Organizer Tournaments State
   const [myTournaments, setMyTournaments] = useState([
@@ -2289,30 +2304,199 @@ export default function OrganizerDashboardPage() {
             />
           )}
 
-          {/* 9. SETTINGS */}
+          {/* 9. COMPREHENSIVE ORGANIZER SETTINGS */}
           {activeMenu === 'settings' && (
-            <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
-              <h2 className="text-xl font-black text-[#102D24]">Organizer Club Profile</h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+            <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Club Name</label>
-                  <input
-                    type="text"
-                    disabled
-                    value="Sarotiya Youth Cricket Club"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-slate-600 font-bold"
-                  />
+                  <h2 className="text-2xl font-black text-[#102D24]">Tournament Host & Organizer Settings</h2>
+                  <p className="text-xs text-slate-500">
+                    Configure official club contacts, default match rules, payment settlement, and tournament governance policies.
+                  </p>
                 </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Registered Ground</label>
-                  <input
-                    type="text"
-                    disabled
-                    value="Gandhi Maidan, Sarotiya (PIN: 814165)"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-slate-600 font-bold"
-                  />
-                </div>
+                {settingsSuccessNotice && (
+                  <span className="bg-emerald-100 text-emerald-800 text-xs font-black px-3 py-1.5 rounded-xl flex items-center gap-1.5">
+                    <CheckCircle size={14} className="text-emerald-700" />
+                    <span>Organizer Settings Saved!</span>
+                  </span>
+                )}
               </div>
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  setSettingsSuccessNotice(true);
+                  setTimeout(() => setSettingsSuccessNotice(false), 3000);
+                }}
+                className="space-y-6 text-xs"
+              >
+                {/* 1. Club & Venue Profile */}
+                <div className="space-y-3">
+                  <h3 className="font-black text-sm text-[#102D24] uppercase tracking-wider flex items-center gap-1.5">
+                    <Building2 size={16} className="text-[#16A36A]" />
+                    <span>Club Identity & Home Grounds</span>
+                  </h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">Club / Association Name</label>
+                      <input
+                        type="text"
+                        value={organizerClubName}
+                        onChange={(e) => setOrganizerClubName(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold focus:outline-none focus:border-emerald-600"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">Registered Home Ground / Venue</label>
+                      <input
+                        type="text"
+                        value={organizerGroundName}
+                        onChange={(e) => setOrganizerGroundName(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold focus:outline-none focus:border-emerald-600"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">Host Official WhatsApp Mobile</label>
+                      <input
+                        type="tel"
+                        value={organizerContactPhone}
+                        onChange={(e) => setOrganizerContactPhone(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold focus:outline-none focus:border-emerald-600"
+                      />
+                      <p className="text-[10px] text-slate-400 mt-0.5">Used for captain notices and Baileys QR alerts.</p>
+                    </div>
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">Official Contact Email</label>
+                      <input
+                        type="email"
+                        value={organizerContactEmail}
+                        onChange={(e) => setOrganizerContactEmail(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold focus:outline-none focus:border-emerald-600"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* 2. Tournament Governance Rules Defaults */}
+                <div className="space-y-3 pt-4 border-t border-slate-100">
+                  <h3 className="font-black text-sm text-[#102D24] uppercase tracking-wider flex items-center gap-1.5">
+                    <ShieldCheck size={16} className="text-amber-600" />
+                    <span>Governance Rules & System Enforcement</span>
+                  </h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div className="bg-[#F4F7F5] p-3.5 rounded-2xl flex items-center justify-between">
+                      <div>
+                        <div className="font-bold text-slate-800">Auto-Approve Teams</div>
+                        <div className="text-[10px] text-slate-400">Accept entries automatically</div>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={autoApproveTeams}
+                        onChange={(e) => setAutoApproveTeams(e.target.checked)}
+                        className="w-4 h-4 accent-emerald-600"
+                      />
+                    </div>
+
+                    <div className="bg-[#F4F7F5] p-3.5 rounded-2xl flex items-center justify-between">
+                      <div>
+                        <div className="font-bold text-slate-800">Allow Team Re-Entry</div>
+                        <div className="text-[10px] text-slate-400">Eliminated teams wildcard entry</div>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={allowReentrySetting}
+                        onChange={(e) => setAllowReentrySetting(e.target.checked)}
+                        className="w-4 h-4 accent-emerald-600"
+                      />
+                    </div>
+
+                    <div className="bg-[#F4F7F5] p-3.5 rounded-2xl flex items-center justify-between">
+                      <div>
+                        <div className="font-bold text-slate-800">Multi-Team Player Rule</div>
+                        <div className="text-[10px] text-slate-400">Single player in multiple teams</div>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={allowMultiTeamPlayerSetting}
+                        onChange={(e) => setAllowMultiTeamPlayerSetting(e.target.checked)}
+                        className="w-4 h-4 accent-emerald-600"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* 3. UPI Settlement & Entry Fee Collection */}
+                <div className="space-y-3 pt-4 border-t border-slate-100">
+                  <h3 className="font-black text-sm text-[#102D24] uppercase tracking-wider flex items-center gap-1.5">
+                    <CreditCard size={16} className="text-purple-600" />
+                    <span>UPI Settlement & Entry Fee Collection</span>
+                  </h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">Organizer UPI ID</label>
+                      <input
+                        type="text"
+                        value={organizerUpiId}
+                        onChange={(e) => setOrganizerUpiId(e.target.value)}
+                        placeholder="e.g. cricketclub@upi"
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono font-bold focus:outline-none focus:border-emerald-600"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">Payee / Account Name</label>
+                      <input
+                        type="text"
+                        value={organizerUpiName}
+                        onChange={(e) => setOrganizerUpiName(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold focus:outline-none focus:border-emerald-600"
+                      />
+                    </div>
+                    <div className="bg-[#F4F7F5] p-3 rounded-2xl flex items-center justify-between">
+                      <div>
+                        <div className="font-bold text-slate-800">Allow Ground Cash</div>
+                        <div className="text-[10px] text-slate-400">Teams can settle fee on ground</div>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={allowGroundCash}
+                        onChange={(e) => setAllowGroundCash(e.target.checked)}
+                        className="w-4 h-4 accent-emerald-600"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-slate-100">
+                  <button
+                    type="submit"
+                    className="bg-[#102D24] hover:bg-emerald-900 text-white font-black px-6 py-2.5 rounded-xl text-xs shadow active:scale-95 transition-all cursor-pointer"
+                  >
+                    Save Organizer Settings
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const backup = {
+                        clubName: organizerClubName,
+                        ground: organizerGroundName,
+                        contact: organizerContactPhone,
+                        tournaments: myTournaments,
+                        exportedAt: new Date().toISOString(),
+                      };
+                      const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(backup, null, 2));
+                      const downloadAnchor = document.createElement('a');
+                      downloadAnchor.setAttribute('href', dataStr);
+                      downloadAnchor.setAttribute('download', `${organizerClubName.replace(/\s+/g, '_')}_tournaments.json`);
+                      document.body.appendChild(downloadAnchor);
+                      downloadAnchor.click();
+                      downloadAnchor.remove();
+                    }}
+                    className="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-4 py-2.5 rounded-xl text-xs transition-colors cursor-pointer"
+                  >
+                    Export Tournament Records (JSON)
+                  </button>
+                </div>
+              </form>
             </div>
           )}
 

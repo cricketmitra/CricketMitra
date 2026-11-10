@@ -100,6 +100,9 @@ export default function NewTournamentPage() {
     lbw_rule: 'No (Tennis Standard / नो LBW)',
     free_hit_rule: 'Yes (All No-Balls)',
     box_boundary_rule: 'No Obstruction (Open Ground)',
+    allow_team_reentry: false,
+    team_reentry_fee: 1000,
+    allow_multi_team_player: false,
   });
 
   useEffect(() => {
@@ -275,6 +278,19 @@ export default function NewTournamentPage() {
         formData.venue_name.trim(),
         `${formData.start_date} to ${formData.end_date}`
       );
+    }
+
+    // Persist tournament-specific governance rules for system enforcement
+    if (typeof window !== 'undefined') {
+      const tourneyRules = {
+        allow_team_reentry: formData.allow_team_reentry,
+        team_reentry_fee: formData.team_reentry_fee,
+        allow_multi_team_player: formData.allow_multi_team_player,
+        rules_hindi: formData.rules_hindi,
+        rules_english: formData.rules_english,
+      };
+      localStorage.setItem(`cricketmitra_tourney_rules_${tournamentSlug}`, JSON.stringify(tourneyRules));
+      localStorage.setItem(`cricketmitra_tourney_rules_${newTournamentId}`, JSON.stringify(tourneyRules));
     }
 
     setSubmittedReceipt({
@@ -1023,6 +1039,86 @@ export default function NewTournamentPage() {
                   />
                 </div>
               )}
+            </div>
+
+            {/* Special Governance Rules Enforced by System */}
+            <div className="bg-[#F4F7F5] p-4 rounded-2xl border border-slate-200 space-y-4">
+              <div className="border-b border-slate-200 pb-2">
+                <h4 className="text-xs font-black text-[#102D24] uppercase tracking-wider flex items-center gap-1.5">
+                  <ShieldCheck size={15} className="text-[#16A36A]" />
+                  <span>Tournament Rule Enforcement (सिस्टम द्वारा लागू नियम)</span>
+                </h4>
+                <p className="text-[11px] text-slate-500">
+                  Yeh rules system mein automatically enforce honge aur violation hone par system action mana karega.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* 1. Defeated Team Re-Entry */}
+                <div className="bg-white p-3.5 rounded-xl border border-slate-200 space-y-2">
+                  <label className="block text-xs font-black text-slate-800">
+                    1. Defeated Team Re-Entry (हारने के बाद दोबारा टीम एंट्री)?
+                  </label>
+                  <select
+                    value={formData.allow_team_reentry ? 'yes' : 'no'}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        allow_team_reentry: e.target.value === 'yes',
+                      })
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white"
+                  >
+                    <option value="no">No (Strict Knockout - हारने वाली टीम बाहर होगी)</option>
+                    <option value="yes">Yes (Host / Organizer दोबारा Re-Entry की अनुमति देगा)</option>
+                  </select>
+                  {formData.allow_team_reentry && (
+                    <div className="pt-1">
+                      <label className="block text-[11px] font-bold text-slate-600 mb-0.5">
+                        Re-Entry Fee (₹)
+                      </label>
+                      <input
+                        type="number"
+                        value={formData.team_reentry_fee}
+                        onChange={(e) =>
+                          setFormData({
+                            ...formData,
+                            team_reentry_fee: Number(e.target.value),
+                          })
+                        }
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold"
+                        placeholder="1000"
+                      />
+                    </div>
+                  )}
+                  <p className="text-[10px] text-slate-400">
+                    Agar &apos;No&apos; hai to harne ke baad koi bhi team dobara register nahi kar payegi.
+                  </p>
+                </div>
+
+                {/* 2. Multi-Team Player Rule */}
+                <div className="bg-white p-3.5 rounded-xl border border-slate-200 space-y-2">
+                  <label className="block text-xs font-black text-slate-800">
+                    2. Multi-Team Player Rule (एक ही टूर्नामेंट में 2 टीम से खेलना)?
+                  </label>
+                  <select
+                    value={formData.allow_multi_team_player ? 'yes' : 'no'}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        allow_multi_team_player: e.target.value === 'yes',
+                      })
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white"
+                  >
+                    <option value="no">Disallow (1 Player = 1 Team only - Fair Play Rule)</option>
+                    <option value="yes">Allow (खिलाड़ी दूसरी टीम से भी खेल सकता है)</option>
+                  </select>
+                  <p className="text-[10px] text-slate-400">
+                    Disallow hone par agar koi player pehle se kisi aur team ke squad mein hai to system usko doosri team mein lene se mana karega. Ek khiladi multiple alag tournaments mein hamesha khel sakta hai.
+                  </p>
+                </div>
+              </div>
             </div>
 
             {/* Banner photo */}

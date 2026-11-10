@@ -27,12 +27,18 @@ import {
   Gavel,
   QrCode,
   CreditCard,
+  Search,
 } from 'lucide-react';
 import { getCurrentSession, clearSession, UserSession } from '../../../lib/authService';
 import { PlayerIdCardModal } from '../../../components/PlayerIdCardModal';
 import { AuctionRoomModal } from '../../../components/AuctionRoomModal';
 import { TeamTournamentEntryModal } from '../../../components/TeamTournamentEntryModal';
 import ImageUpload from '../../../components/ImageUpload';
+import PlayerCombobox from '../../../components/PlayerCombobox';
+import {
+  validatePlayerTournamentEligibility,
+  enrollPlayerInTournamentSquad,
+} from '../../../lib/playerService';
 import { useSiteBranding } from '../../../lib/brandingContext';
 
 export default function TeamCaptainDashboardPage() {
@@ -43,6 +49,18 @@ export default function TeamCaptainDashboardPage() {
   const [auctionOpen, setAuctionOpen] = useState(false);
   const [entryModalOpen, setEntryModalOpen] = useState(false);
   const [teamLogoUrl, setTeamLogoUrl] = useState('/favicon.svg');
+
+  // Editable Team Settings State
+  const [teamName, setTeamName] = useState('Sarotiya Super Kings');
+  const [shortCode, setShortCode] = useState('SSK');
+  const [homeGround, setHomeGround] = useState('Gandhi Maidan');
+  const [captainPhone, setCaptainPhone] = useState('+91 98765 43213');
+  const [primaryColor, setPrimaryColor] = useState('#102D24');
+  const [secondaryColor, setSecondaryColor] = useState('#F4B942');
+  const [openTrials, setOpenTrials] = useState(true);
+  const [whatsappMatchAlerts, setWhatsappMatchAlerts] = useState(true);
+  const [whatsappTossAlerts, setWhatsappTossAlerts] = useState(true);
+  const [settingsSuccess, setSettingsSuccess] = useState(false);
   const [selectedTournamentForEntry, setSelectedTournamentForEntry] = useState<any>({
     tournamentId: 'tr2',
     tournamentName: 'Mahagama Champions Trophy 2026',
@@ -171,9 +189,51 @@ export default function TeamCaptainDashboardPage() {
       },
     ]);
     setNewPlayer({ name: '', role: 'All-Rounder', batting: 'Right Hand', bowling: 'Right-arm Medium', jersey: 25 });
-    setTeamNotice('New player successfully enrolled into Sarotiya Super Kings squad.');
+    setTeamNotice('New player successfully enrolled into squad.');
     setActiveMenu('squad');
     setTimeout(() => setTeamNotice(null), 3000);
+  };
+
+  const handleSelectPlayerFromCombobox = (player: any) => {
+    const already = squad.some(
+      (p) => p.name.toLowerCase().includes(player.full_name.toLowerCase())
+    );
+    if (already) {
+      setTeamNotice(`⚠️ ${player.full_name} is already in your squad!`);
+      setTimeout(() => setTeamNotice(null), 4000);
+      return;
+    }
+
+    const eligibility = validatePlayerTournamentEligibility(
+      player.id,
+      'tr1',
+      'tm-ssk',
+      false
+    );
+
+    if (!eligibility.eligible) {
+      setTeamNotice(`❌ ${eligibility.reason}`);
+      setTimeout(() => setTeamNotice(null), 6000);
+      return;
+    }
+
+    enrollPlayerInTournamentSquad(player.id, 'tr1', 'tm-ssk');
+
+    const newEntry = {
+      id: player.id || `p-${Date.now()}`,
+      name: player.full_name,
+      role: player.playing_role,
+      batting: player.batting_style,
+      bowling: player.bowling_style,
+      runs: player.runs || 0,
+      wickets: player.wickets || 0,
+      inPlayingXI: false,
+      jersey: squad.length + 1,
+    };
+
+    setSquad((prev) => [...prev, newEntry]);
+    setTeamNotice(`✓ Added ${player.full_name} (${player.city}) to squad! Career stats preserved (${player.runs} runs, ${player.wickets} wkts).`);
+    setTimeout(() => setTeamNotice(null), 4000);
   };
 
   const playingXICount = squad.filter((p) => p.inPlayingXI).length;
@@ -531,11 +591,39 @@ export default function TeamCaptainDashboardPage() {
             </div>
           )}
 
-          {/* 4. ENROLL PLAYER */}
+          {/* 4. ENROLL PLAYER WITH DEDUPLICATION & DROPDOWN SEARCH */}
           {activeMenu === 'enroll' && (
-            <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
-              <h2 className="text-2xl font-black text-[#102D24]">Enroll New Player to Squad</h2>
-              <p className="text-xs text-slate-500">Provide player credentials and primary playing skill set.</p>
+            <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-6">
+              <div>
+                <h2 className="text-2xl font-black text-[#102D24]">Enroll Player to Squad</h2>
+                <p className="text-xs text-slate-500">
+                  Search the verified database or register a new player. Existing players will retain their career runs and wickets automatically.
+                </p>
+              </div>
+
+              {/* 1. Search & Pick Existing Player Dropdown */}
+              <div className="bg-[#F4F7F5] p-5 rounded-2xl border border-slate-200 space-y-3">
+                <div>
+                  <h3 className="text-xs font-black text-[#102D24] uppercase tracking-wider flex items-center gap-1.5">
+                    <Search size={14} className="text-[#16A36A]" />
+                    <span>Search Player Database (Dropdown Search & Pick)</span>
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    Type a player name or mobile number. If the player already exists, their profile is picked without duplicate creation.
+                  </p>
+                </div>
+
+                <PlayerCombobox
+                  onSelectPlayer={handleSelectPlayerFromCombobox}
+                  teamName={teamName}
+                />
+              </div>
+
+              {/* 2. Divider */}
+              <div className="relative flex items-center justify-center my-4">
+                <div className="border-t border-slate-200 w-full"></div>
+                <span className="bg-white px-3 text-[11px] font-bold text-slate-400 uppercase">Or Manual Entry</span>
+              </div>
 
               <form onSubmit={handleAddPlayer} className="space-y-4 text-xs">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -714,41 +802,198 @@ export default function TeamCaptainDashboardPage() {
             </div>
           )}
 
-          {/* 7. SETTINGS */}
+          {/* 7. COMPREHENSIVE TEAM SETTINGS */}
           {activeMenu === 'settings' && (
-            <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
-              <h2 className="text-2xl font-black text-[#102D24]">Club Identity</h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+            <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Club Name</label>
-                  <input
-                    type="text"
-                    disabled
-                    value="Sarotiya Super Kings"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 font-bold"
-                  />
+                  <h2 className="text-2xl font-black text-[#102D24]">Team & Captain Settings</h2>
+                  <p className="text-xs text-slate-500">
+                    Manage club branding, captain contact, WhatsApp alert preferences, and squad recruitment.
+                  </p>
                 </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Short Code</label>
-                  <input
-                    type="text"
-                    disabled
-                    value="SSK"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 font-bold"
-                  />
-                </div>
+                {settingsSuccess && (
+                  <span className="bg-emerald-100 text-emerald-800 text-xs font-black px-3 py-1.5 rounded-xl flex items-center gap-1.5">
+                    <CheckCircle size={14} className="text-emerald-700" />
+                    <span>Settings Saved Successfully!</span>
+                  </span>
+                )}
               </div>
 
-              <div className="pt-2">
-                <ImageUpload
-                  label="Official Team Crest / Logo"
-                  value={teamLogoUrl}
-                  onChange={setTeamLogoUrl}
-                  aspectRatio="square"
-                  placeholderText="Upload Club Logo"
-                  helperText="Official emblem shown on points table and match scorecards"
-                />
-              </div>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  setSettingsSuccess(true);
+                  setTimeout(() => setSettingsSuccess(false), 3000);
+                }}
+                className="space-y-6 text-xs"
+              >
+                {/* 1. Identity */}
+                <div className="space-y-3">
+                  <h3 className="font-black text-sm text-[#102D24] uppercase tracking-wider flex items-center gap-1.5">
+                    <Shield size={16} className="text-[#16A36A]" />
+                    <span>Club Identity & Home Ground</span>
+                  </h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">Club / Team Name</label>
+                      <input
+                        type="text"
+                        value={teamName}
+                        onChange={(e) => setTeamName(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold focus:outline-none focus:border-emerald-600"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">Short Code (3-4 Letters)</label>
+                      <input
+                        type="text"
+                        value={shortCode}
+                        onChange={(e) => setShortCode(e.target.value.toUpperCase())}
+                        maxLength={5}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono font-bold focus:outline-none focus:border-emerald-600"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">Home Ground / City</label>
+                      <input
+                        type="text"
+                        value={homeGround}
+                        onChange={(e) => setHomeGround(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold focus:outline-none focus:border-emerald-600"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* 2. Captain Contact & Jersey Colors */}
+                <div className="space-y-3">
+                  <h3 className="font-black text-sm text-[#102D24] uppercase tracking-wider flex items-center gap-1.5">
+                    <Shirt size={16} className="text-amber-600" />
+                    <span>Captain Contact & Team Jersey Colors</span>
+                  </h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">Captain WhatsApp Mobile</label>
+                      <input
+                        type="tel"
+                        value={captainPhone}
+                        onChange={(e) => setCaptainPhone(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold focus:outline-none focus:border-emerald-600"
+                      />
+                      <p className="text-[10px] text-slate-400 mt-0.5">Used for match timings & toss alerts.</p>
+                    </div>
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">Primary Jersey Color</label>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="color"
+                          value={primaryColor}
+                          onChange={(e) => setPrimaryColor(e.target.value)}
+                          className="w-9 h-9 rounded-xl border border-slate-300 p-0.5 cursor-pointer"
+                        />
+                        <span className="font-mono text-slate-600">{primaryColor}</span>
+                      </div>
+                    </div>
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">Secondary Accent Color</label>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="color"
+                          value={secondaryColor}
+                          onChange={(e) => setSecondaryColor(e.target.value)}
+                          className="w-9 h-9 rounded-xl border border-slate-300 p-0.5 cursor-pointer"
+                        />
+                        <span className="font-mono text-slate-600">{secondaryColor}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 3. Alerts & Squad Recruitment */}
+                <div className="space-y-3">
+                  <h3 className="font-black text-sm text-[#102D24] uppercase tracking-wider flex items-center gap-1.5">
+                    <Clock size={16} className="text-purple-600" />
+                    <span>Match Alerts & Recruitment Rules</span>
+                  </h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div className="bg-[#F4F7F5] p-3.5 rounded-2xl flex items-center justify-between">
+                      <div>
+                        <div className="font-bold text-slate-800">WhatsApp Match Reminders</div>
+                        <div className="text-[10px] text-slate-400">Receive fixture alerts 2h prior</div>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={whatsappMatchAlerts}
+                        onChange={(e) => setWhatsappMatchAlerts(e.target.checked)}
+                        className="w-4 h-4 accent-emerald-600"
+                      />
+                    </div>
+
+                    <div className="bg-[#F4F7F5] p-3.5 rounded-2xl flex items-center justify-between">
+                      <div>
+                        <div className="font-bold text-slate-800">WhatsApp Toss Results</div>
+                        <div className="text-[10px] text-slate-400">Instant toss outcome on phone</div>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={whatsappTossAlerts}
+                        onChange={(e) => setWhatsappTossAlerts(e.target.checked)}
+                        className="w-4 h-4 accent-emerald-600"
+                      />
+                    </div>
+
+                    <div className="bg-[#F4F7F5] p-3.5 rounded-2xl flex items-center justify-between">
+                      <div>
+                        <div className="font-bold text-slate-800">Open for Player Trials</div>
+                        <div className="text-[10px] text-slate-400">Accept local player requests</div>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={openTrials}
+                        onChange={(e) => setOpenTrials(e.target.checked)}
+                        className="w-4 h-4 accent-emerald-600"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* 4. Crest Upload */}
+                <div className="pt-2">
+                  <ImageUpload
+                    label="Official Team Crest / Logo"
+                    value={teamLogoUrl}
+                    onChange={setTeamLogoUrl}
+                    aspectRatio="square"
+                    placeholderText="Upload Club Logo"
+                    helperText="Official emblem shown on points table and match scorecards"
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-slate-100">
+                  <button
+                    type="submit"
+                    className="bg-[#102D24] hover:bg-emerald-900 text-white font-black px-6 py-2.5 rounded-xl text-xs shadow active:scale-95 transition-all cursor-pointer"
+                  >
+                    Save Team Settings
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(squad, null, 2));
+                      const downloadAnchor = document.createElement('a');
+                      downloadAnchor.setAttribute('href', dataStr);
+                      downloadAnchor.setAttribute('download', `${shortCode}_squad_roster.json`);
+                      document.body.appendChild(downloadAnchor);
+                      downloadAnchor.click();
+                      downloadAnchor.remove();
+                    }}
+                    className="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-4 py-2.5 rounded-xl text-xs transition-colors cursor-pointer"
+                  >
+                    Download Squad Roster (JSON)
+                  </button>
+                </div>
+              </form>
             </div>
           )}
         </main>

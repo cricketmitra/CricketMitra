@@ -79,6 +79,11 @@ export interface Tournament {
     overs: number;
     ball_type: BallType;
     rules: string[];
+    rules_hindi?: string[];
+    allow_team_reentry?: boolean;
+    team_reentry_fee?: number;
+    allow_multi_team_player_in_same_tournament?: boolean;
+    allow_player_multiple_tournaments?: boolean;
     team_limit: number;
     registered_teams_count: number;
     description: string;
@@ -116,6 +121,8 @@ export interface Player {
     bowling_style: 'Right-arm medium' | 'Right-arm fast' | 'Right-arm spin' | 'Left-arm spin' | 'Left-arm fast' | 'None';
     playing_role: 'Top-order Batsman' | 'Middle-order Batsman' | 'Wicketkeeper Batsman' | 'Batsman' | 'Top-order Batter' | 'Middle-order Batter' | 'Wicketkeeper Batter' | 'All-rounder' | 'Bowler';
     city: string;
+    phone?: string;
+    whatsapp_number?: string;
     matches: number;
     innings: number;
     runs: number;
@@ -136,6 +143,25 @@ export interface Player {
     catches: number;
     run_outs: number;
     stumpings: number;
+    last_match_date?: string;
+    last_match_opponent?: string;
+    last_match_venue?: string;
+    last_match_performance?: string;
+    teams_played_for?: string[];
+    venues_played_at?: string[];
+    recent_matches?: {
+        match_id: string;
+        date: string;
+        tournament: string;
+        vs_team: string;
+        venue: string;
+        runs: number;
+        balls: number;
+        wickets: number;
+        overs: number;
+        runs_conceded: number;
+        result: string;
+    }[];
     created_at: string;
     updated_at: string;
 }

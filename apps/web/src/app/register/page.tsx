@@ -30,7 +30,7 @@ export default function OrganizerRegisterPage() {
   const [emailOrUsername, setEmailOrUsername] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [locality, setLocality] = useState('Sarotiya, Mahagama (Godda)');
+  const [locality, setLocality] = useState('');
   const [tournamentType, setTournamentType] = useState('tennis');
   const [agreed, setAgreed] = useState(false);
 
@@ -214,7 +214,7 @@ export default function OrganizerRegisterPage() {
                   required
                   value={organizationName}
                   onChange={(e) => setOrganizationName(e.target.value)}
-                  placeholder="e.g. Sarotiya Youth Cricket Club"
+                  placeholder="e.g. Royal Youth Cricket Club"
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:border-[#16A36A] focus:ring-1 focus:ring-[#16A36A] bg-white font-medium"
                 />
               </div>

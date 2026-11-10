@@ -2,7 +2,20 @@ import React from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getPlayers } from '../../../lib/supabaseClient';
-import { User, Award, Trophy, ArrowLeft, Shield } from 'lucide-react';
+import {
+  User,
+  Award,
+  Trophy,
+  ArrowLeft,
+  Shield,
+  MapPin,
+  Calendar,
+  Activity,
+  Flame,
+  CheckCircle2,
+  TrendingUp,
+  History,
+} from 'lucide-react';
 
 export const revalidate = 60;
 
@@ -19,48 +32,181 @@ export default async function PlayerDetailPage({
     notFound();
   }
 
+  const teams = player.teams_played_for || [player.city + ' CC', 'Grassroots XI'];
+  const venues = player.venues_played_at || ['Main District Stadium', 'Gandhi Maidan'];
+
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
       <Link
         href="/players"
-        className="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-[#102D24]"
+        className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-[#102D24] transition-colors"
       >
         <ArrowLeft size={16} />
-        <span>All Players</span>
+        <span>Back to All Players Directory</span>
       </Link>
 
-      {/* Player Header Banner */}
-      <div className="bg-[#102D24] text-white p-6 sm:p-8 rounded-3xl shadow-lg flex flex-col sm:flex-row items-center sm:items-start gap-6 border-2 border-emerald-800">
-        <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl bg-gradient-to-tr from-[#16A36A] to-[#F4B942] p-1 flex items-center justify-center shadow-xl">
-          <div className="w-full h-full bg-[#102D24] rounded-[20px] flex items-center justify-center font-black text-3xl text-amber-300">
-            {player.full_name.charAt(0)}
+      {/* 1. PLAYER BANNER & IDENTITY */}
+      <div className="bg-[#102D24] text-white p-6 sm:p-8 rounded-3xl shadow-xl flex flex-col sm:flex-row items-center sm:items-start justify-between gap-6 border-2 border-emerald-800/80">
+        <div className="flex flex-col sm:flex-row items-center gap-5 text-center sm:text-left">
+          <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl bg-gradient-to-tr from-[#16A36A] to-[#F4B942] p-1 flex items-center justify-center shadow-xl shrink-0">
+            <div className="w-full h-full bg-[#102D24] rounded-[20px] flex items-center justify-center font-black text-3xl text-[#F4B942]">
+              {player.full_name.charAt(0)}
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+              <span className="bg-[#16A36A] text-white text-[11px] font-black px-2.5 py-0.5 rounded-full uppercase">
+                {player.playing_role}
+              </span>
+              <span className="bg-emerald-950 text-emerald-300 text-[11px] font-bold px-2 py-0.5 rounded-full border border-emerald-800">
+                Verified Grassroots Player
+              </span>
+            </div>
+            <h1 className="text-2xl sm:text-4xl font-black text-white">{player.full_name}</h1>
+            <p className="text-xs text-emerald-200/90 font-medium">
+              {player.city} • {player.batting_style} • {player.bowling_style}
+            </p>
           </div>
         </div>
 
-        <div className="text-center sm:text-left space-y-2">
-          <div className="inline-block bg-[#16A36A] text-white text-xs font-bold px-2.5 py-0.5 rounded-full">
-            {player.playing_role}
-          </div>
-          <h1 className="text-3xl font-black text-white">{player.full_name}</h1>
-          <p className="text-xs text-emerald-200">
-            {player.city} • {player.batting_style} • {player.bowling_style}
-          </p>
+        {/* Quick Highlights Badge */}
+        <div className="bg-emerald-950/70 border border-emerald-800/70 rounded-2xl p-4 text-center sm:text-right shrink-0">
+          <div className="text-2xl font-black text-[#F4B942]">{player.matches}</div>
+          <div className="text-[11px] text-emerald-300 font-bold uppercase tracking-wider">Career Matches</div>
+          {player.last_match_date && (
+            <div className="text-[10px] text-slate-300 mt-1">
+              Last Played: <span className="text-white font-bold">{player.last_match_date}</span>
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Career Stats Grid */}
+      {/* 2. CAREER METRICS RIBBON */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
+        <div className="bg-white p-3.5 rounded-2xl border border-slate-200 text-center shadow-sm">
+          <span className="text-xs text-slate-400 font-bold block uppercase">Total Runs</span>
+          <span className="text-2xl font-black text-[#102D24]">{player.runs}</span>
+          <span className="text-[10px] text-emerald-600 font-bold block mt-0.5">HS: {player.highest_score}</span>
+        </div>
+        <div className="bg-white p-3.5 rounded-2xl border border-slate-200 text-center shadow-sm">
+          <span className="text-xs text-slate-400 font-bold block uppercase">Batting Avg</span>
+          <span className="text-2xl font-black text-[#102D24]">{player.batting_average}</span>
+          <span className="text-[10px] text-slate-400 block mt-0.5">SR: {player.batting_strike_rate}</span>
+        </div>
+        <div className="bg-white p-3.5 rounded-2xl border border-slate-200 text-center shadow-sm">
+          <span className="text-xs text-slate-400 font-bold block uppercase">Wickets</span>
+          <span className="text-2xl font-black text-purple-700">{player.wickets}</span>
+          <span className="text-[10px] text-purple-600 font-bold block mt-0.5">BBI: {player.best_bowling_figures}</span>
+        </div>
+        <div className="bg-white p-3.5 rounded-2xl border border-slate-200 text-center shadow-sm">
+          <span className="text-xs text-slate-400 font-bold block uppercase">Economy</span>
+          <span className="text-2xl font-black text-[#102D24]">{player.bowling_economy}</span>
+          <span className="text-[10px] text-slate-400 block mt-0.5">{player.overs_bowled} overs</span>
+        </div>
+        <div className="bg-white p-3.5 rounded-2xl border border-slate-200 text-center shadow-sm">
+          <span className="text-xs text-slate-400 font-bold block uppercase">Milestones</span>
+          <span className="text-2xl font-black text-[#F4B942]">
+            {player.hundreds > 0 ? `${player.hundreds}C ` : ''}{player.fifties}F
+          </span>
+          <span className="text-[10px] text-slate-400 block mt-0.5">{player.sixes} Sixes</span>
+        </div>
+        <div className="bg-white p-3.5 rounded-2xl border border-slate-200 text-center shadow-sm">
+          <span className="text-xs text-slate-400 font-bold block uppercase">Catches</span>
+          <span className="text-2xl font-black text-[#16A36A]">{player.catches}</span>
+          <span className="text-[10px] text-slate-400 block mt-0.5">{player.run_outs} run-outs</span>
+        </div>
+      </div>
+
+      {/* 3. WHERE PLAYER HAS PLAYED (KAHA KAHA KHELA HAI) & LAST MATCH */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {/* Grounds & Teams */}
+        <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
+          <h3 className="text-base font-black text-[#102D24] flex items-center gap-2 border-b border-slate-100 pb-3">
+            <MapPin size={18} className="text-[#16A36A]" />
+            <span>Venues & Teams Represented</span>
+          </h3>
+
+          <div className="space-y-3">
+            <div>
+              <span className="text-xs font-bold text-slate-500 uppercase block mb-1.5">Grounds & Stadiums Played At</span>
+              <div className="flex flex-wrap gap-2">
+                {venues.map((v, i) => (
+                  <span
+                    key={i}
+                    className="inline-flex items-center gap-1.5 bg-emerald-50 text-emerald-900 border border-emerald-200 px-3 py-1.5 rounded-xl text-xs font-bold"
+                  >
+                    <MapPin size={12} className="text-[#16A36A]" />
+                    <span>{v}</span>
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <div className="pt-2">
+              <span className="text-xs font-bold text-slate-500 uppercase block mb-1.5">Clubs & Teams</span>
+              <div className="flex flex-wrap gap-2">
+                {teams.map((t, i) => (
+                  <span
+                    key={i}
+                    className="inline-flex items-center gap-1.5 bg-slate-100 text-slate-800 border border-slate-200 px-3 py-1.5 rounded-xl text-xs font-bold"
+                  >
+                    <Shield size={12} className="text-blue-600" />
+                    <span>{t}</span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Last Match Summary */}
+        <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
+          <h3 className="text-base font-black text-[#102D24] flex items-center gap-2 border-b border-slate-100 pb-3">
+            <Calendar size={18} className="text-amber-500" />
+            <span>Last Match Appearance</span>
+          </h3>
+
+          {player.last_match_date ? (
+            <div className="bg-[#F4F7F5] p-4 rounded-2xl space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-emerald-800">{player.last_match_date}</span>
+                <span className="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded-full">
+                  Recent Match
+                </span>
+              </div>
+              <div className="text-sm font-black text-[#102D24]">
+                vs {player.last_match_opponent || 'Opponent Team'}
+              </div>
+              <div className="text-xs text-slate-500 flex items-center gap-1">
+                <MapPin size={12} />
+                <span>{player.last_match_venue || 'District Ground'}</span>
+              </div>
+              <div className="pt-2 border-t border-slate-200 text-xs font-bold text-emerald-700">
+                Performance: {player.last_match_performance || `${player.runs} career runs`}
+              </div>
+            </div>
+          ) : (
+            <div className="text-xs text-slate-400 p-4 bg-slate-50 rounded-2xl text-center">
+              Active in current tournament season.
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* 4. CAREER BATTING & BOWLING SPLIT */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Batting Stats */}
         <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
-          <h3 className="text-lg font-black text-[#102D24] border-b border-slate-100 pb-2 flex items-center gap-2">
+          <h3 className="text-base font-black text-[#102D24] border-b border-slate-100 pb-2 flex items-center gap-2">
             <span>🏏</span>
-            <span>Batting Career Record</span>
+            <span>Batting Career Breakdown</span>
           </h3>
 
           <div className="grid grid-cols-3 gap-3 text-center">
             <div className="bg-[#F4F7F5] p-3 rounded-2xl">
               <span className="block text-2xl font-black text-[#102D24]">{player.runs}</span>
-              <span className="text-[10px] text-slate-500 uppercase font-bold">Total Runs</span>
+              <span className="text-[10px] text-slate-500 uppercase font-bold">Runs</span>
             </div>
             <div className="bg-[#F4F7F5] p-3 rounded-2xl">
               <span className="block text-2xl font-black text-[#16A36A]">{player.highest_score}</span>
@@ -79,7 +225,7 @@ export default async function PlayerDetailPage({
             </div>
             <div className="p-2 border border-slate-100 rounded-xl">
               <span className="block font-bold">{player.fifties}</span>
-              <span className="text-[10px] text-slate-400">Fifties</span>
+              <span className="text-[10px] text-slate-400">Fifties (50s)</span>
             </div>
             <div className="p-2 border border-slate-100 rounded-xl">
               <span className="block font-bold">{player.fours}</span>
@@ -94,9 +240,9 @@ export default async function PlayerDetailPage({
 
         {/* Bowling Stats */}
         <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
-          <h3 className="text-lg font-black text-[#102D24] border-b border-slate-100 pb-2 flex items-center gap-2">
+          <h3 className="text-base font-black text-[#102D24] border-b border-slate-100 pb-2 flex items-center gap-2">
             <span>⚾</span>
-            <span>Bowling Career Record</span>
+            <span>Bowling Career Breakdown</span>
           </h3>
 
           <div className="grid grid-cols-3 gap-3 text-center">
@@ -130,6 +276,61 @@ export default async function PlayerDetailPage({
           </div>
         </div>
       </div>
+
+      {/* 5. RECENT MATCHES LOG TABLE */}
+      {player.recent_matches && player.recent_matches.length > 0 && (
+        <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden space-y-3 p-5">
+          <h3 className="text-base font-black text-[#102D24] flex items-center gap-2 border-b border-slate-100 pb-3">
+            <History size={18} className="text-[#16A36A]" />
+            <span>Recent Match Innings & Performance Log</span>
+          </h3>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-[#F4F7F5] text-slate-500 font-bold border-b border-slate-200">
+                <tr>
+                  <th className="px-4 py-2.5">Date & Match</th>
+                  <th className="px-4 py-2.5">Tournament & Venue</th>
+                  <th className="px-4 py-2.5 text-center">Batting</th>
+                  <th className="px-4 py-2.5 text-center">Bowling</th>
+                  <th className="px-4 py-2.5 text-right">Result</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {player.recent_matches.map((m, idx) => (
+                  <tr key={idx} className="hover:bg-slate-50">
+                    <td className="px-4 py-3">
+                      <div className="font-bold text-[#102D24]">vs {m.vs_team}</div>
+                      <div className="text-[11px] text-slate-400">{m.date}</div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="font-semibold text-slate-700">{m.tournament}</div>
+                      <div className="text-[11px] text-slate-400">{m.venue}</div>
+                    </td>
+                    <td className="px-4 py-3 text-center">
+                      <span className="font-black text-[#102D24]">{m.runs} runs</span>
+                      <span className="text-[10px] text-slate-400 block">({m.balls} balls)</span>
+                    </td>
+                    <td className="px-4 py-3 text-center">
+                      {m.overs > 0 ? (
+                        <>
+                          <span className="font-black text-purple-700">{m.wickets}/{m.runs_conceded}</span>
+                          <span className="text-[10px] text-slate-400 block">({m.overs} ov)</span>
+                        </>
+                      ) : (
+                        <span className="text-slate-400">—</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <span className="font-bold text-emerald-700 text-xs">{m.result}</span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

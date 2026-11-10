@@ -3,6 +3,7 @@ import Link from 'next/link';
 import LiveMatchCard from '../components/LiveMatchCard';
 import TournamentCard from '../components/TournamentCard';
 import PointsTable from '../components/PointsTable';
+import UniversalSearchBar from '../components/UniversalSearchBar';
 import {
   getTournaments,
   getScoreSnapshot,
@@ -38,80 +39,85 @@ export default async function HomePage() {
   const topBowlers = [...players].sort((a, b) => b.wickets - a.wickets).slice(0, 3);
 
   return (
-    <div className="space-y-8 sm:space-y-12">
+    <div className="space-y-4 sm:space-y-6">
       {/* 1. HERO SECTION */}
-      <section className="bg-gradient-to-b from-[#091E16] via-[#102D24] to-[#16382e] text-white pt-6 sm:pt-10 pb-12 sm:pb-16 px-4 sm:px-6 lg:px-8 border-b border-emerald-900/60 shadow-inner">
+      <section className="bg-gradient-to-b from-[#091E16] via-[#102D24] to-[#16382e] text-white pt-3 sm:pt-5 pb-5 sm:pb-7 px-4 sm:px-6 lg:px-8 border-b border-emerald-900/60 shadow-inner">
         <div className="max-w-7xl mx-auto">
           {/* Live Platform Announcement Badge */}
-          <div className="inline-flex items-center gap-2 bg-[#06140e]/90 border border-emerald-500/40 text-emerald-300 px-3.5 py-1.5 rounded-full text-xs font-semibold mb-5 shadow-sm">
+          <div className="inline-flex items-center gap-2 bg-[#06140e]/90 border border-emerald-500/40 text-emerald-300 px-3 py-1 rounded-full text-xs font-semibold mb-2.5 shadow-sm">
             <span className="w-2 h-2 rounded-full bg-[#16A36A] animate-ping shrink-0"></span>
             <span className="truncate">Grassroots Cricket Tournaments & Live Digital Scoring</span>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
             {/* Left Hero Text */}
-            <div className="lg:col-span-7 space-y-4">
-              <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-tight">
+            <div className="lg:col-span-7 space-y-2.5">
+              <h1 className="text-3xl sm:text-5xl lg:text-5xl font-black tracking-tight leading-tight">
                 Your Cricket, <br />
                 <span className="text-[#F4B942]">Your Community.</span>
               </h1>
-              <p className="text-emerald-100/90 text-sm sm:text-base max-w-xl leading-relaxed">
+              <p className="text-emerald-100/90 text-xs sm:text-sm max-w-xl leading-relaxed">
                 Discover grassroots cricket tournaments, follow verified ball-by-ball scorecards,
                 view upcoming fixtures, and empower local cricket talent.
               </p>
 
+              {/* Universal Search Bar */}
+              <div className="pt-1 pb-1 max-w-xl">
+                <UniversalSearchBar />
+              </div>
+
               {/* CTAs */}
-              <div className="flex flex-wrap items-center gap-2.5 pt-2">
+              <div className="flex flex-wrap items-center gap-2 pt-1">
                 <Link
                   href="/tournaments"
-                  className="bg-[#16A36A] hover:bg-emerald-600 active:scale-[0.98] text-white font-bold px-5 py-3 rounded-xl text-xs sm:text-sm shadow-lg hover:shadow-xl transition-all flex items-center gap-2 min-h-[44px]"
+                  className="bg-[#16A36A] hover:bg-emerald-600 active:scale-[0.98] text-white font-bold px-4 py-2.5 rounded-xl text-xs sm:text-sm shadow hover:shadow-md transition-all flex items-center gap-2 min-h-[40px]"
                 >
-                  <Trophy size={18} />
+                  <Trophy size={16} />
                   <span>Explore Tournaments</span>
                 </Link>
                 <Link
                   href="/live"
-                  className="bg-white/10 hover:bg-white/20 active:scale-[0.98] text-white border border-white/20 font-bold px-5 py-3 rounded-xl text-xs sm:text-sm transition-all flex items-center gap-2 min-h-[44px]"
+                  className="bg-white/10 hover:bg-white/20 active:scale-[0.98] text-white border border-white/20 font-bold px-4 py-2.5 rounded-xl text-xs sm:text-sm transition-all flex items-center gap-2 min-h-[40px]"
                 >
-                  <Activity size={18} className="text-red-400" />
+                  <Activity size={16} className="text-red-400" />
                   <span>Watch Live Matches</span>
                 </Link>
                 <Link
                   href="/dashboard/tournaments/new"
-                  className="bg-[#F4B942] hover:bg-amber-400 active:scale-[0.98] text-[#102D24] font-black px-4 py-3 rounded-xl text-xs sm:text-sm shadow transition-all min-h-[44px] flex items-center gap-1.5"
+                  className="bg-[#F4B942] hover:bg-amber-400 active:scale-[0.98] text-[#102D24] font-black px-4 py-2.5 rounded-xl text-xs sm:text-sm shadow transition-all min-h-[40px] flex items-center gap-1.5"
                 >
                   <span>+ Host Tournament</span>
                 </Link>
               </div>
 
               {/* Quick Metrics */}
-              <div className="grid grid-cols-3 gap-3 pt-5 border-t border-emerald-800/80 max-w-md">
-                <div className="bg-emerald-950/40 p-2.5 rounded-xl border border-emerald-800/40">
-                  <div className="text-xl sm:text-2xl font-black text-white">16+</div>
-                  <div className="text-[11px] text-emerald-300 font-medium">Local Teams</div>
+              <div className="grid grid-cols-3 gap-2.5 pt-2.5 border-t border-emerald-800/80 max-w-md">
+                <div className="bg-emerald-950/40 p-2 rounded-xl border border-emerald-800/40">
+                  <div className="text-lg sm:text-xl font-black text-white">16+</div>
+                  <div className="text-[10px] text-emerald-300 font-medium">Local Teams</div>
                 </div>
-                <div className="bg-emerald-950/40 p-2.5 rounded-xl border border-emerald-800/40">
-                  <div className="text-xl sm:text-2xl font-black text-[#F4B942]">₹51,000</div>
-                  <div className="text-[11px] text-emerald-300 font-medium">SPL Top Prize</div>
+                <div className="bg-emerald-950/40 p-2 rounded-xl border border-emerald-800/40">
+                  <div className="text-lg sm:text-xl font-black text-[#F4B942]">₹51,000</div>
+                  <div className="text-[10px] text-emerald-300 font-medium">Top Prize</div>
                 </div>
-                <div className="bg-emerald-950/40 p-2.5 rounded-xl border border-emerald-800/40">
-                  <div className="text-xl sm:text-2xl font-black text-[#16A36A]">100%</div>
-                  <div className="text-[11px] text-emerald-300 font-medium">Ball-by-Ball</div>
+                <div className="bg-emerald-950/40 p-2 rounded-xl border border-emerald-800/40">
+                  <div className="text-lg sm:text-xl font-black text-[#16A36A]">100%</div>
+                  <div className="text-[10px] text-emerald-300 font-medium">Ball-by-Ball</div>
                 </div>
               </div>
             </div>
 
             {/* Right: Live Match Spotlight Box */}
             <div className="lg:col-span-5">
-              <div className="text-xs font-bold text-amber-300 uppercase tracking-wider mb-2.5 flex items-center gap-1.5">
+              <div className="text-xs font-bold text-amber-300 uppercase tracking-wider mb-2 flex items-center gap-1.5">
                 <Flame size={14} className="text-red-400 animate-pulse" />
-                <span>Featured Live Match (Live from Gandhi Maidan)</span>
+                <span>Featured Live Match</span>
               </div>
               <LiveMatchCard
                 snapshot={snapshot}
-                tournamentName="Sarotiya Premier League 2026"
+                tournamentName={ongoingTournament?.name || 'Premier Cricket Championship'}
                 roundName="Group Derby Match"
-                venueName="Gandhi Maidan, Sarotiya"
+                venueName={ongoingTournament?.venue_name || 'Main Cricket Ground'}
               />
             </div>
           </div>
@@ -119,7 +125,7 @@ export default async function HomePage() {
       </section>
 
       {/* MOBILE QUICK-ACTION CHIPS STRIP (High Ergonomics) */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-4 sm:-mt-6">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-2 sm:-mt-3">
         <div className="bg-white rounded-2xl p-2.5 border border-slate-200 shadow-md flex items-center gap-2 overflow-x-auto no-scrollbar">
           <Link
             href="/live"

@@ -18,7 +18,7 @@ export default async function PlayersPage() {
           Players Directory
         </h1>
         <p className="text-xs sm:text-sm text-slate-500 mt-1">
-          Verified cricket players from Sarotiya, Mahagama, Godda, and neighboring areas.
+          Verified grassroots cricket players, career averages, rankings, and match histories.
         </p>
       </div>
 

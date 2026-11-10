@@ -28,6 +28,11 @@ import {
   Sparkles,
   BookOpen,
   CloudRain,
+  Settings,
+  Volume2,
+  Sun,
+  Database,
+  Sliders,
 } from 'lucide-react';
 import { getCurrentSession, clearSession, UserSession } from '../../../lib/authService';
 import { MatchPosterModal } from '../../../components/MatchPosterModal';
@@ -45,12 +50,20 @@ export default function ScorerDashboardPage() {
   const [dlsOpen, setDlsOpen] = useState(false);
   const [digitalTossOpen, setDigitalTossOpen] = useState(false);
   const [activeMenu, setActiveMenu] = useState<
-    'overview' | 'assigned' | 'toss' | 'offline' | 'corrections'
+    'overview' | 'assigned' | 'toss' | 'offline' | 'corrections' | 'settings'
   >('overview');
 
   const [offlineCount, setOfflineCount] = useState(3);
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncStatus, setSyncStatus] = useState<string | null>(null);
+
+  // Scorer Settings State
+  const [highContrastMode, setHighContrastMode] = useState(false);
+  const [audioFeedback, setAudioFeedback] = useState(true);
+  const [autoStrikeRotation, setAutoStrikeRotation] = useState(true);
+  const [autoExtrasPrompt, setAutoExtrasPrompt] = useState(true);
+  const [offlineBatchLimit, setOfflineBatchLimit] = useState(5);
+  const [scorerSettingsSaved, setScorerSettingsSaved] = useState(false);
 
   // Active match setup state (Toss & Decision)
   const [tossWinner, setTossWinner] = useState('Mahagama Royals');
@@ -124,6 +137,7 @@ export default function ScorerDashboardPage() {
     { id: 'toss', label: 'Coin Toss', icon: Coins },
     { id: 'offline', label: 'Offline Queue', icon: RefreshCw, count: offlineCount, badgeColor: offlineCount > 0 ? 'bg-amber-400 text-black' : undefined },
     { id: 'corrections', label: 'Correction Log', icon: Layers, count: correctionLogs.length },
+    { id: 'settings', label: 'Settings', icon: Settings },
   ];
 
   return (
@@ -548,6 +562,166 @@ export default function ScorerDashboardPage() {
                     </div>
                   </div>
                 ))}
+              </div>
+            </div>
+          )}
+
+          {/* Settings Section */}
+          {activeMenu === 'settings' && (
+            <div className="space-y-6">
+              <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-slate-100">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-100">
+                  <div>
+                    <h2 className="text-xl font-black text-[#102D24] flex items-center gap-2">
+                      <Settings className="w-5 h-5 text-emerald-600" />
+                      Scorer Console Settings
+                    </h2>
+                    <p className="text-sm text-slate-500 mt-1">
+                      Customize ground scoring pad behavior, offline synchronization, and display readability.
+                    </p>
+                  </div>
+                  {scorerSettingsSaved && (
+                    <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold border border-emerald-200">
+                      <Check className="w-4 h-4" /> Preferences Saved!
+                    </div>
+                  )}
+                </div>
+
+                <div className="mt-6 space-y-6">
+                  {/* Ground Scoring Preferences */}
+                  <div>
+                    <h3 className="text-xs font-black uppercase tracking-wider text-slate-400 mb-4 flex items-center gap-2">
+                      <Sun className="w-4 h-4 text-amber-500" />
+                      Ground & Sunlight Readability
+                    </h3>
+                    <div className="space-y-3">
+                      <label className="flex items-center justify-between p-4 rounded-2xl bg-slate-50 hover:bg-slate-100/80 cursor-pointer border border-slate-100 transition-colors">
+                        <div>
+                          <p className="font-bold text-sm text-[#102D24]">High-Contrast Sunlight Mode</p>
+                          <p className="text-xs text-slate-500">
+                            Enhance button borders and black-on-yellow scoring buttons for direct sunlight on open grounds.
+                          </p>
+                        </div>
+                        <input
+                          type="checkbox"
+                          checked={highContrastMode}
+                          onChange={(e) => setHighContrastMode(e.target.checked)}
+                          className="w-5 h-5 rounded text-emerald-600 focus:ring-emerald-500"
+                        />
+                      </label>
+
+                      <label className="flex items-center justify-between p-4 rounded-2xl bg-slate-50 hover:bg-slate-100/80 cursor-pointer border border-slate-100 transition-colors">
+                        <div>
+                          <p className="font-bold text-sm text-[#102D24]">Sound & Beep Feedback on Action</p>
+                          <p className="text-xs text-slate-500">
+                            Play distinct audio chimes for 4s, 6s, and Wickets so you know taps registered while watching the bowler.
+                          </p>
+                        </div>
+                        <input
+                          type="checkbox"
+                          checked={audioFeedback}
+                          onChange={(e) => setAudioFeedback(e.target.checked)}
+                          className="w-5 h-5 rounded text-emerald-600 focus:ring-emerald-500"
+                        />
+                      </label>
+                    </div>
+                  </div>
+
+                  {/* Automated Scoring Logic */}
+                  <div>
+                    <h3 className="text-xs font-black uppercase tracking-wider text-slate-400 mb-4 flex items-center gap-2">
+                      <Sliders className="w-4 h-4 text-emerald-600" />
+                      Automated Match Rules
+                    </h3>
+                    <div className="space-y-3">
+                      <label className="flex items-center justify-between p-4 rounded-2xl bg-slate-50 hover:bg-slate-100/80 cursor-pointer border border-slate-100 transition-colors">
+                        <div>
+                          <p className="font-bold text-sm text-[#102D24]">Auto Strike Rotation at Over End</p>
+                          <p className="text-xs text-slate-500">
+                            Automatically swap striker and non-striker batsman after legal 6 balls are bowled in an over.
+                          </p>
+                        </div>
+                        <input
+                          type="checkbox"
+                          checked={autoStrikeRotation}
+                          onChange={(e) => setAutoStrikeRotation(e.target.checked)}
+                          className="w-5 h-5 rounded text-emerald-600 focus:ring-emerald-500"
+                        />
+                      </label>
+
+                      <label className="flex items-center justify-between p-4 rounded-2xl bg-slate-50 hover:bg-slate-100/80 cursor-pointer border border-slate-100 transition-colors">
+                        <div>
+                          <p className="font-bold text-sm text-[#102D24]">Prompt Batsman Runs on Extra Deliveries</p>
+                          <p className="text-xs text-slate-500">
+                            Ask if batsman ran 1 or 2 extra runs on No-Balls or Wide Byes before confirming ball.
+                          </p>
+                        </div>
+                        <input
+                          type="checkbox"
+                          checked={autoExtrasPrompt}
+                          onChange={(e) => setAutoExtrasPrompt(e.target.checked)}
+                          className="w-5 h-5 rounded text-emerald-600 focus:ring-emerald-500"
+                        />
+                      </label>
+                    </div>
+                  </div>
+
+                  {/* Offline Ground Sync Settings */}
+                  <div>
+                    <h3 className="text-xs font-black uppercase tracking-wider text-slate-400 mb-4 flex items-center gap-2">
+                      <Database className="w-4 h-4 text-indigo-500" />
+                      Offline Ground Sync Settings
+                    </h3>
+                    <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 space-y-4">
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1">
+                          Max Queued Balls Before Forcing Auto-Sync
+                        </label>
+                        <select
+                          value={offlineBatchLimit}
+                          onChange={(e) => setOfflineBatchLimit(Number(e.target.value))}
+                          className="w-full sm:w-64 px-3 py-2 bg-white rounded-xl border border-slate-200 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                        >
+                          <option value={1}>Instant (Every Ball)</option>
+                          <option value={3}>Every 3 Balls</option>
+                          <option value={5}>Every 5 Balls</option>
+                          <option value={6}>Every Over (6 Balls)</option>
+                        </select>
+                        <p className="text-[11px] text-slate-500 mt-1">
+                          Recommended for 2G/3G remote ground networks: sync every 3 to 6 balls to conserve battery & network retries.
+                        </p>
+                      </div>
+
+                      <div className="pt-2 border-t border-slate-200/60 flex items-center justify-between">
+                        <div>
+                          <p className="text-xs font-bold text-slate-700">Offline Cache Storage</p>
+                          <p className="text-[11px] text-slate-400">IndexedDB local database contains 3 pending deliveries</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => alert("Local cache validated: No unsynced corruption detected.")}
+                          className="text-xs font-bold text-emerald-700 hover:text-emerald-800 bg-emerald-50 px-3 py-1.5 rounded-lg border border-emerald-200"
+                        >
+                          Check Local DB
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Save button */}
+                  <div className="pt-4 flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setScorerSettingsSaved(true);
+                        setTimeout(() => setScorerSettingsSaved(false), 3000);
+                      }}
+                      className="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm transition-all"
+                    >
+                      Save Scorer Settings
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
           )}

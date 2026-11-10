@@ -17,7 +17,7 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   title: 'CricketMitra – Your Cricket, Your Community',
   description:
-    'Grassroots cricket tournament discovery and live ball-by-ball scoring platform. Real scores, fixtures, and standings across Sarotiya, Mahagama, Godda (Jharkhand) and surrounding districts.',
+    'Grassroots cricket tournament discovery and live ball-by-ball scoring platform. Real scores, fixtures, and standings across grassroots and regional cricket tournaments.',
   manifest: '/manifest.json',
   appleWebApp: {
     capable: true,
@@ -35,18 +35,17 @@ export const metadata: Metadata = {
   },
   keywords: [
     'CricketMitra',
-    'Sarotiya cricket tournament',
-    'SPL Season 4',
-    'Mahagama cricket',
-    'Godda Jharkhand cricket',
-    'Live cricket scoring',
     'Grassroots cricket platform',
+    'Live cricket scoring',
+    'Tournament management',
+    'Ball-by-ball scorecards',
+    'Cricket fixtures and results',
   ],
   authors: [{ name: 'CricketMitra Team' }],
   metadataBase: new URL('https://cricketmitra.in'),
   openGraph: {
     title: 'CricketMitra – Your Cricket, Your Community',
-    description: 'Grassroots cricket tournaments, verified live scorecards, and player rankings in Sarotiya, Mahagama, Godda (Jharkhand).',
+    description: 'Grassroots cricket tournaments, verified live scorecards, and player rankings across all regions.',
     locale: 'en_IN',
     type: 'website',
   },
