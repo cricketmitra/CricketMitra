@@ -716,17 +716,13 @@ export default function AdminCMSPage() {
   const menuItems = [
     { id: 'overview', label: 'Platform Overview', icon: LayoutDashboard },
     { id: 'site_settings', label: 'Site Branding & CMS', icon: Sparkles },
-    { id: 'registrations', label: 'Team Registrations', icon: ShieldCheck, count: pendingRegistrationsCount > 0 ? `${pendingRegistrationsCount} New` : registrations.length },
-    { id: 'tournaments', label: 'Tournaments CMS', icon: Trophy, count: tournaments.length },
-    { id: 'matches', label: 'Matches & Fixtures', icon: Calendar, count: matches.length },
-    { id: 'teams', label: 'Teams & Rosters', icon: Shirt, count: teams.length },
-    { id: 'players', label: 'Players Database', icon: UserCheck, count: players.length },
-    { id: 'users', label: 'Users & Roles', icon: Users, count: users.length },
+    { id: 'users', label: 'Platform Users & Roles', icon: Users, count: users.length },
+    { id: 'tournaments', label: 'Global Tournaments Catalog', icon: Trophy, count: tournaments.length },
     { id: 'organizers', label: 'Organizers Directory', icon: Building2, count: organizers.length },
     { id: 'scorers', label: 'Scorer Allocations', icon: Activity, count: scorers.length },
     { id: 'geography', label: 'Coverage Localities', icon: MapPin, count: coverageAreas.length },
-    { id: 'system', label: 'Database & Quotas', icon: Database, count: '42 Tables' },
-    { id: 'audit', label: 'Audit Trail', icon: Layers, count: auditLogs.length },
+    { id: 'system', label: 'Database & Quotas', icon: Database, count: '43 Tables' },
+    { id: 'audit', label: 'System Audit Trail', icon: Layers, count: auditLogs.length },
   ];
 
   return (
@@ -1168,13 +1164,28 @@ export default function AdminCMSPage() {
           {/* ========================================================================= */}
           {/* 3. MODULE: TOURNAMENT REGISTRATIONS APPROVALS */}
           {/* ========================================================================= */}
+          {/* 3. MODULE: TOURNAMENT REGISTRATIONS AUDIT (READ-ONLY AUDIT) */}
+          {/* ========================================================================= */}
           {activeMenu === 'registrations' && (
             <div className="space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <h2 className="text-2xl font-black text-[#102D24]">Tournament Team Entries & Approvals</h2>
+                  <h2 className="text-2xl font-black text-[#102D24]">Tournament Team Entries Directory</h2>
                   <p className="text-xs text-slate-500">
-                    Review incoming registrations from team captains, verify UPI UTR payments, and approve entry into tournaments.
+                    Platform-wide read-only log of team registrations across all hosted tournaments.
+                  </p>
+                </div>
+              </div>
+
+              {/* Strict Scope Alert */}
+              <div className="p-4 bg-emerald-50 rounded-2xl border border-emerald-200 text-xs text-emerald-950 flex items-start gap-2.5">
+                <ShieldCheck size={20} className="text-[#16A36A] shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <div className="font-bold text-emerald-900">
+                    Host Autonomy Rule: Team Approvals are Exclusively Handled by Tournament Hosts
+                  </div>
+                  <p className="text-emerald-800 leading-relaxed">
+                    Under the CricketMitra platform architecture, individual tournament hosts approve or reject incoming team applications and verify UPI payments from their Organizer Dashboard (<Link href="/dashboard" className="underline font-bold text-emerald-950">/dashboard</Link>). Platform Admin does not interfere in ground-level team selections.
                   </p>
                 </div>
               </div>
@@ -1227,31 +1238,13 @@ export default function AdminCMSPage() {
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-2">
-                          {reg.status !== 'approved' && (
-                            <button
-                              onClick={() => handleApproveRegistration(reg)}
-                              className="bg-[#16A36A] hover:bg-emerald-600 text-white font-bold px-3 py-1.5 rounded-xl text-xs transition-colors flex items-center gap-1 cursor-pointer"
-                            >
-                              <CheckCircle2 size={14} />
-                              <span>Approve</span>
-                            </button>
-                          )}
-                          {reg.status !== 'rejected' && (
-                            <button
-                              onClick={() => handleRejectRegistration(reg.id, reg.team_name)}
-                              className="bg-red-50 hover:bg-red-100 text-red-700 font-bold px-3 py-1.5 rounded-xl text-xs transition-colors flex items-center gap-1 cursor-pointer"
-                            >
-                              <X size={14} />
-                              <span>Reject</span>
-                            </button>
-                          )}
-                          <button
-                            onClick={() => handleTogglePaymentStatus(reg)}
-                            className="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-3 py-1.5 rounded-xl text-xs transition-colors cursor-pointer"
-                          >
-                            Toggle Fee
-                          </button>
+                        <div className="text-right">
+                          <span className="text-[11px] text-slate-400 block font-medium">
+                            Decision Authority:
+                          </span>
+                          <span className="text-xs font-bold text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200 inline-block">
+                            Tournament Host Dashboard
+                          </span>
                         </div>
                       </div>
 

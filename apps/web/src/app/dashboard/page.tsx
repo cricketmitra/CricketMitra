@@ -71,6 +71,7 @@ import { TournamentScheduleManager } from '../../components/TournamentScheduleMa
 import { DigitalTossModal } from '../../components/DigitalTossModal';
 import { DreamTeamAndPrizeChequeModal } from '../../components/DreamTeamAndPrizeChequeModal';
 import { StartMatchModal, MatchFixtureData } from '../../components/StartMatchModal';
+import { supabase, isSupabaseConfigured } from '../../lib/supabaseClient';
 
 export default function OrganizerDashboardPage() {
   const [session, setSession] = useState<UserSession | null>(null);
@@ -301,6 +302,35 @@ export default function OrganizerDashboardPage() {
         setManagedAccounts(remote);
       }
     });
+
+    // Load tournament registrations from Supabase
+    if (isSupabaseConfigured && supabase) {
+      supabase
+        .from('tournament_registrations')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .then(({ data }) => {
+          if (data && data.length > 0) {
+            const mapped = data.map((r: any) => ({
+              id: r.id,
+              teamName: r.team_name,
+              manager: r.captain_name,
+              phone: r.captain_phone,
+              locality: r.city_village,
+              tournament: currentSession?.tournamentName || 'Tournament',
+              players: r.squad?.length || 11,
+              status: r.status || 'pending',
+              utrNumber: r.utr_number || 'Cash on Ground',
+              amountPaid: r.amount_paid || 1000,
+              totalFee: 2000,
+              paymentStatus: r.payment_status || 'verified',
+              localityDeclaration: r.city_village || 'Local Panchayat',
+              lbwAccepted: true,
+            }));
+            setTeamApplications(mapped);
+          }
+        });
+    }
   }, []);
 
   const handleOfficialNameChange = (name: string) => {
@@ -408,22 +438,42 @@ export default function OrganizerDashboardPage() {
     window.location.href = '/login';
   };
 
-  const approveTeam = (id: string) => {
+  const approveTeam = async (id: string) => {
     const target = teamApplications.find((t) => t.id === id);
     setTeamApplications((prev) =>
       prev.map((t) => (t.id === id ? { ...t, status: 'approved', paymentStatus: 'verified' } : t))
     );
     setNotificationStatus(`✅ Spot Confirmed for ${target?.teamName}! UTR #${target?.utrNumber} verified. Entry approved.`);
+    if (isSupabaseConfigured && supabase) {
+      try {
+        await supabase
+          .from('tournament_registrations')
+          .update({ status: 'approved', payment_status: 'verified' })
+          .eq('id', id);
+      } catch (err) {
+        console.warn('Error approving in Supabase:', err);
+      }
+    }
     setTimeout(() => setNotificationStatus(null), 4000);
   };
 
-  const rejectTeam = (id: string, reason?: string) => {
+  const rejectTeam = async (id: string, reason?: string) => {
     const defaultReason = reason || 'Ineligible outside player detected / Locality rule violated';
     const target = teamApplications.find((t) => t.id === id);
     setTeamApplications((prev) =>
       prev.map((t) => (t.id === id ? { ...t, status: 'rejected', rejectionReason: defaultReason } : t))
     );
     setNotificationStatus(`❌ Application rejected for ${target?.teamName}: ${defaultReason}`);
+    if (isSupabaseConfigured && supabase) {
+      try {
+        await supabase
+          .from('tournament_registrations')
+          .update({ status: 'rejected', notes: defaultReason })
+          .eq('id', id);
+      } catch (err) {
+        console.warn('Error rejecting in Supabase:', err);
+      }
+    }
     setTimeout(() => setNotificationStatus(null), 4000);
   };
 

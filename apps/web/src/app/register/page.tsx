@@ -149,6 +149,25 @@ export default function OrganizerRegisterPage() {
         </p>
       </div>
 
+      {/* Quick Launch Card */}
+      <div className="bg-emerald-950 text-white rounded-2xl p-4 border border-emerald-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+        <div>
+          <div className="font-bold text-white text-sm flex items-center gap-1.5">
+            <Trophy size={16} className="text-[#F4B942]" />
+            <span>Ready to publish tournament and register your home team?</span>
+          </div>
+          <p className="text-emerald-200 text-[11px] mt-0.5">
+            You can create your account, configure tournament rules, and enter host team details all in one step.
+          </p>
+        </div>
+        <Link
+          href="/dashboard/tournaments/new"
+          className="bg-[#16A36A] hover:bg-emerald-600 text-white font-black px-4 py-2.5 rounded-xl text-xs flex items-center gap-1.5 shrink-0 shadow self-start sm:self-auto"
+        >
+          <span>Host Tournament with Team →</span>
+        </Link>
+      </div>
+
       {/* Registration Card */}
       <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xl space-y-6">
         {errorMessage && (
