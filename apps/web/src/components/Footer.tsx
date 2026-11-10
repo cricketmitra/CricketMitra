@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import {
   ShieldCheck,
   Mail,
@@ -20,9 +21,14 @@ import {
 import { useSiteBranding } from '../lib/brandingContext';
 
 export default function Footer() {
+  const pathname = usePathname();
   const { branding } = useSiteBranding();
   const [emailInput, setEmailInput] = useState('');
   const [subscribed, setSubscribed] = useState(false);
+
+  if (pathname?.startsWith('/admin')) {
+    return null;
+  }
 
   const handleSubscribe = (e: React.FormEvent) => {
     e.preventDefault();

@@ -25,7 +25,7 @@ export interface TournamentEntryData {
   totalEntryFee: number;
   advanceDepositRequired: number;
   lbwRule: string; // 'No (Tennis Standard)' | 'Yes (Official Leather)'
-  localityRule: string; // 'Single Village/Panchayat Only' | 'Open' | 'Max 2 Outside Players'
+  localityRule?: string;
   freeHitRule: string;
 }
 
@@ -87,7 +87,7 @@ export function TeamTournamentEntryModal({
       return;
     }
     if (!declaredLocality) {
-      alert('Please accept the locality & player eligibility rules declaration.');
+      alert('Please accept the tournament ground rules & fair play declaration.');
       return;
     }
 
@@ -123,8 +123,8 @@ export function TeamTournamentEntryModal({
       `🏦 Organizer UPI: *${organizerUpi}*\n` +
       `🧾 Transaction UTR Ref: *${utrNumber}*\n` +
       `👤 Payer Account: *${payerName}*\n` +
-      `📍 Locality Rule Accepted: *${tournament.localityRule}*\n` +
-      `⚖️ LBW Rule Accepted: *${tournament.lbwRule}*\n` +
+      `⚖️ Eligibility: *Open for All Teams & Players (Fair Play)*\n` +
+      `🏏 LBW Rule Accepted: *${tournament.lbwRule}*\n` +
       `-----------------------------------------\n` +
       `Status: ⏳ *Pending Organizer UTR Verification*\n` +
       `Organized by: ${tournament.organizerName}`
@@ -177,8 +177,8 @@ export function TeamTournamentEntryModal({
                   </div>
 
                   <div className="p-2.5 bg-white rounded-xl border border-slate-200">
-                    <span className="text-[10px] font-bold text-slate-400 uppercase block">Locality / Village Rule</span>
-                    <strong className="text-slate-900">{tournament.localityRule}</strong>
+                    <span className="text-[10px] font-bold text-slate-400 uppercase block">Eligibility Policy</span>
+                    <strong className="text-emerald-700">Open for All Teams & Players ✓</strong>
                   </div>
 
                   <div className="p-2.5 bg-white rounded-xl border border-slate-200">
@@ -294,7 +294,7 @@ export function TeamTournamentEntryModal({
                 </div>
 
                 {/* Eligibility Declaration Checkbox */}
-                <div className="p-3 rounded-xl border border-amber-200 bg-amber-50/70 text-xs space-y-1.5">
+                <div className="p-3 rounded-xl border border-emerald-200 bg-emerald-50/70 text-xs space-y-1.5">
                   <label className="flex items-start gap-2 cursor-pointer font-bold text-slate-800">
                     <input
                       type="checkbox"
@@ -303,11 +303,11 @@ export function TeamTournamentEntryModal({
                       className="mt-0.5 rounded text-[#16A36A] focus:ring-[#16A36A]"
                     />
                     <span>
-                      I certify that our squad adheres to the &#39;{tournament.localityRule}&#39; and LBW rule: &#39;{tournament.lbwRule}&#39;.
+                      I certify that our squad adheres to the tournament fair play code and LBW rule: &#39;{tournament.lbwRule}&#39;.
                     </span>
                   </label>
                   <p className="text-[11px] text-slate-500 pl-5 font-normal">
-                    Violation of village eligibility or outside ringer players will result in immediate disqualification and forfeiture of entry fee.
+                    All players agree to maintain fair play, respect ground officials, and follow official tournament scheduling without restriction.
                   </p>
                 </div>
               </div>

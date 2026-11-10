@@ -11,17 +11,14 @@ import {
   CreditCard,
   MapPin,
   Sparkles,
-  Users,
   Lock,
   Eye,
   EyeOff,
-  Plus,
-  Trash2,
-  UserCheck,
   Calendar,
   Phone,
   Info,
-  Share2,
+  LogIn,
+  UserPlus,
 } from 'lucide-react';
 import ImageUpload from '../../../../components/ImageUpload';
 import { supabase, isSupabaseConfigured } from '../../../../lib/supabaseClient';
@@ -29,19 +26,17 @@ import {
   getCurrentSession,
   saveManagedAccount,
   saveSession,
+  loginWithCredentialsAsync,
   UserSession,
 } from '../../../../lib/authService';
-
-interface SquadMember {
-  name: string;
-  role: 'Batsman' | 'Bowler' | 'All-Rounder' | 'Wicket-Keeper';
-  locality?: string;
-}
+import { sendTournamentPublishedEmail, sendHostWelcomeEmail } from '../../../../lib/emailAlerts';
 
 export default function NewTournamentPage() {
   const router = useRouter();
   const [existingSession, setExistingSession] = useState<UserSession | null>(null);
-  const [useExistingAccount, setUseExistingAccount] = useState(true);
+
+  // Auth Mode for non-logged in users: 'register' | 'login'
+  const [authMode, setAuthMode] = useState<'register' | 'login'>('register');
 
   // Form Processing State
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -53,11 +48,9 @@ export default function NewTournamentPage() {
     organizerName: string;
     organizerLoginId: string;
     organizerPassword?: string;
-    hostTeamName?: string;
-    captainName?: string;
   } | null>(null);
 
-  // 1. Organizer Account States
+  // 1. Organizer Account States (For New Registration)
   const [organizerName, setOrganizerName] = useState('');
   const [clubName, setClubName] = useState('');
   const [organizerPhone, setOrganizerPhone] = useState('+91 98765 43211');
@@ -66,7 +59,12 @@ export default function NewTournamentPage() {
   const [confirmOrganizerPassword, setConfirmOrganizerPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
-  // 2. Tournament Details States
+  // Organizer Sign-In States (For Existing Account)
+  const [loginInputId, setLoginInputId] = useState('');
+  const [loginInputPassword, setLoginInputPassword] = useState('');
+  const [isAuthenticating, setIsAuthenticating] = useState(false);
+
+  // 2. Tournament Details States (NO locality restrictions)
   const [formData, setFormData] = useState({
     name: '',
     locality: 'Sarotiya, Mahagama (814165)',
@@ -91,27 +89,9 @@ export default function NewTournamentPage() {
     banner_url: '',
     logo_url: '',
     lbw_rule: 'No (Tennis Standard / नो LBW - गली व टेनिस में मान्य नहीं)',
-    locality_rule: 'Single Village / Panchayat Only (सिर्फ एक ही गांव/पंचायत के खिलाड़ी - No Ringers)',
     free_hit_rule: 'Yes (All No-Balls)',
     box_boundary_rule: 'No Obstruction (Open Ground)',
   });
-
-  // 3. Host Team Details States
-  const [registerHostTeam, setRegisterHostTeam] = useState(true);
-  const [hostTeamName, setHostTeamName] = useState('Sarotiya Super Kings');
-  const [hostTeamShortName, setHostTeamShortName] = useState('SSK');
-  const [hostCaptainName, setHostCaptainName] = useState('Aman Verma');
-  const [hostCaptainPhone, setHostCaptainPhone] = useState('+91 98765 43213');
-  const [hostTeamLocality, setHostTeamLocality] = useState('Sarotiya, Mahagama');
-  const [hostTeamLogoUrl, setHostTeamLogoUrl] = useState('/favicon.svg');
-  const [hostSquad, setHostSquad] = useState<SquadMember[]>([
-    { name: 'Aman Verma (C)', role: 'All-Rounder', locality: 'Sarotiya' },
-    { name: 'Vicky Singh (VC)', role: 'Batsman', locality: 'Sarotiya' },
-    { name: 'Rohit Mandal (WK)', role: 'Wicket-Keeper', locality: 'Sarotiya' },
-    { name: 'Md. Imran', role: 'Bowler', locality: 'Sarotiya' },
-    { name: 'Pankaj Kumar', role: 'All-Rounder', locality: 'Sarotiya' },
-    { name: 'Suraj Soren', role: 'Batsman', locality: 'Sarotiya' },
-  ]);
 
   useEffect(() => {
     const sess = getCurrentSession();
@@ -124,29 +104,38 @@ export default function NewTournamentPage() {
     }
   }, []);
 
-  const addSquadPlayer = () => {
-    if (hostSquad.length < 16) {
-      setHostSquad([...hostSquad, { name: '', role: 'All-Rounder', locality: hostTeamLocality }]);
-    }
-  };
+  // Quick Sign In handler for existing organizers
+  const handleQuickSignIn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError(null);
+    setIsAuthenticating(true);
 
-  const removeSquadPlayer = (idx: number) => {
-    if (hostSquad.length > 2) {
-      setHostSquad(hostSquad.filter((_, i) => i !== idx));
+    if (!loginInputId || !loginInputPassword) {
+      setFormError('Please enter both your Login ID and Password.');
+      setIsAuthenticating(false);
+      return;
     }
-  };
 
-  const updateSquadPlayer = (idx: number, field: keyof SquadMember, val: string) => {
-    const updated = [...hostSquad];
-    updated[idx] = { ...updated[idx], [field]: val };
-    setHostSquad(updated);
+    const res = await loginWithCredentialsAsync(loginInputId, loginInputPassword);
+    setIsAuthenticating(false);
+
+    if (res.success && res.session) {
+      setExistingSession(res.session);
+      setOrganizerName(res.session.name);
+      setOrganizerLoginId(res.session.loginId);
+      setOrganizerPhone(res.session.phone || '+91 98765 43211');
+      setClubName(res.session.tournamentName || 'Sports Club');
+      setFormError(null);
+    } else {
+      setFormError(res.message || 'Invalid Login ID or Password. Please verify and try again.');
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
 
-    // Validation
+    // Tournament Validation
     if (!formData.name.trim()) {
       setFormError('Please enter Tournament Name.');
       return;
@@ -156,7 +145,7 @@ export default function NewTournamentPage() {
       return;
     }
 
-    const isNewAccount = !existingSession || !useExistingAccount;
+    const isNewAccount = !existingSession;
     if (isNewAccount) {
       if (!organizerName.trim()) {
         setFormError('Please enter Host / Organizer Full Name.');
@@ -176,21 +165,6 @@ export default function NewTournamentPage() {
       }
     }
 
-    if (registerHostTeam) {
-      if (!hostTeamName.trim()) {
-        setFormError('Please enter Host Team Name.');
-        return;
-      }
-      if (!hostCaptainName.trim()) {
-        setFormError('Please enter Captain Name for Host Team.');
-        return;
-      }
-      if (!hostCaptainPhone.trim()) {
-        setFormError('Please enter Captain WhatsApp / Contact Number.');
-        return;
-      }
-    }
-
     setIsSubmitting(true);
     const tournamentSlug =
       formData.name
@@ -204,33 +178,41 @@ export default function NewTournamentPage() {
       ? organizerLoginId.trim().toLowerCase()
       : existingSession?.loginId || 'organizer';
 
-    // 1. Create / Update Organizer Account
+    // 1. Create Organizer Account if new (with Duplicate Check)
     if (isNewAccount) {
-      try {
-        await saveManagedAccount({
-          role: 'organizer',
-          name: `${organizerName.trim()} (${clubName.trim() || 'Tournament Host'})`,
-          username: activeLoginId,
-          password: organizerPassword.trim(),
-          phone: organizerPhone.trim(),
-          tournament_name: formData.name.trim(),
-          assigned_match: 'Tournament Director',
-          status: 'active',
-        });
+      const res = await saveManagedAccount({
+        role: 'organizer',
+        name: `${organizerName.trim()} (${clubName.trim() || 'Tournament Host'})`,
+        username: activeLoginId,
+        password: organizerPassword.trim(),
+        phone: organizerPhone.trim(),
+        tournament_name: formData.name.trim(),
+        assigned_match: 'Tournament Director',
+        status: 'active',
+      });
 
-        const newSession: UserSession = {
-          id: `usr-org-${Date.now()}`,
-          loginId: activeLoginId,
-          name: organizerName.trim(),
-          role: 'organizer',
-          phone: organizerPhone.trim(),
-          locality: formData.locality.trim(),
-          tournamentName: formData.name.trim(),
-          authenticatedAt: new Date().toISOString(),
-        };
-        saveSession(newSession);
-      } catch (err) {
-        console.warn('Error saving organizer account:', err);
+      if (!res.success) {
+        setFormError(res.message || 'This account already exists. Please sign in instead.');
+        setIsSubmitting(false);
+        return;
+      }
+
+      const newSession: UserSession = {
+        id: res.account?.id || `usr-org-${Date.now()}`,
+        loginId: activeLoginId,
+        name: organizerName.trim(),
+        role: 'organizer',
+        phone: organizerPhone.trim(),
+        email: activeLoginId.includes('@') ? activeLoginId : undefined,
+        locality: formData.locality.trim(),
+        tournamentName: formData.name.trim(),
+        authenticatedAt: new Date().toISOString(),
+      };
+      saveSession(newSession);
+
+      // Send Welcome Email alert if email is available
+      if (activeLoginId.includes('@')) {
+        sendHostWelcomeEmail(activeLoginId, organizerName.trim(), clubName.trim(), activeLoginId);
       }
     }
 
@@ -262,7 +244,7 @@ export default function NewTournamentPage() {
               banner_url: formData.banner_url || '/favicon.svg',
               logo_url: formData.logo_url || '/favicon.svg',
               status: 'registration_open',
-              registered_teams_count: registerHostTeam ? 1 : 0,
+              registered_teams_count: 0,
             },
           ])
           .select('id')
@@ -276,69 +258,14 @@ export default function NewTournamentPage() {
       console.warn('Supabase insert tournament error:', err);
     }
 
-    // 3. Register Host Team (if checked)
-    if (registerHostTeam) {
-      const validPlayers = hostSquad.filter((p) => p.name.trim().length > 0);
-      try {
-        if (isSupabaseConfigured && supabase) {
-          // A. Insert into teams table
-          const teamSlug =
-            hostTeamName
-              .toLowerCase()
-              .replace(/[^a-z0-9]+/g, '-')
-              .replace(/(^-|-$)/g, '') +
-            '-' +
-            Date.now().toString(36);
-
-          await supabase.from('teams').insert([
-            {
-              name: hostTeamName.trim(),
-              short_name: hostTeamShortName.trim() || hostTeamName.slice(0, 4).toUpperCase(),
-              slug: teamSlug,
-              city: hostTeamLocality.trim(),
-              contact_phone: hostCaptainPhone.trim(),
-              logo_url: hostTeamLogoUrl || '/favicon.svg',
-            },
-          ]);
-
-          // B. Insert into tournament_registrations (Status: approved)
-          await supabase.from('tournament_registrations').insert([
-            {
-              tournament_id: newTournamentId,
-              team_name: hostTeamName.trim(),
-              captain_name: hostCaptainName.trim(),
-              captain_phone: hostCaptainPhone.trim(),
-              city_village: hostTeamLocality.trim(),
-              logo_url: hostTeamLogoUrl || '/favicon.svg',
-              utr_number: 'HOST_TEAM_INDEPENDENT',
-              payment_method: 'cash',
-              amount_paid: 0,
-              status: 'approved',
-              payment_status: 'verified',
-              notes: 'Official Host Club Team (Auto-Approved)',
-              squad: validPlayers,
-            },
-          ]);
-        }
-
-        // C. Create Team Manager Account so Host Captain can manage squad
-        const cleanTeamLoginId =
-          hostCaptainPhone.replace(/\D/g, '') ||
-          `team_${hostTeamShortName.toLowerCase()}`;
-
-        await saveManagedAccount({
-          role: 'team_manager',
-          name: `${hostCaptainName.trim()} (${hostTeamName.trim()} Captain)`,
-          username: cleanTeamLoginId,
-          password: organizerPassword.trim() || 'Team@2026',
-          phone: hostCaptainPhone.trim(),
-          tournament_name: formData.name.trim(),
-          assigned_match: 'Host Team Captain',
-          status: 'active',
-        });
-      } catch (err) {
-        console.warn('Error saving host team:', err);
-      }
+    // Send email alert for tournament publication
+    if (activeLoginId.includes('@')) {
+      sendTournamentPublishedEmail(
+        activeLoginId,
+        formData.name.trim(),
+        formData.venue_name.trim(),
+        `${formData.start_date} to ${formData.end_date}`
+      );
     }
 
     setSubmittedReceipt({
@@ -348,8 +275,6 @@ export default function NewTournamentPage() {
       organizerName: isNewAccount ? organizerName.trim() : existingSession?.name || 'Organizer',
       organizerLoginId: activeLoginId,
       organizerPassword: isNewAccount ? organizerPassword.trim() : undefined,
-      hostTeamName: registerHostTeam ? hostTeamName.trim() : undefined,
-      captainName: registerHostTeam ? hostCaptainName.trim() : undefined,
     });
 
     setIsSubmitting(false);
@@ -366,21 +291,21 @@ export default function NewTournamentPage() {
 
           <div>
             <span className="bg-emerald-100 text-emerald-800 text-xs font-black px-3 py-1 rounded-full uppercase tracking-wider">
-              Tournament Published & Account Created!
+              Tournament Published Successfully!
             </span>
             <h1 className="text-2xl sm:text-3xl font-black text-[#102D24] mt-3">
               {submittedReceipt.tournamentName}
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 mt-1 max-w-lg mx-auto">
-              Your tournament is now live on CricketMitra! Other teams can discover and register for your cup immediately.
+              Your tournament is now live on CricketMitra! Other cricket teams can discover and register for your cup immediately.
             </p>
           </div>
 
-          {/* Credentials Card */}
+          {/* Credentials Card (if new account) */}
           <div className="bg-emerald-950 text-white rounded-2xl p-5 border border-emerald-800 text-left space-y-3">
             <div className="flex items-center gap-2 text-emerald-400 font-black text-xs uppercase tracking-wider">
               <ShieldCheck size={16} />
-              <span>Organizer Host Account Credentials</span>
+              <span>Organizer Host Account Active</span>
             </div>
             <p className="text-xs text-emerald-100">
               Sign in at <code className="bg-emerald-900 px-1 py-0.5 rounded text-white font-mono">/login</code> anytime to review team registrations, approve squads, generate ground scorer accounts, and schedule fixtures.
@@ -399,42 +324,31 @@ export default function NewTournamentPage() {
             </div>
           </div>
 
-          {/* Host Team Info (if registered) */}
-          {submittedReceipt.hostTeamName && (
-            <div className="bg-[#F4F7F5] rounded-2xl p-4 border border-slate-200 text-left text-xs space-y-1">
-              <div className="flex items-center gap-2 font-black text-[#102D24]">
-                <Users size={16} className="text-[#16A36A]" />
-                <span>Host Team Registered: {submittedReceipt.hostTeamName}</span>
-              </div>
-              <p className="text-slate-600 text-[11px]">
-                Captain: <strong>{submittedReceipt.captainName}</strong> • Entry confirmed as Team #1. You can manage this squad, update player profiles, and choose Playing XI from the Team Dashboard.
-              </p>
+          {/* Host Team Note */}
+          <div className="bg-amber-50 rounded-2xl p-4 border border-amber-200 text-left text-xs space-y-1 text-amber-900">
+            <div className="flex items-center gap-2 font-black text-amber-950">
+              <Trophy size={16} className="text-amber-700 shrink-0" />
+              <span>Want to field your own home club team in this tournament?</span>
             </div>
-          )}
+            <p className="text-[11px] text-amber-800 leading-relaxed">
+              You can easily register your host team, enter your captain & squad details, and manage Playing XI anytime directly from your <strong>Organizer Dashboard</strong> under the Teams tab.
+            </p>
+          </div>
 
           {/* Action Buttons */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+          <div className="flex flex-col sm:flex-row gap-3 pt-2">
             <Link
               href="/dashboard"
-              className="bg-[#16A36A] hover:bg-emerald-600 text-white font-bold py-3.5 px-4 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow"
+              className="flex-1 bg-[#16A36A] hover:bg-emerald-600 text-white font-bold py-3.5 px-4 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow"
             >
               <Trophy size={16} />
-              <span>Organizer Dashboard →</span>
+              <span>Go to Organizer Dashboard →</span>
             </Link>
-            {submittedReceipt.hostTeamName && (
-              <Link
-                href="/dashboard/team"
-                className="bg-[#102D24] hover:bg-slate-800 text-white font-bold py-3.5 px-4 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow"
-              >
-                <Users size={16} />
-                <span>Team Dashboard →</span>
-              </Link>
-            )}
             <Link
               href={`/tournament/${submittedReceipt.tournamentSlug}`}
-              className="bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 font-bold py-3.5 px-4 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-1.5"
+              className="flex-1 bg-[#102D24] hover:bg-slate-800 text-white font-bold py-3.5 px-4 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow"
             >
-              <span>Public Tournament Page</span>
+              <span>View Public Tournament Page</span>
             </Link>
           </div>
         </div>
@@ -457,166 +371,255 @@ export default function NewTournamentPage() {
       <div className="bg-[#102D24] rounded-3xl p-6 sm:p-8 text-white space-y-3 border border-emerald-900 shadow-xl">
         <div className="inline-flex items-center gap-2 bg-[#16A36A] text-white font-black text-xs px-3 py-1 rounded-full uppercase tracking-wider">
           <Sparkles size={14} />
-          <span>Host Tournament & Register Team</span>
+          <span>Host Tournament Console</span>
         </div>
         <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-white">
           Launch Your Cricket Tournament
         </h1>
         <p className="text-xs sm:text-sm text-emerald-200 max-w-2xl leading-relaxed">
-          Create your Organizer Account, publish your tournament rules and venue, and register your host club team all in one unified form.
+          Create your Organizer Account or sign in, publish your tournament dates, ground venue, and prizes. Open to all teams and players across regions.
         </p>
       </div>
 
       {formError && (
-        <div className="p-4 bg-red-50 border border-red-300 rounded-2xl flex items-center gap-3 text-red-900 font-bold text-xs sm:text-sm">
+        <div className="p-4 bg-red-50 border border-red-300 rounded-2xl flex items-center gap-3 text-red-900 font-bold text-xs sm:text-sm animate-fadeIn">
           <Info size={18} className="text-red-600 shrink-0" />
           <span>{formError}</span>
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-8">
-        {/* SECTION 1: ORGANIZER ACCOUNT & HOST IDENTITY */}
-        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-emerald-50 text-[#16A36A] flex items-center justify-center font-black text-sm">
-                1
-              </div>
-              <div>
-                <h2 className="text-base sm:text-lg font-black text-[#102D24]">
-                  Tournament Host & Organizer Account
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Your credentials to log in, approve teams, schedule fixtures, and create ground scorers
-                </p>
-              </div>
+      {/* SECTION 1: ORGANIZER ACCOUNT / SIGN IN */}
+      <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6">
+        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-emerald-50 text-[#16A36A] flex items-center justify-center font-black text-sm">
+              1
             </div>
-            {existingSession && (
-              <span className="text-[11px] bg-emerald-100 text-emerald-800 font-bold px-2.5 py-1 rounded-full">
-                Signed In
-              </span>
-            )}
+            <div>
+              <h2 className="text-base sm:text-lg font-black text-[#102D24]">
+                Tournament Organizer Identity
+              </h2>
+              <p className="text-xs text-slate-500">
+                Sign in with an existing organizer account or create a new host account
+              </p>
+            </div>
           </div>
-
-          {existingSession && useExistingAccount ? (
-            <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-              <div>
-                <span className="text-slate-500">Publishing under active host account:</span>
-                <div className="font-bold text-[#102D24] text-sm">
-                  {existingSession.name} ({existingSession.tournamentName || 'Host'})
-                </div>
-                <div className="text-slate-500 text-[11px]">Login ID: {existingSession.loginId}</div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setUseExistingAccount(false)}
-                className="text-[11px] font-bold text-[#16A36A] hover:underline self-start sm:self-auto"
-              >
-                Create a different host account
-              </button>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                    Organizer Full Name *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Sanjay Kumar Verma"
-                    value={organizerName}
-                    onChange={(e) => setOrganizerName(e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                    Cricket Club / Organizing Committee *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Sarotiya Youth Cricket Club"
-                    value={clubName}
-                    onChange={(e) => setClubName(e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                    WhatsApp Mobile Number *
-                  </label>
-                  <input
-                    type="tel"
-                    required
-                    placeholder="+91 98765 43211"
-                    value={organizerPhone}
-                    onChange={(e) => setOrganizerPhone(e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                    Organizer Login ID / Email *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. spl_organizer or email"
-                    value={organizerLoginId}
-                    onChange={(e) => setOrganizerLoginId(e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                    Account Password * (Min 6 chars)
-                  </label>
-                  <div className="relative">
-                    <input
-                      type={showPassword ? 'text' : 'password'}
-                      required
-                      placeholder="Create a password"
-                      value={organizerPassword}
-                      onChange={(e) => setOrganizerPassword(e.target.value)}
-                      className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-3 text-slate-400 hover:text-slate-600"
-                    >
-                      {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="sm:col-start-3">
-                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                    Confirm Password *
-                  </label>
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    required
-                    placeholder="Repeat password"
-                    value={confirmOrganizerPassword}
-                    onChange={(e) => setConfirmOrganizerPassword(e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
-                  />
-                </div>
-              </div>
-            </div>
+          {existingSession && (
+            <span className="text-[11px] bg-emerald-100 text-emerald-800 font-bold px-2.5 py-1 rounded-full">
+              Signed In ✓
+            </span>
           )}
         </div>
 
-        {/* SECTION 2: TOURNAMENT DETAILS & GROUND RULES */}
+        {existingSession ? (
+          <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+            <div>
+              <span className="text-slate-500">Publishing under active host account:</span>
+              <div className="font-bold text-[#102D24] text-sm">
+                {existingSession.name} ({existingSession.tournamentName || 'Host'})
+              </div>
+              <div className="text-slate-500 text-[11px]">Login ID: {existingSession.loginId}</div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setExistingSession(null);
+                setAuthMode('register');
+              }}
+              className="text-[11px] font-bold text-[#16A36A] hover:underline self-start sm:self-auto"
+            >
+              Switch to a different account
+            </button>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {/* Auth Mode Toggle Tabs */}
+            <div className="grid grid-cols-2 p-1 bg-slate-100 rounded-2xl gap-1 text-xs font-bold text-slate-600">
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthMode('register');
+                  setFormError(null);
+                }}
+                className={`py-2.5 rounded-xl transition-all flex items-center justify-center gap-1.5 ${
+                  authMode === 'register'
+                    ? 'bg-white text-[#102D24] shadow-sm font-black'
+                    : 'hover:text-[#102D24]'
+                }`}
+              >
+                <UserPlus size={15} />
+                <span>Create New Host Account</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthMode('login');
+                  setFormError(null);
+                }}
+                className={`py-2.5 rounded-xl transition-all flex items-center justify-center gap-1.5 ${
+                  authMode === 'login'
+                    ? 'bg-white text-[#102D24] shadow-sm font-black'
+                    : 'hover:text-[#102D24]'
+                }`}
+              >
+                <LogIn size={15} />
+                <span>Sign In with Existing Account</span>
+              </button>
+            </div>
+
+            {/* TAB A: REGISTER NEW HOST ACCOUNT */}
+            {authMode === 'register' && (
+              <div className="space-y-4 pt-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                      Organizer Full Name *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Sanjay Kumar Verma"
+                      value={organizerName}
+                      onChange={(e) => setOrganizerName(e.target.value)}
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                      Cricket Club / Organizing Committee *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Sarotiya Youth Cricket Club"
+                      value={clubName}
+                      onChange={(e) => setClubName(e.target.value)}
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                      WhatsApp Mobile Number *
+                    </label>
+                    <input
+                      type="tel"
+                      required
+                      placeholder="+91 98765 43211"
+                      value={organizerPhone}
+                      onChange={(e) => setOrganizerPhone(e.target.value)}
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                      Organizer Login ID / Email *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. spl_organizer or email"
+                      value={organizerLoginId}
+                      onChange={(e) => setOrganizerLoginId(e.target.value)}
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                      Account Password * (Min 6 chars)
+                    </label>
+                    <div className="relative">
+                      <input
+                        type={showPassword ? 'text' : 'password'}
+                        required
+                        placeholder="Create a password"
+                        value={organizerPassword}
+                        onChange={(e) => setOrganizerPassword(e.target.value)}
+                        className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="absolute right-3 top-3 text-slate-400 hover:text-slate-600"
+                      >
+                        {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div className="sm:col-start-3">
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                      Confirm Password *
+                    </label>
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      required
+                      placeholder="Repeat password"
+                      value={confirmOrganizerPassword}
+                      onChange={(e) => setConfirmOrganizerPassword(e.target.value)}
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* TAB B: SIGN IN WITH EXISTING ACCOUNT */}
+            {authMode === 'login' && (
+              <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                      Organizer Login ID / Email *
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Enter registered Login ID"
+                      value={loginInputId}
+                      onChange={(e) => setLoginInputId(e.target.value)}
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                      Password *
+                    </label>
+                    <input
+                      type="password"
+                      placeholder="Enter password"
+                      value={loginInputPassword}
+                      onChange={(e) => setLoginInputPassword(e.target.value)}
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between">
+                  <Link href="/forgot-password" className="text-xs text-[#16A36A] font-bold hover:underline">
+                    Forgot Password?
+                  </Link>
+
+                  <button
+                    type="button"
+                    disabled={isAuthenticating}
+                    onClick={handleQuickSignIn}
+                    className="bg-[#102D24] hover:bg-[#16A36A] disabled:opacity-50 text-white font-black py-2.5 px-5 rounded-xl text-xs transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
+                  >
+                    {isAuthenticating ? <span>Signing In...</span> : <span>Sign In & Continue →</span>}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      <form onSubmit={handleSubmit} className="space-y-8">
+        {/* SECTION 2: TOURNAMENT DETAILS & GROUND RULES (NO LOCALITY RESTRICTIONS) */}
         <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6">
           <div className="flex items-center gap-2.5 border-b border-slate-100 pb-3">
             <div className="w-8 h-8 rounded-xl bg-emerald-50 text-[#16A36A] flex items-center justify-center font-black text-sm">
@@ -624,10 +627,10 @@ export default function NewTournamentPage() {
             </div>
             <div>
               <h2 className="text-base sm:text-lg font-black text-[#102D24]">
-                Tournament Profile, Dates & Rules
+                Tournament Profile, Dates & Prizes
               </h2>
               <p className="text-xs text-slate-500">
-                Official tournament name, match overs, prizes, and local match conditions
+                Official tournament name, match overs, prizes, and ground rules
               </p>
             </div>
           </div>
@@ -650,7 +653,7 @@ export default function NewTournamentPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                  Location / Village / Block *
+                  Location / City / Block *
                 </label>
                 <input
                   type="text"
@@ -795,7 +798,7 @@ export default function NewTournamentPage() {
               </div>
             </div>
 
-            {/* UPI Payment for Teams */}
+            {/* UPI Payment for Teams & Free Hit */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
@@ -812,22 +815,16 @@ export default function NewTournamentPage() {
               </div>
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                  Village Locality / Anti-Ringer Rule
+                  Free Hit on No-Ball
                 </label>
                 <select
-                  value={formData.locality_rule}
-                  onChange={(e) => setFormData({ ...formData, locality_rule: e.target.value })}
+                  value={formData.free_hit_rule}
+                  onChange={(e) => setFormData({ ...formData, free_hit_rule: e.target.value })}
                   className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm font-semibold bg-white"
                 >
-                  <option value="Single Village / Panchayat Only (सिर्फ एक ही गांव/पंचायत के खिलाड़ी - No Ringers)">
-                    Single Village / Panchayat Only (100% Local)
-                  </option>
-                  <option value="Single Block / District Only (केवल प्रखंड/जिले के खिलाड़ी)">
-                    Single Block / District Only (Godda District)
-                  </option>
-                  <option value="Open Tournament (ओपन टूर्नामेंट - सभी खिलाड़ी मान्य)">
-                    Open Tournament (Open to all)
-                  </option>
+                  <option value="Yes (All No-Balls)">Yes (All No-Balls)</option>
+                  <option value="Yes (Only Front Foot Overstep)">Yes (Only Front Foot Overstep)</option>
+                  <option value="No Free Hit">No Free Hit</option>
                 </select>
               </div>
             </div>
@@ -840,209 +837,10 @@ export default function NewTournamentPage() {
                 onChange={(url) => setFormData({ ...formData, banner_url: url })}
                 aspectRatio="banner"
                 placeholderText="Upload Tournament Poster or Ground Photo"
-                helperText="Appears on public tournament discovery card and header"
+                helperText="Banner photo shown on the tournament profile and fixtures"
               />
             </div>
           </div>
-        </div>
-
-        {/* SECTION 3: HOST TEAM DETAILS & SQUAD (TEAM DETAILS WITH TOURNAMENT) */}
-        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-emerald-50 text-[#16A36A] flex items-center justify-center font-black text-sm">
-                3
-              </div>
-              <div>
-                <h2 className="text-base sm:text-lg font-black text-[#102D24]">
-                  Host Club Team Details & Playing Squad
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Register your home team as Team #1 in this tournament along with squad details
-                </p>
-              </div>
-            </div>
-
-            <label className="flex items-center gap-2 cursor-pointer bg-emerald-50 px-3.5 py-1.5 rounded-xl border border-emerald-200 text-xs font-bold text-emerald-950">
-              <input
-                type="checkbox"
-                checked={registerHostTeam}
-                onChange={(e) => setRegisterHostTeam(e.target.checked)}
-                className="w-4 h-4 rounded text-[#16A36A]"
-              />
-              <span>Register Host Team</span>
-            </label>
-          </div>
-
-          {registerHostTeam && (
-            <div className="space-y-6 animate-fadeIn">
-              <div className="p-4 bg-emerald-50/80 rounded-2xl border border-emerald-200 text-xs text-emerald-950 space-y-1">
-                <div className="flex items-center gap-1.5 font-bold text-emerald-900">
-                  <ShieldCheck size={16} className="text-[#16A36A]" />
-                  <span>Team Squad Managed Centrally via Team Account</span>
-                </div>
-                <p className="text-emerald-800">
-                  All players in this team squad are managed under this team. Individual players do not need separate accounts. The team captain can update profiles and pick the Starting 11 from the Team Dashboard.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="sm:col-span-2 space-y-4">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                      Host Team Name *
-                    </label>
-                    <input
-                      type="text"
-                      required={registerHostTeam}
-                      placeholder="e.g. Sarotiya Super Kings"
-                      value={hostTeamName}
-                      onChange={(e) => setHostTeamName(e.target.value)}
-                      className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                        Short Code (3-4 chars)
-                      </label>
-                      <input
-                        type="text"
-                        maxLength={5}
-                        placeholder="e.g. SSK"
-                        value={hostTeamShortName}
-                        onChange={(e) => setHostTeamShortName(e.target.value.toUpperCase())}
-                        className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                        Team Village / Locality *
-                      </label>
-                      <input
-                        type="text"
-                        required={registerHostTeam}
-                        placeholder="e.g. Sarotiya, Mahagama"
-                        value={hostTeamLocality}
-                        onChange={(e) => setHostTeamLocality(e.target.value)}
-                        className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                        Captain Full Name *
-                      </label>
-                      <input
-                        type="text"
-                        required={registerHostTeam}
-                        placeholder="e.g. Aman Verma"
-                        value={hostCaptainName}
-                        onChange={(e) => setHostCaptainName(e.target.value)}
-                        className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                        Captain WhatsApp Number *
-                      </label>
-                      <input
-                        type="tel"
-                        required={registerHostTeam}
-                        placeholder="+91 98765 43213"
-                        value={hostCaptainPhone}
-                        onChange={(e) => setHostCaptainPhone(e.target.value)}
-                        className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Team Logo */}
-                <div>
-                  <ImageUpload
-                    label="Host Team Crest / Logo"
-                    value={hostTeamLogoUrl}
-                    onChange={setHostTeamLogoUrl}
-                    aspectRatio="square"
-                    placeholderText="Upload Team Logo"
-                    helperText="Square emblem"
-                    presets={[
-                      { label: '🏏 Ball', url: '/favicon.svg' },
-                      { label: '🏆 Gold', url: '/icon-192.png' },
-                    ]}
-                  />
-                </div>
-              </div>
-
-              {/* Squad List */}
-              <div className="space-y-3 pt-4 border-t border-slate-100">
-                <div className="flex items-center justify-between">
-                  <div className="font-bold text-xs text-[#102D24] uppercase tracking-wider">
-                    Initial Playing Squad ({hostSquad.length} Players)
-                  </div>
-                  <button
-                    type="button"
-                    onClick={addSquadPlayer}
-                    className="inline-flex items-center gap-1.5 bg-emerald-50 hover:bg-emerald-100 text-[#16A36A] font-bold px-3 py-1.5 rounded-xl text-xs transition-colors cursor-pointer"
-                  >
-                    <Plus size={14} />
-                    <span>Add Player</span>
-                  </button>
-                </div>
-
-                <div className="space-y-2.5">
-                  {hostSquad.map((player, idx) => (
-                    <div
-                      key={idx}
-                      className="p-3 bg-slate-50 rounded-2xl border border-slate-200 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center"
-                    >
-                      <div className="sm:col-span-1 text-center font-mono font-bold text-slate-400 text-xs">
-                        #{idx + 1}
-                      </div>
-                      <div className="sm:col-span-6">
-                        <input
-                          type="text"
-                          placeholder={`Player ${idx + 1} Name`}
-                          value={player.name}
-                          onChange={(e) => updateSquadPlayer(idx, 'name', e.target.value)}
-                          className="w-full px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
-                        />
-                      </div>
-                      <div className="sm:col-span-4">
-                        <select
-                          value={player.role}
-                          onChange={(e) =>
-                            updateSquadPlayer(idx, 'role', e.target.value as SquadMember['role'])
-                          }
-                          className="w-full px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
-                        >
-                          <option value="Batsman">Batsman</option>
-                          <option value="Bowler">Bowler</option>
-                          <option value="All-Rounder">All-Rounder</option>
-                          <option value="Wicket-Keeper">Wicket-Keeper</option>
-                        </select>
-                      </div>
-                      <div className="sm:col-span-1 text-center">
-                        {hostSquad.length > 2 && (
-                          <button
-                            type="button"
-                            onClick={() => removeSquadPlayer(idx)}
-                            className="text-slate-400 hover:text-red-600 transition-colors cursor-pointer"
-                          >
-                            <Trash2 size={15} />
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
         </div>
 
         {/* SUBMIT BUTTON */}
@@ -1053,11 +851,11 @@ export default function NewTournamentPage() {
             className="w-full bg-[#16A36A] hover:bg-emerald-600 active:scale-[0.99] disabled:opacity-50 text-white font-black py-4 px-6 rounded-2xl text-base shadow-xl transition-all flex items-center justify-center gap-2 cursor-pointer"
           >
             {isSubmitting ? (
-              <span>Publishing Tournament & Creating Account...</span>
+              <span>Publishing Tournament...</span>
             ) : (
               <>
                 <CheckCircle2 size={20} />
-                <span>Publish Tournament & Create Host Account Now</span>
+                <span>Publish Tournament Now</span>
               </>
             )}
           </button>

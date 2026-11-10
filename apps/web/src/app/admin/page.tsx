@@ -2366,6 +2366,18 @@ export default function AdminCMSPage() {
           )}
         </main>
       </div>
+
+      {/* Separate Dedicated Admin Footer */}
+      <footer className="mt-auto py-4 px-6 border-t border-slate-200 text-center text-xs text-slate-500 bg-white">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-2 max-w-7xl mx-auto">
+          <div className="flex items-center gap-2">
+            <span className="w-2.5 h-2.5 rounded-full bg-[#16A36A] animate-pulse"></span>
+            <span className="font-bold text-[#102D24]">CricketMitra Master Admin Console</span>
+          </div>
+          <span>Connected: <strong className="text-emerald-700">Supabase Cloud PostgreSQL</strong> (43 Live Tables)</span>
+          <span className="text-[11px] text-slate-400">© 2026 CricketMitra • Secure Admin Environment</span>
+        </div>
+      </footer>
     </div>
   );
 }

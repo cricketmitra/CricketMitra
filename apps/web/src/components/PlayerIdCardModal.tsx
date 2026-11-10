@@ -168,9 +168,9 @@ export function PlayerIdCardModal({
             {/* Anti-Fraud QR Code & Umpire Pass */}
             <div className="flex items-center justify-between pt-3">
               <div className="flex-1 pr-3">
-                <span className="text-[10px] font-bold text-slate-200 block">Anti-Ringer Player QR Code</span>
+                <span className="text-[10px] font-bold text-slate-200 block">Digital Player QR Pass</span>
                 <p className="text-[9px] text-slate-400 mt-0.5">
-                  Scan at match toss to verify player identity & prevent outside player disputes.
+                  Scan at match toss to verify player profile and confirm Playing XI team eligibility.
                 </p>
               </div>
 

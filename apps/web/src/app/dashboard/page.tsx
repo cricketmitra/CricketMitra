@@ -72,6 +72,7 @@ import { DigitalTossModal } from '../../components/DigitalTossModal';
 import { DreamTeamAndPrizeChequeModal } from '../../components/DreamTeamAndPrizeChequeModal';
 import { StartMatchModal, MatchFixtureData } from '../../components/StartMatchModal';
 import { supabase, isSupabaseConfigured } from '../../lib/supabaseClient';
+import { sendTeamStatusUpdateToCaptain } from '../../lib/emailAlerts';
 
 export default function OrganizerDashboardPage() {
   const [session, setSession] = useState<UserSession | null>(null);
@@ -86,6 +87,14 @@ export default function OrganizerDashboardPage() {
   const [prizeKitModalOpen, setPrizeKitModalOpen] = useState(false);
   const [tossModalOpen, setTossModalOpen] = useState(false);
   const [startMatchModalOpen, setStartMatchModalOpen] = useState(false);
+  const [hostTeamModalOpen, setHostTeamModalOpen] = useState(false);
+  const [hostTeamForm, setHostTeamForm] = useState({
+    teamName: '',
+    shortName: '',
+    captainName: '',
+    captainPhone: '',
+    locality: '',
+  });
   const [selectedFixtureToStart, setSelectedFixtureToStart] = useState<MatchFixtureData | null>(null);
   const [activeMenu, setActiveMenu] = useState<
     'overview' | 'tournaments' | 'teams' | 'fixtures' | 'scorers' | 'rules' | 'budget' | 'auction' | 'sponsors' | 'dls' | 'ai_tools' | 'whatsapp' | 'settings' | 'prize_kit' | 'toss_room'
@@ -454,11 +463,20 @@ export default function OrganizerDashboardPage() {
         console.warn('Error approving in Supabase:', err);
       }
     }
+
+    // Dispatch automated confirmation email
+    sendTeamStatusUpdateToCaptain(
+      'cricketmitraofficial@gmail.com',
+      target?.teamName || 'Team',
+      session?.tournamentName || 'Tournament',
+      'approved'
+    );
+
     setTimeout(() => setNotificationStatus(null), 4000);
   };
 
   const rejectTeam = async (id: string, reason?: string) => {
-    const defaultReason = reason || 'Ineligible outside player detected / Locality rule violated';
+    const defaultReason = reason || 'Incomplete Registration Details / Payment Verification Failed';
     const target = teamApplications.find((t) => t.id === id);
     setTeamApplications((prev) =>
       prev.map((t) => (t.id === id ? { ...t, status: 'rejected', rejectionReason: defaultReason } : t))
@@ -474,6 +492,76 @@ export default function OrganizerDashboardPage() {
         console.warn('Error rejecting in Supabase:', err);
       }
     }
+
+    // Dispatch automated rejection email alert
+    sendTeamStatusUpdateToCaptain(
+      'cricketmitraofficial@gmail.com',
+      target?.teamName || 'Team',
+      session?.tournamentName || 'Tournament',
+      'rejected',
+      defaultReason
+    );
+
+    setTimeout(() => setNotificationStatus(null), 4000);
+  };
+
+  const handleRegisterHostTeam = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!hostTeamForm.teamName.trim() || !hostTeamForm.captainName.trim()) return;
+
+    const newApp = {
+      id: `app-host-${Date.now()}`,
+      teamName: hostTeamForm.teamName.trim(),
+      manager: hostTeamForm.captainName.trim(),
+      phone: hostTeamForm.captainPhone.trim() || session?.phone || '+91 98765 43210',
+      locality: hostTeamForm.locality.trim() || 'Home Club',
+      tournament: session?.tournamentName || 'Tournament',
+      players: 14,
+      status: 'approved',
+      utrNumber: 'HOST_CLUB_ENTRY',
+      amountPaid: 0,
+      totalFee: 0,
+      paymentStatus: 'verified',
+      localityDeclaration: hostTeamForm.locality.trim() || 'Home Club',
+      lbwAccepted: true,
+    };
+
+    setTeamApplications((prev) => [newApp, ...prev]);
+
+    if (isSupabaseConfigured && supabase) {
+      try {
+        await supabase.from('tournament_registrations').insert([
+          {
+            team_name: hostTeamForm.teamName.trim(),
+            captain_name: hostTeamForm.captainName.trim(),
+            captain_phone: hostTeamForm.captainPhone.trim() || session?.phone || '+91 98765 43210',
+            city_village: hostTeamForm.locality.trim() || 'Home Club',
+            utr_number: 'HOST_CLUB_ENTRY',
+            payment_method: 'cash',
+            amount_paid: 0,
+            status: 'approved',
+            payment_status: 'verified',
+            notes: 'Registered directly by Tournament Host from Dashboard',
+          },
+        ]);
+
+        await saveManagedAccount({
+          role: 'team_manager',
+          name: `${hostTeamForm.captainName.trim()} (${hostTeamForm.teamName.trim()})`,
+          username: hostTeamForm.captainPhone.replace(/\D/g, '') || `team_${hostTeamForm.teamName.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8)}`,
+          password: 'Team@2026',
+          phone: hostTeamForm.captainPhone.trim() || session?.phone || '+91 98765 43210',
+          tournament_name: session?.tournamentName || 'Tournament',
+          assigned_match: 'Host Team Captain',
+          status: 'active',
+        });
+      } catch (err) {
+        console.warn('Error saving host team from dashboard:', err);
+      }
+    }
+
+    setHostTeamModalOpen(false);
+    setNotificationStatus(`🎉 Host Team "${hostTeamForm.teamName}" added successfully and confirmed for tournament fixtures!`);
     setTimeout(() => setNotificationStatus(null), 4000);
   };
 
@@ -901,13 +989,20 @@ export default function OrganizerDashboardPage() {
                     Team Registration & UPI Payment Approvals
                   </h2>
                   <p className="text-xs text-slate-500">
-                    Verify captain UTR transaction IDs and validate local village/panchayat player eligibility before approving entry.
+                    Verify captain UTR transaction IDs and approve official tournament entry slots.
                   </p>
                 </div>
-                <div className="flex items-center gap-2 text-xs">
-                  <span className="bg-amber-100 text-amber-900 font-bold px-2.5 py-1 rounded-lg">
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="bg-amber-100 text-amber-900 font-bold px-2.5 py-1.5 rounded-xl">
                     {teamApplications.filter((a) => a.status === 'pending').length} Pending UTR Verification
                   </span>
+                  <button
+                    onClick={() => setHostTeamModalOpen(true)}
+                    className="bg-[#102D24] hover:bg-[#16A36A] text-white font-bold px-3 py-1.5 rounded-xl flex items-center gap-1.5 transition-colors shadow-sm active:scale-95"
+                  >
+                    <Plus size={14} />
+                    <span>+ Register My Host Team</span>
+                  </button>
                 </div>
               </div>
 
@@ -917,7 +1012,7 @@ export default function OrganizerDashboardPage() {
                     <tr>
                       <th className="px-4 py-3.5">Team & Captain</th>
                       <th className="px-4 py-3.5">Payment & UPI UTR</th>
-                      <th className="px-4 py-3.5">Village & Rules Declaration</th>
+                      <th className="px-4 py-3.5">City / Region & Rules</th>
                       <th className="px-4 py-3.5">Squad</th>
                       <th className="px-4 py-3.5">Status</th>
                       <th className="px-4 py-3.5 text-right">Organizer Action</th>
@@ -957,7 +1052,7 @@ export default function OrganizerDashboardPage() {
                             <span>{app.localityDeclaration}</span>
                           </div>
                           <div className="text-[10px] text-slate-500">
-                            Ground Rules: <span className="text-emerald-700 font-bold">No LBW Accepted ✓</span>
+                            Ground Rules: <span className="text-emerald-700 font-bold">Fair Play Agreed ✓</span>
                           </div>
                         </td>
 
@@ -997,7 +1092,7 @@ export default function OrganizerDashboardPage() {
                                 onClick={() =>
                                   rejectTeam(
                                     app.id,
-                                    'Invalid UTR / Payment Not Received or Outside Ringer Disqualified'
+                                    'Invalid UTR / Payment Not Received or Incomplete Details'
                                   )
                                 }
                                 className="bg-red-50 hover:bg-red-100 text-red-700 font-bold px-2.5 py-1.5 rounded-lg text-xs border border-red-200 active:scale-95 transition-all"
@@ -2265,6 +2360,126 @@ export default function OrganizerDashboardPage() {
         fixture={selectedFixtureToStart}
         onMatchStarted={handleMatchLaunched}
       />
+
+      {/* Host Team Registration Modal */}
+      {hostTeamModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-4 mb-5">
+              <div className="flex items-center gap-2">
+                <div className="w-9 h-9 rounded-xl bg-emerald-100 text-[#16A36A] flex items-center justify-center">
+                  <ShieldCheck size={20} />
+                </div>
+                <div>
+                  <h3 className="text-lg font-black text-[#102D24]">Register Host Team</h3>
+                  <p className="text-xs text-slate-500">Add your club team directly into tournament fixtures</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setHostTeamModalOpen(false)}
+                className="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <form onSubmit={handleRegisterHostTeam} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Team Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Sarotiya Super Kings"
+                  value={hostTeamForm.teamName}
+                  onChange={(e) => setHostTeamForm({ ...hostTeamForm, teamName: e.target.value })}
+                  className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#16A36A] font-medium"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Short Code / Abbr
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={5}
+                    placeholder="e.g. SSK"
+                    value={hostTeamForm.shortName}
+                    onChange={(e) => setHostTeamForm({ ...hostTeamForm, shortName: e.target.value.toUpperCase() })}
+                    className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#16A36A] font-medium uppercase"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Home City / Town
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Sarotiya / Godda"
+                    value={hostTeamForm.locality}
+                    onChange={(e) => setHostTeamForm({ ...hostTeamForm, locality: e.target.value })}
+                    className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#16A36A] font-medium"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Captain / Manager Name *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Rahul Sharma"
+                    value={hostTeamForm.captainName}
+                    onChange={(e) => setHostTeamForm({ ...hostTeamForm, captainName: e.target.value })}
+                    className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#16A36A] font-medium"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Captain Phone Number
+                  </label>
+                  <input
+                    type="tel"
+                    placeholder="e.g. 9876543210"
+                    value={hostTeamForm.captainPhone}
+                    onChange={(e) => setHostTeamForm({ ...hostTeamForm, captainPhone: e.target.value })}
+                    className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#16A36A] font-medium"
+                  />
+                </div>
+              </div>
+
+              <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-xs text-emerald-900 flex items-start gap-2">
+                <span className="text-emerald-600 font-bold">ℹ️</span>
+                <span>
+                  As the tournament host, your team is auto-approved with entry fee waived. The team manager can login with phone/password to manage the squad at <code>/dashboard/team</code>.
+                </span>
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-3">
+                <button
+                  type="button"
+                  onClick={() => setHostTeamModalOpen(false)}
+                  className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 rounded-xl text-xs font-bold text-white bg-[#16A36A] hover:bg-emerald-600 transition-colors shadow-sm"
+                >
+                  Add Team to Tournament
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

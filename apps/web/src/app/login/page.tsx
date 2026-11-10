@@ -200,7 +200,9 @@ function LoginFormContent() {
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <label className="block font-bold text-slate-700">Password</label>
-                  <span className="text-[11px] text-slate-400">Case-sensitive</span>
+                  <Link href="/forgot-password" className="text-[11px] text-[#16A36A] font-bold hover:underline">
+                    Forgot Password?
+                  </Link>
                 </div>
                 <div className="relative">
                   <input

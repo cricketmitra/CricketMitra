@@ -214,17 +214,50 @@ export async function fetchRemoteManagedAccounts(): Promise<ManagedAccount[]> {
 }
 
 /**
- * Save / Create a new Scorer or Organizer account
+ * Save / Create a new Scorer or Organizer account with strict duplicate checking
  */
 export async function saveManagedAccount(
   account: Omit<ManagedAccount, 'id'>
 ): Promise<{ success: boolean; account?: ManagedAccount; message?: string }> {
   const current = getManagedAccounts();
-
-  // Check unique username
   const cleanUsername = account.username.trim().toLowerCase();
+  const cleanPhone = account.phone ? account.phone.replace(/\D/g, '') : '';
+
+  // 1. Check local unique username & phone
   if (current.some((a) => a.username.trim().toLowerCase() === cleanUsername)) {
-    return { success: false, message: 'This Login ID / Username is already taken. Please choose another.' };
+    return { success: false, message: 'This Login ID / Username is already taken. Please choose another or sign in.' };
+  }
+  if (cleanPhone.length >= 10 && current.some((a) => a.phone?.replace(/\D/g, '').endsWith(cleanPhone.slice(-10)))) {
+    return { success: false, message: 'An account with this mobile number is already registered. Please sign in instead.' };
+  }
+
+  // 2. Check remote Supabase PostgreSQL for duplicate user
+  if (isSupabaseConfigured && supabase) {
+    try {
+      const { data: userMatches } = await supabase
+        .from('organizer_managed_accounts')
+        .select('id, username')
+        .eq('username', cleanUsername)
+        .limit(1);
+
+      if (userMatches && userMatches.length > 0) {
+        return { success: false, message: 'This Login ID / Username is already registered on CricketMitra. Please sign in.' };
+      }
+
+      if (cleanPhone.length >= 10) {
+        const { data: phoneMatches } = await supabase
+          .from('organizer_managed_accounts')
+          .select('id, phone')
+          .ilike('phone', `%${cleanPhone.slice(-10)}%`)
+          .limit(1);
+
+        if (phoneMatches && phoneMatches.length > 0) {
+          return { success: false, message: 'An account with this mobile number is already registered. Please sign in instead.' };
+        }
+      }
+    } catch (err) {
+      console.warn('Supabase duplicate verification check error:', err);
+    }
   }
 
   const newAccount: ManagedAccount = {
@@ -263,6 +296,127 @@ export async function saveManagedAccount(
   }
 
   return { success: true, account: newAccount };
+}
+
+/**
+ * Find account by username, email or mobile number for password reset
+ */
+export async function findAccountByIdentifier(
+  identifier: string
+): Promise<{ exists: boolean; account?: ManagedAccount; email?: string; phone?: string; name?: string }> {
+  const clean = identifier.trim().toLowerCase();
+  const cleanPhone = identifier.replace(/\D/g, '');
+
+  // Check admin
+  if (clean === SYSTEM_ACCOUNTS.admin.loginId.toLowerCase() || clean === 'admin') {
+    return {
+      exists: true,
+      email: SYSTEM_ACCOUNTS.admin.loginId,
+      phone: SYSTEM_ACCOUNTS.admin.phone,
+      name: 'Platform Administrator',
+      account: {
+        id: 'acc-admin',
+        role: 'admin',
+        name: 'Platform Administrator',
+        username: 'admin',
+        password: '',
+        phone: SYSTEM_ACCOUNTS.admin.phone,
+      },
+    };
+  }
+
+  // Check remote Supabase
+  if (isSupabaseConfigured && supabase) {
+    try {
+      const { data } = await supabase
+        .from('organizer_managed_accounts')
+        .select('*')
+        .or(`username.eq.${clean},phone.ilike.%${cleanPhone.slice(-10)}%`)
+        .limit(1);
+
+      if (data && data.length > 0) {
+        const acc = data[0];
+        const email = acc.username.includes('@') ? acc.username : undefined;
+        return { exists: true, account: acc, email, phone: acc.phone, name: acc.name };
+      }
+    } catch (e) {
+      console.warn('Supabase account search error:', e);
+    }
+  }
+
+  // Check local accounts
+  const current = getManagedAccounts();
+  const localMatch = current.find(
+    (a) =>
+      a.username.trim().toLowerCase() === clean ||
+      (cleanPhone.length >= 10 && a.phone?.replace(/\D/g, '').endsWith(cleanPhone.slice(-10)))
+  );
+
+  if (localMatch) {
+    return {
+      exists: true,
+      account: localMatch,
+      email: localMatch.username.includes('@') ? localMatch.username : undefined,
+      phone: localMatch.phone,
+      name: localMatch.name,
+    };
+  }
+
+  return { exists: false };
+}
+
+/**
+ * Reset Account Password in LocalStorage and Supabase PostgreSQL
+ */
+export async function resetPasswordAsync(
+  loginIdOrPhone: string,
+  newPassword: string
+): Promise<{ success: boolean; message: string }> {
+  const cleanId = loginIdOrPhone.trim().toLowerCase();
+  const cleanPhone = loginIdOrPhone.replace(/\D/g, '');
+  const current = getManagedAccounts();
+  let found = false;
+
+  // 1. Update in LocalStorage
+  const updated = current.map((a) => {
+    if (
+      a.username.trim().toLowerCase() === cleanId ||
+      (cleanPhone.length >= 10 && a.phone?.replace(/\D/g, '').endsWith(cleanPhone.slice(-10)))
+    ) {
+      found = true;
+      return { ...a, password: newPassword };
+    }
+    return a;
+  });
+
+  if (typeof window !== 'undefined') {
+    localStorage.setItem(MANAGED_ACCOUNTS_KEY, JSON.stringify(updated));
+  }
+
+  // 2. Update in Supabase
+  if (isSupabaseConfigured && supabase) {
+    try {
+      await supabase
+        .from('organizer_managed_accounts')
+        .update({ password: newPassword })
+        .eq('username', cleanId);
+
+      if (cleanPhone.length >= 10) {
+        await supabase
+          .from('organizer_managed_accounts')
+          .update({ password: newPassword })
+          .ilike('phone', `%${cleanPhone.slice(-10)}%`);
+      }
+      found = true;
+    } catch (err) {
+      console.warn('Supabase password reset error:', err);
+    }
+  }
+
+  return {
+    success: found,
+    message: found ? 'Password reset successfully!' : 'Account was not found.',
+  };
 }
 
 /**

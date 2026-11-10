@@ -43,6 +43,10 @@ export default function Navbar() {
     setCurrentSession(getCurrentSession());
   }, [pathname]);
 
+  if (pathname?.startsWith('/admin')) {
+    return null;
+  }
+
   const handleLogout = () => {
     clearSession();
     setCurrentSession(null);

@@ -51,7 +51,7 @@ export default function TeamCaptainDashboardPage() {
     totalEntryFee: 2000,
     advanceDepositRequired: 1000,
     lbwRule: 'No (Tennis Standard / नो LBW)',
-    localityRule: 'Single Block / District Only (केवल महगामा / गोड्डा के खिलाड़ी)',
+    localityRule: 'Open for All Teams & Players (No Locality Restriction)',
     freeHitRule: 'Yes (All No-Balls)',
   });
   const [selectedPlayer, setSelectedPlayer] = useState<any>(null);
@@ -669,7 +669,7 @@ export default function TeamCaptainDashboardPage() {
                       totalEntryFee: 2500,
                       advanceDepositRequired: 1000,
                       lbwRule: 'Yes (Official Leather Ball / LBW Applicable)',
-                      localityRule: 'District Level (Godda District Residents Only)',
+                      localityRule: 'Open for All Teams & Players',
                       freeHitRule: 'Yes (All No-Balls)',
                     });
                     setEntryModalOpen(true);

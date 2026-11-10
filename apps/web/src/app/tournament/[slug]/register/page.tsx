@@ -31,6 +31,7 @@ import { supabase, isSupabaseConfigured } from '../../../../lib/supabaseClient';
 import { MOCK_TOURNAMENTS } from '../../../../lib/mockData';
 import { Tournament } from '@cricketmitra/shared';
 import { saveManagedAccount, saveSession, UserSession } from '../../../../lib/authService';
+import { sendNewTeamRegisteredAlertToHost } from '../../../../lib/emailAlerts';
 
 interface SquadMember {
   name: string;
@@ -245,6 +246,16 @@ export default function TournamentTeamRegisterPage() {
         authenticatedAt: new Date().toISOString(),
       };
       saveSession(session);
+
+      // 3. Dispatch automated email alert to tournament organizer
+      sendNewTeamRegisteredAlertToHost(
+        'cricketmitraofficial@gmail.com',
+        teamName.trim(),
+        captainName.trim(),
+        captainPhone.trim(),
+        tournament?.name || 'Cricket Tournament',
+        utrNumber.trim() || 'CASH_ON_GROUND'
+      );
     } catch (err) {
       console.warn('Error saving team manager account:', err);
     }
@@ -419,7 +430,7 @@ export default function TournamentTeamRegisterPage() {
             Register Team for {tournament?.name}
           </h1>
           <p className="text-xs sm:text-sm text-emerald-200 mt-1 max-w-2xl">
-            Fill in your team details, captain contact, and playing squad. Ensure all players meet local eligibility rules.
+            Fill in your team details, captain contact, and playing squad for official tournament fixtures.
           </p>
         </div>
 
@@ -892,10 +903,10 @@ export default function TournamentTeamRegisterPage() {
             />
             <div className="text-xs text-slate-700 space-y-1">
               <p className="font-bold text-[#102D24]">
-                Locality & Fair Play Declaration
+                Fair Play & Sportsmanship Commitment
               </p>
               <p className="text-slate-500">
-                I hereby declare that all players in my squad satisfy the tournament eligibility rules, belong to the stated locality/village, and will adhere to the umpires and committee decisions without dispute.
+                I hereby declare that all players in my squad will adhere to the umpires and committee decisions, respect match timings, and uphold fair play throughout the tournament.
               </p>
             </div>
           </label>
