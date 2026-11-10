@@ -242,42 +242,36 @@ export default function Footer() {
           </div>
         </div>
 
-        {/* Quick Role Access Bar */}
+        {/* Official Access & Sign In Bar */}
         <div className="bg-[#102D24] rounded-2xl p-4 border border-emerald-800/80 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-2 text-emerald-300 font-bold">
             <Lock size={14} className="text-[#F4B942]" />
-            <span>Instant Role Demos:</span>
+            <span>Authorized Portals:</span>
           </div>
           <div className="flex flex-wrap gap-2">
             <Link
-              href="/login?role=admin"
-              className="bg-red-950 hover:bg-red-900 text-red-200 border border-red-800 px-2.5 py-1 rounded-lg font-bold text-[11px] transition-colors"
-            >
-              Admin Demo
-            </Link>
-            <Link
-              href="/login?role=organizer"
+              href="/login"
               className="bg-emerald-950 hover:bg-emerald-900 text-emerald-200 border border-emerald-800 px-2.5 py-1 rounded-lg font-bold text-[11px] transition-colors"
             >
-              Organizer Demo
+              Tournament Host Login
             </Link>
             <Link
-              href="/login?role=scorer"
+              href="/login"
               className="bg-blue-950 hover:bg-blue-900 text-blue-200 border border-blue-800 px-2.5 py-1 rounded-lg font-bold text-[11px] transition-colors"
             >
-              Scorer Demo
+              Official Scorer Console
             </Link>
             <Link
-              href="/login?role=team_manager"
+              href="/login"
               className="bg-amber-950 hover:bg-amber-900 text-amber-200 border border-amber-800 px-2.5 py-1 rounded-lg font-bold text-[11px] transition-colors"
             >
-              Team Captain Demo
+              Captain / Squad Portal
             </Link>
             <Link
-              href="/login?role=player"
-              className="bg-purple-950 hover:bg-purple-900 text-purple-200 border border-purple-800 px-2.5 py-1 rounded-lg font-bold text-[11px] transition-colors"
+              href="/admin"
+              className="bg-red-950 hover:bg-red-900 text-red-200 border border-red-800 px-2.5 py-1 rounded-lg font-bold text-[11px] transition-colors"
             >
-              Player Demo
+              Admin Console
             </Link>
           </div>
         </div>

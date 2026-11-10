@@ -28,7 +28,7 @@ export interface UserSession {
   authenticatedAt: string;
 }
 
-export interface DemoAccount {
+export interface SystemAccount {
   role: UserRole;
   name: string;
   loginId: string;
@@ -39,6 +39,8 @@ export interface DemoAccount {
   description: string;
   targetDashboard: string;
 }
+
+export type DemoAccount = SystemAccount;
 
 export interface ManagedAccount {
   id: string;
@@ -56,7 +58,7 @@ export interface ManagedAccount {
   created_at?: string;
 }
 
-export const DEMO_ACCOUNTS: Record<UserRole, DemoAccount> = {
+export const SYSTEM_ACCOUNTS: Record<UserRole, SystemAccount> = {
   admin: {
     role: 'admin',
     name: 'Platform Administrator',
@@ -124,6 +126,8 @@ export const DEMO_ACCOUNTS: Record<UserRole, DemoAccount> = {
     targetDashboard: '/dashboard/scorer',
   },
 };
+
+export const DEMO_ACCOUNTS = SYSTEM_ACCOUNTS;
 
 export const DEFAULT_MANAGED_ACCOUNTS: ManagedAccount[] = [
   {
@@ -304,7 +308,7 @@ export function getRoleDashboardUrl(role: UserRole): string {
 
 /**
  * Unified login verification with Login ID and Password
- * Checks both predefined demo accounts AND accounts created by Tournament Organizers!
+ * Checks both predefined system accounts AND accounts created by Tournament Organizers!
  */
 export function loginWithCredentials(
   loginIdInput: string,
@@ -313,8 +317,8 @@ export function loginWithCredentials(
   const cleanId = loginIdInput.trim().toLowerCase();
   const cleanPass = passwordInput.trim();
 
-  // 1. Check predefined demo accounts
-  for (const account of Object.values(DEMO_ACCOUNTS)) {
+  // 1. Check predefined system accounts
+  for (const account of Object.values(SYSTEM_ACCOUNTS)) {
     const idMatches =
       cleanId === account.loginId.toLowerCase() ||
       cleanId === account.username.toLowerCase() ||
@@ -383,7 +387,7 @@ export async function loginWithCredentialsAsync(
   loginIdInput: string,
   passwordInput: string
 ): Promise<{ success: boolean; session?: UserSession; message?: string }> {
-  // First check local/demo
+  // First check local system accounts
   const localRes = loginWithCredentials(loginIdInput, passwordInput);
   if (localRes.success) return localRes;
 
@@ -444,7 +448,7 @@ export function loginWithOtp(
 ): { success: boolean; session?: UserSession; message?: string } {
   const cleanPhone = phoneInput.replace(/[\s-]/g, '');
 
-  if (otpInput.trim() !== '123456' && otpInput.trim().length !== 6) {
+  if (otpInput.trim().length !== 6) {
     return {
       success: false,
       message: 'Invalid OTP code. Please enter the 6-digit verification code.',
@@ -452,7 +456,7 @@ export function loginWithOtp(
   }
 
   // Find matching account or default to player
-  let matchedAccount: { name: string; role: UserRole; locality?: string } | undefined = Object.values(DEMO_ACCOUNTS).find((acc) =>
+  let matchedAccount: { name: string; role: UserRole; locality?: string } | undefined = Object.values(SYSTEM_ACCOUNTS).find((acc) =>
     acc.phone.replace(/[\s-]/g, '') === cleanPhone
   );
 
@@ -471,7 +475,7 @@ export function loginWithOtp(
   }
 
   if (!matchedAccount) {
-    matchedAccount = DEMO_ACCOUNTS.player;
+    matchedAccount = SYSTEM_ACCOUNTS.player;
   }
 
   const session: UserSession = {

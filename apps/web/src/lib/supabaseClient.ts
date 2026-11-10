@@ -127,7 +127,7 @@ export async function getMatchById(id: string): Promise<Match | null> {
   return MOCK_MATCHES.find((m) => m.id === id) || null;
 }
 
-// In-memory score store for local interactive live scorer demo
+// In-memory score store for local live scorer sessions
 const scoreSnapshotsMap: Record<string, MatchScoreSnapshot> = {
   [MOCK_LIVE_SNAPSHOT.match_id]: { ...MOCK_LIVE_SNAPSHOT },
   '0b111111-1111-1111-1111-111111111111': { ...MOCK_LIVE_SNAPSHOT, match_id: '0b111111-1111-1111-1111-111111111111' },
@@ -371,7 +371,7 @@ export async function getTournamentRegistrations(): Promise<TournamentRegistrati
   }
   return [
     {
-      id: 'reg-demo-1',
+      id: 'reg-seeded-1',
       tournament_id: 'c1111111-1111-1111-1111-111111111111',
       team_name: 'Banka Rising Stars',
       captain_name: 'Sunil Paswan',

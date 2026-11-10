@@ -1,11 +1,10 @@
 'use client';
 
-import React, { useState, useEffect, Suspense } from 'react';
+import React, { useState, Suspense } from 'react';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import {
   Shield,
-  KeyRound,
   ArrowRight,
   Phone,
   Lock,
@@ -18,10 +17,8 @@ import {
   HelpCircle,
 } from 'lucide-react';
 import {
-  loginWithCredentials,
   loginWithCredentialsAsync,
   loginWithOtp,
-  DEMO_ACCOUNTS,
   getRoleDashboardUrl,
   UserRole,
 } from '../../lib/authService';
@@ -36,7 +33,6 @@ export default function LoginPage() {
 
 function LoginFormContent() {
   const router = useRouter();
-  const searchParams = useSearchParams();
 
   const [loginMethod, setLoginMethod] = useState<'password' | 'otp'>('password');
   const [loginId, setLoginId] = useState('');
@@ -48,20 +44,6 @@ function LoginFormContent() {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [successInfo, setSuccessInfo] = useState<{ name: string; role: string; redirectUrl: string } | null>(null);
-
-  // Auto-fill from query parameters if provided
-  useEffect(() => {
-    const roleParam = searchParams.get('role') as UserRole | null;
-    const tabParam = searchParams.get('tab');
-
-    if (roleParam && DEMO_ACCOUNTS[roleParam]) {
-      setLoginId(DEMO_ACCOUNTS[roleParam].loginId);
-      setPassword(DEMO_ACCOUNTS[roleParam].password);
-    } else if (tabParam === 'admin') {
-      setLoginId(DEMO_ACCOUNTS.admin.loginId);
-      setPassword(DEMO_ACCOUNTS.admin.password);
-    }
-  }, [searchParams]);
 
   // Handle Login submission
   const handleLogin = async (e: React.FormEvent) => {
@@ -90,7 +72,7 @@ function LoginFormContent() {
           router.push(redirectUrl);
         }, 800);
       } else {
-        setErrorMessage(res.message || 'Invalid credentials.');
+        setErrorMessage(res.message || 'Invalid credentials. Please verify your Login ID and Password.');
       }
     } else {
       setTimeout(() => {
@@ -98,7 +80,7 @@ function LoginFormContent() {
         // Mobile OTP Flow
         if (!otpSent) {
           if (!phoneNumber || phoneNumber.length < 10) {
-            setErrorMessage('Please enter a valid mobile number.');
+            setErrorMessage('Please enter a valid 10-digit mobile number.');
             return;
           }
           setOtpSent(true);
@@ -121,32 +103,6 @@ function LoginFormContent() {
         }
       }, 600);
     }
-  };
-
-  // Quick 1-click login for demo accounts
-  const quickLoginAs = (role: UserRole) => {
-    const acc = DEMO_ACCOUNTS[role];
-    setLoginId(acc.loginId);
-    setPassword(acc.password);
-    setLoginMethod('password');
-    setErrorMessage('');
-
-    setIsLoading(true);
-    setTimeout(() => {
-      setIsLoading(false);
-      const res = loginWithCredentials(acc.loginId, acc.password);
-      if (res.success && res.session) {
-        const redirectUrl = getRoleDashboardUrl(res.session.role);
-        setSuccessInfo({
-          name: res.session.name,
-          role: res.session.role,
-          redirectUrl,
-        });
-        setTimeout(() => {
-          router.push(redirectUrl);
-        }, 800);
-      }
-    }, 400);
   };
 
   return (
@@ -276,13 +232,13 @@ function LoginFormContent() {
                     />
                   </div>
                   <p className="text-[11px] text-slate-400 mt-1">
-                    A 6-digit OTP code will be generated for instant demo verification.
+                    Enter your 10-digit mobile number to receive a secure login verification code.
                   </p>
                 </div>
               ) : (
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <label className="block font-bold text-slate-700">Enter 6-Digit OTP</label>
+                    <label className="block font-bold text-slate-700">Enter 6-Digit Verification Code</label>
                     <button
                       type="button"
                       onClick={() => setOtpSent(false)}
@@ -296,11 +252,11 @@ function LoginFormContent() {
                     maxLength={6}
                     value={otpCode}
                     onChange={(e) => setOtpCode(e.target.value)}
-                    placeholder="Enter 123456"
+                    placeholder="Enter 6-digit code"
                     className="w-full px-3.5 py-2.5 text-center text-xl tracking-widest font-black rounded-xl border border-slate-300 focus:outline-none focus:border-[#16A36A]"
                   />
                   <p className="text-[11px] text-slate-400 text-center">
-                    Demo OTP is: <span className="font-mono font-bold text-slate-700">123456</span>
+                    Enter the code sent to your mobile phone number.
                   </p>
                 </div>
               )}
@@ -335,123 +291,62 @@ function LoginFormContent() {
         </div>
       </div>
 
-      {/* QUICK 1-CLICK ROLE DEMO LOGINS */}
-      <div className="space-y-4">
-        <div className="flex items-center gap-2">
-          <KeyRound size={16} className="text-[#16A36A]" />
+      {/* AUTHORIZED ROLE ACCESS DIRECTORY & GUIDANCE */}
+      <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
+        <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
+          <Shield size={18} className="text-[#16A36A]" />
           <h2 className="text-sm font-black text-[#102D24] uppercase tracking-wider">
-            One-Click Demo Account Access
+            Authorized Portals & Official Access
           </h2>
         </div>
-        <p className="text-xs text-slate-500">
-          Click any role below to automatically authenticate and enter that role&apos;s dedicated backend dashboard:
-        </p>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {/* 1. Platform Admin */}
-          <button
-            type="button"
-            onClick={() => quickLoginAs('admin')}
-            className="text-left p-4 rounded-2xl border-2 border-red-200 bg-red-50/50 hover:bg-red-50 hover:border-red-400 transition-all group"
-          >
-            <div className="flex items-center justify-between mb-1">
-              <span className="text-xs font-black text-red-800 uppercase flex items-center gap-1.5">
-                <Shield size={14} className="text-red-600" />
-                Platform Admin
-              </span>
-              <span className="text-[11px] text-red-600 group-hover:translate-x-0.5 transition-transform">
-                Enter /admin →
-              </span>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          <div className="p-3.5 rounded-2xl bg-[#F4F7F5] border border-slate-200 space-y-1">
+            <div className="flex items-center gap-1.5 font-black text-[#102D24]">
+              <Trophy size={14} className="text-[#16A36A]" />
+              <span>Tournament Hosts & Organizers</span>
             </div>
-            <div className="text-xs font-bold text-slate-800">admin@cricketmitra.in</div>
-            <p className="text-[11px] text-slate-500 mt-1 line-clamp-2">
-              Full control over tournaments, user roles, localities (Sarotiya/Godda), feature flags & usage limits.
+            <p className="text-[11px] text-slate-500">
+              Sign in with your organizer account to host tournaments, approve team entries, schedule fixtures, and generate ground scorer passes.
             </p>
-          </button>
+          </div>
 
-          {/* 2. Tournament Organizer */}
-          <button
-            type="button"
-            onClick={() => quickLoginAs('organizer')}
-            className="text-left p-4 rounded-2xl border-2 border-emerald-200 bg-emerald-50/50 hover:bg-emerald-50 hover:border-emerald-400 transition-all group"
-          >
-            <div className="flex items-center justify-between mb-1">
-              <span className="text-xs font-black text-emerald-800 uppercase flex items-center gap-1.5">
-                <Trophy size={14} className="text-[#16A36A]" />
-                Tournament Organizer
-              </span>
-              <span className="text-[11px] text-emerald-600 group-hover:translate-x-0.5 transition-transform">
-                Enter /dashboard →
-              </span>
+          <div className="p-3.5 rounded-2xl bg-[#F4F7F5] border border-slate-200 space-y-1">
+            <div className="flex items-center gap-1.5 font-black text-[#102D24]">
+              <Activity size={14} className="text-blue-600" />
+              <span>Match Scorers & Umpires</span>
             </div>
-            <div className="text-xs font-bold text-slate-800">organizer@sarotiya.com</div>
-            <p className="text-[11px] text-slate-500 mt-1 line-clamp-2">
-              Host tournaments, approve teams, schedule matches, assign scorers & connect WhatsApp.
+            <p className="text-[11px] text-slate-500">
+              Use the unique Login ID and Password provided by your tournament organizer to operate the live ball-by-ball scoring console.
             </p>
-          </button>
+          </div>
 
-          {/* 3. Match Scorer */}
-          <button
-            type="button"
-            onClick={() => quickLoginAs('scorer')}
-            className="text-left p-4 rounded-2xl border-2 border-blue-200 bg-blue-50/50 hover:bg-blue-50 hover:border-blue-400 transition-all group"
-          >
-            <div className="flex items-center justify-between mb-1">
-              <span className="text-xs font-black text-blue-800 uppercase flex items-center gap-1.5">
-                <Activity size={14} className="text-blue-600" />
-                Match Scorer
-              </span>
-              <span className="text-[11px] text-blue-600 group-hover:translate-x-0.5 transition-transform">
-                Enter /dashboard/scorer →
-              </span>
+          <div className="p-3.5 rounded-2xl bg-[#F4F7F5] border border-slate-200 space-y-1">
+            <div className="flex items-center gap-1.5 font-black text-[#102D24]">
+              <Users size={14} className="text-amber-600" />
+              <span>Team Captains & Managers</span>
             </div>
-            <div className="text-xs font-bold text-slate-800">scorer@cricketmitra.in</div>
-            <p className="text-[11px] text-slate-500 mt-1 line-clamp-2">
-              Live ground scoring console, ball-by-ball actions, strike rotation & offline SQLite sync.
+            <p className="text-[11px] text-slate-500">
+              Sign in to register your squad into active local tournaments, track approval status, and view match fixtures.
             </p>
-          </button>
+          </div>
 
-          {/* 4. Team Captain */}
-          <button
-            type="button"
-            onClick={() => quickLoginAs('team_manager')}
-            className="text-left p-4 rounded-2xl border-2 border-amber-200 bg-amber-50/50 hover:bg-amber-50 hover:border-amber-400 transition-all group"
-          >
-            <div className="flex items-center justify-between mb-1">
-              <span className="text-xs font-black text-amber-800 uppercase flex items-center gap-1.5">
-                <Users size={14} className="text-amber-600" />
-                Team Captain
-              </span>
-              <span className="text-[11px] text-amber-600 group-hover:translate-x-0.5 transition-transform">
-                Enter /dashboard/team →
-              </span>
+          <div className="p-3.5 rounded-2xl bg-[#F4F7F5] border border-slate-200 space-y-1">
+            <div className="flex items-center gap-1.5 font-black text-[#102D24]">
+              <UserCheck size={14} className="text-purple-600" />
+              <span>Players & Community</span>
             </div>
-            <div className="text-xs font-bold text-slate-800">manager@sarotiya.in</div>
-            <p className="text-[11px] text-slate-500 mt-1 line-clamp-2">
-              Manage Sarotiya Super Kings squad, enter tournaments, and view fixtures.
+            <p className="text-[11px] text-slate-500">
+              Sign in with your registered mobile number or email to view career statistics, performance records, and tournament leaderboards.
             </p>
-          </button>
+          </div>
+        </div>
 
-          {/* 5. Player */}
-          <button
-            type="button"
-            onClick={() => quickLoginAs('player')}
-            className="text-left p-4 rounded-2xl border-2 border-purple-200 bg-purple-50/50 hover:bg-purple-50 hover:border-purple-400 transition-all group sm:col-span-2"
-          >
-            <div className="flex items-center justify-between mb-1">
-              <span className="text-xs font-black text-purple-800 uppercase flex items-center gap-1.5">
-                <UserCheck size={14} className="text-purple-600" />
-                Cricket Player
-              </span>
-              <span className="text-[11px] text-purple-600 group-hover:translate-x-0.5 transition-transform">
-                Enter /dashboard/player →
-              </span>
-            </div>
-            <div className="text-xs font-bold text-slate-800">player@cricketmitra.in</div>
-            <p className="text-[11px] text-slate-500 mt-1">
-              Personal career statistics, Orange/Purple cap eligibility, match history, and achievement badges.
-            </p>
-          </button>
+        <div className="border-t border-slate-100 pt-3 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-slate-400">
+          <span>Need help logging in? Contact official ground support</span>
+          <Link href="/contact" className="font-bold text-[#16A36A] hover:underline">
+            Contact Support →
+          </Link>
         </div>
       </div>
     </div>

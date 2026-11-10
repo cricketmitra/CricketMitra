@@ -3,14 +3,14 @@
  * Compatible with Unified Multi-Role Authentication Service
  */
 
-import { DEMO_ACCOUNTS, UserSession } from './authService';
+import { SYSTEM_ACCOUNTS, UserSession } from './authService';
 
 export const DEFAULT_ADMIN_CREDENTIALS = {
-  loginId: DEMO_ACCOUNTS.admin.loginId,
-  username: DEMO_ACCOUNTS.admin.username,
-  password: DEMO_ACCOUNTS.admin.password,
+  loginId: SYSTEM_ACCOUNTS.admin.loginId,
+  username: SYSTEM_ACCOUNTS.admin.username,
+  password: SYSTEM_ACCOUNTS.admin.password,
   role: 'admin',
-  name: DEMO_ACCOUNTS.admin.name,
+  name: SYSTEM_ACCOUNTS.admin.name,
 } as const;
 
 export interface AdminUser {
