@@ -156,8 +156,8 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
-                <Link href="/scorer/0b111111-1111-1111-1111-111111111111" className="hover:text-amber-300 transition-colors">
-                  Ground Scorer Console
+                <Link href="/players" className="hover:text-amber-300 transition-colors">
+                  Grassroots Players Directory
                 </Link>
               </li>
               <li>
@@ -172,32 +172,27 @@ export default function Footer() {
           <div>
             <h3 className="text-xs font-black text-white uppercase tracking-wider mb-4 flex items-center gap-1.5">
               <Users size={14} className="text-[#16A36A]" />
-              <span>Operational Portals</span>
+              <span>Official Portals</span>
             </h3>
             <ul className="space-y-2.5 text-xs text-emerald-200/90">
               <li>
-                <Link href="/dashboard" className="hover:text-amber-300 transition-colors">
-                  Organizer Dashboard
+                <Link href="/login?role=organizer" className="hover:text-amber-300 transition-colors">
+                  Tournament Host Portal
                 </Link>
               </li>
               <li>
-                <Link href="/dashboard/tournaments/new" className="hover:text-amber-300 transition-colors">
-                  Host New Tournament
+                <Link href="/login?role=scorer" className="hover:text-amber-300 transition-colors">
+                  Match Scorer Console
                 </Link>
               </li>
               <li>
-                <Link href="/dashboard/scorer" className="hover:text-amber-300 transition-colors">
-                  Official Scorer Management
-                </Link>
-              </li>
-              <li>
-                <Link href="/dashboard/team" className="hover:text-amber-300 transition-colors">
+                <Link href="/login?role=team_manager" className="hover:text-amber-300 transition-colors">
                   Team Captain & Squad Center
                 </Link>
               </li>
               <li>
-                <Link href="/rankings" className="hover:text-amber-300 transition-colors">
-                  Player Rankings & Leaderboard
+                <Link href="/login?role=player" className="hover:text-amber-300 transition-colors">
+                  Player Profile & ID Pass
                 </Link>
               </li>
               <li>

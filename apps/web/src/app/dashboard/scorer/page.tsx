@@ -40,10 +40,12 @@ import { AiUmpireBotModal } from '../../../components/AiUmpireBotModal';
 import { RainDlsModal } from '../../../components/RainDlsModal';
 import { DigitalTossModal } from '../../../components/DigitalTossModal';
 import { useSiteBranding } from '../../../lib/brandingContext';
+import RoleRestrictedNotice from '../../../components/RoleRestrictedNotice';
 
 export default function ScorerDashboardPage() {
   const { branding } = useSiteBranding();
   const [session, setSession] = useState<UserSession | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [posterModalOpen, setPosterModalOpen] = useState(false);
   const [aiUmpireOpen, setAiUmpireOpen] = useState(false);
@@ -71,6 +73,7 @@ export default function ScorerDashboardPage() {
 
   useEffect(() => {
     setSession(getCurrentSession());
+    setAuthChecked(true);
   }, []);
 
   const handleLogout = () => {
@@ -139,6 +142,16 @@ export default function ScorerDashboardPage() {
     { id: 'corrections', label: 'Correction Log', icon: Layers, count: correctionLogs.length },
     { id: 'settings', label: 'Settings', icon: Settings },
   ];
+
+  if (authChecked && (!session || (session.role !== 'scorer' && session.role !== 'admin'))) {
+    return (
+      <RoleRestrictedNotice
+        requiredRole="scorer"
+        roleTitle="Official Match Scorer"
+        currentSession={session}
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#F4F7F5] flex flex-col">

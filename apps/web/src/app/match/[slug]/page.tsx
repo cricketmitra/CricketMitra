@@ -2,6 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getMatchById, getScoreSnapshot } from '../../../lib/supabaseClient';
+import MatchHeaderScorerButton from '../../../components/MatchHeaderScorerButton';
 import {
   Trophy,
   Activity,
@@ -43,13 +44,7 @@ export default async function MatchDetailPage({
             <span>All Matches</span>
           </Link>
 
-          <Link
-            href={`/scorer/${match.id}`}
-            className="bg-[#F4B942] hover:bg-amber-400 text-[#102D24] font-black text-xs px-3 py-1.5 rounded-lg flex items-center gap-1.5 shadow"
-          >
-            <PenTool size={14} />
-            <span>Open Scorer Console</span>
-          </Link>
+          <MatchHeaderScorerButton matchId={match.id} />
         </div>
       </div>
 

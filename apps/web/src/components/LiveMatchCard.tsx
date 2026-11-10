@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { MatchScoreSnapshot } from '@cricketmitra/shared';
-import { Activity, ArrowRight, Shield, Zap, Share2, Sparkles, CloudRain, Coins, Gift } from 'lucide-react';
+import { Activity, ArrowRight, Shield, Zap, Share2, Sparkles, CloudRain, Coins, Gift, PenTool } from 'lucide-react';
+import { getCurrentSession, UserSession } from '../lib/authService';
 import { MatchPosterModal } from './MatchPosterModal';
 import { AiMatchReportModal } from './AiMatchReportModal';
 import { RainDlsModal } from './RainDlsModal';
@@ -30,6 +31,15 @@ export default function LiveMatchCard({
   const [showDls, setShowDls] = useState(false);
   const [showToss, setShowToss] = useState(false);
   const [inaamPlayer, setInaamPlayer] = useState<{ name: string; team: string; role: string } | null>(null);
+  const [session, setSession] = useState<UserSession | null>(null);
+
+  useEffect(() => {
+    setSession(getCurrentSession());
+  }, []);
+
+  const isScorerOrAdmin = Boolean(
+    session && (session.role === 'scorer' || session.role === 'admin')
+  );
 
   const winProb = calculateWinProbability({
     target: snapshot.target_runs || 165,
@@ -260,22 +270,27 @@ export default function LiveMatchCard({
           </div>
 
           {/* Primary Action Buttons (Thumb Zone Optimized) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div className="flex flex-col sm:flex-row items-stretch gap-2">
             <Link
               href={`/match/${snapshot.match_id}`}
-              className="w-full bg-[#102D24] hover:bg-[#16A36A] active:scale-[0.98] text-white font-bold py-3 px-4 rounded-xl text-xs flex items-center justify-center gap-2 transition-all shadow-md min-h-[44px] cursor-pointer"
+              className="flex-1 bg-[#102D24] hover:bg-[#16A36A] active:scale-[0.98] text-white font-bold py-3 px-4 rounded-xl text-xs flex items-center justify-center gap-2 transition-all shadow-md min-h-[44px] cursor-pointer"
             >
               <span>View Full Ball-by-Ball Scorecard</span>
               <ArrowRight size={15} />
             </Link>
 
             <div className="flex items-center gap-2">
-              <Link
-                href={`/scorer/${snapshot.match_id}`}
-                className="flex-1 bg-amber-400 hover:bg-amber-500 active:scale-[0.98] text-[#102D24] font-black py-3 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 transition-all shadow-sm min-h-[44px] cursor-pointer"
-              >
-                <span>Scorer Console</span>
-              </Link>
+              {/* Only verified Scorers or Admins see Scorer Console button */}
+              {isScorerOrAdmin && (
+                <Link
+                  href={`/scorer/${snapshot.match_id}`}
+                  className="flex-1 sm:flex-initial bg-amber-400 hover:bg-amber-500 active:scale-[0.98] text-[#102D24] font-black py-3 px-3.5 rounded-xl text-xs flex items-center justify-center gap-1.5 transition-all shadow-sm min-h-[44px] cursor-pointer"
+                  title="Official Ground Scorer Pad"
+                >
+                  <PenTool size={14} />
+                  <span>Scorer Console</span>
+                </Link>
+              )}
 
               <button
                 type="button"
@@ -284,40 +299,46 @@ export default function LiveMatchCard({
                 title="Generate and Share Match Poster"
               >
                 <Share2 size={15} />
-                <span className="hidden sm:inline">Poster</span>
+                <span>Poster</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowAiReport(true)}
+                className="bg-purple-50 hover:bg-purple-100 active:scale-[0.98] text-purple-900 border border-purple-300 font-bold py-3 px-3.5 rounded-xl text-xs flex items-center justify-center gap-1.5 transition-all min-h-[44px] cursor-pointer"
+                title="AI Match Insights & Hindi Match News"
+              >
+                <Sparkles size={14} className="text-purple-600" />
+                <span className="hidden sm:inline">AI News</span>
               </button>
             </div>
           </div>
 
-          {/* Quick Tools Scrollable Ribbon (Mobile-First) */}
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pt-1 pb-0.5 -mx-1 px-1">
-            <button
-              type="button"
-              onClick={() => setShowToss(true)}
-              className="shrink-0 bg-amber-50 hover:bg-amber-100 active:scale-95 text-amber-900 border border-amber-300 font-bold px-3 py-1.5 rounded-lg text-xs flex items-center gap-1.5 transition-all min-h-[36px] cursor-pointer"
-            >
-              <Coins size={13} className="text-amber-600" />
-              <span>Digital Toss</span>
-            </button>
+          {/* Scorer & Match Official Quick Tools Ribbon (Only visible to Scorer or Admin) */}
+          {isScorerOrAdmin && (
+            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pt-1 pb-0.5 -mx-1 px-1 border-t border-slate-100/80">
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider shrink-0">
+                Official Tools:
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowToss(true)}
+                className="shrink-0 bg-amber-50 hover:bg-amber-100 active:scale-95 text-amber-900 border border-amber-300 font-bold px-3 py-1.5 rounded-lg text-xs flex items-center gap-1.5 transition-all min-h-[32px] cursor-pointer"
+              >
+                <Coins size={13} className="text-amber-600" />
+                <span>Digital Toss</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => setShowDls(true)}
-              className="shrink-0 bg-blue-50 hover:bg-blue-100 active:scale-95 text-blue-900 border border-blue-300 font-bold px-3 py-1.5 rounded-lg text-xs flex items-center gap-1.5 transition-all min-h-[36px] cursor-pointer"
-            >
-              <CloudRain size={13} className="text-blue-600" />
-              <span>Rain DLS Calculator</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setShowAiReport(true)}
-              className="shrink-0 bg-purple-50 hover:bg-purple-100 active:scale-95 text-purple-900 border border-purple-300 font-bold px-3 py-1.5 rounded-lg text-xs flex items-center gap-1.5 transition-all min-h-[36px] cursor-pointer"
-            >
-              <Sparkles size={13} className="text-purple-600" />
-              <span>AI Hindi News</span>
-            </button>
-          </div>
+              <button
+                type="button"
+                onClick={() => setShowDls(true)}
+                className="shrink-0 bg-blue-50 hover:bg-blue-100 active:scale-95 text-blue-900 border border-blue-300 font-bold px-3 py-1.5 rounded-lg text-xs flex items-center gap-1.5 transition-all min-h-[32px] cursor-pointer"
+              >
+                <CloudRain size={13} className="text-blue-600" />
+                <span>Rain DLS</span>
+              </button>
+            </div>
+          )}
         </div>
       </div>
 

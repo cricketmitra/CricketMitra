@@ -4,6 +4,8 @@ import LiveMatchCard from '../components/LiveMatchCard';
 import TournamentCard from '../components/TournamentCard';
 import PointsTable from '../components/PointsTable';
 import UniversalSearchBar from '../components/UniversalSearchBar';
+import HomeHeroRoleActions from '../components/HomeHeroRoleActions';
+import HomeQuickChips from '../components/HomeQuickChips';
 import {
   getTournaments,
   getScoreSnapshot,
@@ -66,29 +68,8 @@ export default async function HomePage() {
                 <UniversalSearchBar />
               </div>
 
-              {/* CTAs */}
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                <Link
-                  href="/tournaments"
-                  className="bg-[#16A36A] hover:bg-emerald-600 active:scale-[0.98] text-white font-bold px-4 py-2.5 rounded-xl text-xs sm:text-sm shadow hover:shadow-md transition-all flex items-center gap-2 min-h-[40px]"
-                >
-                  <Trophy size={16} />
-                  <span>Explore Tournaments</span>
-                </Link>
-                <Link
-                  href="/live"
-                  className="bg-white/10 hover:bg-white/20 active:scale-[0.98] text-white border border-white/20 font-bold px-4 py-2.5 rounded-xl text-xs sm:text-sm transition-all flex items-center gap-2 min-h-[40px]"
-                >
-                  <Activity size={16} className="text-red-400" />
-                  <span>Watch Live Matches</span>
-                </Link>
-                <Link
-                  href="/dashboard/tournaments/new"
-                  className="bg-[#F4B942] hover:bg-amber-400 active:scale-[0.98] text-[#102D24] font-black px-4 py-2.5 rounded-xl text-xs sm:text-sm shadow transition-all min-h-[40px] flex items-center gap-1.5"
-                >
-                  <span>+ Host Tournament</span>
-                </Link>
-              </div>
+              {/* Role-Aware CTAs */}
+              <HomeHeroRoleActions />
 
               {/* Quick Metrics */}
               <div className="grid grid-cols-3 gap-2.5 pt-2.5 border-t border-emerald-800/80 max-w-md">
@@ -124,50 +105,8 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* MOBILE QUICK-ACTION CHIPS STRIP (High Ergonomics) */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-2 sm:-mt-3">
-        <div className="bg-white rounded-2xl p-2.5 border border-slate-200 shadow-md flex items-center gap-2 overflow-x-auto no-scrollbar">
-          <Link
-            href="/live"
-            className="shrink-0 flex items-center gap-1.5 bg-red-50 text-red-700 font-extrabold text-xs px-3.5 py-2 rounded-xl border border-red-200 active:scale-95 transition-transform"
-          >
-            <span className="w-2 h-2 rounded-full bg-red-500 animate-ping"></span>
-            <span>Live Score (1)</span>
-          </Link>
-
-          <Link
-            href="/tournaments"
-            className="shrink-0 flex items-center gap-1.5 bg-emerald-50 text-emerald-800 font-bold text-xs px-3.5 py-2 rounded-xl border border-emerald-200 active:scale-95 transition-transform"
-          >
-            <Trophy size={14} className="text-[#16A36A]" />
-            <span>Tournaments (3)</span>
-          </Link>
-
-          <Link
-            href="/teams"
-            className="shrink-0 flex items-center gap-1.5 bg-slate-50 text-slate-700 font-bold text-xs px-3.5 py-2 rounded-xl border border-slate-200 active:scale-95 transition-transform"
-          >
-            <Users size={14} className="text-slate-600" />
-            <span>Teams (6)</span>
-          </Link>
-
-          <Link
-            href="/rankings"
-            className="shrink-0 flex items-center gap-1.5 bg-amber-50 text-amber-900 font-bold text-xs px-3.5 py-2 rounded-xl border border-amber-200 active:scale-95 transition-transform"
-          >
-            <Award size={14} className="text-amber-600" />
-            <span>Leaderboard</span>
-          </Link>
-
-          <Link
-            href="/dashboard/tournaments/new"
-            className="shrink-0 flex items-center gap-1.5 bg-[#102D24] text-amber-300 font-black text-xs px-3.5 py-2 rounded-xl active:scale-95 transition-transform ml-auto"
-          >
-            <Zap size={13} className="text-amber-400" />
-            <span>+ Host</span>
-          </Link>
-        </div>
-      </div>
+      {/* MOBILE QUICK-ACTION CHIPS STRIP (Role-Aware) */}
+      <HomeQuickChips />
 
       {/* 2. MAIN CONTENT CONTAINER */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">

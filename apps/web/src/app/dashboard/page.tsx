@@ -78,10 +78,12 @@ import { HostWhatsAppManager } from '../../components/HostWhatsAppManager';
 import { supabase, isSupabaseConfigured } from '../../lib/supabaseClient';
 import { sendTeamStatusUpdateToCaptain } from '../../lib/emailAlerts';
 import { useSiteBranding } from '../../lib/brandingContext';
+import RoleRestrictedNotice from '../../components/RoleRestrictedNotice';
 
 export default function OrganizerDashboardPage() {
   const { branding } = useSiteBranding();
   const [session, setSession] = useState<UserSession | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [shareModalOpen, setShareModalOpen] = useState(false);
   const [selectedTournamentToShare, setSelectedTournamentToShare] = useState<TournamentShareData | null>(null);
@@ -315,6 +317,7 @@ export default function OrganizerDashboardPage() {
   useEffect(() => {
     const currentSession = getCurrentSession();
     setSession(currentSession);
+    setAuthChecked(true);
 
     if (currentSession?.tournamentName) {
       setNewOfficialForm((prev) => ({
@@ -664,6 +667,16 @@ export default function OrganizerDashboardPage() {
     { id: 'toss_room', label: 'Ground Toss', icon: Coins, count: '3D' },
     { id: 'settings', label: 'Settings', icon: Settings },
   ];
+
+  if (authChecked && (!session || (session.role !== 'organizer' && session.role !== 'admin'))) {
+    return (
+      <RoleRestrictedNotice
+        requiredRole="organizer"
+        roleTitle="Tournament Host & Organizer"
+        currentSession={session}
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#F4F7F5] flex flex-col">

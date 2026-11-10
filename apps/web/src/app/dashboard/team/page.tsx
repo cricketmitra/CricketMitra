@@ -40,10 +40,12 @@ import {
   enrollPlayerInTournamentSquad,
 } from '../../../lib/playerService';
 import { useSiteBranding } from '../../../lib/brandingContext';
+import RoleRestrictedNotice from '../../../components/RoleRestrictedNotice';
 
 export default function TeamCaptainDashboardPage() {
   const { branding } = useSiteBranding();
   const [session, setSession] = useState<UserSession | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [cardModalOpen, setCardModalOpen] = useState(false);
   const [auctionOpen, setAuctionOpen] = useState(false);
@@ -148,6 +150,7 @@ export default function TeamCaptainDashboardPage() {
 
   useEffect(() => {
     setSession(getCurrentSession());
+    setAuthChecked(true);
   }, []);
 
   const handleLogout = () => {
@@ -248,6 +251,16 @@ export default function TeamCaptainDashboardPage() {
     { id: 'matches', label: 'Fixtures', icon: Calendar },
     { id: 'settings', label: 'Settings', icon: Settings },
   ];
+
+  if (authChecked && (!session || (session.role !== 'team_manager' && session.role !== 'admin'))) {
+    return (
+      <RoleRestrictedNotice
+        requiredRole="team_manager"
+        roleTitle="Team Captain & Squad Manager"
+        currentSession={session}
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#F4F7F5] flex flex-col">

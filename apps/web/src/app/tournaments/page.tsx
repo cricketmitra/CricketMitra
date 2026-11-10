@@ -1,6 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
 import TournamentCard from '../../components/TournamentCard';
+import TournamentsHeaderHostButton from '../../components/TournamentsHeaderHostButton';
 import { getTournaments } from '../../lib/supabaseClient';
 import { Trophy, Filter, Search, PlusCircle } from 'lucide-react';
 
@@ -43,17 +44,11 @@ export default async function TournamentsPage({
             Cricket Tournaments
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Browse active, upcoming, and past local tournaments across Godda, Mahagama, and Sarotiya.
+            Browse active, upcoming, and past local tournaments nationwide.
           </p>
         </div>
 
-        <Link
-          href="/dashboard/tournaments/new"
-          className="inline-flex items-center gap-2 bg-[#16A36A] hover:bg-emerald-600 text-white font-bold px-4 py-2.5 rounded-xl text-xs sm:text-sm shadow transition-colors self-start sm:self-auto"
-        >
-          <PlusCircle size={16} />
-          <span>Host a Tournament</span>
-        </Link>
+        <TournamentsHeaderHostButton />
       </div>
 
       {/* Mobile-Friendly Horizontal Filter Tabs */}

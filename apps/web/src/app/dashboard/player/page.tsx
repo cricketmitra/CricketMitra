@@ -41,10 +41,12 @@ import { PlayerInaamModal } from '../../../components/PlayerInaamModal';
 import { generatePlayerScoutingReport } from '../../../lib/cricketAiService';
 import ImageUpload from '../../../components/ImageUpload';
 import { useSiteBranding } from '../../../lib/brandingContext';
+import RoleRestrictedNotice from '../../../components/RoleRestrictedNotice';
 
 export default function PlayerDashboardPage() {
   const { branding } = useSiteBranding();
   const [session, setSession] = useState<UserSession | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [idModalOpen, setIdModalOpen] = useState(false);
   const [inaamModalOpen, setInaamModalOpen] = useState(false);
@@ -74,6 +76,7 @@ export default function PlayerDashboardPage() {
   useEffect(() => {
     const s = getCurrentSession();
     setSession(s);
+    setAuthChecked(true);
     if (s?.name) setPlayerName(s.name);
   }, []);
 
@@ -100,6 +103,16 @@ export default function PlayerDashboardPage() {
     { id: 'history', label: 'History', icon: History },
     { id: 'settings', label: 'Settings', icon: Settings },
   ];
+
+  if (authChecked && (!session || (session.role !== 'player' && session.role !== 'admin'))) {
+    return (
+      <RoleRestrictedNotice
+        requiredRole="player"
+        roleTitle="Cricket Player"
+        currentSession={session}
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#F4F7F5] flex flex-col">

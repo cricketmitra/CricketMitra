@@ -18,7 +18,12 @@ import {
   CheckCircle,
   AlertTriangle,
   Users,
+  ShieldAlert,
+  ArrowLeft,
+  LogIn,
 } from 'lucide-react';
+import Link from 'next/link';
+import { getCurrentSession, UserSession } from '../lib/authService';
 
 interface ScoringConsoleProps {
   initialSnapshot: MatchScoreSnapshot;
@@ -121,6 +126,62 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
     updateScoreSnapshot(snapshot.match_id, swappedState);
     setLastActionMessage('Strike swapped manually between batsmen');
   };
+
+  const [session, setSession] = useState<UserSession | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
+
+  useEffect(() => {
+    setSession(getCurrentSession());
+    setAuthChecked(true);
+  }, []);
+
+  if (authChecked && (!session || (session.role !== 'scorer' && session.role !== 'admin'))) {
+    return (
+      <div className="max-w-md mx-auto my-12 p-8 bg-white rounded-3xl border border-red-200 shadow-xl text-center space-y-5">
+        <div className="w-16 h-16 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center mx-auto border border-red-100 shadow-inner">
+          <ShieldAlert size={32} />
+        </div>
+        <div>
+          <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full bg-red-100 text-red-900 border border-red-200">
+            Access Restricted
+          </span>
+          <h2 className="text-xl font-black text-[#102D24] mt-2">
+            Match Scorer ID Required
+          </h2>
+          <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">
+            Ball-by-ball score update aur match control console sirf designated ground scorer ya admin ke liye reserved hai.
+          </p>
+        </div>
+
+        {session ? (
+          <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-600">
+            Current Login: <strong>{session.name}</strong> (Role: <span className="uppercase text-amber-700 font-bold">{session.role}</span>)
+          </div>
+        ) : (
+          <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-500">
+            Aap abhi match scorer account se signed in nahi hain.
+          </div>
+        )}
+
+        <div className="space-y-2 pt-2">
+          <Link
+            href="/login?role=scorer"
+            className="w-full bg-[#102D24] hover:bg-emerald-950 text-white font-bold py-2.5 px-4 rounded-xl text-xs flex items-center justify-center gap-2 shadow transition-all cursor-pointer"
+          >
+            <LogIn size={14} />
+            <span>Sign In with Official Scorer ID</span>
+          </Link>
+          <Link
+            href={`/match/${snapshot.match_id}`}
+            className="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 px-4 rounded-xl text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+          >
+            <ArrowLeft size={14} />
+            <span>View Public Match Scorecard</span>
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-4xl mx-auto p-3 sm:p-6 select-none font-sans">

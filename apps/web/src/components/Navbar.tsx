@@ -185,19 +185,19 @@ export default function Navbar() {
                 );
               })}
 
-              {/* Dedicated Portal Link */}
-              <Link
-                href={userDashboardUrl}
-                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${
-                  pathname.startsWith('/dashboard') || pathname === '/admin'
-                    ? 'bg-amber-500 text-[#102D24] shadow-md font-black'
-                    : 'text-amber-300 hover:bg-emerald-900/60'
-                }`}
-              >
-                <LayoutDashboard size={15} />
-                <span>
-                  {currentSession
-                    ? currentSession.role === 'admin'
+              {/* Dedicated Portal Link (Only for Logged-In Roles) */}
+              {currentSession && (
+                <Link
+                  href={userDashboardUrl}
+                  className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${
+                    pathname.startsWith('/dashboard') || pathname === '/admin'
+                      ? 'bg-amber-500 text-[#102D24] shadow-md font-black'
+                      : 'text-amber-300 hover:bg-emerald-900/60'
+                  }`}
+                >
+                  <LayoutDashboard size={15} />
+                  <span>
+                    {currentSession.role === 'admin'
                       ? 'Admin CMS'
                       : currentSession.role === 'organizer'
                       ? 'Organizer Hub'
@@ -205,21 +205,43 @@ export default function Navbar() {
                       ? 'Scorer Console'
                       : currentSession.role === 'team_manager'
                       ? 'Team Captain'
-                      : 'Dashboard'
-                    : 'Admin Portal'}
-                </span>
-              </Link>
+                      : 'Player Profile'}
+                  </span>
+                </Link>
+              )}
             </nav>
 
             {/* Desktop Right CTA */}
             <div className="hidden md:flex items-center gap-3">
-              <Link
-                href="/dashboard/tournaments/new"
-                className="bg-[#16A36A] hover:bg-emerald-600 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-md transition-all flex items-center gap-1.5 hover:shadow-emerald-900/50"
-              >
-                <PlusCircle size={15} />
-                <span>Host Tournament</span>
-              </Link>
+              {currentSession && (currentSession.role === 'organizer' || currentSession.role === 'admin') && (
+                <Link
+                  href="/dashboard/tournaments/new"
+                  className="bg-[#16A36A] hover:bg-emerald-600 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-md transition-all flex items-center gap-1.5 hover:shadow-emerald-900/50"
+                >
+                  <PlusCircle size={15} />
+                  <span>Host Tournament</span>
+                </Link>
+              )}
+
+              {currentSession && currentSession.role === 'team_manager' && (
+                <Link
+                  href="/dashboard/team"
+                  className="bg-amber-500 hover:bg-amber-400 text-[#102D24] text-xs font-black px-4 py-2.5 rounded-xl shadow-md transition-all flex items-center gap-1.5"
+                >
+                  <Users size={15} />
+                  <span>Squad Management</span>
+                </Link>
+              )}
+
+              {currentSession && currentSession.role === 'scorer' && (
+                <Link
+                  href="/dashboard/scorer"
+                  className="bg-blue-600 hover:bg-blue-500 text-white text-xs font-black px-4 py-2.5 rounded-xl shadow-md transition-all flex items-center gap-1.5"
+                >
+                  <Activity size={15} />
+                  <span>Scoring Matches</span>
+                </Link>
+              )}
 
               {currentSession ? (
                 <div className="relative">
@@ -262,12 +284,20 @@ export default function Navbar() {
                   )}
                 </div>
               ) : (
-                <Link
-                  href="/login"
-                  className="bg-transparent border border-emerald-400/60 hover:bg-emerald-900/60 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition-all"
-                >
-                  Sign In
-                </Link>
+                <div className="flex items-center gap-2">
+                  <Link
+                    href="/login"
+                    className="bg-transparent border border-emerald-400/60 hover:bg-emerald-900/60 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition-all"
+                  >
+                    Sign In
+                  </Link>
+                  <Link
+                    href="/register"
+                    className="bg-[#16A36A] hover:bg-emerald-600 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition-all shadow"
+                  >
+                    Register
+                  </Link>
+                </div>
               )}
             </div>
 
@@ -317,28 +347,51 @@ export default function Navbar() {
               );
             })}
 
-            <Link
-              href={userDashboardUrl}
-              onClick={() => setMobileMenuOpen(false)}
-              className="flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-black text-amber-300 hover:bg-emerald-900/50 min-h-[44px]"
-            >
-              <LayoutDashboard size={18} />
-              <span>
-                {currentSession
-                  ? `${roleBadge?.label} Dashboard`
-                  : 'Admin Portal'}
-              </span>
-            </Link>
+            {/* Mobile Role Dashboard (Only when logged in) */}
+            {currentSession && (
+              <Link
+                href={userDashboardUrl}
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-black text-amber-300 hover:bg-emerald-900/50 min-h-[44px]"
+              >
+                <LayoutDashboard size={18} />
+                <span>{roleBadge?.label} Dashboard</span>
+              </Link>
+            )}
 
             <div className="pt-3 border-t border-emerald-800/80 mt-2 space-y-2">
-              <Link
-                href="/dashboard/tournaments/new"
-                onClick={() => setMobileMenuOpen(false)}
-                className="w-full flex items-center justify-center gap-2 bg-[#16A36A] hover:bg-emerald-600 text-white text-sm font-bold py-3 rounded-xl shadow min-h-[44px]"
-              >
-                <PlusCircle size={16} />
-                <span>+ Host New Tournament</span>
-              </Link>
+              {currentSession && (currentSession.role === 'organizer' || currentSession.role === 'admin') && (
+                <Link
+                  href="/dashboard/tournaments/new"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="w-full flex items-center justify-center gap-2 bg-[#16A36A] hover:bg-emerald-600 text-white text-sm font-bold py-3 rounded-xl shadow min-h-[44px]"
+                >
+                  <PlusCircle size={16} />
+                  <span>+ Host New Tournament</span>
+                </Link>
+              )}
+
+              {currentSession && currentSession.role === 'team_manager' && (
+                <Link
+                  href="/dashboard/team"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="w-full flex items-center justify-center gap-2 bg-amber-500 hover:bg-amber-400 text-[#102D24] text-sm font-black py-3 rounded-xl shadow min-h-[44px]"
+                >
+                  <Users size={16} />
+                  <span>Manage Squad</span>
+                </Link>
+              )}
+
+              {currentSession && currentSession.role === 'scorer' && (
+                <Link
+                  href="/dashboard/scorer"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="w-full flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-500 text-white text-sm font-black py-3 rounded-xl shadow min-h-[44px]"
+                >
+                  <Activity size={16} />
+                  <span>Scorer Console</span>
+                </Link>
+              )}
 
               {currentSession ? (
                 <button
@@ -352,13 +405,22 @@ export default function Navbar() {
                   <span>Sign Out ({currentSession.name})</span>
                 </button>
               ) : (
-                <Link
-                  href="/login"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="w-full block text-center bg-[#0b1f19] border border-emerald-700 text-emerald-200 text-xs font-bold py-2.5 rounded-xl min-h-[44px]"
-                >
-                  Sign In to Account
-                </Link>
+                <div className="grid grid-cols-2 gap-2">
+                  <Link
+                    href="/login"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="block text-center bg-[#0b1f19] border border-emerald-700 text-emerald-200 text-xs font-bold py-2.5 rounded-xl min-h-[44px] flex items-center justify-center"
+                  >
+                    Sign In
+                  </Link>
+                  <Link
+                    href="/register"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="block text-center bg-[#16A36A] text-white text-xs font-bold py-2.5 rounded-xl min-h-[44px] flex items-center justify-center"
+                  >
+                    Register
+                  </Link>
+                </div>
               )}
             </div>
           </div>
