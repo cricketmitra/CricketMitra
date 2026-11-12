@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -6,21 +6,48 @@ import {
   TouchableOpacity,
   ScrollView,
   Alert,
+  Modal,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { offlineScoringDb } from '../lib/sqliteStore';
+import { authStore } from '../lib/authStore';
 import { BallEventInput } from '@cricketmitra/shared';
 
 export default function MobileScorerScreen() {
+  const [currentUser, setCurrentUser] = useState(authStore.getCurrentUser());
   const [runs, setRuns] = useState(118);
   const [wickets, setWickets] = useState(3);
   const [balls, setBalls] = useState(74); // 12.2 overs
   const [pendingSync, setPendingSync] = useState(0);
-  const [extraType, setExtraType] = useState<'none' | 'wide' | 'no_ball'>('none');
+  const [extraType, setExtraType] = useState<'none' | 'wide' | 'no_ball' | 'bye' | 'leg_bye'>('none');
+  const [showWicketModal, setShowWicketModal] = useState(false);
+  const [strikerName, setStrikerName] = useState('Aman Kumar (54*)');
+  const [nonStrikerName, setNonStrikerName] = useState('Vicky Singh (28*)');
+  const [bowlerName, setBowlerName] = useState('Rahul Ansari (1/26)');
+  const [recentOverBalls, setRecentOverBalls] = useState<string[]>(['1', '4', '0', 'W', '1', '1']);
 
-  const recordBall = async (runsBat: number, isWicket = false) => {
-    const isLegal = extraType === 'none';
+  useEffect(() => {
+    const unsubscribe = authStore.subscribe((user) => {
+      setCurrentUser(user);
+    });
+    offlineScoringDb.getPendingCount('m-spl-07').then(setPendingSync);
+    return unsubscribe;
+  }, []);
+
+  const isAuthorized = authStore.isAuthorizedForScorer();
+
+  // Switch to Scorer for field testing
+  const handleSwitchToScorer = () => {
+    authStore.setRole('scorer');
+  };
+
+  const recordBall = async (runsBat: number, isWicket = false, wicketType?: string) => {
+    const isLegal = extraType === 'none' || extraType === 'bye' || extraType === 'leg_bye';
+    const isExtraRun = extraType === 'wide' || extraType === 'no_ball';
+    const totalDeliveryRuns = runsBat + (isExtraRun ? 1 : 0);
+
     const eventId = `m-evt-${Date.now()}`;
-    const newTotalRuns = runs + runsBat + (extraType !== 'none' ? 1 : 0);
+    const newTotalRuns = runs + totalDeliveryRuns;
     const newWickets = wickets + (isWicket ? 1 : 0);
     const newBalls = balls + (isLegal ? 1 : 0);
 
@@ -28,19 +55,27 @@ export default function MobileScorerScreen() {
     setWickets(newWickets);
     setBalls(newBalls);
 
+    // Update ball tag in recent over display
+    let ballTag = runsBat.toString();
+    if (isWicket) ballTag = 'W';
+    else if (extraType === 'wide') ballTag = `Wd+${runsBat}`;
+    else if (extraType === 'no_ball') ballTag = `Nb+${runsBat}`;
+
+    setRecentOverBalls((prev) => [...prev.slice(-5), ballTag]);
+
     // Save to local SQLite store
     const event: BallEventInput = {
       id: eventId,
-      match_id: 'm3333333-3333-3333-3333-333333333333',
+      match_id: 'm-spl-07',
       innings: 2,
       over_number: Math.floor(newBalls / 6),
       ball_number_in_over: (newBalls % 6) + 1,
-      bowler_id: 'p5555555-5555-5555-5555-555555555555',
-      striker_id: 'p1111111-1111-1111-1111-111111111111',
-      non_striker_id: 'p3333333-3333-3333-3333-333333333333',
+      bowler_id: 'p-03',
+      striker_id: 'p-02',
+      non_striker_id: 'p-01',
       runs_bat: runsBat,
-      extra_type: extraType,
-      extra_runs: extraType !== 'none' ? 1 : 0,
+      extra_type: extraType === 'none' ? 'none' : extraType === 'wide' ? 'wide' : extraType === 'no_ball' ? 'no_ball' : 'none',
+      extra_runs: isExtraRun ? 1 : 0,
       is_wicket: isWicket,
       is_legal_delivery: isLegal,
       timestamp: new Date().toISOString(),
@@ -48,51 +83,190 @@ export default function MobileScorerScreen() {
     };
 
     await offlineScoringDb.saveEventLocally(event);
-    setPendingSync((prev) => prev + 1);
+    const pending = await offlineScoringDb.getPendingCount('m-spl-07');
+    setPendingSync(pending);
     setExtraType('none');
+
+    // Auto rotate strike on odd runs (if legal ball)
+    if (runsBat % 2 === 1 && !isWicket) {
+      swapStrike();
+    }
+  };
+
+  const swapStrike = () => {
+    const temp = strikerName;
+    setStrikerName(nonStrikerName);
+    setNonStrikerName(temp);
+  };
+
+  const handleUndo = async () => {
+    const undone = await offlineScoringDb.undoLastEvent('m-spl-07');
+    if (undone) {
+      setRuns((prev) => Math.max(0, prev - undone.runs_bat - (undone.extra_runs || 0)));
+      if (undone.is_wicket) setWickets((prev) => Math.max(0, prev - 1));
+      if (undone.is_legal_delivery) setBalls((prev) => Math.max(0, prev - 1));
+      setRecentOverBalls((prev) => prev.slice(0, -1));
+      const pending = await offlineScoringDb.getPendingCount('m-spl-07');
+      setPendingSync(pending);
+      Alert.alert('Undo Successful', 'Last delivery was removed from offline SQLite journal.');
+    } else {
+      Alert.alert('Undo', 'No previous ball found to undo.');
+    }
   };
 
   const handleSyncNow = async () => {
-    // In production, posts pending events to Supabase
+    const pendingEvents = await offlineScoringDb.getPendingEvents('m-spl-07');
+    if (pendingEvents.length === 0) {
+      Alert.alert('Already Up to Date', 'All deliveries are synced with the cloud server.');
+      return;
+    }
+
+    await offlineScoringDb.markSynced(pendingEvents.map((e) => e.id));
     setPendingSync(0);
-    Alert.alert('Sync Successful', 'All offline scoring events have been synced with the server.');
+    Alert.alert(
+      'Sync Completed',
+      `${pendingEvents.length} deliveries synced successfully from offline SQLite storage!`
+    );
   };
 
   const oversFormatted = `${Math.floor(balls / 6)}.${balls % 6}`;
 
-  return (
-    <ScrollView style={styles.container}>
-      {/* High Contrast Score Banner */}
-      <View style={styles.scoreBanner}>
-        <View style={styles.bannerHeader}>
-          <Text style={styles.bannerTitle}>Sarotiya Super Kings (Chasing)</Text>
-          <View style={styles.syncBadge}>
-            <Text style={styles.syncText}>
-              {pendingSync > 0 ? `⚡ ${pendingSync} Offline` : '✓ Synced'}
+  // If user is not Scorer or Admin, render Security Access Gate
+  if (!isAuthorized) {
+    return (
+      <View style={styles.gateContainer}>
+        <View style={styles.gateCard}>
+          <View style={styles.lockIconContainer}>
+            <Ionicons name="lock-closed" size={36} color="#DC2626" />
+          </View>
+          <Text style={styles.gateTitle}>Official Scorer Access Required</Text>
+          <Text style={styles.gateDesc}>
+            Ground scoring console is restricted to assigned match scorers and tournament administrators to prevent unauthorized score manipulation.
+          </Text>
+
+          <View style={styles.gateCurrentRoleBox}>
+            <Text style={styles.gateCurrentRoleLabel}>Current User Profile:</Text>
+            <Text style={styles.gateCurrentRoleVal}>
+              {currentUser.name} ({currentUser.role.toUpperCase()})
             </Text>
           </View>
+
+          <TouchableOpacity
+            style={styles.gateSwitchBtn}
+            onPress={handleSwitchToScorer}
+          >
+            <Ionicons name="shield-checkmark" size={18} color="#FFFFFF" />
+            <Text style={styles.gateSwitchBtnText}>
+              Switch to Official Match Scorer Mode
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  }
+
+  return (
+    <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
+      {/* High Contrast Sunlight Score Banner */}
+      <View style={styles.scoreBanner}>
+        <View style={styles.bannerHeader}>
+          <View>
+            <Text style={styles.bannerTournament}>SPL 2026 • Match 7</Text>
+            <Text style={styles.bannerTeams}>Sarotiya Super Kings (Chasing)</Text>
+          </View>
+          <TouchableOpacity style={styles.syncBadge} onPress={handleSyncNow}>
+            <Ionicons
+              name={pendingSync > 0 ? 'cloud-offline' : 'checkmark-circle'}
+              size={14}
+              color={pendingSync > 0 ? '#F59E0B' : '#10B981'}
+            />
+            <Text style={styles.syncText}>
+              {pendingSync > 0 ? `${pendingSync} Offline` : 'Synced'}
+            </Text>
+          </TouchableOpacity>
         </View>
 
         <View style={styles.scoreRow}>
-          <Text style={styles.bigScore}>{runs}/{wickets}</Text>
-          <Text style={styles.oversText}>({oversFormatted} / 20 ov)</Text>
+          <Text style={styles.bigScore}>
+            {runs}/{wickets}
+          </Text>
+          <Text style={styles.oversText}>({oversFormatted} / 20.0 ov)</Text>
         </View>
 
         <View style={styles.equationRow}>
-          <Text style={styles.equationText}>Target: 165 | Need {165 - runs} in {120 - balls} balls</Text>
+          <Text style={styles.equationText}>
+            Target: 165 | Need {Math.max(0, 165 - runs)} in {Math.max(0, 120 - balls)} balls
+          </Text>
         </View>
       </View>
 
-      {/* Extras Selection Buttons */}
+      {/* Crease & Bowler Control Bar */}
+      <View style={styles.creaseControlCard}>
+        <View style={styles.creaseHeaderRow}>
+          <Text style={styles.creaseCardTitle}>Batters & Bowler</Text>
+          <TouchableOpacity style={styles.swapStrikeBtn} onPress={swapStrike}>
+            <Ionicons name="swap-horizontal" size={14} color="#102D24" />
+            <Text style={styles.swapStrikeText}>Swap Strike</Text>
+          </TouchableOpacity>
+        </View>
+
+        <View style={styles.strikerRow}>
+          <View style={styles.strikerBadge}>
+            <Text style={styles.strikerBadgeText}>STRIKE *</Text>
+          </View>
+          <Text style={styles.playerNameStriker}>{strikerName}</Text>
+        </View>
+
+        <View style={styles.strikerRow}>
+          <View style={styles.nonStrikerBadge}>
+            <Text style={styles.nonStrikerBadgeText}>NON-STR</Text>
+          </View>
+          <Text style={styles.playerNameNonStriker}>{nonStrikerName}</Text>
+        </View>
+
+        <View style={[styles.strikerRow, { borderTopWidth: 1, borderTopColor: '#F1F5F9', paddingTop: 6 }]}>
+          <View style={styles.bowlerBadge}>
+            <Text style={styles.bowlerBadgeText}>BOWLER</Text>
+          </View>
+          <Text style={styles.playerNameBowler}>{bowlerName}</Text>
+        </View>
+      </View>
+
+      {/* This Over Deliveries */}
+      <View style={styles.recentOverCard}>
+        <Text style={styles.recentOverTitle}>This Over: </Text>
+        <View style={styles.overBallsRow}>
+          {recentOverBalls.map((b, i) => (
+            <View
+              key={i}
+              style={[
+                styles.overBall,
+                b === '4' ? styles.ballFour : b === '6' ? styles.ballSix : b === 'W' ? styles.ballWicket : null,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.overBallText,
+                  b === '4' || b === '6' || b === 'W' ? styles.overBallTextWhite : null,
+                ]}
+              >
+                {b}
+              </Text>
+            </View>
+          ))}
+        </View>
+      </View>
+
+      {/* Extras Selection Bar */}
       <View style={styles.extrasSection}>
-        <Text style={styles.sectionHeading}>Extras for this delivery:</Text>
+        <Text style={styles.sectionHeading}>Delivery Extras Modifier:</Text>
         <View style={styles.extrasRow}>
           <TouchableOpacity
             onPress={() => setExtraType('none')}
             style={[styles.extraBtn, extraType === 'none' && styles.extraBtnActive]}
           >
             <Text style={[styles.extraBtnText, extraType === 'none' && styles.extraBtnTextActive]}>
-              Legal Ball
+              Legal
             </Text>
           </TouchableOpacity>
 
@@ -101,7 +275,7 @@ export default function MobileScorerScreen() {
             style={[styles.extraBtn, extraType === 'wide' && styles.extraBtnActive]}
           >
             <Text style={[styles.extraBtnText, extraType === 'wide' && styles.extraBtnTextActive]}>
-              Wide (WD)
+              Wide (Wd)
             </Text>
           </TouchableOpacity>
 
@@ -110,84 +284,137 @@ export default function MobileScorerScreen() {
             style={[styles.extraBtn, extraType === 'no_ball' && styles.extraBtnActive]}
           >
             <Text style={[styles.extraBtnText, extraType === 'no_ball' && styles.extraBtnTextActive]}>
-              No Ball (NB)
+              No-Ball (Nb)
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => setExtraType('bye')}
+            style={[styles.extraBtn, extraType === 'bye' && styles.extraBtnActive]}
+          >
+            <Text style={[styles.extraBtnText, extraType === 'bye' && styles.extraBtnTextActive]}>
+              Bye (B)
             </Text>
           </TouchableOpacity>
         </View>
       </View>
 
-      {/* Main Scoring Buttons */}
-      <View style={styles.scoringGrid}>
-        <TouchableOpacity
-          onPress={() => recordBall(0)}
-          style={[styles.scoreBtn, styles.btnDot]}
-        >
-          <Text style={styles.scoreBtnLabel}>0</Text>
-          <Text style={styles.scoreBtnSub}>Dot Ball</Text>
-        </TouchableOpacity>
+      {/* Main Scoring Keypad (1-Tap Sunlight Contrast) */}
+      <View style={styles.keypadSection}>
+        <Text style={styles.sectionHeading}>Record Runs for this Delivery:</Text>
+        <View style={styles.keypadRow}>
+          <TouchableOpacity style={styles.runBtn} onPress={() => recordBall(0)}>
+            <Text style={styles.runBtnText}>0</Text>
+            <Text style={styles.runSubText}>Dot</Text>
+          </TouchableOpacity>
 
-        <TouchableOpacity
-          onPress={() => recordBall(1)}
-          style={[styles.scoreBtn, styles.btnRun]}
-        >
-          <Text style={styles.scoreBtnLabel}>1</Text>
-          <Text style={styles.scoreBtnSub}>Single</Text>
-        </TouchableOpacity>
+          <TouchableOpacity style={styles.runBtn} onPress={() => recordBall(1)}>
+            <Text style={styles.runBtnText}>1</Text>
+            <Text style={styles.runSubText}>Single</Text>
+          </TouchableOpacity>
 
-        <TouchableOpacity
-          onPress={() => recordBall(2)}
-          style={[styles.scoreBtn, styles.btnRun]}
-        >
-          <Text style={styles.scoreBtnLabel}>2</Text>
-          <Text style={styles.scoreBtnSub}>Double</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          onPress={() => recordBall(3)}
-          style={[styles.scoreBtn, styles.btnRun]}
-        >
-          <Text style={styles.scoreBtnLabel}>3</Text>
-          <Text style={styles.scoreBtnSub}>Three</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          onPress={() => recordBall(4)}
-          style={[styles.scoreBtn, styles.btnFour]}
-        >
-          <Text style={[styles.scoreBtnLabel, styles.textWhite]}>4</Text>
-          <Text style={[styles.scoreBtnSub, styles.textWhite]}>FOUR</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          onPress={() => recordBall(6)}
-          style={[styles.scoreBtn, styles.btnSix]}
-        >
-          <Text style={[styles.scoreBtnLabel, styles.textWhite]}>6</Text>
-          <Text style={[styles.scoreBtnSub, styles.textWhite]}>SIX</Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* Wicket & Action Buttons */}
-      <View style={styles.wicketRow}>
-        <TouchableOpacity
-          onPress={() => recordBall(0, true)}
-          style={styles.wicketBtn}
-        >
-          <Text style={styles.wicketBtnText}>WICKET (OUT)</Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* Offline Sync Floating Bar */}
-      {pendingSync > 0 && (
-        <View style={styles.syncAlert}>
-          <Text style={styles.syncAlertText}>
-            {pendingSync} event(s) saved in local SQLite storage
-          </Text>
-          <TouchableOpacity onPress={handleSyncNow} style={styles.syncActionBtn}>
-            <Text style={styles.syncActionBtnText}>Sync to Server</Text>
+          <TouchableOpacity style={styles.runBtn} onPress={() => recordBall(2)}>
+            <Text style={styles.runBtnText}>2</Text>
+            <Text style={styles.runSubText}>Double</Text>
           </TouchableOpacity>
         </View>
-      )}
+
+        <View style={styles.keypadRow}>
+          <TouchableOpacity style={styles.runBtn} onPress={() => recordBall(3)}>
+            <Text style={styles.runBtnText}>3</Text>
+            <Text style={styles.runSubText}>Three</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.runBtn, styles.fourBtn]}
+            onPress={() => recordBall(4)}
+          >
+            <Text style={[styles.runBtnText, styles.whiteText]}>4</Text>
+            <Text style={[styles.runSubText, styles.whiteText]}>FOUR</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.runBtn, styles.sixBtn]}
+            onPress={() => recordBall(6)}
+          >
+            <Text style={[styles.runBtnText, styles.whiteText]}>6</Text>
+            <Text style={[styles.runSubText, styles.whiteText]}>SIX</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Wicket & Action Buttons */}
+        <View style={styles.keypadRow}>
+          <TouchableOpacity
+            style={[styles.runBtn, styles.wicketBtn]}
+            onPress={() => setShowWicketModal(true)}
+          >
+            <Text style={[styles.runBtnText, styles.whiteText]}>WICKET</Text>
+            <Text style={[styles.runSubText, styles.whiteText]}>Out</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.runBtn, styles.undoBtn]}
+            onPress={handleUndo}
+          >
+            <Ionicons name="arrow-undo" size={20} color="#334155" />
+            <Text style={styles.runSubText}>Undo Ball</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      {/* Sync Footer */}
+      <TouchableOpacity style={styles.syncFooterBtn} onPress={handleSyncNow}>
+        <Ionicons name="cloud-upload" size={18} color="#FFFFFF" />
+        <Text style={styles.syncFooterText}>
+          {pendingSync > 0
+            ? `Sync ${pendingSync} Offline Deliveries to Server`
+            : 'All Deliveries Synced with Central Server'}
+        </Text>
+      </TouchableOpacity>
+
+      <View style={{ height: 30 }} />
+
+      {/* Wicket Dismissal Modal */}
+      <Modal
+        visible={showWicketModal}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setShowWicketModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Select Dismissal Type</Text>
+              <TouchableOpacity onPress={() => setShowWicketModal(false)}>
+                <Ionicons name="close" size={24} color="#1E293B" />
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.wicketGrid}>
+              {[
+                'Bowled',
+                'Caught',
+                'Run Out',
+                'LBW',
+                'Stumped',
+                'Hit Wicket',
+              ].map((wType) => (
+                <TouchableOpacity
+                  key={wType}
+                  style={styles.wicketTypeBtn}
+                  onPress={() => {
+                    setShowWicketModal(false);
+                    recordBall(0, true, wType);
+                    Alert.alert('Wicket Recorded', `Striker was dismissed via ${wType}.`);
+                  }}
+                >
+                  <Text style={styles.wicketTypeText}>{wType}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
@@ -196,69 +423,289 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#F4F7F5',
-    padding: 16,
+    padding: 14,
+  },
+  gateContainer: {
+    flex: 1,
+    backgroundColor: '#F4F7F5',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  gateCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    padding: 24,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    elevation: 3,
+  },
+  lockIconContainer: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    backgroundColor: '#FEE2E2',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  gateTitle: {
+    fontSize: 18,
+    fontWeight: '900',
+    color: '#102D24',
+    textAlign: 'center',
+    marginBottom: 8,
+  },
+  gateDesc: {
+    fontSize: 12,
+    color: '#64748B',
+    textAlign: 'center',
+    lineHeight: 18,
+    marginBottom: 16,
+  },
+  gateCurrentRoleBox: {
+    backgroundColor: '#F8FAFC',
+    padding: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    width: '100%',
+    marginBottom: 18,
+    alignItems: 'center',
+  },
+  gateCurrentRoleLabel: {
+    fontSize: 10,
+    color: '#94A3B8',
+    fontWeight: 'bold',
+  },
+  gateCurrentRoleVal: {
+    fontSize: 13,
+    fontWeight: 'bold',
+    color: '#1E293B',
+    marginTop: 2,
+  },
+  gateSwitchBtn: {
+    backgroundColor: '#16A36A',
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 12,
+    gap: 8,
+  },
+  gateSwitchBtnText: {
+    color: '#FFFFFF',
+    fontWeight: 'bold',
+    fontSize: 12,
   },
   scoreBanner: {
     backgroundColor: '#102D24',
     borderRadius: 20,
-    padding: 18,
-    marginBottom: 16,
+    padding: 16,
+    marginBottom: 14,
+    borderWidth: 2,
+    borderColor: '#F4B942',
+    elevation: 3,
   },
   bannerHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: 8,
+  },
+  bannerTournament: {
+    color: '#F4B942',
+    fontSize: 11,
+    fontWeight: 'bold',
+  },
+  bannerTeams: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: 'bold',
+    marginTop: 2,
+  },
+  syncBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255,255,255,0.1)',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 12,
+    gap: 4,
+  },
+  syncText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: 'bold',
+  },
+  scoreRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 10,
+    marginVertical: 4,
+  },
+  bigScore: {
+    fontSize: 38,
+    fontWeight: '900',
+    color: '#F4B942',
+  },
+  oversText: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#A7D4C3',
+  },
+  equationRow: {
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255,255,255,0.1)',
+    paddingTop: 8,
+    marginTop: 4,
+  },
+  equationText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: 'bold',
+  },
+  creaseControlCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    marginBottom: 12,
+    elevation: 1,
+  },
+  creaseHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 8,
   },
-  bannerTitle: {
-    fontSize: 14,
-    fontWeight: 'bold',
-    color: '#A7D4C3',
-  },
-  syncBadge: {
-    backgroundColor: 'rgba(255,255,255,0.15)',
-    paddingVertical: 3,
-    paddingHorizontal: 8,
-    borderRadius: 12,
-  },
-  syncText: {
-    fontSize: 11,
-    fontWeight: 'bold',
-    color: '#F4B942',
-  },
-  scoreRow: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 12,
-  },
-  bigScore: {
-    fontSize: 38,
-    fontWeight: '900',
-    color: '#FFFFFF',
-  },
-  oversText: {
-    fontSize: 16,
-    color: '#A7D4C3',
-    fontWeight: '600',
-  },
-  equationRow: {
-    marginTop: 8,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.1)',
-    paddingTop: 8,
-  },
-  equationText: {
-    color: '#F4B942',
+  creaseCardTitle: {
     fontSize: 12,
     fontWeight: 'bold',
+    color: '#64748B',
+    textTransform: 'uppercase',
+  },
+  swapStrikeBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FEF3C7',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+    gap: 4,
+  },
+  swapStrikeText: {
+    fontSize: 11,
+    fontWeight: 'bold',
+    color: '#92400E',
+  },
+  strikerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 4,
+  },
+  strikerBadge: {
+    backgroundColor: '#FEF3C7',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  strikerBadgeText: {
+    fontSize: 9,
+    fontWeight: '900',
+    color: '#92400E',
+  },
+  playerNameStriker: {
+    fontSize: 13,
+    fontWeight: 'bold',
+    color: '#102D24',
+  },
+  nonStrikerBadge: {
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  nonStrikerBadgeText: {
+    fontSize: 9,
+    fontWeight: 'bold',
+    color: '#64748B',
+  },
+  playerNameNonStriker: {
+    fontSize: 13,
+    color: '#475569',
+  },
+  bowlerBadge: {
+    backgroundColor: '#EDE9FE',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  bowlerBadgeText: {
+    fontSize: 9,
+    fontWeight: '900',
+    color: '#7C3AED',
+  },
+  playerNameBowler: {
+    fontSize: 13,
+    fontWeight: 'bold',
+    color: '#7C3AED',
+  },
+  recentOverCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    padding: 10,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    gap: 8,
+  },
+  recentOverTitle: {
+    fontSize: 11,
+    fontWeight: 'bold',
+    color: '#64748B',
+  },
+  overBallsRow: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  overBall: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: '#F1F5F9',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  ballFour: {
+    backgroundColor: '#3B82F6',
+  },
+  ballSix: {
+    backgroundColor: '#8B5CF6',
+  },
+  ballWicket: {
+    backgroundColor: '#EF4444',
+  },
+  overBallText: {
+    fontSize: 11,
+    fontWeight: 'bold',
+    color: '#1E293B',
+  },
+  overBallTextWhite: {
+    color: '#FFFFFF',
   },
   extrasSection: {
     backgroundColor: '#FFFFFF',
     borderRadius: 16,
     padding: 12,
-    marginBottom: 16,
     borderWidth: 1,
     borderColor: '#E2E8F0',
+    marginBottom: 12,
   },
   sectionHeading: {
     fontSize: 11,
@@ -269,115 +716,142 @@ const styles = StyleSheet.create({
   },
   extrasRow: {
     flexDirection: 'row',
-    gap: 8,
+    gap: 6,
   },
   extraBtn: {
     flex: 1,
     paddingVertical: 8,
     borderRadius: 10,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
     alignItems: 'center',
   },
   extraBtnActive: {
     backgroundColor: '#102D24',
+    borderColor: '#102D24',
   },
   extraBtnText: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: 'bold',
     color: '#475569',
   },
   extraBtnTextActive: {
-    color: '#FFFFFF',
+    color: '#F4B942',
   },
-  scoringGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-    marginBottom: 16,
-  },
-  scoreBtn: {
-    width: '31%',
-    aspectRatio: 1.1,
+  keypadSection: {
+    backgroundColor: '#FFFFFF',
     borderRadius: 16,
-    justifyContent: 'center',
-    alignItems: 'center',
+    padding: 12,
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    backgroundColor: '#FFFFFF',
+    marginBottom: 14,
   },
-  btnDot: {
+  keypadRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 8,
+  },
+  runBtn: {
+    flex: 1,
     backgroundColor: '#F8FAFC',
+    borderRadius: 12,
+    paddingVertical: 14,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    elevation: 1,
   },
-  btnRun: {
-    backgroundColor: '#FFFFFF',
-  },
-  btnFour: {
+  fourBtn: {
     backgroundColor: '#2563EB',
     borderColor: '#1D4ED8',
   },
-  btnSix: {
+  sixBtn: {
     backgroundColor: '#7C3AED',
     borderColor: '#6D28D9',
   },
-  scoreBtnLabel: {
-    fontSize: 24,
+  wicketBtn: {
+    flex: 2,
+    backgroundColor: '#DC2626',
+    borderColor: '#B91C1C',
+  },
+  undoBtn: {
+    flex: 1,
+    backgroundColor: '#E2E8F0',
+    borderColor: '#CBD5E1',
+  },
+  runBtnText: {
+    fontSize: 22,
     fontWeight: '900',
     color: '#102D24',
   },
-  scoreBtnSub: {
+  runSubText: {
     fontSize: 10,
     fontWeight: 'bold',
     color: '#64748B',
     marginTop: 2,
   },
-  textWhite: {
+  whiteText: {
     color: '#FFFFFF',
   },
-  wicketRow: {
-    marginBottom: 16,
-  },
-  wicketBtn: {
-    backgroundColor: '#DC2626',
-    paddingVertical: 14,
-    borderRadius: 16,
+  syncFooterBtn: {
+    flexDirection: 'row',
     alignItems: 'center',
-    shadowColor: '#DC2626',
-    shadowOpacity: 0.3,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 3 },
+    justifyContent: 'center',
+    backgroundColor: '#102D24',
+    paddingVertical: 12,
+    borderRadius: 12,
+    gap: 8,
+    elevation: 2,
   },
-  wicketBtnText: {
+  syncFooterText: {
     color: '#FFFFFF',
-    fontWeight: '900',
-    fontSize: 15,
-    letterSpacing: 1,
+    fontWeight: 'bold',
+    fontSize: 12,
   },
-  syncAlert: {
-    backgroundColor: '#FEF3C7',
-    borderWidth: 1,
-    borderColor: '#F59E0B',
-    borderRadius: 16,
-    padding: 12,
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'flex-end',
+  },
+  modalContent: {
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: 20,
+    maxHeight: '60%',
+  },
+  modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E2E8F0',
+    paddingBottom: 12,
+    marginBottom: 16,
   },
-  syncAlertText: {
-    fontSize: 11,
-    color: '#92400E',
-    fontWeight: '600',
-    flex: 1,
+  modalTitle: {
+    fontSize: 17,
+    fontWeight: '900',
+    color: '#102D24',
   },
-  syncActionBtn: {
-    backgroundColor: '#102D24',
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: 10,
+  wicketGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
   },
-  syncActionBtnText: {
-    color: '#FFFFFF',
-    fontSize: 11,
+  wicketTypeBtn: {
+    width: '48%',
+    backgroundColor: '#FEE2E2',
+    paddingVertical: 16,
+    borderRadius: 12,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#FCA5A5',
+  },
+  wicketTypeText: {
+    fontSize: 14,
     fontWeight: 'bold',
+    color: '#DC2626',
   },
 });

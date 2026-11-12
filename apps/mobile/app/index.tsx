@@ -1,30 +1,117 @@
-import React from 'react';
-import { View, Text, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
-import { Link } from 'expo-router';
+import React, { useState } from 'react';
+import {
+  View,
+  Text,
+  ScrollView,
+  StyleSheet,
+  TouchableOpacity,
+  TextInput,
+  Modal,
+} from 'react-native';
+import { Link, useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { cricketStore, PlayerRecord, MobileTournament } from '../lib/cricketStore';
 
 export default function MobileHomeScreen() {
+  const router = useRouter();
+  const [searchQuery, setSearchQuery] = useState('');
+  const [showSearchResults, setShowSearchResults] = useState(false);
+
+  const topOrange = cricketStore.getTop10OrangeCap()[0];
+  const topPurple = cricketStore.getTop10PurpleCap()[0];
+  const tournaments = cricketStore.getAllTournaments();
+
+  const searchResults = searchQuery.trim()
+    ? cricketStore.universalSearch(searchQuery)
+    : { players: [], tournaments: [], teams: [] };
+
   return (
-    <ScrollView style={styles.container}>
-      {/* Top Locality Badge */}
-      <View style={styles.localityBadge}>
-        <Text style={styles.localityText}>
-          📍 Sarotiya, Mahagama, Godda (Jharkhand) – 814165
-        </Text>
+    <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
+      {/* Top Locality & Verified Grassroots Badge */}
+      <View style={styles.topRow}>
+        <View style={styles.localityBadge}>
+          <Ionicons name="location" size={12} color="#16A36A" />
+          <Text style={styles.localityText}>Grassroots Cricket Network • India</Text>
+        </View>
+        <Link href="/profile" asChild>
+          <TouchableOpacity style={styles.profileBadge}>
+            <Ionicons name="person-circle" size={18} color="#F4B942" />
+            <Text style={styles.profileBadgeText}>My Pass</Text>
+          </TouchableOpacity>
+        </Link>
       </View>
 
-      {/* Hero Header */}
+      {/* Universal Search Bar */}
+      <View style={styles.searchSection}>
+        <View style={styles.searchBar}>
+          <Ionicons name="search" size={18} color="#64748B" style={styles.searchIcon} />
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Search players, teams, grounds, tournaments..."
+            placeholderTextColor="#94A3B8"
+            value={searchQuery}
+            onChangeText={(txt) => {
+              setSearchQuery(txt);
+              setShowSearchResults(txt.trim().length > 0);
+            }}
+          />
+          {searchQuery.length > 0 && (
+            <TouchableOpacity
+              onPress={() => {
+                setSearchQuery('');
+                setShowSearchResults(false);
+              }}
+            >
+              <Ionicons name="close-circle" size={18} color="#94A3B8" />
+            </TouchableOpacity>
+          )}
+        </View>
+      </View>
+
+      {/* Hero Welcome Banner */}
       <View style={styles.heroSection}>
         <Text style={styles.heroTitle}>Your Cricket, Your Community</Text>
         <Text style={styles.heroSubtitle}>
-          Local cricket tournament discovery and live scoring across Godda, Mahagama, and Sarotiya.
+          Discover grassroots cricket tournaments, follow verified ball-by-ball scorecards, and track player records.
         </Text>
       </View>
 
-      {/* Live Match Card Widget */}
+      {/* Quick Action Navigation Grid (Role-safe: NO scorer console exposed) */}
+      <View style={styles.quickGrid}>
+        <Link href="/tournaments" asChild>
+          <TouchableOpacity style={styles.actionBtn}>
+            <Ionicons name="trophy" size={20} color="#102D24" />
+            <Text style={styles.actionBtnText}>Tournaments</Text>
+          </TouchableOpacity>
+        </Link>
+        <Link href="/live" asChild>
+          <TouchableOpacity style={styles.actionBtn}>
+            <Ionicons name="radio" size={20} color="#EF4444" />
+            <Text style={styles.actionBtnText}>Live Matches</Text>
+          </TouchableOpacity>
+        </Link>
+        <Link href="/players" asChild>
+          <TouchableOpacity style={styles.actionBtn}>
+            <Ionicons name="people" size={20} color="#16A36A" />
+            <Text style={styles.actionBtnText}>Player Records</Text>
+          </TouchableOpacity>
+        </Link>
+        <Link href="/rankings" asChild>
+          <TouchableOpacity style={styles.actionBtn}>
+            <Ionicons name="podium" size={20} color="#B45309" />
+            <Text style={styles.actionBtnText}>Top 10 Rankings</Text>
+          </TouchableOpacity>
+        </Link>
+      </View>
+
+      {/* Live Match Spotlight Card */}
       <View style={styles.liveCard}>
         <View style={styles.liveHeader}>
-          <Text style={styles.liveTag}>● LIVE MATCH</Text>
-          <Text style={styles.liveTournament}>SPL 2026 Season 4</Text>
+          <View style={styles.liveTagBox}>
+            <View style={styles.pulsingRedDot} />
+            <Text style={styles.liveTag}>LIVE MATCH</Text>
+          </View>
+          <Text style={styles.liveTournament}>SPL 2026 • Match 7</Text>
         </View>
 
         <View style={styles.teamsRow}>
@@ -36,12 +123,12 @@ export default function MobileHomeScreen() {
         </View>
 
         <View style={styles.oversRow}>
-          <Text style={styles.oversText}>12.2 / 20 Overs</Text>
+          <Text style={styles.oversText}>12.2 / 20.0 Overs</Text>
           <Text style={styles.equationText}>Need 47 runs from 46 balls</Text>
         </View>
 
         <View style={styles.recentBallsRow}>
-          <Text style={styles.recentLabel}>Recent: </Text>
+          <Text style={styles.recentLabel}>This Over: </Text>
           {['1', '4', '0', '6', '1', '1', '4'].map((b, i) => (
             <View
               key={i}
@@ -61,56 +148,176 @@ export default function MobileHomeScreen() {
             </View>
           ))}
         </View>
-      </View>
 
-      {/* Quick Action Buttons */}
-      <View style={styles.quickGrid}>
-        <Link href="/tournaments" asChild>
-          <TouchableOpacity style={styles.actionBtn}>
-            <Text style={styles.actionBtnText}>🏆 Browse Tournaments</Text>
-          </TouchableOpacity>
-        </Link>
-        <Link href="/scorer" asChild>
-          <TouchableOpacity style={[styles.actionBtn, styles.actionBtnScorer]}>
-            <Text style={[styles.actionBtnText, styles.actionBtnScorerText]}>
-              ⚡ Scorer Console
-            </Text>
+        <Link href="/live" asChild>
+          <TouchableOpacity style={styles.viewFullLiveBtn}>
+            <Text style={styles.viewFullLiveText}>View Full Ball-by-Ball Scorecard →</Text>
           </TouchableOpacity>
         </Link>
       </View>
 
-      {/* Standings Summary */}
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Sarotiya Premier League 2026 Table</Text>
-        <View style={styles.tableHeader}>
-          <Text style={[styles.th, { flex: 3 }]}>Team</Text>
-          <Text style={[styles.th, { flex: 1, textAlign: 'center' }]}>P</Text>
-          <Text style={[styles.th, { flex: 1, textAlign: 'center' }]}>W</Text>
-          <Text style={[styles.th, { flex: 1, textAlign: 'center' }]}>PTS</Text>
-          <Text style={[styles.th, { flex: 1.5, textAlign: 'right' }]}>NRR</Text>
-        </View>
-        <View style={styles.tableRow}>
-          <Text style={[styles.td, { flex: 3, fontWeight: 'bold' }]}>Sarotiya Super Kings</Text>
-          <Text style={[styles.td, { flex: 1, textAlign: 'center' }]}>3</Text>
-          <Text style={[styles.td, { flex: 1, textAlign: 'center' }]}>3</Text>
-          <Text style={[styles.td, { flex: 1, textAlign: 'center', fontWeight: 'bold' }]}>6</Text>
-          <Text style={[styles.td, { flex: 1.5, textAlign: 'right', color: '#16A36A', fontWeight: 'bold' }]}>+1.450</Text>
-        </View>
-        <View style={styles.tableRow}>
-          <Text style={[styles.td, { flex: 3 }]}>Mahagama Royals</Text>
-          <Text style={[styles.td, { flex: 1, textAlign: 'center' }]}>3</Text>
-          <Text style={[styles.td, { flex: 1, textAlign: 'center' }]}>2</Text>
-          <Text style={[styles.td, { flex: 1, textAlign: 'center', fontWeight: 'bold' }]}>4</Text>
-          <Text style={[styles.td, { flex: 1.5, textAlign: 'right', color: '#16A36A' }]}>+0.820</Text>
-        </View>
-        <View style={styles.tableRow}>
-          <Text style={[styles.td, { flex: 3 }]}>Urjanagar Blasters</Text>
-          <Text style={[styles.td, { flex: 1, textAlign: 'center' }]}>3</Text>
-          <Text style={[styles.td, { flex: 1, textAlign: 'center' }]}>1</Text>
-          <Text style={[styles.td, { flex: 1, textAlign: 'center', fontWeight: 'bold' }]}>2</Text>
-          <Text style={[styles.td, { flex: 1.5, textAlign: 'right', color: '#EF4444' }]}>-0.410</Text>
+      {/* Top Performers Caps Widget */}
+      <View style={styles.capsSection}>
+        <Text style={styles.sectionHeaderTitle}>🏆 Top Cap Leaders</Text>
+        <View style={styles.capsGrid}>
+          {/* Orange Cap */}
+          {topOrange && (
+            <View style={[styles.capCard, styles.orangeCapCard]}>
+              <View style={styles.capBadgeOrange}>
+                <Ionicons name="flame" size={14} color="#FFFFFF" />
+                <Text style={styles.capBadgeText}>Orange Cap</Text>
+              </View>
+              <Text style={styles.capPlayerName}>{topOrange.name}</Text>
+              <Text style={styles.capPlayerCity}>📍 {topOrange.locality.split(',')[0]}</Text>
+              <Text style={styles.capStatNum}>{topOrange.totalRuns} Runs</Text>
+              <Text style={styles.capStatSub}>SR: {topOrange.strikeRate} • {topOrange.matchesPlayed} Matches</Text>
+            </View>
+          )}
+
+          {/* Purple Cap */}
+          {topPurple && (
+            <View style={[styles.capCard, styles.purpleCapCard]}>
+              <View style={styles.capBadgePurple}>
+                <Ionicons name="sparkles" size={14} color="#FFFFFF" />
+                <Text style={styles.capBadgeText}>Purple Cap</Text>
+              </View>
+              <Text style={styles.capPlayerName}>{topPurple.name}</Text>
+              <Text style={styles.capPlayerCity}>📍 {topPurple.locality.split(',')[0]}</Text>
+              <Text style={[styles.capStatNum, { color: '#7C3AED' }]}>
+                {topPurple.wickets} Wickets
+              </Text>
+              <Text style={styles.capStatSub}>Econ: {topPurple.economy} • Best: {topPurple.bestBowling}</Text>
+            </View>
+          )}
         </View>
       </View>
+
+      {/* Active Grassroots Tournaments */}
+      <View style={styles.sectionCard}>
+        <View style={styles.sectionTitleRow}>
+          <Text style={styles.sectionHeaderTitle}>Featured Grassroots Tournaments</Text>
+          <Link href="/tournaments" asChild>
+            <TouchableOpacity>
+              <Text style={styles.seeAllText}>See All ({tournaments.length}) →</Text>
+            </TouchableOpacity>
+          </Link>
+        </View>
+
+        {tournaments.slice(0, 2).map((t) => (
+          <View key={t.id} style={styles.tournamentItem}>
+            <View style={styles.tournTop}>
+              <Text style={styles.tournBadge}>
+                {t.status === 'ongoing' ? '● ONGOING' : 'OPEN FOR ENTRY'}
+              </Text>
+              <Text style={styles.tournPrize}>{t.prize}</Text>
+            </View>
+            <Text style={styles.tournTitle}>{t.name}</Text>
+            <Text style={styles.tournLoc}>📍 {t.locality}</Text>
+            <View style={styles.tournBottom}>
+              <Text style={styles.tournMeta}>{t.overs}</Text>
+              <Text style={styles.tournMeta}>Entry: {t.entryFee}</Text>
+            </View>
+          </View>
+        ))}
+      </View>
+
+      {/* Community Impact Stats */}
+      <View style={styles.statsCard}>
+        <Text style={styles.statsCardTitle}>Verified Local Cricket Impact</Text>
+        <View style={styles.statsRow}>
+          <View style={styles.statBox}>
+            <Text style={styles.statLarge}>100%</Text>
+            <Text style={styles.statLabel}>Ball-by-Ball Verified</Text>
+          </View>
+          <View style={styles.statBox}>
+            <Text style={styles.statLarge}>16+</Text>
+            <Text style={styles.statLabel}>Local Teams</Text>
+          </View>
+          <View style={styles.statBox}>
+            <Text style={styles.statLarge}>₹51,000</Text>
+            <Text style={styles.statLabel}>Top Prize Pool</Text>
+          </View>
+        </View>
+      </View>
+
+      <View style={{ height: 30 }} />
+
+      {/* Universal Search Results Modal */}
+      <Modal
+        visible={showSearchResults}
+        animationType="fade"
+        transparent={true}
+        onRequestClose={() => setShowSearchResults(false)}
+      >
+        <View style={styles.searchModalOverlay}>
+          <View style={styles.searchModalContent}>
+            <View style={styles.searchModalHeader}>
+              <Text style={styles.searchModalTitle}>
+                Search Results for "{searchQuery}"
+              </Text>
+              <TouchableOpacity onPress={() => setShowSearchResults(false)}>
+                <Ionicons name="close-circle" size={24} color="#64748B" />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView style={styles.searchModalScroll}>
+              {/* Players Found */}
+              <Text style={styles.searchCategoryTitle}>
+                🏏 Players ({searchResults.players.length})
+              </Text>
+              {searchResults.players.length === 0 ? (
+                <Text style={styles.noResultText}>No matching players found</Text>
+              ) : (
+                searchResults.players.map((p) => (
+                  <TouchableOpacity
+                    key={p.id}
+                    style={styles.searchResultRow}
+                    onPress={() => {
+                      setShowSearchResults(false);
+                      router.push('/players');
+                    }}
+                  >
+                    <View>
+                      <Text style={styles.resultName}>{p.name}</Text>
+                      <Text style={styles.resultSub}>
+                        {p.role} • 📍 {p.locality}
+                      </Text>
+                    </View>
+                    <Text style={styles.resultStat}>
+                      {p.totalRuns} Runs / {p.wickets} Wkts
+                    </Text>
+                  </TouchableOpacity>
+                ))
+              )}
+
+              {/* Tournaments Found */}
+              <Text style={styles.searchCategoryTitle}>
+                🏆 Tournaments ({searchResults.tournaments.length})
+              </Text>
+              {searchResults.tournaments.length === 0 ? (
+                <Text style={styles.noResultText}>No matching tournaments found</Text>
+              ) : (
+                searchResults.tournaments.map((t) => (
+                  <TouchableOpacity
+                    key={t.id}
+                    style={styles.searchResultRow}
+                    onPress={() => {
+                      setShowSearchResults(false);
+                      router.push('/tournaments');
+                    }}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.resultName}>{t.name}</Text>
+                      <Text style={styles.resultSub}>📍 {t.locality}</Text>
+                    </View>
+                    <Text style={styles.resultPrize}>{t.prize}</Text>
+                  </TouchableOpacity>
+                ))
+              )}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
@@ -121,21 +328,64 @@ const styles = StyleSheet.create({
     backgroundColor: '#F4F7F5',
     padding: 16,
   },
-  localityBadge: {
-    backgroundColor: '#102D24',
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: 20,
-    alignSelf: 'flex-start',
+  topRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
     marginBottom: 12,
+  },
+  localityBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#102D24',
+    paddingVertical: 5,
+    paddingHorizontal: 10,
+    borderRadius: 16,
+    gap: 4,
   },
   localityText: {
     color: '#A7D4C3',
     fontSize: 11,
     fontWeight: 'bold',
   },
+  profileBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#102D24',
+    paddingVertical: 5,
+    paddingHorizontal: 10,
+    borderRadius: 16,
+    gap: 4,
+  },
+  profileBadgeText: {
+    color: '#F4B942',
+    fontSize: 11,
+    fontWeight: 'bold',
+  },
+  searchSection: {
+    marginBottom: 16,
+  },
+  searchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    height: 44,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    elevation: 1,
+  },
+  searchIcon: {
+    marginRight: 8,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 13,
+    color: '#0F172A',
+  },
   heroSection: {
-    marginBottom: 20,
+    marginBottom: 16,
   },
   heroTitle: {
     fontSize: 22,
@@ -144,8 +394,32 @@ const styles = StyleSheet.create({
   },
   heroSubtitle: {
     fontSize: 12,
-    color: '#555',
+    color: '#555555',
     marginTop: 4,
+    lineHeight: 18,
+  },
+  quickGrid: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 18,
+  },
+  actionBtn: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+    paddingVertical: 12,
+    paddingHorizontal: 6,
+    borderRadius: 14,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    elevation: 1,
+    gap: 4,
+  },
+  actionBtnText: {
+    fontWeight: 'bold',
+    fontSize: 10,
+    color: '#1E293B',
+    textAlign: 'center',
   },
   liveCard: {
     backgroundColor: '#102D24',
@@ -154,11 +428,24 @@ const styles = StyleSheet.create({
     marginBottom: 20,
     borderWidth: 2,
     borderColor: '#F4B942',
+    elevation: 3,
   },
   liveHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    alignItems: 'center',
     marginBottom: 12,
+  },
+  liveTagBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  pulsingRedDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#EF4444',
   },
   liveTag: {
     color: '#EF4444',
@@ -193,7 +480,7 @@ const styles = StyleSheet.create({
   oversRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginTop: 8,
+    marginTop: 10,
     borderTopWidth: 1,
     borderTopColor: 'rgba(255,255,255,0.1)',
     paddingTop: 8,
@@ -240,66 +527,258 @@ const styles = StyleSheet.create({
   ballTextWhite: {
     color: '#FFFFFF',
   },
-  quickGrid: {
-    flexDirection: 'row',
-    gap: 12,
-    marginBottom: 20,
-  },
-  actionBtn: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-    padding: 14,
-    borderRadius: 16,
-    alignItems: 'center',
+  viewFullLiveBtn: {
+    marginTop: 14,
+    paddingVertical: 10,
+    borderRadius: 10,
+    backgroundColor: 'rgba(244, 185, 66, 0.15)',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#F4B942',
+    alignItems: 'center',
   },
-  actionBtnScorer: {
-    backgroundColor: '#16A36A',
-    borderColor: '#16A36A',
-  },
-  actionBtnText: {
+  viewFullLiveText: {
+    color: '#F4B942',
     fontWeight: 'bold',
     fontSize: 12,
+  },
+  capsSection: {
+    marginBottom: 20,
+  },
+  sectionHeaderTitle: {
+    fontSize: 15,
+    fontWeight: '900',
     color: '#102D24',
+    marginBottom: 10,
   },
-  actionBtnScorerText: {
-    color: '#FFFFFF',
+  capsGrid: {
+    flexDirection: 'row',
+    gap: 10,
   },
-  card: {
+  capCard: {
+    flex: 1,
     backgroundColor: '#FFFFFF',
-    borderRadius: 20,
+    borderRadius: 16,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    elevation: 1,
+  },
+  orangeCapCard: {
+    borderTopWidth: 4,
+    borderTopColor: '#EA580C',
+  },
+  purpleCapCard: {
+    borderTopWidth: 4,
+    borderTopColor: '#7C3AED',
+  },
+  capBadgeOrange: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#EA580C',
+    alignSelf: 'flex-start',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+    gap: 3,
+    marginBottom: 8,
+  },
+  capBadgePurple: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#7C3AED',
+    alignSelf: 'flex-start',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+    gap: 3,
+    marginBottom: 8,
+  },
+  capBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 9,
+    fontWeight: 'bold',
+  },
+  capPlayerName: {
+    fontSize: 13,
+    fontWeight: 'bold',
+    color: '#1E293B',
+  },
+  capPlayerCity: {
+    fontSize: 10,
+    color: '#64748B',
+    marginTop: 1,
+  },
+  capStatNum: {
+    fontSize: 16,
+    fontWeight: '900',
+    color: '#EA580C',
+    marginTop: 6,
+  },
+  capStatSub: {
+    fontSize: 10,
+    color: '#64748B',
+    marginTop: 2,
+  },
+  sectionCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
     padding: 16,
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    marginBottom: 24,
+    marginBottom: 20,
+    elevation: 1,
   },
-  cardTitle: {
-    fontWeight: 'bold',
-    fontSize: 14,
-    color: '#102D24',
+  sectionTitleRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
     marginBottom: 12,
   },
-  tableHeader: {
-    flexDirection: 'row',
-    borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
-    paddingBottom: 6,
-    marginBottom: 6,
-  },
-  th: {
-    fontSize: 11,
+  seeAllText: {
+    fontSize: 12,
     fontWeight: 'bold',
-    color: '#64748B',
+    color: '#16A36A',
   },
-  tableRow: {
-    flexDirection: 'row',
-    paddingVertical: 6,
+  tournamentItem: {
+    paddingVertical: 10,
     borderBottomWidth: 1,
     borderBottomColor: '#F1F5F9',
   },
-  td: {
+  tournTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  tournBadge: {
+    fontSize: 10,
+    fontWeight: 'bold',
+    color: '#16A36A',
+  },
+  tournPrize: {
+    fontSize: 11,
+    fontWeight: 'bold',
+    color: '#B45309',
+  },
+  tournTitle: {
+    fontSize: 14,
+    fontWeight: 'bold',
+    color: '#1E293B',
+    marginTop: 2,
+  },
+  tournLoc: {
+    fontSize: 11,
+    color: '#64748B',
+    marginTop: 2,
+  },
+  tournBottom: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 6,
+  },
+  tournMeta: {
+    fontSize: 10,
+    color: '#94A3B8',
+    fontWeight: '600',
+  },
+  statsCard: {
+    backgroundColor: '#102D24',
+    borderRadius: 18,
+    padding: 16,
+    marginBottom: 16,
+  },
+  statsCardTitle: {
+    fontSize: 13,
+    fontWeight: 'bold',
+    color: '#F4B942',
+    textAlign: 'center',
+    marginBottom: 12,
+  },
+  statsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  statBox: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  statLarge: {
+    fontSize: 18,
+    fontWeight: '900',
+    color: '#FFFFFF',
+  },
+  statLabel: {
+    fontSize: 10,
+    color: '#A7D4C3',
+    marginTop: 2,
+    textAlign: 'center',
+  },
+  searchModalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    padding: 16,
+  },
+  searchModalContent: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    maxHeight: '80%',
+    padding: 16,
+  },
+  searchModalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E2E8F0',
+    paddingBottom: 10,
+    marginBottom: 10,
+  },
+  searchModalTitle: {
+    fontSize: 14,
+    fontWeight: 'bold',
+    color: '#102D24',
+  },
+  searchModalScroll: {
+    marginTop: 6,
+  },
+  searchCategoryTitle: {
     fontSize: 12,
-    color: '#334155',
+    fontWeight: 'bold',
+    color: '#16A36A',
+    marginTop: 8,
+    marginBottom: 6,
+  },
+  searchResultRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F8FAFC',
+  },
+  resultName: {
+    fontSize: 13,
+    fontWeight: 'bold',
+    color: '#1E293B',
+  },
+  resultSub: {
+    fontSize: 11,
+    color: '#64748B',
+  },
+  resultStat: {
+    fontSize: 11,
+    fontWeight: 'bold',
+    color: '#B45309',
+  },
+  resultPrize: {
+    fontSize: 11,
+    fontWeight: 'bold',
+    color: '#16A36A',
+  },
+  noResultText: {
+    fontSize: 11,
+    color: '#94A3B8',
+    fontStyle: 'italic',
+    paddingVertical: 4,
   },
 });

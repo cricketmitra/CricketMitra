@@ -36,7 +36,7 @@ export class OfflineScoringDatabase {
    * Initializes local SQLite schema (or fallback mock journal for headless/web test runners).
    */
   public async initDatabase(): Promise<void> {
-    // In React Native / Expo environment, SQLite creates:
+    // In production React Native / Expo Hermes runtime, SQLite table creation:
     // CREATE TABLE IF NOT EXISTS offline_events (
     //   id TEXT PRIMARY KEY,
     //   match_id TEXT NOT NULL,
@@ -48,7 +48,6 @@ export class OfflineScoringDatabase {
     //   idempotency_key TEXT UNIQUE NOT NULL,
     //   created_at TEXT NOT NULL
     // );
-    // CREATE INDEX IF NOT EXISTS idx_offline_sync ON offline_events(match_id, sync_status);
   }
 
   /**
@@ -89,6 +88,25 @@ export class OfflineScoringDatabase {
   }
 
   /**
+   * Returns the count of pending offline events across all matches.
+   */
+  public async getAllPendingCount(): Promise<number> {
+    return this.inMemoryEvents.filter((e) => e.syncStatus === 'pending').length;
+  }
+
+  /**
+   * Reverts the last recorded event for undo capability.
+   */
+  public async undoLastEvent(matchId: string): Promise<BallEventInput | null> {
+    const matchEvents = this.inMemoryEvents.filter((e) => e.matchId === matchId);
+    if (matchEvents.length === 0) return null;
+
+    const lastEventRecord = matchEvents[matchEvents.length - 1];
+    this.inMemoryEvents = this.inMemoryEvents.filter((e) => e.id !== lastEventRecord.id);
+    return JSON.parse(lastEventRecord.eventJson) as BallEventInput;
+  }
+
+  /**
    * Marks events as successfully synced to central Supabase backend.
    */
   public async markSynced(eventIds: string[]): Promise<void> {
@@ -115,6 +133,11 @@ export class OfflineScoringDatabase {
     return this.inMemoryEvents.filter(
       (e) => e.matchId === matchId && e.syncStatus === 'pending'
     ).length;
+  }
+
+  public async clearAll(): Promise<void> {
+    this.inMemoryEvents = [];
+    this.inMemorySnapshots = {};
   }
 }
 

@@ -1,59 +1,133 @@
-import React from 'react';
-import { View, Text, StyleSheet, ScrollView } from 'react-native';
+import React, { useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  Modal,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 
 export default function MobileLiveScreen() {
+  const [showFullScorecard, setShowFullScorecard] = useState(false);
+  const [activeScorecardTab, setActiveScorecardTab] = useState<'inn1' | 'inn2'>('inn2');
+
+  const matchData = {
+    title: 'SPL 2026 • Match 7 (Super League)',
+    venue: 'Gandhi Maidan, Sarotiya',
+    team1: {
+      name: 'Mahagama Royals',
+      score: '164/7',
+      overs: '20.0',
+    },
+    team2: {
+      name: 'Sarotiya Super Kings',
+      score: '118/3',
+      overs: '12.2',
+      isBatting: true,
+    },
+    equation: 'Sarotiya Super Kings need 47 runs in 46 balls (Req RR: 6.13)',
+    striker: { name: 'Aman Kumar', runs: 54, balls: 32, fours: 5, sixes: 3, sr: '168.7' },
+    nonStriker: { name: 'Vicky Singh', runs: 28, balls: 19, fours: 3, sixes: 1, sr: '147.3' },
+    bowler: { name: 'Rahul Ansari', overs: '2.2', maidens: 0, runs: 26, wickets: 1, econ: '11.1' },
+    recentOver: ['1', '4', '0', 'W', '1', '1'],
+    currentPartnerShip: '48 runs off 31 balls',
+  };
+
   return (
-    <ScrollView style={styles.container}>
+    <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
       <Text style={styles.heading}>Live & Today's Matches</Text>
       <Text style={styles.subheading}>
-        Real-time scorecards and updates from local grounds
+        Grassroots live scorecards with ball-by-ball updates from ground scorers.
       </Text>
 
-      {/* Match 1: Live */}
+      {/* Main Live Match Card */}
       <View style={styles.matchCard}>
         <View style={styles.matchHeader}>
           <View style={styles.liveIndicator}>
             <View style={styles.redDot} />
             <Text style={styles.liveLabel}>LIVE INNINGS 2</Text>
           </View>
-          <Text style={styles.tournamentName}>SPL 2026 • Match 7</Text>
+          <Text style={styles.tournamentName}>{matchData.title}</Text>
         </View>
+
+        <Text style={styles.venueText}>📍 {matchData.venue}</Text>
 
         <View style={styles.teamScoreBlock}>
           <View style={styles.teamLine}>
-            <Text style={styles.teamName}>Mahagama Royals</Text>
-            <Text style={styles.teamRuns}>164/7 (20.0)</Text>
+            <Text style={styles.teamName}>{matchData.team1.name}</Text>
+            <Text style={styles.teamRuns}>
+              {matchData.team1.score} ({matchData.team1.overs})
+            </Text>
           </View>
           <View style={[styles.teamLine, styles.activeTeamLine]}>
-            <Text style={[styles.teamName, styles.activeTeamName]}>
-              Sarotiya Super Kings *
+            <View style={styles.activeTeamTitleRow}>
+              <Text style={styles.activeTeamName}>{matchData.team2.name}</Text>
+              <Text style={styles.battingIndicatorBadge}>🏏 Batting</Text>
+            </View>
+            <Text style={styles.activeScore}>
+              {matchData.team2.score} ({matchData.team2.overs})
             </Text>
-            <Text style={styles.activeScore}>118/3 (12.2)</Text>
           </View>
         </View>
 
         <View style={styles.equationBox}>
-          <Text style={styles.equationText}>
-            Sarotiya Super Kings need 47 runs in 46 balls (Req RR: 6.13)
+          <Text style={styles.equationText}>{matchData.equation}</Text>
+          <Text style={styles.partnershipText}>
+            Partnership: {matchData.currentPartnerShip}
           </Text>
         </View>
 
-        <View style={styles.batsmanBowlerBox}>
-          <View style={styles.playerRow}>
-            <Text style={styles.playerRole}>Batting:</Text>
-            <Text style={styles.playerName}>Aman Kumar 54* (32)</Text>
-            <Text style={styles.playerName}>Vicky Singh 28 (19)</Text>
+        {/* Live Batsmen On Crease */}
+        <View style={styles.creaseBox}>
+          <View style={styles.creaseHeader}>
+            <Text style={styles.creaseHeaderTitle}>Batters on Crease</Text>
+            <Text style={styles.creaseHeaderSub}>R (B) 4s 6s SR</Text>
           </View>
-          <View style={styles.playerRow}>
-            <Text style={styles.playerRole}>Bowling:</Text>
-            <Text style={styles.playerName}>Rahul Ansari 1/26 (2.2 ov)</Text>
+
+          {/* Striker */}
+          <View style={styles.batterRow}>
+            <View style={styles.batterNameCol}>
+              <Text style={styles.batterNameBold}>{matchData.striker.name} *</Text>
+              <Text style={styles.strikerLabel}>On Strike</Text>
+            </View>
+            <Text style={styles.batterStats}>
+              {matchData.striker.runs} ({matchData.striker.balls}) {matchData.striker.fours} {matchData.striker.sixes} {matchData.striker.sr}
+            </Text>
+          </View>
+
+          {/* Non-Striker */}
+          <View style={styles.batterRow}>
+            <View style={styles.batterNameCol}>
+              <Text style={styles.batterName}>{matchData.nonStriker.name}</Text>
+              <Text style={styles.nonStrikerLabel}>Non-Striker</Text>
+            </View>
+            <Text style={styles.batterStats}>
+              {matchData.nonStriker.runs} ({matchData.nonStriker.balls}) {matchData.nonStriker.fours} {matchData.nonStriker.sixes} {matchData.nonStriker.sr}
+            </Text>
           </View>
         </View>
 
+        {/* Current Bowler Spell */}
+        <View style={styles.bowlerBox}>
+          <View style={styles.bowlerHeader}>
+            <Text style={styles.creaseHeaderTitle}>Current Bowler</Text>
+            <Text style={styles.creaseHeaderSub}>O M R W Econ</Text>
+          </View>
+          <View style={styles.bowlerRow}>
+            <Text style={styles.bowlerName}>{matchData.bowler.name}</Text>
+            <Text style={styles.bowlerStats}>
+              {matchData.bowler.overs} {matchData.bowler.maidens} {matchData.bowler.runs} {matchData.bowler.wickets} {matchData.bowler.econ}
+            </Text>
+          </View>
+        </View>
+
+        {/* This Over Deliveries */}
         <View style={styles.recentOverRow}>
           <Text style={styles.recentTitle}>This Over: </Text>
           <View style={styles.ballList}>
-            {['1', '4', '0', 'W', '1'].map((b, i) => (
+            {matchData.recentOver.map((b, i) => (
               <View
                 key={i}
                 style={[
@@ -73,9 +147,18 @@ export default function MobileLiveScreen() {
             ))}
           </View>
         </View>
+
+        {/* Full Scorecard Button */}
+        <TouchableOpacity
+          style={styles.scorecardBtn}
+          onPress={() => setShowFullScorecard(true)}
+        >
+          <Ionicons name="document-text-outline" size={16} color="#102D24" />
+          <Text style={styles.scorecardBtnText}>View Full Match Scorecard</Text>
+        </TouchableOpacity>
       </View>
 
-      {/* Match 2: Upcoming */}
+      {/* Match 2: Upcoming Match Today */}
       <View style={[styles.matchCard, styles.upcomingCard]}>
         <View style={styles.matchHeader}>
           <Text style={styles.upcomingBadge}>UPCOMING TODAY • 02:30 PM</Text>
@@ -87,7 +170,159 @@ export default function MobileLiveScreen() {
         <Text style={styles.upcomingVenue}>
           📍 Gandhi Maidan Ground, Sarotiya
         </Text>
+        <View style={styles.upcomingMetaRow}>
+          <Text style={styles.upcomingMeta}>Toss: 02:15 PM</Text>
+          <Text style={styles.upcomingMeta}>Leather Ball • 20 Overs</Text>
+        </View>
       </View>
+
+      {/* Full Scorecard Modal */}
+      <Modal
+        visible={showFullScorecard}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setShowFullScorecard(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.modalTitle}>Detailed Match Scorecard</Text>
+                <Text style={styles.modalSub}>{matchData.title}</Text>
+              </View>
+              <TouchableOpacity onPress={() => setShowFullScorecard(false)}>
+                <Ionicons name="close" size={24} color="#1E293B" />
+              </TouchableOpacity>
+            </View>
+
+            {/* Innings Switcher Tabs */}
+            <View style={styles.inningsTabRow}>
+              <TouchableOpacity
+                style={[
+                  styles.inningsTab,
+                  activeScorecardTab === 'inn1' && styles.inningsTabActive,
+                ]}
+                onPress={() => setActiveScorecardTab('inn1')}
+              >
+                <Text
+                  style={[
+                    styles.inningsTabText,
+                    activeScorecardTab === 'inn1' && styles.inningsTabTextActive,
+                  ]}
+                >
+                  1st Inn: Mahagama (164/7)
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[
+                  styles.inningsTab,
+                  activeScorecardTab === 'inn2' && styles.inningsTabActive,
+                ]}
+                onPress={() => setActiveScorecardTab('inn2')}
+              >
+                <Text
+                  style={[
+                    styles.inningsTabText,
+                    activeScorecardTab === 'inn2' && styles.inningsTabTextActive,
+                  ]}
+                >
+                  2nd Inn: Sarotiya (118/3)
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView style={styles.modalScroll}>
+              {activeScorecardTab === 'inn2' ? (
+                <View>
+                  <Text style={styles.tableHead}>Batting - Sarotiya Super Kings</Text>
+                  <View style={styles.tableRowHead}>
+                    <Text style={[styles.th, { flex: 3 }]}>Batter</Text>
+                    <Text style={[styles.th, { flex: 1, textAlign: 'center' }]}>R</Text>
+                    <Text style={[styles.th, { flex: 1, textAlign: 'center' }]}>B</Text>
+                    <Text style={[styles.th, { flex: 1, textAlign: 'center' }]}>4s</Text>
+                    <Text style={[styles.th, { flex: 1, textAlign: 'center' }]}>6s</Text>
+                    <Text style={[styles.th, { flex: 1.5, textAlign: 'right' }]}>SR</Text>
+                  </View>
+
+                  <View style={styles.tableRow}>
+                    <Text style={[styles.td, { flex: 3, fontWeight: 'bold' }]}>Aman Kumar *</Text>
+                    <Text style={[styles.td, { flex: 1, textAlign: 'center', fontWeight: 'bold' }]}>54</Text>
+                    <Text style={[styles.td, { flex: 1, textAlign: 'center' }]}>32</Text>
+                    <Text style={[styles.td, { flex: 1, textAlign: 'center' }]}>5</Text>
+                    <Text style={[styles.td, { flex: 1, textAlign: 'center' }]}>3</Text>
+                    <Text style={[styles.td, { flex: 1.5, textAlign: 'right' }]}>168.7</Text>
+                  </View>
+
+                  <View style={styles.tableRow}>
+                    <Text style={[styles.td, { flex: 3, fontWeight: 'bold' }]}>Vicky Singh</Text>
+                    <Text style={[styles.td, { flex: 1, textAlign: 'center', fontWeight: 'bold' }]}>28</Text>
+                    <Text style={[styles.td, { flex: 1, textAlign: 'center' }]}>19</Text>
+                    <Text style={[styles.td, { flex: 1, textAlign: 'center' }]}>3</Text>
+                    <Text style={[styles.td, { flex: 1, textAlign: 'center' }]}>1</Text>
+                    <Text style={[styles.td, { flex: 1.5, textAlign: 'right' }]}>147.3</Text>
+                  </View>
+
+                  <View style={styles.tableRow}>
+                    <Text style={[styles.td, { flex: 3 }]}>Pawan Jha (b Rahul)</Text>
+                    <Text style={[styles.td, { flex: 1, textAlign: 'center' }]}>16</Text>
+                    <Text style={[styles.td, { flex: 1, textAlign: 'center' }]}>12</Text>
+                    <Text style={[styles.td, { flex: 1, textAlign: 'center' }]}>2</Text>
+                    <Text style={[styles.td, { flex: 1, textAlign: 'center' }]}>0</Text>
+                    <Text style={[styles.td, { flex: 1.5, textAlign: 'right' }]}>133.3</Text>
+                  </View>
+
+                  <View style={styles.tableRow}>
+                    <Text style={[styles.td, { flex: 3 }]}>Sonu Yadav (run out)</Text>
+                    <Text style={[styles.td, { flex: 1, textAlign: 'center' }]}>12</Text>
+                    <Text style={[styles.td, { flex: 1, textAlign: 'center' }]}>9</Text>
+                    <Text style={[styles.td, { flex: 1, textAlign: 'center' }]}>1</Text>
+                    <Text style={[styles.td, { flex: 1, textAlign: 'center' }]}>1</Text>
+                    <Text style={[styles.td, { flex: 1.5, textAlign: 'right' }]}>133.3</Text>
+                  </View>
+
+                  <Text style={[styles.tableHead, { marginTop: 16 }]}>Bowling - Mahagama Royals</Text>
+                  <View style={styles.tableRowHead}>
+                    <Text style={[styles.th, { flex: 3 }]}>Bowler</Text>
+                    <Text style={[styles.th, { flex: 1, textAlign: 'center' }]}>O</Text>
+                    <Text style={[styles.th, { flex: 1, textAlign: 'center' }]}>M</Text>
+                    <Text style={[styles.th, { flex: 1, textAlign: 'center' }]}>R</Text>
+                    <Text style={[styles.th, { flex: 1, textAlign: 'center' }]}>W</Text>
+                    <Text style={[styles.th, { flex: 1.5, textAlign: 'right' }]}>Econ</Text>
+                  </View>
+
+                  <View style={styles.tableRow}>
+                    <Text style={[styles.td, { flex: 3, fontWeight: 'bold' }]}>Rahul Ansari</Text>
+                    <Text style={[styles.td, { flex: 1, textAlign: 'center' }]}>2.2</Text>
+                    <Text style={[styles.td, { flex: 1, textAlign: 'center' }]}>0</Text>
+                    <Text style={[styles.td, { flex: 1, textAlign: 'center' }]}>26</Text>
+                    <Text style={[styles.td, { flex: 1, textAlign: 'center', fontWeight: 'bold' }]}>1</Text>
+                    <Text style={[styles.td, { flex: 1.5, textAlign: 'right' }]}>11.1</Text>
+                  </View>
+
+                  <View style={styles.tableRow}>
+                    <Text style={[styles.td, { flex: 3 }]}>Md. Arbaaz</Text>
+                    <Text style={[styles.td, { flex: 1, textAlign: 'center' }]}>3.0</Text>
+                    <Text style={[styles.td, { flex: 1, textAlign: 'center' }]}>0</Text>
+                    <Text style={[styles.td, { flex: 1, textAlign: 'center' }]}>22</Text>
+                    <Text style={[styles.td, { flex: 1, textAlign: 'center', fontWeight: 'bold' }]}>1</Text>
+                    <Text style={[styles.td, { flex: 1.5, textAlign: 'right' }]}>7.3</Text>
+                  </View>
+                </View>
+              ) : (
+                <View>
+                  <Text style={styles.tableHead}>Batting - Mahagama Royals (164/7)</Text>
+                  <Text style={styles.firstInnSummary}>
+                    Prince Tiwari 58 (36), Md. Arbaaz 38 (24) • Best Bowling: Vicky Singh 2/24 (4.0 ov)
+                  </Text>
+                </View>
+              )}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      <View style={{ height: 30 }} />
     </ScrollView>
   );
 }
@@ -116,6 +351,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#E2E8F0',
     marginBottom: 16,
+    elevation: 2,
   },
   upcomingCard: {
     borderLeftWidth: 4,
@@ -125,6 +361,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    marginBottom: 4,
+  },
+  venueText: {
+    fontSize: 11,
+    color: '#64748B',
     marginBottom: 12,
   },
   liveIndicator: {
@@ -160,7 +401,12 @@ const styles = StyleSheet.create({
   activeTeamLine: {
     borderTopWidth: 1,
     borderTopColor: '#F1F5F9',
-    paddingTop: 6,
+    paddingTop: 8,
+  },
+  activeTeamTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   teamName: {
     fontSize: 14,
@@ -171,12 +417,21 @@ const styles = StyleSheet.create({
     color: '#102D24',
     fontSize: 15,
   },
+  battingIndicatorBadge: {
+    fontSize: 10,
+    backgroundColor: '#DCFCE7',
+    color: '#166534',
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 4,
+    fontWeight: 'bold',
+  },
   teamRuns: {
     fontSize: 13,
     color: '#64748B',
   },
   activeScore: {
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: '900',
     color: '#16A36A',
   },
@@ -185,6 +440,8 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 10,
     marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
   },
   equationText: {
     fontSize: 12,
@@ -192,34 +449,110 @@ const styles = StyleSheet.create({
     color: '#1E293B',
     textAlign: 'center',
   },
-  batsmanBowlerBox: {
+  partnershipText: {
+    fontSize: 11,
+    color: '#64748B',
+    textAlign: 'center',
+    marginTop: 2,
+  },
+  creaseBox: {
     borderTopWidth: 1,
     borderTopColor: '#F1F5F9',
     paddingTop: 10,
-    marginBottom: 12,
-    gap: 4,
+    marginBottom: 10,
   },
-  playerRow: {
+  creaseHeader: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    marginBottom: 6,
   },
-  playerRole: {
+  creaseHeaderTitle: {
     fontSize: 11,
     fontWeight: 'bold',
-    color: '#94A3B8',
-    width: 55,
+    color: '#64748B',
+    textTransform: 'uppercase',
   },
-  playerName: {
-    fontSize: 12,
+  creaseHeaderSub: {
+    fontSize: 10,
+    color: '#94A3B8',
+    fontWeight: 'bold',
+  },
+  batterRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 3,
+  },
+  batterNameCol: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  batterNameBold: {
+    fontSize: 13,
+    fontWeight: 'bold',
+    color: '#102D24',
+  },
+  batterName: {
+    fontSize: 13,
     color: '#334155',
-    fontWeight: '500',
+  },
+  strikerLabel: {
+    fontSize: 9,
+    backgroundColor: '#FEF3C7',
+    color: '#92400E',
+    paddingHorizontal: 4,
+    paddingVertical: 1,
+    borderRadius: 4,
+    fontWeight: 'bold',
+  },
+  nonStrikerLabel: {
+    fontSize: 9,
+    backgroundColor: '#F1F5F9',
+    color: '#64748B',
+    paddingHorizontal: 4,
+    paddingVertical: 1,
+    borderRadius: 4,
+  },
+  batterStats: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#1E293B',
+  },
+  bowlerBox: {
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
+    paddingTop: 8,
+    marginBottom: 10,
+  },
+  bowlerHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 6,
+  },
+  bowlerRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  bowlerName: {
+    fontSize: 13,
+    fontWeight: 'bold',
+    color: '#1E293B',
+  },
+  bowlerStats: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#1E293B',
   },
   recentOverRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
+    marginBottom: 12,
   },
   recentTitle: {
     fontSize: 11,
@@ -231,9 +564,9 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   ball: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
     backgroundColor: '#F1F5F9',
     justifyContent: 'center',
     alignItems: 'center',
@@ -252,6 +585,20 @@ const styles = StyleSheet.create({
   ballTxtWhite: {
     color: '#FFFFFF',
   },
+  scorecardBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#F1F5F9',
+    paddingVertical: 10,
+    borderRadius: 10,
+    gap: 6,
+  },
+  scorecardBtnText: {
+    fontSize: 12,
+    fontWeight: 'bold',
+    color: '#102D24',
+  },
   upcomingBadge: {
     fontSize: 11,
     fontWeight: 'bold',
@@ -266,5 +613,109 @@ const styles = StyleSheet.create({
   upcomingVenue: {
     fontSize: 12,
     color: '#64748B',
+  },
+  upcomingMetaRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
+    paddingTop: 6,
+  },
+  upcomingMeta: {
+    fontSize: 11,
+    color: '#94A3B8',
+    fontWeight: '600',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'flex-end',
+  },
+  modalContent: {
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    maxHeight: '90%',
+    padding: 20,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E2E8F0',
+    paddingBottom: 12,
+  },
+  modalTitle: {
+    fontSize: 17,
+    fontWeight: '900',
+    color: '#102D24',
+  },
+  modalSub: {
+    fontSize: 11,
+    color: '#64748B',
+  },
+  inningsTabRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginVertical: 12,
+  },
+  inningsTab: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: 8,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+  },
+  inningsTabActive: {
+    backgroundColor: '#102D24',
+  },
+  inningsTabText: {
+    fontSize: 11,
+    fontWeight: 'bold',
+    color: '#64748B',
+  },
+  inningsTabTextActive: {
+    color: '#F4B942',
+  },
+  modalScroll: {
+    marginTop: 4,
+  },
+  tableHead: {
+    fontSize: 13,
+    fontWeight: 'bold',
+    color: '#102D24',
+    marginBottom: 6,
+  },
+  tableRowHead: {
+    flexDirection: 'row',
+    borderBottomWidth: 1,
+    borderBottomColor: '#CBD5E1',
+    paddingBottom: 4,
+    marginBottom: 4,
+  },
+  th: {
+    fontSize: 10,
+    fontWeight: 'bold',
+    color: '#64748B',
+    textTransform: 'uppercase',
+  },
+  tableRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+  },
+  td: {
+    fontSize: 12,
+    color: '#1E293B',
+  },
+  firstInnSummary: {
+    fontSize: 12,
+    color: '#475569',
+    lineHeight: 18,
+    marginTop: 8,
   },
 });
