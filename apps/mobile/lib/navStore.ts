@@ -10,16 +10,21 @@ export type MobileRoute =
 export type ProfileAction =
   | 'sign_in'
   | 'edit_profile'
+  | 'captain_dashboard'
   | 'captain_team'
+  | 'scorer_dashboard'
+  | 'host_dashboard'
   | 'host_create_scorer'
   | 'host_schedule_match'
   | 'host_registrations'
+  | 'admin_dashboard'
   | 'admin_registrations'
   | 'admin_tournaments'
   | 'admin_matches'
   | 'admin_teams'
   | 'admin_players'
-  | 'admin_accounts';
+  | 'admin_accounts'
+  | 'admin_settings';
 
 type Listener = (route: MobileRoute) => void;
 type ActionListener = (action: ProfileAction) => void;

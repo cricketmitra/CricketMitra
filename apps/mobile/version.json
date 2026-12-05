@@ -1,11 +1,11 @@
 {
-  "versionCode": 21,
-  "versionName": "1.0.20",
+  "versionCode": 22,
+  "versionName": "1.0.21",
   "apkUrl": "https://github.com/cricketmitra/CricketMitra/releases/latest/download/app-release.apk",
   "changelog": [
-    "Clean role-filtered Profile UI (removed duplicate QR/Edit buttons & offline SQLite clutter)",
-    "Added native Android Gallery Photo Picker & Google Drive upload for Profile Photo",
-    "Fixed Profile Save & Drawer bottom padding so credits & actions are never clipped",
-    "Detailed live Supabase database error reporting"
+    "Organized Role-Based CMS Hamburger Menu (Dashboard, Tournaments, Teams, Players, Matches, Registrations, Accounts, Platform Settings)",
+    "Live Admin & Host Analytics Dashboard with Approved/Pending counts & filters",
+    "Platform Settings management connected to live Supabase database",
+    "Clean UI without duplicate buttons or clutter"
   ]
 }

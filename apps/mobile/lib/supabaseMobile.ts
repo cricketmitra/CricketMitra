@@ -749,6 +749,52 @@ export async function deleteMobileMatchInSupabase(id: string): Promise<boolean> 
   }
 }
 
+export async function fetchMobilePlatformSettings(): Promise<Record<string, any> | null> {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/platform_settings?select=*&limit=1`, { headers });
+    if (!res.ok) return null;
+    const rows = await res.json();
+    return Array.isArray(rows) && rows[0] ? rows[0] : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveMobilePlatformSettings(payload: {
+  id?: string;
+  site_name: string;
+  support_email: string;
+  support_phone: string;
+  registrations_open: boolean;
+  maintenance_mode: boolean;
+}): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const body = {
+      site_name: payload.site_name,
+      support_email: payload.support_email,
+      support_phone: payload.support_phone,
+      registrations_open: payload.registrations_open,
+      maintenance_mode: payload.maintenance_mode,
+      updated_at: new Date().toISOString(),
+    };
+    const url = payload.id
+      ? `${SUPABASE_URL}/rest/v1/platform_settings?id=eq.${encodeURIComponent(payload.id)}`
+      : `${SUPABASE_URL}/rest/v1/platform_settings`;
+    const res = await fetch(url, {
+      method: payload.id ? 'PATCH' : 'POST',
+      headers: { ...headers, Prefer: 'return=representation' },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '');
+      return { ok: false, error: `HTTP ${res.status}: ${errText || 'Failed to save platform settings'}` };
+    }
+    return { ok: true };
+  } catch (err: any) {
+    return { ok: false, error: err?.message || 'Network error while saving settings' };
+  }
+}
+
 export async function fetchMobileManagedAccounts() {
   try {
     const res = await fetch(

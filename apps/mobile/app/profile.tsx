@@ -43,6 +43,8 @@ import {
   fetchMobileManagedAccounts,
   createMobileManagedAccount,
   toggleMobileAccountStatus,
+  fetchMobilePlatformSettings,
+  saveMobilePlatformSettings,
   deleteMobileManagedAccount,
 } from '../lib/supabaseMobile';
 
@@ -74,7 +76,7 @@ export default function MobileProfileScreen() {
   const [scorerTournament, setScorerTournament] = useState('');
   const [creatingScorer, setCreatingScorer] = useState(false);
 
-  const [adminTab, setAdminTab] = useState<'registrations' | 'tournaments' | 'matches' | 'teams' | 'players' | 'accounts'>('registrations');
+  const [adminTab, setAdminTab] = useState<'dashboard' | 'tournaments' | 'teams' | 'players' | 'matches' | 'registrations' | 'accounts' | 'settings'>('dashboard');
   const [adminRegs, setAdminRegs] = useState<any[]>([]);
   const [adminTournaments, setAdminTournaments] = useState<any[]>([]);
   const [adminMatches, setAdminMatches] = useState<any[]>([]);
@@ -82,6 +84,16 @@ export default function MobileProfileScreen() {
   const [adminPlayers, setAdminPlayers] = useState<any[]>([]);
   const [adminAccounts, setAdminAccounts] = useState<any[]>([]);
   const [adminLoading, setAdminLoading] = useState(false);
+  const [tournamentFilter, setTournamentFilter] = useState<'all' | 'published' | 'draft' | 'completed'>('all');
+  const [regFilter, setRegFilter] = useState<'all' | 'pending' | 'approved' | 'rejected'>('all');
+  const [matchFilter, setMatchFilter] = useState<'all' | 'in_progress' | 'upcoming' | 'completed'>('all');
+  const [settingsId, setSettingsId] = useState<string | undefined>(undefined);
+  const [siteNameSetting, setSiteNameSetting] = useState('CricketMitra');
+  const [supportEmailSetting, setSupportEmailSetting] = useState('cricketmitraofficial@gmail.com');
+  const [supportPhoneSetting, setSupportPhoneSetting] = useState('+91 98765 43210');
+  const [regsOpenSetting, setRegsOpenSetting] = useState(true);
+  const [maintenanceSetting, setMaintenanceSetting] = useState(false);
+  const [savingSettings, setSavingSettings] = useState(false);
   const [newAccRole, setNewAccRole] = useState<'organizer' | 'scorer' | 'team_manager'>('organizer');
   const [newAccName, setNewAccName] = useState('');
   const [newAccUsername, setNewAccUsername] = useState('');
@@ -104,13 +116,14 @@ export default function MobileProfileScreen() {
   const loadAdminData = async () => {
     setAdminLoading(true);
     try {
-      const [regs, tourns, matchesList, teamsList, plys, accs] = await Promise.all([
+      const [regs, tourns, matchesList, teamsList, plys, accs, settings] = await Promise.all([
         fetchMobileRegistrations(),
         fetchSupabaseTournaments(),
         fetchMobileMatches(),
         fetchMobileTeams(),
         fetchSupabasePlayers(),
         fetchMobileManagedAccounts(),
+        fetchMobilePlatformSettings(),
       ]);
       setAdminRegs(Array.isArray(regs) ? regs : []);
       setAdminTournaments(Array.isArray(tourns) ? tourns : []);
@@ -118,6 +131,14 @@ export default function MobileProfileScreen() {
       setAdminTeams(Array.isArray(teamsList) ? teamsList : []);
       setAdminPlayers(Array.isArray(plys) ? plys : []);
       setAdminAccounts(Array.isArray(accs) ? accs : []);
+      if (settings) {
+        setSettingsId(settings.id);
+        if (settings.site_name) setSiteNameSetting(settings.site_name);
+        if (settings.support_email) setSupportEmailSetting(settings.support_email);
+        if (settings.support_phone) setSupportPhoneSetting(settings.support_phone);
+        if (typeof settings.registrations_open === 'boolean') setRegsOpenSetting(settings.registrations_open);
+        if (typeof settings.maintenance_mode === 'boolean') setMaintenanceSetting(settings.maintenance_mode);
+      }
     } catch {
       Alert.alert('Sync Error', 'Unable to load admin data from server.');
     } finally {
@@ -149,9 +170,24 @@ export default function MobileProfileScreen() {
         setEditPhone(authStore.getCurrentUser().phone);
         setShowAccountModal(true);
         break;
+      case 'captain_dashboard':
       case 'captain_team':
         loadCaptainSquad();
         setShowTeamModal(true);
+        break;
+      case 'scorer_dashboard':
+        navStore.navigate('/scorer');
+        break;
+      case 'host_dashboard':
+      case 'admin_dashboard':
+        setAdminTab('dashboard');
+        loadAdminData();
+        setShowAdminModal(true);
+        break;
+      case 'admin_settings':
+        setAdminTab('settings');
+        loadAdminData();
+        setShowAdminModal(true);
         break;
       case 'host_create_scorer':
         setShowScorerModal(true);
@@ -508,7 +544,7 @@ export default function MobileProfileScreen() {
       {/* App Info Footer */}
       <View style={[styles.sectionCard, { alignItems: 'center' }]}>
         <Text style={styles.appInfoTitle}>CricketMitra Mobile (Android)</Text>
-        <Text style={styles.appInfoSub}>Version 1.0.20 • Package: in.cricketmitra.app</Text>
+        <Text style={styles.appInfoSub}>Version 1.0.21 • Package: in.cricketmitra.app</Text>
         <Text style={[styles.appInfoSub, { color: '#102D24', fontWeight: '800', marginTop: 4 }]}>
           Developed &amp; Designed by Muzaffar Iqbal Ishaati
         </Text>
@@ -1048,7 +1084,9 @@ export default function MobileProfileScreen() {
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Admin Control Center</Text>
+              <Text style={styles.modalTitle}>
+                {currentUser.role === 'admin' ? 'Admin CMS' : 'Tournament Host Dashboard'}
+              </Text>
               <TouchableOpacity onPress={() => setShowAdminModal(false)}>
                 <Ionicons name="close" size={24} color="#1E293B" />
               </TouchableOpacity>
@@ -1057,8 +1095,8 @@ export default function MobileProfileScreen() {
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ maxHeight: 40, marginBottom: 12 }}>
               <View style={{ flexDirection: 'row', gap: 6 }}>
                 {(currentUser.role === 'admin'
-                  ? (['registrations', 'tournaments', 'matches', 'teams', 'players', 'accounts'] as const)
-                  : (['registrations'] as const)
+                  ? (['dashboard', 'tournaments', 'teams', 'players', 'matches', 'registrations', 'accounts', 'settings'] as const)
+                  : (['dashboard', 'registrations', 'matches'] as const)
                 ).map((tab) => (
                   <TouchableOpacity
                     key={tab}
@@ -1082,7 +1120,101 @@ export default function MobileProfileScreen() {
             <ScrollView style={styles.modalScroll}>
               {adminLoading && <Text style={styles.toolSub}>Loading live Supabase records...</Text>}
 
-              {adminTab === 'registrations' && adminRegs.map((reg) => (
+              {adminTab === 'dashboard' && (
+                <View style={{ gap: 10 }}>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                    {[
+                      {
+                        label: 'Tournaments',
+                        count: adminTournaments.length,
+                        sub: `${adminTournaments.filter((t) => t.status === 'published' || t.status === 'ongoing').length} Live • ${adminTournaments.filter((t) => t.status === 'draft').length} Pending`,
+                        color: '#102D24',
+                        tab: 'tournaments' as const,
+                      },
+                      {
+                        label: 'Teams',
+                        count: adminTeams.length,
+                        sub: 'Registered Clubs',
+                        color: '#16A36A',
+                        tab: 'teams' as const,
+                      },
+                      {
+                        label: 'Players',
+                        count: adminPlayers.length,
+                        sub: 'Verified Profiles',
+                        color: '#0369A1',
+                        tab: 'players' as const,
+                      },
+                      {
+                        label: 'Matches',
+                        count: adminMatches.length,
+                        sub: `${adminMatches.filter((m) => m.status === 'in_progress').length} Live • ${adminMatches.filter((m) => m.status === 'upcoming').length} Upcoming`,
+                        color: '#B45309',
+                        tab: 'matches' as const,
+                      },
+                      {
+                        label: 'Registrations',
+                        count: adminRegs.length,
+                        sub: `${adminRegs.filter((r) => r.status === 'pending').length} Pending Approval`,
+                        color: '#DC2626',
+                        tab: 'registrations' as const,
+                      },
+                      {
+                        label: 'Official IDs',
+                        count: adminAccounts.length,
+                        sub: `${adminAccounts.filter((a) => a.status === 'active').length} Active Accounts`,
+                        color: '#7C3AED',
+                        tab: 'accounts' as const,
+                      },
+                    ]
+                      .filter((c) => currentUser.role === 'admin' || c.tab === 'registrations' || c.tab === 'matches')
+                      .map((card) => (
+                        <TouchableOpacity
+                          key={card.label}
+                          onPress={() => setAdminTab(card.tab)}
+                          style={{
+                            width: '48%',
+                            backgroundColor: '#F8FAFC',
+                            borderWidth: 1,
+                            borderColor: '#E2E8F0',
+                            borderRadius: 12,
+                            padding: 12,
+                          }}
+                        >
+                          <Text style={{ fontSize: 11, fontWeight: '800', color: '#64748B' }}>{card.label}</Text>
+                          <Text style={{ fontSize: 24, fontWeight: '900', color: card.color, marginVertical: 2 }}>
+                            {card.count}
+                          </Text>
+                          <Text style={{ fontSize: 10, fontWeight: '700', color: '#475569' }}>{card.sub}</Text>
+                        </TouchableOpacity>
+                      ))}
+                  </View>
+                </View>
+              )}
+
+              {adminTab === 'registrations' && (
+                <View>
+                  <View style={{ flexDirection: 'row', gap: 6, marginBottom: 10 }}>
+                    {(['all', 'pending', 'approved', 'rejected'] as const).map((f) => (
+                      <TouchableOpacity
+                        key={f}
+                        onPress={() => setRegFilter(f)}
+                        style={{
+                          paddingHorizontal: 10,
+                          paddingVertical: 5,
+                          borderRadius: 8,
+                          backgroundColor: regFilter === f ? '#16A36A' : '#E2E8F0',
+                        }}
+                      >
+                        <Text style={{ fontSize: 10, fontWeight: '800', color: regFilter === f ? '#FFFFFF' : '#334155' }}>
+                          {f.toUpperCase()}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                  {adminRegs
+                    .filter((r) => regFilter === 'all' || r.status === regFilter)
+                    .map((reg) => (
                 <View key={reg.id} style={[styles.roleOptionCard, { marginBottom: 8 }]}>
                   <Text style={styles.roleOptionTitle}>{reg.team_name} ({reg.status})</Text>
                   <Text style={styles.roleOptionSub}>Captain: {reg.captain_name} • {reg.city_village}</Text>
@@ -1108,8 +1240,32 @@ export default function MobileProfileScreen() {
                   </View>
                 </View>
               ))}
+                </View>
+              )}
 
-              {adminTab === 'tournaments' && adminTournaments.map((t) => (
+              {adminTab === 'tournaments' && (
+                <View>
+                  <View style={{ flexDirection: 'row', gap: 6, marginBottom: 10, flexWrap: 'wrap' }}>
+                    {(['all', 'published', 'draft', 'completed'] as const).map((f) => (
+                      <TouchableOpacity
+                        key={f}
+                        onPress={() => setTournamentFilter(f)}
+                        style={{
+                          paddingHorizontal: 10,
+                          paddingVertical: 5,
+                          borderRadius: 8,
+                          backgroundColor: tournamentFilter === f ? '#16A36A' : '#E2E8F0',
+                        }}
+                      >
+                        <Text style={{ fontSize: 10, fontWeight: '800', color: tournamentFilter === f ? '#FFFFFF' : '#334155' }}>
+                          {f === 'draft' ? 'PENDING' : f.toUpperCase()}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                  {adminTournaments
+                    .filter((t) => tournamentFilter === 'all' || t.status === tournamentFilter)
+                    .map((t) => (
                 <View key={t.id} style={[styles.roleOptionCard, { marginBottom: 8 }]}>
                   <Text style={styles.roleOptionTitle}>{t.name}</Text>
                   <Text style={styles.roleOptionSub}>Status: {t.status} • {t.overs || 10} Overs</Text>
@@ -1144,6 +1300,8 @@ export default function MobileProfileScreen() {
                   </View>
                 </View>
               ))}
+                </View>
+              )}
 
               {adminTab === 'players' && adminPlayers.map((p) => (
                 <View key={p.id} style={[styles.roleOptionCard, { marginBottom: 8 }]}>
@@ -1225,6 +1383,73 @@ export default function MobileProfileScreen() {
                   </View>
                 </View>
               ))}
+
+              {adminTab === 'settings' && (
+                <View style={{ gap: 10 }}>
+                  <Text style={styles.toolSub}>Platform Name</Text>
+                  <TextInput
+                    style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, color: '#0F172A' }}
+                    value={siteNameSetting}
+                    onChangeText={setSiteNameSetting}
+                  />
+                  <Text style={styles.toolSub}>Official Support Email</Text>
+                  <TextInput
+                    style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, color: '#0F172A' }}
+                    value={supportEmailSetting}
+                    onChangeText={setSupportEmailSetting}
+                    autoCapitalize="none"
+                  />
+                  <Text style={styles.toolSub}>Support Phone / WhatsApp</Text>
+                  <TextInput
+                    style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, color: '#0F172A' }}
+                    value={supportPhoneSetting}
+                    onChangeText={setSupportPhoneSetting}
+                  />
+                  <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
+                    <TouchableOpacity
+                      onPress={() => setRegsOpenSetting((v) => !v)}
+                      style={{ flex: 1, padding: 10, borderRadius: 10, backgroundColor: regsOpenSetting ? '#DCFCE7' : '#FEE2E2', alignItems: 'center' }}
+                    >
+                      <Text style={{ fontSize: 11, fontWeight: '800', color: regsOpenSetting ? '#166534' : '#991B1B' }}>
+                        Registrations: {regsOpenSetting ? 'OPEN' : 'CLOSED'}
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() => setMaintenanceSetting((v) => !v)}
+                      style={{ flex: 1, padding: 10, borderRadius: 10, backgroundColor: maintenanceSetting ? '#FEF3C7' : '#F1F5F9', alignItems: 'center' }}
+                    >
+                      <Text style={{ fontSize: 11, fontWeight: '800', color: maintenanceSetting ? '#92400E' : '#334155' }}>
+                        Maintenance: {maintenanceSetting ? 'ON' : 'OFF'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                  <TouchableOpacity
+                    disabled={savingSettings}
+                    style={{ backgroundColor: '#102D24', paddingVertical: 12, borderRadius: 10, alignItems: 'center', marginTop: 6 }}
+                    onPress={async () => {
+                      setSavingSettings(true);
+                      const res = await saveMobilePlatformSettings({
+                        id: settingsId,
+                        site_name: siteNameSetting.trim() || 'CricketMitra',
+                        support_email: supportEmailSetting.trim(),
+                        support_phone: supportPhoneSetting.trim(),
+                        registrations_open: regsOpenSetting,
+                        maintenance_mode: maintenanceSetting,
+                      });
+                      setSavingSettings(false);
+                      if (res.ok) {
+                        Alert.alert('Settings Saved', 'Platform settings updated in live Supabase database!');
+                      } else {
+                        Alert.alert('Database Error', res.error || 'Could not save platform settings.');
+                      }
+                    }}
+                  >
+                    <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '900' }}>
+                      {savingSettings ? 'Saving Settings...' : 'Save Platform Settings'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              )}
 
               {adminTab === 'accounts' && (
                 <View>

@@ -407,16 +407,17 @@ export default function App() {
                   {currentUser.role === 'admin' && (
                     <View style={{ marginBottom: 14 }}>
                       <Text style={{ fontSize: 11, fontWeight: '900', color: '#DC2626', marginBottom: 6 }}>
-                        ADMIN DASHBOARD (ALL CONTROLS)
+                        ADMIN CMS
                       </Text>
                       {[
-                        { label: 'Approve / Reject Registrations', icon: 'checkmark-done-outline' as const, action: 'admin_registrations' as const },
-                        { label: 'Tournaments (Add / Edit / Delete)', icon: 'trophy-outline' as const, action: 'admin_tournaments' as const },
-                        { label: 'Matches (Live / Complete / Delete)', icon: 'calendar-outline' as const, action: 'admin_matches' as const },
-                        { label: 'Teams (Add / Delete)', icon: 'shield-outline' as const, action: 'admin_teams' as const },
-                        { label: 'Players (Add / Edit / Delete)', icon: 'people-outline' as const, action: 'admin_players' as const },
-                        { label: 'Officials & Login IDs (Create / Toggle)', icon: 'key-outline' as const, action: 'admin_accounts' as const },
-                        { label: 'Schedule New Match Fixture', icon: 'add-circle-outline' as const, action: 'host_schedule_match' as const },
+                        { label: 'Dashboard', icon: 'grid-outline' as const, action: 'admin_dashboard' as const },
+                        { label: 'Tournaments', icon: 'trophy-outline' as const, action: 'admin_tournaments' as const },
+                        { label: 'Teams', icon: 'shield-outline' as const, action: 'admin_teams' as const },
+                        { label: 'Players', icon: 'people-outline' as const, action: 'admin_players' as const },
+                        { label: 'Matches', icon: 'calendar-outline' as const, action: 'admin_matches' as const },
+                        { label: 'Registrations', icon: 'checkmark-done-outline' as const, action: 'admin_registrations' as const },
+                        { label: 'Officials & Accounts', icon: 'key-outline' as const, action: 'admin_accounts' as const },
+                        { label: 'Platform Settings', icon: 'settings-outline' as const, action: 'admin_settings' as const },
                       ].map((item) => (
                         <TouchableOpacity
                           key={item.action}
@@ -440,12 +441,13 @@ export default function App() {
                   {currentUser.role === 'host' && (
                     <View style={{ marginBottom: 14 }}>
                       <Text style={{ fontSize: 11, fontWeight: '900', color: '#B45309', marginBottom: 6 }}>
-                        TOURNAMENT HOST DASHBOARD
+                        TOURNAMENT HOST
                       </Text>
                       {[
-                        { label: 'Approve / Reject Team Registrations', icon: 'checkmark-done-outline' as const, action: 'host_registrations' as const },
-                        { label: 'Create Scorer Login ID', icon: 'person-add-outline' as const, action: 'host_create_scorer' as const },
-                        { label: 'Schedule Match Fixture', icon: 'calendar-outline' as const, action: 'host_schedule_match' as const },
+                        { label: 'Dashboard', icon: 'grid-outline' as const, action: 'host_dashboard' as const },
+                        { label: 'Team Approvals', icon: 'checkmark-done-outline' as const, action: 'host_registrations' as const },
+                        { label: 'Schedule Match', icon: 'calendar-outline' as const, action: 'host_schedule_match' as const },
+                        { label: 'Scorer Accounts', icon: 'person-add-outline' as const, action: 'host_create_scorer' as const },
                       ].map((item) => (
                         <TouchableOpacity
                           key={item.action}
@@ -462,14 +464,21 @@ export default function App() {
                   {currentUser.role === 'scorer' && (
                     <View style={{ marginBottom: 14 }}>
                       <Text style={{ fontSize: 11, fontWeight: '900', color: '#16A36A', marginBottom: 6 }}>
-                        SCORER DASHBOARD
+                        SCORER PANEL
                       </Text>
+                      <TouchableOpacity
+                        onPress={() => openActionFromDrawer('scorer_dashboard')}
+                        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
+                      >
+                        <Ionicons name="grid-outline" size={18} color="#102D24" />
+                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Dashboard</Text>
+                      </TouchableOpacity>
                       <TouchableOpacity
                         onPress={() => navigateFromDrawer('scorer')}
                         style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
                       >
                         <Ionicons name="create-outline" size={18} color="#16A36A" />
-                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Open Ground Scorer Console</Text>
+                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Ground Scorer Console</Text>
                       </TouchableOpacity>
                     </View>
                   )}
@@ -477,14 +486,21 @@ export default function App() {
                   {currentUser.role === 'captain' && (
                     <View style={{ marginBottom: 14 }}>
                       <Text style={{ fontSize: 11, fontWeight: '900', color: '#0369A1', marginBottom: 6 }}>
-                        TEAM CAPTAIN DASHBOARD
+                        TEAM CAPTAIN
                       </Text>
+                      <TouchableOpacity
+                        onPress={() => openActionFromDrawer('captain_dashboard')}
+                        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
+                      >
+                        <Ionicons name="grid-outline" size={18} color="#102D24" />
+                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Dashboard</Text>
+                      </TouchableOpacity>
                       <TouchableOpacity
                         onPress={() => openActionFromDrawer('captain_team')}
                         style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
                       >
                         <Ionicons name="shield-outline" size={18} color="#16A36A" />
-                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Manage Team &amp; Squad Players</Text>
+                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>My Team &amp; Squad</Text>
                       </TouchableOpacity>
                     </View>
                   )}
