@@ -139,9 +139,43 @@ export default function MobileCmsScreen({ section }: { section: CmsSection }) {
     }
   }, [section]);
 
+  const SECTION_META: Record<
+    CmsSection,
+    { title: string; subtitle: string; icon: keyof typeof Ionicons.glyphMap }
+  > = {
+    dashboard: { title: 'Dashboard Analytics', subtitle: 'Live overview of your CricketMitra platform', icon: 'grid-outline' },
+    tournaments: { title: 'Tournaments', subtitle: 'Manage approved, pending & completed tournaments', icon: 'trophy-outline' },
+    teams: { title: 'Teams', subtitle: 'Registered clubs and team records', icon: 'shield-outline' },
+    players: { title: 'Players', subtitle: 'Verified player profiles & roles', icon: 'people-outline' },
+    matches: { title: 'Matches', subtitle: 'Live, upcoming & completed match fixtures', icon: 'calendar-outline' },
+    registrations: { title: 'Registrations', subtitle: 'Approve or reject team tournament entries', icon: 'checkmark-done-outline' },
+    accounts: { title: 'Officials & Accounts', subtitle: 'Manage Host, Scorer & Captain login IDs', icon: 'key-outline' },
+    settings: { title: 'Platform Settings', subtitle: 'Configure global site & registration controls', icon: 'settings-outline' },
+    edit_profile: { title: 'Edit Profile & Password', subtitle: 'Update your name, phone, locality, photo & password', icon: 'person-outline' },
+  };
+  const meta = SECTION_META[section];
+
+  const SectionBanner = () => (
+    <View style={styles.pageBanner}>
+      <View style={styles.pageBannerIcon}>
+        <Ionicons name={meta.icon} size={20} color="#F4B942" />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.pageBannerTitle}>{meta.title}</Text>
+        <Text style={styles.pageBannerSub}>{meta.subtitle}</Text>
+      </View>
+      {section !== 'edit_profile' && (
+        <TouchableOpacity onPress={loadData} style={styles.refreshBtn}>
+          <Ionicons name="refresh" size={18} color="#102D24" />
+        </TouchableOpacity>
+      )}
+    </View>
+  );
+
   if (section === 'edit_profile') {
     return (
       <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+        <SectionBanner />
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>Profile Details</Text>
           <Text style={styles.label}>Full Name</Text>
@@ -305,6 +339,7 @@ export default function MobileCmsScreen({ section }: { section: CmsSection }) {
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+      <SectionBanner />
       {loading && <Text style={styles.loadingText}>Loading live Supabase records...</Text>}
 
       {/* DASHBOARD: ONLY ANALYTICS (NO TABS) */}
@@ -722,6 +757,33 @@ export default function MobileCmsScreen({ section }: { section: CmsSection }) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F4F7F5' },
   content: { padding: 14, paddingBottom: 32 },
+  pageBanner: {
+    backgroundColor: '#102D24',
+    borderRadius: 16,
+    padding: 14,
+    marginBottom: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  pageBannerIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: '#163D31',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pageBannerTitle: { fontSize: 16, fontWeight: '900', color: '#FFFFFF' },
+  pageBannerSub: { fontSize: 11, fontWeight: '600', color: '#A7F3D0', marginTop: 2 },
+  refreshBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: '#F4B942',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   loadingText: { fontSize: 12, color: '#64748B', fontWeight: '700', marginBottom: 10 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   kpiCard: {

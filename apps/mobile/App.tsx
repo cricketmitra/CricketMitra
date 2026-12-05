@@ -390,33 +390,50 @@ export default function App() {
           >
             <View style={{ flex: 1, flexDirection: 'row', backgroundColor: 'rgba(0,0,0,0.55)' }}>
               <View style={{ width: '82%', maxWidth: 340, backgroundColor: '#FFFFFF', height: '100%' }}>
-                <View style={{ backgroundColor: '#102D24', paddingTop: 24, paddingBottom: 18, paddingHorizontal: 16 }}>
+                <View style={{ backgroundColor: '#102D24', paddingTop: 28, paddingBottom: 20, paddingHorizontal: 16 }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                      <Image
-                        source={require('./assets/icon.png')}
-                        style={{ width: 34, height: 34, borderRadius: 8 }}
-                        resizeMode="contain"
-                      />
-                      <View>
-                        <Text style={{ color: '#FFFFFF', fontSize: 18, fontWeight: '900' }}>
-                          Cricket<Text style={{ color: '#F4B942' }}>Mitra</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
+                      <View
+                        style={{
+                          width: 44,
+                          height: 44,
+                          borderRadius: 22,
+                          backgroundColor: '#F4B942',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          overflow: 'hidden',
+                        }}
+                      >
+                        {currentUser.avatarUrl ? (
+                          <Image
+                            source={{ uri: currentUser.avatarUrl }}
+                            style={{ width: '100%', height: '100%' }}
+                            resizeMode="cover"
+                          />
+                        ) : (
+                          <Text style={{ color: '#102D24', fontSize: 16, fontWeight: '900' }}>
+                            {currentUser.name
+                              .split(' ')
+                              .map((n) => n[0])
+                              .join('')
+                              .slice(0, 2)
+                              .toUpperCase()}
+                          </Text>
+                        )}
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ color: '#FFFFFF', fontSize: 16, fontWeight: '900' }} numberOfLines={1}>
+                          {currentUser.name}
                         </Text>
-                        <Text style={{ color: '#86EFAC', fontSize: 10, fontWeight: '700' }}>
-                          Your Cricket, Your Community
+                        <Text style={{ color: '#86EFAC', fontSize: 11, fontWeight: '800', marginTop: 2 }}>
+                          {currentUser.role === 'spectator' ? 'GUEST VIEWER' : currentUser.role.toUpperCase()}
                         </Text>
                       </View>
                     </View>
-                    <TouchableOpacity onPress={() => setDrawerOpen(false)}>
+                    <TouchableOpacity onPress={() => setDrawerOpen(false)} style={{ padding: 4 }}>
                       <Ionicons name="close" size={24} color="#FFFFFF" />
                     </TouchableOpacity>
                   </View>
-                  <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '800', marginTop: 10 }}>
-                    {currentUser.name}
-                  </Text>
-                  <Text style={{ color: '#A7F3D0', fontSize: 11, fontWeight: '700', marginTop: 2 }}>
-                    Role: {currentUser.role === 'spectator' ? 'GUEST VIEWER' : currentUser.role.toUpperCase()}
-                  </Text>
                 </View>
 
                 <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 14, paddingBottom: 48 }}>
@@ -445,7 +462,6 @@ export default function App() {
                         { label: 'Matches', icon: 'calendar-outline' as const, target: 'cms_matches' as MobileRoute },
                         { label: 'Registrations', icon: 'checkmark-done-outline' as const, target: 'cms_registrations' as MobileRoute },
                         { label: 'Officials & Accounts', icon: 'key-outline' as const, target: 'cms_accounts' as MobileRoute },
-                        { label: 'Platform Settings', icon: 'settings-outline' as const, target: 'cms_settings' as MobileRoute },
                       ].map((item) => (
                         <TouchableOpacity
                           key={item.target}
@@ -545,35 +561,27 @@ export default function App() {
                     </View>
                   )}
 
-                  <Text style={{ fontSize: 11, fontWeight: '900', color: '#64748B', marginBottom: 6 }}>
-                    BROWSE CRICKETMITRA
-                  </Text>
-                  {[
-                    { label: 'Home', icon: 'home-outline' as const, route: 'index' as MobileRoute },
-                    { label: 'Tournaments & Join Team', icon: 'trophy-outline' as const, route: 'tournaments' as MobileRoute },
-                    { label: 'Live Matches & Scorecards', icon: 'radio-outline' as const, route: 'live' as MobileRoute },
-                    { label: 'Top 10 Leaderboards', icon: 'podium-outline' as const, route: 'rankings' as MobileRoute },
-                    { label: 'Players Directory', icon: 'people-outline' as const, route: 'players' as MobileRoute },
-                  ].map((nav) => (
-                    <TouchableOpacity
-                      key={nav.route}
-                      onPress={() => navigateFromDrawer(nav.route)}
-                      style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
-                    >
-                      <Ionicons name={nav.icon} size={18} color="#334155" />
-                      <Text style={{ fontSize: 13, fontWeight: '700', color: '#334155' }}>{nav.label}</Text>
-                    </TouchableOpacity>
-                  ))}
-
                   {currentUser.role !== 'spectator' && (
-                    <View style={{ marginTop: 14, gap: 8 }}>
+                    <View style={{ marginTop: 8, paddingTop: 12, borderTopWidth: 1, borderTopColor: '#E2E8F0', gap: 6 }}>
+                      <Text style={{ fontSize: 11, fontWeight: '900', color: '#64748B', marginBottom: 4 }}>
+                        SETTINGS &amp; ACCOUNT
+                      </Text>
+                      {currentUser.role === 'admin' && (
+                        <TouchableOpacity
+                          onPress={() => navigateFromDrawer('cms_settings')}
+                          style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
+                        >
+                          <Ionicons name="settings-outline" size={18} color="#102D24" />
+                          <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Platform Settings</Text>
+                        </TouchableOpacity>
+                      )}
                       <TouchableOpacity
                         onPress={() => navigateFromDrawer('edit_profile')}
-                        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 }}
+                        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
                       >
                         <Ionicons name="person-outline" size={18} color="#7C3AED" />
-                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#7C3AED' }}>
-                          Edit Profile &amp; Change Password
+                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>
+                          Edit Profile &amp; Password
                         </Text>
                       </TouchableOpacity>
                       <TouchableOpacity
@@ -582,7 +590,7 @@ export default function App() {
                           setGuestBypass(false);
                           setDrawerOpen(false);
                         }}
-                        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, backgroundColor: '#FEE2E2', paddingHorizontal: 12, borderRadius: 10 }}
+                        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 11, backgroundColor: '#FEE2E2', paddingHorizontal: 12, borderRadius: 10, marginTop: 6 }}
                       >
                         <Ionicons name="log-out-outline" size={18} color="#DC2626" />
                         <Text style={{ fontSize: 13, fontWeight: '800', color: '#DC2626' }}>Logout</Text>

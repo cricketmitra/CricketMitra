@@ -1,11 +1,11 @@
 {
-  "versionCode": 25,
-  "versionName": "1.0.24",
+  "versionCode": 26,
+  "versionName": "1.0.25",
   "apkUrl": "https://github.com/cricketmitra/CricketMitra/releases/latest/download/app-release.apk",
   "changelog": [
-    "Every Hamburger Menu item now opens as a real inline screen (no popups, keeping Header & Bottom Bar)",
-    "Dashboard shows ONLY Analytics with zero duplicate tabs",
-    "Direct inline Edit Profile, Tournaments, Teams, Players, Matches, Registrations, Accounts & Platform Settings",
-    "Fixed Google Drive upload endpoint & unified Web/Mobile data"
+    "Hamburger Drawer now shows User Avatar, Name & Role (removed redundant Browse section)",
+    "Settings placed cleanly above Logout in the Drawer",
+    "Every CMS & Profile page now features a clean Page Title Banner",
+    "Removed Official Account Access clutter from Profile screen"
   ]
 }

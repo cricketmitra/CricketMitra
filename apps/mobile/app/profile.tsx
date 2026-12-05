@@ -348,28 +348,19 @@ export default function MobileProfileScreen() {
         </View>
       )}
 
-      {/* Account Login / Role Status */}
+      {/* Clean Account Actions */}
       <View style={styles.sectionCard}>
-        <Text style={styles.sectionHeader}>Official Account Access</Text>
-        <Text style={styles.sectionDesc}>
-          Login IDs exist only for Admin, Tournament Host, Scorer &amp; Team Captain. Viewers &amp; players browse without login.
-        </Text>
-
-        <TouchableOpacity
-          style={styles.switchRoleBtn}
-          onPress={() => setShowRoleModal(true)}
-        >
-          <Ionicons name="log-in-outline" size={18} color="#102D24" />
-          <Text style={styles.switchRoleBtnText}>
-            {currentUser.role === 'spectator'
-              ? 'Sign In (Host / Scorer / Captain / Admin)'
-              : `Signed In: ${currentUser.role.toUpperCase()} (Switch Account)`}
-          </Text>
-          <Ionicons name="chevron-forward" size={18} color="#64748B" />
-        </TouchableOpacity>
-
-        {currentUser.role !== 'spectator' && (
-          <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+        {currentUser.role === 'spectator' ? (
+          <TouchableOpacity
+            style={styles.switchRoleBtn}
+            onPress={() => setShowRoleModal(true)}
+          >
+            <Ionicons name="log-in-outline" size={18} color="#102D24" />
+            <Text style={styles.switchRoleBtnText}>Sign In (Host / Scorer / Captain / Admin)</Text>
+            <Ionicons name="chevron-forward" size={18} color="#64748B" />
+          </TouchableOpacity>
+        ) : (
+          <View style={{ flexDirection: 'row', gap: 10 }}>
             <TouchableOpacity
               style={[styles.switchRoleBtn, { flex: 1, backgroundColor: '#EDE9FE', borderColor: '#C4B5FD' }]}
               onPress={() => navStore.navigate('edit_profile')}
@@ -544,7 +535,7 @@ export default function MobileProfileScreen() {
       {/* App Info Footer */}
       <View style={[styles.sectionCard, { alignItems: 'center' }]}>
         <Text style={styles.appInfoTitle}>CricketMitra Mobile (Android)</Text>
-        <Text style={styles.appInfoSub}>Version 1.0.24 • Package: in.cricketmitra.app</Text>
+        <Text style={styles.appInfoSub}>Version 1.0.25 • Package: in.cricketmitra.app</Text>
         <Text style={[styles.appInfoSub, { color: '#102D24', fontWeight: '800', marginTop: 4 }]}>
           Developed &amp; Designed by Muzaffar Iqbal Ishaati
         </Text>
