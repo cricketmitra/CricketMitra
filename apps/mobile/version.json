@@ -1,12 +1,12 @@
 {
-  "versionCode": 14,
-  "versionName": "1.0.13",
+  "versionCode": 15,
+  "versionName": "1.0.14",
   "apkUrl": "https://github.com/cricketmitra/CricketMitra/releases/latest/download/app-release.apk",
   "changelog": [
-    "Google Drive Cloud Media Upload for Profile & Team Photos",
-    "Official Email Alerts for Tournament Registration & Approvals",
-    "One-Click WhatsApp Match Summary Share & PDF Scorecard Print",
-    "Live Digital Coin Toss, Wagon Wheel & Supabase <200ms Realtime",
-    "In-App Auto-Updater with live progress bar & auto APK cleanup"
+    "Real Credential Sign-In Form (Removed Quick Demo Logins)",
+    "Synced APK versionCode & versionName directly from version.json",
+    "DLS / Super Over, SHA-256 Auth, Haptic Scoring & Offline Match Queue",
+    "Full Admin Control Center & Host Scorer Creation in Android App",
+    "Google Drive Cloud Media Upload & Persistent SQLite Login"
   ]
 }

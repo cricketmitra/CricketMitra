@@ -426,7 +426,7 @@ export default function MobileProfileScreen() {
 
         <View style={styles.appInfoBox}>
           <Text style={styles.appInfoTitle}>CricketMitra Mobile (Android)</Text>
-          <Text style={styles.appInfoSub}>Version 1.0.0 • Package: in.cricketmitra.app</Text>
+          <Text style={styles.appInfoSub}>Version 1.0.14 • Package: in.cricketmitra.app</Text>
           <Text style={styles.appInfoSub}>Pure Native React Native / Android Runtime</Text>
         </View>
       </View>
@@ -813,53 +813,14 @@ export default function MobileProfileScreen() {
                   onPress={() => {
                     authStore.logout();
                     setShowRoleModal(false);
-                    Alert.alert('Logged Out', 'Switched back to Guest Viewer.');
+                    Alert.alert('Logged Out', 'Signed out successfully.');
                   }}
                 >
                   <Text style={[styles.switchRoleBtnText, { flex: 0, color: '#DC2626' }]}>
-                    Logout (Switch to Guest Viewer)
+                    Logout
                   </Text>
                 </TouchableOpacity>
               )}
-
-              <Text style={[styles.toolSub, { marginTop: 6, marginBottom: 6 }]}>
-                Quick Demo Roles (Only 4 Official Login Roles + Guest):
-              </Text>
-              {(
-                [
-                  'spectator',
-                  'captain',
-                  'scorer',
-                  'host',
-                  'admin',
-                ] as UserRole[]
-              ).map((role) => {
-                const sample = SAMPLE_USERS[role];
-                const isSelected = currentUser.role === role;
-
-                return (
-                  <TouchableOpacity
-                    key={role}
-                    style={[
-                      styles.roleOptionCard,
-                      isSelected && styles.roleOptionCardActive,
-                    ]}
-                    onPress={() => handleSelectRole(role)}
-                  >
-                    <View style={styles.roleOptionTop}>
-                      <Text style={styles.roleOptionTitle}>
-                        {role.toUpperCase()} • {sample.name}
-                      </Text>
-                      {isSelected && (
-                        <Ionicons name="checkmark-circle" size={18} color="#16A36A" />
-                      )}
-                    </View>
-                    <Text style={styles.roleOptionSub}>
-                      {sample.locality} • ID: {sample.digitalId}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
             </ScrollView>
           </View>
         </View>

@@ -12,6 +12,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { offlineScoringDb } from '../lib/sqliteStore';
 import { authStore } from '../lib/authStore';
+import { navStore } from '../lib/navStore';
 import {
   syncMobileScoreToSupabase,
   completeMobileMatchInSupabase,
@@ -41,9 +42,8 @@ export default function MobileScorerScreen() {
 
   const isAuthorized = authStore.isAuthorizedForScorer();
 
-  // Switch to Scorer for field testing
-  const handleSwitchToScorer = () => {
-    authStore.setRole('scorer');
+  const handleGoToLogin = () => {
+    navStore.navigate('profile');
   };
 
   const recordBall = async (runsBat: number, isWicket = false, wicketType?: string) => {
@@ -178,11 +178,11 @@ export default function MobileScorerScreen() {
 
           <TouchableOpacity
             style={styles.gateSwitchBtn}
-            onPress={handleSwitchToScorer}
+            onPress={handleGoToLogin}
           >
-            <Ionicons name="shield-checkmark" size={18} color="#FFFFFF" />
+            <Ionicons name="log-in-outline" size={18} color="#FFFFFF" />
             <Text style={styles.gateSwitchBtnText}>
-              Switch to Official Match Scorer Mode
+              Sign In with Official Scorer ID
             </Text>
           </TouchableOpacity>
         </View>
