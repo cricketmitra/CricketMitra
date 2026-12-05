@@ -191,6 +191,7 @@ export interface Match {
     player_of_the_match_id: string | null;
     scorer_id: string | null;
     scorer_name?: string;
+    youtube_stream_url?: string | null;
     created_at: string;
     updated_at: string;
 }

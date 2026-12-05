@@ -207,6 +207,25 @@ export async function updateScoreSnapshot(matchId: string, nextState: MatchScore
   }
 }
 
+export async function updateMatchStreamUrl(
+  matchId: string,
+  youtubeStreamUrl: string | null
+): Promise<void> {
+  if (isSupabaseConfigured && supabase) {
+    try {
+      await supabase
+        .from('matches')
+        .update({
+          youtube_stream_url: youtubeStreamUrl,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', matchId);
+    } catch (err) {
+      console.warn('Supabase updateMatchStreamUrl fallback:', err);
+    }
+  }
+}
+
 export async function getTeams(): Promise<Team[]> {
   if (isSupabaseConfigured && supabase) {
     try {

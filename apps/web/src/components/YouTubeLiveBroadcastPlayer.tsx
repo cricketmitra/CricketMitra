@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Radio, Tv, Link2, Check, X } from 'lucide-react';
 import type { Match, MatchScoreSnapshot } from '../shared/types/index';
 import { getYouTubeEmbedUrl } from '../shared/scoring/youtubeHelper';
+import { updateMatchStreamUrl } from '../lib/supabaseClient';
 
 interface YouTubeLiveBroadcastPlayerProps {
   match: Match;
@@ -15,8 +16,8 @@ export default function YouTubeLiveBroadcastPlayer({
   snapshot,
 }: YouTubeLiveBroadcastPlayerProps) {
   const storageKey = `cricketmitra_yt_${match.id}`;
-  const [streamInput, setStreamInput] = useState('');
-  const [savedUrl, setSavedUrl] = useState('');
+  const [streamInput, setStreamInput] = useState(match.youtube_stream_url || '');
+  const [savedUrl, setSavedUrl] = useState(match.youtube_stream_url || '');
   const [editing, setEditing] = useState(false);
   const [copiedOverlay, setCopiedOverlay] = useState(false);
 
@@ -32,6 +33,11 @@ export default function YouTubeLiveBroadcastPlayer({
   };
 
   useEffect(() => {
+    if (match.youtube_stream_url) {
+      setSavedUrl(match.youtube_stream_url);
+      setStreamInput(match.youtube_stream_url);
+      return;
+    }
     try {
       const stored = localStorage.getItem(storageKey);
       if (stored) {
@@ -41,11 +47,11 @@ export default function YouTubeLiveBroadcastPlayer({
     } catch {
       // Ignore storage errors
     }
-  }, [storageKey]);
+  }, [storageKey, match.youtube_stream_url]);
 
   const embedUrl = getYouTubeEmbedUrl(savedUrl);
 
-  const handleSaveStream = () => {
+  const handleSaveStream = async () => {
     const trimmed = streamInput.trim();
     if (!trimmed) {
       setSavedUrl('');
@@ -54,6 +60,7 @@ export default function YouTubeLiveBroadcastPlayer({
       } catch {
         // Ignore
       }
+      await updateMatchStreamUrl(match.id, null);
       setEditing(false);
       return;
     }
@@ -64,6 +71,7 @@ export default function YouTubeLiveBroadcastPlayer({
       } catch {
         // Ignore
       }
+      await updateMatchStreamUrl(match.id, trimmed);
       setEditing(false);
     }
   };
