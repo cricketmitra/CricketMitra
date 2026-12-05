@@ -1,0 +1,142 @@
+import { NextResponse } from 'next/server';
+
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB safety cap
+
+function stripDataUrlPrefix(input: string, fallbackMime: string) {
+  const match = input.match(/^data:([^;]+);base64,(.+)$/);
+  if (match) {
+    return { mimeType: match[1] || fallbackMime, cleanBase64: match[2] };
+  }
+  return { mimeType: fallbackMime, cleanBase64: input };
+}
+
+export async function POST(req: Request) {
+  try {
+    let fileName = `cricketmitra_${Date.now()}.png`;
+    let mimeType = 'image/png';
+    let cleanBase64 = '';
+    let folder = 'general';
+
+    const contentType = req.headers.get('content-type') || '';
+
+    if (contentType.includes('multipart/form-data')) {
+      const formData = await req.formData();
+      const file = formData.get('file');
+      const folderField = formData.get('folder');
+      if (typeof folderField === 'string' && folderField.trim()) {
+        folder = folderField.trim();
+      }
+      if (!(file instanceof File)) {
+        return NextResponse.json(
+          { success: false, error: 'A valid file is required.' },
+          { status: 400 }
+        );
+      }
+      if (file.size > MAX_UPLOAD_BYTES) {
+        return NextResponse.json(
+          { success: false, error: 'File exceeds 10 MB upload limit.' },
+          { status: 400 }
+        );
+      }
+      fileName = file.name || fileName;
+      mimeType = file.type || mimeType;
+      const arrayBuffer = await file.arrayBuffer();
+      cleanBase64 = Buffer.from(arrayBuffer).toString('base64');
+    } else {
+      const body = await req.json();
+      if (!body?.base64Data && !body?.dataUrl) {
+        return NextResponse.json(
+          { success: false, error: 'base64Data or file is required.' },
+          { status: 400 }
+        );
+      }
+      fileName = body.fileName || fileName;
+      folder = body.folder || folder;
+      const parsed = stripDataUrlPrefix(
+        String(body.base64Data || body.dataUrl),
+        body.mimeType || mimeType
+      );
+      mimeType = parsed.mimeType;
+      cleanBase64 = parsed.cleanBase64;
+    }
+
+    const estimatedBytes = Math.floor((cleanBase64.length * 3) / 4);
+    if (estimatedBytes > MAX_UPLOAD_BYTES) {
+      return NextResponse.json(
+        { success: false, error: 'File exceeds 10 MB upload limit.' },
+        { status: 400 }
+      );
+    }
+
+    const dataUrl = `data:${mimeType};base64,${cleanBase64}`;
+    const webhookUrl =
+      process.env.GOOGLE_DRIVE_WEBHOOK_URL ||
+      process.env.GOOGLE_APPS_SCRIPT_WEBHOOK_URL;
+
+    if (!webhookUrl || webhookUrl.includes('YOUR_DEPLOYED_SCRIPT_ID')) {
+      return NextResponse.json({
+        success: true,
+        storage: 'inline_fallback',
+        url: dataUrl,
+        fileName,
+        mimeType,
+      });
+    }
+
+    try {
+      const driveRes = await fetch(webhookUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'upload_drive_file',
+          fileName,
+          mimeType,
+          folder,
+          base64Data: cleanBase64,
+        }),
+      });
+
+      const driveJson = await driveRes.json().catch(() => null);
+
+      if (driveRes.ok && driveJson?.status === 'success' && driveJson?.url) {
+        return NextResponse.json({
+          success: true,
+          storage: 'google_drive',
+          url: driveJson.url,
+          thumbnailUrl: driveJson.thumbnailUrl,
+          webViewUrl: driveJson.webViewUrl,
+          fileId: driveJson.fileId,
+          fileName: driveJson.fileName || fileName,
+          mimeType: driveJson.mimeType || mimeType,
+        });
+      }
+
+      // If the user hasn't re-deployed the updated Apps Script with DriveApp yet,
+      // gracefully fall back so UI uploads continue working seamlessly.
+      return NextResponse.json({
+        success: true,
+        storage: 'inline_fallback',
+        drivePendingRedeploy: true,
+        url: dataUrl,
+        fileName,
+        mimeType,
+        warning: driveJson?.error || 'Google Drive handler not yet deployed on Apps Script.',
+      });
+    } catch (err: any) {
+      console.error('[StorageUpload] Google Drive webhook error:', err);
+      return NextResponse.json({
+        success: true,
+        storage: 'inline_fallback',
+        url: dataUrl,
+        fileName,
+        mimeType,
+        warning: err?.message || 'Google Drive unreachable; saved inline fallback.',
+      });
+    }
+  } catch (error: any) {
+    return NextResponse.json(
+      { success: false, error: error?.message || 'Upload failed' },
+      { status: 500 }
+    );
+  }
+}

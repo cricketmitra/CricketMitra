@@ -19,10 +19,75 @@
  * 8. उस URL को अपने .env.local में GOOGLE_APPS_SCRIPT_WEBHOOK_URL के रूप में सेव करें।
  */
 
+function getOrCreateFolder_(parentFolder, folderName) {
+  var safeName = String(folderName || "general").replace(/[^a-zA-Z0-9_-]/g, "_");
+  var folders = parentFolder.getFoldersByName(safeName);
+  if (folders.hasNext()) {
+    return folders.next();
+  }
+  return parentFolder.createFolder(safeName);
+}
+
+function handleDriveUpload_(data) {
+  var base64Input = data.base64Data || data.dataUrl || "";
+  if (!base64Input) {
+    return ContentService.createTextOutput(
+      JSON.stringify({
+        status: "error",
+        error: "base64Data is required for Google Drive upload.",
+      })
+    ).setMimeType(ContentService.MimeType.JSON);
+  }
+
+  var mimeType = data.mimeType || "application/octet-stream";
+  var cleanBase64 = base64Input;
+  var dataUrlMatch = String(base64Input).match(/^data:([^;]+);base64,(.+)$/);
+  if (dataUrlMatch) {
+    mimeType = data.mimeType || dataUrlMatch[1];
+    cleanBase64 = dataUrlMatch[2];
+  }
+
+  var fileName = data.fileName || ("cricketmitra_" + new Date().getTime());
+  var decoded = Utilities.base64Decode(cleanBase64);
+  var blob = Utilities.newBlob(decoded, mimeType, fileName);
+
+  // Store all CricketMitra media inside "CricketMitra Media/<subfolder>" in Google Drive
+  var rootFolders = DriveApp.getFoldersByName("CricketMitra Media");
+  var rootFolder = rootFolders.hasNext()
+    ? rootFolders.next()
+    : DriveApp.createFolder("CricketMitra Media");
+  var targetFolder = data.folder
+    ? getOrCreateFolder_(rootFolder, data.folder)
+    : rootFolder;
+
+  var file = targetFolder.createFile(blob);
+  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+
+  var fileId = file.getId();
+  return ContentService.createTextOutput(
+    JSON.stringify({
+      status: "success",
+      storage: "google_drive",
+      fileId: fileId,
+      fileName: file.getName(),
+      mimeType: mimeType,
+      sizeBytes: decoded.length,
+      url: "https://drive.google.com/uc?export=view&id=" + fileId,
+      thumbnailUrl: "https://drive.google.com/thumbnail?id=" + fileId + "&sz=w1000",
+      webViewUrl: file.getUrl(),
+      timestamp: new Date().toISOString(),
+    })
+  ).setMimeType(ContentService.MimeType.JSON);
+}
+
 function doPost(e) {
   try {
     var raw = e.postData ? e.postData.contents : "{}";
     var data = JSON.parse(raw);
+
+    if (data.action === "upload_drive_file") {
+      return handleDriveUpload_(data);
+    }
 
     var recipient = data.to;
     var subject = data.subject || "CricketMitra Official Alert 🏏";
@@ -100,7 +165,8 @@ function doGet(e) {
       status: "online",
       service: "CricketMitra Google Apps Script Dispatcher",
       sender: "cricketmitraofficial@gmail.com",
-      uptime: "Ready to send notifications"
+      capabilities: ["email", "google_drive_upload"],
+      uptime: "Ready to send notifications & store media"
     })
   ).setMimeType(ContentService.MimeType.JSON);
 }

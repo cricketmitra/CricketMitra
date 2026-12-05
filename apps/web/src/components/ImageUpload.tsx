@@ -12,6 +12,8 @@ interface ImageUploadProps {
   placeholderText?: string;
   presets?: { label: string; url: string }[];
   maxSizeMB?: number;
+  folder?: string;
+  accept?: string;
 }
 
 export default function ImageUpload({
@@ -23,6 +25,8 @@ export default function ImageUpload({
   placeholderText = 'Click to browse or drop image here',
   presets,
   maxSizeMB = 5,
+  folder = 'media',
+  accept = 'image/*',
 }: ImageUploadProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -32,29 +36,51 @@ export default function ImageUpload({
   const processFile = (file: File) => {
     setError(null);
 
-    // Validate type
-    if (!file.type.startsWith('image/')) {
+    // Validate type when image-only mode is active
+    if (accept === 'image/*' && !file.type.startsWith('image/')) {
       setError('Please select a valid image file (PNG, JPG, SVG, WEBP).');
       return;
     }
 
     // Validate size
     if (file.size > maxSizeMB * 1024 * 1024) {
-      setError(`Image size exceeds ${maxSizeMB}MB limit.`);
+      setError(`File size exceeds ${maxSizeMB}MB limit.`);
       return;
     }
 
     setIsLoading(true);
     const reader = new FileReader();
-    reader.onload = (e) => {
+    reader.onload = async (e) => {
       const result = e.target?.result as string;
-      if (result) {
-        onChange(result);
+      if (!result) {
+        setIsLoading(false);
+        return;
       }
-      setIsLoading(false);
+      try {
+        const res = await fetch('/api/storage/upload', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            fileName: file.name,
+            mimeType: file.type || 'image/png',
+            folder,
+            base64Data: result,
+          }),
+        });
+        const data = await res.json();
+        if (res.ok && data?.url) {
+          onChange(data.url);
+        } else {
+          onChange(result);
+        }
+      } catch {
+        onChange(result);
+      } finally {
+        setIsLoading(false);
+      }
     };
     reader.onerror = () => {
-      setError('Failed to read image file. Please try another.');
+      setError('Failed to read file. Please try another.');
       setIsLoading(false);
     };
     reader.readAsDataURL(file);
@@ -200,7 +226,7 @@ export default function ImageUpload({
       <input
         ref={fileInputRef}
         type="file"
-        accept="image/png,image/jpeg,image/jpg,image/svg+xml,image/webp"
+        accept={accept === 'image/*' ? 'image/png,image/jpeg,image/jpg,image/svg+xml,image/webp' : accept}
         onChange={handleFileChange}
         className="hidden"
       />
