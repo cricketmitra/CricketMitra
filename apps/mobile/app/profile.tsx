@@ -9,12 +9,11 @@ import {
   Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { navStore } from '../lib/navStore';
 import { authStore, MobileUserProfile, UserRole, SAMPLE_USERS } from '../lib/authStore';
 import { offlineScoringDb } from '../lib/sqliteStore';
 
 export default function MobileProfileScreen() {
-  const router = useRouter();
   const [currentUser, setCurrentUser] = useState<MobileUserProfile>(
     authStore.getCurrentUser()
   );
@@ -143,7 +142,7 @@ export default function MobileProfileScreen() {
         {authStore.isAuthorizedForScorer() && (
           <TouchableOpacity
             style={styles.toolRow}
-            onPress={() => router.push('/scorer')}
+            onPress={() => navStore.navigate('/scorer')}
           >
             <View style={[styles.toolIcon, { backgroundColor: '#DCFCE7' }]}>
               <Ionicons name="create-outline" size={20} color="#166534" />
@@ -158,7 +157,7 @@ export default function MobileProfileScreen() {
 
         <TouchableOpacity
           style={styles.toolRow}
-          onPress={() => router.push('/players')}
+          onPress={() => navStore.navigate('/players')}
         >
           <View style={[styles.toolIcon, { backgroundColor: '#E0F2FE' }]}>
             <Ionicons name="search-outline" size={20} color="#0369A1" />
@@ -172,7 +171,7 @@ export default function MobileProfileScreen() {
 
         <TouchableOpacity
           style={styles.toolRow}
-          onPress={() => router.push('/tournaments')}
+          onPress={() => navStore.navigate('/tournaments')}
         >
           <View style={[styles.toolIcon, { backgroundColor: '#FEF3C7' }]}>
             <Ionicons name="trophy-outline" size={20} color="#92400E" />

@@ -8,12 +8,11 @@ import {
   TextInput,
   Modal,
 } from 'react-native';
-import { Link, useRouter } from 'expo-router';
+import { navStore } from '../lib/navStore';
 import { Ionicons } from '@expo/vector-icons';
 import { cricketStore, PlayerRecord, MobileTournament } from '../lib/cricketStore';
 
 export default function MobileHomeScreen() {
-  const router = useRouter();
   const [searchQuery, setSearchQuery] = useState('');
   const [showSearchResults, setShowSearchResults] = useState(false);
 
@@ -33,12 +32,13 @@ export default function MobileHomeScreen() {
           <Ionicons name="location" size={12} color="#16A36A" />
           <Text style={styles.localityText}>Grassroots Cricket Network • India</Text>
         </View>
-        <Link href="/profile" asChild>
-          <TouchableOpacity style={styles.profileBadge}>
-            <Ionicons name="person-circle" size={18} color="#F4B942" />
-            <Text style={styles.profileBadgeText}>My Pass</Text>
-          </TouchableOpacity>
-        </Link>
+        <TouchableOpacity
+          style={styles.profileBadge}
+          onPress={() => navStore.navigate('/profile')}
+        >
+          <Ionicons name="person-circle" size={18} color="#F4B942" />
+          <Text style={styles.profileBadgeText}>My Pass</Text>
+        </TouchableOpacity>
       </View>
 
       {/* Universal Search Bar */}
@@ -78,30 +78,34 @@ export default function MobileHomeScreen() {
 
       {/* Quick Action Navigation Grid (Role-safe: NO scorer console exposed) */}
       <View style={styles.quickGrid}>
-        <Link href="/tournaments" asChild>
-          <TouchableOpacity style={styles.actionBtn}>
-            <Ionicons name="trophy" size={20} color="#102D24" />
-            <Text style={styles.actionBtnText}>Tournaments</Text>
-          </TouchableOpacity>
-        </Link>
-        <Link href="/live" asChild>
-          <TouchableOpacity style={styles.actionBtn}>
-            <Ionicons name="radio" size={20} color="#EF4444" />
-            <Text style={styles.actionBtnText}>Live Matches</Text>
-          </TouchableOpacity>
-        </Link>
-        <Link href="/players" asChild>
-          <TouchableOpacity style={styles.actionBtn}>
-            <Ionicons name="people" size={20} color="#16A36A" />
-            <Text style={styles.actionBtnText}>Player Records</Text>
-          </TouchableOpacity>
-        </Link>
-        <Link href="/rankings" asChild>
-          <TouchableOpacity style={styles.actionBtn}>
-            <Ionicons name="podium" size={20} color="#B45309" />
-            <Text style={styles.actionBtnText}>Top 10 Rankings</Text>
-          </TouchableOpacity>
-        </Link>
+        <TouchableOpacity
+          style={styles.actionBtn}
+          onPress={() => navStore.navigate('/tournaments')}
+        >
+          <Ionicons name="trophy" size={20} color="#102D24" />
+          <Text style={styles.actionBtnText}>Tournaments</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.actionBtn}
+          onPress={() => navStore.navigate('/live')}
+        >
+          <Ionicons name="radio" size={20} color="#EF4444" />
+          <Text style={styles.actionBtnText}>Live Matches</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.actionBtn}
+          onPress={() => navStore.navigate('/players')}
+        >
+          <Ionicons name="people" size={20} color="#16A36A" />
+          <Text style={styles.actionBtnText}>Player Records</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.actionBtn}
+          onPress={() => navStore.navigate('/rankings')}
+        >
+          <Ionicons name="podium" size={20} color="#B45309" />
+          <Text style={styles.actionBtnText}>Top 10 Rankings</Text>
+        </TouchableOpacity>
       </View>
 
       {/* Live Match Spotlight Card */}
@@ -149,11 +153,12 @@ export default function MobileHomeScreen() {
           ))}
         </View>
 
-        <Link href="/live" asChild>
-          <TouchableOpacity style={styles.viewFullLiveBtn}>
-            <Text style={styles.viewFullLiveText}>View Full Ball-by-Ball Scorecard →</Text>
-          </TouchableOpacity>
-        </Link>
+        <TouchableOpacity
+          style={styles.viewFullLiveBtn}
+          onPress={() => navStore.navigate('/live')}
+        >
+          <Text style={styles.viewFullLiveText}>View Full Ball-by-Ball Scorecard →</Text>
+        </TouchableOpacity>
       </View>
 
       {/* Top Performers Caps Widget */}
@@ -196,11 +201,9 @@ export default function MobileHomeScreen() {
       <View style={styles.sectionCard}>
         <View style={styles.sectionTitleRow}>
           <Text style={styles.sectionHeaderTitle}>Featured Grassroots Tournaments</Text>
-          <Link href="/tournaments" asChild>
-            <TouchableOpacity>
-              <Text style={styles.seeAllText}>See All ({tournaments.length}) →</Text>
-            </TouchableOpacity>
-          </Link>
+          <TouchableOpacity onPress={() => navStore.navigate('/tournaments')}>
+            <Text style={styles.seeAllText}>See All ({tournaments.length}) →</Text>
+          </TouchableOpacity>
         </View>
 
         {tournaments.slice(0, 2).map((t) => (
@@ -274,7 +277,7 @@ export default function MobileHomeScreen() {
                     style={styles.searchResultRow}
                     onPress={() => {
                       setShowSearchResults(false);
-                      router.push('/players');
+                      navStore.navigate('/players');
                     }}
                   >
                     <View>
@@ -303,7 +306,7 @@ export default function MobileHomeScreen() {
                     style={styles.searchResultRow}
                     onPress={() => {
                       setShowSearchResults(false);
-                      router.push('/tournaments');
+                      navStore.navigate('/tournaments');
                     }}
                   >
                     <View style={{ flex: 1 }}>
