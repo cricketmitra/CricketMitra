@@ -47,6 +47,8 @@ export default function TournamentTeamRegisterPage() {
 
   const [tournament, setTournament] = useState<Tournament | null>(null);
   const [loading, setLoading] = useState(true);
+  const [rulesAccepted, setRulesAccepted] = useState(false);
+  const [rulesChecked, setRulesChecked] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [registrationReceipt, setRegistrationReceipt] = useState<{
@@ -461,7 +463,54 @@ export default function TournamentTeamRegisterPage() {
         </div>
       )}
 
-      {/* Main Registration Form */}
+      {/* Rules-First Gate before Team Joining Form */}
+      {!rulesAccepted ? (
+        <div className="bg-white rounded-3xl p-6 sm:p-8 border-2 border-emerald-200 shadow-lg space-y-5">
+          <div className="flex items-center gap-2.5 border-b border-slate-100 pb-3">
+            <ShieldCheck size={24} className="text-[#16A36A]" />
+            <div>
+              <h2 className="text-lg font-black text-[#102D24]">
+                Tournament Rules &amp; Eligibility (Read Before Joining)
+              </h2>
+              <p className="text-xs text-slate-500">
+                Team joining form kholne se pehle tournament ke niyam padhein aur accept karein.
+              </p>
+            </div>
+          </div>
+
+          <ul className="space-y-2.5 text-xs sm:text-sm text-slate-700 bg-[#F4F7F5] p-4 rounded-2xl border border-slate-200">
+            <li>• <strong>Match Format:</strong> {tournament?.overs || 20} Overs • {tournament?.ball_type?.replace('_', ' ').toUpperCase()}</li>
+            <li>• <strong>Entry Fee:</strong> {entryFee > 0 ? `₹${entryFee}` : 'FREE ENTRY'}</li>
+            <li>• <strong>Re-Entry Rule:</strong> {tournament?.allow_team_reentry ? 'Allowed (with re-entry fee)' : 'Not Allowed once eliminated'}</li>
+            <li>• <strong>Player Rule:</strong> {tournament?.allow_multi_team_player_in_same_tournament ? 'Multi-team allowed' : 'One player can play for only 1 team in this tournament'}</li>
+            {(tournament?.rules || []).map((rule, idx) => (
+              <li key={idx}>• {rule}</li>
+            ))}
+          </ul>
+
+          <label className="flex items-start gap-2.5 text-xs font-bold text-[#102D24] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={rulesChecked}
+              onChange={(e) => setRulesChecked(e.target.checked)}
+              className="mt-0.5 w-4 h-4 accent-[#16A36A]"
+            />
+            <span>
+              Main is tournament ke sabhi rules aur Fair Play guidelines ko accept karta hoon.
+            </span>
+          </label>
+
+          <button
+            type="button"
+            disabled={!rulesChecked}
+            onClick={() => setRulesAccepted(true)}
+            className="w-full py-3.5 rounded-2xl bg-[#102D24] hover:bg-[#16A36A] disabled:opacity-40 text-white text-sm font-black transition-colors"
+          >
+            Accept Rules &amp; Open Join Form →
+          </button>
+        </div>
+      ) : (
+      /* Main Registration Form */
       <form onSubmit={handleSubmit} className="space-y-8">
         {/* Section 1: Team Information */}
         <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6">
@@ -930,6 +979,7 @@ export default function TournamentTeamRegisterPage() {
           </button>
         </div>
       </form>
+      )}
     </div>
   );
 }

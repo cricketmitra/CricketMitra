@@ -32,6 +32,7 @@ import {
   getRoleDashboardUrl,
 } from '../lib/authService';
 import { useSiteBranding } from '../lib/brandingContext';
+import AccountSettingsModal from './AccountSettingsModal';
 
 export default function Navbar() {
   const pathname = usePathname();
@@ -39,6 +40,7 @@ export default function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [currentSession, setCurrentSession] = useState<UserSession | null>(null);
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
+  const [showAccountModal, setShowAccountModal] = useState(false);
 
   useEffect(() => {
     setCurrentSession(getCurrentSession());
@@ -116,6 +118,12 @@ export default function Navbar() {
                   </span>
                   <span className="font-bold text-xs">{currentSession.name.split(' ')[0]}</span>
                 </Link>
+                <button
+                  onClick={() => setShowAccountModal(true)}
+                  className="text-amber-300 hover:text-amber-200 text-[11px] font-semibold"
+                >
+                  Edit Profile
+                </button>
                 <button
                   onClick={handleLogout}
                   className="text-red-400 hover:text-red-300 text-[11px] font-semibold"
@@ -496,6 +504,14 @@ export default function Navbar() {
           </Link>
         </div>
       </nav>
+
+      {showAccountModal && currentSession && (
+        <AccountSettingsModal
+          session={currentSession}
+          onClose={() => setShowAccountModal(false)}
+          onUpdated={(updated) => setCurrentSession(updated)}
+        />
+      )}
     </>
   );
 }

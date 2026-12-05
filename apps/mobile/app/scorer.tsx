@@ -11,6 +11,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { offlineScoringDb } from '../lib/sqliteStore';
 import { authStore } from '../lib/authStore';
+import { syncMobileScoreToSupabase } from '../lib/supabaseMobile';
 import { BallEventInput } from '@cricketmitra/shared';
 
 export default function MobileScorerScreen() {
@@ -83,6 +84,17 @@ export default function MobileScorerScreen() {
     };
 
     await offlineScoringDb.saveEventLocally(event);
+    const updatedBalls = [...recentOverBalls.slice(-5), ballTag];
+    syncMobileScoreToSupabase({
+      matchId: '0b333333-3333-3333-3333-333333333333',
+      runs: newTotalRuns,
+      wickets: newWickets,
+      balls: newBalls,
+      recentBalls: updatedBalls,
+      strikerName,
+      nonStrikerName,
+      bowlerName,
+    });
     const pending = await offlineScoringDb.getPendingCount('m-spl-07');
     setPendingSync(pending);
     setExtraType('none');

@@ -48,3 +48,173 @@ export async function insertSupabaseRegistration(payload: {
     return false;
   }
 }
+
+export async function syncMobileScoreToSupabase(payload: {
+  matchId: string;
+  runs: number;
+  wickets: number;
+  balls: number;
+  recentBalls: string[];
+  strikerName: string;
+  nonStrikerName: string;
+  bowlerName: string;
+}): Promise<boolean> {
+  try {
+    const oversFormatted = `${Math.floor(payload.balls / 6)}.${payload.balls % 6}`;
+    const crr = payload.balls > 0 ? Number(((payload.runs * 6) / payload.balls).toFixed(2)) : 0;
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/match_score_snapshots`, {
+      method: 'POST',
+      headers: {
+        ...headers,
+        Prefer: 'resolution=merge-duplicates',
+      },
+      body: JSON.stringify({
+        match_id: payload.matchId,
+        snapshot: {
+          match_id: payload.matchId,
+          total_runs: payload.runs,
+          total_wickets: payload.wickets,
+          legal_balls: payload.balls,
+          overs_formatted: oversFormatted,
+          current_run_rate: crr,
+          recent_balls: payload.recentBalls,
+          status: 'in_progress',
+        },
+        updated_at: new Date().toISOString(),
+      }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function createMobileTournamentInSupabase(payload: {
+  name: string;
+  venue_name: string;
+  entry_fee: number;
+  prize_first: number;
+  overs: number;
+  ball_type: string;
+  contact_number: string;
+}): Promise<boolean> {
+  try {
+    const slug = `${payload.name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '')}-${Date.now().toString().slice(-4)}`;
+    const today = new Date().toISOString().split('T')[0];
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/tournaments`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        name: payload.name,
+        slug,
+        organizer_id: '0c111111-1111-1111-1111-111111111111',
+        locality_id: 'c1111111-1111-1111-1111-111111111111',
+        venue_name: payload.venue_name,
+        start_date: today,
+        end_date: today,
+        registration_start_date: today,
+        registration_end_date: today,
+        entry_fee: payload.entry_fee,
+        prize_first: payload.prize_first,
+        format: 'knockout',
+        match_type: 'T20',
+        overs: payload.overs,
+        ball_type: payload.ball_type,
+        team_limit: 16,
+        description: `${payload.name} at ${payload.venue_name}`,
+        contact_number: payload.contact_number,
+        status: 'published',
+      }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function updateMobileTeamInSupabase(
+  teamName: string,
+  payload: { name?: string; short_name?: string; city?: string; captain_name?: string }
+): Promise<boolean> {
+  try {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/teams?name=eq.${encodeURIComponent(teamName)}`,
+      {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify({ ...payload, updated_at: new Date().toISOString() }),
+      }
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function addMobilePlayerToSupabase(payload: {
+  full_name: string;
+  city: string;
+  playing_role: string;
+}): Promise<boolean> {
+  try {
+    const slug = `${payload.full_name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '')}-${Date.now().toString().slice(-4)}`;
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/players`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        full_name: payload.full_name,
+        slug,
+        city: payload.city,
+        playing_role: payload.playing_role,
+      }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function updateMobileProfileInSupabase(payload: {
+  username: string;
+  name: string;
+  phone: string;
+}): Promise<boolean> {
+  try {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/organizer_managed_accounts?username=eq.${encodeURIComponent(payload.username)}`,
+      {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify({ name: payload.name, phone: payload.phone }),
+      }
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function changeMobilePasswordInSupabase(payload: {
+  username: string;
+  newPassword: string;
+}): Promise<boolean> {
+  try {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/organizer_managed_accounts?username=eq.${encodeURIComponent(payload.username)}`,
+      {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify({ password: payload.newPassword }),
+      }
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}

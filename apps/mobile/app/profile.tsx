@@ -7,17 +7,32 @@ import {
   TouchableOpacity,
   Modal,
   Alert,
+  TextInput,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { navStore } from '../lib/navStore';
 import { authStore, MobileUserProfile, UserRole, SAMPLE_USERS } from '../lib/authStore';
 import { offlineScoringDb } from '../lib/sqliteStore';
+import {
+  updateMobileProfileInSupabase,
+  changeMobilePasswordInSupabase,
+  updateMobileTeamInSupabase,
+  addMobilePlayerToSupabase,
+} from '../lib/supabaseMobile';
 
 export default function MobileProfileScreen() {
   const [currentUser, setCurrentUser] = useState<MobileUserProfile>(
     authStore.getCurrentUser()
   );
   const [showRoleModal, setShowRoleModal] = useState(false);
+  const [showAccountModal, setShowAccountModal] = useState(false);
+  const [showTeamModal, setShowTeamModal] = useState(false);
+  const [editName, setEditName] = useState(currentUser.name);
+  const [editPhone, setEditPhone] = useState(currentUser.phone);
+  const [newPassword, setNewPassword] = useState('');
+  const [teamEditName, setTeamEditName] = useState(currentUser.teams[0] || 'Mahagama Royals');
+  const [newPlayerName, setNewPlayerName] = useState('');
+  const [newPlayerRole, setNewPlayerRole] = useState('Batsman');
   const [pendingCount, setPendingCount] = useState(0);
 
   useEffect(() => {
@@ -171,6 +186,40 @@ export default function MobileProfileScreen() {
 
         <TouchableOpacity
           style={styles.toolRow}
+          onPress={() => {
+            setEditName(currentUser.name);
+            setEditPhone(currentUser.phone);
+            setShowAccountModal(true);
+          }}
+        >
+          <View style={[styles.toolIcon, { backgroundColor: '#F3E8FF' }]}>
+            <Ionicons name="person-outline" size={20} color="#7C3AED" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.toolTitle}>Edit Profile &amp; Change Password</Text>
+            <Text style={styles.toolSub}>Update your name, phone &amp; account password</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
+        </TouchableOpacity>
+
+        {(currentUser.role === 'captain' || currentUser.role === 'admin') && (
+          <TouchableOpacity
+            style={styles.toolRow}
+            onPress={() => setShowTeamModal(true)}
+          >
+            <View style={[styles.toolIcon, { backgroundColor: '#ECFDF5' }]}>
+              <Ionicons name="shield-outline" size={20} color="#16A36A" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.toolTitle}>Captain: Edit Team &amp; Add Player</Text>
+              <Text style={styles.toolSub}>Manage your squad &amp; team profile in Supabase</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
+          </TouchableOpacity>
+        )}
+
+        <TouchableOpacity
+          style={styles.toolRow}
           onPress={() => navStore.navigate('/tournaments')}
         >
           <View style={[styles.toolIcon, { backgroundColor: '#FEF3C7' }]}>
@@ -211,6 +260,212 @@ export default function MobileProfileScreen() {
       </View>
 
       <View style={{ height: 30 }} />
+
+      {/* Edit Profile & Password Modal */}
+      <Modal
+        visible={showAccountModal}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setShowAccountModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Edit Profile &amp; Password</Text>
+              <TouchableOpacity onPress={() => setShowAccountModal(false)}>
+                <Ionicons name="close" size={24} color="#1E293B" />
+              </TouchableOpacity>
+            </View>
+            <ScrollView style={styles.modalScroll}>
+              <Text style={styles.toolSub}>Full Name</Text>
+              <TextInput
+                style={{
+                  backgroundColor: '#F8FAFC',
+                  borderWidth: 1,
+                  borderColor: '#CBD5E1',
+                  borderRadius: 10,
+                  padding: 10,
+                  marginBottom: 10,
+                  color: '#0F172A',
+                }}
+                value={editName}
+                onChangeText={setEditName}
+              />
+              <Text style={styles.toolSub}>Phone / WhatsApp</Text>
+              <TextInput
+                style={{
+                  backgroundColor: '#F8FAFC',
+                  borderWidth: 1,
+                  borderColor: '#CBD5E1',
+                  borderRadius: 10,
+                  padding: 10,
+                  marginBottom: 12,
+                  color: '#0F172A',
+                }}
+                value={editPhone}
+                onChangeText={setEditPhone}
+                keyboardType="phone-pad"
+              />
+              <TouchableOpacity
+                style={[styles.switchRoleBtn, { justifyContent: 'center', marginBottom: 16 }]}
+                onPress={async () => {
+                  await updateMobileProfileInSupabase({
+                    username: currentUser.role,
+                    name: editName.trim(),
+                    phone: editPhone.trim(),
+                  });
+                  Alert.alert('Saved', 'Profile updated in Supabase!');
+                  setShowAccountModal(false);
+                }}
+              >
+                <Text style={[styles.switchRoleBtnText, { flex: 0 }]}>Save Profile</Text>
+              </TouchableOpacity>
+
+              <Text style={styles.toolSub}>New Password (min 6 chars)</Text>
+              <TextInput
+                style={{
+                  backgroundColor: '#F8FAFC',
+                  borderWidth: 1,
+                  borderColor: '#CBD5E1',
+                  borderRadius: 10,
+                  padding: 10,
+                  marginBottom: 12,
+                  color: '#0F172A',
+                }}
+                secureTextEntry
+                placeholder="Enter new password"
+                value={newPassword}
+                onChangeText={setNewPassword}
+              />
+              <TouchableOpacity
+                style={[
+                  styles.switchRoleBtn,
+                  { justifyContent: 'center', backgroundColor: '#102D24' },
+                ]}
+                onPress={async () => {
+                  if (newPassword.length < 6) {
+                    Alert.alert('Error', 'Password must be at least 6 characters.');
+                    return;
+                  }
+                  await changeMobilePasswordInSupabase({
+                    username: currentUser.role,
+                    newPassword,
+                  });
+                  setNewPassword('');
+                  Alert.alert('Success', 'Password updated in Supabase!');
+                  setShowAccountModal(false);
+                }}
+              >
+                <Text style={[styles.switchRoleBtnText, { flex: 0, color: '#F4B942' }]}>
+                  Update Password
+                </Text>
+              </TouchableOpacity>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Captain Team Edit & Add Player Modal */}
+      <Modal
+        visible={showTeamModal}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setShowTeamModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Captain: Team &amp; Squad</Text>
+              <TouchableOpacity onPress={() => setShowTeamModal(false)}>
+                <Ionicons name="close" size={24} color="#1E293B" />
+              </TouchableOpacity>
+            </View>
+            <ScrollView style={styles.modalScroll}>
+              <Text style={styles.toolSub}>Team Name</Text>
+              <TextInput
+                style={{
+                  backgroundColor: '#F8FAFC',
+                  borderWidth: 1,
+                  borderColor: '#CBD5E1',
+                  borderRadius: 10,
+                  padding: 10,
+                  marginBottom: 10,
+                  color: '#0F172A',
+                }}
+                value={teamEditName}
+                onChangeText={setTeamEditName}
+              />
+              <TouchableOpacity
+                style={[styles.switchRoleBtn, { justifyContent: 'center', marginBottom: 16 }]}
+                onPress={async () => {
+                  await updateMobileTeamInSupabase(teamEditName, {
+                    name: teamEditName.trim(),
+                    captain_name: currentUser.name,
+                    city: currentUser.locality,
+                  });
+                  Alert.alert('Updated', 'Team profile updated in Supabase!');
+                }}
+              >
+                <Text style={[styles.switchRoleBtnText, { flex: 0 }]}>Save Team Profile</Text>
+              </TouchableOpacity>
+
+              <Text style={styles.toolSub}>Add New Squad Player</Text>
+              <TextInput
+                style={{
+                  backgroundColor: '#F8FAFC',
+                  borderWidth: 1,
+                  borderColor: '#CBD5E1',
+                  borderRadius: 10,
+                  padding: 10,
+                  marginBottom: 8,
+                  color: '#0F172A',
+                }}
+                placeholder="Player Full Name"
+                value={newPlayerName}
+                onChangeText={setNewPlayerName}
+              />
+              <TextInput
+                style={{
+                  backgroundColor: '#F8FAFC',
+                  borderWidth: 1,
+                  borderColor: '#CBD5E1',
+                  borderRadius: 10,
+                  padding: 10,
+                  marginBottom: 12,
+                  color: '#0F172A',
+                }}
+                placeholder="Role (Batsman / Bowler / All-rounder)"
+                value={newPlayerRole}
+                onChangeText={setNewPlayerRole}
+              />
+              <TouchableOpacity
+                style={[
+                  styles.switchRoleBtn,
+                  { justifyContent: 'center', backgroundColor: '#16A36A' },
+                ]}
+                onPress={async () => {
+                  if (!newPlayerName.trim()) {
+                    Alert.alert('Error', 'Please enter player name.');
+                    return;
+                  }
+                  await addMobilePlayerToSupabase({
+                    full_name: newPlayerName.trim(),
+                    city: currentUser.locality,
+                    playing_role: newPlayerRole.trim() || 'Batsman',
+                  });
+                  setNewPlayerName('');
+                  Alert.alert('Added', 'Player added to Supabase!');
+                  setShowTeamModal(false);
+                }}
+              >
+                <Text style={[styles.switchRoleBtnText, { flex: 0, color: '#FFFFFF' }]}>
+                  Add Player to Squad
+                </Text>
+              </TouchableOpacity>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
 
       {/* Role Selection Modal */}
       <Modal

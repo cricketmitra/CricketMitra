@@ -382,6 +382,65 @@ export async function deleteMatchInDb(id: string): Promise<boolean> {
   return !error;
 }
 
+export async function updateTeamInDb(
+  id: string,
+  input: { name?: string; short_name?: string; city?: string; captain_name?: string }
+): Promise<boolean> {
+  if (!isSupabaseConfigured || !supabase) return false;
+  const { error } = await supabase
+    .from('teams')
+    .update({ ...input, updated_at: new Date().toISOString() })
+    .eq('id', id);
+  return !error;
+}
+
+export async function updateUserProfileInDb(input: {
+  id: string;
+  name: string;
+  phone?: string;
+  locality?: string;
+}): Promise<boolean> {
+  if (!isSupabaseConfigured || !supabase) return false;
+  const { error } = await supabase
+    .from('organizer_managed_accounts')
+    .update({
+      name: input.name,
+      phone: input.phone || null,
+    })
+    .eq('id', input.id);
+  return !error;
+}
+
+export async function changeUserPasswordInDb(input: {
+  username: string;
+  currentPassword: string;
+  newPassword: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  if (input.newPassword.length < 6) {
+    return { ok: false, error: 'New password must be at least 6 characters.' };
+  }
+  if (!isSupabaseConfigured || !supabase) {
+    return { ok: true };
+  }
+  const { data } = await supabase
+    .from('organizer_managed_accounts')
+    .select('id, password')
+    .eq('username', input.username)
+    .maybeSingle();
+
+  if (data && data.password !== input.currentPassword) {
+    return { ok: false, error: 'Current password is incorrect.' };
+  }
+  if (data) {
+    const { error } = await supabase
+      .from('organizer_managed_accounts')
+      .update({ password: input.newPassword })
+      .eq('id', data.id);
+    if (error) return { ok: false, error: error.message };
+  }
+  return { ok: true };
+}
+
 export async function getTeams(): Promise<Team[]> {
   if (isSupabaseConfigured && supabase) {
     try {

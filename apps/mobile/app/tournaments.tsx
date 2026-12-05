@@ -17,6 +17,7 @@ export default function MobileTournamentsScreen() {
   const [filter, setFilter] = useState<'all' | 'ongoing' | 'registration_open'>('all');
   const [selectedTournament, setSelectedTournament] = useState<MobileTournament | null>(null);
   const [showRegisterModal, setShowRegisterModal] = useState(false);
+  const [rulesAccepted, setRulesAccepted] = useState(false);
 
   // Team Registration Form State
   const [teamName, setTeamName] = useState('');
@@ -181,6 +182,7 @@ export default function MobileTournamentsScreen() {
                 style={styles.registerBtn}
                 onPress={() => {
                   setSelectedTournament(t);
+                  setRulesAccepted(false);
                   setShowRegisterModal(true);
                 }}
               >
@@ -297,6 +299,38 @@ export default function MobileTournamentsScreen() {
               </View>
 
               <ScrollView style={styles.modalScroll}>
+                {!rulesAccepted ? (
+                  <View style={styles.modalCard}>
+                    <Text style={styles.modalSectionTitle}>📋 Tournament Rules (Accept First)</Text>
+                    <Text style={styles.modalRuleVal}>
+                      • Format: {selectedTournament.overs} ({selectedTournament.ballType})
+                    </Text>
+                    <Text style={styles.modalRuleVal}>
+                      • Entry Fee: {selectedTournament.entryFee} • Prize: {selectedTournament.prize}
+                    </Text>
+                    <Text style={styles.modalRuleVal}>
+                      • Re-Entry:{' '}
+                      {selectedTournament.rules.allowReEntry
+                        ? 'Allowed'
+                        : 'Not Allowed once eliminated'}
+                    </Text>
+                    <Text style={styles.modalRuleVal}>
+                      • Multi-Team Player:{' '}
+                      {selectedTournament.rules.allowMultiTeamPlayer
+                        ? 'Allowed'
+                        : 'Strict 1 Team Limit'}
+                    </Text>
+                    <TouchableOpacity
+                      style={[styles.modalRegisterBtn, { marginTop: 14 }]}
+                      onPress={() => setRulesAccepted(true)}
+                    >
+                      <Text style={styles.modalRegisterBtnText}>
+                        Accept Rules &amp; Open Join Form →
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                ) : (
+                  <>
                 <Text style={styles.inputLabel}>Team Name *</Text>
                 <TextInput
                   style={styles.textInput}
@@ -350,6 +384,8 @@ export default function MobileTournamentsScreen() {
                 >
                   <Text style={styles.submitRegistrationText}>Submit for Host Approval</Text>
                 </TouchableOpacity>
+                  </>
+                )}
               </ScrollView>
             </View>
           </View>
