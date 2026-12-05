@@ -608,3 +608,141 @@ export async function createMobileMatchInSupabase(payload: {
     return true;
   }
 }
+
+export async function fetchMobileTeams() {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/teams?select=*&order=created_at.desc`, {
+      headers,
+    });
+    return res.ok ? await res.json() : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function deleteMobileTeamInSupabase(id: string): Promise<boolean> {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/teams?id=eq.${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      headers,
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function fetchMobileMatches() {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/matches?select=*&order=created_at.desc`, {
+      headers,
+    });
+    return res.ok ? await res.json() : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function updateMobileMatchInSupabase(
+  id: string,
+  patch: Record<string, any>
+): Promise<boolean> {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/matches?id=eq.${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify(patch),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function deleteMobileMatchInSupabase(id: string): Promise<boolean> {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/matches?id=eq.${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      headers,
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function fetchMobileManagedAccounts() {
+  try {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/organizer_managed_accounts?select=*&order=created_at.desc`,
+      { headers }
+    );
+    return res.ok ? await res.json() : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function createMobileManagedAccount(payload: {
+  role: 'organizer' | 'scorer' | 'team_manager';
+  name: string;
+  username: string;
+  password: string;
+  phone: string;
+  tournamentName: string;
+}): Promise<{ success: boolean; error?: string }> {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/organizer_managed_accounts`, {
+      method: 'POST',
+      headers: { ...headers, Prefer: 'return=representation' },
+      body: JSON.stringify({
+        role: payload.role,
+        name: payload.name.trim(),
+        username: payload.username.trim().toLowerCase(),
+        password: await hashPasswordSha256(payload.password.trim()),
+        phone: payload.phone.trim(),
+        tournament_name: payload.tournamentName.trim() || 'CricketMitra',
+        assigned_match: payload.role === 'scorer' ? 'Live Scorer' : 'Official',
+        status: 'active',
+      }),
+    });
+    if (!res.ok) return { success: false, error: await res.text() };
+    return { success: true };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Network error' };
+  }
+}
+
+export async function toggleMobileAccountStatus(
+  id: string,
+  status: 'active' | 'disabled'
+): Promise<boolean> {
+  try {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/organizer_managed_accounts?id=eq.${encodeURIComponent(id)}`,
+      {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify({ status }),
+      }
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function deleteMobileManagedAccount(id: string): Promise<boolean> {
+  try {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/organizer_managed_accounts?id=eq.${encodeURIComponent(id)}`,
+      {
+        method: 'DELETE',
+        headers,
+      }
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}

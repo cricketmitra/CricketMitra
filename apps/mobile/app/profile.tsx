@@ -31,6 +31,15 @@ import {
   deleteMobilePlayerInSupabase,
   fetchMobileTeamPlayers,
   createMobileMatchInSupabase,
+  fetchMobileTeams,
+  deleteMobileTeamInSupabase,
+  fetchMobileMatches,
+  updateMobileMatchInSupabase,
+  deleteMobileMatchInSupabase,
+  fetchMobileManagedAccounts,
+  createMobileManagedAccount,
+  toggleMobileAccountStatus,
+  deleteMobileManagedAccount,
 } from '../lib/supabaseMobile';
 
 export default function MobileProfileScreen() {
@@ -61,11 +70,18 @@ export default function MobileProfileScreen() {
   const [scorerTournament, setScorerTournament] = useState('');
   const [creatingScorer, setCreatingScorer] = useState(false);
 
-  const [adminTab, setAdminTab] = useState<'registrations' | 'tournaments' | 'players'>('registrations');
+  const [adminTab, setAdminTab] = useState<'registrations' | 'tournaments' | 'matches' | 'teams' | 'players' | 'accounts'>('registrations');
   const [adminRegs, setAdminRegs] = useState<any[]>([]);
   const [adminTournaments, setAdminTournaments] = useState<any[]>([]);
+  const [adminMatches, setAdminMatches] = useState<any[]>([]);
+  const [adminTeams, setAdminTeams] = useState<any[]>([]);
   const [adminPlayers, setAdminPlayers] = useState<any[]>([]);
+  const [adminAccounts, setAdminAccounts] = useState<any[]>([]);
   const [adminLoading, setAdminLoading] = useState(false);
+  const [newAccRole, setNewAccRole] = useState<'organizer' | 'scorer' | 'team_manager'>('organizer');
+  const [newAccName, setNewAccName] = useState('');
+  const [newAccUsername, setNewAccUsername] = useState('');
+  const [newAccPassword, setNewAccPassword] = useState('');
   const [squadPlayers, setSquadPlayers] = useState<any[]>([]);
 
   const loadCaptainSquad = async () => {
@@ -83,14 +99,20 @@ export default function MobileProfileScreen() {
 
   const loadAdminData = async () => {
     setAdminLoading(true);
-    const [regs, tourns, plys] = await Promise.all([
+    const [regs, tourns, matchesList, teamsList, plys, accs] = await Promise.all([
       fetchMobileRegistrations(),
       fetchSupabaseTournaments(),
+      fetchMobileMatches(),
+      fetchMobileTeams(),
       fetchSupabasePlayers(),
+      fetchMobileManagedAccounts(),
     ]);
     setAdminRegs(Array.isArray(regs) ? regs : []);
     setAdminTournaments(Array.isArray(tourns) ? tourns : []);
+    setAdminMatches(Array.isArray(matchesList) ? matchesList : []);
+    setAdminTeams(Array.isArray(teamsList) ? teamsList : []);
     setAdminPlayers(Array.isArray(plys) ? plys : []);
+    setAdminAccounts(Array.isArray(accs) ? accs : []);
     setAdminLoading(false);
   };
   const [editName, setEditName] = useState(currentUser.name);
@@ -426,7 +448,7 @@ export default function MobileProfileScreen() {
 
         <View style={styles.appInfoBox}>
           <Text style={styles.appInfoTitle}>CricketMitra Mobile (Android)</Text>
-          <Text style={styles.appInfoSub}>Version 1.0.14 • Package: in.cricketmitra.app</Text>
+          <Text style={styles.appInfoSub}>Version 1.0.15 • Package: in.cricketmitra.app</Text>
           <Text style={styles.appInfoSub}>Pure Native React Native / Android Runtime</Text>
         </View>
       </View>
@@ -934,28 +956,30 @@ export default function MobileProfileScreen() {
               </TouchableOpacity>
             </View>
 
-            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
-              {(currentUser.role === 'admin'
-                ? (['registrations', 'tournaments', 'players'] as const)
-                : (['registrations'] as const)
-              ).map((tab) => (
-                <TouchableOpacity
-                  key={tab}
-                  onPress={() => setAdminTab(tab)}
-                  style={{
-                    flex: 1,
-                    paddingVertical: 8,
-                    borderRadius: 10,
-                    backgroundColor: adminTab === tab ? '#102D24' : '#F1F5F9',
-                    alignItems: 'center',
-                  }}
-                >
-                  <Text style={{ fontSize: 11, fontWeight: '800', color: adminTab === tab ? '#FFFFFF' : '#334155' }}>
-                    {tab.toUpperCase()}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ maxHeight: 40, marginBottom: 12 }}>
+              <View style={{ flexDirection: 'row', gap: 6 }}>
+                {(currentUser.role === 'admin'
+                  ? (['registrations', 'tournaments', 'matches', 'teams', 'players', 'accounts'] as const)
+                  : (['registrations'] as const)
+                ).map((tab) => (
+                  <TouchableOpacity
+                    key={tab}
+                    onPress={() => setAdminTab(tab)}
+                    style={{
+                      paddingHorizontal: 12,
+                      paddingVertical: 8,
+                      borderRadius: 10,
+                      backgroundColor: adminTab === tab ? '#102D24' : '#F1F5F9',
+                      alignItems: 'center',
+                    }}
+                  >
+                    <Text style={{ fontSize: 11, fontWeight: '800', color: adminTab === tab ? '#FFFFFF' : '#334155' }}>
+                      {tab.toUpperCase()}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </ScrollView>
 
             <ScrollView style={styles.modalScroll}>
               {adminLoading && <Text style={styles.toolSub}>Loading live Supabase records...</Text>}
@@ -1049,6 +1073,171 @@ export default function MobileProfileScreen() {
                   </View>
                 </View>
               ))}
+
+              {adminTab === 'matches' && adminMatches.map((m) => (
+                <View key={m.id} style={[styles.roleOptionCard, { marginBottom: 8 }]}>
+                  <Text style={styles.roleOptionTitle}>{m.round_name || m.match_type || 'Match'} • {m.status}</Text>
+                  <Text style={styles.roleOptionSub}>{m.venue} • {m.overs} Overs</Text>
+                  <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                    <TouchableOpacity
+                      style={{ backgroundColor: '#16A36A', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}
+                      onPress={async () => {
+                        await updateMobileMatchInSupabase(m.id, { status: 'in_progress' });
+                        loadAdminData();
+                      }}
+                    >
+                      <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>Set Live</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={{ backgroundColor: '#0F172A', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}
+                      onPress={async () => {
+                        await updateMobileMatchInSupabase(m.id, { status: 'completed' });
+                        loadAdminData();
+                      }}
+                    >
+                      <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>Complete</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={{ backgroundColor: '#DC2626', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}
+                      onPress={async () => {
+                        await deleteMobileMatchInSupabase(m.id);
+                        loadAdminData();
+                      }}
+                    >
+                      <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>Delete</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              ))}
+
+              {adminTab === 'teams' && adminTeams.map((tm) => (
+                <View key={tm.id} style={[styles.roleOptionCard, { marginBottom: 8 }]}>
+                  <Text style={styles.roleOptionTitle}>{tm.name} ({tm.short_name})</Text>
+                  <Text style={styles.roleOptionSub}>{tm.city || 'Godda'} • Won {tm.matches_won || 0}</Text>
+                  <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                    <TouchableOpacity
+                      style={{ backgroundColor: '#DC2626', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}
+                      onPress={async () => {
+                        await deleteMobileTeamInSupabase(tm.id);
+                        loadAdminData();
+                      }}
+                    >
+                      <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>Delete Team</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              ))}
+
+              {adminTab === 'accounts' && (
+                <View>
+                  <View style={[styles.roleOptionCard, { marginBottom: 12, backgroundColor: '#F8FAFC' }]}>
+                    <Text style={styles.roleOptionTitle}>Create Host / Scorer / Captain ID</Text>
+                    <View style={{ flexDirection: 'row', gap: 6, marginVertical: 8 }}>
+                      {(['organizer', 'scorer', 'team_manager'] as const).map((r) => (
+                        <TouchableOpacity
+                          key={r}
+                          onPress={() => setNewAccRole(r)}
+                          style={{
+                            flex: 1,
+                            paddingVertical: 6,
+                            borderRadius: 8,
+                            backgroundColor: newAccRole === r ? '#16A36A' : '#E2E8F0',
+                            alignItems: 'center',
+                          }}
+                        >
+                          <Text style={{ fontSize: 10, fontWeight: '800', color: newAccRole === r ? '#FFFFFF' : '#334155' }}>
+                            {r === 'organizer' ? 'HOST' : r === 'team_manager' ? 'CAPTAIN' : 'SCORER'}
+                          </Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                    <TextInput
+                      style={{ backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 8, padding: 8, marginBottom: 6, color: '#0F172A' }}
+                      placeholder="Full Name"
+                      value={newAccName}
+                      onChangeText={setNewAccName}
+                    />
+                    <TextInput
+                      style={{ backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 8, padding: 8, marginBottom: 6, color: '#0F172A' }}
+                      placeholder="Login ID / Username"
+                      value={newAccUsername}
+                      onChangeText={setNewAccUsername}
+                      autoCapitalize="none"
+                    />
+                    <TextInput
+                      style={{ backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 8, padding: 8, marginBottom: 8, color: '#0F172A' }}
+                      placeholder="Password (min 6 chars)"
+                      value={newAccPassword}
+                      onChangeText={setNewAccPassword}
+                      secureTextEntry
+                    />
+                    <TouchableOpacity
+                      style={{ backgroundColor: '#102D24', paddingVertical: 8, borderRadius: 8, alignItems: 'center' }}
+                      onPress={async () => {
+                        if (!newAccName.trim() || !newAccUsername.trim() || newAccPassword.trim().length < 6) {
+                          Alert.alert('Invalid Input', 'Enter name, username, and min 6-char password.');
+                          return;
+                        }
+                        const res = await createMobileManagedAccount({
+                          role: newAccRole,
+                          name: newAccName,
+                          username: newAccUsername,
+                          password: newAccPassword,
+                          phone: currentUser.phone || '',
+                          tournamentName: 'CricketMitra',
+                        });
+                        if (res.success) {
+                          setNewAccName('');
+                          setNewAccUsername('');
+                          setNewAccPassword('');
+                          loadAdminData();
+                          Alert.alert('Created', 'Account created in Supabase!');
+                        } else {
+                          Alert.alert('Error', res.error || 'Failed to create account.');
+                        }
+                      }}
+                    >
+                      <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>Create Account</Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  {adminAccounts.map((acc) => (
+                    <View key={acc.id} style={[styles.roleOptionCard, { marginBottom: 8 }]}>
+                      <Text style={styles.roleOptionTitle}>
+                        {acc.name} ({String(acc.role || '').toUpperCase()})
+                      </Text>
+                      <Text style={styles.roleOptionSub}>
+                        ID: {acc.username} • Status: {acc.status}
+                      </Text>
+                      <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                        <TouchableOpacity
+                          style={{ backgroundColor: '#0369A1', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}
+                          onPress={async () => {
+                            await toggleMobileAccountStatus(
+                              acc.id,
+                              acc.status === 'active' ? 'disabled' : 'active'
+                            );
+                            loadAdminData();
+                          }}
+                        >
+                          <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>
+                            {acc.status === 'active' ? 'Disable' : 'Enable'}
+                          </Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={{ backgroundColor: '#DC2626', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}
+                          onPress={async () => {
+                            await deleteMobileManagedAccount(acc.id);
+                            loadAdminData();
+                          }}
+                        >
+                          <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>Delete</Text>
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  ))}
+                </View>
+              )}
             </ScrollView>
           </View>
         </View>

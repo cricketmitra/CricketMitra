@@ -1,12 +1,12 @@
 {
-  "versionCode": 15,
-  "versionName": "1.0.14",
+  "versionCode": 16,
+  "versionName": "1.0.15",
   "apkUrl": "https://github.com/cricketmitra/CricketMitra/releases/latest/download/app-release.apk",
   "changelog": [
-    "Real Credential Sign-In Form (Removed Quick Demo Logins)",
-    "Synced APK versionCode & versionName directly from version.json",
-    "DLS / Super Over, SHA-256 Auth, Haptic Scoring & Offline Match Queue",
-    "Full Admin Control Center & Host Scorer Creation in Android App",
-    "Google Drive Cloud Media Upload & Persistent SQLite Login"
+    "Full 6-Tab Admin Control Center in Android App (Matches, Teams, Accounts, Players, Tournaments, Registrations)",
+    "Complete Host, Scorer & Captain Role Actions After Login",
+    "Real Credential Sign-In Form & Persistent SQLite Session",
+    "Synced APK versionCode & versionName from version.json",
+    "Google Drive Cloud Media Upload & Haptic Ground Scoring"
   ]
 }
