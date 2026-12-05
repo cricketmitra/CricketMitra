@@ -46,7 +46,19 @@ export default function InAppUpdaterModal() {
         ]);
         if (!res.ok) return;
         const remote = (await res.json()) as RemoteVersionInfo;
-        if (remote?.versionCode > (current?.versionCode ?? 0)) {
+        const currentCode = Number(current?.versionCode);
+        const remoteCode = Number(remote?.versionCode);
+        const currentName = String(current?.versionName || '').trim();
+        const remoteName = String(remote?.versionName || '').trim();
+
+        // Only prompt if installed version is strictly older than remote version
+        if (
+          Number.isFinite(currentCode) &&
+          currentCode > 0 &&
+          Number.isFinite(remoteCode) &&
+          remoteCode > currentCode &&
+          remoteName !== currentName
+        ) {
           setUpdateInfo(remote);
           setVisible(true);
         }
