@@ -1,12 +1,12 @@
 {
-  "versionCode": 12,
-  "versionName": "1.0.11",
+  "versionCode": 13,
+  "versionName": "1.0.12",
   "apkUrl": "https://github.com/cricketmitra/CricketMitra/releases/latest/download/app-release.apk",
   "changelog": [
-    "Match Day QR Verification Pass for instant ground squad check",
-    "Auto Points Table & NRR update when scorer finishes a match",
-    "1-Tap Tournament Fixture PDF & Match Poster export",
+    "Live Digital Coin Toss & Ground Sponsor Banner on Web & Mobile",
+    "100% Free Tournament Orange Cap, Purple Cap & MVP Leaderboard",
+    "Match Day QR Verification Pass + Auto Points Table & NRR",
     "Supabase <200ms Realtime + Interactive Wagon Wheel",
-    "In-App Auto-Updater with strict version check & auto APK cleanup"
+    "In-App Auto-Updater with live progress bar & auto APK cleanup"
   ]
 }

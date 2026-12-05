@@ -220,6 +220,16 @@ export default function MobileScorerScreen() {
         <View style={styles.creaseHeaderRow}>
           <Text style={styles.creaseCardTitle}>Batters & Bowler</Text>
           <View style={{ flexDirection: 'row', gap: 8 }}>
+            <TouchableOpacity
+              style={[styles.swapStrikeBtn, { backgroundColor: '#FEF3C7' }]}
+              onPress={() => {
+                const coin = Math.random() < 0.5 ? 'HEADS' : 'TAILS';
+                Alert.alert('🪙 Digital Coin Toss', `Coin landed on: ${coin}!`);
+              }}
+            >
+              <Ionicons name="disc" size={14} color="#92400E" />
+              <Text style={[styles.swapStrikeText, { color: '#92400E' }]}>Toss</Text>
+            </TouchableOpacity>
             <TouchableOpacity style={styles.swapStrikeBtn} onPress={swapStrike}>
               <Ionicons name="swap-horizontal" size={14} color="#102D24" />
               <Text style={styles.swapStrikeText}>Swap Strike</Text>

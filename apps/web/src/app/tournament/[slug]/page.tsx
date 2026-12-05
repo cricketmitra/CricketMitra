@@ -6,9 +6,11 @@ import {
   getStandings,
   getTeams,
   getAllMatches,
+  getPlayers,
 } from '../../../lib/supabaseClient';
 import PointsTable from '../../../components/PointsTable';
 import TournamentExportActions from '../../../components/TournamentExportActions';
+import TournamentLeaderboardSection from '../../../components/TournamentLeaderboardSection';
 import {
   Trophy,
   Calendar,
@@ -36,10 +38,11 @@ export default async function TournamentDetailPage({
     notFound();
   }
 
-  const [standings, teams, matches] = await Promise.all([
+  const [standings, teams, matches, players] = await Promise.all([
     getStandings(tournament.id),
     getTeams(),
     getAllMatches(),
+    getPlayers(),
   ]);
 
   const tournamentMatches = matches.filter((m) => m.tournament_id === tournament.id);
@@ -139,6 +142,9 @@ export default async function TournamentDetailPage({
           </h2>
           <PointsTable standings={standings} tournamentName={tournament.name} />
         </div>
+
+        {/* Section: Free Orange Cap, Purple Cap & MVP Leaderboard */}
+        <TournamentLeaderboardSection players={players} tournamentName={tournament.name} />
 
         {/* Section: Matches / Fixtures */}
         <div className="space-y-4">

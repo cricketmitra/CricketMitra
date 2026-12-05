@@ -30,7 +30,7 @@ export default function DownloadAppPage() {
         <div className="space-y-4 max-w-xl">
           <div className="inline-flex items-center gap-2 bg-[#16A36A] text-white text-xs font-black px-3 py-1 rounded-full uppercase">
             <Smartphone size={14} />
-            <span>Official Android App • v1.0.11 (QR Pass + Auto-NRR)</span>
+            <span>Official Android App • v1.0.12 (Digital Toss + MVP)</span>
           </div>
 
           <h1 className="text-3xl sm:text-4xl font-black tracking-tight">

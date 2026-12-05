@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { getMatchById, getScoreSnapshot } from '../../../lib/supabaseClient';
 import MatchHeaderScorerButton from '../../../components/MatchHeaderScorerButton';
 import MatchCenterTabs from '../../../components/MatchCenterTabs';
+import MatchTossAndSponsorBar from '../../../components/MatchTossAndSponsorBar';
 import {
   Trophy,
   Activity,
@@ -149,6 +150,9 @@ export default async function MatchDetailPage({
             </div>
           </div>
         </div>
+
+        {/* Digital Toss & Sponsor Banner */}
+        <MatchTossAndSponsorBar match={match} />
 
         {/* CricHeroes-Style Tabbed Match Center */}
         <MatchCenterTabs match={match} snapshot={snapshot} />
