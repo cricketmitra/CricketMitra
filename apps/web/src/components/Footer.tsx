@@ -277,40 +277,6 @@ export default function Footer() {
           </div>
         </div>
 
-        {/* Official Access & Sign In Bar */}
-        <div className="bg-[#102D24] rounded-2xl p-4 border border-emerald-800/80 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-2 text-emerald-300 font-bold">
-            <Lock size={14} className="text-[#F4B942]" />
-            <span>Authorized Portals:</span>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Link
-              href="/login"
-              className="bg-emerald-950 hover:bg-emerald-900 text-emerald-200 border border-emerald-800 px-2.5 py-1 rounded-lg font-bold text-[11px] transition-colors"
-            >
-              Tournament Host Login
-            </Link>
-            <Link
-              href="/login"
-              className="bg-blue-950 hover:bg-blue-900 text-blue-200 border border-blue-800 px-2.5 py-1 rounded-lg font-bold text-[11px] transition-colors"
-            >
-              Official Scorer Console
-            </Link>
-            <Link
-              href="/login"
-              className="bg-amber-950 hover:bg-amber-900 text-amber-200 border border-amber-800 px-2.5 py-1 rounded-lg font-bold text-[11px] transition-colors"
-            >
-              Captain / Squad Portal
-            </Link>
-            <Link
-              href="/admin"
-              className="bg-red-950 hover:bg-red-900 text-red-200 border border-red-800 px-2.5 py-1 rounded-lg font-bold text-[11px] transition-colors"
-            >
-              Admin Console
-            </Link>
-          </div>
-        </div>
-
         {/* Bottom Copyright & Community Credit */}
         <div className="pt-6 border-t border-emerald-900/60 flex flex-col sm:flex-row justify-between items-center gap-4 text-xs text-emerald-400/80">
           <p>© {new Date().getFullYear()} {branding.site_name}. Built for grassroots cricket tournaments.</p>

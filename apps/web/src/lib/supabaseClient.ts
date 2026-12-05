@@ -42,12 +42,13 @@ export async function getTournaments(): Promise<Tournament[]> {
         .neq('status', 'draft')
         .order('start_date', { ascending: false });
 
-      if (!error && data && data.length > 0) {
+      if (!error && data) {
         return data as Tournament[];
       }
     } catch (err) {
-      console.warn('Supabase getTournaments fallback:', err);
+      console.warn('Supabase getTournaments error:', err);
     }
+    return [];
   }
   return MOCK_TOURNAMENTS;
 }
@@ -65,8 +66,9 @@ export async function getTournamentBySlug(slug: string): Promise<Tournament | nu
         return data as Tournament;
       }
     } catch (err) {
-      console.warn('Supabase getTournamentBySlug fallback:', err);
+      console.warn('Supabase getTournamentBySlug error:', err);
     }
+    return null;
   }
   const match = MOCK_TOURNAMENTS.find((t) => t.slug === slug);
   return match || null;
@@ -80,12 +82,13 @@ export async function getLiveMatches(): Promise<Match[]> {
         .select('id, tournament_id, match_number, round_name, team_a_id, team_b_id, venue, match_date, overs, match_type, ball_type, status, current_innings, winner_team_id, win_margin, scorer_id')
         .eq('status', 'in_progress');
 
-      if (!error && data && data.length > 0) {
+      if (!error && data) {
         return data as Match[];
       }
     } catch (err) {
-      console.warn('Supabase getLiveMatches fallback:', err);
+      console.warn('Supabase getLiveMatches error:', err);
     }
+    return [];
   }
   return MOCK_MATCHES.filter((m) => m.status === 'in_progress');
 }
@@ -98,12 +101,13 @@ export async function getAllMatches(): Promise<Match[]> {
         .select('*')
         .order('match_date', { ascending: false });
 
-      if (!error && data && data.length > 0) {
+      if (!error && data) {
         return data as Match[];
       }
     } catch (err) {
-      console.warn('Supabase getAllMatches fallback:', err);
+      console.warn('Supabase getAllMatches error:', err);
     }
+    return [];
   }
   return MOCK_MATCHES;
 }
@@ -121,8 +125,9 @@ export async function getMatchById(id: string): Promise<Match | null> {
         return data as Match;
       }
     } catch (err) {
-      console.warn('Supabase getMatchById fallback:', err);
+      console.warn('Supabase getMatchById error:', err);
     }
+    return null;
   }
   return MOCK_MATCHES.find((m) => m.id === id) || null;
 }
@@ -234,12 +239,13 @@ export async function getTeams(): Promise<Team[]> {
         .select('*')
         .order('matches_won', { ascending: false });
 
-      if (!error && data && data.length > 0) {
+      if (!error && data) {
         return data as Team[];
       }
     } catch (err) {
-      console.warn('Supabase getTeams fallback:', err);
+      console.warn('Supabase getTeams error:', err);
     }
+    return [];
   }
   return MOCK_TEAMS;
 }
@@ -252,12 +258,13 @@ export async function getPlayers(): Promise<Player[]> {
         .select('*')
         .order('runs', { ascending: false });
 
-      if (!error && data && data.length > 0) {
+      if (!error && data) {
         return data as Player[];
       }
     } catch (err) {
-      console.warn('Supabase getPlayers fallback:', err);
+      console.warn('Supabase getPlayers error:', err);
     }
+    return [];
   }
   return MOCK_PLAYERS;
 }
@@ -271,12 +278,13 @@ export async function getStandings(tournamentId?: string): Promise<StandingsRow[
         .eq('tournament_id', tournamentId)
         .order('points', { ascending: false });
 
-      if (!error && data && data.length > 0) {
+      if (!error && data) {
         return data as StandingsRow[];
       }
     } catch (err) {
-      console.warn('Supabase getStandings fallback:', err);
+      console.warn('Supabase getStandings error:', err);
     }
+    return [];
   }
   return MOCK_STANDINGS;
 }
