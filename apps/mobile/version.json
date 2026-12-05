@@ -1,11 +1,11 @@
 {
-  "versionCode": 19,
-  "versionName": "1.0.18",
+  "versionCode": 20,
+  "versionName": "1.0.19",
   "apkUrl": "https://github.com/cricketmitra/CricketMitra/releases/latest/download/app-release.apk",
   "changelog": [
-    "Fixed In-App Auto-Updater detection (v1.0.18 / versionCode 19)",
-    "Fixed Profile Name & Phone editing persisting across app restarts & Supabase",
-    "Added direct Edit Profile & Logout buttons in Profile & Hamburger Menu",
-    "Fixed mobile scoring ball/over tracking & offline SQLite persistence"
+    "Added website CricketMitra logo & tagline across App Header, Drawer & Login Screen",
+    "Fixed Android SafeAreaView header padding so Hamburger Menu is always visible",
+    "Role-based Hamburger Menu with Admin, Host, Scorer & Captain tools + Edit Profile & Logout",
+    "Live Supabase database persistence with real error reporting"
   ]
 }

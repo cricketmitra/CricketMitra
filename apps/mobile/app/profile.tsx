@@ -545,7 +545,7 @@ export default function MobileProfileScreen() {
 
         <View style={styles.appInfoBox}>
           <Text style={styles.appInfoTitle}>CricketMitra Mobile (Android)</Text>
-          <Text style={styles.appInfoSub}>Version 1.0.18 • Package: in.cricketmitra.app</Text>
+          <Text style={styles.appInfoSub}>Version 1.0.19 • Package: in.cricketmitra.app</Text>
           <Text style={[styles.appInfoSub, { color: '#102D24', fontWeight: '800', marginTop: 4 }]}>
             Developed &amp; Designed by Muzaffar Iqbal Ishaati
           </Text>

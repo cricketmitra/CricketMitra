@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import {
   Alert,
+  Image,
   Modal,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { MobileRoute, navStore, ProfileAction } from './lib/navStore';
 import { cricketStore } from './lib/cricketStore';
 import { offlineScoringDb } from './lib/sqliteStore';
@@ -160,23 +160,23 @@ export default function App() {
               }}
             >
               <View style={{ alignItems: 'center', marginBottom: 24 }}>
-                <View
+                <Image
+                  source={require('./assets/icon.png')}
                   style={{
-                    width: 64,
-                    height: 64,
-                    borderRadius: 20,
-                    backgroundColor: '#16A36A',
-                    alignItems: 'center',
-                    justifyContent: 'center',
+                    width: 72,
+                    height: 72,
+                    borderRadius: 18,
                     marginBottom: 12,
                   }}
-                >
-                  <Ionicons name="shield-checkmark" size={34} color="#F4B942" />
-                </View>
-                <Text style={{ fontSize: 26, fontWeight: '900', color: '#F4B942' }}>
-                  CRICKETMITRA
+                  resizeMode="contain"
+                />
+                <Text style={{ fontSize: 26, fontWeight: '900', color: '#FFFFFF', letterSpacing: 0.5 }}>
+                  Cricket<Text style={{ color: '#F4B942' }}>Mitra</Text>
                 </Text>
-                <Text style={{ fontSize: 12, color: '#A7F3D0', marginTop: 4, textAlign: 'center' }}>
+                <Text style={{ fontSize: 11, fontWeight: '700', color: '#86EFAC', marginTop: 2 }}>
+                  Your Cricket, Your Community
+                </Text>
+                <Text style={{ fontSize: 12, color: '#A7F3D0', marginTop: 8, textAlign: 'center' }}>
                   Sign in with your Official ID (Admin, Tournament Host, Scorer, or Team Captain)
                 </Text>
               </View>
@@ -302,11 +302,11 @@ export default function App() {
         <SafeAreaView style={styles.root}>
           <StatusBar style="light" backgroundColor="#102D24" />
 
-          {/* Header with Hamburger Menu */}
+          {/* Header with Hamburger Menu & Website Brand Logo */}
           <View style={styles.header}>
             <TouchableOpacity
               onPress={() => setDrawerOpen(true)}
-              style={{ marginRight: 10, padding: 4 }}
+              style={{ marginRight: 10, padding: 6, backgroundColor: '#163D31', borderRadius: 10 }}
               accessibilityLabel="Open Menu"
             >
               <Ionicons name="menu" size={24} color="#F4B942" />
@@ -319,13 +319,21 @@ export default function App() {
                 <Ionicons name="arrow-back" size={20} color="#F4B942" />
               </TouchableOpacity>
             )}
-            <Text style={[styles.headerTitle, { flex: 1 }]}>{ROUTE_TITLES[route]}</Text>
+            <Image
+              source={require('./assets/icon.png')}
+              style={{ width: 32, height: 32, borderRadius: 8, marginRight: 8 }}
+              resizeMode="contain"
+            />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.headerTitle} numberOfLines={1}>
+                Cricket<Text style={{ color: '#F4B942' }}>Mitra</Text>
+              </Text>
+              <Text style={{ color: '#86EFAC', fontSize: 10, fontWeight: '700' }} numberOfLines={1}>
+                {route === 'index' ? 'Your Cricket, Your Community' : ROUTE_TITLES[route]}
+              </Text>
+            </View>
             <TouchableOpacity
-              onPress={() =>
-                currentUser.role === 'spectator'
-                  ? navStore.openProfileAction('sign_in')
-                  : setDrawerOpen(true)
-              }
+              onPress={() => setDrawerOpen(true)}
               style={{
                 backgroundColor: currentUser.role === 'spectator' ? '#16A36A' : '#F4B942',
                 paddingHorizontal: 10,
@@ -340,7 +348,7 @@ export default function App() {
                   color: currentUser.role === 'spectator' ? '#FFFFFF' : '#102D24',
                 }}
               >
-                {currentUser.role === 'spectator' ? 'SIGN IN' : currentUser.role.toUpperCase()}
+                {currentUser.role === 'spectator' ? 'MENU' : currentUser.role.toUpperCase()}
               </Text>
             </TouchableOpacity>
           </View>
@@ -354,9 +362,23 @@ export default function App() {
           >
             <View style={{ flex: 1, flexDirection: 'row', backgroundColor: 'rgba(0,0,0,0.55)' }}>
               <View style={{ width: '82%', maxWidth: 340, backgroundColor: '#FFFFFF', height: '100%' }}>
-                <View style={{ backgroundColor: '#102D24', paddingTop: 42, paddingBottom: 18, paddingHorizontal: 16 }}>
+                <View style={{ backgroundColor: '#102D24', paddingTop: 24, paddingBottom: 18, paddingHorizontal: 16 }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Text style={{ color: '#F4B942', fontSize: 18, fontWeight: '900' }}>CRICKETMITRA</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                      <Image
+                        source={require('./assets/icon.png')}
+                        style={{ width: 34, height: 34, borderRadius: 8 }}
+                        resizeMode="contain"
+                      />
+                      <View>
+                        <Text style={{ color: '#FFFFFF', fontSize: 18, fontWeight: '900' }}>
+                          Cricket<Text style={{ color: '#F4B942' }}>Mitra</Text>
+                        </Text>
+                        <Text style={{ color: '#86EFAC', fontSize: 10, fontWeight: '700' }}>
+                          Your Cricket, Your Community
+                        </Text>
+                      </View>
+                    </View>
                     <TouchableOpacity onPress={() => setDrawerOpen(false)}>
                       <Ionicons name="close" size={24} color="#FFFFFF" />
                     </TouchableOpacity>
@@ -580,8 +602,8 @@ const styles = StyleSheet.create({
     padding: 4,
   },
   headerTitle: {
-    color: '#F4B942',
-    fontSize: 18,
+    color: '#FFFFFF',
+    fontSize: 17,
     fontWeight: '900',
   },
   body: {
