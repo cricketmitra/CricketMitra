@@ -27,6 +27,7 @@ import MobileRankingsScreen from './app/rankings';
 import MobileProfileScreen from './app/profile';
 import MobileScorerScreen from './app/scorer';
 import MobilePlayersScreen from './app/players';
+import MobileCmsScreen from './app/cms';
 
 class MobileErrorBoundary extends React.Component<
   { children: React.ReactNode },
@@ -71,6 +72,15 @@ const ROUTE_TITLES: Record<MobileRoute, string> = {
   profile: 'CricketMitra Pass & ID',
   scorer: 'Ground Scorer Console',
   players: 'Player Career Analytics',
+  cms_dashboard: 'Dashboard Analytics',
+  cms_tournaments: 'Tournaments',
+  cms_teams: 'Teams',
+  cms_players: 'Players',
+  cms_matches: 'Matches',
+  cms_registrations: 'Registrations',
+  cms_accounts: 'Officials & Accounts',
+  cms_settings: 'Platform Settings',
+  edit_profile: 'Edit Profile & Password',
 };
 
 const TABS: Array<{
@@ -123,7 +133,7 @@ export default function App() {
     navStore.navigate(target);
   };
 
-  const isSubRoute = route === 'scorer' || route === 'players';
+  const isSubRoute = !TABS.some((t) => t.route === route);
 
   const renderScreen = () => {
     switch (route) {
@@ -139,6 +149,24 @@ export default function App() {
         return <MobileScorerScreen />;
       case 'players':
         return <MobilePlayersScreen />;
+      case 'cms_dashboard':
+        return <MobileCmsScreen section="dashboard" />;
+      case 'cms_tournaments':
+        return <MobileCmsScreen section="tournaments" />;
+      case 'cms_teams':
+        return <MobileCmsScreen section="teams" />;
+      case 'cms_players':
+        return <MobileCmsScreen section="players" />;
+      case 'cms_matches':
+        return <MobileCmsScreen section="matches" />;
+      case 'cms_registrations':
+        return <MobileCmsScreen section="registrations" />;
+      case 'cms_accounts':
+        return <MobileCmsScreen section="accounts" />;
+      case 'cms_settings':
+        return <MobileCmsScreen section="settings" />;
+      case 'edit_profile':
+        return <MobileCmsScreen section="edit_profile" />;
       case 'index':
       default:
         return <MobileHomeScreen />;
@@ -410,18 +438,18 @@ export default function App() {
                         ADMIN CMS
                       </Text>
                       {[
-                        { label: 'Dashboard', icon: 'grid-outline' as const, action: 'admin_dashboard' as const },
-                        { label: 'Tournaments', icon: 'trophy-outline' as const, action: 'admin_tournaments' as const },
-                        { label: 'Teams', icon: 'shield-outline' as const, action: 'admin_teams' as const },
-                        { label: 'Players', icon: 'people-outline' as const, action: 'admin_players' as const },
-                        { label: 'Matches', icon: 'calendar-outline' as const, action: 'admin_matches' as const },
-                        { label: 'Registrations', icon: 'checkmark-done-outline' as const, action: 'admin_registrations' as const },
-                        { label: 'Officials & Accounts', icon: 'key-outline' as const, action: 'admin_accounts' as const },
-                        { label: 'Platform Settings', icon: 'settings-outline' as const, action: 'admin_settings' as const },
+                        { label: 'Dashboard', icon: 'grid-outline' as const, target: 'cms_dashboard' as MobileRoute },
+                        { label: 'Tournaments', icon: 'trophy-outline' as const, target: 'cms_tournaments' as MobileRoute },
+                        { label: 'Teams', icon: 'shield-outline' as const, target: 'cms_teams' as MobileRoute },
+                        { label: 'Players', icon: 'people-outline' as const, target: 'cms_players' as MobileRoute },
+                        { label: 'Matches', icon: 'calendar-outline' as const, target: 'cms_matches' as MobileRoute },
+                        { label: 'Registrations', icon: 'checkmark-done-outline' as const, target: 'cms_registrations' as MobileRoute },
+                        { label: 'Officials & Accounts', icon: 'key-outline' as const, target: 'cms_accounts' as MobileRoute },
+                        { label: 'Platform Settings', icon: 'settings-outline' as const, target: 'cms_settings' as MobileRoute },
                       ].map((item) => (
                         <TouchableOpacity
-                          key={item.action}
-                          onPress={() => openActionFromDrawer(item.action)}
+                          key={item.target}
+                          onPress={() => navigateFromDrawer(item.target)}
                           style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
                         >
                           <Ionicons name={item.icon} size={18} color="#102D24" />
@@ -443,9 +471,21 @@ export default function App() {
                       <Text style={{ fontSize: 11, fontWeight: '900', color: '#B45309', marginBottom: 6 }}>
                         TOURNAMENT HOST
                       </Text>
+                      <TouchableOpacity
+                        onPress={() => navigateFromDrawer('cms_dashboard')}
+                        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
+                      >
+                        <Ionicons name="grid-outline" size={18} color="#102D24" />
+                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Dashboard</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={() => navigateFromDrawer('cms_registrations')}
+                        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
+                      >
+                        <Ionicons name="checkmark-done-outline" size={18} color="#102D24" />
+                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Team Approvals</Text>
+                      </TouchableOpacity>
                       {[
-                        { label: 'Dashboard', icon: 'grid-outline' as const, action: 'host_dashboard' as const },
-                        { label: 'Team Approvals', icon: 'checkmark-done-outline' as const, action: 'host_registrations' as const },
                         { label: 'Schedule Match', icon: 'calendar-outline' as const, action: 'host_schedule_match' as const },
                         { label: 'Scorer Accounts', icon: 'person-add-outline' as const, action: 'host_create_scorer' as const },
                       ].map((item) => (
@@ -528,7 +568,7 @@ export default function App() {
                   {currentUser.role !== 'spectator' && (
                     <View style={{ marginTop: 14, gap: 8 }}>
                       <TouchableOpacity
-                        onPress={() => openActionFromDrawer('edit_profile')}
+                        onPress={() => navigateFromDrawer('edit_profile')}
                         style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 }}
                       >
                         <Ionicons name="person-outline" size={18} color="#7C3AED" />

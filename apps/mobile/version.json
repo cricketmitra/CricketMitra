@@ -1,10 +1,11 @@
 {
-  "versionCode": 24,
-  "versionName": "1.0.23",
+  "versionCode": 25,
+  "versionName": "1.0.24",
   "apkUrl": "https://github.com/cricketmitra/CricketMitra/releases/latest/download/app-release.apk",
   "changelog": [
-    "All CMS, Profile, Tournament, Match, Player & Scorer screens now open Full Screen instead of popups",
-    "Fixed Profile Photo Google Drive upload endpoint (cricketmitra.vercel.app)",
-    "1:1 Unified Login, Profile & Platform Settings with live Supabase persistence"
+    "Every Hamburger Menu item now opens as a real inline screen (no popups, keeping Header & Bottom Bar)",
+    "Dashboard shows ONLY Analytics with zero duplicate tabs",
+    "Direct inline Edit Profile, Tournaments, Teams, Players, Matches, Registrations, Accounts & Platform Settings",
+    "Fixed Google Drive upload endpoint & unified Web/Mobile data"
   ]
 }

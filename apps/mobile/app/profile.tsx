@@ -372,11 +372,7 @@ export default function MobileProfileScreen() {
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
             <TouchableOpacity
               style={[styles.switchRoleBtn, { flex: 1, backgroundColor: '#EDE9FE', borderColor: '#C4B5FD' }]}
-              onPress={() => {
-                setEditName(currentUser.name);
-                setEditPhone(currentUser.phone);
-                setShowAccountModal(true);
-              }}
+              onPress={() => navStore.navigate('edit_profile')}
             >
               <Ionicons name="create-outline" size={16} color="#6D28D9" />
               <Text style={[styles.switchRoleBtnText, { color: '#6D28D9', fontSize: 12 }]}>Edit Profile</Text>
@@ -502,10 +498,7 @@ export default function MobileProfileScreen() {
 
             <TouchableOpacity
               style={styles.toolRow}
-              onPress={() => {
-                loadAdminData();
-                setShowAdminModal(true);
-              }}
+              onPress={() => navStore.navigate('cms_dashboard')}
             >
               <View style={[styles.toolIcon, { backgroundColor: '#FEE2E2' }]}>
                 <Ionicons name="settings-outline" size={20} color="#DC2626" />
@@ -551,7 +544,7 @@ export default function MobileProfileScreen() {
       {/* App Info Footer */}
       <View style={[styles.sectionCard, { alignItems: 'center' }]}>
         <Text style={styles.appInfoTitle}>CricketMitra Mobile (Android)</Text>
-        <Text style={styles.appInfoSub}>Version 1.0.23 • Package: in.cricketmitra.app</Text>
+        <Text style={styles.appInfoSub}>Version 1.0.24 • Package: in.cricketmitra.app</Text>
         <Text style={[styles.appInfoSub, { color: '#102D24', fontWeight: '800', marginTop: 4 }]}>
           Developed &amp; Designed by Muzaffar Iqbal Ishaati
         </Text>

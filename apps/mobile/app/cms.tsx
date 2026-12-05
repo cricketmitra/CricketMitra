@@ -1,0 +1,785 @@
+import React, { useEffect, useState } from 'react';
+import {
+  Alert,
+  NativeModules,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { authStore, MobileUserProfile } from '../lib/authStore';
+import { navStore } from '../lib/navStore';
+import {
+  changeMobilePasswordInSupabase,
+  createMobileManagedAccount,
+  deleteMobileMatchInSupabase,
+  deleteMobilePlayerInSupabase,
+  deleteMobileTeamInSupabase,
+  deleteMobileTournamentInSupabase,
+  fetchMobileManagedAccounts,
+  fetchMobileMatches,
+  fetchMobilePlatformSettings,
+  fetchMobileRegistrations,
+  fetchMobileTeams,
+  fetchSupabasePlayers,
+  fetchSupabaseTournaments,
+  saveMobilePlatformSettings,
+  toggleMobileAccountStatus,
+  updateMobileMatchInSupabase,
+  updateMobilePlayerInSupabase,
+  updateMobileProfileInSupabase,
+  updateMobileRegistrationStatus,
+  updateMobileTournamentInSupabase,
+  uploadMobileMediaToDrive,
+} from '../lib/supabaseMobile';
+
+export type CmsSection =
+  | 'dashboard'
+  | 'tournaments'
+  | 'teams'
+  | 'players'
+  | 'matches'
+  | 'registrations'
+  | 'accounts'
+  | 'settings'
+  | 'edit_profile';
+
+export default function MobileCmsScreen({ section }: { section: CmsSection }) {
+  const [currentUser, setCurrentUser] = useState<MobileUserProfile>(
+    authStore.getCurrentUser()
+  );
+  const [loading, setLoading] = useState(false);
+
+  const [regs, setRegs] = useState<any[]>([]);
+  const [tournaments, setTournaments] = useState<any[]>([]);
+  const [matches, setMatches] = useState<any[]>([]);
+  const [teams, setTeams] = useState<any[]>([]);
+  const [players, setPlayers] = useState<any[]>([]);
+  const [accounts, setAccounts] = useState<any[]>([]);
+
+  const [tournamentFilter, setTournamentFilter] = useState<'all' | 'published' | 'draft' | 'completed'>('all');
+  const [regFilter, setRegFilter] = useState<'all' | 'pending' | 'approved' | 'rejected'>('all');
+  const [matchFilter, setMatchFilter] = useState<'all' | 'in_progress' | 'upcoming' | 'completed'>('all');
+
+  // Create Account State
+  const [newAccRole, setNewAccRole] = useState<'organizer' | 'scorer' | 'team_manager'>('organizer');
+  const [newAccName, setNewAccName] = useState('');
+  const [newAccUsername, setNewAccUsername] = useState('');
+  const [newAccPassword, setNewAccPassword] = useState('');
+
+  // Platform Settings State
+  const [siteNameSetting, setSiteNameSetting] = useState('CricketMitra');
+  const [supportEmailSetting, setSupportEmailSetting] = useState('cricketmitraofficial@gmail.com');
+  const [supportPhoneSetting, setSupportPhoneSetting] = useState('+91 98765 43210');
+  const [regsOpenSetting, setRegsOpenSetting] = useState(true);
+  const [maintenanceSetting, setMaintenanceSetting] = useState(false);
+  const [savingSettings, setSavingSettings] = useState(false);
+
+  // Edit Profile & Password State
+  const [editName, setEditName] = useState(currentUser.name);
+  const [editPhone, setEditPhone] = useState(currentUser.phone);
+  const [editLocality, setEditLocality] = useState(currentUser.locality);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [currentPasswordInput, setCurrentPasswordInput] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPasswordInput, setConfirmPasswordInput] = useState('');
+
+  useEffect(() => {
+    return authStore.subscribe((user) => {
+      setCurrentUser(user);
+      setEditName(user.name);
+      setEditPhone(user.phone);
+      setEditLocality(user.locality);
+    });
+  }, []);
+
+  const loadData = async () => {
+    setLoading(true);
+    try {
+      const [r, t, m, tm, p, a, settings] = await Promise.all([
+        fetchMobileRegistrations(),
+        fetchSupabaseTournaments(),
+        fetchMobileMatches(),
+        fetchMobileTeams(),
+        fetchSupabasePlayers(),
+        fetchMobileManagedAccounts(),
+        fetchMobilePlatformSettings(),
+      ]);
+      setRegs(Array.isArray(r) ? r : []);
+      setTournaments(Array.isArray(t) ? t : []);
+      setMatches(Array.isArray(m) ? m : []);
+      setTeams(Array.isArray(tm) ? tm : []);
+      setPlayers(Array.isArray(p) ? p : []);
+      setAccounts(Array.isArray(a) ? a : []);
+      if (settings) {
+        if (settings.site_name) setSiteNameSetting(settings.site_name);
+        if (settings.contact_email || settings.support_email) {
+          setSupportEmailSetting(settings.contact_email || settings.support_email);
+        }
+        if (settings.contact_phone || settings.support_phone) {
+          setSupportPhoneSetting(settings.contact_phone || settings.support_phone);
+        }
+        if (typeof settings.registrations_open === 'boolean') setRegsOpenSetting(settings.registrations_open);
+        if (typeof settings.maintenance_mode === 'boolean') setMaintenanceSetting(settings.maintenance_mode);
+      }
+    } catch {
+      Alert.alert('Sync Error', 'Unable to load live data from Supabase.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (section !== 'edit_profile') {
+      loadData();
+    }
+  }, [section]);
+
+  if (section === 'edit_profile') {
+    return (
+      <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+        <View style={styles.card}>
+          <Text style={styles.sectionTitle}>Profile Details</Text>
+          <Text style={styles.label}>Full Name</Text>
+          <TextInput style={styles.input} value={editName} onChangeText={setEditName} />
+          <Text style={styles.label}>Phone / WhatsApp</Text>
+          <TextInput
+            style={styles.input}
+            value={editPhone}
+            onChangeText={setEditPhone}
+            keyboardType="phone-pad"
+          />
+          <Text style={styles.label}>City / Locality</Text>
+          <TextInput
+            style={styles.input}
+            value={editLocality}
+            onChangeText={setEditLocality}
+            placeholder="e.g. Sarotiya, Mahagama (Godda)"
+          />
+          <TouchableOpacity
+            style={styles.primaryBtn}
+            onPress={async () => {
+              const trimmedName = editName.trim();
+              const trimmedPhone = editPhone.trim();
+              if (!trimmedName) {
+                Alert.alert('Name Required', 'Please enter your display name.');
+                return;
+              }
+              const accountUsername =
+                currentUser.username ||
+                (currentUser.digitalId ? currentUser.digitalId.toLowerCase() : '') ||
+                currentUser.role;
+              const savedRemote = await updateMobileProfileInSupabase({
+                username: accountUsername,
+                name: trimmedName,
+                phone: trimmedPhone,
+                role: currentUser.role,
+              });
+              if (!savedRemote.ok) {
+                Alert.alert(
+                  'Database Error',
+                  savedRemote.error || 'Could not save profile to live database.'
+                );
+                return;
+              }
+              authStore.setUserProfile({
+                ...currentUser,
+                username: accountUsername,
+                name: trimmedName,
+                phone: trimmedPhone,
+                locality: editLocality.trim() || currentUser.locality,
+              });
+              Alert.alert('Profile Updated', 'Saved to live database!');
+            }}
+          >
+            <Text style={styles.primaryBtnText}>Save Profile</Text>
+          </TouchableOpacity>
+        </View>
+
+        <View style={styles.card}>
+          <Text style={styles.sectionTitle}>Profile Photo</Text>
+          <TouchableOpacity
+            style={[styles.primaryBtn, { backgroundColor: '#16A36A' }]}
+            disabled={uploadingPhoto}
+            onPress={async () => {
+              if (Platform.OS !== 'android' || !NativeModules.AppUpdater?.pickImageBase64) {
+                Alert.alert('Unavailable', 'Gallery photo picker is only available in the Android app.');
+                return;
+              }
+              try {
+                const picked = await NativeModules.AppUpdater.pickImageBase64();
+                if (!picked || !picked.base64) return;
+                setUploadingPhoto(true);
+                const res = await uploadMobileMediaToDrive({
+                  fileName: picked.fileName || `profile-${currentUser.role}-${Date.now()}.jpg`,
+                  mimeType: picked.mimeType || 'image/jpeg',
+                  folder: 'profiles',
+                  base64Data: `data:${picked.mimeType || 'image/jpeg'};base64,${picked.base64}`,
+                });
+                setUploadingPhoto(false);
+                if (res.success && res.url) {
+                  authStore.setUserProfile({ ...currentUser, avatarUrl: res.url });
+                  Alert.alert('Photo Uploaded', 'Profile photo updated!');
+                } else {
+                  Alert.alert('Upload Failed', res.error || 'Could not upload photo.');
+                }
+              } catch (err: any) {
+                setUploadingPhoto(false);
+                Alert.alert('Photo Error', err?.message || 'Could not pick or upload image.');
+              }
+            }}
+          >
+            <Ionicons name="image-outline" size={18} color="#FFFFFF" />
+            <Text style={styles.primaryBtnText}>
+              {uploadingPhoto ? 'Uploading Photo...' : 'Choose Photo from Gallery & Upload'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        <View style={styles.card}>
+          <Text style={styles.sectionTitle}>Change Password</Text>
+          <Text style={styles.label}>Current Password</Text>
+          <TextInput
+            style={styles.input}
+            secureTextEntry
+            placeholder="Enter current password"
+            value={currentPasswordInput}
+            onChangeText={setCurrentPasswordInput}
+          />
+          <Text style={styles.label}>New Password (min 6 chars)</Text>
+          <TextInput
+            style={styles.input}
+            secureTextEntry
+            placeholder="Enter new password"
+            value={newPassword}
+            onChangeText={setNewPassword}
+          />
+          <Text style={styles.label}>Confirm New Password</Text>
+          <TextInput
+            style={styles.input}
+            secureTextEntry
+            placeholder="Re-enter new password"
+            value={confirmPasswordInput}
+            onChangeText={setConfirmPasswordInput}
+          />
+          <TouchableOpacity
+            style={styles.primaryBtn}
+            onPress={async () => {
+              if (newPassword.trim().length < 6) {
+                Alert.alert('Error', 'Password must be at least 6 characters.');
+                return;
+              }
+              if (newPassword !== confirmPasswordInput) {
+                Alert.alert('Error', 'New password and confirm password do not match.');
+                return;
+              }
+              const accountUsername =
+                currentUser.username ||
+                (currentUser.digitalId ? currentUser.digitalId.toLowerCase() : '') ||
+                currentUser.role;
+              const res = await changeMobilePasswordInSupabase({
+                username: accountUsername,
+                currentPassword: currentPasswordInput,
+                newPassword,
+              });
+              if (res.ok) {
+                setCurrentPasswordInput('');
+                setNewPassword('');
+                setConfirmPasswordInput('');
+                Alert.alert('Success', 'Password updated in live database!');
+              } else {
+                Alert.alert('Update Failed', res.error || 'Could not update password.');
+              }
+            }}
+          >
+            <Text style={styles.primaryBtnText}>Update Password</Text>
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
+    );
+  }
+
+  return (
+    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+      {loading && <Text style={styles.loadingText}>Loading live Supabase records...</Text>}
+
+      {/* DASHBOARD: ONLY ANALYTICS (NO TABS) */}
+      {section === 'dashboard' && (
+        <View style={styles.grid}>
+          {[
+            {
+              label: 'Tournaments',
+              count: tournaments.length,
+              sub: `${tournaments.filter((t) => t.status === 'published' || t.status === 'ongoing').length} Live • ${tournaments.filter((t) => t.status === 'draft').length} Pending`,
+              color: '#102D24',
+              route: 'cms_tournaments',
+            },
+            {
+              label: 'Teams',
+              count: teams.length,
+              sub: 'Registered Clubs',
+              color: '#16A36A',
+              route: 'cms_teams',
+            },
+            {
+              label: 'Players',
+              count: players.length,
+              sub: 'Verified Profiles',
+              color: '#0369A1',
+              route: 'cms_players',
+            },
+            {
+              label: 'Matches',
+              count: matches.length,
+              sub: `${matches.filter((m) => m.status === 'in_progress').length} Live • ${matches.filter((m) => m.status === 'upcoming').length} Upcoming`,
+              color: '#B45309',
+              route: 'cms_matches',
+            },
+            {
+              label: 'Registrations',
+              count: regs.length,
+              sub: `${regs.filter((r) => r.status === 'pending').length} Pending Approval`,
+              color: '#DC2626',
+              route: 'cms_registrations',
+            },
+            {
+              label: 'Official IDs',
+              count: accounts.length,
+              sub: `${accounts.filter((a) => a.status === 'active').length} Active Accounts`,
+              color: '#7C3AED',
+              route: 'cms_accounts',
+            },
+          ]
+            .filter((c) => currentUser.role === 'admin' || c.route === 'cms_registrations' || c.route === 'cms_matches')
+            .map((card) => (
+              <TouchableOpacity
+                key={card.label}
+                style={styles.kpiCard}
+                onPress={() => navStore.navigate(card.route)}
+              >
+                <Text style={styles.kpiLabel}>{card.label}</Text>
+                <Text style={[styles.kpiCount, { color: card.color }]}>{card.count}</Text>
+                <Text style={styles.kpiSub}>{card.sub}</Text>
+              </TouchableOpacity>
+            ))}
+        </View>
+      )}
+
+      {/* TOURNAMENTS */}
+      {section === 'tournaments' && (
+        <View>
+          <View style={styles.filterRow}>
+            {(['all', 'published', 'draft', 'completed'] as const).map((f) => (
+              <TouchableOpacity
+                key={f}
+                onPress={() => setTournamentFilter(f)}
+                style={[styles.filterPill, tournamentFilter === f && styles.filterPillActive]}
+              >
+                <Text style={[styles.filterText, tournamentFilter === f && styles.filterTextActive]}>
+                  {f === 'draft' ? 'PENDING' : f.toUpperCase()}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          {tournaments
+            .filter((t) => tournamentFilter === 'all' || t.status === tournamentFilter)
+            .map((t) => (
+              <View key={t.id} style={styles.itemCard}>
+                <Text style={styles.itemTitle}>{t.name}</Text>
+                <Text style={styles.itemSub}>Status: {t.status} • {t.overs || 10} Overs</Text>
+                <View style={styles.actionRow}>
+                  <TouchableOpacity
+                    style={[styles.actionBtn, { backgroundColor: '#16A36A' }]}
+                    onPress={async () => {
+                      await updateMobileTournamentInSupabase(t.id, { status: 'ongoing' });
+                      loadData();
+                    }}
+                  >
+                    <Text style={styles.actionBtnText}>Set Live</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.actionBtn, { backgroundColor: '#0F172A' }]}
+                    onPress={async () => {
+                      await updateMobileTournamentInSupabase(t.id, { status: 'completed' });
+                      loadData();
+                    }}
+                  >
+                    <Text style={styles.actionBtnText}>Complete</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.actionBtn, { backgroundColor: '#DC2626' }]}
+                    onPress={async () => {
+                      await deleteMobileTournamentInSupabase(t.id);
+                      loadData();
+                    }}
+                  >
+                    <Text style={styles.actionBtnText}>Delete</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ))}
+        </View>
+      )}
+
+      {/* TEAMS */}
+      {section === 'teams' &&
+        teams.map((tm) => (
+          <View key={tm.id} style={styles.itemCard}>
+            <Text style={styles.itemTitle}>{tm.name} ({tm.short_name})</Text>
+            <Text style={styles.itemSub}>{tm.city || 'Godda'} • Won {tm.matches_won || 0}</Text>
+            <View style={styles.actionRow}>
+              <TouchableOpacity
+                style={[styles.actionBtn, { backgroundColor: '#DC2626' }]}
+                onPress={async () => {
+                  await deleteMobileTeamInSupabase(tm.id);
+                  loadData();
+                }}
+              >
+                <Text style={styles.actionBtnText}>Delete Team</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        ))}
+
+      {/* PLAYERS */}
+      {section === 'players' &&
+        players.map((p) => (
+          <View key={p.id} style={styles.itemCard}>
+            <Text style={styles.itemTitle}>{p.full_name || p.name}</Text>
+            <Text style={styles.itemSub}>{p.playing_role || p.role || 'All-Rounder'} • {p.city || 'Godda'}</Text>
+            <View style={styles.actionRow}>
+              <TouchableOpacity
+                style={[styles.actionBtn, { backgroundColor: '#0369A1' }]}
+                onPress={async () => {
+                  await updateMobilePlayerInSupabase(p.id, { role: 'All-Rounder' });
+                  loadData();
+                }}
+              >
+                <Text style={styles.actionBtnText}>Set All-Rounder</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.actionBtn, { backgroundColor: '#DC2626' }]}
+                onPress={async () => {
+                  await deleteMobilePlayerInSupabase(p.id);
+                  loadData();
+                }}
+              >
+                <Text style={styles.actionBtnText}>Delete</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        ))}
+
+      {/* MATCHES */}
+      {section === 'matches' && (
+        <View>
+          <View style={styles.filterRow}>
+            {(['all', 'in_progress', 'upcoming', 'completed'] as const).map((f) => (
+              <TouchableOpacity
+                key={f}
+                onPress={() => setMatchFilter(f)}
+                style={[styles.filterPill, matchFilter === f && styles.filterPillActive]}
+              >
+                <Text style={[styles.filterText, matchFilter === f && styles.filterTextActive]}>
+                  {f === 'in_progress' ? 'LIVE' : f.toUpperCase()}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          {matches
+            .filter((m) => matchFilter === 'all' || m.status === matchFilter)
+            .map((m) => (
+              <View key={m.id} style={styles.itemCard}>
+                <Text style={styles.itemTitle}>{m.round_name || m.match_type || 'Match'} • {m.status}</Text>
+                <Text style={styles.itemSub}>{m.venue} • {m.overs} Overs</Text>
+                <View style={styles.actionRow}>
+                  <TouchableOpacity
+                    style={[styles.actionBtn, { backgroundColor: '#16A36A' }]}
+                    onPress={async () => {
+                      await updateMobileMatchInSupabase(m.id, { status: 'in_progress' });
+                      loadData();
+                    }}
+                  >
+                    <Text style={styles.actionBtnText}>Set Live</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.actionBtn, { backgroundColor: '#0F172A' }]}
+                    onPress={async () => {
+                      await updateMobileMatchInSupabase(m.id, { status: 'completed' });
+                      loadData();
+                    }}
+                  >
+                    <Text style={styles.actionBtnText}>Complete</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.actionBtn, { backgroundColor: '#DC2626' }]}
+                    onPress={async () => {
+                      await deleteMobileMatchInSupabase(m.id);
+                      loadData();
+                    }}
+                  >
+                    <Text style={styles.actionBtnText}>Delete</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ))}
+        </View>
+      )}
+
+      {/* REGISTRATIONS */}
+      {section === 'registrations' && (
+        <View>
+          <View style={styles.filterRow}>
+            {(['all', 'pending', 'approved', 'rejected'] as const).map((f) => (
+              <TouchableOpacity
+                key={f}
+                onPress={() => setRegFilter(f)}
+                style={[styles.filterPill, regFilter === f && styles.filterPillActive]}
+              >
+                <Text style={[styles.filterText, regFilter === f && styles.filterTextActive]}>
+                  {f.toUpperCase()}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          {regs
+            .filter((r) => regFilter === 'all' || r.status === regFilter)
+            .map((reg) => (
+              <View key={reg.id} style={styles.itemCard}>
+                <Text style={styles.itemTitle}>{reg.team_name} ({reg.status})</Text>
+                <Text style={styles.itemSub}>Captain: {reg.captain_name} • {reg.city_village}</Text>
+                <View style={styles.actionRow}>
+                  <TouchableOpacity
+                    style={[styles.actionBtn, { backgroundColor: '#16A36A' }]}
+                    onPress={async () => {
+                      await updateMobileRegistrationStatus(reg.id, 'approved', 'verified');
+                      loadData();
+                    }}
+                  >
+                    <Text style={styles.actionBtnText}>Approve</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.actionBtn, { backgroundColor: '#DC2626' }]}
+                    onPress={async () => {
+                      await updateMobileRegistrationStatus(reg.id, 'rejected');
+                      loadData();
+                    }}
+                  >
+                    <Text style={styles.actionBtnText}>Reject</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ))}
+        </View>
+      )}
+
+      {/* ACCOUNTS */}
+      {section === 'accounts' && (
+        <View>
+          <View style={styles.card}>
+            <Text style={styles.sectionTitle}>Create Official Account</Text>
+            <View style={styles.filterRow}>
+              {(['organizer', 'scorer', 'team_manager'] as const).map((r) => (
+                <TouchableOpacity
+                  key={r}
+                  onPress={() => setNewAccRole(r)}
+                  style={[styles.filterPill, newAccRole === r && styles.filterPillActive]}
+                >
+                  <Text style={[styles.filterText, newAccRole === r && styles.filterTextActive]}>
+                    {r === 'organizer' ? 'HOST' : r === 'team_manager' ? 'CAPTAIN' : 'SCORER'}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+            <TextInput style={styles.input} placeholder="Full Name" value={newAccName} onChangeText={setNewAccName} />
+            <TextInput
+              style={styles.input}
+              placeholder="Login ID / Username"
+              value={newAccUsername}
+              onChangeText={setNewAccUsername}
+              autoCapitalize="none"
+            />
+            <TextInput
+              style={styles.input}
+              placeholder="Password (min 6 chars)"
+              value={newAccPassword}
+              onChangeText={setNewAccPassword}
+              secureTextEntry
+            />
+            <TouchableOpacity
+              style={styles.primaryBtn}
+              onPress={async () => {
+                if (!newAccName.trim() || !newAccUsername.trim() || newAccPassword.trim().length < 6) {
+                  Alert.alert('Invalid Input', 'Enter name, username, and min 6-char password.');
+                  return;
+                }
+                const res = await createMobileManagedAccount({
+                  role: newAccRole,
+                  name: newAccName,
+                  username: newAccUsername,
+                  password: newAccPassword,
+                  phone: currentUser.phone || '',
+                  tournamentName: 'CricketMitra',
+                });
+                if (res.success) {
+                  setNewAccName('');
+                  setNewAccUsername('');
+                  setNewAccPassword('');
+                  loadData();
+                  Alert.alert('Created', 'Account created in Supabase!');
+                } else {
+                  Alert.alert('Error', res.error || 'Failed to create account.');
+                }
+              }}
+            >
+              <Text style={styles.primaryBtnText}>Create Account</Text>
+            </TouchableOpacity>
+          </View>
+
+          {accounts.map((acc) => (
+            <View key={acc.id} style={styles.itemCard}>
+              <Text style={styles.itemTitle}>{acc.name} ({String(acc.role || '').toUpperCase()})</Text>
+              <Text style={styles.itemSub}>ID: {acc.username} • Status: {acc.status}</Text>
+              <View style={styles.actionRow}>
+                <TouchableOpacity
+                  style={[styles.actionBtn, { backgroundColor: acc.status === 'active' ? '#B45309' : '#16A36A' }]}
+                  onPress={async () => {
+                    await toggleMobileAccountStatus(acc.id, acc.status === 'active' ? 'disabled' : 'active');
+                    loadData();
+                  }}
+                >
+                  <Text style={styles.actionBtnText}>{acc.status === 'active' ? 'Disable' : 'Activate'}</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          ))}
+        </View>
+      )}
+
+      {/* PLATFORM SETTINGS */}
+      {section === 'settings' && (
+        <View style={styles.card}>
+          <Text style={styles.sectionTitle}>Platform Settings</Text>
+          <Text style={styles.label}>Platform Name</Text>
+          <TextInput style={styles.input} value={siteNameSetting} onChangeText={setSiteNameSetting} />
+          <Text style={styles.label}>Official Support Email</Text>
+          <TextInput
+            style={styles.input}
+            value={supportEmailSetting}
+            onChangeText={setSupportEmailSetting}
+            autoCapitalize="none"
+          />
+          <Text style={styles.label}>Support Phone / WhatsApp</Text>
+          <TextInput style={styles.input} value={supportPhoneSetting} onChangeText={setSupportPhoneSetting} />
+          <View style={styles.actionRow}>
+            <TouchableOpacity
+              onPress={() => setRegsOpenSetting((v) => !v)}
+              style={[styles.actionBtn, { flex: 1, backgroundColor: regsOpenSetting ? '#16A36A' : '#DC2626', alignItems: 'center' }]}
+            >
+              <Text style={styles.actionBtnText}>Registrations: {regsOpenSetting ? 'OPEN' : 'CLOSED'}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => setMaintenanceSetting((v) => !v)}
+              style={[styles.actionBtn, { flex: 1, backgroundColor: maintenanceSetting ? '#B45309' : '#334155', alignItems: 'center' }]}
+            >
+              <Text style={styles.actionBtnText}>Maintenance: {maintenanceSetting ? 'ON' : 'OFF'}</Text>
+            </TouchableOpacity>
+          </View>
+          <TouchableOpacity
+            disabled={savingSettings}
+            style={[styles.primaryBtn, { marginTop: 12 }]}
+            onPress={async () => {
+              setSavingSettings(true);
+              const res = await saveMobilePlatformSettings({
+                site_name: siteNameSetting.trim() || 'CricketMitra',
+                support_email: supportEmailSetting.trim(),
+                support_phone: supportPhoneSetting.trim(),
+                registrations_open: regsOpenSetting,
+                maintenance_mode: maintenanceSetting,
+              });
+              setSavingSettings(false);
+              if (res.ok) {
+                Alert.alert('Settings Saved', 'Platform settings updated in live Supabase database!');
+              } else {
+                Alert.alert('Database Error', res.error || 'Could not save platform settings.');
+              }
+            }}
+          >
+            <Text style={styles.primaryBtnText}>
+              {savingSettings ? 'Saving Settings...' : 'Save Platform Settings'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      )}
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#F4F7F5' },
+  content: { padding: 14, paddingBottom: 32 },
+  loadingText: { fontSize: 12, color: '#64748B', fontWeight: '700', marginBottom: 10 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  kpiCard: {
+    width: '48%',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  kpiLabel: { fontSize: 11, fontWeight: '800', color: '#64748B' },
+  kpiCount: { fontSize: 26, fontWeight: '900', marginVertical: 4 },
+  kpiSub: { fontSize: 11, fontWeight: '700', color: '#475569' },
+  card: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  sectionTitle: { fontSize: 15, fontWeight: '900', color: '#102D24', marginBottom: 10 },
+  label: { fontSize: 12, fontWeight: '700', color: '#475569', marginBottom: 4 },
+  input: {
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    borderRadius: 10,
+    padding: 10,
+    marginBottom: 10,
+    color: '#0F172A',
+  },
+  primaryBtn: {
+    backgroundColor: '#102D24',
+    paddingVertical: 12,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexDirection: 'row',
+    gap: 8,
+  },
+  primaryBtnText: { color: '#FFFFFF', fontSize: 13, fontWeight: '900' },
+  filterRow: { flexDirection: 'row', gap: 6, marginBottom: 12, flexWrap: 'wrap' },
+  filterPill: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, backgroundColor: '#E2E8F0' },
+  filterPillActive: { backgroundColor: '#16A36A' },
+  filterText: { fontSize: 10, fontWeight: '800', color: '#334155' },
+  filterTextActive: { color: '#FFFFFF' },
+  itemCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  itemTitle: { fontSize: 14, fontWeight: '800', color: '#0F172A' },
+  itemSub: { fontSize: 12, color: '#64748B', marginTop: 2 },
+  actionRow: { flexDirection: 'row', gap: 8, marginTop: 10 },
+  actionBtn: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 8 },
+  actionBtnText: { color: '#FFFFFF', fontSize: 11, fontWeight: '800' },
+});

@@ -5,7 +5,16 @@ export type MobileRoute =
   | 'rankings'
   | 'profile'
   | 'scorer'
-  | 'players';
+  | 'players'
+  | 'cms_dashboard'
+  | 'cms_tournaments'
+  | 'cms_teams'
+  | 'cms_players'
+  | 'cms_matches'
+  | 'cms_registrations'
+  | 'cms_accounts'
+  | 'cms_settings'
+  | 'edit_profile';
 
 export type ProfileAction =
   | 'sign_in'
