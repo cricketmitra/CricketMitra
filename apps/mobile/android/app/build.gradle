@@ -91,8 +91,8 @@ android {
         applicationId 'in.cricketmitra.app'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 5
-        versionName "1.0.4"
+        versionCode 6
+        versionName "1.0.5"
         ndk {
             abiFilters "arm64-v8a"
         }
@@ -103,16 +103,6 @@ android {
             storePassword 'android'
             keyAlias 'androiddebugkey'
             keyPassword 'android'
-            v1SigningEnabled true
-            v2SigningEnabled true
-        }
-        release {
-            storeFile file('release.keystore')
-            storePassword 'cricketmitra123'
-            keyAlias 'cricketmitra'
-            keyPassword 'cricketmitra123'
-            v1SigningEnabled true
-            v2SigningEnabled true
         }
     }
     buildTypes {
@@ -120,11 +110,12 @@ android {
             signingConfig signingConfigs.debug
         }
         release {
-            def releaseKeystore = file('release.keystore')
-            signingConfig releaseKeystore.exists() ? signingConfigs.release : signingConfigs.debug
-            shrinkResources false
-            minifyEnabled false
-            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
+            // Caution! In production, you need to generate your own keystore file.
+            // see https://reactnative.dev/docs/signed-apk-android.
+            signingConfig signingConfigs.debug
+            shrinkResources (findProperty('android.enableShrinkResourcesInReleaseBuilds')?.toBoolean() ?: false)
+            minifyEnabled enableProguardInReleaseBuilds
+            proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
             crunchPngs (findProperty('android.enablePngCrunchInReleaseBuilds')?.toBoolean() ?: true)
         }
     }
