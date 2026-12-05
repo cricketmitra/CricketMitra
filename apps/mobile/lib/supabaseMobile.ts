@@ -494,3 +494,51 @@ export async function deleteMobilePlayerInSupabase(id: string): Promise<boolean>
     return false;
   }
 }
+
+export async function fetchMobileTeamPlayers(teamName?: string, locality?: string) {
+  try {
+    const all = await fetchSupabasePlayers();
+    if (!Array.isArray(all)) return [];
+    const teamLower = (teamName || '').trim().toLowerCase();
+    const locLower = (locality || '').trim().toLowerCase();
+    if (!teamLower && !locLower) return all.slice(0, 25);
+    const filtered = all.filter((p: any) => {
+      const pTeam = String(p.team_name || p.team || '').toLowerCase();
+      const pCity = String(p.city || '').toLowerCase();
+      return (
+        (teamLower && pTeam.includes(teamLower)) ||
+        (locLower && pCity.includes(locLower.split(',')[0].trim()))
+      );
+    });
+    return (filtered.length > 0 ? filtered : all).slice(0, 25);
+  } catch {
+    return [];
+  }
+}
+
+export async function createMobileMatchInSupabase(payload: {
+  teamA: string;
+  teamB: string;
+  venue: string;
+  overs: number;
+  matchType?: string;
+}): Promise<boolean> {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/matches`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        team_a_name: payload.teamA.trim(),
+        team_b_name: payload.teamB.trim(),
+        venue: payload.venue.trim() || 'Local Cricket Ground',
+        overs: payload.overs || 10,
+        match_type: payload.matchType || `T${payload.overs || 10}`,
+        status: 'upcoming',
+        start_time: new Date().toISOString(),
+      }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}

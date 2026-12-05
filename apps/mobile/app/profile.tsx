@@ -29,6 +29,8 @@ import {
   fetchSupabasePlayers,
   updateMobilePlayerInSupabase,
   deleteMobilePlayerInSupabase,
+  fetchMobileTeamPlayers,
+  createMobileMatchInSupabase,
 } from '../lib/supabaseMobile';
 
 export default function MobileProfileScreen() {
@@ -40,6 +42,13 @@ export default function MobileProfileScreen() {
   const [showTeamModal, setShowTeamModal] = useState(false);
   const [showScorerModal, setShowScorerModal] = useState(false);
   const [showAdminModal, setShowAdminModal] = useState(false);
+  const [showMatchModal, setShowMatchModal] = useState(false);
+
+  const [matchTeamA, setMatchTeamA] = useState('');
+  const [matchTeamB, setMatchTeamB] = useState('');
+  const [matchVenue, setMatchVenue] = useState('Gandhi Maidan, Sarotiya');
+  const [matchOvers, setMatchOvers] = useState('10');
+  const [creatingMatch, setCreatingMatch] = useState(false);
 
   const [loginId, setLoginId] = useState('');
   const [loginPass, setLoginPass] = useState('');
@@ -60,8 +69,16 @@ export default function MobileProfileScreen() {
   const [squadPlayers, setSquadPlayers] = useState<any[]>([]);
 
   const loadCaptainSquad = async () => {
-    const plys = await fetchSupabasePlayers();
-    setSquadPlayers(Array.isArray(plys) ? plys.slice(0, 20) : []);
+    if (currentUser.role === 'admin') {
+      const plys = await fetchSupabasePlayers();
+      setSquadPlayers(Array.isArray(plys) ? plys.slice(0, 25) : []);
+      return;
+    }
+    const plys = await fetchMobileTeamPlayers(
+      teamEditName || currentUser.teams[0],
+      currentUser.locality
+    );
+    setSquadPlayers(plys);
   };
 
   const loadAdminData = async () => {
@@ -286,6 +303,20 @@ export default function MobileProfileScreen() {
               <View style={{ flex: 1 }}>
                 <Text style={styles.toolTitle}>Host: Create Scorer Login ID</Text>
                 <Text style={styles.toolSub}>Create official scorer credentials in Supabase</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.toolRow}
+              onPress={() => setShowMatchModal(true)}
+            >
+              <View style={[styles.toolIcon, { backgroundColor: '#DCFCE7' }]}>
+                <Ionicons name="calendar-outline" size={20} color="#166534" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.toolTitle}>Host / Admin: Schedule New Match</Text>
+                <Text style={styles.toolSub}>Create a live/upcoming fixture directly from mobile</Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
             </TouchableOpacity>
@@ -1057,6 +1088,84 @@ export default function MobileProfileScreen() {
                   </View>
                 </View>
               ))}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Host / Admin: Schedule New Match Modal */}
+      <Modal
+        visible={showMatchModal}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setShowMatchModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Schedule New Match</Text>
+              <TouchableOpacity onPress={() => setShowMatchModal(false)}>
+                <Ionicons name="close" size={24} color="#1E293B" />
+              </TouchableOpacity>
+            </View>
+            <ScrollView style={styles.modalScroll}>
+              <Text style={styles.toolSub}>Team A Name *</Text>
+              <TextInput
+                style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, color: '#0F172A' }}
+                placeholder="e.g. Sarotiya Super Kings"
+                value={matchTeamA}
+                onChangeText={setMatchTeamA}
+              />
+              <Text style={styles.toolSub}>Team B Name *</Text>
+              <TextInput
+                style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, color: '#0F172A' }}
+                placeholder="e.g. Mahagama Royals"
+                value={matchTeamB}
+                onChangeText={setMatchTeamB}
+              />
+              <Text style={styles.toolSub}>Ground / Venue</Text>
+              <TextInput
+                style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, color: '#0F172A' }}
+                value={matchVenue}
+                onChangeText={setMatchVenue}
+              />
+              <Text style={styles.toolSub}>Overs</Text>
+              <TextInput
+                style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 12, color: '#0F172A' }}
+                value={matchOvers}
+                onChangeText={setMatchOvers}
+                keyboardType="number-pad"
+              />
+              <TouchableOpacity
+                style={[styles.switchRoleBtn, { justifyContent: 'center', backgroundColor: '#16A36A' }]}
+                disabled={creatingMatch}
+                onPress={async () => {
+                  if (!matchTeamA.trim() || !matchTeamB.trim()) {
+                    Alert.alert('Missing Teams', 'Please enter both Team A and Team B names.');
+                    return;
+                  }
+                  setCreatingMatch(true);
+                  const ok = await createMobileMatchInSupabase({
+                    teamA: matchTeamA,
+                    teamB: matchTeamB,
+                    venue: matchVenue,
+                    overs: parseInt(matchOvers, 10) || 10,
+                  });
+                  setCreatingMatch(false);
+                  if (ok) {
+                    Alert.alert('Match Scheduled', `${matchTeamA.trim()} vs ${matchTeamB.trim()} added!`);
+                    setMatchTeamA('');
+                    setMatchTeamB('');
+                    setShowMatchModal(false);
+                  } else {
+                    Alert.alert('Failed', 'Could not schedule match in Supabase.');
+                  }
+                }}
+              >
+                <Text style={[styles.switchRoleBtnText, { flex: 0, color: '#FFFFFF' }]}>
+                  {creatingMatch ? 'Scheduling...' : 'Create Match Fixture'}
+                </Text>
+              </TouchableOpacity>
             </ScrollView>
           </View>
         </View>
