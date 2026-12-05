@@ -243,7 +243,29 @@ export default function MobileHomeScreen() {
         </View>
       </View>
 
-      <View style={{ height: 30 }} />
+      <View
+        style={{
+          marginHorizontal: 16,
+          marginTop: 14,
+          marginBottom: 8,
+          paddingVertical: 12,
+          paddingHorizontal: 16,
+          borderRadius: 16,
+          backgroundColor: '#102D24',
+          borderWidth: 1,
+          borderColor: '#16A36A',
+          alignItems: 'center',
+        }}
+      >
+        <Text style={{ color: '#A7F3D0', fontSize: 10, fontWeight: '700', letterSpacing: 0.8 }}>
+          CRICKETMITRA OFFICIAL
+        </Text>
+        <Text style={{ color: '#F4B942', fontSize: 12, fontWeight: '900', marginTop: 2 }}>
+          Developed &amp; Designed by Muzaffar Iqbal Ishaati
+        </Text>
+      </View>
+
+      <View style={{ height: 24 }} />
 
       {/* Universal Search Results Modal */}
       <Modal

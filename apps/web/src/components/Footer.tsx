@@ -252,7 +252,7 @@ export default function Footer() {
               <Smartphone size={20} />
             </div>
             <div>
-              <div className="text-sm font-black text-white">CricketMitra Android App (v1.0.12)</div>
+              <div className="text-sm font-black text-white">CricketMitra Android App (v1.0.15)</div>
               <div className="text-xs text-emerald-300">
                 Offline ground scoring, live scorecards &amp; tournament leaderboards
               </div>
@@ -280,6 +280,9 @@ export default function Footer() {
         {/* Bottom Copyright & Community Credit */}
         <div className="pt-6 border-t border-emerald-900/60 flex flex-col sm:flex-row justify-between items-center gap-4 text-xs text-emerald-400/80">
           <p>© {new Date().getFullYear()} {branding.site_name}. Built for grassroots cricket tournaments.</p>
+          <p className="text-[#F4B942] font-bold tracking-wide text-center">
+            Developed &amp; Designed by Muzaffar Iqbal Ishaati
+          </p>
           <p className="flex items-center gap-1.5">
             Crafted with <Heart size={13} className="text-red-500 fill-red-500" /> for cricket lovers
           </p>
