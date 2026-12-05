@@ -123,6 +123,7 @@ export default function ImageUpload({
             fileName: prepared.fileName,
             mimeType: prepared.mimeType,
             folder,
+            previousUrl: value && value.includes('drive.google.com') ? value : undefined,
             base64Data: prepared.dataUrl,
           }),
         });

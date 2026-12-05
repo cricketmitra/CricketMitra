@@ -80,6 +80,37 @@ function handleDriveUpload_(data) {
   ).setMimeType(ContentService.MimeType.JSON);
 }
 
+function extractDriveFileId_(input) {
+  if (!input) return "";
+  var str = String(input).trim();
+  var idParam = str.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+  if (idParam) return idParam[1];
+  var pathMatch = str.match(/\/d\/([a-zA-Z0-9_-]+)/);
+  if (pathMatch) return pathMatch[1];
+  if (/^[a-zA-Z0-9_-]{15,}$/.test(str)) return str;
+  return "";
+}
+
+function handleDriveDelete_(data) {
+  var fileId = extractDriveFileId_(data.fileId || data.url || "");
+  if (!fileId) {
+    return ContentService.createTextOutput(
+      JSON.stringify({
+        status: "error",
+        error: "Valid fileId or Google Drive url is required.",
+      })
+    ).setMimeType(ContentService.MimeType.JSON);
+  }
+  DriveApp.getFileById(fileId).setTrashed(true);
+  return ContentService.createTextOutput(
+    JSON.stringify({
+      status: "success",
+      deletedFileId: fileId,
+      timestamp: new Date().toISOString(),
+    })
+  ).setMimeType(ContentService.MimeType.JSON);
+}
+
 function doPost(e) {
   try {
     var raw = e.postData ? e.postData.contents : "{}";
@@ -98,6 +129,10 @@ function doPost(e) {
 
     if (data.action === "upload_drive_file") {
       return handleDriveUpload_(data);
+    }
+
+    if (data.action === "delete_drive_file") {
+      return handleDriveDelete_(data);
     }
 
     var recipient = data.to;

@@ -18,6 +18,7 @@ import {
   changeMobilePasswordInSupabase,
   updateMobileTeamInSupabase,
   addMobilePlayerToSupabase,
+  uploadMobileMediaToDrive,
 } from '../lib/supabaseMobile';
 
 export default function MobileProfileScreen() {
@@ -29,6 +30,8 @@ export default function MobileProfileScreen() {
   const [showTeamModal, setShowTeamModal] = useState(false);
   const [editName, setEditName] = useState(currentUser.name);
   const [editPhone, setEditPhone] = useState(currentUser.phone);
+  const [editPhotoData, setEditPhotoData] = useState('');
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [newPassword, setNewPassword] = useState('');
   const [teamEditName, setTeamEditName] = useState(currentUser.teams[0] || 'Mahagama Royals');
   const [newPlayerName, setNewPlayerName] = useState('');
@@ -347,6 +350,51 @@ export default function MobileProfileScreen() {
                 }}
               >
                 <Text style={[styles.switchRoleBtnText, { flex: 0 }]}>Save Profile</Text>
+              </TouchableOpacity>
+
+              <Text style={styles.toolSub}>Upload Profile Photo to Google Drive (Base64 / Data URL)</Text>
+              <TextInput
+                style={{
+                  backgroundColor: '#F8FAFC',
+                  borderWidth: 1,
+                  borderColor: '#CBD5E1',
+                  borderRadius: 10,
+                  padding: 10,
+                  marginBottom: 10,
+                  color: '#0F172A',
+                }}
+                placeholder="Paste image data:image/...;base64,..."
+                value={editPhotoData}
+                onChangeText={setEditPhotoData}
+                autoCapitalize="none"
+              />
+              <TouchableOpacity
+                style={[styles.switchRoleBtn, { justifyContent: 'center', marginBottom: 16, backgroundColor: '#16A36A' }]}
+                disabled={uploadingPhoto}
+                onPress={async () => {
+                  if (!editPhotoData.trim()) {
+                    Alert.alert('Photo Required', 'Paste an image data URL or base64 string first.');
+                    return;
+                  }
+                  setUploadingPhoto(true);
+                  const res = await uploadMobileMediaToDrive({
+                    fileName: `profile-${currentUser.role}-${Date.now()}.png`,
+                    mimeType: 'image/png',
+                    folder: 'profiles',
+                    base64Data: editPhotoData.trim(),
+                  });
+                  setUploadingPhoto(false);
+                  if (res.success && res.url) {
+                    setEditPhotoData(res.url);
+                    Alert.alert('Uploaded to Google Drive', `Saved URL:\n${res.url}`);
+                  } else {
+                    Alert.alert('Upload Failed', res.error || 'Could not upload to Google Drive');
+                  }
+                }}
+              >
+                <Text style={[styles.switchRoleBtnText, { flex: 0 }]}>
+                  {uploadingPhoto ? 'Uploading to Google Drive...' : 'Upload Photo to Google Drive'}
+                </Text>
               </TouchableOpacity>
 
               <Text style={styles.toolSub}>New Password (min 6 chars)</Text>

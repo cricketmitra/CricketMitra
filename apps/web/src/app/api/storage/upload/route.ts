@@ -16,6 +16,7 @@ export async function POST(req: Request) {
     let mimeType = 'image/png';
     let cleanBase64 = '';
     let folder = 'general';
+    let previousUrl = '';
 
     const contentType = req.headers.get('content-type') || '';
 
@@ -23,8 +24,12 @@ export async function POST(req: Request) {
       const formData = await req.formData();
       const file = formData.get('file');
       const folderField = formData.get('folder');
+      const prevField = formData.get('previousUrl');
       if (typeof folderField === 'string' && folderField.trim()) {
         folder = folderField.trim();
+      }
+      if (typeof prevField === 'string' && prevField.trim()) {
+        previousUrl = prevField.trim();
       }
       if (!(file instanceof File)) {
         return NextResponse.json(
@@ -52,6 +57,7 @@ export async function POST(req: Request) {
       }
       fileName = body.fileName || fileName;
       folder = body.folder || folder;
+      previousUrl = typeof body.previousUrl === 'string' ? body.previousUrl : '';
       const parsed = stripDataUrlPrefix(
         String(body.base64Data || body.dataUrl),
         body.mimeType || mimeType
@@ -100,6 +106,22 @@ export async function POST(req: Request) {
       const driveJson = await driveRes.json().catch(() => null);
 
       if (driveRes.ok && driveJson?.status === 'success' && driveJson?.url) {
+        if (
+          previousUrl &&
+          previousUrl.includes('drive.google.com') &&
+          previousUrl !== driveJson.url
+        ) {
+          // Best-effort cleanup of replaced Google Drive media to preserve 15 GB free quota
+          fetch(webhookUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              secret: process.env.GOOGLE_APPS_SCRIPT_SECRET || undefined,
+              action: 'delete_drive_file',
+              url: previousUrl,
+            }),
+          }).catch(() => {});
+        }
         return NextResponse.json({
           success: true,
           storage: 'google_drive',

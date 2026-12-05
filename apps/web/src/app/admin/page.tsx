@@ -248,10 +248,25 @@ export default function AdminCMSPage() {
       setRegActionMessage(`Registration for "${reg.team_name}" approved successfully!`);
       addAuditLog('REGISTRATION_APPROVED', `${reg.team_name} approved for ${reg.tournament_name || 'tournament'}`);
       setTimeout(() => setRegActionMessage(null), 3500);
+
+      const recipientEmail = (reg as any).captain_email || (reg as any).email;
+      if (recipientEmail) {
+        fetch('/api/notifications/send-email', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            to: recipientEmail,
+            subject: `Team Approved: ${reg.team_name} — ${reg.tournament_name || 'CricketMitra Tournament'}`,
+            title: 'Tournament Registration Approved!',
+            message: `Congratulations ${reg.captain_name || 'Captain'},\n\nYour team "${reg.team_name}" has been officially approved for ${reg.tournament_name || 'the tournament'}.\n\nPlease check the tournament fixtures and arrive at the ground 30 minutes before your scheduled match.`,
+          }),
+        }).catch(() => {});
+      }
     }
   };
 
   const handleRejectRegistration = async (regId: string, teamName: string) => {
+    const targetReg = registrations.find((r) => r.id === regId);
     const success = await updateRegistrationStatus(regId, 'rejected');
     if (success) {
       setRegistrations((prev) =>
@@ -260,6 +275,20 @@ export default function AdminCMSPage() {
       setRegActionMessage(`Registration for "${teamName}" rejected.`);
       addAuditLog('REGISTRATION_REJECTED', `${teamName} rejected`);
       setTimeout(() => setRegActionMessage(null), 3500);
+
+      const recipientEmail = (targetReg as any)?.captain_email || (targetReg as any)?.email;
+      if (recipientEmail) {
+        fetch('/api/notifications/send-email', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            to: recipientEmail,
+            subject: `Registration Update: ${teamName} — CricketMitra`,
+            title: 'Tournament Registration Update',
+            message: `Hello ${targetReg?.captain_name || 'Captain'},\n\nYour registration for "${teamName}" in ${targetReg?.tournament_name || 'the tournament'} could not be approved at this time. Please contact the tournament organizer for details.`,
+          }),
+        }).catch(() => {});
+      }
     }
   };
 

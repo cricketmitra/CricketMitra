@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getMatchById, getScoreSnapshot } from '../../../lib/supabaseClient';
 import MatchHeaderScorerButton from '../../../components/MatchHeaderScorerButton';
+import MatchShareButton from '../../../components/MatchShareButton';
 import MatchCenterTabs from '../../../components/MatchCenterTabs';
 import MatchTossAndSponsorBar from '../../../components/MatchTossAndSponsorBar';
 import {
@@ -46,7 +47,17 @@ export default async function MatchDetailPage({
             <span>All Matches</span>
           </Link>
 
-          <MatchHeaderScorerButton matchId={match.id} />
+          <div className="flex items-center gap-2">
+            <MatchShareButton
+              matchId={match.id}
+              teamA={match.team_a_name}
+              teamB={match.team_b_name}
+              scoreSummary={`${snapshot.total_runs}/${snapshot.total_wickets} (${snapshot.overs_formatted} ov)`}
+              statusLabel={snapshot.status === 'in_progress' ? 'LIVE' : snapshot.status.toUpperCase()}
+              venue={match.venue}
+            />
+            <MatchHeaderScorerButton matchId={match.id} />
+          </div>
         </div>
       </div>
 
