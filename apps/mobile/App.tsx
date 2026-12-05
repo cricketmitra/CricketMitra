@@ -1,18 +1,23 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Alert,
+  Modal,
   SafeAreaView,
+  ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { MobileRoute, navStore } from './lib/navStore';
+import { MobileRoute, navStore, ProfileAction } from './lib/navStore';
 import { cricketStore } from './lib/cricketStore';
 import { offlineScoringDb } from './lib/sqliteStore';
-import { authStore } from './lib/authStore';
+import { authStore, MobileUserProfile } from './lib/authStore';
+import { loginMobileAccount } from './lib/supabaseMobile';
 import InAppUpdaterModal from './components/InAppUpdaterModal';
 
 import MobileHomeScreen from './app/index';
@@ -83,19 +88,39 @@ const TABS: Array<{
 
 export default function App() {
   const [route, setRoute] = useState<MobileRoute>(navStore.getCurrent());
+  const [currentUser, setCurrentUser] = useState<MobileUserProfile>(
+    authStore.getCurrentUser()
+  );
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [authReady, setAuthReady] = useState(false);
+  const [gateLoginId, setGateLoginId] = useState('');
+  const [gatePassword, setGatePassword] = useState('');
+  const [gateLoading, setGateLoading] = useState(false);
 
   useEffect(() => {
-    authStore.hydrateFromStorage();
+    authStore.hydrateFromStorage().finally(() => setAuthReady(true));
     cricketStore.syncFromSupabase();
     const syncTimer = setInterval(() => {
       offlineScoringDb.flushSyncQueue().catch(() => {});
     }, 20000);
-    const unsub = navStore.subscribe(setRoute);
+    const unsubNav = navStore.subscribe(setRoute);
+    const unsubAuth = authStore.subscribe(setCurrentUser);
     return () => {
       clearInterval(syncTimer);
-      unsub();
+      unsubNav();
+      unsubAuth();
     };
   }, []);
+
+  const openActionFromDrawer = (action: ProfileAction) => {
+    setDrawerOpen(false);
+    navStore.openProfileAction(action);
+  };
+
+  const navigateFromDrawer = (target: MobileRoute) => {
+    setDrawerOpen(false);
+    navStore.navigate(target);
+  };
 
   const isSubRoute = route === 'scorer' || route === 'players';
 
@@ -119,14 +144,157 @@ export default function App() {
     }
   };
 
+  if (authReady && currentUser.role === 'spectator') {
+    return (
+      <SafeAreaProvider>
+        <MobileErrorBoundary>
+          <SafeAreaView style={styles.root}>
+            <StatusBar style="light" backgroundColor="#102D24" />
+            <ScrollView
+              contentContainerStyle={{
+                flexGrow: 1,
+                justifyContent: 'center',
+                padding: 24,
+                backgroundColor: '#102D24',
+              }}
+            >
+              <View style={{ alignItems: 'center', marginBottom: 24 }}>
+                <View
+                  style={{
+                    width: 64,
+                    height: 64,
+                    borderRadius: 20,
+                    backgroundColor: '#16A36A',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    marginBottom: 12,
+                  }}
+                >
+                  <Ionicons name="shield-checkmark" size={34} color="#F4B942" />
+                </View>
+                <Text style={{ fontSize: 26, fontWeight: '900', color: '#F4B942' }}>
+                  CRICKETMITRA
+                </Text>
+                <Text style={{ fontSize: 12, color: '#A7F3D0', marginTop: 4, textAlign: 'center' }}>
+                  Sign in with your Official ID (Admin, Tournament Host, Scorer, or Team Captain)
+                </Text>
+              </View>
+
+              <View
+                style={{
+                  backgroundColor: '#FFFFFF',
+                  borderRadius: 20,
+                  padding: 20,
+                  gap: 12,
+                }}
+              >
+                <Text style={{ fontSize: 12, fontWeight: '800', color: '#334155' }}>
+                  LOGIN ID / USERNAME
+                </Text>
+                <TextInput
+                  style={{
+                    backgroundColor: '#F8FAFC',
+                    borderWidth: 1,
+                    borderColor: '#CBD5E1',
+                    borderRadius: 12,
+                    padding: 12,
+                    color: '#0F172A',
+                  }}
+                  placeholder="Enter your Login ID"
+                  value={gateLoginId}
+                  onChangeText={setGateLoginId}
+                  autoCapitalize="none"
+                />
+
+                <Text style={{ fontSize: 12, fontWeight: '800', color: '#334155' }}>
+                  PASSWORD
+                </Text>
+                <TextInput
+                  style={{
+                    backgroundColor: '#F8FAFC',
+                    borderWidth: 1,
+                    borderColor: '#CBD5E1',
+                    borderRadius: 12,
+                    padding: 12,
+                    color: '#0F172A',
+                  }}
+                  placeholder="Enter your Password"
+                  value={gatePassword}
+                  onChangeText={setGatePassword}
+                  secureTextEntry
+                />
+
+                <TouchableOpacity
+                  disabled={gateLoading}
+                  onPress={async () => {
+                    setGateLoading(true);
+                    const res = await loginMobileAccount(gateLoginId, gatePassword);
+                    setGateLoading(false);
+                    if (res.success && res.user) {
+                      authStore.setUserProfile({
+                        id: res.user.id,
+                        name: res.user.name,
+                        phone: res.user.phone,
+                        role: res.user.role,
+                        locality: 'Godda, Jharkhand',
+                        baseGround: 'CricketMitra Ground',
+                        digitalId: res.user.digitalId,
+                        inaamTokens: 0,
+                        teams: res.user.teams,
+                      });
+                      setGatePassword('');
+                    } else {
+                      Alert.alert('Sign In Failed', res.error || 'Invalid Login ID or Password');
+                    }
+                  }}
+                  style={{
+                    backgroundColor: '#16A36A',
+                    paddingVertical: 14,
+                    borderRadius: 12,
+                    alignItems: 'center',
+                    marginTop: 6,
+                  }}
+                >
+                  <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '900' }}>
+                    {gateLoading ? 'Signing In...' : 'Sign In'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              <Text
+                style={{
+                  color: '#F4B942',
+                  fontSize: 11,
+                  fontWeight: '800',
+                  textAlign: 'center',
+                  marginTop: 24,
+                }}
+              >
+                Developed &amp; Designed by Muzaffar Iqbal Ishaati
+              </Text>
+            </ScrollView>
+            <InAppUpdaterModal />
+          </SafeAreaView>
+        </MobileErrorBoundary>
+      </SafeAreaProvider>
+    );
+  }
+
   return (
     <SafeAreaProvider>
       <MobileErrorBoundary>
         <SafeAreaView style={styles.root}>
           <StatusBar style="light" backgroundColor="#102D24" />
 
-          {/* Header */}
+          {/* Header with Hamburger Menu */}
           <View style={styles.header}>
+            <TouchableOpacity
+              onPress={() => setDrawerOpen(true)}
+              style={{ marginRight: 10, padding: 4 }}
+              accessibilityLabel="Open Menu"
+            >
+              <Ionicons name="menu" size={24} color="#F4B942" />
+            </TouchableOpacity>
             {isSubRoute && (
               <TouchableOpacity
                 onPress={() => navStore.navigate('index')}
@@ -135,8 +303,208 @@ export default function App() {
                 <Ionicons name="arrow-back" size={20} color="#F4B942" />
               </TouchableOpacity>
             )}
-            <Text style={styles.headerTitle}>{ROUTE_TITLES[route]}</Text>
+            <Text style={[styles.headerTitle, { flex: 1 }]}>{ROUTE_TITLES[route]}</Text>
+            <TouchableOpacity
+              onPress={() =>
+                currentUser.role === 'spectator'
+                  ? navStore.openProfileAction('sign_in')
+                  : setDrawerOpen(true)
+              }
+              style={{
+                backgroundColor: currentUser.role === 'spectator' ? '#16A36A' : '#F4B942',
+                paddingHorizontal: 10,
+                paddingVertical: 5,
+                borderRadius: 10,
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 10,
+                  fontWeight: '900',
+                  color: currentUser.role === 'spectator' ? '#FFFFFF' : '#102D24',
+                }}
+              >
+                {currentUser.role === 'spectator' ? 'SIGN IN' : currentUser.role.toUpperCase()}
+              </Text>
+            </TouchableOpacity>
           </View>
+
+          {/* Hamburger Role-Wise Navigation Drawer */}
+          <Modal
+            visible={drawerOpen}
+            animationType="fade"
+            transparent={true}
+            onRequestClose={() => setDrawerOpen(false)}
+          >
+            <View style={{ flex: 1, flexDirection: 'row', backgroundColor: 'rgba(0,0,0,0.55)' }}>
+              <View style={{ width: '82%', maxWidth: 340, backgroundColor: '#FFFFFF', height: '100%' }}>
+                <View style={{ backgroundColor: '#102D24', paddingTop: 42, paddingBottom: 18, paddingHorizontal: 16 }}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <Text style={{ color: '#F4B942', fontSize: 18, fontWeight: '900' }}>CRICKETMITRA</Text>
+                    <TouchableOpacity onPress={() => setDrawerOpen(false)}>
+                      <Ionicons name="close" size={24} color="#FFFFFF" />
+                    </TouchableOpacity>
+                  </View>
+                  <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '800', marginTop: 10 }}>
+                    {currentUser.name}
+                  </Text>
+                  <Text style={{ color: '#A7F3D0', fontSize: 11, fontWeight: '700', marginTop: 2 }}>
+                    Role: {currentUser.role === 'spectator' ? 'GUEST VIEWER' : currentUser.role.toUpperCase()}
+                  </Text>
+                </View>
+
+                <ScrollView style={{ flex: 1, padding: 14 }}>
+                  {currentUser.role === 'spectator' ? (
+                    <TouchableOpacity
+                      onPress={() => openActionFromDrawer('sign_in')}
+                      style={{ backgroundColor: '#16A36A', padding: 12, borderRadius: 12, flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 }}
+                    >
+                      <Ionicons name="log-in-outline" size={20} color="#FFFFFF" />
+                      <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 13 }}>
+                        Sign In (Admin / Host / Scorer / Captain)
+                      </Text>
+                    </TouchableOpacity>
+                  ) : null}
+
+                  {currentUser.role === 'admin' && (
+                    <View style={{ marginBottom: 14 }}>
+                      <Text style={{ fontSize: 11, fontWeight: '900', color: '#DC2626', marginBottom: 6 }}>
+                        ADMIN DASHBOARD (ALL CONTROLS)
+                      </Text>
+                      {[
+                        { label: 'Approve / Reject Registrations', icon: 'checkmark-done-outline' as const, action: 'admin_registrations' as const },
+                        { label: 'Tournaments (Add / Edit / Delete)', icon: 'trophy-outline' as const, action: 'admin_tournaments' as const },
+                        { label: 'Matches (Live / Complete / Delete)', icon: 'calendar-outline' as const, action: 'admin_matches' as const },
+                        { label: 'Teams (Add / Delete)', icon: 'shield-outline' as const, action: 'admin_teams' as const },
+                        { label: 'Players (Add / Edit / Delete)', icon: 'people-outline' as const, action: 'admin_players' as const },
+                        { label: 'Officials & Login IDs (Create / Toggle)', icon: 'key-outline' as const, action: 'admin_accounts' as const },
+                        { label: 'Schedule New Match Fixture', icon: 'add-circle-outline' as const, action: 'host_schedule_match' as const },
+                      ].map((item) => (
+                        <TouchableOpacity
+                          key={item.action}
+                          onPress={() => openActionFromDrawer(item.action)}
+                          style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
+                        >
+                          <Ionicons name={item.icon} size={18} color="#102D24" />
+                          <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>{item.label}</Text>
+                        </TouchableOpacity>
+                      ))}
+                      <TouchableOpacity
+                        onPress={() => navigateFromDrawer('scorer')}
+                        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
+                      >
+                        <Ionicons name="create-outline" size={18} color="#16A36A" />
+                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Ground Scorer Console</Text>
+                      </TouchableOpacity>
+                    </View>
+                  )}
+
+                  {currentUser.role === 'host' && (
+                    <View style={{ marginBottom: 14 }}>
+                      <Text style={{ fontSize: 11, fontWeight: '900', color: '#B45309', marginBottom: 6 }}>
+                        TOURNAMENT HOST DASHBOARD
+                      </Text>
+                      {[
+                        { label: 'Approve / Reject Team Registrations', icon: 'checkmark-done-outline' as const, action: 'host_registrations' as const },
+                        { label: 'Create Scorer Login ID', icon: 'person-add-outline' as const, action: 'host_create_scorer' as const },
+                        { label: 'Schedule Match Fixture', icon: 'calendar-outline' as const, action: 'host_schedule_match' as const },
+                      ].map((item) => (
+                        <TouchableOpacity
+                          key={item.action}
+                          onPress={() => openActionFromDrawer(item.action)}
+                          style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
+                        >
+                          <Ionicons name={item.icon} size={18} color="#102D24" />
+                          <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>{item.label}</Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  )}
+
+                  {currentUser.role === 'scorer' && (
+                    <View style={{ marginBottom: 14 }}>
+                      <Text style={{ fontSize: 11, fontWeight: '900', color: '#16A36A', marginBottom: 6 }}>
+                        SCORER DASHBOARD
+                      </Text>
+                      <TouchableOpacity
+                        onPress={() => navigateFromDrawer('scorer')}
+                        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
+                      >
+                        <Ionicons name="create-outline" size={18} color="#16A36A" />
+                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Open Ground Scorer Console</Text>
+                      </TouchableOpacity>
+                    </View>
+                  )}
+
+                  {currentUser.role === 'captain' && (
+                    <View style={{ marginBottom: 14 }}>
+                      <Text style={{ fontSize: 11, fontWeight: '900', color: '#0369A1', marginBottom: 6 }}>
+                        TEAM CAPTAIN DASHBOARD
+                      </Text>
+                      <TouchableOpacity
+                        onPress={() => openActionFromDrawer('captain_team')}
+                        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
+                      >
+                        <Ionicons name="shield-outline" size={18} color="#16A36A" />
+                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Manage Team &amp; Squad Players</Text>
+                      </TouchableOpacity>
+                    </View>
+                  )}
+
+                  <Text style={{ fontSize: 11, fontWeight: '900', color: '#64748B', marginBottom: 6 }}>
+                    BROWSE CRICKETMITRA
+                  </Text>
+                  {[
+                    { label: 'Home', icon: 'home-outline' as const, route: 'index' as MobileRoute },
+                    { label: 'Tournaments & Join Team', icon: 'trophy-outline' as const, route: 'tournaments' as MobileRoute },
+                    { label: 'Live Matches & Scorecards', icon: 'radio-outline' as const, route: 'live' as MobileRoute },
+                    { label: 'Top 10 Leaderboards', icon: 'podium-outline' as const, route: 'rankings' as MobileRoute },
+                    { label: 'Players Directory', icon: 'people-outline' as const, route: 'players' as MobileRoute },
+                  ].map((nav) => (
+                    <TouchableOpacity
+                      key={nav.route}
+                      onPress={() => navigateFromDrawer(nav.route)}
+                      style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
+                    >
+                      <Ionicons name={nav.icon} size={18} color="#334155" />
+                      <Text style={{ fontSize: 13, fontWeight: '700', color: '#334155' }}>{nav.label}</Text>
+                    </TouchableOpacity>
+                  ))}
+
+                  {currentUser.role !== 'spectator' && (
+                    <View style={{ marginTop: 14, gap: 8 }}>
+                      <TouchableOpacity
+                        onPress={() => openActionFromDrawer('edit_profile')}
+                        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 }}
+                      >
+                        <Ionicons name="person-outline" size={18} color="#7C3AED" />
+                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#7C3AED' }}>
+                          Edit Profile &amp; Change Password
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={() => {
+                          authStore.logout();
+                          setDrawerOpen(false);
+                        }}
+                        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, backgroundColor: '#FEE2E2', paddingHorizontal: 12, borderRadius: 10 }}
+                      >
+                        <Ionicons name="log-out-outline" size={18} color="#DC2626" />
+                        <Text style={{ fontSize: 13, fontWeight: '800', color: '#DC2626' }}>Logout</Text>
+                      </TouchableOpacity>
+                    </View>
+                  )}
+
+                  <View style={{ marginTop: 18, paddingTop: 12, borderTopWidth: 1, borderTopColor: '#E2E8F0', alignItems: 'center' }}>
+                    <Text style={{ fontSize: 11, fontWeight: '800', color: '#102D24' }}>
+                      Developed &amp; Designed by Muzaffar Iqbal Ishaati
+                    </Text>
+                  </View>
+                </ScrollView>
+              </View>
+              <TouchableOpacity style={{ flex: 1 }} onPress={() => setDrawerOpen(false)} />
+            </View>
+          </Modal>
 
           {/* Active Screen */}
           <View style={styles.body}>{renderScreen()}</View>

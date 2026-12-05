@@ -1,12 +1,12 @@
 {
-  "versionCode": 16,
-  "versionName": "1.0.15",
+  "versionCode": 17,
+  "versionName": "1.0.16",
   "apkUrl": "https://github.com/cricketmitra/CricketMitra/releases/latest/download/app-release.apk",
   "changelog": [
-    "Full 6-Tab Admin Control Center in Android App (Matches, Teams, Accounts, Players, Tournaments, Registrations)",
-    "Complete Host, Scorer & Captain Role Actions After Login",
-    "Real Credential Sign-In Form & Persistent SQLite Session",
-    "Synced APK versionCode & versionName from version.json",
-    "Google Drive Cloud Media Upload & Haptic Ground Scoring"
+    "Mandatory Login Screen on App Launch (No Guest Auto-Login)",
+    "Top-Left Hamburger Menu Drawer with Role-Wise Dashboard Controls",
+    "Full 6-Tab Admin Control Center (Approve/Reject, Add/Edit/Delete)",
+    "Creator Credit: Developed & Designed by Muzaffar Iqbal Ishaati",
+    "Synced APK versionCode & Persistent SQLite Session"
   ]
 }

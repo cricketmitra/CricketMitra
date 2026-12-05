@@ -620,6 +620,31 @@ export async function fetchMobileTeams() {
   }
 }
 
+export async function createMobileTeamInSupabase(payload: {
+  name: string;
+  city: string;
+  contact_phone?: string;
+}): Promise<boolean> {
+  try {
+    const clean = payload.name.trim();
+    const slug = `${clean.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${Date.now().toString().slice(-4)}`;
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/teams`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        name: clean,
+        short_name: clean.slice(0, 3).toUpperCase(),
+        slug,
+        city: payload.city.trim() || 'Godda',
+        contact_phone: payload.contact_phone?.trim() || '',
+      }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 export async function deleteMobileTeamInSupabase(id: string): Promise<boolean> {
   try {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/teams?id=eq.${encodeURIComponent(id)}`, {

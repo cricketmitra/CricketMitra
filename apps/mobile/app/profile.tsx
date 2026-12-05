@@ -10,7 +10,7 @@ import {
   TextInput,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { navStore } from '../lib/navStore';
+import { navStore, ProfileAction } from '../lib/navStore';
 import { authStore, MobileUserProfile, UserRole, SAMPLE_USERS } from '../lib/authStore';
 import { offlineScoringDb } from '../lib/sqliteStore';
 import {
@@ -32,6 +32,7 @@ import {
   fetchMobileTeamPlayers,
   createMobileMatchInSupabase,
   fetchMobileTeams,
+  createMobileTeamInSupabase,
   deleteMobileTeamInSupabase,
   fetchMobileMatches,
   updateMobileMatchInSupabase,
@@ -125,12 +126,72 @@ export default function MobileProfileScreen() {
   const [newPlayerRole, setNewPlayerRole] = useState('Batsman');
   const [pendingCount, setPendingCount] = useState(0);
 
+  const handleProfileAction = (action: ProfileAction) => {
+    switch (action) {
+      case 'sign_in':
+        setShowRoleModal(true);
+        break;
+      case 'edit_profile':
+        setEditName(authStore.getCurrentUser().name);
+        setEditPhone(authStore.getCurrentUser().phone);
+        setShowAccountModal(true);
+        break;
+      case 'captain_team':
+        loadCaptainSquad();
+        setShowTeamModal(true);
+        break;
+      case 'host_create_scorer':
+        setShowScorerModal(true);
+        break;
+      case 'host_schedule_match':
+        setShowMatchModal(true);
+        break;
+      case 'host_registrations':
+      case 'admin_registrations':
+        setAdminTab('registrations');
+        loadAdminData();
+        setShowAdminModal(true);
+        break;
+      case 'admin_tournaments':
+        setAdminTab('tournaments');
+        loadAdminData();
+        setShowAdminModal(true);
+        break;
+      case 'admin_matches':
+        setAdminTab('matches');
+        loadAdminData();
+        setShowAdminModal(true);
+        break;
+      case 'admin_teams':
+        setAdminTab('teams');
+        loadAdminData();
+        setShowAdminModal(true);
+        break;
+      case 'admin_players':
+        setAdminTab('players');
+        loadAdminData();
+        setShowAdminModal(true);
+        break;
+      case 'admin_accounts':
+        setAdminTab('accounts');
+        loadAdminData();
+        setShowAdminModal(true);
+        break;
+    }
+  };
+
   useEffect(() => {
     const unsubscribe = authStore.subscribe((user) => {
       setCurrentUser(user);
     });
     offlineScoringDb.getAllPendingCount().then(setPendingCount);
-    return unsubscribe;
+    const pending = navStore.consumePendingAction();
+    if (pending) handleProfileAction(pending);
+    const unsubAction = navStore.subscribeAction(handleProfileAction);
+    return () => {
+      unsubscribe();
+      unsubAction();
+    };
   }, []);
 
   const handleSelectRole = (role: UserRole) => {
@@ -448,7 +509,7 @@ export default function MobileProfileScreen() {
 
         <View style={styles.appInfoBox}>
           <Text style={styles.appInfoTitle}>CricketMitra Mobile (Android)</Text>
-          <Text style={styles.appInfoSub}>Version 1.0.15 • Package: in.cricketmitra.app</Text>
+          <Text style={styles.appInfoSub}>Version 1.0.16 • Package: in.cricketmitra.app</Text>
           <Text style={[styles.appInfoSub, { color: '#102D24', fontWeight: '800', marginTop: 4 }]}>
             Developed &amp; Designed by Muzaffar Iqbal Ishaati
           </Text>
