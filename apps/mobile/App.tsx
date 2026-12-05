@@ -10,6 +10,7 @@ import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { MobileRoute, navStore } from './lib/navStore';
+import { cricketStore } from './lib/cricketStore';
 
 import MobileHomeScreen from './app/index';
 import MobileTournamentsScreen from './app/tournaments';
@@ -81,6 +82,7 @@ export default function App() {
   const [route, setRoute] = useState<MobileRoute>(navStore.getCurrent());
 
   useEffect(() => {
+    cricketStore.syncFromSupabase();
     return navStore.subscribe(setRoute);
   }, []);
 

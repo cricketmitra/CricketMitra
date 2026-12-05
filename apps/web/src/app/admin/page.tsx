@@ -73,6 +73,15 @@ import {
   TournamentRegistrationItem,
   getTournamentRegistrations,
   updateRegistrationStatus,
+  getTournaments,
+  getTeams,
+  getPlayers,
+  getAllMatches,
+  createTournamentInDb,
+  updateTournamentStatusInDb,
+  deleteTournamentInDb,
+  createTeamInDb,
+  createPlayerInDb,
   supabase,
   isSupabaseConfigured,
 } from '../../lib/supabaseClient';
@@ -445,10 +454,75 @@ export default function AdminCMSPage() {
     { id: 'l4', action: 'LOCALITY_ENABLED', target: 'Banka Sadar (Bihar)', user: 'admin@cricketmitra.in', timestamp: '3 hours ago' },
   ]);
 
-  // Auth bootstrap
+  // Auth bootstrap + Live Supabase hydration
   useEffect(() => {
     setAdminUser(getAdminSession());
     setCheckedAuth(true);
+
+    if (isSupabaseConfigured) {
+      Promise.all([getTournaments(), getTeams(), getPlayers(), getAllMatches()]).then(
+        ([dbTournaments, dbTeams, dbPlayers, dbMatches]) => {
+          setTournaments(
+            dbTournaments.map((t) => ({
+              id: t.id,
+              name: t.name,
+              organizer: t.organizer_name || 'Platform Organizer',
+              locality: t.venue_name,
+              status: t.status,
+              teamsCount: t.registered_teams_count || 0,
+              format: t.match_type || 'T20',
+              ballType: t.ball_type || 'green_tennis',
+              featured: false,
+              entryFee: t.entry_fee || 0,
+              firstPrize: t.prize_first || 0,
+              dates: `${t.start_date} – ${t.end_date}`,
+              banner_url: t.banner_url || '/favicon.svg',
+            }))
+          );
+          setTeams(
+            dbTeams.map((tm) => ({
+              id: tm.id,
+              name: tm.name,
+              shortName: tm.short_name,
+              manager: tm.captain_name || 'Captain',
+              locality: tm.city,
+              playersCount: 15,
+              wins: tm.matches_won || 0,
+              losses: tm.matches_lost || 0,
+              status: 'approved',
+              logo_url: tm.logo_url || '/favicon.svg',
+            }))
+          );
+          setPlayers(
+            dbPlayers.map((pl) => ({
+              id: pl.id,
+              name: pl.full_name,
+              team: pl.teams_played_for?.[0] || pl.city,
+              role: pl.playing_role,
+              runs: pl.runs || 0,
+              wickets: pl.wickets || 0,
+              avg: String(pl.batting_average ?? '0.0'),
+              verified: true,
+              photo_url: pl.profile_photo_url || '',
+            }))
+          );
+          setMatches(
+            dbMatches.map((m) => ({
+              id: m.id,
+              matchNumber: m.round_name || `Match ${m.match_number}`,
+              tournament: m.tournament_name || 'Tournament Match',
+              team1: m.team_a_name,
+              team2: m.team_b_name,
+              score: m.win_margin || (m.status === 'in_progress' ? 'Live' : 'Scheduled'),
+              venue: m.venue,
+              scorer: m.scorer_name || 'Official Scorer',
+              status: m.status,
+              date: m.match_date,
+            }))
+          );
+        }
+      );
+    }
   }, []);
 
   const handleAdminLogin = (e: React.FormEvent) => {
@@ -488,45 +562,63 @@ export default function AdminCMSPage() {
     );
   };
 
-  const updateTournamentStatus = (id: string, newStatus: string) => {
+  const updateTournamentStatus = async (id: string, newStatus: string) => {
     setTournaments((prev) =>
       prev.map((t) => (t.id === id ? { ...t, status: newStatus } : t))
     );
+    await updateTournamentStatusInDb(id, newStatus);
     addAuditLog('TOURNAMENT_STATUS', `${id} changed to ${newStatus}`);
   };
 
-  const deleteTournament = (id: string, name: string) => {
+  const deleteTournament = async (id: string, name: string) => {
     if (confirm(`Are you sure you want to permanently delete tournament "${name}"? This action cannot be undone.`)) {
-      setTournaments((prev) => prev.filter((t) => t.id !== id));
-      addAuditLog('TOURNAMENT_DELETED', `Deleted tournament: ${name}`);
+      const ok = await deleteTournamentInDb(id);
+      if (ok || !isSupabaseConfigured) {
+        setTournaments((prev) => prev.filter((t) => t.id !== id));
+        addAuditLog('TOURNAMENT_DELETED', `Deleted tournament: ${name}`);
+      } else {
+        alert('Database se delete karne me error aaya. Dobara try karein.');
+      }
     }
   };
 
-  const handleApproveTournament = (id: string, name: string) => {
+  const handleApproveTournament = async (id: string, name: string) => {
     setTournaments((prev) =>
-      prev.map((t) => (t.id === id ? { ...t, status: 'approved' } : t))
+      prev.map((t) => (t.id === id ? { ...t, status: 'published' } : t))
     );
+    await updateTournamentStatusInDb(id, 'published');
     addAuditLog('TOURNAMENT_APPROVED', `Admin approved tournament: ${name}`);
   };
 
-  const handleRejectTournament = (id: string, name: string) => {
+  const handleRejectTournament = async (id: string, name: string) => {
     setTournaments((prev) =>
-      prev.map((t) => (t.id === id ? { ...t, status: 'rejected' } : t))
+      prev.map((t) => (t.id === id ? { ...t, status: 'cancelled' } : t))
     );
+    await updateTournamentStatusInDb(id, 'cancelled');
     addAuditLog('TOURNAMENT_REJECTED', `Admin rejected tournament: ${name}`);
   };
 
-  const handleCreateTournament = (e: React.FormEvent) => {
+  const handleCreateTournament = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTourney.name.trim()) return;
 
-    const tourneyId = `t-${Date.now()}`;
+    const dbCreated = await createTournamentInDb({
+      name: newTourney.name.trim(),
+      format: 'knockout',
+      ball_type: newTourney.ballType,
+      venue_name: newTourney.locality,
+      entry_fee: Number(newTourney.entryFee),
+      prize_first: Number(newTourney.firstPrize),
+      status: 'published',
+    });
+
+    const tourneyId = dbCreated?.id || `t-${Date.now()}`;
     const newRecord = {
       id: tourneyId,
       name: newTourney.name.trim(),
       organizer: 'Platform Admin',
       locality: newTourney.locality,
-      status: 'published',
+      status: dbCreated?.status || 'published',
       teamsCount: 0,
       format: newTourney.format,
       ballType: newTourney.ballType,
@@ -552,15 +644,24 @@ export default function AdminCMSPage() {
     addAuditLog('TOURNAMENT_CREATED', newTourney.name);
   };
 
-  const handleCreateTeam = (e: React.FormEvent) => {
+  const handleCreateTeam = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTeam.name.trim()) return;
 
+    const shortCode = newTeam.shortName.trim() || newTeam.name.slice(0, 3).toUpperCase();
+    const dbTeam = await createTeamInDb({
+      name: newTeam.name.trim(),
+      short_name: shortCode,
+      city: newTeam.locality,
+      captain_name: newTeam.manager.trim() || 'Captain',
+      logo_url: newTeam.logo_url || undefined,
+    });
+
     setTeams([
       {
-        id: `tm-${Date.now()}`,
+        id: dbTeam?.id || `tm-${Date.now()}`,
         name: newTeam.name.trim(),
-        shortName: newTeam.shortName.trim() || newTeam.name.slice(0, 3).toUpperCase(),
+        shortName: shortCode,
         manager: newTeam.manager.trim() || 'Captain',
         locality: newTeam.locality,
         playersCount: 15,
@@ -576,13 +677,19 @@ export default function AdminCMSPage() {
     addAuditLog('TEAM_CREATED', newTeam.name);
   };
 
-  const handleCreatePlayer = (e: React.FormEvent) => {
+  const handleCreatePlayer = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newPlayer.name.trim()) return;
 
+    const dbPlayer = await createPlayerInDb({
+      full_name: newPlayer.name.trim(),
+      city: newPlayer.locality,
+      playing_role: newPlayer.role,
+    });
+
     setPlayers([
       {
-        id: `pl-${Date.now()}`,
+        id: dbPlayer?.id || `pl-${Date.now()}`,
         name: newPlayer.name.trim(),
         team: newPlayer.team,
         role: newPlayer.role,

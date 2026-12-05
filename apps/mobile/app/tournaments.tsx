@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { cricketStore, MobileTournament } from '../lib/cricketStore';
+import { insertSupabaseRegistration } from '../lib/supabaseMobile';
 
 export default function MobileTournamentsScreen() {
   const [filter, setFilter] = useState<'all' | 'ongoing' | 'registration_open'>('all');
@@ -46,6 +47,13 @@ export default function MobileTournamentsScreen() {
     );
 
     if (result.success) {
+      insertSupabaseRegistration({
+        tournament_id: selectedTournament.id,
+        team_name: teamName.trim(),
+        captain_name: captainName.trim(),
+        captain_phone: captainPhone.trim(),
+        city_village: selectedTournament.locality,
+      });
       Alert.alert('Success', result.message);
       setShowRegisterModal(false);
       setTeamName('');

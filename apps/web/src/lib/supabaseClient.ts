@@ -231,6 +231,157 @@ export async function updateMatchStreamUrl(
   }
 }
 
+export async function createTournamentInDb(input: {
+  name: string;
+  format?: string;
+  ball_type?: string;
+  venue_name: string;
+  entry_fee?: number;
+  prize_first?: number;
+  start_date?: string;
+  end_date?: string;
+  status?: string;
+  contact_number?: string;
+}): Promise<Tournament | null> {
+  if (!isSupabaseConfigured || !supabase) return null;
+  const slug = `${input.name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')}-${Date.now().toString().slice(-4)}`;
+  const today = new Date().toISOString().split('T')[0];
+  const { data, error } = await supabase
+    .from('tournaments')
+    .insert([
+      {
+        name: input.name,
+        slug,
+        organizer_id: '0c111111-1111-1111-1111-111111111111',
+        locality_id: 'c1111111-1111-1111-1111-111111111111',
+        venue_name: input.venue_name,
+        start_date: input.start_date || today,
+        end_date: input.end_date || today,
+        registration_start_date: today,
+        registration_end_date: input.start_date || today,
+        entry_fee: input.entry_fee ?? 1000,
+        prize_first: input.prize_first ?? 25000,
+        format: input.format || 'knockout',
+        match_type: 'T20',
+        overs: 20,
+        ball_type: input.ball_type || 'green_tennis',
+        team_limit: 16,
+        description: `${input.name} at ${input.venue_name}`,
+        contact_number: input.contact_number || '+91 98765 43210',
+        status: input.status || 'published',
+      },
+    ])
+    .select()
+    .single();
+  if (error) {
+    console.warn('createTournamentInDb error:', error.message);
+    return null;
+  }
+  return data as Tournament;
+}
+
+export async function updateTournamentStatusInDb(
+  id: string,
+  status: string
+): Promise<boolean> {
+  if (!isSupabaseConfigured || !supabase) return false;
+  const { error } = await supabase
+    .from('tournaments')
+    .update({ status, updated_at: new Date().toISOString() })
+    .eq('id', id);
+  return !error;
+}
+
+export async function deleteTournamentInDb(id: string): Promise<boolean> {
+  if (!isSupabaseConfigured || !supabase) return false;
+  const { error } = await supabase.from('tournaments').delete().eq('id', id);
+  return !error;
+}
+
+export async function createTeamInDb(input: {
+  name: string;
+  short_name: string;
+  city: string;
+  captain_name?: string;
+  logo_url?: string;
+}): Promise<Team | null> {
+  if (!isSupabaseConfigured || !supabase) return null;
+  const slug = `${input.name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')}-${Date.now().toString().slice(-4)}`;
+  const { data, error } = await supabase
+    .from('teams')
+    .insert([
+      {
+        name: input.name,
+        short_name: input.short_name,
+        slug,
+        city: input.city,
+        district: 'Godda',
+        captain_name: input.captain_name || 'Captain',
+        logo_url: input.logo_url || null,
+      },
+    ])
+    .select()
+    .single();
+  if (error) {
+    console.warn('createTeamInDb error:', error.message);
+    return null;
+  }
+  return data as Team;
+}
+
+export async function deleteTeamInDb(id: string): Promise<boolean> {
+  if (!isSupabaseConfigured || !supabase) return false;
+  const { error } = await supabase.from('teams').delete().eq('id', id);
+  return !error;
+}
+
+export async function createPlayerInDb(input: {
+  full_name: string;
+  city: string;
+  playing_role?: string;
+}): Promise<Player | null> {
+  if (!isSupabaseConfigured || !supabase) return null;
+  const slug = `${input.full_name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')}-${Date.now().toString().slice(-4)}`;
+  const { data, error } = await supabase
+    .from('players')
+    .insert([
+      {
+        full_name: input.full_name,
+        slug,
+        city: input.city,
+        playing_role: input.playing_role || 'Batsman',
+      },
+    ])
+    .select()
+    .single();
+  if (error) {
+    console.warn('createPlayerInDb error:', error.message);
+    return null;
+  }
+  return data as Player;
+}
+
+export async function deletePlayerInDb(id: string): Promise<boolean> {
+  if (!isSupabaseConfigured || !supabase) return false;
+  const { error } = await supabase.from('players').delete().eq('id', id);
+  return !error;
+}
+
+export async function deleteMatchInDb(id: string): Promise<boolean> {
+  if (!isSupabaseConfigured || !supabase) return false;
+  const { error } = await supabase.from('matches').delete().eq('id', id);
+  return !error;
+}
+
 export async function getTeams(): Promise<Team[]> {
   if (isSupabaseConfigured && supabase) {
     try {

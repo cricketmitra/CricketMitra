@@ -4,6 +4,11 @@
  * tournament host rules, Top 10 leaderboards, and universal search.
  */
 
+import {
+  fetchSupabaseTournaments,
+  fetchSupabasePlayers,
+} from './supabaseMobile';
+
 export interface PlayerRecord {
   id: string;
   name: string;
@@ -590,6 +595,71 @@ class CricketDataStore {
     };
     this.players.push(newPlayer);
     return { player: newPlayer, isNew: true };
+  }
+
+  public async syncFromSupabase(): Promise<void> {
+    try {
+      const [dbTournaments, dbPlayers] = await Promise.all([
+        fetchSupabaseTournaments(),
+        fetchSupabasePlayers(),
+      ]);
+      if (Array.isArray(dbTournaments)) {
+        this.tournaments = dbTournaments.map((t: any) => ({
+          id: t.id,
+          name: t.name,
+          locality: t.venue_name || 'India',
+          dates: `${t.start_date || ''} - ${t.end_date || ''}`,
+          status:
+            t.status === 'ongoing' || t.status === 'completed'
+              ? t.status
+              : 'registration_open',
+          prize: `₹${Number(t.prize_first || 25000).toLocaleString('en-IN')}`,
+          entryFee: `₹${Number(t.entry_fee || 1000).toLocaleString('en-IN')}`,
+          overs: `${t.overs || 20} Overs`,
+          ballType: t.ball_type === 'leather' ? 'Leather' : 'Tennis',
+          hostName: t.organizer_name || 'Tournament Host',
+          hostPhone: t.contact_number || '',
+          rules: {
+            allowReEntry: Boolean(t.allow_team_reentry),
+            allowMultiTeamPlayer: Boolean(t.allow_multi_team_player_in_same_tournament),
+            allowMultiTournamentPlayer: true,
+            maxSquadSize: 15,
+            minSquadSize: 11,
+          },
+          teamsCount: t.registered_teams_count || 0,
+          registeredTeams: [],
+        }));
+      }
+      if (Array.isArray(dbPlayers)) {
+        this.players = dbPlayers.map((p: any) => ({
+          id: p.id,
+          name: p.full_name,
+          phone: p.phone || '',
+          locality: p.city || 'India',
+          role: (p.playing_role as PlayerRecord['role']) || 'Batsman',
+          battingStyle: p.batting_style || 'Right Hand Bat',
+          bowlingStyle: p.bowling_style || 'Right Arm Medium',
+          matchesPlayed: p.matches || 0,
+          totalRuns: p.runs || 0,
+          highestScore: String(p.highest_score || '0'),
+          fifties: p.fifties || 0,
+          hundreds: p.hundreds || 0,
+          strikeRate: Number(p.batting_strike_rate || 0),
+          sixes: p.sixes || 0,
+          fours: p.fours || 0,
+          wickets: p.wickets || 0,
+          economy: Number(p.bowling_economy || 0),
+          bestBowling: p.best_bowling_figures || '0/0',
+          lastPlayedDate: p.last_match_date || '',
+          lastMatch: '',
+          groundsPlayed: p.venues_played_at || [],
+          teamsRepresented: p.teams_played_for || [],
+          verifiedId: p.id,
+        }));
+      }
+    } catch {
+      // Keep offline cache if network unavailable
+    }
   }
 
   public getAllTournaments(): MobileTournament[] {
