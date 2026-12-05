@@ -7,6 +7,7 @@ import {
   classifyPlayerArchetypes,
 } from '../src/scoring/analyticsEngine';
 import { calculatePlayerMVPPoints } from '../src/scoring/mvpCalculator';
+import { extractYouTubeVideoId, getYouTubeEmbedUrl } from '../src/scoring/youtubeHelper';
 
 describe('Analytics & MVP Engine', () => {
   it('computes Manhattan, Worm, and Run Rate series accurately', () => {
@@ -76,5 +77,15 @@ describe('Analytics & MVP Engine', () => {
     assert.ok(mvp.battingPoints > 0);
     assert.ok(mvp.bowlingPoints > 0);
     assert.ok(mvp.fieldingPoints > 0);
+  });
+
+  it('extracts YouTube Live video IDs from watch, live, and youtu.be URLs', () => {
+    assert.equal(extractYouTubeVideoId('https://www.youtube.com/watch?v=dQw4w9WgXcQ'), 'dQw4w9WgXcQ');
+    assert.equal(extractYouTubeVideoId('https://www.youtube.com/live/dQw4w9WgXcQ?feature=share'), 'dQw4w9WgXcQ');
+    assert.equal(extractYouTubeVideoId('https://youtu.be/dQw4w9WgXcQ'), 'dQw4w9WgXcQ');
+    assert.equal(
+      getYouTubeEmbedUrl('https://www.youtube.com/live/dQw4w9WgXcQ'),
+      'https://www.youtube.com/embed/dQw4w9WgXcQ?rel=0&modestbranding=1&playsinline=1'
+    );
   });
 });

@@ -6,12 +6,19 @@ import {
   ScrollView,
   TouchableOpacity,
   Modal,
+  TextInput,
+  Linking,
+  Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { extractYouTubeVideoId } from '@cricketmitra/shared';
 
 export default function MobileLiveScreen() {
   const [showFullScorecard, setShowFullScorecard] = useState(false);
   const [activeScorecardTab, setActiveScorecardTab] = useState<'inn1' | 'inn2'>('inn2');
+  const [ytInput, setYtInput] = useState('');
+  const [ytVideoId, setYtVideoId] = useState<string | null>(null);
+  const [showYtEditor, setShowYtEditor] = useState(false);
 
   const matchData = {
     title: 'SPL 2026 • Match 7 (Super League)',
@@ -41,6 +48,103 @@ export default function MobileLiveScreen() {
       <Text style={styles.subheading}>
         Grassroots live scorecards with ball-by-ball updates from ground scorers.
       </Text>
+
+      {/* YouTube Live Stream + International Broadcast Ticker */}
+      <View style={styles.broadcastCard}>
+        <View style={styles.broadcastTopBar}>
+          <View style={styles.ytBadge}>
+            <Ionicons name="logo-youtube" size={14} color="#FFFFFF" />
+            <Text style={styles.ytBadgeText}>YOUTUBE LIVE + TV TICKER</Text>
+          </View>
+          <TouchableOpacity
+            style={styles.connectStreamBtn}
+            onPress={() => setShowYtEditor((v) => !v)}
+          >
+            <Text style={styles.connectStreamText}>
+              {ytVideoId ? 'Change Stream' : 'Host: Connect YouTube'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        {showYtEditor && (
+          <View style={styles.ytInputRow}>
+            <TextInput
+              style={styles.ytInput}
+              placeholder="Paste YouTube Live URL (youtu.be/... or youtube.com/live/...)"
+              placeholderTextColor="#94A3B8"
+              value={ytInput}
+              onChangeText={setYtInput}
+              autoCapitalize="none"
+            />
+            <TouchableOpacity
+              style={styles.ytSaveBtn}
+              onPress={() => {
+                const id = extractYouTubeVideoId(ytInput);
+                if (!id) {
+                  Alert.alert('Invalid Link', 'Please enter a valid YouTube Live URL.');
+                  return;
+                }
+                setYtVideoId(id);
+                setShowYtEditor(false);
+              }}
+            >
+              <Text style={styles.ytSaveText}>Connect</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        <View style={styles.videoFrame}>
+          <Ionicons name="play-circle" size={44} color="#F4B942" />
+          <Text style={styles.videoTitle}>
+            {ytVideoId
+              ? 'YouTube Live Stream Connected!'
+              : 'Host YouTube Live Stream Ready'}
+          </Text>
+          <Text style={styles.videoSub}>
+            {ytVideoId
+              ? `Stream ID: ${ytVideoId} • Live TV scorebug active below`
+              : 'Tournament host apna YouTube channel live link connect kar sakte hain.'}
+          </Text>
+          {ytVideoId && (
+            <TouchableOpacity
+              style={styles.watchYtBtn}
+              onPress={() =>
+                Linking.openURL(`https://www.youtube.com/watch?v=${ytVideoId}`)
+              }
+            >
+              <Ionicons name="open-outline" size={14} color="#102D24" />
+              <Text style={styles.watchYtText}>Watch Live Video</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+
+        {/* International TV-Style Scorebug Ticker */}
+        <View style={styles.tvTicker}>
+          <View style={styles.tvTickerTop}>
+            <View>
+              <Text style={styles.tvTeam}>{matchData.team2.name}</Text>
+              <Text style={styles.tvScore}>
+                {matchData.team2.score}{' '}
+                <Text style={styles.tvOvers}>({matchData.team2.overs}/20)</Text>
+              </Text>
+            </View>
+            <View style={{ alignItems: 'flex-end' }}>
+              <Text style={styles.tvBat}>
+                ★ {matchData.striker.name} {matchData.striker.runs}({matchData.striker.balls})
+              </Text>
+              <Text style={styles.tvBatSub}>
+                {matchData.nonStriker.name} {matchData.nonStriker.runs}({matchData.nonStriker.balls})
+              </Text>
+            </View>
+          </View>
+          <View style={styles.tvTickerBottom}>
+            <Text style={styles.tvBowl}>
+              🎳 {matchData.bowler.name} {matchData.bowler.wickets}-{matchData.bowler.runs} ({matchData.bowler.overs})
+            </Text>
+            <Text style={styles.tvEq}>Need 47 in 46b</Text>
+          </View>
+        </View>
+      </View>
 
       {/* Main Live Match Card */}
       <View style={styles.matchCard}>
@@ -717,5 +821,161 @@ const styles = StyleSheet.create({
     color: '#475569',
     lineHeight: 18,
     marginTop: 8,
+  },
+  broadcastCard: {
+    backgroundColor: '#0B1F19',
+    borderRadius: 16,
+    overflow: 'hidden',
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#16A36A',
+  },
+  broadcastTopBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    backgroundColor: '#102D24',
+  },
+  ytBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#DC2626',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 99,
+    gap: 4,
+  },
+  ytBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '900',
+  },
+  connectStreamBtn: {
+    backgroundColor: '#064E3B',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#16A36A',
+  },
+  connectStreamText: {
+    color: '#F4B942',
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  ytInputRow: {
+    flexDirection: 'row',
+    padding: 10,
+    gap: 8,
+    backgroundColor: '#091813',
+  },
+  ytInput: {
+    flex: 1,
+    backgroundColor: '#1E293B',
+    color: '#FFFFFF',
+    fontSize: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 8,
+  },
+  ytSaveBtn: {
+    backgroundColor: '#16A36A',
+    paddingHorizontal: 12,
+    justifyContent: 'center',
+    borderRadius: 8,
+  },
+  ytSaveText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  videoFrame: {
+    padding: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  videoTitle: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '900',
+  },
+  videoSub: {
+    color: '#A7F3D0',
+    fontSize: 11,
+    textAlign: 'center',
+  },
+  watchYtBtn: {
+    marginTop: 4,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#F4B942',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 10,
+  },
+  watchYtText: {
+    color: '#102D24',
+    fontSize: 12,
+    fontWeight: '900',
+  },
+  tvTicker: {
+    backgroundColor: '#102D24',
+    borderTopWidth: 2,
+    borderTopColor: '#F4B942',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    gap: 6,
+  },
+  tvTickerTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  tvTeam: {
+    color: '#A7F3D0',
+    fontSize: 10,
+    fontWeight: '800',
+    textTransform: 'uppercase',
+  },
+  tvScore: {
+    color: '#F4B942',
+    fontSize: 18,
+    fontWeight: '900',
+  },
+  tvOvers: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  tvBat: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  tvBatSub: {
+    color: '#CBD5E1',
+    fontSize: 11,
+  },
+  tvTickerBottom: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    borderTopWidth: 1,
+    borderTopColor: '#064E3B',
+    paddingTop: 6,
+  },
+  tvBowl: {
+    color: '#A7F3D0',
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  tvEq: {
+    color: '#F4B942',
+    fontSize: 11,
+    fontWeight: '900',
   },
 });

@@ -1,0 +1,112 @@
+'use client';
+
+import React, { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import type { Match, MatchScoreSnapshot } from '../shared/types/index';
+
+interface BroadcastOverlayTickerProps {
+  match: Match;
+  snapshot: MatchScoreSnapshot;
+}
+
+export default function BroadcastOverlayTicker({
+  match,
+  snapshot,
+}: BroadcastOverlayTickerProps) {
+  const router = useRouter();
+
+  // Auto-refresh every 5 seconds so YouTube/OBS viewers see real-time ball updates
+  useEffect(() => {
+    const id = setInterval(() => {
+      router.refresh();
+    }, 5000);
+    return () => clearInterval(id);
+  }, [router]);
+
+  return (
+    <div className="fixed inset-0 pointer-events-none flex flex-col justify-end p-4 sm:p-6 bg-transparent">
+      <div className="w-full max-w-6xl mx-auto rounded-2xl overflow-hidden shadow-2xl border-2 border-[#F4B942] bg-[#0b1f19]/95 text-white">
+        <div className="px-4 py-1 bg-[#102D24] border-b border-emerald-800 flex items-center justify-between text-[11px] font-black">
+          <span className="text-[#F4B942] uppercase tracking-wider">
+            CricketMitra Live Broadcast
+          </span>
+          <span className="text-emerald-200">
+            {match.team_a_name} vs {match.team_b_name} • {match.venue}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-12 gap-3 items-center px-4 py-2.5">
+          {/* Team & Score */}
+          <div className="col-span-4 flex items-center gap-3">
+            <div>
+              <div className="text-[10px] font-bold uppercase text-emerald-300">
+                {snapshot.batting_team_name}
+              </div>
+              <div className="text-2xl font-black text-[#F4B942] leading-none">
+                {snapshot.total_runs}/{snapshot.total_wickets}
+              </div>
+            </div>
+            <div className="text-xs font-bold">
+              <div>OV {snapshot.overs_formatted} ({match.overs})</div>
+              <div className="text-[11px] text-emerald-300">CRR {snapshot.current_run_rate}</div>
+            </div>
+          </div>
+
+          {/* Batters */}
+          <div className="col-span-4 space-y-0.5 text-xs border-x border-emerald-800/70 px-3">
+            <div className="flex justify-between font-bold">
+              <span className="truncate">★ {snapshot.current_striker.player_name}</span>
+              <span className="text-[#F4B942] font-mono">
+                {snapshot.current_striker.runs} ({snapshot.current_striker.balls})
+              </span>
+            </div>
+            <div className="flex justify-between text-emerald-200">
+              <span className="truncate">{snapshot.current_non_striker.player_name}</span>
+              <span className="font-mono">
+                {snapshot.current_non_striker.runs} ({snapshot.current_non_striker.balls})
+              </span>
+            </div>
+          </div>
+
+          {/* Bowler + Recent Balls + Equation */}
+          <div className="col-span-4 space-y-1 text-xs">
+            <div className="flex justify-between">
+              <span className="font-bold text-emerald-200 truncate">
+                🎳 {snapshot.current_bowler.player_name}
+              </span>
+              <span className="font-mono font-black">
+                {snapshot.current_bowler.wickets}-{snapshot.current_bowler.runs_conceded} (
+                {snapshot.current_bowler.overs_formatted})
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1">
+                {snapshot.recent_balls.slice(-6).map((b, i) => (
+                  <span
+                    key={i}
+                    className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black ${
+                      b.includes('W')
+                        ? 'bg-red-600 text-white'
+                        : b === '6'
+                        ? 'bg-purple-600 text-white'
+                        : b === '4'
+                        ? 'bg-blue-600 text-white'
+                        : 'bg-emerald-900 text-emerald-100'
+                    }`}
+                  >
+                    {b}
+                  </span>
+                ))}
+              </div>
+              {snapshot.runs_needed !== undefined && (
+                <span className="text-[11px] font-black text-[#F4B942]">
+                  Need {snapshot.runs_needed} in {snapshot.balls_remaining}b
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

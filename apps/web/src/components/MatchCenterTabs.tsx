@@ -22,6 +22,7 @@ import {
   generateBallCommentary,
 } from '../shared/scoring/analyticsEngine';
 import { calculatePlayerMVPPoints } from '../shared/scoring/mvpCalculator';
+import YouTubeLiveBroadcastPlayer from './YouTubeLiveBroadcastPlayer';
 
 interface MatchCenterTabsProps {
   match: Match;
@@ -183,6 +184,9 @@ export default function MatchCenterTabs({ match, snapshot }: MatchCenterTabsProp
 
   return (
     <div className="space-y-6">
+      {/* YouTube Live Stream + International TV Score Ticker */}
+      <YouTubeLiveBroadcastPlayer match={match} snapshot={snapshot} />
+
       {/* Action Bar + CricHeroes-Style Tab Strip */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-2 rounded-2xl border border-slate-200 shadow-sm">
         <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
