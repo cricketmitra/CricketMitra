@@ -324,7 +324,7 @@ export async function completeMobileMatchInSupabase(payload: {
 }
 
 const MOBILE_API_BASE =
-  process.env.EXPO_PUBLIC_SITE_URL || 'https://cricketmitra.live';
+  process.env.EXPO_PUBLIC_SITE_URL || 'https://cricketmitra.vercel.app';
 
 export async function uploadMobileMediaToDrive(payload: {
   fileName: string;
@@ -332,25 +332,32 @@ export async function uploadMobileMediaToDrive(payload: {
   base64Data: string;
   folder?: string;
 }): Promise<{ success: boolean; url?: string; storage?: string; error?: string }> {
-  try {
-    const res = await fetch(`${MOBILE_API_BASE}/api/storage/upload`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        fileName: payload.fileName,
-        mimeType: payload.mimeType,
-        folder: payload.folder || 'mobile',
-        base64Data: payload.base64Data,
-      }),
-    });
-    const data = await res.json();
-    if (res.ok && data?.success && data?.url) {
-      return { success: true, url: data.url, storage: data.storage };
+  const endpoints = Array.from(
+    new Set([`${MOBILE_API_BASE}/api/storage/upload`, 'https://cricketmitra.vercel.app/api/storage/upload'])
+  );
+  let lastError = 'Network request failed';
+  for (const endpoint of endpoints) {
+    try {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fileName: payload.fileName,
+          mimeType: payload.mimeType,
+          folder: payload.folder || 'mobile',
+          base64Data: payload.base64Data,
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.success && data?.url) {
+        return { success: true, url: data.url, storage: data.storage };
+      }
+      lastError = data?.error || `HTTP ${res.status}: Upload failed`;
+    } catch (err: any) {
+      lastError = err?.message || 'Network request failed';
     }
-    return { success: false, error: data?.error || 'Upload failed' };
-  } catch (err: any) {
-    return { success: false, error: err?.message || 'Network error' };
   }
+  return { success: false, error: lastError };
 }
 
 export async function loginMobileAccount(

@@ -1,11 +1,10 @@
 {
-  "versionCode": 23,
-  "versionName": "1.0.22",
+  "versionCode": 24,
+  "versionName": "1.0.23",
   "apkUrl": "https://github.com/cricketmitra/CricketMitra/releases/latest/download/app-release.apk",
   "changelog": [
-    "1:1 Unified Login Accounts & Roles across Website and Android App",
-    "Unified Profile & Password Forms (Name, Phone, City/Locality, Photo, Current/New/Confirm Password)",
-    "Live Supabase DB persistence & verification across Web & Mobile",
-    "Organized Role-Based CMS Hamburger Menu & Analytics Dashboard"
+    "All CMS, Profile, Tournament, Match, Player & Scorer screens now open Full Screen instead of popups",
+    "Fixed Profile Photo Google Drive upload endpoint (cricketmitra.vercel.app)",
+    "1:1 Unified Login, Profile & Platform Settings with live Supabase persistence"
   ]
 }

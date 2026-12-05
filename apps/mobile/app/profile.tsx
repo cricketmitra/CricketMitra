@@ -551,7 +551,7 @@ export default function MobileProfileScreen() {
       {/* App Info Footer */}
       <View style={[styles.sectionCard, { alignItems: 'center' }]}>
         <Text style={styles.appInfoTitle}>CricketMitra Mobile (Android)</Text>
-        <Text style={styles.appInfoSub}>Version 1.0.22 • Package: in.cricketmitra.app</Text>
+        <Text style={styles.appInfoSub}>Version 1.0.23 • Package: in.cricketmitra.app</Text>
         <Text style={[styles.appInfoSub, { color: '#102D24', fontWeight: '800', marginTop: 4 }]}>
           Developed &amp; Designed by Muzaffar Iqbal Ishaati
         </Text>
@@ -1972,15 +1972,14 @@ const styles = StyleSheet.create({
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'flex-end',
+    backgroundColor: '#FFFFFF',
   },
   modalContent: {
+    flex: 1,
     backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    maxHeight: '75%',
-    padding: 20,
+    paddingTop: 44,
+    paddingHorizontal: 18,
+    paddingBottom: 24,
   },
   modalHeader: {
     flexDirection: 'row',
