@@ -70,6 +70,7 @@ export default function TournamentTeamRegisterPage() {
   const [logoUrl, setLogoUrl] = useState('');
   const [captainName, setCaptainName] = useState('');
   const [captainPhone, setCaptainPhone] = useState('');
+  const [captainEmail, setCaptainEmail] = useState('');
   const [managerName, setManagerName] = useState('');
   const [managerPhone, setManagerPhone] = useState('');
 
@@ -209,9 +210,22 @@ export default function TournamentTeamRegisterPage() {
       amount_paid: paymentMethod === 'upi' ? tournament?.entry_fee || 0 : 0,
       status: 'pending_approval',
       payment_status: paymentMethod === 'upi' ? 'verified' : 'pay_on_ground',
-      notes: `Registered via Web Portal. Manager: ${managerName || 'N/A'} (${managerPhone || 'N/A'}). Account: ${cleanTeamLoginId.toLowerCase()}`,
+      notes: `Registered via Web Portal. Email: ${captainEmail.trim() || 'N/A'}. Manager: ${managerName || 'N/A'} (${managerPhone || 'N/A'}). Account: ${cleanTeamLoginId.toLowerCase()}`,
       squad: validPlayers,
     };
+
+    if (captainEmail.trim()) {
+      fetch('/api/notifications/send-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          to: captainEmail.trim(),
+          subject: `Registration Received: ${teamName.trim()} — ${tournament?.name || 'CricketMitra'}`,
+          title: 'Tournament Registration Received',
+          message: `Hello ${captainName.trim()},\n\nWe have received your registration for "${teamName.trim()}" (${villageLocality.trim()}) in ${tournament?.name || 'the tournament'}.\n\nYou will receive an email update once the organizer approves your team.`,
+        }),
+      }).catch(() => {});
+    }
 
     try {
       if (isSupabaseConfigured && supabase && tournament?.id) {
@@ -628,6 +642,18 @@ export default function TournamentTeamRegisterPage() {
                 placeholder="e.g. +91 98765 43213"
                 value={captainPhone}
                 onChange={(e) => setCaptainPhone(e.target.value)}
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                Captain Email (Approval &amp; Fixture Alerts)
+              </label>
+              <input
+                type="email"
+                placeholder="e.g. captain@gmail.com"
+                value={captainEmail}
+                onChange={(e) => setCaptainEmail(e.target.value)}
                 className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
               />
             </div>

@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { getMatchById, getScoreSnapshot } from '../../../lib/supabaseClient';
 import MatchHeaderScorerButton from '../../../components/MatchHeaderScorerButton';
 import MatchShareButton from '../../../components/MatchShareButton';
+import MatchPrintButton from '../../../components/MatchPrintButton';
 import MatchCenterTabs from '../../../components/MatchCenterTabs';
 import MatchTossAndSponsorBar from '../../../components/MatchTossAndSponsorBar';
 import {
@@ -37,7 +38,7 @@ export default async function MatchDetailPage({
   return (
     <div className="space-y-6 pb-16">
       {/* Top Banner Navigation */}
-      <div className="bg-[#102D24] text-white py-4 px-4 sm:px-6 lg:px-8 border-b border-emerald-900">
+      <div className="bg-[#102D24] text-white py-4 px-4 sm:px-6 lg:px-8 border-b border-emerald-900 print:hidden">
         <div className="max-w-7xl mx-auto flex items-center justify-between">
           <Link
             href="/matches"
@@ -48,6 +49,7 @@ export default async function MatchDetailPage({
           </Link>
 
           <div className="flex items-center gap-2">
+            <MatchPrintButton />
             <MatchShareButton
               matchId={match.id}
               teamA={match.team_a_name}

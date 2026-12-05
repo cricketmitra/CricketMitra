@@ -1,12 +1,12 @@
 {
-  "versionCode": 13,
-  "versionName": "1.0.12",
+  "versionCode": 14,
+  "versionName": "1.0.13",
   "apkUrl": "https://github.com/cricketmitra/CricketMitra/releases/latest/download/app-release.apk",
   "changelog": [
-    "Live Digital Coin Toss & Ground Sponsor Banner on Web & Mobile",
-    "100% Free Tournament Orange Cap, Purple Cap & MVP Leaderboard",
-    "Match Day QR Verification Pass + Auto Points Table & NRR",
-    "Supabase <200ms Realtime + Interactive Wagon Wheel",
+    "Google Drive Cloud Media Upload for Profile & Team Photos",
+    "Official Email Alerts for Tournament Registration & Approvals",
+    "One-Click WhatsApp Match Summary Share & PDF Scorecard Print",
+    "Live Digital Coin Toss, Wagon Wheel & Supabase <200ms Realtime",
     "In-App Auto-Updater with live progress bar & auto APK cleanup"
   ]
 }

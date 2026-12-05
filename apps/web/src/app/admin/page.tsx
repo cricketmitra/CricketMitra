@@ -249,7 +249,11 @@ export default function AdminCMSPage() {
       addAuditLog('REGISTRATION_APPROVED', `${reg.team_name} approved for ${reg.tournament_name || 'tournament'}`);
       setTimeout(() => setRegActionMessage(null), 3500);
 
-      const recipientEmail = (reg as any).captain_email || (reg as any).email;
+      const notesEmailMatch = reg.notes?.match(/Email:\s*([^\s,;]+@[^\s,;]+)/i);
+      const recipientEmail =
+        (reg as any).captain_email ||
+        (reg as any).email ||
+        (notesEmailMatch && notesEmailMatch[1] !== 'N/A' ? notesEmailMatch[1] : undefined);
       if (recipientEmail) {
         fetch('/api/notifications/send-email', {
           method: 'POST',
@@ -276,7 +280,11 @@ export default function AdminCMSPage() {
       addAuditLog('REGISTRATION_REJECTED', `${teamName} rejected`);
       setTimeout(() => setRegActionMessage(null), 3500);
 
-      const recipientEmail = (targetReg as any)?.captain_email || (targetReg as any)?.email;
+      const notesEmailMatch = targetReg?.notes?.match(/Email:\s*([^\s,;]+@[^\s,;]+)/i);
+      const recipientEmail =
+        (targetReg as any)?.captain_email ||
+        (targetReg as any)?.email ||
+        (notesEmailMatch && notesEmailMatch[1] !== 'N/A' ? notesEmailMatch[1] : undefined);
       if (recipientEmail) {
         fetch('/api/notifications/send-email', {
           method: 'POST',
