@@ -30,7 +30,7 @@ export default function DownloadAppPage() {
         <div className="space-y-4 max-w-xl">
           <div className="inline-flex items-center gap-2 bg-[#16A36A] text-white text-xs font-black px-3 py-1 rounded-full uppercase">
             <Smartphone size={14} />
-            <span>Official Android App • v1.0.1</span>
+            <span>Official Android App • v1.0.2 (Lightweight)</span>
           </div>
 
           <h1 className="text-3xl sm:text-4xl font-black tracking-tight">
@@ -49,7 +49,7 @@ export default function DownloadAppPage() {
               className="inline-flex items-center gap-2 bg-[#F4B942] hover:bg-amber-400 text-[#102D24] font-black text-sm px-6 py-3.5 rounded-2xl shadow-lg transition-all active:scale-95"
             >
               <Download size={18} />
-              <span>Download Android APK (34 MB)</span>
+              <span>Download Android APK</span>
             </a>
 
             <a
