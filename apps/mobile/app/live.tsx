@@ -111,7 +111,7 @@ export default function MobileLiveScreen() {
           <Text style={styles.videoSub}>
             {ytVideoId
               ? `Stream ID: ${ytVideoId} • Live TV scorebug active below`
-              : 'Tournament host apna YouTube channel live link connect kar sakte hain.'}
+              : 'Tournament hosts can connect their YouTube Live stream link.'}
           </Text>
           {ytVideoId && (
             <TouchableOpacity

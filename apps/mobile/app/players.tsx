@@ -42,7 +42,7 @@ export default function MobilePlayersScreen() {
 
   const handleCreatePlayer = async () => {
     if (!newName.trim() || !newPhone.trim() || !newLocality.trim()) {
-      Alert.alert('Required Fields', 'Kripya player ka naam, WhatsApp/mobile number aur locality enter karein.');
+      Alert.alert('Required Fields', 'Please enter player name, phone number, and locality.');
       return;
     }
 
@@ -93,7 +93,7 @@ export default function MobilePlayersScreen() {
     if (!isNew) {
       Alert.alert(
         'Duplicate Profile Detected & Merged',
-        `Player "${player.name}" WhatsApp number (${player.phone}) aur location se pehle se database mein maujood hai!\n\nDuplicate banne se rok diya gaya aur purana profile link kar diya gaya.`
+        `Player "${player.name}" (${player.phone}) already exists at this location. Linked to existing profile.`
       );
       setSelectedPlayer(player);
     } else {

@@ -1,11 +1,11 @@
 {
-  "versionCode": 26,
-  "versionName": "1.0.25",
+  "versionCode": 27,
+  "versionName": "1.0.26",
   "apkUrl": "https://github.com/cricketmitra/CricketMitra/releases/latest/download/app-release.apk",
   "changelog": [
-    "Hamburger Drawer now shows User Avatar, Name & Role (removed redundant Browse section)",
-    "Settings placed cleanly above Logout in the Drawer",
-    "Every CMS & Profile page now features a clean Page Title Banner",
-    "Removed Official Account Access clutter from Profile screen"
+    "Aligned Web Admin CMS sidebar 1:1 with Mobile Admin CMS",
+    "Removed duplicate Role Shortcuts from Mobile Profile for a lightweight UI",
+    "Removed all Hinglish strings from Mobile App for clean, consistent English UI",
+    "Removed hardcoded admin credential hints from Web Admin login page"
   ]
 }

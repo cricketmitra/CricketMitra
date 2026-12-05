@@ -705,7 +705,12 @@ export default function AdminCMSPage() {
       status: 'published',
     });
 
-    const tourneyId = dbCreated?.id || `t-${Date.now()}`;
+    if (!dbCreated) {
+      alert('Database Error: Could not save tournament to live Supabase database.');
+      return;
+    }
+
+    const tourneyId = dbCreated.id;
     const newRecord = {
       id: tourneyId,
       name: newTourney.name.trim(),
@@ -750,9 +755,14 @@ export default function AdminCMSPage() {
       logo_url: newTeam.logo_url || undefined,
     });
 
+    if (!dbTeam) {
+      alert('Database Error: Could not save team to live Supabase database.');
+      return;
+    }
+
     setTeams([
       {
-        id: dbTeam?.id || `tm-${Date.now()}`,
+        id: dbTeam.id,
         name: newTeam.name.trim(),
         shortName: shortCode,
         manager: newTeam.manager.trim() || 'Captain',
@@ -780,9 +790,14 @@ export default function AdminCMSPage() {
       playing_role: newPlayer.role,
     });
 
+    if (!dbPlayer) {
+      alert('Database Error: Could not save player to live Supabase database.');
+      return;
+    }
+
     setPlayers([
       {
-        id: dbPlayer?.id || `pl-${Date.now()}`,
+        id: dbPlayer.id,
         name: newPlayer.name.trim(),
         team: newPlayer.team,
         role: newPlayer.role,
@@ -882,13 +897,10 @@ export default function AdminCMSPage() {
           <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-2xl text-xs space-y-1">
             <div className="font-bold text-emerald-900 flex items-center gap-1.5">
               <KeyRound size={14} className="text-emerald-700" />
-              <span>Admin Credentials</span>
+              <span>Authorized Platform Administrators Only</span>
             </div>
             <p className="text-emerald-800">
-              Login ID: <code className="bg-emerald-100 px-1 py-0.5 rounded font-mono font-bold">admin</code> or <code className="bg-emerald-100 px-1 py-0.5 rounded font-mono font-bold">admin@cricketmitra.in</code>
-            </p>
-            <p className="text-emerald-800">
-              Password: <code className="bg-emerald-100 px-1 py-0.5 rounded font-mono font-bold">Admin@CricketMitra2026</code> or <code className="bg-emerald-100 px-1 py-0.5 rounded font-mono font-bold">Badsh@h06437</code>
+              Sign in with your verified Administrator Login ID and Password to access the CricketMitra CMS.
             </p>
           </div>
 
@@ -941,19 +953,25 @@ export default function AdminCMSPage() {
     );
   }
 
-  // CMS Sidebar Navigation Items
-  const pendingRegistrationsCount = registrations.filter((r) => r.status === 'pending_approval').length;
+  // CMS Sidebar Navigation Items (aligned 1:1 with Mobile Admin CMS)
+  const pendingRegistrationsCount = registrations.filter(
+    (r) => r.status === 'pending_approval' || (r.status as string) === 'pending'
+  ).length;
 
   const menuItems = [
     { id: 'overview', label: 'Dashboard', icon: LayoutDashboard },
-    { id: 'site_settings', label: 'Branding & CMS', icon: Sparkles },
-    { id: 'settings', label: 'Platform Settings', icon: Settings },
-    { id: 'users', label: 'Users & Roles', icon: Users, count: users.length },
     { id: 'tournaments', label: 'Tournaments', icon: Trophy, count: tournaments.length },
+    { id: 'teams', label: 'Teams', icon: Shield, count: teams.length },
+    { id: 'players', label: 'Players', icon: Users, count: players.length },
+    { id: 'matches', label: 'Matches', icon: Calendar, count: matches.length },
+    { id: 'registrations', label: 'Registrations', icon: CheckCircle2, count: pendingRegistrationsCount },
+    { id: 'users', label: 'Officials & Accounts', icon: KeyRound, count: managedOfficials.length },
+    { id: 'settings', label: 'Platform Settings', icon: Settings },
+    { id: 'site_settings', label: 'Branding & CMS', icon: Sparkles },
     { id: 'organizers', label: 'Organizers', icon: Building2, count: organizers.length },
     { id: 'scorers', label: 'Scorers', icon: Activity, count: scorers.length },
     { id: 'geography', label: 'Locations', icon: MapPin, count: coverageAreas.length },
-    { id: 'system', label: 'Database', icon: Database, count: '43 Tables' },
+    { id: 'system', label: 'Database', icon: Database, count: 'Supabase' },
     { id: 'audit', label: 'Audit Trail', icon: Layers, count: auditLogs.length },
   ];
 

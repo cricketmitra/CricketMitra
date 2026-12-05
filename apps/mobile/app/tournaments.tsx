@@ -35,7 +35,7 @@ export default function MobileTournamentsScreen() {
   const handleRegisterTeam = async () => {
     if (!selectedTournament) return;
     if (!teamName.trim() || !captainName.trim() || !captainPhone.trim()) {
-      Alert.alert('Required Fields', 'Kripya team name, captain name aur WhatsApp number bharein.');
+      Alert.alert('Required Fields', 'Please enter team name, captain name, and phone number.');
       return;
     }
 
