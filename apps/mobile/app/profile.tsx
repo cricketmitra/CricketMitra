@@ -617,7 +617,7 @@ export default function MobileProfileScreen() {
                 onPress={async () => {
                   await updateMobileTeamInSupabase(teamEditName, {
                     name: teamEditName.trim(),
-                    captain_name: currentUser.name,
+                    contact_phone: currentUser.phone,
                     city: currentUser.locality,
                   });
                   Alert.alert('Updated', 'Team profile updated in Supabase!');

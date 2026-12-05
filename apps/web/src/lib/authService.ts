@@ -10,6 +10,7 @@
  */
 
 import { supabase, isSupabaseConfigured } from './supabaseClient';
+import { hashPasswordSha256, verifyPasswordHash } from '@cricketmitra/shared';
 
 export type UserRole = 'admin' | 'organizer' | 'scorer' | 'umpire' | 'team_manager' | 'player';
 
@@ -274,9 +275,10 @@ export async function saveManagedAccount(
     localStorage.setItem(MANAGED_ACCOUNTS_KEY, JSON.stringify(updated));
   }
 
-  // 2. Persist to Supabase PostgreSQL
+  // 2. Persist to Supabase PostgreSQL with SHA-256 password hash
   if (isSupabaseConfigured && supabase) {
     try {
+      const hashedPassword = await hashPasswordSha256(account.password);
       await supabase.from('organizer_managed_accounts').insert([
         {
           organizer_name: account.organizer_name || 'Tournament Organizer',
@@ -284,7 +286,7 @@ export async function saveManagedAccount(
           role: account.role,
           name: account.name,
           username: cleanUsername,
-          password: account.password,
+          password: hashedPassword,
           phone: account.phone,
           assigned_match: account.assigned_match || 'All Tournament Matches',
           status: 'active',
@@ -555,11 +557,17 @@ export async function loginWithCredentialsAsync(
         .from('organizer_managed_accounts')
         .select('*')
         .or(`username.ilike.${cleanId},phone.ilike.%${cleanId}%`)
-        .eq('password', cleanPass)
         .limit(1);
 
       if (!error && data && data.length > 0) {
         const acc = data[0] as ManagedAccount;
+        const passOk = await verifyPasswordHash(cleanPass, acc.password);
+        if (!passOk) {
+          return {
+            success: false,
+            message: 'Invalid credentials. Please check your Login ID and Password.',
+          };
+        }
         const session: UserSession = {
           id: acc.id,
           loginId: acc.username,

@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getScoreSnapshot } from '../../../lib/supabaseClient';
 import ScoringConsole from '../../../components/ScoringConsole';
+import ScorerToolsPanel from '../../../components/ScorerToolsPanel';
 import { ArrowLeft } from 'lucide-react';
 
 export const revalidate = 0; // Dynamic scoring page
@@ -43,6 +44,11 @@ export default async function ScorerPage({
         </div>
       </div>
 
+      <ScorerToolsPanel
+        matchId={id}
+        teamAName={snapshot.batting_team_name || 'Team A'}
+        teamBName={snapshot.bowling_team_name || 'Team B'}
+      />
       <ScoringConsole initialSnapshot={snapshot} />
     </div>
   );

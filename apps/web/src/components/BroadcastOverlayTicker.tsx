@@ -56,8 +56,26 @@ export default function BroadcastOverlayTicker({
     };
   }, [router, match.id]);
 
+  const lastBall = snapshot.recent_balls[snapshot.recent_balls.length - 1] || '';
+  const eventBanner = lastBall.includes('W')
+    ? { label: 'WICKET!', bg: 'bg-red-600' }
+    : lastBall === '6'
+    ? { label: 'MAXIMUM SIX!', bg: 'bg-purple-600' }
+    : lastBall === '4'
+    ? { label: 'CRACKING FOUR!', bg: 'bg-blue-600' }
+    : null;
+
   return (
     <div className="fixed inset-0 pointer-events-none flex flex-col justify-end p-4 sm:p-6 bg-transparent">
+      {eventBanner && (
+        <div className="w-full max-w-6xl mx-auto mb-2 flex justify-center">
+          <span
+            className={`${eventBanner.bg} text-white text-sm font-black px-5 py-1.5 rounded-full shadow-lg tracking-widest animate-pulse`}
+          >
+            {eventBanner.label}
+          </span>
+        </div>
+      )}
       <div className="w-full max-w-6xl mx-auto rounded-2xl overflow-hidden shadow-2xl border-2 border-[#F4B942] bg-[#0b1f19]/95 text-white">
         <div className="px-4 py-1 bg-[#102D24] border-b border-emerald-800 flex items-center justify-between text-[11px] font-black">
           <span className="text-[#F4B942] uppercase tracking-wider">
@@ -138,6 +156,10 @@ export default function BroadcastOverlayTicker({
               )}
             </div>
           </div>
+        </div>
+        <div className="px-4 py-1 bg-[#16A36A] text-white text-[10px] font-black tracking-wider flex items-center justify-between">
+          <span>POWERED BY CRICKETMITRA LIVE • ZERO-COST VILLAGE &amp; DISTRICT BROADCAST</span>
+          <span>100% LIVE SYNC</span>
         </div>
       </div>
     </div>

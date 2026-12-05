@@ -22,6 +22,14 @@ export class OfflineScoringDatabase {
   private static instance: OfflineScoringDatabase;
   private inMemoryEvents: OfflineEventRecord[] = [];
   private inMemorySnapshots: Record<string, MatchScoreSnapshot> = {};
+  private inMemoryOfflineMatches: Array<{
+    id: string;
+    teamA: string;
+    teamB: string;
+    venue: string;
+    overs: number;
+    createdAt: string;
+  }> = [];
 
   private constructor() {}
 
@@ -155,6 +163,26 @@ export class OfflineScoringDatabase {
   public async clearAll(): Promise<void> {
     this.inMemoryEvents = [];
     this.inMemorySnapshots = {};
+    this.inMemoryOfflineMatches = [];
+  }
+
+  public async queueOfflineMatch(match: {
+    teamA: string;
+    teamB: string;
+    venue: string;
+    overs: number;
+  }): Promise<string> {
+    const id = `offline-match-${Date.now()}`;
+    this.inMemoryOfflineMatches.push({
+      id,
+      ...match,
+      createdAt: new Date().toISOString(),
+    });
+    return id;
+  }
+
+  public async getPendingMatches() {
+    return [...this.inMemoryOfflineMatches];
   }
 }
 

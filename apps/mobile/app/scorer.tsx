@@ -7,6 +7,7 @@ import {
   ScrollView,
   Alert,
   Modal,
+  Vibration,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { offlineScoringDb } from '../lib/sqliteStore';
@@ -58,6 +59,15 @@ export default function MobileScorerScreen() {
     setRuns(newTotalRuns);
     setWickets(newWickets);
     setBalls(newBalls);
+
+    // Tactile haptic feedback for ground scorers
+    if (isWicket) {
+      Vibration.vibrate([0, 80, 60, 120]);
+    } else if (runsBat === 6 || runsBat === 4) {
+      Vibration.vibrate(70);
+    } else if (isLegal && newBalls % 6 === 0) {
+      Vibration.vibrate([0, 40, 40, 40]);
+    }
 
     // Update ball tag in recent over display
     let ballTag = runsBat.toString();

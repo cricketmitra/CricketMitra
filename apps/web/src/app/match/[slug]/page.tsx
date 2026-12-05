@@ -5,6 +5,7 @@ import { getMatchById, getScoreSnapshot } from '../../../lib/supabaseClient';
 import MatchHeaderScorerButton from '../../../components/MatchHeaderScorerButton';
 import MatchShareButton from '../../../components/MatchShareButton';
 import MatchPrintButton from '../../../components/MatchPrintButton';
+import AwardCertificateModal from '../../../components/AwardCertificateModal';
 import MatchCenterTabs from '../../../components/MatchCenterTabs';
 import MatchTossAndSponsorBar from '../../../components/MatchTossAndSponsorBar';
 import {
@@ -49,6 +50,10 @@ export default async function MatchDetailPage({
           </Link>
 
           <div className="flex items-center gap-2">
+            <AwardCertificateModal
+              matchTitle={`${match.team_a_name} vs ${match.team_b_name}`}
+              venue={match.venue}
+            />
             <MatchPrintButton />
             <MatchShareButton
               matchId={match.id}

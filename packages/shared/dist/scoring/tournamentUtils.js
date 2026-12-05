@@ -1,0 +1,81 @@
+"use strict";
+/**
+ * CricketMitra - DLS / Rain Rule, Super Over & Auto Knockout Generator
+ */
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.calculateDlsTarget = calculateDlsTarget;
+exports.createSuperOverConfig = createSuperOverConfig;
+exports.generateKnockoutFixtures = generateKnockoutFixtures;
+/**
+ * Computes a fair grassroots DLS / rain-revised target for limited-overs matches.
+ * Uses remaining overs proportion adjusted for wickets in hand.
+ */
+function calculateDlsTarget(input) {
+    const scheduled = Math.max(1, input.scheduledOvers);
+    const revised = Math.max(1, Math.min(scheduled, input.revisedOvers));
+    const wicketsLost = Math.max(0, Math.min(9, input.wicketsLost ?? 0));
+    const overRatio = revised / scheduled;
+    const wicketPenalty = 1 - wicketsLost * 0.035;
+    const resourceFactor = Number(Math.max(0.15, Math.min(1, overRatio * wicketPenalty)).toFixed(3));
+    const parScore = Math.floor(input.firstInningsRuns * resourceFactor);
+    const revisedTarget = parScore + 1;
+    return {
+        revisedTarget,
+        parScore,
+        resourceFactor,
+        summary: `Revised Target: ${revisedTarget} runs in ${revised} overs (Par: ${parScore})`,
+    };
+}
+function createSuperOverConfig(teamAName, teamBName) {
+    return {
+        overs: 1,
+        maxWickets: 2,
+        teamAName,
+        teamBName,
+        label: `Super Over: ${teamAName} vs ${teamBName} (1 Over, Max 2 Wickets)`,
+    };
+}
+function generateKnockoutFixtures(standings) {
+    const sorted = [...standings].sort((a, b) => {
+        if (b.points !== a.points)
+            return b.points - a.points;
+        const nrrA = a.net_run_rate ?? a.nrr ?? 0;
+        const nrrB = b.net_run_rate ?? b.nrr ?? 0;
+        return nrrB - nrrA;
+    });
+    if (sorted.length < 2)
+        return [];
+    if (sorted.length < 4) {
+        return [
+            {
+                round_name: 'Grand Final',
+                team_a_name: sorted[0].team_name,
+                team_b_name: sorted[1].team_name,
+                team_a_id: sorted[0].team_id,
+                team_b_id: sorted[1].team_id,
+            },
+        ];
+    }
+    return [
+        {
+            round_name: 'Semi-Final 1',
+            team_a_name: sorted[0].team_name,
+            team_b_name: sorted[3].team_name,
+            team_a_id: sorted[0].team_id,
+            team_b_id: sorted[3].team_id,
+        },
+        {
+            round_name: 'Semi-Final 2',
+            team_a_name: sorted[1].team_name,
+            team_b_name: sorted[2].team_name,
+            team_a_id: sorted[1].team_id,
+            team_b_id: sorted[2].team_id,
+        },
+        {
+            round_name: 'Grand Final',
+            team_a_name: 'Winner SF-1',
+            team_b_name: 'Winner SF-2',
+        },
+    ];
+}
+//# sourceMappingURL=tournamentUtils.js.map

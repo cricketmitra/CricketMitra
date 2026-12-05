@@ -9,5 +9,7 @@ export * from './scoring/cricketEngine';
 export * from './scoring/mvpCalculator';
 export * from './scoring/analyticsEngine';
 export * from './scoring/youtubeHelper';
+export * from './scoring/tournamentUtils';
 export * from './validation/index';
+export * from './validation/passwordHash';
 export * from './i18n/index';

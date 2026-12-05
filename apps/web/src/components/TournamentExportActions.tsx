@@ -1,7 +1,7 @@
 'use client';
 
-import React from 'react';
-import { FileText, Image as ImageIcon, Share2 } from 'lucide-react';
+import React, { useState } from 'react';
+import { FileText, Image as ImageIcon, Share2, QrCode, X, Copy, Check } from 'lucide-react';
 import type { Tournament, Match } from '../shared/types/index';
 
 interface TournamentExportActionsProps {
@@ -13,6 +13,13 @@ export default function TournamentExportActions({
   tournament,
   matches,
 }: TournamentExportActionsProps) {
+  const [showQrModal, setShowQrModal] = useState(false);
+  const [copiedInvite, setCopiedInvite] = useState(false);
+
+  const registerUrl =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}/tournament/${tournament.slug}/register`
+      : `https://cricketmitra.live/tournament/${tournament.slug}/register`;
   const handleDownloadPoster = () => {
     const matchLines = matches
       .slice(0, 4)
@@ -76,6 +83,50 @@ export default function TournamentExportActions({
         <Share2 size={15} />
         <span>Share on WhatsApp</span>
       </a>
+
+      <button
+        type="button"
+        onClick={() => setShowQrModal(true)}
+        className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#102D24] hover:bg-emerald-950 text-white text-xs font-black shadow-sm transition-colors cursor-pointer"
+      >
+        <QrCode size={15} className="text-[#F4B942]" />
+        <span>QR Join Invite</span>
+      </button>
+
+      {showQrModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-sm w-full p-6 space-y-4 text-center shadow-2xl border border-slate-200">
+            <div className="flex items-center justify-between">
+              <h3 className="font-black text-base text-[#102D24]">Team Join QR &amp; Invite</h3>
+              <button
+                type="button"
+                onClick={() => setShowQrModal(false)}
+                className="p-1 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <p className="text-xs text-slate-600">
+              Share this invite with Team Captains to join <strong>{tournament.name}</strong>:
+            </p>
+            <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200 text-xs font-mono break-all text-[#102D24]">
+              {registerUrl}
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                navigator.clipboard?.writeText(registerUrl).catch(() => {});
+                setCopiedInvite(true);
+                setTimeout(() => setCopiedInvite(false), 2000);
+              }}
+              className="w-full bg-[#16A36A] hover:bg-emerald-600 text-white text-xs font-black py-2.5 rounded-xl flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              {copiedInvite ? <Check size={14} /> : <Copy size={14} />}
+              <span>{copiedInvite ? 'Invite Link Copied!' : 'Copy Team Join Link'}</span>
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

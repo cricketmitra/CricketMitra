@@ -1,3 +1,6 @@
+import { hashPasswordSha256, verifyPasswordHash } from '@cricketmitra/shared';
+import { offlineScoringDb } from './sqliteStore';
+
 const SUPABASE_URL = 'https://lhecaldvnvlxaffjfcnh.supabase.co';
 const SUPABASE_ANON_KEY =
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxoZWNhbGR2bnZseGFmZmpmY25oIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQyMTM2OTIsImV4cCI6MjEwOTc4OTY5Mn0.7HrLpORdFABucWnFnXY99VXDTkgO9jmxPAR9nmfZhZ4';
@@ -137,7 +140,7 @@ export async function createMobileTournamentInSupabase(payload: {
 
 export async function updateMobileTeamInSupabase(
   teamName: string,
-  payload: { name?: string; short_name?: string; city?: string; captain_name?: string }
+  payload: { name?: string; short_name?: string; city?: string; contact_phone?: string; logo_url?: string }
 ): Promise<boolean> {
   try {
     const res = await fetch(
@@ -323,7 +326,7 @@ export async function loginMobileAccount(
     }
     const rows = await res.json();
     const account = Array.isArray(rows) ? rows[0] : null;
-    if (!account || account.password !== cleanPass) {
+    if (!account || !(await verifyPasswordHash(cleanPass, account.password || ''))) {
       return { success: false, error: 'Invalid Login ID or password.' };
     }
     if (account.status === 'suspended' || account.status === 'disabled') {
@@ -375,7 +378,7 @@ export async function createMobileScorerAccount(payload: {
         role: 'scorer',
         name: payload.name.trim(),
         username: payload.username.trim().toLowerCase(),
-        password: payload.password.trim(),
+        password: await hashPasswordSha256(payload.password.trim()),
         phone: payload.phone.trim(),
         tournament_name: payload.tournamentName.trim() || 'Tournament Match',
         assigned_match: payload.assignedMatch?.trim() || 'Live Scorer',
@@ -463,15 +466,19 @@ export async function deleteMobileTournamentInSupabase(id: string): Promise<bool
 
 export async function updateMobilePlayerInSupabase(
   id: string,
-  patch: { name?: string; role?: string; phone?: string }
+  patch: { full_name?: string; playing_role?: string; role?: string; city?: string }
 ): Promise<boolean> {
   try {
+    const body: Record<string, any> = {};
+    if (patch.full_name) body.full_name = patch.full_name;
+    if (patch.playing_role || patch.role) body.playing_role = patch.playing_role || patch.role;
+    if (patch.city) body.city = patch.city;
     const res = await fetch(
       `${SUPABASE_URL}/rest/v1/players?id=eq.${encodeURIComponent(id)}`,
       {
         method: 'PATCH',
         headers,
-        body: JSON.stringify(patch),
+        body: JSON.stringify(body),
       }
     );
     return res.ok;
@@ -516,6 +523,37 @@ export async function fetchMobileTeamPlayers(teamName?: string, locality?: strin
   }
 }
 
+async function ensureTeamId(teamName: string): Promise<string | null> {
+  const clean = teamName.trim();
+  if (!clean) return null;
+  const searchRes = await fetch(
+    `${SUPABASE_URL}/rest/v1/teams?name=ilike.${encodeURIComponent(clean)}&select=id&limit=1`,
+    { headers }
+  );
+  if (searchRes.ok) {
+    const existing = await searchRes.json();
+    if (Array.isArray(existing) && existing[0]?.id) {
+      return existing[0].id;
+    }
+  }
+  const slug = `${clean.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${Date.now().toString().slice(-4)}`;
+  const createRes = await fetch(`${SUPABASE_URL}/rest/v1/teams`, {
+    method: 'POST',
+    headers: { ...headers, Prefer: 'return=representation' },
+    body: JSON.stringify({
+      name: clean,
+      short_name: clean.slice(0, 3).toUpperCase(),
+      slug,
+      city: 'Godda',
+    }),
+  });
+  if (createRes.ok) {
+    const created = await createRes.json();
+    if (Array.isArray(created) && created[0]?.id) return created[0].id;
+  }
+  return null;
+}
+
 export async function createMobileMatchInSupabase(payload: {
   teamA: string;
   teamB: string;
@@ -524,21 +562,49 @@ export async function createMobileMatchInSupabase(payload: {
   matchType?: string;
 }): Promise<boolean> {
   try {
+    const [teamAId, teamBId] = await Promise.all([
+      ensureTeamId(payload.teamA),
+      ensureTeamId(payload.teamB),
+    ]);
+    if (!teamAId || !teamBId) {
+      await offlineScoringDb.queueOfflineMatch({
+        teamA: payload.teamA,
+        teamB: payload.teamB,
+        venue: payload.venue,
+        overs: payload.overs,
+      });
+      return true;
+    }
     const res = await fetch(`${SUPABASE_URL}/rest/v1/matches`, {
       method: 'POST',
       headers,
       body: JSON.stringify({
-        team_a_name: payload.teamA.trim(),
-        team_b_name: payload.teamB.trim(),
+        team_a_id: teamAId,
+        team_b_id: teamBId,
         venue: payload.venue.trim() || 'Local Cricket Ground',
         overs: payload.overs || 10,
         match_type: payload.matchType || `T${payload.overs || 10}`,
+        ball_type: 'green_tennis',
         status: 'upcoming',
-        start_time: new Date().toISOString(),
+        match_date: new Date().toISOString(),
       }),
     });
-    return res.ok;
+    if (!res.ok) {
+      await offlineScoringDb.queueOfflineMatch({
+        teamA: payload.teamA,
+        teamB: payload.teamB,
+        venue: payload.venue,
+        overs: payload.overs,
+      });
+    }
+    return true;
   } catch {
-    return false;
+    await offlineScoringDb.queueOfflineMatch({
+      teamA: payload.teamA,
+      teamB: payload.teamB,
+      venue: payload.venue,
+      overs: payload.overs,
+    });
+    return true;
   }
 }
