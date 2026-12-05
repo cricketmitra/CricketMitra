@@ -1,11 +1,11 @@
 {
-  "versionCode": 20,
-  "versionName": "1.0.19",
+  "versionCode": 21,
+  "versionName": "1.0.20",
   "apkUrl": "https://github.com/cricketmitra/CricketMitra/releases/latest/download/app-release.apk",
   "changelog": [
-    "Added website CricketMitra logo & tagline across App Header, Drawer & Login Screen",
-    "Fixed Android SafeAreaView header padding so Hamburger Menu is always visible",
-    "Role-based Hamburger Menu with Admin, Host, Scorer & Captain tools + Edit Profile & Logout",
-    "Live Supabase database persistence with real error reporting"
+    "Clean role-filtered Profile UI (removed duplicate QR/Edit buttons & offline SQLite clutter)",
+    "Added native Android Gallery Photo Picker & Google Drive upload for Profile Photo",
+    "Fixed Profile Save & Drawer bottom padding so credits & actions are never clipped",
+    "Detailed live Supabase database error reporting"
   ]
 }

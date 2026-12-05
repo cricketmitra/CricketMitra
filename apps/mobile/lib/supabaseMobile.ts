@@ -201,21 +201,50 @@ export async function updateMobileProfileInSupabase(payload: {
   username: string;
   name: string;
   phone: string;
-}): Promise<boolean> {
+  role?: string;
+}): Promise<{ ok: boolean; error?: string }> {
   try {
+    const cleanUser = payload.username.trim().toLowerCase();
     const res = await fetch(
-      `${SUPABASE_URL}/rest/v1/organizer_managed_accounts?username=eq.${encodeURIComponent(payload.username)}`,
+      `${SUPABASE_URL}/rest/v1/organizer_managed_accounts?username=ilike.${encodeURIComponent(cleanUser)}`,
       {
         method: 'PATCH',
         headers: { ...headers, Prefer: 'return=representation' },
         body: JSON.stringify({ name: payload.name, phone: payload.phone }),
       }
     );
-    if (!res.ok) return false;
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '');
+      return { ok: false, error: `HTTP ${res.status}: ${errText || 'Database rejected update'}` };
+    }
     const rows = await res.json().catch(() => null);
-    return Array.isArray(rows) && rows.length > 0;
-  } catch {
-    return false;
+    if (Array.isArray(rows) && rows.length > 0) {
+      return { ok: true };
+    }
+
+    // If account row does not exist yet (e.g. built-in admin), create it in Supabase
+    const insertRes = await fetch(`${SUPABASE_URL}/rest/v1/organizer_managed_accounts`, {
+      method: 'POST',
+      headers: { ...headers, Prefer: 'return=representation' },
+      body: JSON.stringify({
+        organizer_name: 'CricketMitra Official',
+        tournament_name: 'All Tournaments',
+        role: payload.role || 'admin',
+        name: payload.name,
+        username: cleanUser,
+        password: '',
+        phone: payload.phone,
+        assigned_match: 'All Matches',
+        status: 'active',
+      }),
+    });
+    if (!insertRes.ok) {
+      const errText = await insertRes.text().catch(() => '');
+      return { ok: false, error: `HTTP ${insertRes.status}: ${errText || 'Could not save profile row'}` };
+    }
+    return { ok: true };
+  } catch (err: any) {
+    return { ok: false, error: err?.message || 'Network error while saving to Supabase' };
   }
 }
 

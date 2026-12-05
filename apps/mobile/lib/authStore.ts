@@ -24,6 +24,7 @@ export interface MobileUserProfile {
   digitalId: string;
   inaamTokens: number;
   teams: string[];
+  avatarUrl?: string;
 }
 
 export const SAMPLE_USERS: Record<UserRole, MobileUserProfile> = {

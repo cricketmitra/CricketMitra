@@ -8,6 +8,9 @@ import {
   Modal,
   Alert,
   TextInput,
+  Image,
+  NativeModules,
+  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { navStore, ProfileAction } from '../lib/navStore';
@@ -248,15 +251,23 @@ export default function MobileProfileScreen() {
         </View>
 
         <View style={styles.cardBody}>
-          <View style={styles.avatarCircle}>
-            <Text style={styles.avatarLetters}>
-              {currentUser.name
-                .split(' ')
-                .map((n) => n[0])
-                .join('')
-                .slice(0, 2)
-                .toUpperCase()}
-            </Text>
+          <View style={[styles.avatarCircle, { overflow: 'hidden' }]}>
+            {currentUser.avatarUrl ? (
+              <Image
+                source={{ uri: currentUser.avatarUrl }}
+                style={{ width: '100%', height: '100%' }}
+                resizeMode="cover"
+              />
+            ) : (
+              <Text style={styles.avatarLetters}>
+                {currentUser.name
+                  .split(' ')
+                  .map((n) => n[0])
+                  .join('')
+                  .slice(0, 2)
+                  .toUpperCase()}
+              </Text>
+            )}
           </View>
 
           <View style={styles.userInfo}>
@@ -282,15 +293,17 @@ export default function MobileProfileScreen() {
         </View>
       </View>
 
-      {/* Inaam Tokens Balance Card */}
-      <View style={styles.inaamCard}>
-        <View style={styles.inaamLeft}>
-          <Text style={styles.inaamLabel}>Inaam Token Balance</Text>
-          <Text style={styles.inaamAmount}>{currentUser.inaamTokens} Tokens</Text>
-          <Text style={styles.inaamSub}>Earned from verified grassroots matches</Text>
+      {/* Inaam Tokens Balance Card (for Captain / Scorer) */}
+      {(currentUser.role === 'captain' || currentUser.role === 'scorer' || currentUser.inaamTokens > 0) && (
+        <View style={styles.inaamCard}>
+          <View style={styles.inaamLeft}>
+            <Text style={styles.inaamLabel}>Inaam Token Balance</Text>
+            <Text style={styles.inaamAmount}>{currentUser.inaamTokens} Tokens</Text>
+            <Text style={styles.inaamSub}>Earned from verified grassroots matches</Text>
+          </View>
+          <Ionicons name="ribbon" size={36} color="#F4B942" />
         </View>
-        <Ionicons name="ribbon" size={36} color="#F4B942" />
-      </View>
+      )}
 
       {/* Account Login / Role Status */}
       <View style={styles.sectionCard}>
@@ -341,7 +354,7 @@ export default function MobileProfileScreen() {
 
       {/* Role-Specific Tools */}
       <View style={styles.sectionCard}>
-        <Text style={styles.sectionHeader}>Role Shortcuts & Permissions</Text>
+        <Text style={styles.sectionHeader}>Role Shortcuts &amp; Permissions</Text>
 
         {authStore.isAuthorizedForScorer() && (
           <TouchableOpacity
@@ -353,45 +366,13 @@ export default function MobileProfileScreen() {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.toolTitle}>Ground Scorer Console</Text>
-              <Text style={styles.toolSub}>Record live ball-by-ball events with offline SQLite</Text>
+              <Text style={styles.toolSub}>Record live ball-by-ball scores directly to Supabase</Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
           </TouchableOpacity>
         )}
 
-        <TouchableOpacity
-          style={styles.toolRow}
-          onPress={() => navStore.navigate('/players')}
-        >
-          <View style={[styles.toolIcon, { backgroundColor: '#E0F2FE' }]}>
-            <Ionicons name="search-outline" size={20} color="#0369A1" />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.toolTitle}>Player Records & Analytics</Text>
-            <Text style={styles.toolSub}>Lifetime match history, grounds, runs, wickets</Text>
-          </View>
-          <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.toolRow}
-          onPress={() => {
-            setEditName(currentUser.name);
-            setEditPhone(currentUser.phone);
-            setShowAccountModal(true);
-          }}
-        >
-          <View style={[styles.toolIcon, { backgroundColor: '#F3E8FF' }]}>
-            <Ionicons name="person-outline" size={20} color="#7C3AED" />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.toolTitle}>Edit Profile &amp; Change Password</Text>
-            <Text style={styles.toolSub}>Update your name, phone &amp; account password</Text>
-          </View>
-          <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
-        </TouchableOpacity>
-
-        {(currentUser.role === 'captain' || currentUser.role === 'admin') && (
+        {currentUser.role === 'captain' && (
           <TouchableOpacity
             style={styles.toolRow}
             onPress={() => {
@@ -403,14 +384,14 @@ export default function MobileProfileScreen() {
               <Ionicons name="shield-outline" size={20} color="#16A36A" />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.toolTitle}>Captain: Manage Team &amp; Players</Text>
+              <Text style={styles.toolTitle}>Manage Team &amp; Squad Players</Text>
               <Text style={styles.toolSub}>Edit team profile, add/edit/remove squad players</Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
           </TouchableOpacity>
         )}
 
-        {(currentUser.role === 'host' || currentUser.role === 'admin') && (
+        {currentUser.role === 'host' && (
           <>
             <TouchableOpacity
               style={styles.toolRow}
@@ -420,7 +401,7 @@ export default function MobileProfileScreen() {
                 <Ionicons name="person-add-outline" size={20} color="#B45309" />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.toolTitle}>Host: Create Scorer Login ID</Text>
+                <Text style={styles.toolTitle}>Create Scorer Login ID</Text>
                 <Text style={styles.toolSub}>Create official scorer credentials in Supabase</Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
@@ -434,52 +415,80 @@ export default function MobileProfileScreen() {
                 <Ionicons name="calendar-outline" size={20} color="#166534" />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.toolTitle}>Host / Admin: Schedule New Match</Text>
+                <Text style={styles.toolTitle}>Schedule New Match</Text>
                 <Text style={styles.toolSub}>Create a live/upcoming fixture directly from mobile</Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
             </TouchableOpacity>
 
-            {currentUser.role === 'host' && (
-              <TouchableOpacity
-                style={styles.toolRow}
-                onPress={() => {
-                  setAdminTab('registrations');
-                  loadAdminData();
-                  setShowAdminModal(true);
-                }}
-              >
-                <View style={[styles.toolIcon, { backgroundColor: '#E0F2FE' }]}>
-                  <Ionicons name="checkmark-done-outline" size={20} color="#0369A1" />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.toolTitle}>Host: Approve / Reject Teams</Text>
-                  <Text style={styles.toolSub}>Review team registrations for your tournament</Text>
-                </View>
-                <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
-              </TouchableOpacity>
-            )}
+            <TouchableOpacity
+              style={styles.toolRow}
+              onPress={() => {
+                setAdminTab('registrations');
+                loadAdminData();
+                setShowAdminModal(true);
+              }}
+            >
+              <View style={[styles.toolIcon, { backgroundColor: '#E0F2FE' }]}>
+                <Ionicons name="checkmark-done-outline" size={20} color="#0369A1" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.toolTitle}>Approve / Reject Teams</Text>
+                <Text style={styles.toolSub}>Review team registrations for your tournament</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
+            </TouchableOpacity>
           </>
         )}
 
         {currentUser.role === 'admin' && (
-          <TouchableOpacity
-            style={styles.toolRow}
-            onPress={() => {
-              loadAdminData();
-              setShowAdminModal(true);
-            }}
-          >
-            <View style={[styles.toolIcon, { backgroundColor: '#FEE2E2' }]}>
-              <Ionicons name="settings-outline" size={20} color="#DC2626" />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.toolTitle}>Admin: Approve, Edit &amp; Delete All</Text>
-              <Text style={styles.toolSub}>Approve/reject registrations, edit/delete tournaments &amp; players</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
-          </TouchableOpacity>
+          <>
+            <TouchableOpacity
+              style={styles.toolRow}
+              onPress={() => setShowMatchModal(true)}
+            >
+              <View style={[styles.toolIcon, { backgroundColor: '#DCFCE7' }]}>
+                <Ionicons name="calendar-outline" size={20} color="#166534" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.toolTitle}>Schedule New Match</Text>
+                <Text style={styles.toolSub}>Create a live/upcoming fixture in Supabase</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.toolRow}
+              onPress={() => {
+                loadAdminData();
+                setShowAdminModal(true);
+              }}
+            >
+              <View style={[styles.toolIcon, { backgroundColor: '#FEE2E2' }]}>
+                <Ionicons name="settings-outline" size={20} color="#DC2626" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.toolTitle}>Admin Control Center</Text>
+                <Text style={styles.toolSub}>Approve/reject registrations, edit/delete tournaments &amp; players</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
+            </TouchableOpacity>
+          </>
         )}
+
+        <TouchableOpacity
+          style={styles.toolRow}
+          onPress={() => navStore.navigate('/players')}
+        >
+          <View style={[styles.toolIcon, { backgroundColor: '#E0F2FE' }]}>
+            <Ionicons name="search-outline" size={20} color="#0369A1" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.toolTitle}>Player Records &amp; Analytics</Text>
+            <Text style={styles.toolSub}>Lifetime match history, grounds, runs, wickets</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
+        </TouchableOpacity>
 
         <TouchableOpacity
           style={styles.toolRow}
@@ -489,68 +498,20 @@ export default function MobileProfileScreen() {
             <Ionicons name="trophy-outline" size={20} color="#92400E" />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={styles.toolTitle}>Browse & Register Tournaments</Text>
+            <Text style={styles.toolTitle}>Browse &amp; Register Tournaments</Text>
             <Text style={styles.toolSub}>View host rules and register teams</Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
         </TouchableOpacity>
       </View>
 
-      {/* App & Storage Settings */}
-      <View style={styles.sectionCard}>
-        <Text style={styles.sectionHeader}>System & Offline Storage</Text>
-
-        <View style={styles.settingItem}>
-          <Text style={styles.settingLabel}>Offline SQLite Queue</Text>
-          <Text style={styles.settingVal}>
-            {pendingCount > 0 ? `${pendingCount} Events Pending` : 'All Synced'}
-          </Text>
-        </View>
-
-        <TouchableOpacity
-          style={styles.clearStorageBtn}
-          onPress={handleClearOfflineCache}
-        >
-          <Ionicons name="trash-outline" size={16} color="#DC2626" />
-          <Text style={styles.clearStorageText}>Clear Local Offline Storage</Text>
-        </TouchableOpacity>
-
-        {/* Match Day QR Verification Pass */}
-        <View
-          style={{
-            marginTop: 12,
-            padding: 12,
-            borderRadius: 12,
-            backgroundColor: '#ECFDF5',
-            borderWidth: 1,
-            borderColor: '#16A36A',
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 12,
-          }}
-        >
-          <Ionicons name="qr-code" size={40} color="#102D24" />
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 12, fontWeight: '900', color: '#102D24' }}>
-              Match Day QR Verification Pass
-            </Text>
-            <Text style={{ fontSize: 11, color: '#065F46', fontWeight: '700' }}>
-              Pass ID: {currentUser.digitalId}
-            </Text>
-            <Text style={{ fontSize: 10, color: '#475569' }}>
-              Show at ground toss for instant squad verification
-            </Text>
-          </View>
-        </View>
-
-        <View style={styles.appInfoBox}>
-          <Text style={styles.appInfoTitle}>CricketMitra Mobile (Android)</Text>
-          <Text style={styles.appInfoSub}>Version 1.0.19 • Package: in.cricketmitra.app</Text>
-          <Text style={[styles.appInfoSub, { color: '#102D24', fontWeight: '800', marginTop: 4 }]}>
-            Developed &amp; Designed by Muzaffar Iqbal Ishaati
-          </Text>
-          <Text style={styles.appInfoSub}>Pure Native React Native / Android Runtime</Text>
-        </View>
+      {/* App Info Footer */}
+      <View style={[styles.sectionCard, { alignItems: 'center' }]}>
+        <Text style={styles.appInfoTitle}>CricketMitra Mobile (Android)</Text>
+        <Text style={styles.appInfoSub}>Version 1.0.20 • Package: in.cricketmitra.app</Text>
+        <Text style={[styles.appInfoSub, { color: '#102D24', fontWeight: '800', marginTop: 4 }]}>
+          Developed &amp; Designed by Muzaffar Iqbal Ishaati
+        </Text>
       </View>
 
       <View style={{ height: 30 }} />
@@ -617,11 +578,12 @@ export default function MobileProfileScreen() {
                     username: accountUsername,
                     name: trimmedName,
                     phone: trimmedPhone,
+                    role: currentUser.role,
                   });
-                  if (!savedRemote) {
+                  if (!savedRemote.ok) {
                     Alert.alert(
                       'Database Error',
-                      'Could not save profile to live database. Please check your connection and try again.'
+                      savedRemote.error || 'Could not save profile to live database.'
                     );
                     return;
                   }
@@ -641,48 +603,41 @@ export default function MobileProfileScreen() {
                 <Text style={[styles.switchRoleBtnText, { flex: 0 }]}>Save Profile</Text>
               </TouchableOpacity>
 
-              <Text style={styles.toolSub}>Upload Profile Photo to Google Drive (Base64 / Data URL)</Text>
-              <TextInput
-                style={{
-                  backgroundColor: '#F8FAFC',
-                  borderWidth: 1,
-                  borderColor: '#CBD5E1',
-                  borderRadius: 10,
-                  padding: 10,
-                  marginBottom: 10,
-                  color: '#0F172A',
-                }}
-                placeholder="Paste image data:image/...;base64,..."
-                value={editPhotoData}
-                onChangeText={setEditPhotoData}
-                autoCapitalize="none"
-              />
+              <Text style={styles.toolSub}>Profile Photo (Google Drive)</Text>
               <TouchableOpacity
                 style={[styles.switchRoleBtn, { justifyContent: 'center', marginBottom: 16, backgroundColor: '#16A36A' }]}
                 disabled={uploadingPhoto}
                 onPress={async () => {
-                  if (!editPhotoData.trim()) {
-                    Alert.alert('Photo Required', 'Paste an image data URL or base64 string first.');
+                  if (Platform.OS !== 'android' || !NativeModules.AppUpdater?.pickImageBase64) {
+                    Alert.alert('Unavailable', 'Gallery photo picker is only available in the Android app.');
                     return;
                   }
-                  setUploadingPhoto(true);
-                  const res = await uploadMobileMediaToDrive({
-                    fileName: `profile-${currentUser.role}-${Date.now()}.png`,
-                    mimeType: 'image/png',
-                    folder: 'profiles',
-                    base64Data: editPhotoData.trim(),
-                  });
-                  setUploadingPhoto(false);
-                  if (res.success && res.url) {
-                    setEditPhotoData(res.url);
-                    Alert.alert('Uploaded to Google Drive', `Saved URL:\n${res.url}`);
-                  } else {
-                    Alert.alert('Upload Failed', res.error || 'Could not upload to Google Drive');
+                  try {
+                    const picked = await NativeModules.AppUpdater.pickImageBase64();
+                    if (!picked || !picked.base64) return;
+                    setUploadingPhoto(true);
+                    const res = await uploadMobileMediaToDrive({
+                      fileName: picked.fileName || `profile-${currentUser.role}-${Date.now()}.jpg`,
+                      mimeType: picked.mimeType || 'image/jpeg',
+                      folder: 'profiles',
+                      base64Data: `data:${picked.mimeType || 'image/jpeg'};base64,${picked.base64}`,
+                    });
+                    setUploadingPhoto(false);
+                    if (res.success && res.url) {
+                      authStore.setUserProfile({ ...currentUser, avatarUrl: res.url });
+                      Alert.alert('Photo Uploaded', 'Your profile photo was uploaded to Google Drive!');
+                    } else {
+                      Alert.alert('Upload Failed', res.error || 'Could not upload photo to Google Drive.');
+                    }
+                  } catch (err: any) {
+                    setUploadingPhoto(false);
+                    Alert.alert('Photo Error', err?.message || 'Could not pick or upload image.');
                   }
                 }}
               >
-                <Text style={[styles.switchRoleBtnText, { flex: 0 }]}>
-                  {uploadingPhoto ? 'Uploading to Google Drive...' : 'Upload Photo to Google Drive'}
+                <Ionicons name="image-outline" size={18} color="#FFFFFF" />
+                <Text style={[styles.switchRoleBtnText, { flex: 0, color: '#FFFFFF' }]}>
+                  {uploadingPhoto ? 'Uploading Photo...' : 'Choose Photo from Gallery & Upload'}
                 </Text>
               </TouchableOpacity>
 

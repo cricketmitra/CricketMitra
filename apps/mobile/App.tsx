@@ -391,7 +391,7 @@ export default function App() {
                   </Text>
                 </View>
 
-                <ScrollView style={{ flex: 1, padding: 14 }}>
+                <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 14, paddingBottom: 48 }}>
                   {currentUser.role === 'spectator' ? (
                     <TouchableOpacity
                       onPress={() => openActionFromDrawer('sign_in')}
@@ -534,8 +534,8 @@ export default function App() {
                     </View>
                   )}
 
-                  <View style={{ marginTop: 18, paddingTop: 12, borderTopWidth: 1, borderTopColor: '#E2E8F0', alignItems: 'center' }}>
-                    <Text style={{ fontSize: 11, fontWeight: '800', color: '#102D24' }}>
+                  <View style={{ marginTop: 18, marginBottom: 16, paddingTop: 12, borderTopWidth: 1, borderTopColor: '#E2E8F0', alignItems: 'center' }}>
+                    <Text style={{ fontSize: 11, fontWeight: '800', color: '#102D24', textAlign: 'center' }}>
                       Developed &amp; Designed by Muzaffar Iqbal Ishaati
                     </Text>
                   </View>
