@@ -241,3 +241,33 @@ export async function completeMobileMatchInSupabase(payload: {
     return false;
   }
 }
+
+const MOBILE_API_BASE =
+  process.env.EXPO_PUBLIC_SITE_URL || 'https://cricketmitra.live';
+
+export async function uploadMobileMediaToDrive(payload: {
+  fileName: string;
+  mimeType: string;
+  base64Data: string;
+  folder?: string;
+}): Promise<{ success: boolean; url?: string; storage?: string; error?: string }> {
+  try {
+    const res = await fetch(`${MOBILE_API_BASE}/api/storage/upload`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fileName: payload.fileName,
+        mimeType: payload.mimeType,
+        folder: payload.folder || 'mobile',
+        base64Data: payload.base64Data,
+      }),
+    });
+    const data = await res.json();
+    if (res.ok && data?.success && data?.url) {
+      return { success: true, url: data.url, storage: data.storage };
+    }
+    return { success: false, error: data?.error || 'Upload failed' };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Network error' };
+  }
+}

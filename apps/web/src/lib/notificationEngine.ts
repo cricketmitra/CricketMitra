@@ -182,6 +182,7 @@ export async function sendEmailViaGoogleAppsScript(params: {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        secret: process.env.GOOGLE_APPS_SCRIPT_SECRET || undefined,
         to: params.to,
         subject: params.subject,
         title: params.title,

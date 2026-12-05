@@ -120,6 +120,57 @@ export default function AdminCMSPage() {
   // Search & Filter state
   const [searchQuery, setSearchQuery] = useState('');
 
+  // Live Integrations Health state (Supabase, Apps Script Email, Google Drive)
+  const [healthLoading, setHealthLoading] = useState(false);
+  const [healthStatus, setHealthStatus] = useState<{
+    checkedAt?: string;
+    supabase?: { ok: boolean; error?: string };
+    email?: { ok: boolean; sender?: string; error?: string };
+    googleDrive?: { ok: boolean; error?: string };
+    security?: { webhookSecretConfigured: boolean };
+  } | null>(null);
+  const [healthTestMsg, setHealthTestMsg] = useState<string | null>(null);
+
+  const fetchSystemHealth = async () => {
+    setHealthLoading(true);
+    setHealthTestMsg(null);
+    try {
+      const res = await fetch('/api/admin/health', { cache: 'no-store' });
+      const data = await res.json();
+      setHealthStatus(data);
+    } catch {
+      setHealthTestMsg('Failed to fetch live system health.');
+    } finally {
+      setHealthLoading(false);
+    }
+  };
+
+  const runLiveIntegrationTest = async (action: 'test_email' | 'test_drive') => {
+    setHealthLoading(true);
+    setHealthTestMsg(null);
+    try {
+      const res = await fetch('/api/admin/health', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action }),
+      });
+      const data = await res.json();
+      if (res.ok && data?.success) {
+        setHealthTestMsg(
+          action === 'test_drive'
+            ? `Google Drive upload OK! File ID: ${data.fileId}`
+            : 'Test email dispatched via Apps Script!'
+        );
+      } else {
+        setHealthTestMsg(`Test failed: ${data?.error || 'Unknown error'}`);
+      }
+    } catch (err: any) {
+      setHealthTestMsg(`Test error: ${err?.message || 'Network error'}`);
+    } finally {
+      setHealthLoading(false);
+    }
+  };
+
   // --- 1. CMS BRANDING STATE ---
   const { branding: globalBranding, updateBranding } = useSiteBranding();
   const [cmsBranding, setCmsBranding] = useState<SiteBranding>(DEFAULT_SITE_BRANDING);
@@ -2683,10 +2734,73 @@ export default function AdminCMSPage() {
           {/* ========================================================================= */}
           {activeMenu === 'system' && (
             <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-6">
-              <div>
-                <h2 className="text-2xl font-black text-[#102D24]">System & Supabase Database Verification</h2>
-                <p className="text-xs text-slate-500">Live PostgreSQL schema audit, 42 public tables, and free-tier quota health.</p>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-2xl font-black text-[#102D24]">System & Supabase Database Verification</h2>
+                  <p className="text-xs text-slate-500">Live PostgreSQL schema audit, Apps Script Email, Google Drive storage, and free-tier quota health.</p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={fetchSystemHealth}
+                    disabled={healthLoading}
+                    className="bg-[#102D24] hover:bg-emerald-950 text-white text-xs font-bold px-3.5 py-2 rounded-xl cursor-pointer disabled:opacity-60"
+                  >
+                    {healthLoading ? 'Checking...' : 'Check Live Status'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => runLiveIntegrationTest('test_drive')}
+                    disabled={healthLoading}
+                    className="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold px-3.5 py-2 rounded-xl cursor-pointer disabled:opacity-60"
+                  >
+                    Test Google Drive
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => runLiveIntegrationTest('test_email')}
+                    disabled={healthLoading}
+                    className="bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold px-3.5 py-2 rounded-xl cursor-pointer disabled:opacity-60"
+                  >
+                    Send Test Email
+                  </button>
+                </div>
               </div>
+
+              {healthTestMsg && (
+                <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-900">
+                  {healthTestMsg}
+                </div>
+              )}
+
+              {healthStatus && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  <div className="p-3.5 rounded-2xl border border-slate-200 bg-slate-50">
+                    <div className="text-[11px] font-bold text-slate-400 uppercase">Supabase DB</div>
+                    <div className={`text-sm font-black mt-1 ${healthStatus.supabase?.ok ? 'text-emerald-700' : 'text-red-600'}`}>
+                      {healthStatus.supabase?.ok ? 'Connected' : `Error (${healthStatus.supabase?.error || 'Offline'})`}
+                    </div>
+                  </div>
+                  <div className="p-3.5 rounded-2xl border border-slate-200 bg-slate-50">
+                    <div className="text-[11px] font-bold text-slate-400 uppercase">Apps Script Email</div>
+                    <div className={`text-sm font-black mt-1 ${healthStatus.email?.ok ? 'text-emerald-700' : 'text-red-600'}`}>
+                      {healthStatus.email?.ok ? 'Online' : `Error (${healthStatus.email?.error || 'Offline'})`}
+                    </div>
+                  </div>
+                  <div className="p-3.5 rounded-2xl border border-slate-200 bg-slate-50">
+                    <div className="text-[11px] font-bold text-slate-400 uppercase">Google Drive Media</div>
+                    <div className={`text-sm font-black mt-1 ${healthStatus.googleDrive?.ok ? 'text-emerald-700' : 'text-red-600'}`}>
+                      {healthStatus.googleDrive?.ok ? 'Connected' : `Error (${healthStatus.googleDrive?.error || 'Offline'})`}
+                    </div>
+                  </div>
+                  <div className="p-3.5 rounded-2xl border border-slate-200 bg-slate-50">
+                    <div className="text-[11px] font-bold text-slate-400 uppercase">Webhook Secret</div>
+                    <div className={`text-sm font-black mt-1 ${healthStatus.security?.webhookSecretConfigured ? 'text-emerald-700' : 'text-amber-600'}`}>
+                      {healthStatus.security?.webhookSecretConfigured ? 'Configured' : 'Not Set'}
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {/* Free-Tier Quota Monitors */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

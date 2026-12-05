@@ -85,6 +85,17 @@ function doPost(e) {
     var raw = e.postData ? e.postData.contents : "{}";
     var data = JSON.parse(raw);
 
+    // Optional shared-secret guard: set WEBHOOK_SECRET in Project Settings -> Script Properties
+    var expectedSecret = PropertiesService.getScriptProperties().getProperty("WEBHOOK_SECRET");
+    if (expectedSecret && data.secret !== expectedSecret) {
+      return ContentService.createTextOutput(
+        JSON.stringify({
+          status: "error",
+          error: "Unauthorized: invalid webhook secret.",
+        })
+      ).setMimeType(ContentService.MimeType.JSON);
+    }
+
     if (data.action === "upload_drive_file") {
       return handleDriveUpload_(data);
     }

@@ -33,6 +33,64 @@ export default function ImageUpload({
   const [error, setError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const compressImageIfNeeded = (
+    file: File,
+    dataUrl: string
+  ): Promise<{ dataUrl: string; mimeType: string; fileName: string }> => {
+    const isRaster =
+      file.type === 'image/jpeg' ||
+      file.type === 'image/png' ||
+      file.type === 'image/webp';
+    // Skip compression for SVGs, non-images, or already-small files (< 250 KB)
+    if (!isRaster || file.size <= 250 * 1024) {
+      return Promise.resolve({
+        dataUrl,
+        mimeType: file.type || 'image/png',
+        fileName: file.name,
+      });
+    }
+
+    return new Promise((resolve) => {
+      const img = new window.Image();
+      img.onload = () => {
+        const MAX_DIM = 1280;
+        let { width, height } = img;
+        if (width > MAX_DIM || height > MAX_DIM) {
+          const ratio = Math.min(MAX_DIM / width, MAX_DIM / height);
+          width = Math.round(width * ratio);
+          height = Math.round(height * ratio);
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve({ dataUrl, mimeType: file.type, fileName: file.name });
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        const targetMime = file.type === 'image/png' ? 'image/webp' : 'image/jpeg';
+        const compressed = canvas.toDataURL(targetMime, 0.82);
+        // Keep whichever is smaller
+        if (compressed.length < dataUrl.length) {
+          const ext = targetMime === 'image/webp' ? 'webp' : 'jpg';
+          const baseName = file.name.replace(/\.[^.]+$/, '');
+          resolve({
+            dataUrl: compressed,
+            mimeType: targetMime,
+            fileName: `${baseName}.${ext}`,
+          });
+        } else {
+          resolve({ dataUrl, mimeType: file.type, fileName: file.name });
+        }
+      };
+      img.onerror = () => {
+        resolve({ dataUrl, mimeType: file.type, fileName: file.name });
+      };
+      img.src = dataUrl;
+    });
+  };
+
   const processFile = (file: File) => {
     setError(null);
 
@@ -57,21 +115,22 @@ export default function ImageUpload({
         return;
       }
       try {
+        const prepared = await compressImageIfNeeded(file, result);
         const res = await fetch('/api/storage/upload', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            fileName: file.name,
-            mimeType: file.type || 'image/png',
+            fileName: prepared.fileName,
+            mimeType: prepared.mimeType,
             folder,
-            base64Data: result,
+            base64Data: prepared.dataUrl,
           }),
         });
         const data = await res.json();
         if (res.ok && data?.url) {
           onChange(data.url);
         } else {
-          onChange(result);
+          onChange(prepared.dataUrl);
         }
       } catch {
         onChange(result);
