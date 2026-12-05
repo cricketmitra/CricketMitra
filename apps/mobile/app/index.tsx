@@ -243,6 +243,45 @@ export default function MobileHomeScreen() {
         </View>
       </View>
 
+      {/* CricHeroes-Style "Looking For" Community Board */}
+      <View
+        style={{
+          marginHorizontal: 16,
+          marginTop: 14,
+          padding: 16,
+          borderRadius: 18,
+          backgroundColor: '#FFFFFF',
+          borderWidth: 1,
+          borderColor: '#E2E8F0',
+        }}
+      >
+        <Text style={{ fontSize: 15, fontWeight: '900', color: '#102D24' }}>
+          Looking For (Players • Teams • Grounds)
+        </Text>
+        <Text style={{ fontSize: 11, color: '#64748B', marginTop: 2, marginBottom: 10 }}>
+          Connect with local squads, weekend opponents, and official grounds.
+        </Text>
+        {[
+          { tag: 'PLAYER NEEDED', title: 'Sarotiya Super Kings needs 1 All-Rounder', meta: 'Sunday 7:00 AM • Gandhi Maidan' },
+          { tag: 'OPPONENT WANTED', title: 'Mahagama Royals looking for T20 friendly', meta: 'This Weekend • High School Ground' },
+          { tag: 'SCORER / UMPIRE', title: 'Godda Premier Trophy hiring 2 Official Scorers', meta: 'Paid ₹500/match • Contact Host' },
+        ].map((item) => (
+          <TouchableOpacity
+            key={item.title}
+            onPress={() => navStore.navigate('/tournaments')}
+            style={{
+              paddingVertical: 10,
+              borderTopWidth: 1,
+              borderTopColor: '#F1F5F9',
+            }}
+          >
+            <Text style={{ fontSize: 10, fontWeight: '900', color: '#16A36A' }}>{item.tag}</Text>
+            <Text style={{ fontSize: 13, fontWeight: '800', color: '#0F172A', marginTop: 2 }}>{item.title}</Text>
+            <Text style={{ fontSize: 11, color: '#64748B', marginTop: 1 }}>{item.meta}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
       <View
         style={{
           marginHorizontal: 16,

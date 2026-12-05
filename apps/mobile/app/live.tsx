@@ -9,13 +9,21 @@ import {
   TextInput,
   Linking,
   Alert,
+  Share,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { extractYouTubeVideoId } from '@cricketmitra/shared';
+import {
+  extractYouTubeVideoId,
+  computeInningsChartSeries,
+  computeRunDistribution,
+  computeWagonWheelZones,
+  generateBallCommentary,
+} from '@cricketmitra/shared';
 
 export default function MobileLiveScreen() {
   const [showFullScorecard, setShowFullScorecard] = useState(false);
   const [activeScorecardTab, setActiveScorecardTab] = useState<'inn1' | 'inn2'>('inn2');
+  const [matchCenterTab, setMatchCenterTab] = useState<'scorecard' | 'commentary' | 'graphs' | 'squads'>('scorecard');
   const [ytInput, setYtInput] = useState('');
   const [ytVideoId, setYtVideoId] = useState<string | null>(null);
   const [showYtEditor, setShowYtEditor] = useState(false);
@@ -252,14 +260,27 @@ export default function MobileLiveScreen() {
           </View>
         </View>
 
-        {/* Full Scorecard Button */}
-        <TouchableOpacity
-          style={styles.scorecardBtn}
-          onPress={() => setShowFullScorecard(true)}
-        >
-          <Ionicons name="document-text-outline" size={16} color="#102D24" />
-          <Text style={styles.scorecardBtnText}>View Full Match Scorecard</Text>
-        </TouchableOpacity>
+        {/* Full Scorecard & Share Row */}
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <TouchableOpacity
+            style={[styles.scorecardBtn, { flex: 1 }]}
+            onPress={() => setShowFullScorecard(true)}
+          >
+            <Ionicons name="document-text-outline" size={16} color="#102D24" />
+            <Text style={styles.scorecardBtnText}>Full Match Center</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.scorecardBtn, { backgroundColor: '#16A36A', paddingHorizontal: 14 }]}
+            onPress={() => {
+              Share.share({
+                message: `🏏 *${matchData.team1.name} vs ${matchData.team2.name}*\n${matchData.team2.name}: ${matchData.team2.score} (${matchData.team2.overs} ov)\n${matchData.equation}\nVenue: ${matchData.venue}\nLive on CricketMitra!`,
+              }).catch(() => {});
+            }}
+          >
+            <Ionicons name="share-social-outline" size={16} color="#FFFFFF" />
+            <Text style={[styles.scorecardBtnText, { color: '#FFFFFF' }]}>Share</Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* Match 2: Upcoming Match Today */}
@@ -299,7 +320,35 @@ export default function MobileLiveScreen() {
               </TouchableOpacity>
             </View>
 
-            {/* Innings Switcher Tabs */}
+            {/* CricHeroes 4-Tab Match Center Bar */}
+            <View style={{ flexDirection: 'row', gap: 6, marginBottom: 10 }}>
+              {(
+                [
+                  { id: 'scorecard', label: 'Scorecard' },
+                  { id: 'commentary', label: 'Commentary' },
+                  { id: 'graphs', label: 'Graphs' },
+                  { id: 'squads', label: 'XI & MVP' },
+                ] as const
+              ).map((tab) => (
+                <TouchableOpacity
+                  key={tab.id}
+                  onPress={() => setMatchCenterTab(tab.id)}
+                  style={{
+                    flex: 1,
+                    paddingVertical: 7,
+                    borderRadius: 10,
+                    backgroundColor: matchCenterTab === tab.id ? '#102D24' : '#F1F5F9',
+                    alignItems: 'center',
+                  }}
+                >
+                  <Text style={{ fontSize: 11, fontWeight: '800', color: matchCenterTab === tab.id ? '#F4B942' : '#475569' }}>
+                    {tab.label}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            {matchCenterTab === 'scorecard' && (
             <View style={styles.inningsTabRow}>
               <TouchableOpacity
                 style={[
@@ -335,9 +384,113 @@ export default function MobileLiveScreen() {
                 </Text>
               </TouchableOpacity>
             </View>
+            )}
 
             <ScrollView style={styles.modalScroll}>
-              {activeScorecardTab === 'inn2' ? (
+              {matchCenterTab === 'commentary' && (
+                <View style={{ gap: 8 }}>
+                  <Text style={styles.tableHead}>Ball-by-Ball Commentary</Text>
+                  {[
+                    { overBall: '12.2', runs: 1, wicket: false, batter: 'Aman Kumar', bowler: 'Rahul Ansari', zone: 'Long On' },
+                    { overBall: '12.1', runs: 4, wicket: false, batter: 'Aman Kumar', bowler: 'Rahul Ansari', zone: 'Deep Cover' },
+                    { overBall: '11.6', runs: 0, wicket: true, batter: 'Ramesh Yadav', bowler: 'Rahul Ansari', zone: 'Straight' },
+                    { overBall: '11.5', runs: 6, wicket: false, batter: 'Vicky Singh', bowler: 'Rahul Ansari', zone: 'Deep Mid-Wicket' },
+                    { overBall: '11.4', runs: 2, wicket: false, batter: 'Vicky Singh', bowler: 'Rahul Ansari', zone: 'Fine Leg' },
+                  ].map((item, idx) => (
+                    <View key={idx} style={{ padding: 10, borderRadius: 12, backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#E2E8F0' }}>
+                      <Text style={{ fontSize: 11, fontWeight: '900', color: item.wicket ? '#DC2626' : '#16A36A' }}>
+                        Over {item.overBall} • {item.wicket ? 'WICKET' : `${item.runs} Runs`}
+                      </Text>
+                      <Text style={{ fontSize: 12, color: '#0F172A', marginTop: 2 }}>
+                        {generateBallCommentary({
+                          overBall: item.overBall,
+                          runs: item.runs,
+                          isWicket: item.wicket,
+                          batterName: item.batter,
+                          bowlerName: item.bowler,
+                          shotZone: item.zone,
+                        })}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              )}
+
+              {matchCenterTab === 'graphs' && (() => {
+                const manhattan = computeInningsChartSeries([8, 12, 6, 15, 9, 14], [0, 1, 0, 0, 1, 0]);
+                const dist = computeRunDistribution({
+                  dots: 14,
+                  ones: 18,
+                  twos: 6,
+                  threes: 1,
+                  fours: 8,
+                  sixes: 4,
+                  extras: 5,
+                });
+                const wagon = computeWagonWheelZones([
+                  { zone: 'Deep Cover', runs: 16 },
+                  { zone: 'Long On', runs: 22 },
+                  { zone: 'Deep Mid-Wicket', runs: 18 },
+                  { zone: 'Fine Leg', runs: 8 },
+                ]).filter((w) => w.runs > 0);
+                return (
+                  <View style={{ gap: 14 }}>
+                    <Text style={styles.tableHead}>Manhattan (Runs per Over)</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'flex-end', height: 110, gap: 8, backgroundColor: '#F8FAFC', padding: 12, borderRadius: 12 }}>
+                      {manhattan.map((m) => (
+                        <View key={m.over} style={{ flex: 1, alignItems: 'center' }}>
+                          <Text style={{ fontSize: 10, fontWeight: '800', color: '#102D24', marginBottom: 2 }}>{m.runs}</Text>
+                          <View style={{ width: '70%', height: Math.max(10, m.runs * 5), backgroundColor: m.wickets > 0 ? '#DC2626' : '#16A36A', borderRadius: 6 }} />
+                          <Text style={{ fontSize: 10, color: '#64748B', marginTop: 3 }}>Ov {m.over}</Text>
+                        </View>
+                      ))}
+                    </View>
+
+                    <Text style={styles.tableHead}>Run Distribution &amp; Boundaries</Text>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', backgroundColor: '#F8FAFC', padding: 12, borderRadius: 12 }}>
+                      <Text style={{ fontSize: 11, fontWeight: '800', color: '#334155' }}>0s: {dist.dots}</Text>
+                      <Text style={{ fontSize: 11, fontWeight: '800', color: '#334155' }}>1s: {dist.ones}</Text>
+                      <Text style={{ fontSize: 11, fontWeight: '800', color: '#334155' }}>2s: {dist.twos}</Text>
+                      <Text style={{ fontSize: 11, fontWeight: '800', color: '#2563EB' }}>4s: {dist.fours}</Text>
+                      <Text style={{ fontSize: 11, fontWeight: '800', color: '#7C3AED' }}>6s: {dist.sixes}</Text>
+                    </View>
+
+                    <Text style={styles.tableHead}>Wagon Wheel Zones</Text>
+                    {wagon.map((w) => (
+                      <View key={w.zone} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}>
+                        <Text style={{ fontSize: 12, fontWeight: '700', color: '#0F172A' }}>{w.zone}</Text>
+                        <Text style={{ fontSize: 12, fontWeight: '800', color: '#16A36A' }}>{w.runs} Runs ({w.percentage}%)</Text>
+                      </View>
+                    ))}
+                  </View>
+                );
+              })()}
+
+              {matchCenterTab === 'squads' && (
+                <View style={{ gap: 10 }}>
+                  <Text style={styles.tableHead}>Match MVP Leaderboard</Text>
+                  {[
+                    { name: 'Aman Kumar (SSK)', pts: 88.5, note: '54* (32) • 1 Catch' },
+                    { name: 'Rahul Ansari (MR)', pts: 64.0, note: '1/26 (2.2) • 22 (14)' },
+                    { name: 'Vicky Singh (SSK)', pts: 52.0, note: '28* (19) • 1/18' },
+                  ].map((mvp, i) => (
+                    <View key={mvp.name} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 10, borderRadius: 12, backgroundColor: i === 0 ? '#FEF3C7' : '#F8FAFC' }}>
+                      <View>
+                        <Text style={{ fontSize: 13, fontWeight: '900', color: '#102D24' }}>#{i + 1} {mvp.name}</Text>
+                        <Text style={{ fontSize: 11, color: '#475569' }}>{mvp.note}</Text>
+                      </View>
+                      <Text style={{ fontSize: 13, fontWeight: '900', color: '#B45309' }}>{mvp.pts} pts</Text>
+                    </View>
+                  ))}
+
+                  <Text style={styles.tableHead}>Playing XI • {matchData.team2.name}</Text>
+                  <Text style={{ fontSize: 12, color: '#334155', lineHeight: 20 }}>
+                    Aman Kumar (C), Vicky Singh, Rohit Paswan (WK), Imran Khan, Suman Das, Deepak Mandal, Rakesh Soren, Vivek Kumar, Santosh Raj, Rajesh Kumar, Pankaj Yadav
+                  </Text>
+                </View>
+              )}
+
+              {matchCenterTab === 'scorecard' && (activeScorecardTab === 'inn2' ? (
                 <View>
                   <Text style={styles.tableHead}>Batting - Sarotiya Super Kings</Text>
                   <View style={styles.tableRowHead}>
@@ -420,7 +573,7 @@ export default function MobileLiveScreen() {
                     Prince Tiwari 58 (36), Md. Arbaaz 38 (24) • Best Bowling: Vicky Singh 2/24 (4.0 ov)
                   </Text>
                 </View>
-              )}
+              ))}
             </ScrollView>
           </View>
         </View>

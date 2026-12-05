@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { cricketStore, PlayerRecord } from '../lib/cricketStore';
+import { classifyPlayerArchetypes, calculatePlayerMVPPoints } from '@cricketmitra/shared';
 
 export default function MobilePlayersScreen() {
   const [searchQuery, setSearchQuery] = useState('');
@@ -174,14 +175,41 @@ export default function MobilePlayersScreen() {
 
               <Text style={styles.playerLocality}>📍 {player.locality}</Text>
               <Text style={styles.playerRoleText}>
-                {player.role} • {player.matchesPlayed} Matches
+                {player.role} • {player.matchesPlayed} Matches • {classifyPlayerArchetypes({
+                  playingRole: player.role,
+                  runs: player.totalRuns,
+                  matches: player.matchesPlayed,
+                  strikeRate: player.strikeRate || 100,
+                  wickets: player.wickets,
+                })[0]?.label || 'Club Player'}
               </Text>
             </View>
 
             <View style={styles.playerStatsCol}>
               <Text style={styles.statPrimary}>{player.totalRuns} R</Text>
               <Text style={styles.statSecondary}>{player.wickets} W</Text>
-              <Ionicons name="chevron-forward" size={16} color="#94A3B8" />
+              <Text style={{ fontSize: 9, fontWeight: '800', color: '#B45309' }}>
+                {calculatePlayerMVPPoints({
+                  playerId: player.id,
+                  playerName: player.name,
+                  teamId: 'tm-1',
+                  teamName: player.locality,
+                  batting: {
+                    runs: player.totalRuns,
+                    balls: Math.max(1, Math.round((player.totalRuns / Math.max(80, player.strikeRate || 100)) * 100)),
+                    fours: Math.floor(player.totalRuns / 12),
+                    sixes: player.sixes || 0,
+                    isOut: true,
+                  },
+                  bowling: {
+                    overs: player.matchesPlayed * 2,
+                    maidens: 0,
+                    runsConceded: player.wickets * 18,
+                    wickets: player.wickets,
+                    dotBalls: player.matchesPlayed * 3,
+                  },
+                }).totalPoints.toFixed(0)} MVP
+              </Text>
             </View>
           </TouchableOpacity>
         ))}
