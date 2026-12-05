@@ -11,6 +11,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { MobileRoute, navStore } from './lib/navStore';
 import { cricketStore } from './lib/cricketStore';
+import InAppUpdaterModal from './components/InAppUpdaterModal';
 
 import MobileHomeScreen from './app/index';
 import MobileTournamentsScreen from './app/tournaments';
@@ -129,6 +130,8 @@ export default function App() {
 
           {/* Active Screen */}
           <View style={styles.body}>{renderScreen()}</View>
+
+          <InAppUpdaterModal />
 
           {/* Bottom Tab Bar */}
           <View style={styles.tabBar}>
