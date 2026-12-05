@@ -1,0 +1,20 @@
+name: Supabase Keep-Alive
+
+on:
+  schedule:
+    # Ping every 5 days so Supabase free tier never auto-pauses after 7 days of inactivity
+    - cron: '0 3 */5 * *'
+  workflow_dispatch:
+
+jobs:
+  ping-supabase:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase REST endpoint
+        run: |
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" --max-time 15 "https://lhecaldvnvlxaffjfcnh.supabase.co/rest/v1/")
+          echo "Supabase ping HTTP status: $STATUS"
+          if [ "$STATUS" = "000" ]; then
+            echo "Supabase unreachable"
+            exit 1
+          fi
