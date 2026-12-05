@@ -6,7 +6,6 @@
 
 export type UserRole =
   | 'spectator'
-  | 'player'
   | 'captain'
   | 'scorer'
   | 'host'
@@ -27,25 +26,14 @@ export interface MobileUserProfile {
 export const SAMPLE_USERS: Record<UserRole, MobileUserProfile> = {
   spectator: {
     id: 'u-spec-01',
-    name: 'Aman Fan',
-    phone: '+91 94311 00001',
+    name: 'Guest Viewer',
+    phone: '',
     role: 'spectator',
     locality: 'Godda, Jharkhand',
     baseGround: 'Gandhi Stadium, Godda',
-    digitalId: 'CM-FAN-814133-010',
-    inaamTokens: 50,
+    digitalId: 'GUEST-VIEWER',
+    inaamTokens: 0,
     teams: [],
-  },
-  player: {
-    id: 'p1111111-1111-1111-1111-111111111111',
-    name: 'Vicky Singh',
-    phone: '+91 98765 43210',
-    role: 'player',
-    locality: 'Sarotiya, Mahagama (814165)',
-    baseGround: 'Gandhi Maidan, Sarotiya',
-    digitalId: 'CM-PLY-814165-0001',
-    inaamTokens: 420,
-    teams: ['Sarotiya Super Kings'],
   },
   captain: {
     id: 'u-cap-01',
@@ -113,6 +101,16 @@ class AuthStore {
 
   public setRole(role: UserRole): void {
     this.currentUser = SAMPLE_USERS[role];
+    this.notify();
+  }
+
+  public setUserProfile(profile: MobileUserProfile): void {
+    this.currentUser = profile;
+    this.notify();
+  }
+
+  public logout(): void {
+    this.currentUser = SAMPLE_USERS.spectator;
     this.notify();
   }
 

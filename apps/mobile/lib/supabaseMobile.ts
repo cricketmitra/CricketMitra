@@ -271,3 +271,226 @@ export async function uploadMobileMediaToDrive(payload: {
     return { success: false, error: err?.message || 'Network error' };
   }
 }
+
+export async function loginMobileAccount(
+  username: string,
+  password: string
+): Promise<{
+  success: boolean;
+  error?: string;
+  user?: {
+    id: string;
+    name: string;
+    phone: string;
+    role: 'admin' | 'host' | 'scorer' | 'captain';
+    digitalId: string;
+    teams: string[];
+  };
+}> {
+  const cleanUser = username.trim().toLowerCase();
+  const cleanPass = password.trim();
+  if (!cleanUser || !cleanPass) {
+    return { success: false, error: 'Login ID and password are required.' };
+  }
+
+  // Built-in Admin fallback
+  if (
+    (cleanUser === 'admin@cricketmitra.live' || cleanUser === 'admin') &&
+    (cleanPass === 'cricketmitra_admin' || cleanPass === 'Admin@2026')
+  ) {
+    return {
+      success: true,
+      user: {
+        id: 'u-adm-01',
+        name: 'Super Admin',
+        phone: '+91 98000 11223',
+        role: 'admin',
+        digitalId: 'CM-ADM-HQ-0001',
+        teams: [],
+      },
+    };
+  }
+
+  try {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/organizer_managed_accounts?username=eq.${encodeURIComponent(
+        cleanUser
+      )}&select=*`,
+      { headers }
+    );
+    if (!res.ok) {
+      return { success: false, error: 'Unable to reach auth server.' };
+    }
+    const rows = await res.json();
+    const account = Array.isArray(rows) ? rows[0] : null;
+    if (!account || account.password !== cleanPass) {
+      return { success: false, error: 'Invalid Login ID or password.' };
+    }
+    if (account.status === 'suspended' || account.status === 'disabled') {
+      return { success: false, error: 'This account is currently disabled.' };
+    }
+
+    let mappedRole: 'admin' | 'host' | 'scorer' | 'captain' | null = null;
+    if (account.role === 'admin') mappedRole = 'admin';
+    else if (account.role === 'organizer' || account.role === 'host') mappedRole = 'host';
+    else if (account.role === 'scorer') mappedRole = 'scorer';
+    else if (account.role === 'team_manager' || account.role === 'captain') mappedRole = 'captain';
+
+    if (!mappedRole) {
+      return {
+        success: false,
+        error: 'Only Admin, Tournament Host, Scorer, and Team Captain IDs can sign in.',
+      };
+    }
+
+    return {
+      success: true,
+      user: {
+        id: account.id || `usr-${Date.now()}`,
+        name: account.name || cleanUser,
+        phone: account.phone || '',
+        role: mappedRole,
+        digitalId: cleanUser.toUpperCase(),
+        teams: account.tournament_name ? [account.tournament_name] : [],
+      },
+    };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Network error' };
+  }
+}
+
+export async function createMobileScorerAccount(payload: {
+  name: string;
+  username: string;
+  password: string;
+  phone: string;
+  tournamentName: string;
+  assignedMatch?: string;
+}): Promise<{ success: boolean; error?: string }> {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/organizer_managed_accounts`, {
+      method: 'POST',
+      headers: { ...headers, Prefer: 'return=representation' },
+      body: JSON.stringify({
+        role: 'scorer',
+        name: payload.name.trim(),
+        username: payload.username.trim().toLowerCase(),
+        password: payload.password.trim(),
+        phone: payload.phone.trim(),
+        tournament_name: payload.tournamentName.trim() || 'Tournament Match',
+        assigned_match: payload.assignedMatch?.trim() || 'Live Scorer',
+        status: 'active',
+      }),
+    });
+    if (!res.ok) {
+      const txt = await res.text();
+      return { success: false, error: txt || 'Could not create scorer account' };
+    }
+    return { success: true };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Network error' };
+  }
+}
+
+export async function fetchMobileRegistrations() {
+  try {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/tournament_registrations?select=*&order=created_at.desc`,
+      { headers }
+    );
+    if (!res.ok) return [];
+    return await res.json();
+  } catch {
+    return [];
+  }
+}
+
+export async function updateMobileRegistrationStatus(
+  id: string,
+  status: 'approved' | 'rejected' | 'pending_approval',
+  paymentStatus?: 'verified' | 'pending' | 'pay_on_ground'
+): Promise<boolean> {
+  try {
+    const body: Record<string, string> = { status };
+    if (paymentStatus) body.payment_status = paymentStatus;
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/tournament_registrations?id=eq.${encodeURIComponent(id)}`,
+      {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify(body),
+      }
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function updateMobileTournamentInSupabase(
+  id: string,
+  patch: Record<string, any>
+): Promise<boolean> {
+  try {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/tournaments?id=eq.${encodeURIComponent(id)}`,
+      {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify(patch),
+      }
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function deleteMobileTournamentInSupabase(id: string): Promise<boolean> {
+  try {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/tournaments?id=eq.${encodeURIComponent(id)}`,
+      {
+        method: 'DELETE',
+        headers,
+      }
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function updateMobilePlayerInSupabase(
+  id: string,
+  patch: { name?: string; role?: string; phone?: string }
+): Promise<boolean> {
+  try {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/players?id=eq.${encodeURIComponent(id)}`,
+      {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify(patch),
+      }
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function deleteMobilePlayerInSupabase(id: string): Promise<boolean> {
+  try {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/players?id=eq.${encodeURIComponent(id)}`,
+      {
+        method: 'DELETE',
+        headers,
+      }
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}

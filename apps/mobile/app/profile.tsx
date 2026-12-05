@@ -19,6 +19,16 @@ import {
   updateMobileTeamInSupabase,
   addMobilePlayerToSupabase,
   uploadMobileMediaToDrive,
+  loginMobileAccount,
+  createMobileScorerAccount,
+  fetchMobileRegistrations,
+  updateMobileRegistrationStatus,
+  fetchSupabaseTournaments,
+  updateMobileTournamentInSupabase,
+  deleteMobileTournamentInSupabase,
+  fetchSupabasePlayers,
+  updateMobilePlayerInSupabase,
+  deleteMobilePlayerInSupabase,
 } from '../lib/supabaseMobile';
 
 export default function MobileProfileScreen() {
@@ -28,6 +38,38 @@ export default function MobileProfileScreen() {
   const [showRoleModal, setShowRoleModal] = useState(false);
   const [showAccountModal, setShowAccountModal] = useState(false);
   const [showTeamModal, setShowTeamModal] = useState(false);
+  const [showScorerModal, setShowScorerModal] = useState(false);
+  const [showAdminModal, setShowAdminModal] = useState(false);
+
+  const [loginId, setLoginId] = useState('');
+  const [loginPass, setLoginPass] = useState('');
+  const [loginLoading, setLoginLoading] = useState(false);
+
+  const [scorerName, setScorerName] = useState('');
+  const [scorerUsername, setScorerUsername] = useState('');
+  const [scorerPassword, setScorerPassword] = useState('');
+  const [scorerPhone, setScorerPhone] = useState('');
+  const [scorerTournament, setScorerTournament] = useState('');
+  const [creatingScorer, setCreatingScorer] = useState(false);
+
+  const [adminTab, setAdminTab] = useState<'registrations' | 'tournaments' | 'players'>('registrations');
+  const [adminRegs, setAdminRegs] = useState<any[]>([]);
+  const [adminTournaments, setAdminTournaments] = useState<any[]>([]);
+  const [adminPlayers, setAdminPlayers] = useState<any[]>([]);
+  const [adminLoading, setAdminLoading] = useState(false);
+
+  const loadAdminData = async () => {
+    setAdminLoading(true);
+    const [regs, tourns, plys] = await Promise.all([
+      fetchMobileRegistrations(),
+      fetchSupabaseTournaments(),
+      fetchSupabasePlayers(),
+    ]);
+    setAdminRegs(Array.isArray(regs) ? regs : []);
+    setAdminTournaments(Array.isArray(tourns) ? tourns : []);
+    setAdminPlayers(Array.isArray(plys) ? plys : []);
+    setAdminLoading(false);
+  };
   const [editName, setEditName] = useState(currentUser.name);
   const [editPhone, setEditPhone] = useState(currentUser.phone);
   const [editPhotoData, setEditPhotoData] = useState('');
@@ -134,20 +176,22 @@ export default function MobileProfileScreen() {
         <Ionicons name="ribbon" size={36} color="#F4B942" />
       </View>
 
-      {/* Role Switcher Button */}
+      {/* Account Login / Role Status */}
       <View style={styles.sectionCard}>
-        <Text style={styles.sectionHeader}>Switch Active Profile / Role</Text>
+        <Text style={styles.sectionHeader}>Official Account Access</Text>
         <Text style={styles.sectionDesc}>
-          Test CricketMitra from different perspectives (Spectator, Scorer, Captain, Host, Admin).
+          Login IDs exist only for Admin, Tournament Host, Scorer &amp; Team Captain. Viewers &amp; players browse without login.
         </Text>
 
         <TouchableOpacity
           style={styles.switchRoleBtn}
           onPress={() => setShowRoleModal(true)}
         >
-          <Ionicons name="people" size={18} color="#102D24" />
+          <Ionicons name="log-in-outline" size={18} color="#102D24" />
           <Text style={styles.switchRoleBtnText}>
-            Current: {currentUser.role.toUpperCase()} (Tap to Switch)
+            {currentUser.role === 'spectator'
+              ? 'Sign In (Host / Scorer / Captain / Admin)'
+              : `Signed In: ${currentUser.role.toUpperCase()} (Switch / Logout)`}
           </Text>
           <Ionicons name="chevron-forward" size={18} color="#64748B" />
         </TouchableOpacity>
@@ -214,8 +258,43 @@ export default function MobileProfileScreen() {
               <Ionicons name="shield-outline" size={20} color="#16A36A" />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.toolTitle}>Captain: Edit Team &amp; Add Player</Text>
-              <Text style={styles.toolSub}>Manage your squad &amp; team profile in Supabase</Text>
+              <Text style={styles.toolTitle}>Captain: Manage Team &amp; Players</Text>
+              <Text style={styles.toolSub}>Edit team profile, add/edit/remove squad players</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
+          </TouchableOpacity>
+        )}
+
+        {(currentUser.role === 'host' || currentUser.role === 'admin') && (
+          <TouchableOpacity
+            style={styles.toolRow}
+            onPress={() => setShowScorerModal(true)}
+          >
+            <View style={[styles.toolIcon, { backgroundColor: '#FEF3C7' }]}>
+              <Ionicons name="person-add-outline" size={20} color="#B45309" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.toolTitle}>Host: Create Scorer Login ID</Text>
+              <Text style={styles.toolSub}>Create official scorer credentials in Supabase</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
+          </TouchableOpacity>
+        )}
+
+        {currentUser.role === 'admin' && (
+          <TouchableOpacity
+            style={styles.toolRow}
+            onPress={() => {
+              loadAdminData();
+              setShowAdminModal(true);
+            }}
+          >
+            <View style={[styles.toolIcon, { backgroundColor: '#FEE2E2' }]}>
+              <Ionicons name="settings-outline" size={20} color="#DC2626" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.toolTitle}>Admin: Approve, Edit &amp; Delete All</Text>
+              <Text style={styles.toolSub}>Approve/reject registrations, edit/delete tournaments &amp; players</Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
           </TouchableOpacity>
@@ -553,17 +632,98 @@ export default function MobileProfileScreen() {
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Choose Actor Profile</Text>
+              <Text style={styles.modalTitle}>Official Account Sign In</Text>
               <TouchableOpacity onPress={() => setShowRoleModal(false)}>
                 <Ionicons name="close" size={24} color="#1E293B" />
               </TouchableOpacity>
             </View>
 
             <ScrollView style={styles.modalScroll}>
+              <Text style={styles.toolSub}>Login ID / Username (Host, Scorer, Captain or Admin)</Text>
+              <TextInput
+                style={{
+                  backgroundColor: '#F8FAFC',
+                  borderWidth: 1,
+                  borderColor: '#CBD5E1',
+                  borderRadius: 10,
+                  padding: 10,
+                  marginBottom: 8,
+                  color: '#0F172A',
+                }}
+                placeholder="e.g. host_id or admin@cricketmitra.live"
+                value={loginId}
+                onChangeText={setLoginId}
+                autoCapitalize="none"
+              />
+              <Text style={styles.toolSub}>Password</Text>
+              <TextInput
+                style={{
+                  backgroundColor: '#F8FAFC',
+                  borderWidth: 1,
+                  borderColor: '#CBD5E1',
+                  borderRadius: 10,
+                  padding: 10,
+                  marginBottom: 12,
+                  color: '#0F172A',
+                }}
+                placeholder="Enter password"
+                value={loginPass}
+                onChangeText={setLoginPass}
+                secureTextEntry
+              />
+              <TouchableOpacity
+                style={[styles.switchRoleBtn, { justifyContent: 'center', marginBottom: 12, backgroundColor: '#102D24' }]}
+                disabled={loginLoading}
+                onPress={async () => {
+                  setLoginLoading(true);
+                  const res = await loginMobileAccount(loginId, loginPass);
+                  setLoginLoading(false);
+                  if (res.success && res.user) {
+                    authStore.setUserProfile({
+                      id: res.user.id,
+                      name: res.user.name,
+                      phone: res.user.phone,
+                      role: res.user.role,
+                      locality: 'Godda, Jharkhand',
+                      baseGround: 'CricketMitra Ground',
+                      digitalId: res.user.digitalId,
+                      inaamTokens: 0,
+                      teams: res.user.teams,
+                    });
+                    setLoginPass('');
+                    setShowRoleModal(false);
+                    Alert.alert('Signed In', `Logged in as ${res.user.name} (${res.user.role.toUpperCase()})`);
+                  } else {
+                    Alert.alert('Sign In Failed', res.error || 'Invalid credentials');
+                  }
+                }}
+              >
+                <Text style={[styles.switchRoleBtnText, { flex: 0, color: '#FFFFFF' }]}>
+                  {loginLoading ? 'Signing In...' : 'Sign In'}
+                </Text>
+              </TouchableOpacity>
+
+              {currentUser.role !== 'spectator' && (
+                <TouchableOpacity
+                  style={[styles.switchRoleBtn, { justifyContent: 'center', marginBottom: 14, backgroundColor: '#FEE2E2' }]}
+                  onPress={() => {
+                    authStore.logout();
+                    setShowRoleModal(false);
+                    Alert.alert('Logged Out', 'Switched back to Guest Viewer.');
+                  }}
+                >
+                  <Text style={[styles.switchRoleBtnText, { flex: 0, color: '#DC2626' }]}>
+                    Logout (Switch to Guest Viewer)
+                  </Text>
+                </TouchableOpacity>
+              )}
+
+              <Text style={[styles.toolSub, { marginTop: 6, marginBottom: 6 }]}>
+                Quick Demo Roles (Only 4 Official Login Roles + Guest):
+              </Text>
               {(
                 [
                   'spectator',
-                  'player',
                   'captain',
                   'scorer',
                   'host',
@@ -596,6 +756,231 @@ export default function MobileProfileScreen() {
                   </TouchableOpacity>
                 );
               })}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Tournament Host / Admin: Create Scorer Login ID Modal */}
+      <Modal
+        visible={showScorerModal}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setShowScorerModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Create Scorer Login ID</Text>
+              <TouchableOpacity onPress={() => setShowScorerModal(false)}>
+                <Ionicons name="close" size={24} color="#1E293B" />
+              </TouchableOpacity>
+            </View>
+            <ScrollView style={styles.modalScroll}>
+              <Text style={styles.toolSub}>Scorer Full Name *</Text>
+              <TextInput
+                style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, color: '#0F172A' }}
+                placeholder="e.g. Rahul Ansari"
+                value={scorerName}
+                onChangeText={setScorerName}
+              />
+              <Text style={styles.toolSub}>Scorer Login ID / Username *</Text>
+              <TextInput
+                style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, color: '#0F172A' }}
+                placeholder="e.g. scorer_rahul"
+                value={scorerUsername}
+                onChangeText={setScorerUsername}
+                autoCapitalize="none"
+              />
+              <Text style={styles.toolSub}>Password *</Text>
+              <TextInput
+                style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, color: '#0F172A' }}
+                placeholder="Min 6 characters"
+                value={scorerPassword}
+                onChangeText={setScorerPassword}
+                secureTextEntry
+              />
+              <Text style={styles.toolSub}>WhatsApp / Mobile</Text>
+              <TextInput
+                style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, color: '#0F172A' }}
+                placeholder="+91 98765 43210"
+                value={scorerPhone}
+                onChangeText={setScorerPhone}
+                keyboardType="phone-pad"
+              />
+              <Text style={styles.toolSub}>Tournament Name</Text>
+              <TextInput
+                style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 12, color: '#0F172A' }}
+                placeholder="e.g. Sarotiya Premier League"
+                value={scorerTournament}
+                onChangeText={setScorerTournament}
+              />
+              <TouchableOpacity
+                style={[styles.switchRoleBtn, { justifyContent: 'center', backgroundColor: '#16A36A' }]}
+                disabled={creatingScorer}
+                onPress={async () => {
+                  if (!scorerName.trim() || !scorerUsername.trim() || scorerPassword.trim().length < 6) {
+                    Alert.alert('Invalid Input', 'Enter scorer name, username, and min 6-char password.');
+                    return;
+                  }
+                  setCreatingScorer(true);
+                  const res = await createMobileScorerAccount({
+                    name: scorerName,
+                    username: scorerUsername,
+                    password: scorerPassword,
+                    phone: scorerPhone,
+                    tournamentName: scorerTournament,
+                  });
+                  setCreatingScorer(false);
+                  if (res.success) {
+                    Alert.alert('Scorer Created', `Login ID "${scorerUsername.trim().toLowerCase()}" created in Supabase!`);
+                    setScorerName('');
+                    setScorerUsername('');
+                    setScorerPassword('');
+                    setScorerPhone('');
+                    setShowScorerModal(false);
+                  } else {
+                    Alert.alert('Failed', res.error || 'Could not create scorer account.');
+                  }
+                }}
+              >
+                <Text style={[styles.switchRoleBtnText, { flex: 0, color: '#FFFFFF' }]}>
+                  {creatingScorer ? 'Creating...' : 'Create Scorer Account'}
+                </Text>
+              </TouchableOpacity>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Admin Control Center Modal (Approve / Reject / Edit / Delete) */}
+      <Modal
+        visible={showAdminModal}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setShowAdminModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Admin Control Center</Text>
+              <TouchableOpacity onPress={() => setShowAdminModal(false)}>
+                <Ionicons name="close" size={24} color="#1E293B" />
+              </TouchableOpacity>
+            </View>
+
+            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
+              {(['registrations', 'tournaments', 'players'] as const).map((tab) => (
+                <TouchableOpacity
+                  key={tab}
+                  onPress={() => setAdminTab(tab)}
+                  style={{
+                    flex: 1,
+                    paddingVertical: 8,
+                    borderRadius: 10,
+                    backgroundColor: adminTab === tab ? '#102D24' : '#F1F5F9',
+                    alignItems: 'center',
+                  }}
+                >
+                  <Text style={{ fontSize: 11, fontWeight: '800', color: adminTab === tab ? '#FFFFFF' : '#334155' }}>
+                    {tab.toUpperCase()}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <ScrollView style={styles.modalScroll}>
+              {adminLoading && <Text style={styles.toolSub}>Loading live Supabase records...</Text>}
+
+              {adminTab === 'registrations' && adminRegs.map((reg) => (
+                <View key={reg.id} style={[styles.roleOptionCard, { marginBottom: 8 }]}>
+                  <Text style={styles.roleOptionTitle}>{reg.team_name} ({reg.status})</Text>
+                  <Text style={styles.roleOptionSub}>Captain: {reg.captain_name} • {reg.city_village}</Text>
+                  <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                    <TouchableOpacity
+                      style={{ backgroundColor: '#16A36A', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 }}
+                      onPress={async () => {
+                        await updateMobileRegistrationStatus(reg.id, 'approved', 'verified');
+                        loadAdminData();
+                      }}
+                    >
+                      <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>Approve</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={{ backgroundColor: '#DC2626', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 }}
+                      onPress={async () => {
+                        await updateMobileRegistrationStatus(reg.id, 'rejected');
+                        loadAdminData();
+                      }}
+                    >
+                      <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>Reject</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              ))}
+
+              {adminTab === 'tournaments' && adminTournaments.map((t) => (
+                <View key={t.id} style={[styles.roleOptionCard, { marginBottom: 8 }]}>
+                  <Text style={styles.roleOptionTitle}>{t.name}</Text>
+                  <Text style={styles.roleOptionSub}>Status: {t.status} • {t.overs || 10} Overs</Text>
+                  <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                    <TouchableOpacity
+                      style={{ backgroundColor: '#16A36A', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}
+                      onPress={async () => {
+                        await updateMobileTournamentInSupabase(t.id, { status: 'ongoing' });
+                        loadAdminData();
+                      }}
+                    >
+                      <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>Set Live</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={{ backgroundColor: '#0F172A', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}
+                      onPress={async () => {
+                        await updateMobileTournamentInSupabase(t.id, { status: 'completed' });
+                        loadAdminData();
+                      }}
+                    >
+                      <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>Complete</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={{ backgroundColor: '#DC2626', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}
+                      onPress={async () => {
+                        await deleteMobileTournamentInSupabase(t.id);
+                        loadAdminData();
+                      }}
+                    >
+                      <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>Delete</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              ))}
+
+              {adminTab === 'players' && adminPlayers.map((p) => (
+                <View key={p.id} style={[styles.roleOptionCard, { marginBottom: 8 }]}>
+                  <Text style={styles.roleOptionTitle}>{p.full_name || p.name}</Text>
+                  <Text style={styles.roleOptionSub}>{p.playing_role || p.role || 'All-Rounder'} • {p.city || 'Godda'}</Text>
+                  <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                    <TouchableOpacity
+                      style={{ backgroundColor: '#0369A1', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}
+                      onPress={async () => {
+                        await updateMobilePlayerInSupabase(p.id, { role: 'All-Rounder' });
+                        loadAdminData();
+                      }}
+                    >
+                      <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>Set All-Rounder</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={{ backgroundColor: '#DC2626', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}
+                      onPress={async () => {
+                        await deleteMobilePlayerInSupabase(p.id);
+                        loadAdminData();
+                      }}
+                    >
+                      <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>Delete</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              ))}
             </ScrollView>
           </View>
         </View>
