@@ -23,6 +23,7 @@ import {
   MapPin,
   Flame,
   Zap,
+  Smartphone,
 } from 'lucide-react';
 import {
   getCurrentSession,
@@ -213,6 +214,13 @@ export default function Navbar() {
 
             {/* Desktop Right CTA */}
             <div className="hidden md:flex items-center gap-3">
+              <Link
+                href="/download"
+                className="bg-[#F4B942] hover:bg-amber-400 text-[#102D24] text-xs font-black px-3.5 py-2 rounded-xl shadow-md transition-all flex items-center gap-1.5"
+              >
+                <Smartphone size={15} />
+                <span>Get App</span>
+              </Link>
               {currentSession && (currentSession.role === 'organizer' || currentSession.role === 'admin') && (
                 <Link
                   href="/dashboard/tournaments/new"

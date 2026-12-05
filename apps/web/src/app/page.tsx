@@ -71,6 +71,16 @@ export default async function HomePage() {
               {/* Role-Aware CTAs */}
               <HomeHeroRoleActions />
 
+              <div className="pt-1">
+                <Link
+                  href="/download"
+                  className="inline-flex items-center gap-2 bg-[#F4B942] hover:bg-amber-400 text-[#102D24] text-xs font-black px-4 py-2 rounded-xl shadow-md transition-all"
+                >
+                  <span>📱 Download Android App (APK)</span>
+                  <ArrowRight size={14} />
+                </Link>
+              </div>
+
               {/* Quick Metrics */}
               <div className="grid grid-cols-3 gap-2.5 pt-2.5 border-t border-emerald-800/80 max-w-md">
                 <div className="bg-emerald-950/40 p-2 rounded-xl border border-emerald-800/40">

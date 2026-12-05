@@ -5,6 +5,9 @@ on:
     branches: [main, master]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-android-apk:
     runs-on: ubuntu-latest
@@ -55,3 +58,15 @@ jobs:
           name: CricketMitra-Android-APK
           path: apps/mobile/android/app/build/outputs/apk/release/app-release.apk
           retention-days: 30
+
+      - name: Publish Public GitHub Release APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: CricketMitra Android App (Latest)
+          body: Official CricketMitra Android APK built automatically via GitHub Actions.
+          make_latest: true
+          files: |
+            apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

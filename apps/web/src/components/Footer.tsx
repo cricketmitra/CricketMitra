@@ -245,6 +245,38 @@ export default function Footer() {
           </div>
         </div>
 
+        {/* Android App Download Strip */}
+        <div className="bg-[#102D24] rounded-2xl p-4 sm:p-5 border border-[#16A36A]/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[#F4B942] text-[#102D24] flex items-center justify-center shrink-0">
+              <Smartphone size={20} />
+            </div>
+            <div>
+              <div className="text-sm font-black text-white">CricketMitra Android App (v1.0.1)</div>
+              <div className="text-xs text-emerald-300">
+                Offline ground scoring, live scorecards &amp; tournament leaderboards
+              </div>
+            </div>
+          </div>
+          <div className="flex items-center gap-2.5 shrink-0">
+            <Link
+              href="/download"
+              className="bg-[#F4B942] hover:bg-amber-400 text-[#102D24] text-xs font-black px-4 py-2.5 rounded-xl transition-colors"
+            >
+              Download APK
+            </Link>
+            <a
+              href="https://github.com/cricketmitra/CricketMitra/releases/latest/download/app-release.apk"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="bg-emerald-950 hover:bg-emerald-900 text-emerald-200 border border-emerald-700 text-xs font-bold px-3.5 py-2.5 rounded-xl flex items-center gap-1 transition-colors"
+            >
+              <span>Direct Link</span>
+              <ExternalLink size={12} />
+            </a>
+          </div>
+        </div>
+
         {/* Official Access & Sign In Bar */}
         <div className="bg-[#102D24] rounded-2xl p-4 border border-emerald-800/80 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-2 text-emerald-300 font-bold">
