@@ -12,6 +12,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { MobileRoute, navStore } from './lib/navStore';
 import { cricketStore } from './lib/cricketStore';
 import { offlineScoringDb } from './lib/sqliteStore';
+import { authStore } from './lib/authStore';
 import InAppUpdaterModal from './components/InAppUpdaterModal';
 
 import MobileHomeScreen from './app/index';
@@ -84,6 +85,7 @@ export default function App() {
   const [route, setRoute] = useState<MobileRoute>(navStore.getCurrent());
 
   useEffect(() => {
+    authStore.hydrateFromStorage();
     cricketStore.syncFromSupabase();
     const syncTimer = setInterval(() => {
       offlineScoringDb.flushSyncQueue().catch(() => {});

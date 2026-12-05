@@ -57,6 +57,12 @@ export default function MobileProfileScreen() {
   const [adminTournaments, setAdminTournaments] = useState<any[]>([]);
   const [adminPlayers, setAdminPlayers] = useState<any[]>([]);
   const [adminLoading, setAdminLoading] = useState(false);
+  const [squadPlayers, setSquadPlayers] = useState<any[]>([]);
+
+  const loadCaptainSquad = async () => {
+    const plys = await fetchSupabasePlayers();
+    setSquadPlayers(Array.isArray(plys) ? plys.slice(0, 20) : []);
+  };
 
   const loadAdminData = async () => {
     setAdminLoading(true);
@@ -252,7 +258,10 @@ export default function MobileProfileScreen() {
         {(currentUser.role === 'captain' || currentUser.role === 'admin') && (
           <TouchableOpacity
             style={styles.toolRow}
-            onPress={() => setShowTeamModal(true)}
+            onPress={() => {
+              loadCaptainSquad();
+              setShowTeamModal(true);
+            }}
           >
             <View style={[styles.toolIcon, { backgroundColor: '#ECFDF5' }]}>
               <Ionicons name="shield-outline" size={20} color="#16A36A" />
@@ -266,19 +275,41 @@ export default function MobileProfileScreen() {
         )}
 
         {(currentUser.role === 'host' || currentUser.role === 'admin') && (
-          <TouchableOpacity
-            style={styles.toolRow}
-            onPress={() => setShowScorerModal(true)}
-          >
-            <View style={[styles.toolIcon, { backgroundColor: '#FEF3C7' }]}>
-              <Ionicons name="person-add-outline" size={20} color="#B45309" />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.toolTitle}>Host: Create Scorer Login ID</Text>
-              <Text style={styles.toolSub}>Create official scorer credentials in Supabase</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
-          </TouchableOpacity>
+          <>
+            <TouchableOpacity
+              style={styles.toolRow}
+              onPress={() => setShowScorerModal(true)}
+            >
+              <View style={[styles.toolIcon, { backgroundColor: '#FEF3C7' }]}>
+                <Ionicons name="person-add-outline" size={20} color="#B45309" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.toolTitle}>Host: Create Scorer Login ID</Text>
+                <Text style={styles.toolSub}>Create official scorer credentials in Supabase</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
+            </TouchableOpacity>
+
+            {currentUser.role === 'host' && (
+              <TouchableOpacity
+                style={styles.toolRow}
+                onPress={() => {
+                  setAdminTab('registrations');
+                  loadAdminData();
+                  setShowAdminModal(true);
+                }}
+              >
+                <View style={[styles.toolIcon, { backgroundColor: '#E0F2FE' }]}>
+                  <Ionicons name="checkmark-done-outline" size={20} color="#0369A1" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.toolTitle}>Host: Approve / Reject Teams</Text>
+                  <Text style={styles.toolSub}>Review team registrations for your tournament</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
+              </TouchableOpacity>
+            )}
+          </>
         )}
 
         {currentUser.role === 'admin' && (
@@ -617,6 +648,48 @@ export default function MobileProfileScreen() {
                   Add Player to Squad
                 </Text>
               </TouchableOpacity>
+
+              <Text style={[styles.toolSub, { marginTop: 16, marginBottom: 8 }]}>
+                Manage Squad Players (Edit Role / Remove)
+              </Text>
+              {squadPlayers.map((p) => {
+                const rolesCycle = ['Batsman', 'Bowler', 'All-Rounder', 'Wicket-Keeper'];
+                const currentRole = p.playing_role || p.role || 'Batsman';
+                const nextRole =
+                  rolesCycle[(rolesCycle.indexOf(currentRole) + 1) % rolesCycle.length];
+                return (
+                  <View key={p.id} style={[styles.roleOptionCard, { marginBottom: 8 }]}>
+                    <Text style={styles.roleOptionTitle}>{p.full_name || p.name}</Text>
+                    <Text style={styles.roleOptionSub}>
+                      {currentRole} • {p.city || currentUser.locality}
+                    </Text>
+                    <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                      <TouchableOpacity
+                        style={{ backgroundColor: '#0369A1', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}
+                        onPress={async () => {
+                          await updateMobilePlayerInSupabase(p.id, { role: nextRole });
+                          loadCaptainSquad();
+                        }}
+                      >
+                        <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>
+                          Set {nextRole}
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={{ backgroundColor: '#DC2626', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}
+                        onPress={async () => {
+                          await deleteMobilePlayerInSupabase(p.id);
+                          loadCaptainSquad();
+                        }}
+                      >
+                        <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>
+                          Remove
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                );
+              })}
             </ScrollView>
           </View>
         </View>
@@ -870,7 +943,10 @@ export default function MobileProfileScreen() {
             </View>
 
             <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
-              {(['registrations', 'tournaments', 'players'] as const).map((tab) => (
+              {(currentUser.role === 'admin'
+                ? (['registrations', 'tournaments', 'players'] as const)
+                : (['registrations'] as const)
+              ).map((tab) => (
                 <TouchableOpacity
                   key={tab}
                   onPress={() => setAdminTab(tab)}

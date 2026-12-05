@@ -4,6 +4,8 @@
  * and quick-switcher for field testing across all actor roles.
  */
 
+import * as SQLite from 'expo-sqlite';
+
 export type UserRole =
   | 'spectator'
   | 'captain'
@@ -101,17 +103,61 @@ class AuthStore {
 
   public setRole(role: UserRole): void {
     this.currentUser = SAMPLE_USERS[role];
+    void this.persistSession(this.currentUser);
     this.notify();
   }
 
   public setUserProfile(profile: MobileUserProfile): void {
     this.currentUser = profile;
+    void this.persistSession(profile);
     this.notify();
   }
 
   public logout(): void {
     this.currentUser = SAMPLE_USERS.spectator;
+    void this.persistSession(null);
     this.notify();
+  }
+
+  public async hydrateFromStorage(): Promise<void> {
+    try {
+      const db = await SQLite.openDatabaseAsync('cricketmitra_auth.db');
+      await db.execAsync(
+        'CREATE TABLE IF NOT EXISTS auth_session (key TEXT PRIMARY KEY, value TEXT);'
+      );
+      const row = await db.getFirstAsync<{ value: string }>(
+        'SELECT value FROM auth_session WHERE key = ?',
+        ['current_user']
+      );
+      if (row?.value) {
+        const parsed = JSON.parse(row.value) as MobileUserProfile;
+        if (parsed && parsed.role && parsed.role !== ('player' as any)) {
+          this.currentUser = parsed;
+          this.notify();
+        }
+      }
+    } catch {
+      // Headless/non-SQLite fallback: keep in-memory session
+    }
+  }
+
+  private async persistSession(profile: MobileUserProfile | null): Promise<void> {
+    try {
+      const db = await SQLite.openDatabaseAsync('cricketmitra_auth.db');
+      await db.execAsync(
+        'CREATE TABLE IF NOT EXISTS auth_session (key TEXT PRIMARY KEY, value TEXT);'
+      );
+      if (!profile || profile.role === 'spectator') {
+        await db.runAsync('DELETE FROM auth_session WHERE key = ?', ['current_user']);
+      } else {
+        await db.runAsync(
+          'INSERT OR REPLACE INTO auth_session (key, value) VALUES (?, ?)',
+          ['current_user', JSON.stringify(profile)]
+        );
+      }
+    } catch {
+      // Ignore storage write errors in non-native environments
+    }
   }
 
   public subscribe(listener: (user: MobileUserProfile) => void): () => void {
