@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getMatchById, getScoreSnapshot } from '../../../lib/supabaseClient';
 import MatchHeaderScorerButton from '../../../components/MatchHeaderScorerButton';
+import MatchCenterTabs from '../../../components/MatchCenterTabs';
 import {
   Trophy,
   Activity,
@@ -149,106 +150,8 @@ export default async function MatchDetailPage({
           </div>
         </div>
 
-        {/* Live Scorecard Table */}
-        <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden space-y-6 p-6">
-          <h3 className="text-lg font-black text-[#102D24] border-b border-slate-100 pb-3 flex items-center gap-2">
-            <span>🏏</span>
-            <span>Batting Scorecard ({snapshot.batting_team_name})</span>
-          </h3>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs sm:text-sm">
-              <thead className="bg-[#F4F7F5] text-slate-600 font-bold border-b border-slate-200 uppercase text-[11px]">
-                <tr>
-                  <th className="py-2.5 px-3">Batsman</th>
-                  <th className="py-2.5 px-3">Status</th>
-                  <th className="py-2.5 px-2 text-center font-black">R</th>
-                  <th className="py-2.5 px-2 text-center">B</th>
-                  <th className="py-2.5 px-2 text-center">4s</th>
-                  <th className="py-2.5 px-2 text-center">6s</th>
-                  <th className="py-2.5 px-3 text-right">SR</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {/* Current Striker */}
-                <tr className="bg-emerald-50/40 font-semibold">
-                  <td className="py-2.5 px-3 text-[#102D24] font-bold flex items-center gap-1.5">
-                    <span className="text-[#16A36A] font-black">★</span>
-                    <span>{snapshot.current_striker.player_name}</span>
-                  </td>
-                  <td className="py-2.5 px-3 text-emerald-800 text-xs font-bold">Not Out</td>
-                  <td className="py-2.5 px-2 text-center font-black text-[#16A36A] text-base">
-                    {snapshot.current_striker.runs}
-                  </td>
-                  <td className="py-2.5 px-2 text-center text-slate-600">
-                    {snapshot.current_striker.balls}
-                  </td>
-                  <td className="py-2.5 px-2 text-center">{snapshot.current_striker.fours}</td>
-                  <td className="py-2.5 px-2 text-center">{snapshot.current_striker.sixes}</td>
-                  <td className="py-2.5 px-3 text-right font-mono">
-                    {snapshot.current_striker.strike_rate}
-                  </td>
-                </tr>
-
-                {/* Non-Striker */}
-                <tr className="font-semibold">
-                  <td className="py-2.5 px-3 text-[#102D24] font-bold">
-                    {snapshot.current_non_striker.player_name}
-                  </td>
-                  <td className="py-2.5 px-3 text-slate-500 text-xs">Not Out</td>
-                  <td className="py-2.5 px-2 text-center font-black text-slate-900 text-base">
-                    {snapshot.current_non_striker.runs}
-                  </td>
-                  <td className="py-2.5 px-2 text-center text-slate-600">
-                    {snapshot.current_non_striker.balls}
-                  </td>
-                  <td className="py-2.5 px-2 text-center">{snapshot.current_non_striker.fours}</td>
-                  <td className="py-2.5 px-2 text-center">{snapshot.current_non_striker.sixes}</td>
-                  <td className="py-2.5 px-3 text-right font-mono">
-                    {snapshot.current_striker.strike_rate}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-          {/* Bowler Details */}
-          <div className="pt-4 border-t border-slate-200">
-            <h4 className="text-sm font-bold text-slate-700 uppercase tracking-wider mb-2">
-              Bowling Figures ({snapshot.bowling_team_name})
-            </h4>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs sm:text-sm">
-                <thead className="bg-[#F4F7F5] text-slate-600 font-bold border-b border-slate-200 uppercase text-[11px]">
-                  <tr>
-                    <th className="py-2.5 px-3">Bowler</th>
-                    <th className="py-2.5 px-2 text-center">O</th>
-                    <th className="py-2.5 px-2 text-center">M</th>
-                    <th className="py-2.5 px-2 text-center">R</th>
-                    <th className="py-2.5 px-2 text-center font-black">W</th>
-                    <th className="py-2.5 px-3 text-right">Econ</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr className="font-medium">
-                    <td className="py-2.5 px-3 font-bold text-[#102D24]">
-                      {snapshot.current_bowler.player_name}
-                    </td>
-                    <td className="py-2.5 px-2 text-center">{snapshot.current_bowler.overs_formatted}</td>
-                    <td className="py-2.5 px-2 text-center">{snapshot.current_bowler.maidens}</td>
-                    <td className="py-2.5 px-2 text-center">{snapshot.current_bowler.runs_conceded}</td>
-                    <td className="py-2.5 px-2 text-center font-black text-purple-700">
-                      {snapshot.current_bowler.wickets}
-                    </td>
-                    <td className="py-2.5 px-3 text-right font-mono font-bold">
-                      {snapshot.current_bowler.economy}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
+        {/* CricHeroes-Style Tabbed Match Center */}
+        <MatchCenterTabs match={match} snapshot={snapshot} />
       </div>
     </div>
   );

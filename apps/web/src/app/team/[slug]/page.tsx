@@ -2,6 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getTeams, getPlayers } from '../../../lib/supabaseClient';
+import { classifyPlayerArchetypes } from '../../../shared/scoring/analyticsEngine';
 import { Users, MapPin, Trophy, Shield, ArrowLeft } from 'lucide-react';
 
 export const revalidate = 60;
@@ -66,23 +67,46 @@ export default async function TeamDetailPage({
       <div className="space-y-4">
         <h2 className="text-2xl font-black text-[#102D24]">Team Squad Roster</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-          {teamPlayers.map((player) => (
-            <Link
-              key={player.id}
-              href={`/player/${player.slug}`}
-              className="bg-white p-4 rounded-2xl border border-slate-200 hover:border-[#16A36A] transition-all flex items-center justify-between shadow-sm"
-            >
-              <div>
-                <h4 className="font-bold text-[#102D24]">{player.full_name}</h4>
-                <p className="text-xs text-slate-500">{player.playing_role}</p>
-                <p className="text-[11px] text-slate-400">{player.batting_style}</p>
-              </div>
-              <div className="text-right">
-                <span className="text-sm font-black text-[#16A36A]">{player.runs} Runs</span>
-                <span className="block text-[10px] text-purple-700 font-bold">{player.wickets} Wickets</span>
-              </div>
-            </Link>
-          ))}
+          {teamPlayers.map((player) => {
+            const archetypes = classifyPlayerArchetypes({
+              playingRole: player.playing_role,
+              runs: player.runs,
+              matches: player.matches,
+              battingAverage: player.batting_average,
+              strikeRate: player.batting_strike_rate,
+              sixes: player.sixes,
+              wickets: player.wickets,
+              economy: player.bowling_economy,
+              isCaptain: team.captain_name === player.full_name,
+            });
+            return (
+              <Link
+                key={player.id}
+                href={`/player/${player.slug}`}
+                className="bg-white p-4 rounded-2xl border border-slate-200 hover:border-[#16A36A] transition-all flex items-center justify-between shadow-sm"
+              >
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <h4 className="font-bold text-[#102D24]">{player.full_name}</h4>
+                    {archetypes.slice(0, 2).map((b) => (
+                      <span
+                        key={b.label}
+                        className="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-100 text-[#102D24]"
+                      >
+                        {b.label}
+                      </span>
+                    ))}
+                  </div>
+                  <p className="text-xs text-slate-500">{player.playing_role}</p>
+                  <p className="text-[11px] text-slate-400">{player.batting_style}</p>
+                </div>
+                <div className="text-right shrink-0">
+                  <span className="text-sm font-black text-[#16A36A]">{player.runs} Runs</span>
+                  <span className="block text-[10px] text-purple-700 font-bold">{player.wickets} Wickets</span>
+                </div>
+              </Link>
+            );
+          })}
         </div>
       </div>
     </div>

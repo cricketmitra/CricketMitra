@@ -10,10 +10,12 @@ export const revalidate = 60;
 export default async function TournamentsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; q?: string }>;
+  searchParams: Promise<{ status?: string; q?: string; ball?: string; city?: string }>;
 }) {
   const params = await searchParams;
   const statusFilter = params?.status || 'all';
+  const ballFilter = params?.ball || 'all';
+  const cityFilter = params?.city || 'all';
   const query = params?.q?.toLowerCase() || '';
 
   const allTournaments = await getTournaments();
@@ -25,11 +27,17 @@ export default async function TournamentsPage({
         : statusFilter === 'live'
         ? t.status === 'ongoing'
         : t.status === statusFilter;
+    const matchesBall =
+      ballFilter === 'all' ? true : t.ball_type === ballFilter;
+    const matchesCity =
+      cityFilter === 'all'
+        ? true
+        : t.venue_name.toLowerCase().includes(cityFilter.toLowerCase());
     const matchesQuery = query
       ? t.name.toLowerCase().includes(query) ||
         t.venue_name.toLowerCase().includes(query)
       : true;
-    return matchesStatus && matchesQuery;
+    return matchesStatus && matchesBall && matchesCity && matchesQuery;
   });
 
   return (
@@ -75,6 +83,44 @@ export default async function TournamentsPage({
             </Link>
           );
         })}
+      </div>
+
+      {/* Ball Type & Near-Me City Filters (CricHeroes-style) */}
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <span className="font-bold text-slate-500 mr-1">Ball Type:</span>
+        {[
+          { label: 'All Balls', value: 'all' },
+          { label: 'Green Tennis', value: 'green_tennis' },
+          { label: 'Red Tennis', value: 'red_tennis' },
+          { label: 'Leather', value: 'leather' },
+        ].map((b) => (
+          <Link
+            key={b.value}
+            href={`/tournaments?status=${statusFilter}&ball=${b.value}&city=${cityFilter}`}
+            className={`px-3 py-1.5 rounded-full font-bold transition-colors ${
+              ballFilter === b.value
+                ? 'bg-[#16A36A] text-white'
+                : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+            }`}
+          >
+            {b.label}
+          </Link>
+        ))}
+
+        <span className="font-bold text-slate-500 ml-2 mr-1">Near Me:</span>
+        {['all', 'Sarotiya', 'Mahagama', 'Godda'].map((c) => (
+          <Link
+            key={c}
+            href={`/tournaments?status=${statusFilter}&ball=${ballFilter}&city=${c}`}
+            className={`px-3 py-1.5 rounded-full font-bold transition-colors ${
+              cityFilter === c
+                ? 'bg-[#F4B942] text-[#102D24]'
+                : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+            }`}
+          >
+            {c === 'all' ? 'All Cities' : c}
+          </Link>
+        ))}
       </div>
 
       {/* Grid of Tournaments */}

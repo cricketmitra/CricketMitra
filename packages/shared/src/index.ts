@@ -7,5 +7,6 @@ export * from './constants/rulesPresets';
 export * from './types/index';
 export * from './scoring/cricketEngine';
 export * from './scoring/mvpCalculator';
+export * from './scoring/analyticsEngine';
 export * from './validation/index';
 export * from './i18n/index';

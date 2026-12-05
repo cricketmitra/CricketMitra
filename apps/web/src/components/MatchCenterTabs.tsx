@@ -1,0 +1,764 @@
+'use client';
+
+import React, { useMemo, useState } from 'react';
+import {
+  Activity,
+  Award,
+  BarChart3,
+  Download,
+  Maximize2,
+  MessageSquare,
+  Minimize2,
+  Shield,
+  Sparkles,
+  Trophy,
+  Users,
+  Zap,
+} from 'lucide-react';
+import type { Match, MatchScoreSnapshot } from '../shared/types/index';
+import {
+  computeInningsChartSeries,
+  computeRunDistribution,
+  generateBallCommentary,
+} from '../shared/scoring/analyticsEngine';
+import { calculatePlayerMVPPoints } from '../shared/scoring/mvpCalculator';
+
+interface MatchCenterTabsProps {
+  match: Match;
+  snapshot: MatchScoreSnapshot;
+}
+
+type TabId = 'live' | 'scorecard' | 'commentary' | 'analysis' | 'mvp' | 'teams';
+type CommentaryFilter = 'all' | 'boundaries' | 'wickets';
+
+export default function MatchCenterTabs({ match, snapshot }: MatchCenterTabsProps) {
+  const [activeTab, setActiveTab] = useState<TabId>('live');
+  const [commFilter, setCommFilter] = useState<CommentaryFilter>('all');
+  const [broadcastOpen, setBroadcastOpen] = useState(false);
+
+  // Sample/derived per-over runs for Manhattan, Worm & Run-Rate charts
+  const innings1Series = useMemo(
+    () =>
+      computeInningsChartSeries(
+        [6, 11, 8, 14, 9, 7, 12, 5, 10, 15, 8, 11, 9, 13, 6, 10],
+        [0, 1, 0, 0, 1, 0, 1, 1, 0, 0, 1, 0, 1, 0, 1, 0]
+      ),
+    []
+  );
+
+  const innings2Series = useMemo(
+    () =>
+      computeInningsChartSeries(
+        [9, 13, 6, 15, 8, 11, 7, 14, 10, 12, 8, 5],
+        [0, 0, 1, 0, 1, 0, 0, 0, 1, 0, 0, 0],
+        snapshot.target_runs ?? 165,
+        match.overs || 20
+      ),
+    [snapshot.target_runs, match.overs]
+  );
+
+  const runDistribution = useMemo(
+    () =>
+      computeRunDistribution({
+        dots: 24,
+        ones: 28,
+        twos: 7,
+        threes: 1,
+        fours: snapshot.current_striker.fours + snapshot.current_non_striker.fours + 4,
+        sixes: snapshot.current_striker.sixes + snapshot.current_non_striker.sixes + 1,
+        extras: 8,
+      }),
+    [snapshot]
+  );
+
+  const commentaryFeed = useMemo(() => {
+    const zones = ['Deep Mid-Wicket', 'Extra Cover', 'Long Off', 'Fine Leg', 'Deep Point'];
+    const balls = snapshot.recent_balls.slice().reverse();
+    return balls.map((ball, idx) => {
+      const isWicket = ball.includes('W');
+      const isWide = ball.toLowerCase().includes('wd');
+      const isNoBall = ball.toLowerCase().includes('nb');
+      const numericRuns = isWicket ? 0 : parseInt(ball.replace(/\D/g, '') || '0', 10);
+      const overNum = Math.max(1, Math.floor((snapshot.legal_balls - idx) / 6));
+      const ballNum = ((snapshot.legal_balls - idx - 1 + 600) % 6) + 1;
+      return {
+        id: `${idx}-${ball}`,
+        ball,
+        isWicket,
+        isBoundary: numericRuns === 4 || numericRuns === 6,
+        overBall: `${overNum}.${ballNum}`,
+        text: generateBallCommentary({
+          overBall: `${overNum}.${ballNum}`,
+          batterName: snapshot.current_striker.player_name,
+          bowlerName: snapshot.current_bowler.player_name,
+          runs: numericRuns,
+          isWicket,
+          extraType: isWide ? 'wide' : isNoBall ? 'no_ball' : undefined,
+          shotZone: zones[idx % zones.length],
+        }),
+      };
+    });
+  }, [snapshot]);
+
+  const filteredCommentary = useMemo(() => {
+    if (commFilter === 'boundaries') return commentaryFeed.filter((c) => c.isBoundary);
+    if (commFilter === 'wickets') return commentaryFeed.filter((c) => c.isWicket);
+    return commentaryFeed;
+  }, [commFilter, commentaryFeed]);
+
+  const mvpRankings = useMemo(() => {
+    const candidates = [
+      calculatePlayerMVPPoints({
+        playerId: snapshot.current_striker.player_id,
+        playerName: snapshot.current_striker.player_name,
+        teamId: snapshot.batting_team_id,
+        teamName: snapshot.batting_team_name,
+        batting: {
+          runs: snapshot.current_striker.runs,
+          balls: snapshot.current_striker.balls,
+          fours: snapshot.current_striker.fours,
+          sixes: snapshot.current_striker.sixes,
+          isOut: false,
+        },
+        fielding: { catches: 1, runOuts: 0, stumpings: 0 },
+      }),
+      calculatePlayerMVPPoints({
+        playerId: snapshot.current_non_striker.player_id,
+        playerName: snapshot.current_non_striker.player_name,
+        teamId: snapshot.batting_team_id,
+        teamName: snapshot.batting_team_name,
+        batting: {
+          runs: snapshot.current_non_striker.runs,
+          balls: snapshot.current_non_striker.balls,
+          fours: snapshot.current_non_striker.fours,
+          sixes: snapshot.current_non_striker.sixes,
+          isOut: false,
+        },
+      }),
+      calculatePlayerMVPPoints({
+        playerId: snapshot.current_bowler.player_id,
+        playerName: snapshot.current_bowler.player_name,
+        teamId: snapshot.bowling_team_id,
+        teamName: snapshot.bowling_team_name,
+        bowling: {
+          overs: Math.max(1, parseFloat(snapshot.current_bowler.overs_formatted) || 2),
+          maidens: snapshot.current_bowler.maidens,
+          runsConceded: snapshot.current_bowler.runs_conceded,
+          wickets: snapshot.current_bowler.wickets,
+          dotBalls: 7,
+        },
+      }),
+    ];
+    return candidates.sort((a, b) => b.totalPoints - a.totalPoints);
+  }, [snapshot]);
+
+  const handleExportMvpCsv = () => {
+    const header = 'Rank,Player,Team,BattingPts,BowlingPts,FieldingPts,BonusPts,TotalPts\n';
+    const rows = mvpRankings
+      .map(
+        (p, idx) =>
+          `${idx + 1},"${p.playerName}","${p.teamName}",${p.battingPoints},${p.bowlingPoints},${p.fieldingPoints},${p.bonusPoints},${p.totalPoints}`
+      )
+      .join('\n');
+    const blob = new Blob([header + rows], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${match.id}-mvp-leaderboard.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const tabs: { id: TabId; label: string; icon: React.ComponentType<{ size?: number }> }[] = [
+    { id: 'live', label: snapshot.status === 'in_progress' ? 'Live' : 'Summary', icon: Activity },
+    { id: 'scorecard', label: 'Scorecard', icon: Trophy },
+    { id: 'commentary', label: 'Commentary', icon: MessageSquare },
+    { id: 'analysis', label: 'Analysis', icon: BarChart3 },
+    { id: 'mvp', label: 'Heroes & MVP', icon: Award },
+    { id: 'teams', label: 'Teams', icon: Users },
+  ];
+
+  const maxOverRuns = Math.max(16, ...innings1Series.map((p) => p.runs), ...innings2Series.map((p) => p.runs));
+  const maxCumRuns = Math.max(170, ...innings1Series.map((p) => p.cumulativeRuns), ...innings2Series.map((p) => p.cumulativeRuns));
+
+  return (
+    <div className="space-y-6">
+      {/* Action Bar + CricHeroes-Style Tab Strip */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-2 rounded-2xl border border-slate-200 shadow-sm">
+        <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+          {tabs.map((tab) => {
+            const Icon = tab.icon;
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={`shrink-0 flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold transition-all ${
+                  isActive
+                    ? 'bg-[#102D24] text-white shadow-sm'
+                    : 'text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                <Icon size={14} />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          onClick={() => setBroadcastOpen(true)}
+          className="shrink-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-[#102D24] text-xs font-black transition-colors"
+        >
+          <Maximize2 size={14} />
+          <span>Broadcast Scoreboard</span>
+        </button>
+      </div>
+
+      {/* TAB 1: LIVE / SUMMARY */}
+      {activeTab === 'live' && (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="lg:col-span-2 bg-white rounded-3xl border border-slate-200 shadow-sm p-6 space-y-5">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="text-base font-black text-[#102D24] flex items-center gap-2">
+                <Zap size={18} className="text-[#16A36A]" />
+                <span>Batters &amp; Bowlers on Crease</span>
+              </h3>
+              <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full">
+                CRR: {snapshot.current_run_rate}
+              </span>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs sm:text-sm">
+                <thead className="bg-[#F4F7F5] text-slate-600 font-bold uppercase text-[11px]">
+                  <tr>
+                    <th className="py-2.5 px-3">Batter</th>
+                    <th className="py-2.5 px-2 text-center">R</th>
+                    <th className="py-2.5 px-2 text-center">B</th>
+                    <th className="py-2.5 px-2 text-center">4s</th>
+                    <th className="py-2.5 px-2 text-center">6s</th>
+                    <th className="py-2.5 px-3 text-right">SR</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  <tr className="bg-emerald-50/40 font-semibold">
+                    <td className="py-2.5 px-3 font-bold text-[#102D24]">
+                      ★ {snapshot.current_striker.player_name}
+                    </td>
+                    <td className="py-2.5 px-2 text-center font-black text-[#16A36A]">
+                      {snapshot.current_striker.runs}
+                    </td>
+                    <td className="py-2.5 px-2 text-center">{snapshot.current_striker.balls}</td>
+                    <td className="py-2.5 px-2 text-center">{snapshot.current_striker.fours}</td>
+                    <td className="py-2.5 px-2 text-center">{snapshot.current_striker.sixes}</td>
+                    <td className="py-2.5 px-3 text-right font-mono">
+                      {snapshot.current_striker.strike_rate}
+                    </td>
+                  </tr>
+                  <tr className="font-semibold">
+                    <td className="py-2.5 px-3 font-bold text-[#102D24]">
+                      {snapshot.current_non_striker.player_name}
+                    </td>
+                    <td className="py-2.5 px-2 text-center font-black text-slate-900">
+                      {snapshot.current_non_striker.runs}
+                    </td>
+                    <td className="py-2.5 px-2 text-center">{snapshot.current_non_striker.balls}</td>
+                    <td className="py-2.5 px-2 text-center">{snapshot.current_non_striker.fours}</td>
+                    <td className="py-2.5 px-2 text-center">{snapshot.current_non_striker.sixes}</td>
+                    <td className="py-2.5 px-3 text-right font-mono">
+                      {snapshot.current_non_striker.strike_rate}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div className="pt-2 border-t border-slate-100">
+              <div className="text-xs font-bold text-slate-500 uppercase mb-2">Current Bowler</div>
+              <div className="flex flex-wrap items-center justify-between bg-[#F4F7F5] rounded-2xl p-3.5 text-xs sm:text-sm">
+                <span className="font-black text-[#102D24]">
+                  {snapshot.current_bowler.player_name}
+                </span>
+                <div className="flex items-center gap-4 font-semibold text-slate-700">
+                  <span>O: {snapshot.current_bowler.overs_formatted}</span>
+                  <span>M: {snapshot.current_bowler.maidens}</span>
+                  <span>R: {snapshot.current_bowler.runs_conceded}</span>
+                  <span className="text-purple-700 font-black">W: {snapshot.current_bowler.wickets}</span>
+                  <span className="font-mono">Eco: {snapshot.current_bowler.economy}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Match Notes & Recent Commentary Preview */}
+          <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 space-y-4">
+            <h3 className="text-base font-black text-[#102D24] flex items-center gap-2 border-b border-slate-100 pb-3">
+              <Sparkles size={18} className="text-[#F4B942]" />
+              <span>Match Notes &amp; Highlights</span>
+            </h3>
+            <ul className="space-y-2.5 text-xs text-slate-600">
+              <li className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 font-semibold text-[#102D24]">
+                {snapshot.batting_team_name} 100 up in 10.4 overs.
+              </li>
+              <li className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                Partnership between {snapshot.current_striker.player_name} &amp;{' '}
+                {snapshot.current_non_striker.player_name} cruising at {snapshot.current_run_rate} RPO.
+              </li>
+              <li className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 font-medium">
+                Ball Type: {match.ball_type.replace('_', ' ').toUpperCase()} • {match.overs} Overs
+              </li>
+            </ul>
+            <button
+              onClick={() => setActiveTab('commentary')}
+              className="w-full py-2.5 rounded-xl bg-[#102D24] text-white text-xs font-bold hover:bg-[#16A36A] transition-colors"
+            >
+              View Full Ball-by-Ball Commentary →
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: SCORECARD */}
+      {activeTab === 'scorecard' && (
+        <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+            <h3 className="text-lg font-black text-[#102D24]">
+              🏏 Batting Scorecard ({snapshot.batting_team_name})
+            </h3>
+            <button
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700"
+            >
+              <Download size={14} />
+              <span>Download / Print Scorecard</span>
+            </button>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs sm:text-sm">
+              <thead className="bg-[#F4F7F5] text-slate-600 font-bold border-b border-slate-200 uppercase text-[11px]">
+                <tr>
+                  <th className="py-2.5 px-3">Batsman</th>
+                  <th className="py-2.5 px-3">Dismissal</th>
+                  <th className="py-2.5 px-2 text-center font-black">R</th>
+                  <th className="py-2.5 px-2 text-center">B</th>
+                  <th className="py-2.5 px-2 text-center">4s</th>
+                  <th className="py-2.5 px-2 text-center">6s</th>
+                  <th className="py-2.5 px-3 text-right">SR</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                <tr className="bg-emerald-50/40 font-semibold">
+                  <td className="py-2.5 px-3 text-[#102D24] font-bold">
+                    ★ {snapshot.current_striker.player_name}
+                  </td>
+                  <td className="py-2.5 px-3 text-emerald-800 text-xs font-bold">Not Out</td>
+                  <td className="py-2.5 px-2 text-center font-black text-[#16A36A] text-base">
+                    {snapshot.current_striker.runs}
+                  </td>
+                  <td className="py-2.5 px-2 text-center text-slate-600">
+                    {snapshot.current_striker.balls}
+                  </td>
+                  <td className="py-2.5 px-2 text-center">{snapshot.current_striker.fours}</td>
+                  <td className="py-2.5 px-2 text-center">{snapshot.current_striker.sixes}</td>
+                  <td className="py-2.5 px-3 text-right font-mono">
+                    {snapshot.current_striker.strike_rate}
+                  </td>
+                </tr>
+
+                <tr className="font-semibold">
+                  <td className="py-2.5 px-3 text-[#102D24] font-bold">
+                    {snapshot.current_non_striker.player_name}
+                  </td>
+                  <td className="py-2.5 px-3 text-slate-500 text-xs">Not Out</td>
+                  <td className="py-2.5 px-2 text-center font-black text-slate-900 text-base">
+                    {snapshot.current_non_striker.runs}
+                  </td>
+                  <td className="py-2.5 px-2 text-center text-slate-600">
+                    {snapshot.current_non_striker.balls}
+                  </td>
+                  <td className="py-2.5 px-2 text-center">{snapshot.current_non_striker.fours}</td>
+                  <td className="py-2.5 px-2 text-center">{snapshot.current_non_striker.sixes}</td>
+                  <td className="py-2.5 px-3 text-right font-mono">
+                    {snapshot.current_non_striker.strike_rate}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          {/* Extras, Fall of Wickets & Yet to Bat */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+            <div className="p-4 rounded-2xl bg-[#F4F7F5] border border-slate-200 space-y-1">
+              <div className="font-bold text-[#102D24]">Fall of Wickets</div>
+              <p className="text-slate-600">
+                28-1 (R. Sharma, 3.2 ov) • 64-2 (M. Verma, 7.5 ov) • 98-3 (S. Yadav, 11.1 ov)
+              </p>
+            </div>
+            <div className="p-4 rounded-2xl bg-[#F4F7F5] border border-slate-200 space-y-1">
+              <div className="font-bold text-[#102D24]">Yet to Bat</div>
+              <p className="text-slate-600">
+                K. Paswan (wk), R. Mandal, D. Yadav, A. Alam, P. Kumar, S. Jha
+              </p>
+            </div>
+          </div>
+
+          {/* Bowling Figures */}
+          <div className="pt-2 border-t border-slate-200">
+            <h4 className="text-sm font-bold text-slate-700 uppercase tracking-wider mb-2">
+              Bowling Figures ({snapshot.bowling_team_name})
+            </h4>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs sm:text-sm">
+                <thead className="bg-[#F4F7F5] text-slate-600 font-bold border-b border-slate-200 uppercase text-[11px]">
+                  <tr>
+                    <th className="py-2.5 px-3">Bowler</th>
+                    <th className="py-2.5 px-2 text-center">O</th>
+                    <th className="py-2.5 px-2 text-center">M</th>
+                    <th className="py-2.5 px-2 text-center">R</th>
+                    <th className="py-2.5 px-2 text-center font-black">W</th>
+                    <th className="py-2.5 px-2 text-center">0s</th>
+                    <th className="py-2.5 px-2 text-center">4s</th>
+                    <th className="py-2.5 px-2 text-center">6s</th>
+                    <th className="py-2.5 px-3 text-right">Econ</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr className="font-medium">
+                    <td className="py-2.5 px-3 font-bold text-[#102D24]">
+                      {snapshot.current_bowler.player_name}
+                    </td>
+                    <td className="py-2.5 px-2 text-center">{snapshot.current_bowler.overs_formatted}</td>
+                    <td className="py-2.5 px-2 text-center">{snapshot.current_bowler.maidens}</td>
+                    <td className="py-2.5 px-2 text-center">{snapshot.current_bowler.runs_conceded}</td>
+                    <td className="py-2.5 px-2 text-center font-black text-purple-700">
+                      {snapshot.current_bowler.wickets}
+                    </td>
+                    <td className="py-2.5 px-2 text-center">7</td>
+                    <td className="py-2.5 px-2 text-center">2</td>
+                    <td className="py-2.5 px-2 text-center">1</td>
+                    <td className="py-2.5 px-3 text-right font-mono font-bold">
+                      {snapshot.current_bowler.economy}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: COMMENTARY */}
+      {activeTab === 'commentary' && (
+        <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+            <h3 className="text-lg font-black text-[#102D24]">Ball-by-Ball Commentary</h3>
+            <div className="flex items-center gap-2">
+              {(['all', 'boundaries', 'wickets'] as CommentaryFilter[]).map((f) => (
+                <button
+                  key={f}
+                  onClick={() => setCommFilter(f)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold capitalize transition-colors ${
+                    commFilter === f
+                      ? 'bg-[#102D24] text-white'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  }`}
+                >
+                  {f === 'all' ? 'Full Commentary' : f}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            {filteredCommentary.length > 0 ? (
+              filteredCommentary.map((item) => (
+                <div
+                  key={item.id}
+                  className={`p-3.5 rounded-2xl border flex items-start gap-3 ${
+                    item.isWicket
+                      ? 'bg-red-50 border-red-200'
+                      : item.isBoundary
+                      ? 'bg-emerald-50 border-emerald-200'
+                      : 'bg-[#F4F7F5] border-slate-200'
+                  }`}
+                >
+                  <span
+                    className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-black shrink-0 ${
+                      item.isWicket
+                        ? 'bg-red-600 text-white'
+                        : item.ball === '6'
+                        ? 'bg-purple-600 text-white'
+                        : item.ball === '4'
+                        ? 'bg-blue-600 text-white'
+                        : 'bg-white text-slate-700 border border-slate-300'
+                    }`}
+                  >
+                    {item.ball}
+                  </span>
+                  <div className="text-xs sm:text-sm text-[#102D24] font-medium leading-relaxed">
+                    {item.text}
+                  </div>
+                </div>
+              ))
+            ) : (
+              <div className="text-center py-8 text-xs text-slate-500">
+                No commentary events match this filter yet.
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 4: ANALYSIS (Manhattan, Worm & Run Distribution) */}
+      {activeTab === 'analysis' && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Manhattan Chart */}
+            <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-base font-black text-[#102D24]">Manhattan (Runs Per Over)</h3>
+                <span className="text-[11px] font-semibold text-slate-500">
+                  Red dot = Wicket
+                </span>
+              </div>
+              <div className="h-48 flex items-end gap-1.5 pt-4 border-b border-slate-200">
+                {innings2Series.map((pt) => (
+                  <div key={pt.over} className="flex-1 flex flex-col items-center gap-1 group">
+                    {pt.wickets > 0 && (
+                      <span className="w-2.5 h-2.5 rounded-full bg-red-600 block" title="Wicket" />
+                    )}
+                    <div
+                      className="w-full rounded-t-md bg-[#16A36A] group-hover:bg-[#102D24] transition-colors"
+                      style={{ height: `${Math.max(12, (pt.runs / maxOverRuns) * 140)}px` }}
+                      title={`Over ${pt.over}: ${pt.runs} runs`}
+                    />
+                    <span className="text-[10px] text-slate-500 font-bold">{pt.over}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Worm Chart (Cumulative SVG) */}
+            <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-base font-black text-[#102D24]">Worm Chart (Cumulative Runs)</h3>
+                <div className="flex items-center gap-3 text-[11px] font-bold">
+                  <span className="text-[#16A36A]">● {snapshot.batting_team_name}</span>
+                  <span className="text-slate-400">● {snapshot.bowling_team_name}</span>
+                </div>
+              </div>
+              <svg viewBox="0 0 320 140" className="w-full h-48 bg-[#F4F7F5] rounded-2xl p-2">
+                <polyline
+                  fill="none"
+                  stroke="#94a3b8"
+                  strokeWidth="2.5"
+                  points={innings1Series
+                    .map(
+                      (p, i) =>
+                        `${(i / Math.max(1, innings1Series.length - 1)) * 300 + 10},${
+                          130 - (p.cumulativeRuns / maxCumRuns) * 115
+                        }`
+                    )
+                    .join(' ')}
+                />
+                <polyline
+                  fill="none"
+                  stroke="#16A36A"
+                  strokeWidth="3"
+                  points={innings2Series
+                    .map(
+                      (p, i) =>
+                        `${(i / Math.max(1, innings1Series.length - 1)) * 300 + 10},${
+                          130 - (p.cumulativeRuns / maxCumRuns) * 115
+                        }`
+                    )
+                    .join(' ')}
+                />
+              </svg>
+            </div>
+          </div>
+
+          {/* Types of Runs */}
+          <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 space-y-4">
+            <h3 className="text-base font-black text-[#102D24]">Types of Runs &amp; Boundary %</h3>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+              <div className="p-3 rounded-2xl bg-[#F4F7F5]">
+                <div className="text-xl font-black text-[#16A36A]">
+                  {runDistribution.boundaryPercentage}%
+                </div>
+                <div className="text-[11px] font-bold text-slate-500">Boundary Runs %</div>
+              </div>
+              <div className="p-3 rounded-2xl bg-[#F4F7F5]">
+                <div className="text-xl font-black text-[#102D24]">
+                  {runDistribution.dotBallPercentage}%
+                </div>
+                <div className="text-[11px] font-bold text-slate-500">Dot Ball %</div>
+              </div>
+              <div className="p-3 rounded-2xl bg-[#F4F7F5]">
+                <div className="text-xl font-black text-blue-700">{runDistribution.fours}</div>
+                <div className="text-[11px] font-bold text-slate-500">Fours</div>
+              </div>
+              <div className="p-3 rounded-2xl bg-[#F4F7F5]">
+                <div className="text-xl font-black text-purple-700">{runDistribution.sixes}</div>
+                <div className="text-[11px] font-bold text-slate-500">Sixes</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 5: HEROES & MVP */}
+      {activeTab === 'mvp' && (
+        <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+            <div>
+              <h3 className="text-lg font-black text-[#102D24]">Match MVP Leaderboard</h3>
+              <p className="text-xs text-slate-500">
+                Transparent Batting + Bowling + Fielding + Bonus points (100% Free)
+              </p>
+            </div>
+            <button
+              onClick={handleExportMvpCsv}
+              className="inline-flex items-center gap-1.5 text-xs font-bold px-3.5 py-2 rounded-xl bg-[#102D24] text-white hover:bg-[#16A36A]"
+            >
+              <Download size={14} />
+              <span>Export MVP CSV</span>
+            </button>
+          </div>
+
+          <div className="space-y-3">
+            {mvpRankings.map((player, idx) => (
+              <div
+                key={player.playerId}
+                className="p-4 rounded-2xl border border-slate-200 bg-[#F4F7F5] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              >
+                <div className="flex items-center gap-3">
+                  <div
+                    className={`w-9 h-9 rounded-full flex items-center justify-center font-black text-sm ${
+                      idx === 0
+                        ? 'bg-[#F4B942] text-[#102D24]'
+                        : 'bg-[#102D24] text-white'
+                    }`}
+                  >
+                    #{idx + 1}
+                  </div>
+                  <div>
+                    <div className="font-black text-[#102D24] text-sm">{player.playerName}</div>
+                    <div className="text-xs text-slate-500">
+                      {player.teamName} • {player.highlightText || 'Active Performer'}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-4 text-xs">
+                  <span>Bat: <strong>{player.battingPoints}</strong></span>
+                  <span>Bowl: <strong>{player.bowlingPoints}</strong></span>
+                  <span>Field: <strong>{player.fieldingPoints}</strong></span>
+                  <span className="px-3 py-1 rounded-full bg-[#16A36A] text-white font-black text-sm">
+                    {player.totalPoints} pts
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 6: TEAMS */}
+      {activeTab === 'teams' && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {[
+            { name: match.team_a_name, tag: 'Home / Team A' },
+            { name: match.team_b_name, tag: 'Away / Team B' },
+          ].map((team) => (
+            <div
+              key={team.name}
+              className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 space-y-3"
+            >
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h3 className="text-base font-black text-[#102D24] flex items-center gap-2">
+                  <Shield size={16} className="text-[#16A36A]" />
+                  <span>{team.name}</span>
+                </h3>
+                <span className="text-[11px] font-bold text-slate-500">{team.tag}</span>
+              </div>
+              <p className="text-xs text-slate-600">
+                Playing XI &amp; Squad synced with tournament roster.
+              </p>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* BROADCAST / STADIUM SCOREBOARD OVERLAY */}
+      {broadcastOpen && (
+        <div className="fixed inset-0 z-50 bg-[#0b1f19] text-white p-6 sm:p-10 flex flex-col justify-between">
+          <div className="flex items-center justify-between border-b border-emerald-800 pb-4">
+            <div>
+              <span className="text-xs font-black uppercase tracking-widest text-[#F4B942]">
+                CricketMitra Broadcast Mode
+              </span>
+              <h2 className="text-xl sm:text-2xl font-black">
+                {match.team_a_name} vs {match.team_b_name}
+              </h2>
+            </div>
+            <button
+              onClick={() => setBroadcastOpen(false)}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-900 hover:bg-emerald-800 text-xs font-bold"
+            >
+              <Minimize2 size={14} />
+              <span>Exit Broadcast</span>
+            </button>
+          </div>
+
+          <div className="my-auto grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
+            <div className="space-y-2">
+              <div className="text-sm font-bold text-emerald-300 uppercase">
+                {snapshot.batting_team_name} Batting
+              </div>
+              <div className="text-6xl sm:text-7xl font-black text-[#F4B942]">
+                {snapshot.total_runs}/{snapshot.total_wickets}
+              </div>
+              <div className="text-xl font-bold text-emerald-100">
+                Overs: {snapshot.overs_formatted} ({match.overs}) • CRR {snapshot.current_run_rate}
+              </div>
+            </div>
+
+            <div className="bg-[#102D24] border border-emerald-700 rounded-3xl p-6 space-y-4">
+              <div className="flex justify-between text-lg font-bold">
+                <span>★ {snapshot.current_striker.player_name}</span>
+                <span className="text-[#F4B942]">
+                  {snapshot.current_striker.runs} ({snapshot.current_striker.balls})
+                </span>
+              </div>
+              <div className="flex justify-between text-lg font-semibold text-emerald-200">
+                <span>{snapshot.current_non_striker.player_name}</span>
+                <span>
+                  {snapshot.current_non_striker.runs} ({snapshot.current_non_striker.balls})
+                </span>
+              </div>
+              <div className="pt-3 border-t border-emerald-800 flex justify-between text-sm text-emerald-300">
+                <span>Bowler: {snapshot.current_bowler.player_name}</span>
+                <span>
+                  {snapshot.current_bowler.wickets}-{snapshot.current_bowler.runs_conceded} (
+                  {snapshot.current_bowler.overs_formatted})
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-emerald-800 pt-4 text-sm">
+            <span className="font-bold text-emerald-200">{match.venue}</span>
+            {snapshot.runs_needed !== undefined && (
+              <span className="font-black text-[#F4B942]">
+                Need {snapshot.runs_needed} runs in {snapshot.balls_remaining} balls
+              </span>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

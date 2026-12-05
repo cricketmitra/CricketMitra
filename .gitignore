@@ -39,6 +39,8 @@ Thumbs.db
 # Android Build Artifacts
 *.apk
 *.aab
+*.keystore
+!**/debug.keystore
 local.properties
 .gradle/
 android/app/build/

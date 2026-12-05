@@ -2,6 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getPlayers } from '../../../lib/supabaseClient';
+import { classifyPlayerArchetypes } from '../../../shared/scoring/analyticsEngine';
 import {
   User,
   Award,
@@ -34,6 +35,16 @@ export default async function PlayerDetailPage({
 
   const teams = player.teams_played_for || [player.city + ' CC', 'Grassroots XI'];
   const venues = player.venues_played_at || ['Main District Stadium', 'Gandhi Maidan'];
+  const archetypes = classifyPlayerArchetypes({
+    playingRole: player.playing_role,
+    runs: player.runs,
+    matches: player.matches,
+    battingAverage: player.batting_average,
+    strikeRate: player.batting_strike_rate,
+    sixes: player.sixes,
+    wickets: player.wickets,
+    economy: player.bowling_economy,
+  });
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
@@ -62,6 +73,15 @@ export default async function PlayerDetailPage({
               <span className="bg-emerald-950 text-emerald-300 text-[11px] font-bold px-2 py-0.5 rounded-full border border-emerald-800">
                 Verified Grassroots Player
               </span>
+              {archetypes.map((badge) => (
+                <span
+                  key={badge.label}
+                  title={badge.description}
+                  className="bg-[#F4B942] text-[#102D24] text-[11px] font-black px-2.5 py-0.5 rounded-full"
+                >
+                  {badge.label}
+                </span>
+              ))}
             </div>
             <h1 className="text-2xl sm:text-4xl font-black text-white">{player.full_name}</h1>
             <p className="text-xs text-emerald-200/90 font-medium">
