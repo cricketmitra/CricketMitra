@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getPlayers } from '../../../lib/supabaseClient';
 import { classifyPlayerArchetypes } from '../../../shared/scoring/analyticsEngine';
+import QrPassBadge from '../../../components/QrPassBadge';
 import {
   User,
   Award,
@@ -90,15 +91,18 @@ export default async function PlayerDetailPage({
           </div>
         </div>
 
-        {/* Quick Highlights Badge */}
-        <div className="bg-emerald-950/70 border border-emerald-800/70 rounded-2xl p-4 text-center sm:text-right shrink-0">
-          <div className="text-2xl font-black text-[#F4B942]">{player.matches}</div>
-          <div className="text-[11px] text-emerald-300 font-bold uppercase tracking-wider">Career Matches</div>
-          {player.last_match_date && (
-            <div className="text-[10px] text-slate-300 mt-1">
-              Last Played: <span className="text-white font-bold">{player.last_match_date}</span>
-            </div>
-          )}
+        {/* Quick Highlights + Match Day QR Pass */}
+        <div className="flex flex-col sm:flex-row lg:flex-col gap-3 shrink-0">
+          <div className="bg-emerald-950/70 border border-emerald-800/70 rounded-2xl p-4 text-center sm:text-right">
+            <div className="text-2xl font-black text-[#F4B942]">{player.matches}</div>
+            <div className="text-[11px] text-emerald-300 font-bold uppercase tracking-wider">Career Matches</div>
+            {player.last_match_date && (
+              <div className="text-[10px] text-slate-300 mt-1">
+                Last Played: <span className="text-white font-bold">{player.last_match_date}</span>
+              </div>
+            )}
+          </div>
+          <QrPassBadge code={`CM-${player.id.slice(0, 8).toUpperCase()}`} label={player.full_name} />
         </div>
       </div>
 

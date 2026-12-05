@@ -252,6 +252,34 @@ export default function MobileProfileScreen() {
           <Text style={styles.clearStorageText}>Clear Local Offline Storage</Text>
         </TouchableOpacity>
 
+        {/* Match Day QR Verification Pass */}
+        <View
+          style={{
+            marginTop: 12,
+            padding: 12,
+            borderRadius: 12,
+            backgroundColor: '#ECFDF5',
+            borderWidth: 1,
+            borderColor: '#16A36A',
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 12,
+          }}
+        >
+          <Ionicons name="qr-code" size={40} color="#102D24" />
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 12, fontWeight: '900', color: '#102D24' }}>
+              Match Day QR Verification Pass
+            </Text>
+            <Text style={{ fontSize: 11, color: '#065F46', fontWeight: '700' }}>
+              Pass ID: {currentUser.digitalId}
+            </Text>
+            <Text style={{ fontSize: 10, color: '#475569' }}>
+              Show at ground toss for instant squad verification
+            </Text>
+          </View>
+        </View>
+
         <View style={styles.appInfoBox}>
           <Text style={styles.appInfoTitle}>CricketMitra Mobile (Android)</Text>
           <Text style={styles.appInfoSub}>Version 1.0.0 • Package: in.cricketmitra.app</Text>

@@ -304,3 +304,42 @@ export function applyBallEvent(
     commentary,
   };
 }
+
+/**
+ * Updates a team's tournament standing row after a completed match and recalculates NRR.
+ */
+export function computeUpdatedStandingRow(
+  existing: StandingsRow,
+  result: {
+    won: boolean;
+    tied?: boolean;
+    runsScored: number;
+    oversFacedDecimal: number;
+    runsConceded: number;
+    oversBowledDecimal: number;
+  }
+): StandingsRow {
+  const runs_scored = existing.runs_scored + result.runsScored;
+  const overs_faced = Number((existing.overs_faced + result.oversFacedDecimal).toFixed(2));
+  const runs_conceded = existing.runs_conceded + result.runsConceded;
+  const overs_bowled = Number((existing.overs_bowled + result.oversBowledDecimal).toFixed(2));
+
+  const won = existing.won + (result.won ? 1 : 0);
+  const tied = existing.tied + (result.tied ? 1 : 0);
+  const lost = existing.lost + (!result.won && !result.tied ? 1 : 0);
+  const points = existing.points + (result.won ? 2 : result.tied ? 1 : 0);
+
+  return {
+    ...existing,
+    played: existing.played + 1,
+    won,
+    lost,
+    tied,
+    points,
+    runs_scored,
+    overs_faced,
+    runs_conceded,
+    overs_bowled,
+    net_run_rate: calculateNetRunRate(runs_scored, overs_faced, runs_conceded, overs_bowled),
+  };
+}

@@ -8,6 +8,7 @@ import {
   MOCK_STANDINGS,
 } from './mockData';
 import { Tournament, Match, MatchScoreSnapshot, Player, Team, StandingsRow } from '@cricketmitra/shared';
+import { computeUpdatedStandingRow } from '../shared/scoring/cricketEngine';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
@@ -228,6 +229,71 @@ export async function updateMatchStreamUrl(
     } catch (err) {
       console.warn('Supabase updateMatchStreamUrl fallback:', err);
     }
+  }
+}
+
+export async function completeMatchAndStandingsInDb(params: {
+  matchId: string;
+  tournamentId?: string;
+  winnerTeamId: string;
+  loserTeamId: string;
+  winMargin: string;
+  winnerRuns: number;
+  winnerOversDecimal: number;
+  loserRuns: number;
+  loserOversDecimal: number;
+}): Promise<boolean> {
+  if (!isSupabaseConfigured || !supabase) return false;
+  try {
+    await supabase
+      .from('matches')
+      .update({
+        status: 'completed',
+        winner_team_id: params.winnerTeamId,
+        win_margin: params.winMargin,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', params.matchId);
+
+    if (params.tournamentId) {
+      const { data: rows } = await supabase
+        .from('team_tournament_stats')
+        .select('*')
+        .eq('tournament_id', params.tournamentId)
+        .in('team_id', [params.winnerTeamId, params.loserTeamId]);
+
+      if (rows && rows.length > 0) {
+        for (const row of rows as StandingsRow[]) {
+          const isWinner = row.team_id === params.winnerTeamId;
+          const updated = computeUpdatedStandingRow(row, {
+            won: isWinner,
+            runsScored: isWinner ? params.winnerRuns : params.loserRuns,
+            oversFacedDecimal: isWinner ? params.winnerOversDecimal : params.loserOversDecimal,
+            runsConceded: isWinner ? params.loserRuns : params.winnerRuns,
+            oversBowledDecimal: isWinner ? params.loserOversDecimal : params.winnerOversDecimal,
+          });
+          await supabase
+            .from('team_tournament_stats')
+            .update({
+              played: updated.played,
+              won: updated.won,
+              lost: updated.lost,
+              points: updated.points,
+              runs_scored: updated.runs_scored,
+              overs_faced: updated.overs_faced,
+              runs_conceded: updated.runs_conceded,
+              overs_bowled: updated.overs_bowled,
+              net_run_rate: updated.net_run_rate,
+            })
+            .eq('tournament_id', params.tournamentId)
+            .eq('team_id', row.team_id);
+        }
+      }
+    }
+    return true;
+  } catch (err) {
+    console.warn('completeMatchAndStandingsInDb error:', err);
+    return false;
   }
 }
 

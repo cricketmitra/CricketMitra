@@ -9,6 +9,7 @@ import {
 } from '../src/scoring/analyticsEngine';
 import { calculatePlayerMVPPoints } from '../src/scoring/mvpCalculator';
 import { extractYouTubeVideoId, getYouTubeEmbedUrl } from '../src/scoring/youtubeHelper';
+import { computeUpdatedStandingRow } from '../src/scoring/cricketEngine';
 
 describe('Analytics & MVP Engine', () => {
   it('computes Manhattan, Worm, and Run Rate series accurately', () => {
@@ -99,5 +100,36 @@ describe('Analytics & MVP Engine', () => {
     const midWicket = sectors.find((s) => s.zone === 'Deep Mid-Wicket');
     assert.equal(midWicket?.sixes, 1);
     assert.equal(midWicket?.percentage, 60);
+  });
+
+  it('updates tournament standings points and NRR after match completion', () => {
+    const updated = computeUpdatedStandingRow(
+      {
+        team_id: 't1',
+        team_name: 'Sarotiya Super Kings',
+        played: 1,
+        won: 1,
+        lost: 0,
+        tied: 0,
+        no_result: 0,
+        points: 2,
+        runs_scored: 160,
+        overs_faced: 20,
+        runs_conceded: 140,
+        overs_bowled: 20,
+        net_run_rate: 1.0,
+      },
+      {
+        won: true,
+        runsScored: 180,
+        oversFacedDecimal: 20,
+        runsConceded: 150,
+        oversBowledDecimal: 20,
+      }
+    );
+    assert.equal(updated.played, 2);
+    assert.equal(updated.won, 2);
+    assert.equal(updated.points, 4);
+    assert.equal(updated.net_run_rate, 1.25);
   });
 });

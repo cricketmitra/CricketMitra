@@ -218,3 +218,26 @@ export async function changeMobilePasswordInSupabase(payload: {
     return false;
   }
 }
+
+export async function completeMobileMatchInSupabase(payload: {
+  matchId: string;
+  winMargin: string;
+}): Promise<boolean> {
+  try {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/matches?id=eq.${encodeURIComponent(payload.matchId)}`,
+      {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify({
+          status: 'completed',
+          win_margin: payload.winMargin,
+          updated_at: new Date().toISOString(),
+        }),
+      }
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}

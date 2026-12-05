@@ -62,4 +62,15 @@ export interface ProcessBallResult {
  * Pure state transition function that processes a single delivery and returns the next snapshot.
  */
 export declare function applyBallEvent(currentState: MatchScoreSnapshot, event: BallEventInput): ProcessBallResult;
+/**
+ * Updates a team's tournament standing row after a completed match and recalculates NRR.
+ */
+export declare function computeUpdatedStandingRow(existing: StandingsRow, result: {
+    won: boolean;
+    tied?: boolean;
+    runsScored: number;
+    oversFacedDecimal: number;
+    runsConceded: number;
+    oversBowledDecimal: number;
+}): StandingsRow;
 //# sourceMappingURL=cricketEngine.d.ts.map

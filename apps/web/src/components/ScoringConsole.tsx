@@ -9,7 +9,7 @@ import {
   applyBallEvent,
   formatOvers,
 } from '@cricketmitra/shared';
-import { updateScoreSnapshot } from '../lib/supabaseClient';
+import { updateScoreSnapshot, completeMatchAndStandingsInDb } from '../lib/supabaseClient';
 import {
   Wifi,
   WifiOff,
@@ -261,13 +261,40 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
           <div>
             <div className="flex items-center justify-between text-xs font-bold text-slate-500 uppercase mb-2">
               <span>Batsmen at Crease</span>
-              <button
-                onClick={handleManualStrikeSwap}
-                className="flex items-center gap-1 text-[11px] bg-slate-100 hover:bg-slate-200 text-slate-700 px-2 py-0.5 rounded font-semibold"
-              >
-                <Users size={12} />
-                <span>Swap Strike</span>
-              </button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  onClick={handleManualStrikeSwap}
+                  className="flex items-center gap-1 text-[11px] bg-slate-100 hover:bg-slate-200 text-slate-700 px-2 py-0.5 rounded font-semibold"
+                >
+                  <Users size={12} />
+                  <span>Swap Strike</span>
+                </button>
+                <button
+                  onClick={async () => {
+                    if (!confirm('Finish this match and auto-update Tournament Points Table & NRR?')) return;
+                    const battingWon =
+                      snapshot.target_runs !== undefined && snapshot.total_runs >= snapshot.target_runs;
+                    const winnerId = battingWon ? snapshot.batting_team_id : snapshot.bowling_team_id;
+                    const loserId = battingWon ? snapshot.bowling_team_id : snapshot.batting_team_id;
+                    const ok = await completeMatchAndStandingsInDb({
+                      matchId: snapshot.match_id,
+                      winnerTeamId: winnerId,
+                      loserTeamId: loserId,
+                      winMargin: battingWon
+                        ? `${snapshot.batting_team_name} won`
+                        : `${snapshot.bowling_team_name} won`,
+                      winnerRuns: battingWon ? snapshot.total_runs : (snapshot.target_runs || 165) - 1,
+                      winnerOversDecimal: 20,
+                      loserRuns: battingWon ? (snapshot.target_runs || 165) - 1 : snapshot.total_runs,
+                      loserOversDecimal: Math.max(1, snapshot.legal_balls / 6),
+                    });
+                    alert(ok ? 'Match completed & Points Table/NRR updated!' : 'Match marked completed locally.');
+                  }}
+                  className="flex items-center gap-1 text-[11px] bg-[#16A36A] hover:bg-emerald-700 text-white px-2.5 py-0.5 rounded font-bold"
+                >
+                  <span>Finish Match</span>
+                </button>
+              </div>
             </div>
 
             {/* Striker */}

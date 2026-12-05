@@ -14,6 +14,7 @@ exports.calculateNetRunRate = calculateNetRunRate;
 exports.rankStandings = rankStandings;
 exports.getBallSymbol = getBallSymbol;
 exports.applyBallEvent = applyBallEvent;
+exports.computeUpdatedStandingRow = computeUpdatedStandingRow;
 /**
  * Checks if a delivery is counted as a legal ball towards the over quota.
  * Wides and No-balls are NOT legal deliveries.
@@ -268,6 +269,32 @@ function applyBallEvent(currentState, event) {
         isMatchComplete,
         winMessage,
         commentary,
+    };
+}
+/**
+ * Updates a team's tournament standing row after a completed match and recalculates NRR.
+ */
+function computeUpdatedStandingRow(existing, result) {
+    const runs_scored = existing.runs_scored + result.runsScored;
+    const overs_faced = Number((existing.overs_faced + result.oversFacedDecimal).toFixed(2));
+    const runs_conceded = existing.runs_conceded + result.runsConceded;
+    const overs_bowled = Number((existing.overs_bowled + result.oversBowledDecimal).toFixed(2));
+    const won = existing.won + (result.won ? 1 : 0);
+    const tied = existing.tied + (result.tied ? 1 : 0);
+    const lost = existing.lost + (!result.won && !result.tied ? 1 : 0);
+    const points = existing.points + (result.won ? 2 : result.tied ? 1 : 0);
+    return {
+        ...existing,
+        played: existing.played + 1,
+        won,
+        lost,
+        tied,
+        points,
+        runs_scored,
+        overs_faced,
+        runs_conceded,
+        overs_bowled,
+        net_run_rate: calculateNetRunRate(runs_scored, overs_faced, runs_conceded, overs_bowled),
     };
 }
 //# sourceMappingURL=cricketEngine.js.map

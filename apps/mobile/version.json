@@ -1,12 +1,12 @@
 {
-  "versionCode": 11,
-  "versionName": "1.0.10",
+  "versionCode": 12,
+  "versionName": "1.0.11",
   "apkUrl": "https://github.com/cricketmitra/CricketMitra/releases/latest/download/app-release.apk",
   "changelog": [
-    "Supabase <200ms Realtime live score updates on Web & OBS Overlay",
-    "Interactive 10-zone Wagon Wheel shot direction chart",
-    "1-Tap WhatsApp Match Summary Card sharing",
-    "Background Offline SQLite auto-flush every 20s",
-    "In-App Auto-Updater with live progress bar & auto APK cleanup"
+    "Match Day QR Verification Pass for instant ground squad check",
+    "Auto Points Table & NRR update when scorer finishes a match",
+    "1-Tap Tournament Fixture PDF & Match Poster export",
+    "Supabase <200ms Realtime + Interactive Wagon Wheel",
+    "In-App Auto-Updater with strict version check & auto APK cleanup"
   ]
 }

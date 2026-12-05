@@ -8,6 +8,7 @@ import {
   getAllMatches,
 } from '../../../lib/supabaseClient';
 import PointsTable from '../../../components/PointsTable';
+import TournamentExportActions from '../../../components/TournamentExportActions';
 import {
   Trophy,
   Calendar,
@@ -141,9 +142,12 @@ export default async function TournamentDetailPage({
 
         {/* Section: Matches / Fixtures */}
         <div className="space-y-4">
-          <h2 className="text-2xl font-black text-[#102D24]">
-            Matches & Fixtures
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-2xl font-black text-[#102D24]">
+              Matches &amp; Fixtures
+            </h2>
+            <TournamentExportActions tournament={tournament} matches={tournamentMatches} />
+          </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {tournamentMatches.map((m) => (
               <div

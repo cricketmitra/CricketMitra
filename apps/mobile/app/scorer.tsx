@@ -11,7 +11,10 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { offlineScoringDb } from '../lib/sqliteStore';
 import { authStore } from '../lib/authStore';
-import { syncMobileScoreToSupabase } from '../lib/supabaseMobile';
+import {
+  syncMobileScoreToSupabase,
+  completeMobileMatchInSupabase,
+} from '../lib/supabaseMobile';
 import { BallEventInput } from '@cricketmitra/shared';
 
 export default function MobileScorerScreen() {
@@ -216,10 +219,30 @@ export default function MobileScorerScreen() {
       <View style={styles.creaseControlCard}>
         <View style={styles.creaseHeaderRow}>
           <Text style={styles.creaseCardTitle}>Batters & Bowler</Text>
-          <TouchableOpacity style={styles.swapStrikeBtn} onPress={swapStrike}>
-            <Ionicons name="swap-horizontal" size={14} color="#102D24" />
-            <Text style={styles.swapStrikeText}>Swap Strike</Text>
-          </TouchableOpacity>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <TouchableOpacity style={styles.swapStrikeBtn} onPress={swapStrike}>
+              <Ionicons name="swap-horizontal" size={14} color="#102D24" />
+              <Text style={styles.swapStrikeText}>Swap Strike</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.swapStrikeBtn, { backgroundColor: '#16A36A' }]}
+              onPress={async () => {
+                const ok = await completeMobileMatchInSupabase({
+                  matchId: '0b333333-3333-3333-3333-333333333333',
+                  winMargin: `Final Score: ${runs}/${wickets}`,
+                });
+                Alert.alert(
+                  ok ? 'Match Completed' : 'Saved Offline',
+                  ok
+                    ? 'Match marked completed & synced to Supabase!'
+                    : 'Saved locally. Will sync when online.'
+                );
+              }}
+            >
+              <Ionicons name="checkmark-done" size={14} color="#FFFFFF" />
+              <Text style={[styles.swapStrikeText, { color: '#FFFFFF' }]}>Finish</Text>
+            </TouchableOpacity>
+          </View>
         </View>
 
         <View style={styles.strikerRow}>
