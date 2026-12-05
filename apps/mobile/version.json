@@ -1,12 +1,11 @@
 {
-  "versionCode": 18,
-  "versionName": "1.0.17",
+  "versionCode": 19,
+  "versionName": "1.0.18",
   "apkUrl": "https://github.com/cricketmitra/CricketMitra/releases/latest/download/app-release.apk",
   "changelog": [
-    "CricHeroes 4-Tab Match Center in App (Scorecard, Commentary, Manhattan/Wagon Graphs, Playing XI & MVP)",
-    "Looking For Community Board (Players, Teams & Grounds) on Home Screen",
-    "CricHeroes Player Archetype Badges & MVP Points in Players Directory",
-    "Mandatory Startup Login Screen & Top-Left Role-Wise Hamburger Menu",
-    "Full 6-Tab Admin Control Center & Developed by Muzaffar Iqbal Ishaati"
+    "Fixed In-App Auto-Updater detection (v1.0.18 / versionCode 19)",
+    "Fixed Profile Name & Phone editing persisting across app restarts & Supabase",
+    "Added direct Edit Profile & Logout buttons in Profile & Hamburger Menu",
+    "Fixed mobile scoring ball/over tracking & offline SQLite persistence"
   ]
 }

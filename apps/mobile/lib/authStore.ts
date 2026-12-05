@@ -15,6 +15,7 @@ export type UserRole =
 
 export interface MobileUserProfile {
   id: string;
+  username?: string;
   name: string;
   phone: string;
   role: UserRole;

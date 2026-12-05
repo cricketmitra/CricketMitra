@@ -96,6 +96,7 @@ export default function App() {
   const [gateLoginId, setGateLoginId] = useState('');
   const [gatePassword, setGatePassword] = useState('');
   const [gateLoading, setGateLoading] = useState(false);
+  const [guestBypass, setGuestBypass] = useState(false);
 
   useEffect(() => {
     authStore.hydrateFromStorage().finally(() => setAuthReady(true));
@@ -144,7 +145,7 @@ export default function App() {
     }
   };
 
-  if (authReady && currentUser.role === 'spectator') {
+  if (authReady && currentUser.role === 'spectator' && !guestBypass) {
     return (
       <SafeAreaProvider>
         <MobileErrorBoundary>
@@ -233,6 +234,7 @@ export default function App() {
                     if (res.success && res.user) {
                       authStore.setUserProfile({
                         id: res.user.id,
+                        username: res.user.username,
                         name: res.user.name,
                         phone: res.user.phone,
                         role: res.user.role,
@@ -243,6 +245,7 @@ export default function App() {
                         teams: res.user.teams,
                       });
                       setGatePassword('');
+                      setGuestBypass(false);
                     } else {
                       Alert.alert('Sign In Failed', res.error || 'Invalid Login ID or Password');
                     }
@@ -257,6 +260,19 @@ export default function App() {
                 >
                   <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '900' }}>
                     {gateLoading ? 'Signing In...' : 'Sign In'}
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  onPress={() => setGuestBypass(true)}
+                  style={{
+                    paddingVertical: 10,
+                    alignItems: 'center',
+                    marginTop: 4,
+                  }}
+                >
+                  <Text style={{ color: '#64748B', fontSize: 12, fontWeight: '700' }}>
+                    Continue as Guest Viewer →
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -485,6 +501,7 @@ export default function App() {
                       <TouchableOpacity
                         onPress={() => {
                           authStore.logout();
+                          setGuestBypass(false);
                           setDrawerOpen(false);
                         }}
                         style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, backgroundColor: '#FEE2E2', paddingHorizontal: 12, borderRadius: 10 }}

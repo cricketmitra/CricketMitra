@@ -293,6 +293,7 @@ export async function loginMobileAccount(
   error?: string;
   user?: {
     id: string;
+    username: string;
     name: string;
     phone: string;
     role: 'admin' | 'host' | 'scorer' | 'captain';
@@ -315,6 +316,7 @@ export async function loginMobileAccount(
       success: true,
       user: {
         id: 'u-adm-01',
+        username: cleanUser,
         name: 'Super Admin',
         phone: '+91 98000 11223',
         role: 'admin',
@@ -360,6 +362,7 @@ export async function loginMobileAccount(
       success: true,
       user: {
         id: account.id || `usr-${Date.now()}`,
+        username: account.username || cleanUser,
         name: account.name || cleanUser,
         phone: account.phone || '',
         role: mappedRole,

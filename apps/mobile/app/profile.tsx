@@ -123,6 +123,11 @@ export default function MobileProfileScreen() {
   };
   const [editName, setEditName] = useState(currentUser.name);
   const [editPhone, setEditPhone] = useState(currentUser.phone);
+
+  useEffect(() => {
+    setEditName(currentUser.name);
+    setEditPhone(currentUser.phone);
+  }, [currentUser.name, currentUser.phone]);
   const [editPhotoData, setEditPhotoData] = useState('');
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [newPassword, setNewPassword] = useState('');
@@ -302,10 +307,36 @@ export default function MobileProfileScreen() {
           <Text style={styles.switchRoleBtnText}>
             {currentUser.role === 'spectator'
               ? 'Sign In (Host / Scorer / Captain / Admin)'
-              : `Signed In: ${currentUser.role.toUpperCase()} (Switch / Logout)`}
+              : `Signed In: ${currentUser.role.toUpperCase()} (Switch Account)`}
           </Text>
           <Ionicons name="chevron-forward" size={18} color="#64748B" />
         </TouchableOpacity>
+
+        {currentUser.role !== 'spectator' && (
+          <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+            <TouchableOpacity
+              style={[styles.switchRoleBtn, { flex: 1, backgroundColor: '#EDE9FE', borderColor: '#C4B5FD' }]}
+              onPress={() => {
+                setEditName(currentUser.name);
+                setEditPhone(currentUser.phone);
+                setShowAccountModal(true);
+              }}
+            >
+              <Ionicons name="create-outline" size={16} color="#6D28D9" />
+              <Text style={[styles.switchRoleBtnText, { color: '#6D28D9', fontSize: 12 }]}>Edit Profile</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.switchRoleBtn, { flex: 1, backgroundColor: '#FEE2E2', borderColor: '#FECACA' }]}
+              onPress={() => {
+                authStore.logout();
+                Alert.alert('Logged Out', 'You have been signed out.');
+              }}
+            >
+              <Ionicons name="log-out-outline" size={16} color="#DC2626" />
+              <Text style={[styles.switchRoleBtnText, { color: '#DC2626', fontSize: 12 }]}>Logout</Text>
+            </TouchableOpacity>
+          </View>
+        )}
       </View>
 
       {/* Role-Specific Tools */}
@@ -514,7 +545,7 @@ export default function MobileProfileScreen() {
 
         <View style={styles.appInfoBox}>
           <Text style={styles.appInfoTitle}>CricketMitra Mobile (Android)</Text>
-          <Text style={styles.appInfoSub}>Version 1.0.17 • Package: in.cricketmitra.app</Text>
+          <Text style={styles.appInfoSub}>Version 1.0.18 • Package: in.cricketmitra.app</Text>
           <Text style={[styles.appInfoSub, { color: '#102D24', fontWeight: '800', marginTop: 4 }]}>
             Developed &amp; Designed by Muzaffar Iqbal Ishaati
           </Text>
@@ -572,12 +603,33 @@ export default function MobileProfileScreen() {
               <TouchableOpacity
                 style={[styles.switchRoleBtn, { justifyContent: 'center', marginBottom: 16 }]}
                 onPress={async () => {
-                  await updateMobileProfileInSupabase({
-                    username: currentUser.role,
-                    name: editName.trim(),
-                    phone: editPhone.trim(),
+                  const trimmedName = editName.trim();
+                  const trimmedPhone = editPhone.trim();
+                  if (!trimmedName) {
+                    Alert.alert('Name Required', 'Please enter your display name.');
+                    return;
+                  }
+                  const accountUsername =
+                    currentUser.username ||
+                    (currentUser.digitalId ? currentUser.digitalId.toLowerCase() : '') ||
+                    currentUser.role;
+                  authStore.setUserProfile({
+                    ...currentUser,
+                    username: accountUsername,
+                    name: trimmedName,
+                    phone: trimmedPhone,
                   });
-                  Alert.alert('Saved', 'Profile updated in Supabase!');
+                  const savedRemote = await updateMobileProfileInSupabase({
+                    username: accountUsername,
+                    name: trimmedName,
+                    phone: trimmedPhone,
+                  });
+                  Alert.alert(
+                    'Profile Updated',
+                    savedRemote
+                      ? 'Your name and profile were saved locally and in Supabase!'
+                      : 'Profile saved locally on your device.'
+                  );
                   setShowAccountModal(false);
                 }}
               >
@@ -655,13 +707,21 @@ export default function MobileProfileScreen() {
                     Alert.alert('Error', 'Password must be at least 6 characters.');
                     return;
                   }
-                  await changeMobilePasswordInSupabase({
-                    username: currentUser.role,
+                  const accountUsername =
+                    currentUser.username ||
+                    (currentUser.digitalId ? currentUser.digitalId.toLowerCase() : '') ||
+                    currentUser.role;
+                  const ok = await changeMobilePasswordInSupabase({
+                    username: accountUsername,
                     newPassword,
                   });
-                  setNewPassword('');
-                  Alert.alert('Success', 'Password updated in Supabase!');
-                  setShowAccountModal(false);
+                  if (ok) {
+                    setNewPassword('');
+                    Alert.alert('Success', 'Password updated in Supabase!');
+                    setShowAccountModal(false);
+                  } else {
+                    Alert.alert('Update Failed', 'Could not update password in Supabase.');
+                  }
                 }}
               >
                 <Text style={[styles.switchRoleBtnText, { flex: 0, color: '#F4B942' }]}>
@@ -884,6 +944,7 @@ export default function MobileProfileScreen() {
                   if (res.success && res.user) {
                     authStore.setUserProfile({
                       id: res.user.id,
+                      username: res.user.username,
                       name: res.user.name,
                       phone: res.user.phone,
                       role: res.user.role,
