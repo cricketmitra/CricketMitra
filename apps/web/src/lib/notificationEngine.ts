@@ -84,13 +84,16 @@ export class NotificationEngine {
       const prefs = recipient.preferences;
       let isRelevant = true;
 
-      if (payload.eventType.includes('match') && !prefs.notifyMatchReminders) {
+      if (
+        (payload.eventType === 'match_reminder' || payload.eventType === 'match_started') &&
+        !prefs.notifyMatchReminders
+      ) {
         isRelevant = false;
       }
-      if (payload.eventType.includes('completed') && !prefs.notifyResults) {
+      if (payload.eventType === 'match_completed' && !prefs.notifyResults) {
         isRelevant = false;
       }
-      if (payload.eventType.includes('tournament') && !prefs.notifyTournamentNews) {
+      if (payload.eventType.startsWith('tournament') && !prefs.notifyTournamentNews) {
         isRelevant = false;
       }
 
@@ -99,9 +102,17 @@ export class NotificationEngine {
         continue;
       }
 
+      const scopeId = payload.matchId || payload.tournamentId || 'global';
+      if (this.processedKeys.size > 5000) {
+        this.processedKeys.clear();
+      }
+      if (this.jobQueue.length > 5000) {
+        this.jobQueue = this.jobQueue.slice(-1000);
+      }
+
       // 2. Queue Email Job if recipient enabled email
       if (prefs.emailNotifications && recipient.email) {
-        const idempotencyKey = `email-${payload.eventType}-${payload.matchId || payload.tournamentId}-${recipient.userId}-${new Date().toISOString().slice(0, 10)}`;
+        const idempotencyKey = `email-${payload.eventType}-${scopeId}-${recipient.userId}-${new Date().toISOString().slice(0, 10)}`;
         if (!this.processedKeys.has(idempotencyKey)) {
           this.processedKeys.add(idempotencyKey);
           const job: QueuedJob = {
@@ -171,10 +182,10 @@ export async function sendEmailViaGoogleAppsScript(params: {
 }): Promise<{ success: boolean; error?: string }> {
   const webhookUrl = process.env.GOOGLE_APPS_SCRIPT_WEBHOOK_URL;
   if (!webhookUrl || webhookUrl.includes('YOUR_DEPLOYED_SCRIPT_ID')) {
-    console.log(
-      `[NotificationEngine] Simulated sending email from ${OFFICIAL_SENDER_EMAIL} to: ${params.to}`
-    );
-    return { success: true };
+    return {
+      success: false,
+      error: 'GOOGLE_APPS_SCRIPT_WEBHOOK_URL is not configured.',
+    };
   }
 
   try {
@@ -190,6 +201,9 @@ export async function sendEmailViaGoogleAppsScript(params: {
         matchUrl: params.matchUrl || 'https://cricketmitra.live',
       }),
     });
+    if (!res.ok) {
+      return { success: false, error: `Webhook HTTP ${res.status}` };
+    }
     const result = await res.json();
     return { success: result.status === 'success', error: result.error };
   } catch (err: any) {

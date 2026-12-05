@@ -42,12 +42,12 @@ export default function LiveMatchCard({
   );
 
   const winProb = calculateWinProbability({
-    target: snapshot.target_runs || 165,
+    target: snapshot.target_runs ?? Math.max(1, snapshot.total_runs + 1),
     currentRuns: snapshot.total_runs,
     currentWickets: snapshot.total_wickets,
-    ballsRemaining: snapshot.balls_remaining || 46,
+    ballsRemaining: snapshot.balls_remaining ?? Math.max(0, snapshot.max_overs * 6 - snapshot.legal_balls),
     currentRunRate: snapshot.current_run_rate,
-    requiredRunRate: snapshot.required_run_rate || 6.13,
+    requiredRunRate: snapshot.required_run_rate ?? snapshot.current_run_rate,
   });
   return (
     <div className="bg-white rounded-2xl border-2 border-[#16A36A] shadow-xl overflow-hidden transition-all hover:shadow-2xl">
@@ -350,27 +350,26 @@ export default function LiveMatchCard({
           matchNumber: roundName,
           venue: venueName,
           teamA: {
-            name: 'Sarotiya Super Kings',
-            score: 168,
-            wickets: 4,
-            overs: '16.0',
-            topBatter: { name: 'Md. Faisal', runs: 68, balls: 28, fours: 5, sixes: 4 },
+            name: snapshot.bowling_team_name,
+            score: snapshot.target_runs ? snapshot.target_runs - 1 : 0,
+            wickets: 0,
+            overs: `${snapshot.max_overs}.0`,
           },
           teamB: {
             name: snapshot.batting_team_name,
             score: snapshot.total_runs,
             wickets: snapshot.total_wickets,
             overs: snapshot.overs_formatted,
-            topBatter: { name: snapshot.current_striker.player_name, runs: snapshot.current_striker.runs, balls: snapshot.current_striker.balls, fours: 4, sixes: 2 },
+            topBatter: { name: snapshot.current_striker.player_name, runs: snapshot.current_striker.runs, balls: snapshot.current_striker.balls, fours: snapshot.current_striker.fours, sixes: snapshot.current_striker.sixes },
           },
           result: 'Match in Progress',
-          winnerTeam: 'Sarotiya Super Kings',
-          margin: '18 runs',
+          winnerTeam: snapshot.batting_team_name,
+          margin: snapshot.runs_needed !== undefined ? `${snapshot.runs_needed} runs needed` : 'In Progress',
           manOfTheMatch: {
-            name: 'Md. Faisal',
-            team: 'Sarotiya Super Kings',
-            performance: '68 runs (28b, 4x6, 5x4)',
-            points: 113,
+            name: snapshot.current_striker.player_name,
+            team: snapshot.batting_team_name,
+            performance: `${snapshot.current_striker.runs} runs (${snapshot.current_striker.balls}b)`,
+            points: snapshot.current_striker.runs,
           },
         }}
       />
@@ -387,9 +386,9 @@ export default function LiveMatchCard({
           overs: `${snapshot.overs_formatted} ov`,
         }}
         teamB={{
-          name: 'Sarotiya Super Kings',
-          score: '168/4',
-          overs: '16.0 ov',
+          name: snapshot.bowling_team_name,
+          score: snapshot.target_runs ? `${snapshot.target_runs - 1}` : 'Yet to bat',
+          overs: snapshot.target_runs ? `${snapshot.max_overs}.0 ov` : '0.0 ov',
         }}
         resultSummary={
           snapshot.runs_needed !== undefined && snapshot.balls_remaining !== undefined
@@ -401,15 +400,15 @@ export default function LiveMatchCard({
       <RainDlsModal
         isOpen={showDls}
         onClose={() => setShowDls(false)}
-        initialOriginalOvers={16}
-        initialTeam1Score={168}
-        initialTeam1Wickets={4}
+        initialOriginalOvers={snapshot.max_overs}
+        initialTeam1Score={snapshot.target_runs ? snapshot.target_runs - 1 : snapshot.total_runs}
+        initialTeam1Wickets={snapshot.target_runs ? 0 : snapshot.total_wickets}
       />
 
       <DigitalTossModal
         isOpen={showToss}
         onClose={() => setShowToss(false)}
-        team1Name="Sarotiya Super Kings"
+        team1Name={snapshot.bowling_team_name}
         team2Name={snapshot.batting_team_name}
         matchTitle={`${tournamentName} • ${roundName}`}
       />

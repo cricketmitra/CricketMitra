@@ -32,7 +32,7 @@ export default function MobileTournamentsScreen() {
     return t.status === filter;
   });
 
-  const handleRegisterTeam = () => {
+  const handleRegisterTeam = async () => {
     if (!selectedTournament) return;
     if (!teamName.trim() || !captainName.trim() || !captainPhone.trim()) {
       Alert.alert('Required Fields', 'Kripya team name, captain name aur WhatsApp number bharein.');
@@ -48,7 +48,7 @@ export default function MobileTournamentsScreen() {
     );
 
     if (result.success) {
-      insertSupabaseRegistration({
+      await insertSupabaseRegistration({
         tournament_id: selectedTournament.id,
         team_name: teamName.trim(),
         captain_name: captainName.trim(),
@@ -268,7 +268,10 @@ export default function MobileTournamentsScreen() {
 
                 <TouchableOpacity
                   style={styles.modalRegisterBtn}
-                  onPress={() => setShowRegisterModal(true)}
+                  onPress={() => {
+                    setRulesAccepted(false);
+                    setShowRegisterModal(true);
+                  }}
                 >
                   <Text style={styles.modalRegisterBtnText}>Register My Team Now</Text>
                 </TouchableOpacity>

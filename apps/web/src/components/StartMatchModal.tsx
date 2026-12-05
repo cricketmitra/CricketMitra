@@ -552,8 +552,8 @@ export function StartMatchModal({
                 <label className="block text-xs font-bold text-slate-700 mb-2">
                   Match Overs per Innings (पारी के कुल ओवर):
                 </label>
-                <div className="grid grid-cols-4 gap-2">
-                  {[8, 10, 12, 16, 20].slice(0, 4).map((ov) => (
+                <div className="grid grid-cols-5 gap-2">
+                  {[8, 10, 12, 16, 20].map((ov) => (
                     <button
                       key={ov}
                       type="button"

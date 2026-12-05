@@ -127,13 +127,15 @@ export default function ImageUpload({
             base64Data: prepared.dataUrl,
           }),
         });
-        const data = await res.json();
+        const data = await res.json().catch(() => null);
         if (res.ok && data?.url) {
           onChange(data.url);
         } else {
+          setError(data?.error || 'Cloud upload failed; saved local preview.');
           onChange(prepared.dataUrl);
         }
       } catch {
+        setError('Cloud upload unreachable; saved local preview.');
         onChange(result);
       } finally {
         setIsLoading(false);

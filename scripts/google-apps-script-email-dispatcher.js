@@ -91,6 +91,31 @@ function extractDriveFileId_(input) {
   return "";
 }
 
+function escapeHtml_(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function isFileInsideMediaFolder_(file) {
+  var rootFolders = DriveApp.getFoldersByName("CricketMitra Media");
+  if (!rootFolders.hasNext()) return false;
+  var mediaRootId = rootFolders.next().getId();
+  var parents = file.getParents();
+  while (parents.hasNext()) {
+    var parent = parents.next();
+    if (parent.getId() === mediaRootId) return true;
+    var grandParents = parent.getParents();
+    while (grandParents.hasNext()) {
+      if (grandParents.next().getId() === mediaRootId) return true;
+    }
+  }
+  return false;
+}
+
 function handleDriveDelete_(data) {
   var fileId = extractDriveFileId_(data.fileId || data.url || "");
   if (!fileId) {
@@ -101,7 +126,16 @@ function handleDriveDelete_(data) {
       })
     ).setMimeType(ContentService.MimeType.JSON);
   }
-  DriveApp.getFileById(fileId).setTrashed(true);
+  var file = DriveApp.getFileById(fileId);
+  if (!isFileInsideMediaFolder_(file)) {
+    return ContentService.createTextOutput(
+      JSON.stringify({
+        status: "error",
+        error: "Forbidden: file is outside CricketMitra Media folder.",
+      })
+    ).setMimeType(ContentService.MimeType.JSON);
+  }
+  file.setTrashed(true);
   return ContentService.createTextOutput(
     JSON.stringify({
       status: "success",
@@ -116,13 +150,13 @@ function doPost(e) {
     var raw = e.postData ? e.postData.contents : "{}";
     var data = JSON.parse(raw);
 
-    // Optional shared-secret guard: set WEBHOOK_SECRET in Project Settings -> Script Properties
+    // Mandatory shared-secret guard: set WEBHOOK_SECRET in Project Settings -> Script Properties
     var expectedSecret = PropertiesService.getScriptProperties().getProperty("WEBHOOK_SECRET");
-    if (expectedSecret && data.secret !== expectedSecret) {
+    if (!expectedSecret || data.secret !== expectedSecret) {
       return ContentService.createTextOutput(
         JSON.stringify({
           status: "error",
-          error: "Unauthorized: invalid webhook secret.",
+          error: "Unauthorized: missing or invalid webhook secret.",
         })
       ).setMimeType(ContentService.MimeType.JSON);
     }
@@ -135,17 +169,19 @@ function doPost(e) {
       return handleDriveDelete_(data);
     }
 
-    var recipient = data.to;
-    var subject = data.subject || "CricketMitra Official Alert 🏏";
-    var title = data.title || "CricketMitra Tournament Update";
-    var message = data.message || "Match notification from CricketMitra.";
-    var matchUrl = data.matchUrl || "https://cricketmitra.live";
+    var recipient = String(data.to || "").trim();
+    var subject = String(data.subject || "CricketMitra Official Alert 🏏");
+    var title = escapeHtml_(data.title || "CricketMitra Tournament Update");
+    var rawMessage = String(data.message || "Match notification from CricketMitra.");
+    var message = escapeHtml_(rawMessage);
+    var rawUrl = String(data.matchUrl || "https://cricketmitra.live").trim();
+    var matchUrl = /^https?:\/\//i.test(rawUrl) ? escapeHtml_(rawUrl) : "https://cricketmitra.live";
 
-    if (!recipient) {
+    if (!recipient || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) {
       return ContentService.createTextOutput(
         JSON.stringify({
           status: "error",
-          error: "Recipient email ('to') is required.",
+          error: "A single valid recipient email ('to') is required.",
         })
       ).setMimeType(ContentService.MimeType.JSON);
     }
@@ -180,7 +216,7 @@ ${message}
     `;
 
     // Send email from cricketmitraofficial@gmail.com
-    GmailApp.sendEmail(recipient, subject, message, {
+    GmailApp.sendEmail(recipient, subject, rawMessage, {
       name: "CricketMitra Official",
       htmlBody: htmlContent,
       replyTo: "cricketmitraofficial@gmail.com",

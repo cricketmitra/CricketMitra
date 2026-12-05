@@ -33,12 +33,18 @@ exports.tournamentSchema = zod_1.z.object({
     prize_third: zod_1.z.number().nonnegative().optional(),
     format: zod_1.z.enum(index_1.TOURNAMENT_FORMATS),
     match_type: zod_1.z.enum(index_1.MATCH_TYPES),
-    overs: zod_1.z.number().min(5, 'Minimum 5 overs required').max(50, 'Maximum 50 overs allowed'),
+    overs: zod_1.z.number().int().min(1, 'Minimum 1 over required').max(50, 'Maximum 50 overs allowed'),
     ball_type: zod_1.z.enum(index_1.BALL_TYPES),
-    team_limit: zod_1.z.number().min(2, 'Minimum 2 teams').max(64, 'Maximum 64 teams').default(16),
+    team_limit: zod_1.z.number().int().min(2, 'Minimum 2 teams').max(64, 'Maximum 64 teams').default(16),
     description: zod_1.z.string().max(2000).optional().default(''),
     contact_number: exports.phoneSchema,
     rules: zod_1.z.array(zod_1.z.string()).default([]),
+}).refine((data) => data.end_date >= data.start_date, {
+    message: 'End date must be on or after start date',
+    path: ['end_date'],
+}).refine((data) => data.registration_end_date >= data.registration_start_date, {
+    message: 'Registration end date must be on or after registration start date',
+    path: ['registration_end_date'],
 });
 exports.teamSchema = zod_1.z.object({
     name: zod_1.z.string().min(2, 'Team name is required').max(60),
@@ -49,7 +55,7 @@ exports.teamSchema = zod_1.z.object({
 });
 exports.playerSchema = zod_1.z.object({
     full_name: zod_1.z.string().min(2, 'Player full name is required').max(60),
-    phone: exports.phoneSchema.optional(),
+    phone: exports.phoneSchema.optional().or(zod_1.z.literal('')),
     batting_style: zod_1.z.enum(['Right-hand bat', 'Left-hand bat']),
     bowling_style: zod_1.z.enum([
         'Right-arm medium',
@@ -76,14 +82,14 @@ exports.ballEventInputSchema = zod_1.z.object({
     id: zod_1.z.string().uuid(),
     match_id: zod_1.z.string().uuid(),
     innings: zod_1.z.union([zod_1.z.literal(1), zod_1.z.literal(2)]),
-    over_number: zod_1.z.number().nonnegative(),
-    ball_number_in_over: zod_1.z.number().min(1).max(6),
+    over_number: zod_1.z.number().int().nonnegative(),
+    ball_number_in_over: zod_1.z.number().int().min(1).max(6),
     bowler_id: zod_1.z.string().uuid(),
     striker_id: zod_1.z.string().uuid(),
     non_striker_id: zod_1.z.string().uuid(),
-    runs_bat: zod_1.z.number().min(0).max(6),
+    runs_bat: zod_1.z.number().int().min(0).max(6),
     extra_type: zod_1.z.enum(index_1.EXTRA_TYPES),
-    extra_runs: zod_1.z.number().nonnegative().default(0),
+    extra_runs: zod_1.z.number().int().nonnegative().default(0),
     is_wicket: zod_1.z.boolean().default(false),
     dismissal_type: zod_1.z.enum(index_1.DISMISSAL_TYPES).optional(),
     dismissed_player_id: zod_1.z.string().uuid().optional(),
@@ -101,7 +107,7 @@ exports.notificationPreferenceSchema = zod_1.z.object({
     notify_tournament_news: zod_1.z.boolean().default(true),
 });
 exports.adminLoginSchema = zod_1.z.object({
-    loginId: zod_1.z.string().min(3, 'Admin Login ID or Email is required'),
-    password: zod_1.z.string().min(6, 'Admin password must be at least 6 characters'),
+    loginId: zod_1.z.string().trim().min(3, 'Admin Login ID or Email is required'),
+    password: zod_1.z.string().trim().min(6, 'Admin password must be at least 6 characters'),
 });
 //# sourceMappingURL=index.js.map

@@ -122,23 +122,25 @@ export function TournamentScheduleManager() {
       const updated = { ...prev };
       updated[matchKey] = { ...updated[matchKey], winner: winnerTeam };
 
-      // Update next round dependencies
+      // Update next round dependencies and clear stale downstream winners
       if (matchKey === 'qf1' || matchKey === 'qf2') {
         const team1 = matchKey === 'qf1' ? winnerTeam : prev.sf1.team1;
         const team2 = matchKey === 'qf2' ? winnerTeam : prev.sf1.team2;
-        updated.sf1 = { ...updated.sf1, team1, team2 };
+        updated.sf1 = { ...updated.sf1, team1, team2, winner: '' };
+        updated.finalMatch = { ...updated.finalMatch, team1: 'Winner SF-1', winner: '' };
       }
 
       if (matchKey === 'qf3' || matchKey === 'qf4') {
         const team1 = matchKey === 'qf3' ? winnerTeam : prev.sf2.team1;
         const team2 = matchKey === 'qf4' ? winnerTeam : prev.sf2.team2;
-        updated.sf2 = { ...updated.sf2, team1, team2 };
+        updated.sf2 = { ...updated.sf2, team1, team2, winner: '' };
+        updated.finalMatch = { ...updated.finalMatch, team2: 'Winner SF-2', winner: '' };
       }
 
       if (matchKey === 'sf1' || matchKey === 'sf2') {
         const team1 = matchKey === 'sf1' ? winnerTeam : prev.finalMatch.team1;
         const team2 = matchKey === 'sf2' ? winnerTeam : prev.finalMatch.team2;
-        updated.finalMatch = { ...updated.finalMatch, team1, team2 };
+        updated.finalMatch = { ...updated.finalMatch, team1, team2, winner: '' };
       }
 
       return updated;

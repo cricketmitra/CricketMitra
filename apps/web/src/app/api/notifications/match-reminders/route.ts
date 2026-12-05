@@ -1,16 +1,30 @@
 import { NextResponse } from 'next/server';
 import { sendEmailViaGoogleAppsScript } from '@/lib/notificationEngine';
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MAX_RECIPIENTS = 25;
+
 export async function POST(req: Request) {
   try {
+    const apiSecret = process.env.ADMIN_API_SECRET;
+    if (apiSecret && req.headers.get('x-api-secret') !== apiSecret) {
+      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+    }
+
     const body = await req.json();
     const recipients: string[] = Array.isArray(body?.recipients)
-      ? body.recipients.filter((e: unknown) => typeof e === 'string' && e.includes('@'))
+      ? body.recipients
+          .filter((e: unknown): e is string => typeof e === 'string' && EMAIL_REGEX.test(e.trim()))
+          .map((e: string) => e.trim())
+          .slice(0, MAX_RECIPIENTS)
       : [];
-    const matchTitle = String(body?.matchTitle || 'Upcoming CricketMitra Match');
-    const venue = String(body?.venue || 'Local Ground');
-    const startTime = String(body?.startTime || 'In 1 Hour');
-    const matchUrl = String(body?.matchUrl || 'https://cricketmitra.live/matches');
+    const matchTitle = String(body?.matchTitle || 'Upcoming CricketMitra Match').slice(0, 150);
+    const venue = String(body?.venue || 'Local Ground').slice(0, 150);
+    const startTime = String(body?.startTime || 'In 1 Hour').slice(0, 100);
+    const rawUrl = String(body?.matchUrl || 'https://cricketmitra.live/matches');
+    const matchUrl = /^https?:\/\//i.test(rawUrl.trim())
+      ? rawUrl.trim()
+      : 'https://cricketmitra.live/matches';
 
     if (recipients.length === 0) {
       return NextResponse.json(

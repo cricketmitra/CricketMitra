@@ -219,6 +219,9 @@ export function generateBallCommentary(params: {
   if (extraType === 'bye' || extraType === 'leg_bye') {
     return `${overBall} • ${extraType === 'bye' ? 'BYE' : 'LEG BYE'}! ${runs} run(s) sneaked${zoneText}.`;
   }
+  if (extraType === 'penalty') {
+    return `${overBall} • PENALTY! ${runs} penalty run(s) awarded to the batting side.`;
+  }
 
   if (runs === 6) {
     return `${overBall} • SIX! Massive hit by ${batterName} off ${bowlerName}${zoneText || ' over the ropes'}!`;

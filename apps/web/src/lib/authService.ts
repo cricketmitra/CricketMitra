@@ -261,15 +261,17 @@ export async function saveManagedAccount(
     }
   }
 
+  const hashedPassword = await hashPasswordSha256(account.password);
   const newAccount: ManagedAccount = {
     ...account,
     id: `acc-${Date.now()}`,
     username: cleanUsername,
+    password: hashedPassword,
     status: 'active',
     created_at: new Date().toISOString(),
   };
 
-  // 1. Update LocalStorage
+  // 1. Update LocalStorage (with hashed password)
   const updated = [newAccount, ...current];
   if (typeof window !== 'undefined') {
     localStorage.setItem(MANAGED_ACCOUNTS_KEY, JSON.stringify(updated));
@@ -278,8 +280,7 @@ export async function saveManagedAccount(
   // 2. Persist to Supabase PostgreSQL with SHA-256 password hash
   if (isSupabaseConfigured && supabase) {
     try {
-      const hashedPassword = await hashPasswordSha256(account.password);
-      await supabase.from('organizer_managed_accounts').insert([
+      const { error } = await supabase.from('organizer_managed_accounts').insert([
         {
           organizer_name: account.organizer_name || 'Tournament Organizer',
           tournament_name: account.tournament_name || 'Tournament',
@@ -292,6 +293,9 @@ export async function saveManagedAccount(
           status: 'active',
         },
       ]);
+      if (error) {
+        console.warn('Could not insert managed account to remote DB:', error.message);
+      }
     } catch (err) {
       console.warn('Could not insert managed account to remote DB:', err);
     }
@@ -330,16 +334,27 @@ export async function findAccountByIdentifier(
   // Check remote Supabase
   if (isSupabaseConfigured && supabase) {
     try {
-      const { data } = await supabase
-        .from('organizer_managed_accounts')
-        .select('*')
-        .or(`username.eq.${clean},phone.ilike.%${cleanPhone.slice(-10)}%`)
-        .limit(1);
+      const safeClean = clean.replace(/[,().*%]/g, '');
+      const filterParts: string[] = [];
+      if (safeClean) {
+        filterParts.push(`username.eq.${safeClean}`);
+      }
+      if (cleanPhone.length >= 10) {
+        filterParts.push(`phone.ilike.%${cleanPhone.slice(-10)}%`);
+      }
 
-      if (data && data.length > 0) {
-        const acc = data[0];
-        const email = acc.username.includes('@') ? acc.username : undefined;
-        return { exists: true, account: acc, email, phone: acc.phone, name: acc.name };
+      if (filterParts.length > 0) {
+        const { data } = await supabase
+          .from('organizer_managed_accounts')
+          .select('id, organizer_name, tournament_name, role, name, username, phone, assigned_match, status, created_at')
+          .or(filterParts.join(','))
+          .limit(1);
+
+        if (data && data.length > 0) {
+          const acc = data[0] as ManagedAccount;
+          const email = acc.username.includes('@') ? acc.username : undefined;
+          return { exists: true, account: { ...acc, password: '' }, email, phone: acc.phone, name: acc.name };
+        }
       }
     } catch (e) {
       console.warn('Supabase account search error:', e);
@@ -376,17 +391,22 @@ export async function resetPasswordAsync(
 ): Promise<{ success: boolean; message: string }> {
   const cleanId = loginIdOrPhone.trim().toLowerCase();
   const cleanPhone = loginIdOrPhone.replace(/\D/g, '');
+  const hashedPassword = await hashPasswordSha256(newPassword);
+  if (!hashedPassword) {
+    return { success: false, message: 'A valid new password is required.' };
+  }
+
   const current = getManagedAccounts();
   let found = false;
 
-  // 1. Update in LocalStorage
+  // 1. Update in LocalStorage (hashed)
   const updated = current.map((a) => {
     if (
       a.username.trim().toLowerCase() === cleanId ||
       (cleanPhone.length >= 10 && a.phone?.replace(/\D/g, '').endsWith(cleanPhone.slice(-10)))
     ) {
       found = true;
-      return { ...a, password: newPassword };
+      return { ...a, password: hashedPassword };
     }
     return a;
   });
@@ -395,21 +415,30 @@ export async function resetPasswordAsync(
     localStorage.setItem(MANAGED_ACCOUNTS_KEY, JSON.stringify(updated));
   }
 
-  // 2. Update in Supabase
+  // 2. Update in Supabase (hashed)
   if (isSupabaseConfigured && supabase) {
     try {
-      await supabase
-        .from('organizer_managed_accounts')
-        .update({ password: newPassword })
-        .eq('username', cleanId);
+      if (cleanId) {
+        const { data: byUser, error: userErr } = await supabase
+          .from('organizer_managed_accounts')
+          .update({ password: hashedPassword })
+          .eq('username', cleanId)
+          .select('id');
+        if (!userErr && byUser && byUser.length > 0) {
+          found = true;
+        }
+      }
 
       if (cleanPhone.length >= 10) {
-        await supabase
+        const { data: byPhone, error: phoneErr } = await supabase
           .from('organizer_managed_accounts')
-          .update({ password: newPassword })
-          .ilike('phone', `%${cleanPhone.slice(-10)}%`);
+          .update({ password: hashedPassword })
+          .ilike('phone', `%${cleanPhone.slice(-10)}%`)
+          .select('id');
+        if (!phoneErr && byPhone && byPhone.length > 0) {
+          found = true;
+        }
       }
-      found = true;
     } catch (err) {
       console.warn('Supabase password reset error:', err);
     }
@@ -480,10 +509,7 @@ export function loginWithCredentials(
       cleanId === account.username.toLowerCase() ||
       cleanId === account.phone.replace(/\s+/g, '');
 
-    const validPass =
-      cleanPass === account.password ||
-      (account.role === 'admin' && (cleanPass === 'Badsh@h06437' || cleanPass === 'admin123')) ||
-      cleanPass === 'Admin@CricketMitra2026';
+    const validPass = cleanPass === account.password;
 
     if (idMatches && validPass) {
       const session: UserSession = {
@@ -550,14 +576,41 @@ export async function loginWithCredentialsAsync(
   const cleanId = loginIdInput.trim().toLowerCase();
   const cleanPass = passwordInput.trim();
 
+  // Check locally cached managed accounts with async SHA-256 hash verification
+  const managedAccounts = getManagedAccounts();
+  for (const acc of managedAccounts) {
+    const idMatches =
+      cleanId === acc.username.toLowerCase() ||
+      (acc.phone && cleanId === acc.phone.replace(/\s+/g, '')) ||
+      (acc.phone && cleanId === acc.phone.replace(/[\s+-]/g, ''));
+    if (idMatches && (await verifyPasswordHash(cleanPass, acc.password))) {
+      const session: UserSession = {
+        id: acc.id,
+        loginId: acc.username,
+        name: acc.name,
+        role: acc.role,
+        phone: acc.phone,
+        email: acc.username.includes('@') ? acc.username : undefined,
+        locality: acc.tournament_name || 'Ground Location',
+        assignedMatch: acc.assigned_match,
+        tournamentName: acc.tournament_name,
+        authenticatedAt: new Date().toISOString(),
+      };
+      saveSession(session);
+      return { success: true, session };
+    }
+  }
+
   // Query Supabase directly for dynamic accounts
   if (isSupabaseConfigured && supabase) {
     try {
-      const { data, error } = await supabase
-        .from('organizer_managed_accounts')
-        .select('*')
-        .or(`username.ilike.${cleanId},phone.ilike.%${cleanId}%`)
-        .limit(1);
+      const safeCleanId = cleanId.replace(/[,().*%]/g, '');
+      if (safeCleanId) {
+        const { data, error } = await supabase
+          .from('organizer_managed_accounts')
+          .select('*')
+          .or(`username.ilike.${safeCleanId},phone.ilike.%${safeCleanId}%`)
+          .limit(1);
 
       if (!error && data && data.length > 0) {
         const acc = data[0] as ManagedAccount;
@@ -590,6 +643,7 @@ export async function loginWithCredentialsAsync(
         saveSession(session);
         return { success: true, session };
       }
+      }
     } catch (err) {
       console.warn('Supabase direct login check error:', err);
     }
@@ -602,56 +656,16 @@ export async function loginWithCredentialsAsync(
 }
 
 /**
- * Mobile OTP login verification (resolves to account by phone number)
+ * Mobile OTP login verification (requires server-verified OTP challenge; fails closed without SMS gateway)
  */
 export function loginWithOtp(
-  phoneInput: string,
-  otpInput: string
+  _phoneInput: string,
+  _otpInput: string
 ): { success: boolean; session?: UserSession; message?: string } {
-  const cleanPhone = phoneInput.replace(/[\s-]/g, '');
-
-  if (otpInput.trim().length !== 6) {
-    return {
-      success: false,
-      message: 'Invalid OTP code. Please enter the 6-digit verification code.',
-    };
-  }
-
-  // Find matching account or default to player
-  let matchedAccount: { name: string; role: UserRole; locality?: string } | undefined = Object.values(SYSTEM_ACCOUNTS).find((acc) =>
-    acc.phone.replace(/[\s-]/g, '') === cleanPhone
-  );
-
-  if (!matchedAccount) {
-    const managed = getManagedAccounts();
-    const foundManaged = managed.find(
-      (acc) => acc.phone && acc.phone.replace(/[\s-]/g, '') === cleanPhone
-    );
-    if (foundManaged) {
-      matchedAccount = {
-        name: foundManaged.name,
-        role: foundManaged.role,
-        locality: foundManaged.tournament_name,
-      };
-    }
-  }
-
-  if (!matchedAccount) {
-    matchedAccount = SYSTEM_ACCOUNTS.player;
-  }
-
-  const session: UserSession = {
-    id: `usr-${matchedAccount.role}-${Date.now()}`,
-    loginId: cleanPhone,
-    name: matchedAccount.name,
-    role: matchedAccount.role,
-    phone: cleanPhone,
-    locality: matchedAccount.locality,
-    authenticatedAt: new Date().toISOString(),
+  return {
+    success: false,
+    message: 'OTP login is disabled until an SMS verification gateway is configured. Please sign in with your Login ID and Password.',
   };
-
-  saveSession(session);
-  return { success: true, session };
 }
 
 export function saveSession(session: UserSession): void {

@@ -30,6 +30,7 @@ export interface StandingEntry {
     team_id?: string;
     team_name: string;
     points: number;
+    won?: number;
     net_run_rate?: number;
     nrr?: number;
 }

@@ -41,12 +41,18 @@ export const tournamentSchema = z.object({
   prize_third: z.number().nonnegative().optional(),
   format: z.enum(TOURNAMENT_FORMATS),
   match_type: z.enum(MATCH_TYPES),
-  overs: z.number().min(5, 'Minimum 5 overs required').max(50, 'Maximum 50 overs allowed'),
+  overs: z.number().int().min(1, 'Minimum 1 over required').max(50, 'Maximum 50 overs allowed'),
   ball_type: z.enum(BALL_TYPES),
-  team_limit: z.number().min(2, 'Minimum 2 teams').max(64, 'Maximum 64 teams').default(16),
+  team_limit: z.number().int().min(2, 'Minimum 2 teams').max(64, 'Maximum 64 teams').default(16),
   description: z.string().max(2000).optional().default(''),
   contact_number: phoneSchema,
   rules: z.array(z.string()).default([]),
+}).refine((data) => data.end_date >= data.start_date, {
+  message: 'End date must be on or after start date',
+  path: ['end_date'],
+}).refine((data) => data.registration_end_date >= data.registration_start_date, {
+  message: 'Registration end date must be on or after registration start date',
+  path: ['registration_end_date'],
 });
 
 export const teamSchema = z.object({
@@ -59,7 +65,7 @@ export const teamSchema = z.object({
 
 export const playerSchema = z.object({
   full_name: z.string().min(2, 'Player full name is required').max(60),
-  phone: phoneSchema.optional(),
+  phone: phoneSchema.optional().or(z.literal('')),
   batting_style: z.enum(['Right-hand bat', 'Left-hand bat']),
   bowling_style: z.enum([
     'Right-arm medium',
@@ -87,14 +93,14 @@ export const ballEventInputSchema = z.object({
   id: z.string().uuid(),
   match_id: z.string().uuid(),
   innings: z.union([z.literal(1), z.literal(2)]),
-  over_number: z.number().nonnegative(),
-  ball_number_in_over: z.number().min(1).max(6),
+  over_number: z.number().int().nonnegative(),
+  ball_number_in_over: z.number().int().min(1).max(6),
   bowler_id: z.string().uuid(),
   striker_id: z.string().uuid(),
   non_striker_id: z.string().uuid(),
-  runs_bat: z.number().min(0).max(6),
+  runs_bat: z.number().int().min(0).max(6),
   extra_type: z.enum(EXTRA_TYPES),
-  extra_runs: z.number().nonnegative().default(0),
+  extra_runs: z.number().int().nonnegative().default(0),
   is_wicket: z.boolean().default(false),
   dismissal_type: z.enum(DISMISSAL_TYPES).optional(),
   dismissed_player_id: z.string().uuid().optional(),
@@ -114,6 +120,6 @@ export const notificationPreferenceSchema = z.object({
 });
 
 export const adminLoginSchema = z.object({
-  loginId: z.string().min(3, 'Admin Login ID or Email is required'),
-  password: z.string().min(6, 'Admin password must be at least 6 characters'),
+  loginId: z.string().trim().min(3, 'Admin Login ID or Email is required'),
+  password: z.string().trim().min(6, 'Admin password must be at least 6 characters'),
 });

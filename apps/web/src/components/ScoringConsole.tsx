@@ -39,25 +39,33 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
   const [extraType, setExtraType] = useState<ExtraType>('none');
   const [lastActionMessage, setLastActionMessage] = useState<string>('Console ready for scoring');
 
-  // Load initialized match data from local storage if available
+  // Load initialized match data from local storage only if newer than server snapshot
   useEffect(() => {
     if (typeof window !== 'undefined') {
       try {
         const saved = localStorage.getItem(`cricketmitra_match_${initialSnapshot.match_id}`);
         if (saved) {
           const parsed = JSON.parse(saved);
-          if (parsed && parsed.batting_team_name) {
+          if (
+            parsed &&
+            parsed.batting_team_name &&
+            (!initialSnapshot.last_updated ||
+              new Date(parsed.last_updated || 0).getTime() >
+                new Date(initialSnapshot.last_updated).getTime())
+          ) {
             setSnapshot(parsed);
             setHistory([parsed]);
           }
         }
       } catch (e) {}
     }
-  }, [initialSnapshot.match_id]);
+  }, [initialSnapshot.match_id, initialSnapshot.last_updated]);
 
   // Submit scoring delivery
   const handleScoreBall = (runsBat: number, isWicket = false) => {
     const isLegal = extraType !== 'wide' && extraType !== 'no_ball' && extraType !== 'penalty';
+    const isByeOrLegBye = extraType === 'bye' || extraType === 'leg_bye';
+    const isExtraOnly = isByeOrLegBye || extraType === 'wide' || extraType === 'penalty';
     const eventId = `evt-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
 
     const event: BallEventInput = {
@@ -69,9 +77,9 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
       bowler_id: snapshot.current_bowler.player_id,
       striker_id: snapshot.current_striker.player_id,
       non_striker_id: snapshot.current_non_striker.player_id,
-      runs_bat: runsBat,
+      runs_bat: isExtraOnly ? 0 : runsBat,
       extra_type: extraType,
-      extra_runs: extraType === 'wide' || extraType === 'no_ball' ? 0 : 0,
+      extra_runs: extraType !== 'none' ? runsBat : 0,
       is_wicket: isWicket,
       dismissal_type: isWicket ? selectedDismissal : undefined,
       dismissed_player_id: isWicket ? snapshot.current_striker.player_id : undefined,
@@ -122,6 +130,7 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
       current_non_striker: snapshot.current_striker,
       last_updated: new Date().toISOString(),
     };
+    setHistory((prev) => [...prev, snapshot]);
     setSnapshot(swappedState);
     updateScoreSnapshot(snapshot.match_id, swappedState);
     setLastActionMessage('Strike swapped manually between batsmen');
@@ -135,7 +144,15 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
     setAuthChecked(true);
   }, []);
 
-  if (authChecked && (!session || (session.role !== 'scorer' && session.role !== 'admin'))) {
+  if (!authChecked) {
+    return (
+      <div className="max-w-md mx-auto my-12 p-8 bg-white rounded-3xl border border-slate-200 shadow-sm text-center text-sm text-slate-500 font-semibold">
+        Verifying scorer session...
+      </div>
+    );
+  }
+
+  if (!session || (session.role !== 'scorer' && session.role !== 'admin')) {
     return (
       <div className="max-w-md mx-auto my-12 p-8 bg-white rounded-3xl border border-red-200 shadow-xl text-center space-y-5">
         <div className="w-16 h-16 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center mx-auto border border-red-100 shadow-inner">
@@ -276,6 +293,7 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
                       snapshot.target_runs !== undefined && snapshot.total_runs >= snapshot.target_runs;
                     const winnerId = battingWon ? snapshot.batting_team_id : snapshot.bowling_team_id;
                     const loserId = battingWon ? snapshot.bowling_team_id : snapshot.batting_team_id;
+                    const firstInningsRuns = snapshot.target_runs ? snapshot.target_runs - 1 : 0;
                     const ok = await completeMatchAndStandingsInDb({
                       matchId: snapshot.match_id,
                       winnerTeamId: winnerId,
@@ -283,10 +301,14 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
                       winMargin: battingWon
                         ? `${snapshot.batting_team_name} won`
                         : `${snapshot.bowling_team_name} won`,
-                      winnerRuns: battingWon ? snapshot.total_runs : (snapshot.target_runs || 165) - 1,
-                      winnerOversDecimal: 20,
-                      loserRuns: battingWon ? (snapshot.target_runs || 165) - 1 : snapshot.total_runs,
-                      loserOversDecimal: Math.max(1, snapshot.legal_balls / 6),
+                      winnerRuns: battingWon ? snapshot.total_runs : firstInningsRuns,
+                      winnerOversDecimal: battingWon
+                        ? Math.max(0.1, snapshot.legal_balls / 6)
+                        : snapshot.max_overs,
+                      loserRuns: battingWon ? firstInningsRuns : snapshot.total_runs,
+                      loserOversDecimal: battingWon
+                        ? snapshot.max_overs
+                        : Math.max(0.1, snapshot.legal_balls / 6),
                     });
                     alert(ok ? 'Match completed & Points Table/NRR updated!' : 'Match marked completed locally.');
                   }}

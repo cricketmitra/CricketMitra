@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { CloudRain, X, Calculator, AlertCircle, CheckCircle2, Copy, Check, FileText } from 'lucide-react';
 
 export interface RainDlsModalProps {
@@ -28,28 +28,39 @@ export function RainDlsModal({
   const [team2CurrentWickets, setTeam2CurrentWickets] = useState(2);
   const [copied, setCopied] = useState(false);
 
+  useEffect(() => {
+    setOriginalOvers(initialOriginalOvers);
+    setTeam1Runs(initialTeam1Score);
+    setTeam1Wickets(initialTeam1Wickets);
+  }, [initialOriginalOvers, initialTeam1Score, initialTeam1Wickets]);
+
   if (!isOpen) return null;
 
   // Grassroots Standardized DLS Resource Calculation
-  // Standard Standard ICC Table Approximation for T10/T16/T20 Grassroots Cricket
+  // Standard ICC Table Approximation for T10/T16/T20 Grassroots Cricket
   const calculateRevisedTarget = () => {
+    const safeOrigOvers = Math.max(1, originalOvers || 1);
+    const safeRevOvers = Math.max(1, Math.min(safeOrigOvers, revisedOversTeam2 || 1));
+    const safeOversBowled = Math.max(0.1, Math.min(safeOrigOvers, oversBowledInChase || 0.1));
+    const safeT2Wickets = Math.max(0, Math.min(9, team2CurrentWickets || 0));
+    const safeT1Runs = Math.max(0, team1Runs || 0);
+
     if (interruptionScenario === 'between_innings') {
-      // 1st innings complete, 2nd innings curtailed before start or early in chase
-      const resourcePercentageT1 = 100.0;
-      // Approximate resources available for shorter overs:
-      // T20: 100%, 16 ov: 88%, 12 ov: 72%, 10 ov: 64%, 8 ov: 53%, 6 ov: 42%
-      const r2Ratio = Math.min(1.0, Math.pow(revisedOversTeam2 / originalOvers, 0.85));
-      const calculatedTarget = Math.floor(team1Runs * r2Ratio) + 1;
-      const requiredRunRate = Math.round((calculatedTarget / revisedOversTeam2) * 100) / 100;
+      const r2Ratio = Math.min(1.0, Math.pow(safeRevOvers / safeOrigOvers, 0.85));
+      const calculatedTarget = Math.floor(safeT1Runs * r2Ratio) + 1;
+      const requiredRunRate = Math.round((calculatedTarget / safeRevOvers) * 100) / 100;
       return {
         target: calculatedTarget,
-        overs: revisedOversTeam2,
+        overs: safeRevOvers,
         rrr: requiredRunRate,
-        equation: `Need ${calculatedTarget} runs in ${revisedOversTeam2}.0 overs (Req RR: ${requiredRunRate} rpo)`,
+        equation: `Need ${calculatedTarget} runs in ${safeRevOvers}.0 overs (Req RR: ${requiredRunRate} rpo)`,
       };
     } else {
-      // Interrupted during chase (Match stopped mid-way)
-      const parScore = Math.floor((team1Runs / originalOvers) * oversBowledInChase * (1 + (team2CurrentWickets * -0.04)));
+      // Interrupted during chase: losing wickets reduces Team 2's remaining resources, increasing par score
+      const parScore = Math.min(
+        safeT1Runs,
+        Math.floor((safeT1Runs / safeOrigOvers) * safeOversBowled * (1 + safeT2Wickets * 0.04))
+      );
       const margin = team2CurrentRuns - parScore;
       return {
         parScore,

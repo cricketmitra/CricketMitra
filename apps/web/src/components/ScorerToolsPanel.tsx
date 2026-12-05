@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { CloudRain, KeyRound, Zap } from 'lucide-react';
 import { calculateDlsTarget, createSuperOverConfig } from '@cricketmitra/shared';
 
@@ -20,9 +20,11 @@ export default function ScorerToolsPanel({
   const [schedOvers, setSchedOvers] = useState('10');
   const [revOvers, setRevOvers] = useState('7');
   const [wicketsLost, setWicketsLost] = useState('2');
-  const [handoffPin, setHandoffPin] = useState(() =>
-    String(Math.floor(1000 + Math.random() * 9000))
-  );
+  const [handoffPin, setHandoffPin] = useState('----');
+
+  useEffect(() => {
+    setHandoffPin(String(Math.floor(1000 + Math.random() * 9000)));
+  }, []);
 
   const dlsResult = calculateDlsTarget({
     firstInningsRuns: parseInt(firstRuns, 10) || 0,

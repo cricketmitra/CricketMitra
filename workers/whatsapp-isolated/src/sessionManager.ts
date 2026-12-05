@@ -4,8 +4,6 @@
  * Handles Linked Devices session lifecycles, QR streaming, and credential revoking.
  */
 
-import { OrganizerWhatsAppConnection } from '@cricketmitra/shared';
-
 export interface ActiveSession {
   organizerId: string;
   phoneNumber: string;
@@ -13,6 +11,7 @@ export interface ActiveSession {
   status: 'connecting' | 'connected' | 'disconnected' | 'banned';
   lastPing: Date;
   dailyMessageCount: number;
+  lastResetDate: string;
 }
 
 export class WhatsAppSessionManager {
@@ -51,11 +50,28 @@ export class WhatsAppSessionManager {
       status: 'connecting',
       lastPing: new Date(),
       dailyMessageCount: 0,
+      lastResetDate: new Date().toISOString().slice(0, 10),
     };
 
     this.activeSessions.set(organizerId, session);
     console.log(`[WhatsAppWorker] Initialized session for organizer ${organizerId}`);
     return { sessionId, status: 'connecting' };
+  }
+
+  public markConnected(organizerId: string): void {
+    const session = this.activeSessions.get(organizerId);
+    if (session) {
+      session.status = 'connected';
+      session.lastPing = new Date();
+    }
+  }
+
+  private resetIfNewDay(session: ActiveSession): void {
+    const today = new Date().toISOString().slice(0, 10);
+    if (session.lastResetDate !== today) {
+      session.dailyMessageCount = 0;
+      session.lastResetDate = today;
+    }
   }
 
   /**
@@ -66,7 +82,17 @@ export class WhatsAppSessionManager {
     if (!session || session.status !== 'connected') {
       return false;
     }
+    this.resetIfNewDay(session);
     return session.dailyMessageCount < this.maxDailyMessagesPerOrganizer;
+  }
+
+  public recordMessageSent(organizerId: string): void {
+    const session = this.activeSessions.get(organizerId);
+    if (session) {
+      this.resetIfNewDay(session);
+      session.dailyMessageCount += 1;
+      session.lastPing = new Date();
+    }
   }
 
   /**

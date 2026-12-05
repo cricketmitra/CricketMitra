@@ -4,6 +4,16 @@
  */
 
 const SHA256_PREFIX = 'sha256:';
+const HASHED_PATTERN = /^sha256:[0-9a-f]{16,64}$/i;
+
+function constantTimeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
 
 function fallbackDigestHex(str: string): string {
   // Deterministic FNV-1a + mixing fallback when crypto.subtle is unavailable
@@ -22,7 +32,7 @@ function fallbackDigestHex(str: string): string {
 export async function hashPasswordSha256(plain: string): Promise<string> {
   const clean = plain.trim();
   if (!clean) return '';
-  if (clean.startsWith(SHA256_PREFIX)) return clean;
+  if (HASHED_PATTERN.test(clean)) return clean;
 
   try {
     if (typeof globalThis !== 'undefined' && globalThis.crypto?.subtle) {
@@ -44,8 +54,8 @@ export async function verifyPasswordHash(plain: string, stored: string): Promise
   const cleanStored = (stored || '').trim();
   if (!cleanPlain || !cleanStored) return false;
   if (!cleanStored.startsWith(SHA256_PREFIX)) {
-    return cleanPlain === cleanStored;
+    return constantTimeEqual(cleanPlain, cleanStored);
   }
   const hashed = await hashPasswordSha256(cleanPlain);
-  return hashed === cleanStored;
+  return constantTimeEqual(hashed, cleanStored);
 }

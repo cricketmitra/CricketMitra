@@ -957,7 +957,7 @@ export const MOCK_LIVE_SNAPSHOT: MatchScoreSnapshot = {
   },
   recent_balls: ['1', '4', '0', '6', '1', '1', '2', '4', '0', '1', '1', '4'],
   status: 'in_progress',
-  last_updated: new Date().toISOString(),
+  last_updated: '2026-12-05T12:00:00.000Z',
 };
 
 export const MOCK_STANDINGS: StandingsRow[] = [

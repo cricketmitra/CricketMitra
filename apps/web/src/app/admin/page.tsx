@@ -205,12 +205,17 @@ export default function AdminCMSPage() {
   const [regActionMessage, setRegActionMessage] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!adminUser) return;
     async function loadRegs() {
-      const data = await getTournamentRegistrations();
-      setRegistrations(data);
+      try {
+        const data = await getTournamentRegistrations();
+        setRegistrations(data);
+      } catch (err) {
+        console.warn('Failed to load tournament registrations:', err);
+      }
     }
     loadRegs();
-  }, []);
+  }, [adminUser]);
 
   const handleApproveRegistration = async (reg: TournamentRegistrationItem) => {
     const success = await updateRegistrationStatus(reg.id, 'approved', 'verified');
@@ -627,7 +632,7 @@ export default function AdminCMSPage() {
       setAdminUser(user);
       setLoginError('');
     } else {
-      setLoginError('Invalid Admin credentials. Try Login ID "admin" with password "Admin@CricketMitra2026" or "Badsh@h06437".');
+      setLoginError('Invalid Admin credentials. Please verify your Login ID and Password.');
     }
   };
 

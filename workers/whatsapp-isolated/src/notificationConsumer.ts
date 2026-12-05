@@ -35,6 +35,14 @@ export class NotificationConsumer {
     success: boolean;
     reason?: string;
   }> {
+    if (!this.isRunning) {
+      return { success: false, reason: 'Consumer is stopped' };
+    }
+
+    if (this.processedKeys.size > 10000) {
+      this.processedKeys.clear();
+    }
+
     // 1. Deduplication check
     if (this.processedKeys.has(job.idempotencyKey)) {
       return { success: false, reason: 'Duplicate job skipped via idempotency key' };
@@ -44,12 +52,13 @@ export class NotificationConsumer {
     if (!sessionManager.canSendMessage(job.organizerId)) {
       return {
         success: false,
-        reason: 'Organizer reached daily rate limit (100 messages/day)',
+        reason: 'Organizer session disconnected or reached daily rate limit (100 messages/day)',
       };
     }
 
-    // 3. Mark processed
+    // 3. Mark processed & increment daily counter
     this.processedKeys.add(job.idempotencyKey);
+    sessionManager.recordMessageSent(job.organizerId);
     console.log(
       `[WhatsAppWorker] Dispatched WhatsApp message to ${job.recipientPhone} from organizer ${job.organizerId}`
     );

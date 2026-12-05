@@ -132,6 +132,9 @@ export function getBallSymbol(event: {
   if (event.extra_type === 'leg_bye') {
     return `${event.extra_runs}lb`;
   }
+  if (event.extra_type === 'penalty') {
+    return event.extra_runs > 0 ? `+${event.extra_runs}P` : 'P';
+  }
   return event.runs_bat.toString();
 }
 
@@ -144,45 +147,73 @@ export interface ProcessBallResult {
   commentary: string;
 }
 
+export interface ApplyBallOptions {
+  maxWickets?: number;
+}
+
+const NON_BOWLER_DISMISSALS: ReadonlyArray<DismissalType> = [
+  'run_out',
+  'timed_out',
+  'retired_hurt',
+  'obstructing_field',
+  'handled_ball',
+];
+
 /**
  * Pure state transition function that processes a single delivery and returns the next snapshot.
  */
 export function applyBallEvent(
   currentState: MatchScoreSnapshot,
-  event: BallEventInput
+  event: BallEventInput,
+  options?: ApplyBallOptions
 ): ProcessBallResult {
+  const maxWickets = options?.maxWickets ?? 10;
   const isLegal = isDeliveryLegal(event.extra_type);
-  const totalBallRuns = event.runs_bat + (event.extra_type === 'none' ? 0 : event.extra_runs);
-  
+  const effectiveRunsBat = event.extra_type === 'wide' ? 0 : event.runs_bat;
+  const totalBallRuns = effectiveRunsBat + (event.extra_type === 'none' ? 0 : event.extra_runs);
+
   // Extra run for wide and no ball rule
   const penaltyForIllegal = (event.extra_type === 'wide' || event.extra_type === 'no_ball') ? 1 : 0;
   const runsThisBall = totalBallRuns + penaltyForIllegal;
 
+  const isRetiredHurt = event.is_wicket && event.dismissal_type === 'retired_hurt';
+  const isCountableWicket = event.is_wicket && !isRetiredHurt;
+
   const newTotalRuns = currentState.total_runs + runsThisBall;
   const newLegalBalls = currentState.legal_balls + (isLegal ? 1 : 0);
-  const newWickets = currentState.total_wickets + (event.is_wicket ? 1 : 0);
+  const newWickets = currentState.total_wickets + (isCountableWicket ? 1 : 0);
 
-  // Update striker stats
-  const strikerRuns = currentState.current_striker.runs + event.runs_bat;
-  const strikerBalls = currentState.current_striker.balls + (event.extra_type !== 'wide' ? 1 : 0);
-  const strikerFours = currentState.current_striker.fours + (event.runs_bat === 4 ? 1 : 0);
-  const strikerSixes = currentState.current_striker.sixes + (event.runs_bat === 6 ? 1 : 0);
+  // Update striker stats (wides and penalty runs do not count as balls faced)
+  const strikerRuns = currentState.current_striker.runs + effectiveRunsBat;
+  const strikerBalls =
+    currentState.current_striker.balls +
+    (event.extra_type !== 'wide' && event.extra_type !== 'penalty' ? 1 : 0);
+  const strikerFours = currentState.current_striker.fours + (effectiveRunsBat === 4 ? 1 : 0);
+  const strikerSixes = currentState.current_striker.sixes + (effectiveRunsBat === 6 ? 1 : 0);
   const strikerSR = strikerBalls > 0 ? Math.round((strikerRuns / strikerBalls) * 10000) / 100 : 0;
 
-  // Update bowler stats
+  // Update bowler stats (byes, leg-byes, and penalty runs are not charged to bowler)
   const bowlerLegalBalls = currentState.current_bowler.legal_balls + (isLegal ? 1 : 0);
-  const bowlerRunsConceded = currentState.current_bowler.runs_conceded + runsThisBall - 
-    (event.extra_type === 'bye' || event.extra_type === 'leg_bye' ? event.extra_runs : 0);
-  const bowlerWickets = currentState.current_bowler.wickets + 
-    (event.is_wicket && event.dismissal_type !== 'run_out' && event.dismissal_type !== 'timed_out' ? 1 : 0);
-  const bowlerEconomy = bowlerLegalBalls > 0 
-    ? Math.round((bowlerRunsConceded / (bowlerLegalBalls / 6)) * 100) / 100 
+  const nonBowlerExtras =
+    event.extra_type === 'bye' || event.extra_type === 'leg_bye' || event.extra_type === 'penalty'
+      ? event.extra_runs
+      : 0;
+  const bowlerRunsConceded = currentState.current_bowler.runs_conceded + runsThisBall - nonBowlerExtras;
+  const bowlerWickets =
+    currentState.current_bowler.wickets +
+    (event.is_wicket && (!event.dismissal_type || !NON_BOWLER_DISMISSALS.includes(event.dismissal_type))
+      ? 1
+      : 0);
+  const bowlerEconomy = bowlerLegalBalls > 0
+    ? Math.round((bowlerRunsConceded / (bowlerLegalBalls / 6)) * 100) / 100
     : 0;
 
-  // Check strike rotation
-  // Rotation occurs on odd runs scored off bat or byes/leg byes
-  const oddRuns = (event.runs_bat % 2 !== 0) || 
-    ((event.extra_type === 'bye' || event.extra_type === 'leg_bye') && event.extra_runs % 2 !== 0);
+  // Check strike rotation: odd runs crossed by batters (bat runs + running extras, excluding penalty)
+  const crossedRuns =
+    event.extra_type === 'penalty'
+      ? 0
+      : effectiveRunsBat + (event.extra_type === 'none' ? 0 : event.extra_runs);
+  const oddRuns = crossedRuns % 2 !== 0;
 
   const isOverComplete = isLegal && newLegalBalls % 6 === 0;
 
@@ -211,12 +242,12 @@ export function applyBallEvent(
   }
 
   // Update recent balls list (keep last 12)
-  const ballSymbol = getBallSymbol(event);
+  const ballSymbol = getBallSymbol({ ...event, runs_bat: effectiveRunsBat });
   const newRecentBalls = [...currentState.recent_balls, ballSymbol].slice(-12);
 
   // Check match and innings status
   const maxBalls = currentState.max_overs * 6;
-  const isAllOut = newWickets >= 10;
+  const isAllOut = newWickets >= maxWickets;
   let isInningsComplete = (newLegalBalls >= maxBalls) || isAllOut;
   let isMatchComplete = false;
   let winMessage: string | undefined = undefined;
@@ -232,7 +263,7 @@ export function applyBallEvent(
       // Chasing team won!
       isInningsComplete = true;
       isMatchComplete = true;
-      const wicketsLeft = 10 - newWickets;
+      const wicketsLeft = Math.max(1, maxWickets - newWickets);
       winMessage = `${currentState.batting_team_name} won by ${wicketsLeft} wicket${wicketsLeft > 1 ? 's' : ''}`;
     } else if (isInningsComplete) {
       // Innings finished without chasing down
@@ -255,9 +286,10 @@ export function applyBallEvent(
     runs_needed: runsNeeded,
     balls_remaining: ballsRemaining,
     current_run_rate: calculateCurrentRunRate(newTotalRuns, newLegalBalls),
-    required_run_rate: runsNeeded && ballsRemaining 
-      ? calculateRequiredRunRate(runsNeeded, ballsRemaining) 
-      : undefined,
+    required_run_rate:
+      runsNeeded !== undefined && runsNeeded > 0 && ballsRemaining !== undefined
+        ? calculateRequiredRunRate(runsNeeded, ballsRemaining)
+        : undefined,
     current_striker: striker,
     current_non_striker: nonStriker,
     current_bowler: {
@@ -268,15 +300,17 @@ export function applyBallEvent(
       wickets: bowlerWickets,
       economy: bowlerEconomy,
     },
-    partnership: {
-      runs: currentState.partnership.runs + runsThisBall,
-      balls: currentState.partnership.balls + (isLegal ? 1 : 0),
-    },
+    partnership: isCountableWicket
+      ? { runs: 0, balls: 0 }
+      : {
+          runs: currentState.partnership.runs + runsThisBall,
+          balls: currentState.partnership.balls + (isLegal ? 1 : 0),
+        },
     recent_balls: newRecentBalls,
-    status: isMatchComplete 
-      ? 'completed' 
-      : (isInningsComplete && currentState.current_innings === 1) 
-        ? 'innings_break' 
+    status: isMatchComplete
+      ? 'completed'
+      : (isInningsComplete && currentState.current_innings === 1)
+        ? 'innings_break'
         : 'in_progress',
     last_updated: new Date().toISOString(),
   };
@@ -285,6 +319,8 @@ export function applyBallEvent(
   let commentary = `${currentState.current_bowler.player_name} to ${currentState.current_striker.player_name}: `;
   if (event.is_wicket) {
     commentary += `OUT! ${event.dismissal_type ?? 'Wicket'}. Score: ${newTotalRuns}/${newWickets}`;
+  } else if (event.extra_type === 'penalty') {
+    commentary += `Penalty! ${runsThisBall} run${runsThisBall > 1 ? 's' : ''} awarded.`;
   } else if (runsThisBall === 4) {
     commentary += `FOUR! Beautiful shot through the field.`;
   } else if (runsThisBall === 6) {
@@ -306,6 +342,68 @@ export function applyBallEvent(
 }
 
 /**
+ * Transitions a match snapshot from 1st innings / innings_break into the 2nd innings chase.
+ */
+export function startSecondInnings(
+  firstInningsState: MatchScoreSnapshot,
+  nextStriker: { player_id: string; player_name: string },
+  nextNonStriker: { player_id: string; player_name: string },
+  nextBowler: { player_id: string; player_name: string }
+): MatchScoreSnapshot {
+  const targetRuns = firstInningsState.total_runs + 1;
+  const maxBalls = firstInningsState.max_overs * 6;
+  return {
+    ...firstInningsState,
+    current_innings: 2,
+    batting_team_id: firstInningsState.bowling_team_id,
+    batting_team_name: firstInningsState.bowling_team_name,
+    bowling_team_id: firstInningsState.batting_team_id,
+    bowling_team_name: firstInningsState.batting_team_name,
+    total_runs: 0,
+    total_wickets: 0,
+    legal_balls: 0,
+    overs_formatted: '0.0',
+    target_runs: targetRuns,
+    runs_needed: targetRuns,
+    balls_remaining: maxBalls,
+    current_run_rate: 0,
+    required_run_rate: calculateRequiredRunRate(targetRuns, maxBalls),
+    current_striker: {
+      player_id: nextStriker.player_id,
+      player_name: nextStriker.player_name,
+      runs: 0,
+      balls: 0,
+      fours: 0,
+      sixes: 0,
+      strike_rate: 0,
+    },
+    current_non_striker: {
+      player_id: nextNonStriker.player_id,
+      player_name: nextNonStriker.player_name,
+      runs: 0,
+      balls: 0,
+      fours: 0,
+      sixes: 0,
+      strike_rate: 0,
+    },
+    current_bowler: {
+      player_id: nextBowler.player_id,
+      player_name: nextBowler.player_name,
+      overs_formatted: '0.0',
+      legal_balls: 0,
+      maidens: 0,
+      runs_conceded: 0,
+      wickets: 0,
+      economy: 0,
+    },
+    partnership: { runs: 0, balls: 0 },
+    recent_balls: [],
+    status: 'in_progress',
+    last_updated: new Date().toISOString(),
+  };
+}
+
+/**
  * Updates a team's tournament standing row after a completed match and recalculates NRR.
  */
 export function computeUpdatedStandingRow(
@@ -320,9 +418,9 @@ export function computeUpdatedStandingRow(
   }
 ): StandingsRow {
   const runs_scored = existing.runs_scored + result.runsScored;
-  const overs_faced = Number((existing.overs_faced + result.oversFacedDecimal).toFixed(2));
+  const overs_faced = existing.overs_faced + result.oversFacedDecimal;
   const runs_conceded = existing.runs_conceded + result.runsConceded;
-  const overs_bowled = Number((existing.overs_bowled + result.oversBowledDecimal).toFixed(2));
+  const overs_bowled = existing.overs_bowled + result.oversBowledDecimal;
 
   const won = existing.won + (result.won ? 1 : 0);
   const tied = existing.tied + (result.tied ? 1 : 0);

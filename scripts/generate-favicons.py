@@ -129,8 +129,11 @@ def create_brand_icon(size=1024):
     return final_img
 
 def main():
-    public_dir = 'apps/web/public'
-    app_dir = 'apps/web/src/app'
+    repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    public_dir = os.path.join(repo_root, 'apps', 'web', 'public')
+    app_dir = os.path.join(repo_root, 'apps', 'web', 'src', 'app')
+    os.makedirs(public_dir, exist_ok=True)
+    os.makedirs(app_dir, exist_ok=True)
 
     print('Generating high-resolution icon master...')
     icon_512 = create_brand_icon(512)

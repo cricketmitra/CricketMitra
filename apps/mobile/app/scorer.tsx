@@ -49,12 +49,14 @@ export default function MobileScorerScreen() {
   const recordBall = async (runsBat: number, isWicket = false, wicketType?: string) => {
     const isLegal = extraType === 'none' || extraType === 'bye' || extraType === 'leg_bye';
     const isExtraRun = extraType === 'wide' || extraType === 'no_ball';
+    const isByeOrLegBye = extraType === 'bye' || extraType === 'leg_bye';
     const totalDeliveryRuns = runsBat + (isExtraRun ? 1 : 0);
 
-    const eventId = `m-evt-${Date.now()}`;
+    const eventId = `m-evt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const newTotalRuns = runs + totalDeliveryRuns;
     const newWickets = wickets + (isWicket ? 1 : 0);
     const newBalls = balls + (isLegal ? 1 : 0);
+    const overCompleted = isLegal && newBalls % 6 === 0;
 
     setRuns(newTotalRuns);
     setWickets(newWickets);
@@ -63,9 +65,9 @@ export default function MobileScorerScreen() {
     // Tactile haptic feedback for ground scorers
     if (isWicket) {
       Vibration.vibrate([0, 80, 60, 120]);
-    } else if (runsBat === 6 || runsBat === 4) {
+    } else if (!isByeOrLegBye && (runsBat === 6 || runsBat === 4)) {
       Vibration.vibrate(70);
-    } else if (isLegal && newBalls % 6 === 0) {
+    } else if (overCompleted) {
       Vibration.vibrate([0, 40, 40, 40]);
     }
 
@@ -74,22 +76,25 @@ export default function MobileScorerScreen() {
     if (isWicket) ballTag = 'W';
     else if (extraType === 'wide') ballTag = `Wd+${runsBat}`;
     else if (extraType === 'no_ball') ballTag = `Nb+${runsBat}`;
+    else if (extraType === 'bye') ballTag = `${runsBat}b`;
+    else if (extraType === 'leg_bye') ballTag = `${runsBat}lb`;
 
-    setRecentOverBalls((prev) => [...prev.slice(-5), ballTag]);
+    const updatedBalls = [...recentOverBalls.slice(-5), ballTag];
+    setRecentOverBalls(updatedBalls);
 
     // Save to local SQLite store
     const event: BallEventInput = {
       id: eventId,
       match_id: 'm-spl-07',
       innings: 2,
-      over_number: Math.floor(newBalls / 6),
-      ball_number_in_over: (newBalls % 6) + 1,
+      over_number: Math.floor(balls / 6),
+      ball_number_in_over: (balls % 6) + 1,
       bowler_id: 'p-03',
       striker_id: 'p-02',
       non_striker_id: 'p-01',
-      runs_bat: runsBat,
-      extra_type: extraType === 'none' ? 'none' : extraType === 'wide' ? 'wide' : extraType === 'no_ball' ? 'no_ball' : 'none',
-      extra_runs: isExtraRun ? 1 : 0,
+      runs_bat: isByeOrLegBye || extraType === 'wide' ? 0 : runsBat,
+      extra_type: extraType,
+      extra_runs: isByeOrLegBye ? runsBat : isExtraRun ? runsBat : 0,
       is_wicket: isWicket,
       is_legal_delivery: isLegal,
       timestamp: new Date().toISOString(),
@@ -97,8 +102,7 @@ export default function MobileScorerScreen() {
     };
 
     await offlineScoringDb.saveEventLocally(event);
-    const updatedBalls = [...recentOverBalls.slice(-5), ballTag];
-    syncMobileScoreToSupabase({
+    await syncMobileScoreToSupabase({
       matchId: '0b333333-3333-3333-3333-333333333333',
       runs: newTotalRuns,
       wickets: newWickets,
@@ -107,13 +111,14 @@ export default function MobileScorerScreen() {
       strikerName,
       nonStrikerName,
       bowlerName,
-    });
+    }).catch(() => {});
     const pending = await offlineScoringDb.getPendingCount('m-spl-07');
     setPendingSync(pending);
     setExtraType('none');
 
-    // Auto rotate strike on odd runs (if legal ball)
-    if (runsBat % 2 === 1 && !isWicket) {
+    // Auto rotate strike on odd runs XOR end-of-over swap
+    const oddRunsSwap = runsBat % 2 === 1 && !isWicket;
+    if (oddRunsSwap !== overCompleted) {
       swapStrike();
     }
   };
@@ -146,12 +151,17 @@ export default function MobileScorerScreen() {
       return;
     }
 
-    await offlineScoringDb.markSynced(pendingEvents.map((e) => e.id));
-    setPendingSync(0);
-    Alert.alert(
-      'Sync Completed',
-      `${pendingEvents.length} deliveries synced successfully from offline SQLite storage!`
-    );
+    const syncedCount = await offlineScoringDb.flushSyncQueue();
+    const remaining = await offlineScoringDb.getPendingCount('m-spl-07');
+    setPendingSync(remaining);
+    if (syncedCount > 0) {
+      Alert.alert(
+        'Sync Completed',
+        `${syncedCount} deliveries synced successfully from offline SQLite storage!`
+      );
+    } else {
+      Alert.alert('Sync Pending', 'Unable to reach server. Deliveries remain safely queued offline.');
+    }
   };
 
   const oversFormatted = `${Math.floor(balls / 6)}.${balls % 6}`;

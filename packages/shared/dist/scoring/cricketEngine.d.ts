@@ -58,10 +58,26 @@ export interface ProcessBallResult {
     winMessage?: string;
     commentary: string;
 }
+export interface ApplyBallOptions {
+    maxWickets?: number;
+}
 /**
  * Pure state transition function that processes a single delivery and returns the next snapshot.
  */
-export declare function applyBallEvent(currentState: MatchScoreSnapshot, event: BallEventInput): ProcessBallResult;
+export declare function applyBallEvent(currentState: MatchScoreSnapshot, event: BallEventInput, options?: ApplyBallOptions): ProcessBallResult;
+/**
+ * Transitions a match snapshot from 1st innings / innings_break into the 2nd innings chase.
+ */
+export declare function startSecondInnings(firstInningsState: MatchScoreSnapshot, nextStriker: {
+    player_id: string;
+    player_name: string;
+}, nextNonStriker: {
+    player_id: string;
+    player_name: string;
+}, nextBowler: {
+    player_id: string;
+    player_name: string;
+}): MatchScoreSnapshot;
 /**
  * Updates a team's tournament standing row after a completed match and recalculates NRR.
  */

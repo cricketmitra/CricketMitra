@@ -12,8 +12,8 @@ export declare const BRAND_COLORS: {
 };
 export declare const BRAND_INFO: {
     readonly name: "CricketMitra";
-    readonly hindiName: "CricketMitra";
-    readonly hindiTagline: "Your Cricket, Your Community.";
+    readonly hindiName: "क्रिकेटमित्र";
+    readonly hindiTagline: "आपका क्रिकेट, आपका समुदाय।";
     readonly englishTagline: "Your Cricket, Your Community.";
     readonly defaultCountryCode: "+91";
 };

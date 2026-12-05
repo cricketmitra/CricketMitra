@@ -6,7 +6,7 @@ import { z } from 'zod';
 export declare const phoneRegex: RegExp;
 export declare const phoneSchema: z.ZodString;
 export declare const emailSchema: z.ZodUnion<[z.ZodOptional<z.ZodString>, z.ZodLiteral<"">]>;
-export declare const tournamentSchema: z.ZodObject<{
+export declare const tournamentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
     name: z.ZodString;
     locality_id: z.ZodString;
     venue_name: z.ZodString;
@@ -27,6 +27,86 @@ export declare const tournamentSchema: z.ZodObject<{
     contact_number: z.ZodString;
     rules: z.ZodDefault<z.ZodArray<z.ZodString, "many">>;
 }, "strip", z.ZodTypeAny, {
+    overs: number;
+    name: string;
+    locality_id: string;
+    venue_name: string;
+    start_date: string;
+    end_date: string;
+    registration_start_date: string;
+    registration_end_date: string;
+    entry_fee: number;
+    prize_first: number;
+    format: "knockout" | "league" | "round_robin" | "group_knockout";
+    match_type: "T10" | "T20" | "CUSTOM";
+    ball_type: "red_tennis" | "green_tennis" | "leather_ball" | "other";
+    team_limit: number;
+    description: string;
+    contact_number: string;
+    rules: string[];
+    prize_second?: number | undefined;
+    prize_third?: number | undefined;
+}, {
+    overs: number;
+    name: string;
+    locality_id: string;
+    venue_name: string;
+    start_date: string;
+    end_date: string;
+    registration_start_date: string;
+    registration_end_date: string;
+    prize_first: number;
+    format: "knockout" | "league" | "round_robin" | "group_knockout";
+    match_type: "T10" | "T20" | "CUSTOM";
+    ball_type: "red_tennis" | "green_tennis" | "leather_ball" | "other";
+    contact_number: string;
+    entry_fee?: number | undefined;
+    prize_second?: number | undefined;
+    prize_third?: number | undefined;
+    team_limit?: number | undefined;
+    description?: string | undefined;
+    rules?: string[] | undefined;
+}>, {
+    overs: number;
+    name: string;
+    locality_id: string;
+    venue_name: string;
+    start_date: string;
+    end_date: string;
+    registration_start_date: string;
+    registration_end_date: string;
+    entry_fee: number;
+    prize_first: number;
+    format: "knockout" | "league" | "round_robin" | "group_knockout";
+    match_type: "T10" | "T20" | "CUSTOM";
+    ball_type: "red_tennis" | "green_tennis" | "leather_ball" | "other";
+    team_limit: number;
+    description: string;
+    contact_number: string;
+    rules: string[];
+    prize_second?: number | undefined;
+    prize_third?: number | undefined;
+}, {
+    overs: number;
+    name: string;
+    locality_id: string;
+    venue_name: string;
+    start_date: string;
+    end_date: string;
+    registration_start_date: string;
+    registration_end_date: string;
+    prize_first: number;
+    format: "knockout" | "league" | "round_robin" | "group_knockout";
+    match_type: "T10" | "T20" | "CUSTOM";
+    ball_type: "red_tennis" | "green_tennis" | "leather_ball" | "other";
+    contact_number: string;
+    entry_fee?: number | undefined;
+    prize_second?: number | undefined;
+    prize_third?: number | undefined;
+    team_limit?: number | undefined;
+    description?: string | undefined;
+    rules?: string[] | undefined;
+}>, {
     overs: number;
     name: string;
     locality_id: string;
@@ -88,7 +168,7 @@ export declare const teamSchema: z.ZodObject<{
 }>;
 export declare const playerSchema: z.ZodObject<{
     full_name: z.ZodString;
-    phone: z.ZodOptional<z.ZodString>;
+    phone: z.ZodUnion<[z.ZodOptional<z.ZodString>, z.ZodLiteral<"">]>;
     batting_style: z.ZodEnum<["Right-hand bat", "Left-hand bat"]>;
     bowling_style: z.ZodEnum<["Right-arm medium", "Right-arm fast", "Right-arm spin", "Left-arm spin", "Left-arm fast", "None"]>;
     playing_role: z.ZodEnum<["Top-order Batsman", "Middle-order Batsman", "Wicketkeeper Batsman", "Batsman", "Top-order Batter", "Middle-order Batter", "Wicketkeeper Batter", "All-rounder", "Bowler"]>;

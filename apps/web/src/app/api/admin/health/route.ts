@@ -69,11 +69,19 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
+    const apiSecret = process.env.ADMIN_API_SECRET;
+    if (apiSecret && req.headers.get('x-api-secret') !== apiSecret) {
+      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+    }
+
     const body = await req.json();
     const action = body?.action;
 
     if (action === 'test_email') {
       const to = String(body?.to || process.env.FROM_EMAIL || 'cricketmitraofficial@gmail.com').trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
+        return NextResponse.json({ success: false, error: 'Invalid recipient email' }, { status: 400 });
+      }
       const result = await sendEmailViaGoogleAppsScript({
         to,
         subject: 'CricketMitra Admin Health Check ✅',

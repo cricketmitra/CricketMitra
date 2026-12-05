@@ -9,6 +9,7 @@ import {
 } from './mockData';
 import { Tournament, Match, MatchScoreSnapshot, Player, Team, StandingsRow } from '@cricketmitra/shared';
 import { computeUpdatedStandingRow } from '../shared/scoring/cricketEngine';
+import { hashPasswordSha256, verifyPasswordHash } from '../shared/validation/passwordHash';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
@@ -200,13 +201,16 @@ export async function updateScoreSnapshot(matchId: string, nextState: MatchScore
   }
   if (isSupabaseConfigured && supabase) {
     try {
-      await supabase
+      const { error } = await supabase
         .from('match_score_snapshots')
         .upsert({
           match_id: matchId,
           snapshot: nextState,
           updated_at: new Date().toISOString(),
         });
+      if (error) {
+        console.warn('Supabase updateScoreSnapshot error:', error.message);
+      }
     } catch (err) {
       console.warn('Supabase updateScoreSnapshot fallback:', err);
     }
@@ -219,13 +223,16 @@ export async function updateMatchStreamUrl(
 ): Promise<void> {
   if (isSupabaseConfigured && supabase) {
     try {
-      await supabase
+      const { error } = await supabase
         .from('matches')
         .update({
           youtube_stream_url: youtubeStreamUrl,
           updated_at: new Date().toISOString(),
         })
         .eq('id', matchId);
+      if (error) {
+        console.warn('Supabase updateMatchStreamUrl error:', error.message);
+      }
     } catch (err) {
       console.warn('Supabase updateMatchStreamUrl fallback:', err);
     }
@@ -245,7 +252,7 @@ export async function completeMatchAndStandingsInDb(params: {
 }): Promise<boolean> {
   if (!isSupabaseConfigured || !supabase) return false;
   try {
-    await supabase
+    const { error: matchError } = await supabase
       .from('matches')
       .update({
         status: 'completed',
@@ -255,12 +262,22 @@ export async function completeMatchAndStandingsInDb(params: {
       })
       .eq('id', params.matchId);
 
+    if (matchError) {
+      console.warn('completeMatchAndStandingsInDb match update error:', matchError.message);
+      return false;
+    }
+
     if (params.tournamentId) {
-      const { data: rows } = await supabase
+      const { data: rows, error: fetchError } = await supabase
         .from('team_tournament_stats')
         .select('*')
         .eq('tournament_id', params.tournamentId)
         .in('team_id', [params.winnerTeamId, params.loserTeamId]);
+
+      if (fetchError) {
+        console.warn('completeMatchAndStandingsInDb stats fetch error:', fetchError.message);
+        return false;
+      }
 
       if (rows && rows.length > 0) {
         for (const row of rows as StandingsRow[]) {
@@ -272,7 +289,7 @@ export async function completeMatchAndStandingsInDb(params: {
             runsConceded: isWinner ? params.loserRuns : params.winnerRuns,
             oversBowledDecimal: isWinner ? params.loserOversDecimal : params.winnerOversDecimal,
           });
-          await supabase
+          const { error: updateError } = await supabase
             .from('team_tournament_stats')
             .update({
               played: updated.played,
@@ -287,6 +304,11 @@ export async function completeMatchAndStandingsInDb(params: {
             })
             .eq('tournament_id', params.tournamentId)
             .eq('team_id', row.team_id);
+
+          if (updateError) {
+            console.warn('completeMatchAndStandingsInDb stats update error:', updateError.message);
+            return false;
+          }
         }
       }
     }
@@ -482,28 +504,34 @@ export async function changeUserPasswordInDb(input: {
   currentPassword: string;
   newPassword: string;
 }): Promise<{ ok: boolean; error?: string }> {
-  if (input.newPassword.length < 6) {
+  if (input.newPassword.trim().length < 6) {
     return { ok: false, error: 'New password must be at least 6 characters.' };
   }
   if (!isSupabaseConfigured || !supabase) {
     return { ok: true };
   }
-  const { data } = await supabase
+  const { data, error: fetchError } = await supabase
     .from('organizer_managed_accounts')
     .select('id, password')
     .eq('username', input.username)
     .maybeSingle();
 
-  if (data && data.password !== input.currentPassword) {
+  if (fetchError) {
+    return { ok: false, error: fetchError.message };
+  }
+  if (!data) {
+    return { ok: false, error: 'Account not found.' };
+  }
+  const validCurrent = await verifyPasswordHash(input.currentPassword, data.password);
+  if (!validCurrent) {
     return { ok: false, error: 'Current password is incorrect.' };
   }
-  if (data) {
-    const { error } = await supabase
-      .from('organizer_managed_accounts')
-      .update({ password: input.newPassword })
-      .eq('id', data.id);
-    if (error) return { ok: false, error: error.message };
-  }
+  const hashedNew = await hashPasswordSha256(input.newPassword);
+  const { error } = await supabase
+    .from('organizer_managed_accounts')
+    .update({ password: hashedNew })
+    .eq('id', data.id);
+  if (error) return { ok: false, error: error.message };
   return { ok: true };
 }
 

@@ -21,10 +21,13 @@ export async function sendEmailAlert(params: {
         subject: params.subject,
         title: params.title,
         message: params.message,
-        matchUrl: params.matchUrl || 'https://cricketmitra.vercel.app',
+        matchUrl: params.matchUrl || 'https://cricketmitra.live',
       }),
     });
-    const data = await res.json();
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      return { success: false, error: data?.error || `HTTP ${res.status}` };
+    }
     return { success: !!data.success, error: data.error };
   } catch (err: any) {
     console.warn('Email dispatch failed:', err);

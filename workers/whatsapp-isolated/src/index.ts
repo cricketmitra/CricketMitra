@@ -4,8 +4,10 @@
  */
 
 import http from 'http';
+import dotenv from 'dotenv';
 import { notificationConsumer } from './notificationConsumer.js';
-import { sessionManager } from './sessionManager.js';
+
+dotenv.config();
 
 const PORT = process.env.PORT || 4000;
 const ENABLED = process.env.ENABLE_EXPERIMENTAL_WHATSAPP === 'true';
@@ -17,7 +19,10 @@ console.log('Architecture: Isolated persistent worker outside Vercel');
 console.log('========================================================');
 
 if (ENABLED) {
-  notificationConsumer.start();
+  notificationConsumer.start().catch((err) => {
+    console.error('[WhatsAppWorker] Failed to start notification consumer:', err);
+    process.exit(1);
+  });
 } else {
   console.log('[WhatsAppWorker] Service in standby mode (Feature flag disabled by default).');
 }
@@ -41,19 +46,25 @@ const server = http.createServer((req, res) => {
   res.end('Not Found');
 });
 
+server.on('error', (err) => {
+  console.error('[WhatsAppWorker] HTTP server error:', err);
+  process.exit(1);
+});
+
 server.listen(PORT, () => {
   console.log(`[WhatsAppWorker] Health server listening on port ${PORT}`);
 });
 
-// Graceful shutdown handling
-process.on('SIGTERM', () => {
-  console.log('[WhatsAppWorker] SIGTERM received. Shutting down gracefully...');
+function shutdown(signal: string) {
+  console.log(`[WhatsAppWorker] ${signal} received. Shutting down gracefully...`);
   notificationConsumer.stop();
-  server.close(() => process.exit(0));
-});
+  const forceExit = setTimeout(() => process.exit(1), 5000);
+  forceExit.unref();
+  server.close(() => {
+    clearTimeout(forceExit);
+    process.exit(0);
+  });
+}
 
-process.on('SIGINT', () => {
-  console.log('[WhatsAppWorker] SIGINT received. Shutting down gracefully...');
-  notificationConsumer.stop();
-  server.close(() => process.exit(0));
-});
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));

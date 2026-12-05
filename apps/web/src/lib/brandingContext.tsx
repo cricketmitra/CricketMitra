@@ -20,20 +20,19 @@ const BrandingContext = createContext<BrandingContextType>({
 const BRANDING_STORAGE_KEY = 'cricketmitra_site_branding';
 
 export function BrandingProvider({ children }: { children: React.ReactNode }) {
-  const [branding, setBranding] = useState<SiteBranding>(() => {
-    if (typeof window !== 'undefined') {
-      const cached = localStorage.getItem(BRANDING_STORAGE_KEY);
-      if (cached) {
-        try {
-          return { ...DEFAULT_SITE_BRANDING, ...JSON.parse(cached) };
-        } catch {
-          // ignore error
-        }
+  const [branding, setBranding] = useState<SiteBranding>(DEFAULT_SITE_BRANDING);
+  const [isLoading, setIsLoading] = useState(false);
+
+  React.useEffect(() => {
+    const cached = localStorage.getItem(BRANDING_STORAGE_KEY);
+    if (cached) {
+      try {
+        setBranding({ ...DEFAULT_SITE_BRANDING, ...JSON.parse(cached) });
+      } catch {
+        // ignore parse error
       }
     }
-    return DEFAULT_SITE_BRANDING;
-  });
-  const [isLoading, setIsLoading] = useState(false);
+  }, []);
 
   const refreshBranding = async () => {
     try {

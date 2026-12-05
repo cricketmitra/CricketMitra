@@ -48,7 +48,7 @@ export declare function calculatePlayerMVPPoints(performance: PlayerMatchPerform
  * Ranks all players and selects the Man of the Match.
  */
 export declare function determineManOfTheMatch(performances: PlayerMatchPerformance[]): {
-    manOfTheMatch: PlayerPointsBreakdown;
+    manOfTheMatch: PlayerPointsBreakdown | null;
     rankings: PlayerPointsBreakdown[];
 };
 //# sourceMappingURL=mvpCalculator.d.ts.map

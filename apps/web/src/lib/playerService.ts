@@ -152,9 +152,19 @@ export async function getOrCreatePlayer(input: {
   }
 
   // Brand new player creation
-  const slug = `${input.fullName.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${input.city.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+  const suffix = Math.random().toString(36).slice(2, 6);
+  const slugBase = `${input.fullName.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${input.city.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+  const slug = `${slugBase}-${suffix}`;
+  const generatedId =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+          const r = (Math.random() * 16) | 0;
+          const v = c === 'x' ? r : (r & 0x3) | 0x8;
+          return v.toString(16);
+        });
   const newPlayer: Player = {
-    id: `pl-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    id: generatedId,
     user_id: null,
     full_name: input.fullName.trim(),
     slug,
@@ -194,10 +204,25 @@ export async function getOrCreatePlayer(input: {
 
   savePlayerToRegistry(newPlayer);
 
-  // Sync to Supabase if configured
+  // Sync to Supabase if configured (only DB schema columns)
   if (isSupabaseConfigured && supabase) {
     try {
-      await supabase.from('players').insert([newPlayer]);
+      const { error } = await supabase.from('players').insert([
+        {
+          id: newPlayer.id,
+          user_id: newPlayer.user_id,
+          full_name: newPlayer.full_name,
+          slug: newPlayer.slug,
+          profile_photo_url: newPlayer.profile_photo_url,
+          batting_style: newPlayer.batting_style,
+          bowling_style: newPlayer.bowling_style,
+          playing_role: newPlayer.playing_role,
+          city: newPlayer.city,
+        },
+      ]);
+      if (error) {
+        console.warn('Could not insert new player into remote Supabase:', error.message);
+      }
     } catch (err) {
       console.warn('Could not insert new player into remote Supabase:', err);
     }
@@ -316,7 +341,9 @@ export function validateTeamReentryEligibility(
   tournamentId: string,
   allowTeamReentry: boolean = false
 ): { eligible: boolean; reason?: string } {
-  if (!allowTeamReentry) {
+  const squadReg = getTournamentSquadRegistry();
+  const alreadyEntered = Boolean(squadReg[tournamentId]?.[teamId]?.length);
+  if (alreadyEntered && !allowTeamReentry) {
     return {
       eligible: false,
       reason: `Tournament Rule Restriction: Eliminated teams are not permitted to take re-entry in this tournament. Re-entry has been closed by the tournament organizer.`,

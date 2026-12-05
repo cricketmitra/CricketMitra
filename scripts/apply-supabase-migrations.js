@@ -4,27 +4,35 @@ const { Client } = require('pg');
 
 require('dotenv').config({ path: path.resolve(__dirname, '../.env.local') });
 
+const dbHost = process.env.SUPABASE_DB_HOST || 'db.lhecaldvnvlxaffjfcnh.supabase.co';
+const dbPort = parseInt(process.env.SUPABASE_DB_PORT || '5432', 10);
+
 const client = new Client({
-  host: process.env.SUPABASE_DB_HOST || 'db.lhecaldvnvlxaffjfcnh.supabase.co',
-  port: parseInt(process.env.SUPABASE_DB_PORT || '5432', 10),
+  host: dbHost,
+  port: dbPort,
   user: process.env.SUPABASE_DB_USER || 'postgres',
   password: process.env.SUPABASE_DB_PASSWORD || process.env.PGPASSWORD,
   database: process.env.SUPABASE_DB_NAME || 'postgres',
-  ssl: { rejectUnauthorized: false },
+  ssl: { rejectUnauthorized: process.env.DB_SSL_INSECURE !== 'true' },
   connectionTimeoutMillis: 15000,
   query_timeout: 60000
 });
 
 async function runMigrations() {
   try {
-    console.log('Connecting to Supabase PostgreSQL at db.lhecaldvnvlxaffjfcnh.supabase.co:5432...');
+    console.log(`Connecting to Supabase PostgreSQL at ${dbHost}:${dbPort}...`);
     await client.connect();
     console.log(' Connected to PostgreSQL successfully!\n');
 
     const migrationFiles = [
       'supabase/migrations/001_initial_schema.sql',
       'supabase/migrations/002_rls_policies.sql',
-      'supabase/migrations/003_seed_data.sql'
+      'supabase/migrations/003_seed_data.sql',
+      'supabase/migrations/004_cms_and_registrations.sql',
+      'supabase/migrations/004_youtube_live_and_realtime.sql',
+      'supabase/migrations/005_crud_policies_and_persistence.sql',
+      'supabase/migrations/005_organizer_managed_accounts.sql',
+      'supabase/migrations/20261205_rls_security_hardening.sql',
     ];
 
     for (const file of migrationFiles) {

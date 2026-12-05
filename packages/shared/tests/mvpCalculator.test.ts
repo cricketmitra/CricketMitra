@@ -69,11 +69,17 @@ describe('CricketMitra MVP & Rules Engine', () => {
     ];
 
     const matchAwards = determineManOfTheMatch(players);
-    assert.strictEqual(matchAwards.manOfTheMatch.playerName, 'Alok Kumar');
+    assert.strictEqual(matchAwards.manOfTheMatch?.playerName, 'Alok Kumar');
+  });
+
+  it('returns null manOfTheMatch for empty performances', () => {
+    const emptyAwards = determineManOfTheMatch([]);
+    assert.strictEqual(emptyAwards.manOfTheMatch, null);
+    assert.deepStrictEqual(emptyAwards.rankings, []);
   });
 
   it('generates recommended rules for 10-over tennis ball matches', () => {
-    const rules = getRecommendedRules('tennis_heavy', 10);
+    const rules = getRecommendedRules('red_tennis', 10);
     assert.strictEqual(rules.oversPerInnings, 10);
     assert.strictEqual(rules.maxOversPerBowler, 2);
     assert.strictEqual(rules.powerplayOvers, 3);

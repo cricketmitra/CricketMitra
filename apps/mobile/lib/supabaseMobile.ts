@@ -12,21 +12,29 @@ const headers = {
 };
 
 export async function fetchSupabaseTournaments() {
-  const res = await fetch(
-    `${SUPABASE_URL}/rest/v1/tournaments?select=*&neq=status.draft&order=start_date.desc`,
-    { headers }
-  );
-  if (!res.ok) return null;
-  return res.json();
+  try {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/tournaments?select=*&status=neq.draft&order=start_date.desc`,
+      { headers }
+    );
+    if (!res.ok) return null;
+    return res.json();
+  } catch {
+    return null;
+  }
 }
 
 export async function fetchSupabasePlayers() {
-  const res = await fetch(
-    `${SUPABASE_URL}/rest/v1/players?select=*&order=runs.desc`,
-    { headers }
-  );
-  if (!res.ok) return null;
-  return res.json();
+  try {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/players?select=*&order=runs.desc`,
+      { headers }
+    );
+    if (!res.ok) return null;
+    return res.json();
+  } catch {
+    return null;
+  }
 }
 
 export async function insertSupabaseRegistration(payload: {
@@ -208,12 +216,14 @@ export async function changeMobilePasswordInSupabase(payload: {
   newPassword: string;
 }): Promise<boolean> {
   try {
+    const hashedPassword = await hashPasswordSha256(payload.newPassword);
+    if (!hashedPassword) return false;
     const res = await fetch(
       `${SUPABASE_URL}/rest/v1/organizer_managed_accounts?username=eq.${encodeURIComponent(payload.username)}`,
       {
         method: 'PATCH',
         headers,
-        body: JSON.stringify({ password: payload.newPassword }),
+        body: JSON.stringify({ password: hashedPassword }),
       }
     );
     return res.ok;
@@ -573,7 +583,7 @@ export async function createMobileMatchInSupabase(payload: {
         venue: payload.venue,
         overs: payload.overs,
       });
-      return true;
+      return false;
     }
     const res = await fetch(`${SUPABASE_URL}/rest/v1/matches`, {
       method: 'POST',
@@ -596,6 +606,7 @@ export async function createMobileMatchInSupabase(payload: {
         venue: payload.venue,
         overs: payload.overs,
       });
+      return false;
     }
     return true;
   } catch {
@@ -605,7 +616,7 @@ export async function createMobileMatchInSupabase(payload: {
       venue: payload.venue,
       overs: payload.overs,
     });
-    return true;
+    return false;
   }
 }
 

@@ -30,7 +30,7 @@ export default function AccountSettingsModal({
     if (!name.trim()) return;
     setSaving(true);
     setStatusMsg(null);
-    await updateUserProfileInDb({
+    const savedRemote = await updateUserProfileInDb({
       id: session.id,
       name: name.trim(),
       phone: phone.trim(),
@@ -45,7 +45,11 @@ export default function AccountSettingsModal({
     saveSession(updated);
     onUpdated(updated);
     setSaving(false);
-    setStatusMsg({ type: 'ok', text: 'Profile updated & saved to Supabase!' });
+    setStatusMsg(
+      savedRemote
+        ? { type: 'ok', text: 'Profile updated & saved to Supabase!' }
+        : { type: 'ok', text: 'Profile updated locally (Supabase sync unavailable).' }
+    );
   };
 
   const handleChangePassword = async (e: React.FormEvent) => {

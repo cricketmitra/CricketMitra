@@ -1,6 +1,24 @@
 import { NextResponse } from 'next/server';
 
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB safety cap
+const ALLOWED_MIME_TYPES = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/jpg',
+  'image/webp',
+  'image/gif',
+]);
+
+function sanitizeFolder(input: string): string {
+  const cleaned = input.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40);
+  return cleaned || 'general';
+}
+
+function sanitizeFileName(input: string): string {
+  const base = input.split(/[/\\]/).pop() || '';
+  const cleaned = base.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 100);
+  return cleaned || `cricketmitra_${Date.now()}.png`;
+}
 
 function stripDataUrlPrefix(input: string, fallbackMime: string) {
   const match = input.match(/^data:([^;]+);base64,(.+)$/);
@@ -74,6 +92,17 @@ export async function POST(req: Request) {
       );
     }
 
+    const normalizedMime = mimeType.toLowerCase().trim();
+    if (!ALLOWED_MIME_TYPES.has(normalizedMime)) {
+      return NextResponse.json(
+        { success: false, error: 'Unsupported file type. Only PNG, JPEG, WebP, and GIF images are allowed.' },
+        { status: 400 }
+      );
+    }
+    mimeType = normalizedMime;
+    fileName = sanitizeFileName(fileName);
+    folder = sanitizeFolder(folder);
+
     const dataUrl = `data:${mimeType};base64,${cleanBase64}`;
     const webhookUrl =
       process.env.GOOGLE_DRIVE_WEBHOOK_URL ||
@@ -106,12 +135,15 @@ export async function POST(req: Request) {
       const driveJson = await driveRes.json().catch(() => null);
 
       if (driveRes.ok && driveJson?.status === 'success' && driveJson?.url) {
+        const apiSecret = process.env.ADMIN_API_SECRET;
         if (
+          apiSecret &&
+          req.headers.get('x-api-secret') === apiSecret &&
           previousUrl &&
           previousUrl.includes('drive.google.com') &&
           previousUrl !== driveJson.url
         ) {
-          // Best-effort cleanup of replaced Google Drive media to preserve 15 GB free quota
+          // Best-effort cleanup of replaced Google Drive media (authorized only)
           fetch(webhookUrl, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },

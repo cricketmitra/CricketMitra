@@ -480,10 +480,13 @@ export default function OrganizerDashboardPage() {
     setNotificationStatus(`✅ Spot Confirmed for ${target?.teamName}! UTR #${target?.utrNumber} verified. Entry approved.`);
     if (isSupabaseConfigured && supabase) {
       try {
-        await supabase
+        const { error } = await supabase
           .from('tournament_registrations')
           .update({ status: 'approved', payment_status: 'verified' })
           .eq('id', id);
+        if (error) {
+          setNotificationStatus(`⚠️ Local approval updated, but DB sync failed: ${error.message}`);
+        }
       } catch (err) {
         console.warn('Error approving in Supabase:', err);
       }
@@ -509,10 +512,13 @@ export default function OrganizerDashboardPage() {
     setNotificationStatus(`❌ Application rejected for ${target?.teamName}: ${defaultReason}`);
     if (isSupabaseConfigured && supabase) {
       try {
-        await supabase
+        const { error } = await supabase
           .from('tournament_registrations')
           .update({ status: 'rejected', notes: defaultReason })
           .eq('id', id);
+        if (error) {
+          setNotificationStatus(`⚠️ Local rejection updated, but DB sync failed: ${error.message}`);
+        }
       } catch (err) {
         console.warn('Error rejecting in Supabase:', err);
       }

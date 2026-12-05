@@ -11,10 +11,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Ping Supabase REST endpoint
+        env:
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
-          STATUS=$(curl -s -o /dev/null -w "%{http_code}" --max-time 15 "https://lhecaldvnvlxaffjfcnh.supabase.co/rest/v1/")
+          if [ -n "$SUPABASE_ANON_KEY" ]; then
+            STATUS=$(curl -s -o /dev/null -w "%{http_code}" --max-time 15 -H "apikey: $SUPABASE_ANON_KEY" "https://lhecaldvnvlxaffjfcnh.supabase.co/rest/v1/tournaments?select=id&limit=1")
+          else
+            STATUS=$(curl -s -o /dev/null -w "%{http_code}" --max-time 15 "https://lhecaldvnvlxaffjfcnh.supabase.co/rest/v1/")
+          fi
           echo "Supabase ping HTTP status: $STATUS"
-          if [ "$STATUS" = "000" ]; then
-            echo "Supabase unreachable"
+          if [ "$STATUS" = "000" ] || [ "$STATUS" -ge 500 ]; then
+            echo "Supabase unreachable or server error (HTTP $STATUS)"
             exit 1
           fi

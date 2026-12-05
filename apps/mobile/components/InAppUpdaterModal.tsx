@@ -38,26 +38,25 @@ export default function InAppUpdaterModal() {
     // Auto-delete any previously downloaded APK after update installation
     updater.cleanupOldApk().catch(() => {});
 
+    let mounted = true;
     const checkUpdate = async () => {
       try {
         const [current, res] = await Promise.all([
           updater.getCurrentVersion(),
           fetch(`${VERSION_CHECK_URL}?t=${Date.now()}`, { cache: 'no-store' }),
         ]);
-        if (!res.ok) return;
+        if (!res.ok || !mounted) return;
         const remote = (await res.json()) as RemoteVersionInfo;
         const currentCode = Number(current?.versionCode);
         const remoteCode = Number(remote?.versionCode);
-        const currentName = String(current?.versionName || '').trim();
-        const remoteName = String(remote?.versionName || '').trim();
 
-        // Only prompt if installed version is strictly older than remote version
+        // Prompt if installed versionCode is strictly older than remote versionCode
         if (
           Number.isFinite(currentCode) &&
           currentCode > 0 &&
           Number.isFinite(remoteCode) &&
           remoteCode > currentCode &&
-          remoteName !== currentName
+          mounted
         ) {
           setUpdateInfo(remote);
           setVisible(true);
@@ -68,6 +67,9 @@ export default function InAppUpdaterModal() {
     };
 
     checkUpdate();
+    return () => {
+      mounted = false;
+    };
   }, []);
 
   useEffect(() => {

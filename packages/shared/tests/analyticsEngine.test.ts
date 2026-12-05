@@ -107,6 +107,9 @@ describe('Analytics & MVP Engine', () => {
       {
         team_id: 't1',
         team_name: 'Sarotiya Super Kings',
+        team_short_name: 'SSK',
+        team_logo_url: null,
+        rank: 1,
         played: 1,
         won: 1,
         lost: 0,

@@ -26,8 +26,8 @@ export function calculateDlsTarget(input: DlsInput): DlsResult {
   const wicketsLost = Math.max(0, Math.min(9, input.wicketsLost ?? 0));
 
   const overRatio = revised / scheduled;
-  const wicketPenalty = 1 - wicketsLost * 0.035;
-  const resourceFactor = Number(Math.max(0.15, Math.min(1, overRatio * wicketPenalty)).toFixed(3));
+  const wicketAdjustment = 1 + wicketsLost * 0.035;
+  const resourceFactor = Number(Math.max(0.15, Math.min(1, overRatio * wicketAdjustment)).toFixed(3));
 
   const parScore = Math.floor(input.firstInningsRuns * resourceFactor);
   const revisedTarget = parScore + 1;
@@ -62,6 +62,7 @@ export interface StandingEntry {
   team_id?: string;
   team_name: string;
   points: number;
+  won?: number;
   net_run_rate?: number;
   nrr?: number;
 }
@@ -79,7 +80,9 @@ export function generateKnockoutFixtures(standings: StandingEntry[]): KnockoutFi
     if (b.points !== a.points) return b.points - a.points;
     const nrrA = a.net_run_rate ?? a.nrr ?? 0;
     const nrrB = b.net_run_rate ?? b.nrr ?? 0;
-    return nrrB - nrrA;
+    if (nrrB !== nrrA) return nrrB - nrrA;
+    if ((b.won ?? 0) !== (a.won ?? 0)) return (b.won ?? 0) - (a.won ?? 0);
+    return a.team_name.localeCompare(b.team_name);
   });
 
   if (sorted.length < 2) return [];

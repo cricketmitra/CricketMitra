@@ -67,37 +67,56 @@ export function generateNewspaperReport(data: MatchSummaryData, language: 'hi' |
   socialSnippet: string;
 } {
   const pressDate = data.date || 'March 2026';
+  const loserTeam = data.winnerTeam === data.teamA.name ? data.teamB.name : data.teamA.name;
+  const venueCity = data.venue.split(',')[0]?.trim() || data.venue;
+  const topBat = data.teamA.topBatsman || data.teamA.topBatter;
+  const topBatName = topBat?.name || data.manOfTheMatch.name;
+  const topBatRuns = topBat?.runs ?? 0;
+  const topBatBalls = topBat?.balls ?? 0;
+  const topBatFours = topBat?.fours ?? 0;
+  const topBatSixes = topBat?.sixes ?? 0;
+  const topBowlName = data.teamB.topBowler?.name;
+  const topBowlWickets = data.teamB.topBowler?.wickets ?? 0;
 
   if (language === 'hi') {
-    const headline = `${data.venue.split(',')[0]} में ${data.winnerTeam} का दबदबा, ${data.teamB.name} को ${data.margin} से हराया`;
+    const headline = `${venueCity} में ${data.winnerTeam} का दबदबा, ${loserTeam} को ${data.margin} से हराया`;
     const subheading = `${data.tournamentName}: ${data.manOfTheMatch.name} बने मैन ऑफ द मैच, तूफानी प्रदर्शन से टीम को दिलाई शानदार जीत`;
-    const articleBody = `सरोतिया / महागामा (गोड्डा):
-स्थानीय ${data.venue} में आयोजित प्रतिष्ठित ${data.tournamentName} के एक बेहद रोमांचक मुकाबले में ${data.winnerTeam} ने शानदार खेल का प्रदर्शन करते हुए ${data.teamB.name} को ${data.margin} से पराजित कर महत्वपूर्ण जीत हासिल की।
+    const battingHighlightHi = topBat
+      ? `टीम की तरफ से शीर्ष बल्लेबाज ${topBatName} ने आक्रामक रुख अपनाते हुए ${topBatBalls} गेंदों में ${topBatFours} चौके और ${topBatSixes} छक्कों की मदद से ${topBatRuns} रनों की यादगार पारी खेली।`
+      : `टीम की तरफ से ${topBatName} ने शानदार बल्लेबाजी का प्रदर्शन किया।`;
+    const bowlingHighlightHi = topBowlName
+      ? ` वहीं विपक्षी गेंदबाज ${topBowlName} ने बेहतरीन गेंदबाजी का प्रदर्शन करते हुए अपने कोटे में ${topBowlWickets} विकेट चटकाए।`
+      : '';
+    const articleBody = `${data.venue}:
+स्थानीय ${data.venue} में आयोजित प्रतिष्ठित ${data.tournamentName} के एक बेहद रोमांचक मुकाबले में ${data.winnerTeam} ने शानदार खेल का प्रदर्शन करते हुए ${loserTeam} को ${data.margin} से पराजित कर महत्वपूर्ण जीत हासिल की।
 
-टॉस जीतकर पहले बल्लेबाजी करते हुए ${data.teamA.name} ने निर्धारित ओवरों में ${data.teamA.wickets} विकेट के नुकसान पर ${data.teamA.score} रनों का मजबूत स्कोर खड़ा किया। टीम की तरफ से शीर्ष बल्लेबाज ${data.teamA.topBatsman?.name || data.teamA.topBatter?.name || data.manOfTheMatch.name} ने आक्रामक रुख अपनाते हुए मात्र ${(data.teamA.topBatsman || data.teamA.topBatter)?.balls || 28} गेंदों में ${(data.teamA.topBatsman || data.teamA.topBatter)?.fours || 5} चौके और ${(data.teamA.topBatsman || data.teamA.topBatter)?.sixes || 4} छक्कों की मदद से ${(data.teamA.topBatsman || data.teamA.topBatter)?.runs || 68} रनों की यादगार पारी खेली। वहीं विपक्षी गेंदबाज ${data.teamB.topBowler?.name || 'आलोक कुमार'} ने बेहतरीन गेंदबाजी का प्रदर्शन करते हुए अपने कोटे में ${data.teamB.topBowler?.wickets || 3} विकेट चटकाए।
+पहले बल्लेबाजी करते हुए ${data.teamA.name} ने निर्धारित ओवरों में ${data.teamA.wickets} विकेट के नुकसान पर ${data.teamA.score} रनों का स्कोर खड़ा किया। ${battingHighlightHi}${bowlingHighlightHi}
 
-लक्ष्य का पीछा करने उतरी ${data.teamB.name} की शुरुआत लड़खड़ा गई। निरंतर गिरते विकेटों के बावजूद मध्यक्रम में संघर्ष देखा गया, लेकिन पूरी टीम निर्धारित ओवरों में ${data.teamB.wickets} विकेट खोकर ${data.teamB.score} रन ही बना सकी।
+लक्ष्य का पीछा करने उतरी ${data.teamB.name} की टीम निर्धारित ओवरों में ${data.teamB.wickets} विकेट खोकर ${data.teamB.score} रन बना सकी।
 
-मैच समाप्ति के बाद आयोजित पुरस्कार वितरण समारोह में मुख्य अतिथि एवं स्थानीय खेल प्रेमियों की उपस्थिति में उत्कृष्ट ऑलराउंड प्रदर्शन के लिए ${data.manOfTheMatch.team} के ${data.manOfTheMatch.name} को 'मैन ऑफ द मैच' (MVP ${data.manOfTheMatch.points} अंक) के खिताब से नवाजा गया। आयोजक समिति ने दोनों टीमों के खेल भावना की सराहना करते हुए अगले मुकाबले की घोषणा की।`;
+मैच समाप्ति के बाद आयोजित पुरस्कार वितरण समारोह में उत्कृष्ट प्रदर्शन के लिए ${data.manOfTheMatch.team} के ${data.manOfTheMatch.name} को 'मैन ऑफ द मैच' (MVP ${data.manOfTheMatch.points} अंक) के खिताब से नवाजा गया।`;
 
-    const socialSnippet = `📰 दैनिक प्रेस विज्ञप्ति | ${data.tournamentName}: ${data.winnerTeam} ने ${data.teamB.name} को ${data.margin} से हराया। मैन ऑफ द मैच: ${data.manOfTheMatch.name}। पूरा स्कोरकार्ड: cricketmitra.in/live`;
+    const socialSnippet = `📰 दैनिक प्रेस विज्ञप्ति | ${data.tournamentName}: ${data.winnerTeam} ने ${loserTeam} को ${data.margin} से हराया। मैन ऑफ द मैच: ${data.manOfTheMatch.name}। पूरा स्कोरकार्ड: cricketmitra.live/live`;
 
     return { headline, subheading, pressDate, articleBody, socialSnippet };
   }
 
   // English Report
-  const headline = `${data.winnerTeam} Clinch Thrilling Victory Over ${data.teamB.name} by ${data.margin}`;
-  const subheading = `${data.tournamentName}: Stellar performance by ${data.manOfTheMatch.name} seals key league points at ${data.venue.split(',')[0]}`;
-  const articleBody = `SAROTIYA, MAHAGAMA (GODDA):
-In an electric encounter of the prestigious ${data.tournamentName} held at ${data.venue}, ${data.winnerTeam} delivered a dominant team performance to overcome ${data.teamB.name} by ${data.margin}.
+  const headline = `${data.winnerTeam} Clinch Thrilling Victory Over ${loserTeam} by ${data.margin}`;
+  const subheading = `${data.tournamentName}: Stellar performance by ${data.manOfTheMatch.name} seals key league points at ${venueCity}`;
+  const battingHighlightEn = topBat
+    ? `Leading the charge was ${topBatName}, who scored ${topBatRuns} off ${topBatBalls} deliveries (${topBatFours} fours, ${topBatSixes} sixes).`
+    : `Leading the charge was ${topBatName} with a decisive match-winning contribution.`;
+  const articleBody = `${data.venue.toUpperCase()}:
+In an electric encounter of the prestigious ${data.tournamentName} held at ${data.venue}, ${data.winnerTeam} delivered a dominant team performance to overcome ${loserTeam} by ${data.margin}.
 
-Opting to bat first, ${data.teamA.name} mounted a commanding total of ${data.teamA.score}/${data.teamA.wickets} in their allotted overs. Leading the charge from the front was ${data.teamA.topBatsman?.name || data.teamA.topBatter?.name || data.manOfTheMatch.name}, who electrified the crowd with a sparkling ${(data.teamA.topBatsman || data.teamA.topBatter)?.runs || 68} off just ${(data.teamA.topBatsman || data.teamA.topBatter)?.balls || 28} deliveries, decorated with ${(data.teamA.topBatsman || data.teamA.topBatter)?.fours || 5} boundaries and ${(data.teamA.topBatsman || data.teamA.topBatter)?.sixes || 4} towering maximums.
+Batting first, ${data.teamA.name} posted ${data.teamA.score}/${data.teamA.wickets} in their allotted overs. ${battingHighlightEn}
 
-In response, ${data.teamB.name} fought resolutely but were restricted to ${data.teamB.score}/${data.teamB.wickets} as disciplined bowling and sharp fielding contained the run chase below the required rate.
+In response, ${data.teamB.name} finished on ${data.teamB.score}/${data.teamB.wickets} as disciplined bowling and sharp fielding shaped the result.
 
-At the post-match presentation, ${data.manOfTheMatch.name} was officially declared Player of the Match for a standout performance generating ${data.manOfTheMatch.points} MVP index points. Local club organizers commended both sides for exemplary grassroots sportsmanship.`;
+At the post-match presentation, ${data.manOfTheMatch.name} was officially declared Player of the Match for a standout performance generating ${data.manOfTheMatch.points} MVP index points.`;
 
-  const socialSnippet = `🏏 MATCH BULLETIN: ${data.winnerTeam} def ${data.teamB.name} by ${data.margin} in ${data.tournamentName}. Player of Match: ${data.manOfTheMatch.name}. Full details: cricketmitra.in/live`;
+  const socialSnippet = `🏏 MATCH BULLETIN: ${data.winnerTeam} def ${loserTeam} by ${data.margin} in ${data.tournamentName}. Player of Match: ${data.manOfTheMatch.name}. Full details: cricketmitra.live/live`;
 
   return { headline, subheading, pressDate, articleBody, socialSnippet };
 }
@@ -182,11 +201,33 @@ export function generateLiveCommentary(event: {
   overNumber: string;
 }): { english: string; hindi: string } {
   const { striker, bowler, runs, isWicket, extraType, overNumber } = event;
+  const prefix = overNumber ? `Over ${overNumber}: ` : '';
 
   if (isWicket) {
     return {
-      english: `OUT! ${bowler} strikes! ${striker} mistimes the aerial shot and has to walk back. Vital breakthrough!`,
-      hindi: `आउट! ${bowler} को मिली बड़ी सफलता! ${striker} हवा में गेंद खेल बैठे और फील्डर ने कोई गलती नहीं की।`,
+      english: `${prefix}OUT! ${bowler} strikes! ${striker} mistimes the aerial shot and has to walk back. Vital breakthrough!`,
+      hindi: `${prefix}आउट! ${bowler} को मिली बड़ी सफलता! ${striker} हवा में गेंद खेल बैठे और फील्डर ने कोई गलती नहीं की।`,
+    };
+  }
+
+  if (extraType === 'wide') {
+    return {
+      english: `${prefix}WIDE! ${bowler} strays down the channel, extra run(s) added to the total.`,
+      hindi: `${prefix}वाइड गेंद! ${bowler} की लाइन से भटकी गेंद, अतिरिक्त रन जुड़ा।`,
+    };
+  }
+
+  if (extraType === 'no_ball') {
+    return {
+      english: `${prefix}NO BALL! Overstepped by ${bowler}, free hit coming up!`,
+      hindi: `${prefix}नो बॉल! ${bowler} का पैर क्रीज से बाहर, अगली गेंद फ्री हिट!`,
+    };
+  }
+
+  if (extraType === 'bye' || extraType === 'leg_bye') {
+    return {
+      english: `${prefix}${extraType === 'bye' ? 'BYE' : 'LEG BYE'}! ${runs} run${runs > 1 ? 's' : ''} sneaked by the batters.`,
+      hindi: `${prefix}${extraType === 'bye' ? 'बाई' : 'लेग बाई'}! बल्लेबाजों ने ${runs} रन दौड़कर लिए।`,
     };
   }
 
@@ -265,7 +306,12 @@ export function generatePlayerScoutingReport(player: PlayerScoutingData): {
     ? `Opponent Advice: Do not bowl short or within slot. Employ tight off-stump yorkers or slow off-cutters outside off.`
     : `Opponent Advice: Maintain aggressive field settings; keep slip and short cover in place during early overs to induce miscues.`;
 
-  const idealBattingPosition = player.strikeRate >= 160 ? 'Number 3 or 4 (Power Accelerator)' : 'Opener (Innings Anchor)';
+  const idealBattingPosition =
+    player.role === 'Bowler'
+      ? 'Lower Order (7-11)'
+      : player.strikeRate >= 160
+        ? 'Number 3 or 4 (Power Accelerator)'
+        : 'Opener (Innings Anchor)';
 
   return {
     playerGrade: grade,

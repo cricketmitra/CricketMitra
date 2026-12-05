@@ -425,14 +425,14 @@ export default function Navbar() {
                   <Link
                     href="/login"
                     onClick={() => setMobileMenuOpen(false)}
-                    className="block text-center bg-[#0b1f19] border border-emerald-700 text-emerald-200 text-xs font-bold py-2.5 rounded-xl min-h-[44px] flex items-center justify-center"
+                    className="text-center bg-[#0b1f19] border border-emerald-700 text-emerald-200 text-xs font-bold py-2.5 rounded-xl min-h-[44px] flex items-center justify-center"
                   >
                     Sign In
                   </Link>
                   <Link
                     href="/register"
                     onClick={() => setMobileMenuOpen(false)}
-                    className="block text-center bg-[#16A36A] text-white text-xs font-bold py-2.5 rounded-xl min-h-[44px] flex items-center justify-center"
+                    className="text-center bg-[#16A36A] text-white text-xs font-bold py-2.5 rounded-xl min-h-[44px] flex items-center justify-center"
                   >
                     Register
                   </Link>
@@ -499,7 +499,13 @@ export default function Navbar() {
           >
             <LayoutDashboard size={20} />
             <span className="text-[10px] font-bold mt-1">
-              {currentSession ? currentSession.role.slice(0, 5) : 'Sign In'}
+              {currentSession
+                ? currentSession.role === 'organizer'
+                  ? 'Host'
+                  : currentSession.role === 'team_manager'
+                    ? 'Team'
+                    : currentSession.role.charAt(0).toUpperCase() + currentSession.role.slice(1)
+                : 'Sign In'}
             </span>
           </Link>
         </div>

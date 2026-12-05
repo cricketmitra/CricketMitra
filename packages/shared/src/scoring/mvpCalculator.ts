@@ -147,14 +147,17 @@ export function calculatePlayerMVPPoints(performance: PlayerMatchPerformance): P
  * Ranks all players and selects the Man of the Match.
  */
 export function determineManOfTheMatch(performances: PlayerMatchPerformance[]): {
-  manOfTheMatch: PlayerPointsBreakdown;
+  manOfTheMatch: PlayerPointsBreakdown | null;
   rankings: PlayerPointsBreakdown[];
 } {
+  if (performances.length === 0) {
+    return { manOfTheMatch: null, rankings: [] };
+  }
   const points = performances.map(calculatePlayerMVPPoints);
   points.sort((a, b) => b.totalPoints - a.totalPoints);
 
   return {
-    manOfTheMatch: points[0],
+    manOfTheMatch: points[0] ?? null,
     rankings: points,
   };
 }

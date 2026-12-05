@@ -14,8 +14,8 @@ export const BRAND_COLORS = {
 
 export const BRAND_INFO = {
   name: 'CricketMitra',
-  hindiName: 'CricketMitra',
-  hindiTagline: 'Your Cricket, Your Community.',
+  hindiName: 'क्रिकेटमित्र',
+  hindiTagline: 'आपका क्रिकेट, आपका समुदाय।',
   englishTagline: 'Your Cricket, Your Community.',
   defaultCountryCode: '+91',
 } as const;

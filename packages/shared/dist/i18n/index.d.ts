@@ -65,6 +65,7 @@ export declare const DICTIONARY: {
                 readonly toss: "टॉस हो गया";
                 readonly in_progress: "जारी है";
                 readonly innings_break: "पारी विश्राम";
+                readonly super_over: "सुपर ओवर";
                 readonly completed: "समाप्त";
                 readonly abandoned: "रद्द";
             };
@@ -76,6 +77,9 @@ export declare const DICTIONARY: {
                 readonly stumped: "स्टम्पिंग";
                 readonly hit_wicket: "हिट विकेट";
                 readonly retired_hurt: "रिटायर्ड हर्ट";
+                readonly obstructing_field: "बाधा डालना";
+                readonly timed_out: "टाइम आउट";
+                readonly handled_ball: "हैंडल्ड बॉल";
             };
         };
         readonly scoring: {
@@ -174,6 +178,7 @@ export declare const DICTIONARY: {
                 readonly toss: "Toss Done";
                 readonly in_progress: "Live";
                 readonly innings_break: "Innings Break";
+                readonly super_over: "Super Over";
                 readonly completed: "Completed";
                 readonly abandoned: "Abandoned";
             };
@@ -185,6 +190,9 @@ export declare const DICTIONARY: {
                 readonly stumped: "Stumped";
                 readonly hit_wicket: "Hit Wicket";
                 readonly retired_hurt: "Retired Hurt";
+                readonly obstructing_field: "Obstructing the Field";
+                readonly timed_out: "Timed Out";
+                readonly handled_ball: "Handled the Ball";
             };
         };
         readonly scoring: {
@@ -285,6 +293,7 @@ export declare function getTranslation(lang?: LanguageCode): {
             readonly toss: "टॉस हो गया";
             readonly in_progress: "जारी है";
             readonly innings_break: "पारी विश्राम";
+            readonly super_over: "सुपर ओवर";
             readonly completed: "समाप्त";
             readonly abandoned: "रद्द";
         };
@@ -296,6 +305,9 @@ export declare function getTranslation(lang?: LanguageCode): {
             readonly stumped: "स्टम्पिंग";
             readonly hit_wicket: "हिट विकेट";
             readonly retired_hurt: "रिटायर्ड हर्ट";
+            readonly obstructing_field: "बाधा डालना";
+            readonly timed_out: "टाइम आउट";
+            readonly handled_ball: "हैंडल्ड बॉल";
         };
     };
     readonly scoring: {
@@ -393,6 +405,7 @@ export declare function getTranslation(lang?: LanguageCode): {
             readonly toss: "Toss Done";
             readonly in_progress: "Live";
             readonly innings_break: "Innings Break";
+            readonly super_over: "Super Over";
             readonly completed: "Completed";
             readonly abandoned: "Abandoned";
         };
@@ -404,6 +417,9 @@ export declare function getTranslation(lang?: LanguageCode): {
             readonly stumped: "Stumped";
             readonly hit_wicket: "Hit Wicket";
             readonly retired_hurt: "Retired Hurt";
+            readonly obstructing_field: "Obstructing the Field";
+            readonly timed_out: "Timed Out";
+            readonly handled_ball: "Handled the Ball";
         };
     };
     readonly scoring: {

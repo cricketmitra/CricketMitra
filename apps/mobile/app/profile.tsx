@@ -100,21 +100,26 @@ export default function MobileProfileScreen() {
 
   const loadAdminData = async () => {
     setAdminLoading(true);
-    const [regs, tourns, matchesList, teamsList, plys, accs] = await Promise.all([
-      fetchMobileRegistrations(),
-      fetchSupabaseTournaments(),
-      fetchMobileMatches(),
-      fetchMobileTeams(),
-      fetchSupabasePlayers(),
-      fetchMobileManagedAccounts(),
-    ]);
-    setAdminRegs(Array.isArray(regs) ? regs : []);
-    setAdminTournaments(Array.isArray(tourns) ? tourns : []);
-    setAdminMatches(Array.isArray(matchesList) ? matchesList : []);
-    setAdminTeams(Array.isArray(teamsList) ? teamsList : []);
-    setAdminPlayers(Array.isArray(plys) ? plys : []);
-    setAdminAccounts(Array.isArray(accs) ? accs : []);
-    setAdminLoading(false);
+    try {
+      const [regs, tourns, matchesList, teamsList, plys, accs] = await Promise.all([
+        fetchMobileRegistrations(),
+        fetchSupabaseTournaments(),
+        fetchMobileMatches(),
+        fetchMobileTeams(),
+        fetchSupabasePlayers(),
+        fetchMobileManagedAccounts(),
+      ]);
+      setAdminRegs(Array.isArray(regs) ? regs : []);
+      setAdminTournaments(Array.isArray(tourns) ? tourns : []);
+      setAdminMatches(Array.isArray(matchesList) ? matchesList : []);
+      setAdminTeams(Array.isArray(teamsList) ? teamsList : []);
+      setAdminPlayers(Array.isArray(plys) ? plys : []);
+      setAdminAccounts(Array.isArray(accs) ? accs : []);
+    } catch {
+      Alert.alert('Sync Error', 'Unable to load admin data from server.');
+    } finally {
+      setAdminLoading(false);
+    }
   };
   const [editName, setEditName] = useState(currentUser.name);
   const [editPhone, setEditPhone] = useState(currentUser.phone);
@@ -701,12 +706,16 @@ export default function MobileProfileScreen() {
               <TouchableOpacity
                 style={[styles.switchRoleBtn, { justifyContent: 'center', marginBottom: 16 }]}
                 onPress={async () => {
-                  await updateMobileTeamInSupabase(teamEditName, {
+                  const originalTeamName = currentUser.teams?.[0] || teamEditName;
+                  const ok = await updateMobileTeamInSupabase(originalTeamName, {
                     name: teamEditName.trim(),
                     contact_phone: currentUser.phone,
                     city: currentUser.locality,
                   });
-                  Alert.alert('Updated', 'Team profile updated in Supabase!');
+                  Alert.alert(
+                    ok ? 'Updated' : 'Update Failed',
+                    ok ? 'Team profile updated in Supabase!' : 'Could not update team profile. Please try again.'
+                  );
                 }}
               >
                 <Text style={[styles.switchRoleBtnText, { flex: 0 }]}>Save Team Profile</Text>
@@ -751,14 +760,18 @@ export default function MobileProfileScreen() {
                     Alert.alert('Error', 'Please enter player name.');
                     return;
                   }
-                  await addMobilePlayerToSupabase({
+                  const ok = await addMobilePlayerToSupabase({
                     full_name: newPlayerName.trim(),
                     city: currentUser.locality,
                     playing_role: newPlayerRole.trim() || 'Batsman',
                   });
-                  setNewPlayerName('');
-                  Alert.alert('Added', 'Player added to Supabase!');
-                  setShowTeamModal(false);
+                  if (ok) {
+                    setNewPlayerName('');
+                    Alert.alert('Added', 'Player added to Supabase!');
+                    setShowTeamModal(false);
+                  } else {
+                    Alert.alert('Error', 'Could not add player to Supabase. Please try again.');
+                  }
                 }}
               >
                 <Text style={[styles.switchRoleBtnText, { flex: 0, color: '#FFFFFF' }]}>
