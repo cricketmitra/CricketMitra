@@ -613,22 +613,27 @@ export default function MobileProfileScreen() {
                     currentUser.username ||
                     (currentUser.digitalId ? currentUser.digitalId.toLowerCase() : '') ||
                     currentUser.role;
+                  const savedRemote = await updateMobileProfileInSupabase({
+                    username: accountUsername,
+                    name: trimmedName,
+                    phone: trimmedPhone,
+                  });
+                  if (!savedRemote) {
+                    Alert.alert(
+                      'Database Error',
+                      'Could not save profile to live database. Please check your connection and try again.'
+                    );
+                    return;
+                  }
                   authStore.setUserProfile({
                     ...currentUser,
                     username: accountUsername,
                     name: trimmedName,
                     phone: trimmedPhone,
                   });
-                  const savedRemote = await updateMobileProfileInSupabase({
-                    username: accountUsername,
-                    name: trimmedName,
-                    phone: trimmedPhone,
-                  });
                   Alert.alert(
                     'Profile Updated',
-                    savedRemote
-                      ? 'Your name and profile were saved locally and in Supabase!'
-                      : 'Profile saved locally on your device.'
+                    'Your name and profile were saved to the live database!'
                   );
                   setShowAccountModal(false);
                 }}

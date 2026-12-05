@@ -102,7 +102,7 @@ export default function MobileScorerScreen() {
     };
 
     await offlineScoringDb.saveEventLocally(event);
-    await syncMobileScoreToSupabase({
+    const synced = await syncMobileScoreToSupabase({
       matchId: '0b333333-3333-3333-3333-333333333333',
       runs: newTotalRuns,
       wickets: newWickets,
@@ -111,7 +111,13 @@ export default function MobileScorerScreen() {
       strikerName,
       nonStrikerName,
       bowlerName,
-    }).catch(() => {});
+    }).catch(() => false);
+    if (!synced) {
+      Alert.alert(
+        'Database Save Error',
+        'Live score could not be saved to Supabase. Please check your internet connection.'
+      );
+    }
     const pending = await offlineScoringDb.getPendingCount('m-spl-07');
     setPendingSync(pending);
     setExtraType('none');

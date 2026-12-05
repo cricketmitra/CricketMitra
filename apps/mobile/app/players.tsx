@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { cricketStore, PlayerRecord } from '../lib/cricketStore';
+import { addMobilePlayerToSupabase } from '../lib/supabaseMobile';
 import { classifyPlayerArchetypes, calculatePlayerMVPPoints } from '@cricketmitra/shared';
 
 export default function MobilePlayersScreen() {
@@ -39,9 +40,24 @@ export default function MobilePlayersScreen() {
     return matchesSearch && matchesRole;
   });
 
-  const handleCreatePlayer = () => {
+  const handleCreatePlayer = async () => {
     if (!newName.trim() || !newPhone.trim() || !newLocality.trim()) {
       Alert.alert('Required Fields', 'Kripya player ka naam, WhatsApp/mobile number aur locality enter karein.');
+      return;
+    }
+
+    const savedRemote = await addMobilePlayerToSupabase({
+      full_name: newName.trim(),
+      city: newLocality.trim(),
+      playing_role: newRole,
+      batting_style: newBattingStyle,
+      bowling_style: newBowlingStyle,
+    });
+    if (!savedRemote) {
+      Alert.alert(
+        'Database Error',
+        'Could not save player to live database. Please check your connection and try again.'
+      );
       return;
     }
 

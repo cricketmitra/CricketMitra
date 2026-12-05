@@ -36,6 +36,14 @@ export default function AccountSettingsModal({
       phone: phone.trim(),
       locality: locality.trim(),
     });
+    setSaving(false);
+    if (!savedRemote) {
+      setStatusMsg({
+        type: 'err',
+        text: 'Failed to save profile to live database. Please check your connection and try again.',
+      });
+      return;
+    }
     const updated: UserSession = {
       ...session,
       name: name.trim(),
@@ -44,12 +52,7 @@ export default function AccountSettingsModal({
     };
     saveSession(updated);
     onUpdated(updated);
-    setSaving(false);
-    setStatusMsg(
-      savedRemote
-        ? { type: 'ok', text: 'Profile updated & saved to Supabase!' }
-        : { type: 'ok', text: 'Profile updated locally (Supabase sync unavailable).' }
-    );
+    setStatusMsg({ type: 'ok', text: 'Profile updated & saved to live database!' });
   };
 
   const handleChangePassword = async (e: React.FormEvent) => {

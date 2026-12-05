@@ -155,11 +155,13 @@ export async function updateMobileTeamInSupabase(
       `${SUPABASE_URL}/rest/v1/teams?name=eq.${encodeURIComponent(teamName)}`,
       {
         method: 'PATCH',
-        headers,
+        headers: { ...headers, Prefer: 'return=representation' },
         body: JSON.stringify({ ...payload, updated_at: new Date().toISOString() }),
       }
     );
-    return res.ok;
+    if (!res.ok) return false;
+    const rows = await res.json().catch(() => null);
+    return Array.isArray(rows) && rows.length > 0;
   } catch {
     return false;
   }
@@ -169,6 +171,8 @@ export async function addMobilePlayerToSupabase(payload: {
   full_name: string;
   city: string;
   playing_role: string;
+  batting_style?: string;
+  bowling_style?: string;
 }): Promise<boolean> {
   try {
     const slug = `${payload.full_name
@@ -183,6 +187,8 @@ export async function addMobilePlayerToSupabase(payload: {
         slug,
         city: payload.city,
         playing_role: payload.playing_role,
+        ...(payload.batting_style ? { batting_style: payload.batting_style } : {}),
+        ...(payload.bowling_style ? { bowling_style: payload.bowling_style } : {}),
       }),
     });
     return res.ok;
@@ -201,11 +207,13 @@ export async function updateMobileProfileInSupabase(payload: {
       `${SUPABASE_URL}/rest/v1/organizer_managed_accounts?username=eq.${encodeURIComponent(payload.username)}`,
       {
         method: 'PATCH',
-        headers,
+        headers: { ...headers, Prefer: 'return=representation' },
         body: JSON.stringify({ name: payload.name, phone: payload.phone }),
       }
     );
-    return res.ok;
+    if (!res.ok) return false;
+    const rows = await res.json().catch(() => null);
+    return Array.isArray(rows) && rows.length > 0;
   } catch {
     return false;
   }
@@ -222,11 +230,13 @@ export async function changeMobilePasswordInSupabase(payload: {
       `${SUPABASE_URL}/rest/v1/organizer_managed_accounts?username=eq.${encodeURIComponent(payload.username)}`,
       {
         method: 'PATCH',
-        headers,
+        headers: { ...headers, Prefer: 'return=representation' },
         body: JSON.stringify({ password: hashedPassword }),
       }
     );
-    return res.ok;
+    if (!res.ok) return false;
+    const rows = await res.json().catch(() => null);
+    return Array.isArray(rows) && rows.length > 0;
   } catch {
     return false;
   }

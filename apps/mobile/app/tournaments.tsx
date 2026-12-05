@@ -48,13 +48,20 @@ export default function MobileTournamentsScreen() {
     );
 
     if (result.success) {
-      await insertSupabaseRegistration({
+      const savedRemote = await insertSupabaseRegistration({
         tournament_id: selectedTournament.id,
         team_name: teamName.trim(),
         captain_name: captainName.trim(),
         captain_phone: captainPhone.trim(),
         city_village: selectedTournament.locality,
       });
+      if (!savedRemote) {
+        Alert.alert(
+          'Database Error',
+          'Could not save team registration to live database. Please check your connection and try again.'
+        );
+        return;
+      }
       Alert.alert('Success', result.message);
       setShowRegisterModal(false);
       setTeamName('');

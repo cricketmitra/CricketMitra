@@ -474,10 +474,6 @@ export default function OrganizerDashboardPage() {
 
   const approveTeam = async (id: string) => {
     const target = teamApplications.find((t) => t.id === id);
-    setTeamApplications((prev) =>
-      prev.map((t) => (t.id === id ? { ...t, status: 'approved', paymentStatus: 'verified' } : t))
-    );
-    setNotificationStatus(`✅ Spot Confirmed for ${target?.teamName}! UTR #${target?.utrNumber} verified. Entry approved.`);
     if (isSupabaseConfigured && supabase) {
       try {
         const { error } = await supabase
@@ -485,12 +481,20 @@ export default function OrganizerDashboardPage() {
           .update({ status: 'approved', payment_status: 'verified' })
           .eq('id', id);
         if (error) {
-          setNotificationStatus(`⚠️ Local approval updated, but DB sync failed: ${error.message}`);
+          setNotificationStatus(`❌ Database Error: Could not approve ${target?.teamName}: ${error.message}`);
+          setTimeout(() => setNotificationStatus(null), 5000);
+          return;
         }
-      } catch (err) {
-        console.warn('Error approving in Supabase:', err);
+      } catch (err: any) {
+        setNotificationStatus(`❌ Database Error: ${err?.message || 'Unable to reach Supabase.'}`);
+        setTimeout(() => setNotificationStatus(null), 5000);
+        return;
       }
     }
+    setTeamApplications((prev) =>
+      prev.map((t) => (t.id === id ? { ...t, status: 'approved', paymentStatus: 'verified' } : t))
+    );
+    setNotificationStatus(`✅ Spot Confirmed for ${target?.teamName}! UTR #${target?.utrNumber} verified. Entry approved.`);
 
     // Dispatch automated confirmation email
     sendTeamStatusUpdateToCaptain(
@@ -506,10 +510,6 @@ export default function OrganizerDashboardPage() {
   const rejectTeam = async (id: string, reason?: string) => {
     const defaultReason = reason || 'Incomplete Registration Details / Payment Verification Failed';
     const target = teamApplications.find((t) => t.id === id);
-    setTeamApplications((prev) =>
-      prev.map((t) => (t.id === id ? { ...t, status: 'rejected', rejectionReason: defaultReason } : t))
-    );
-    setNotificationStatus(`❌ Application rejected for ${target?.teamName}: ${defaultReason}`);
     if (isSupabaseConfigured && supabase) {
       try {
         const { error } = await supabase
@@ -517,12 +517,20 @@ export default function OrganizerDashboardPage() {
           .update({ status: 'rejected', notes: defaultReason })
           .eq('id', id);
         if (error) {
-          setNotificationStatus(`⚠️ Local rejection updated, but DB sync failed: ${error.message}`);
+          setNotificationStatus(`❌ Database Error: Could not reject ${target?.teamName}: ${error.message}`);
+          setTimeout(() => setNotificationStatus(null), 5000);
+          return;
         }
-      } catch (err) {
-        console.warn('Error rejecting in Supabase:', err);
+      } catch (err: any) {
+        setNotificationStatus(`❌ Database Error: ${err?.message || 'Unable to reach Supabase.'}`);
+        setTimeout(() => setNotificationStatus(null), 5000);
+        return;
       }
     }
+    setTeamApplications((prev) =>
+      prev.map((t) => (t.id === id ? { ...t, status: 'rejected', rejectionReason: defaultReason } : t))
+    );
+    setNotificationStatus(`❌ Application rejected for ${target?.teamName}: ${defaultReason}`);
 
     // Dispatch automated rejection email alert
     sendTeamStatusUpdateToCaptain(
