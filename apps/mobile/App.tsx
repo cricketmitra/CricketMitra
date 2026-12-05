@@ -238,7 +238,7 @@ export default function App() {
                         name: res.user.name,
                         phone: res.user.phone,
                         role: res.user.role,
-                        locality: 'Godda, Jharkhand',
+                        locality: res.user.locality || 'Godda, Jharkhand',
                         baseGround: 'CricketMitra Ground',
                         digitalId: res.user.digitalId,
                         inaamTokens: 0,

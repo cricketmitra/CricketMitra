@@ -32,6 +32,8 @@ export default function AccountSettingsModal({
     setStatusMsg(null);
     const savedRemote = await updateUserProfileInDb({
       id: session.id,
+      username: session.loginId,
+      role: session.role,
       name: name.trim(),
       phone: phone.trim(),
       locality: locality.trim(),

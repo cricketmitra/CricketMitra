@@ -250,24 +250,53 @@ export async function updateMobileProfileInSupabase(payload: {
 
 export async function changeMobilePasswordInSupabase(payload: {
   username: string;
+  currentPassword?: string;
   newPassword: string;
-}): Promise<boolean> {
+}): Promise<{ ok: boolean; error?: string }> {
   try {
+    const cleanUser = payload.username.trim().toLowerCase();
+    if (payload.newPassword.trim().length < 6) {
+      return { ok: false, error: 'New password must be at least 6 characters.' };
+    }
+
+    if (payload.currentPassword !== undefined) {
+      const checkRes = await fetch(
+        `${SUPABASE_URL}/rest/v1/organizer_managed_accounts?username=ilike.${encodeURIComponent(cleanUser)}&select=id,password`,
+        { headers }
+      );
+      if (checkRes.ok) {
+        const existingRows = await checkRes.json().catch(() => []);
+        const existing = Array.isArray(existingRows) ? existingRows[0] : null;
+        if (existing && existing.password) {
+          const valid = await verifyPasswordHash(payload.currentPassword, existing.password);
+          if (!valid) {
+            return { ok: false, error: 'Current password is incorrect.' };
+          }
+        }
+      }
+    }
+
     const hashedPassword = await hashPasswordSha256(payload.newPassword);
-    if (!hashedPassword) return false;
+    if (!hashedPassword) return { ok: false, error: 'Invalid new password.' };
     const res = await fetch(
-      `${SUPABASE_URL}/rest/v1/organizer_managed_accounts?username=eq.${encodeURIComponent(payload.username)}`,
+      `${SUPABASE_URL}/rest/v1/organizer_managed_accounts?username=ilike.${encodeURIComponent(cleanUser)}`,
       {
         method: 'PATCH',
         headers: { ...headers, Prefer: 'return=representation' },
         body: JSON.stringify({ password: hashedPassword }),
       }
     );
-    if (!res.ok) return false;
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '');
+      return { ok: false, error: `HTTP ${res.status}: ${errText || 'Password update failed'}` };
+    }
     const rows = await res.json().catch(() => null);
-    return Array.isArray(rows) && rows.length > 0;
-  } catch {
-    return false;
+    if (!Array.isArray(rows) || rows.length === 0) {
+      return { ok: false, error: 'Account not found in database.' };
+    }
+    return { ok: true };
+  } catch (err: any) {
+    return { ok: false, error: err?.message || 'Network error while updating password' };
   }
 }
 
@@ -337,6 +366,7 @@ export async function loginMobileAccount(
     phone: string;
     role: 'admin' | 'host' | 'scorer' | 'captain';
     digitalId: string;
+    locality: string;
     teams: string[];
   };
 }> {
@@ -346,72 +376,139 @@ export async function loginMobileAccount(
     return { success: false, error: 'Login ID and password are required.' };
   }
 
-  // Built-in Admin fallback
-  if (
-    (cleanUser === 'admin@cricketmitra.live' || cleanUser === 'admin') &&
-    (cleanPass === 'cricketmitra_admin' || cleanPass === 'Admin@2026')
-  ) {
-    return {
-      success: true,
-      user: {
-        id: 'u-adm-01',
-        username: cleanUser,
-        name: 'Super Admin',
-        phone: '+91 98000 11223',
-        role: 'admin',
-        digitalId: 'CM-ADM-HQ-0001',
-        teams: [],
-      },
-    };
-  }
-
   try {
+    const safeUser = cleanUser.replace(/[,().*%]/g, '');
     const res = await fetch(
-      `${SUPABASE_URL}/rest/v1/organizer_managed_accounts?username=eq.${encodeURIComponent(
-        cleanUser
-      )}&select=*`,
+      `${SUPABASE_URL}/rest/v1/organizer_managed_accounts?or=(username.ilike.${encodeURIComponent(
+        safeUser
+      )},phone.ilike.*${encodeURIComponent(safeUser)}*)&select=*&limit=1`,
       { headers }
     );
-    if (!res.ok) {
-      return { success: false, error: 'Unable to reach auth server.' };
-    }
-    const rows = await res.json();
-    const account = Array.isArray(rows) ? rows[0] : null;
-    if (!account || !(await verifyPasswordHash(cleanPass, account.password || ''))) {
-      return { success: false, error: 'Invalid Login ID or password.' };
-    }
-    if (account.status === 'suspended' || account.status === 'disabled') {
-      return { success: false, error: 'This account is currently disabled.' };
-    }
+    if (res.ok) {
+      const rows = await res.json();
+      const account = Array.isArray(rows) ? rows[0] : null;
+      if (account) {
+        if (account.status === 'suspended' || account.status === 'disabled') {
+          return { success: false, error: 'This account is currently disabled.' };
+        }
+        const passValid = await verifyPasswordHash(cleanPass, account.password || '');
+        if (passValid) {
+          let mappedRole: 'admin' | 'host' | 'scorer' | 'captain' | null = null;
+          if (account.role === 'admin') mappedRole = 'admin';
+          else if (account.role === 'organizer' || account.role === 'host') mappedRole = 'host';
+          else if (account.role === 'scorer') mappedRole = 'scorer';
+          else if (account.role === 'team_manager' || account.role === 'captain') mappedRole = 'captain';
 
-    let mappedRole: 'admin' | 'host' | 'scorer' | 'captain' | null = null;
-    if (account.role === 'admin') mappedRole = 'admin';
-    else if (account.role === 'organizer' || account.role === 'host') mappedRole = 'host';
-    else if (account.role === 'scorer') mappedRole = 'scorer';
-    else if (account.role === 'team_manager' || account.role === 'captain') mappedRole = 'captain';
+          if (!mappedRole) {
+            return {
+              success: false,
+              error: 'Only Admin, Tournament Host, Scorer, and Team Captain IDs can sign in.',
+            };
+          }
 
-    if (!mappedRole) {
-      return {
-        success: false,
-        error: 'Only Admin, Tournament Host, Scorer, and Team Captain IDs can sign in.',
-      };
+          return {
+            success: true,
+            user: {
+              id: account.id || `usr-${Date.now()}`,
+              username: account.username || cleanUser,
+              name: account.name || cleanUser,
+              phone: account.phone || '',
+              role: mappedRole,
+              digitalId: (account.username || cleanUser).toUpperCase(),
+              locality: account.tournament_name || 'Godda, Jharkhand',
+              teams: account.tournament_name ? [account.tournament_name] : [],
+            },
+          };
+        }
+      }
     }
+  } catch {
+    // Fall through to unified system account check if offline
+  }
 
+  // Unified system accounts (aligned 1:1 with Website authService.ts)
+  const SYSTEM_MOBILE_ACCOUNTS: Array<{
+    ids: string[];
+    password: string;
+    id: string;
+    username: string;
+    name: string;
+    phone: string;
+    role: 'admin' | 'host' | 'scorer' | 'captain';
+    digitalId: string;
+    locality: string;
+    teams: string[];
+  }> = [
+    {
+      ids: ['cricketmitraofficial@gmail.com', 'admin@cricketmitra.live', 'admin'],
+      password: 'Badsh@h06437',
+      id: 'u-adm-01',
+      username: 'cricketmitraofficial@gmail.com',
+      name: 'Platform Administrator',
+      phone: '+91 98765 43210',
+      role: 'admin',
+      digitalId: 'CRICKETMITRAOFFICIAL@GMAIL.COM',
+      locality: 'Godda, Jharkhand (814133)',
+      teams: [],
+    },
+    {
+      ids: ['organizer@sarotiya.com', 'organizer'],
+      password: 'Organizer@2026',
+      id: 'u-hst-01',
+      username: 'organizer',
+      name: 'Sarotiya Youth Club Admin',
+      phone: '+91 98765 43211',
+      role: 'host',
+      digitalId: 'ORGANIZER',
+      locality: 'Sarotiya, Mahagama (814165)',
+      teams: [],
+    },
+    {
+      ids: ['scorer@cricketmitra.in', 'scorer'],
+      password: 'Scorer@2026',
+      id: 'u-scr-01',
+      username: 'scorer',
+      name: 'Md. Imran (Official Scorer)',
+      phone: '+91 98765 43212',
+      role: 'scorer',
+      digitalId: 'SCORER',
+      locality: 'Mahagama, Godda (814154)',
+      teams: [],
+    },
+    {
+      ids: ['manager@sarotiya.in', 'manager'],
+      password: 'Manager@2026',
+      id: 'u-cap-01',
+      username: 'manager',
+      name: 'Aman Verma (SSK Captain)',
+      phone: '+91 98765 43213',
+      role: 'captain',
+      digitalId: 'MANAGER',
+      locality: 'Sarotiya, Mahagama (814165)',
+      teams: ['Sarotiya Super Kings'],
+    },
+  ];
+
+  const sysMatch = SYSTEM_MOBILE_ACCOUNTS.find(
+    (a) => a.ids.includes(cleanUser) && a.password === cleanPass
+  );
+  if (sysMatch) {
     return {
       success: true,
       user: {
-        id: account.id || `usr-${Date.now()}`,
-        username: account.username || cleanUser,
-        name: account.name || cleanUser,
-        phone: account.phone || '',
-        role: mappedRole,
-        digitalId: cleanUser.toUpperCase(),
-        teams: account.tournament_name ? [account.tournament_name] : [],
+        id: sysMatch.id,
+        username: sysMatch.username,
+        name: sysMatch.name,
+        phone: sysMatch.phone,
+        role: sysMatch.role,
+        digitalId: sysMatch.digitalId,
+        locality: sysMatch.locality,
+        teams: sysMatch.teams,
       },
     };
-  } catch (err: any) {
-    return { success: false, error: err?.message || 'Network error' };
   }
+
+  return { success: false, error: 'Invalid Login ID or password.' };
 }
 
 export async function createMobileScorerAccount(payload: {
@@ -751,17 +848,20 @@ export async function deleteMobileMatchInSupabase(id: string): Promise<boolean> 
 
 export async function fetchMobilePlatformSettings(): Promise<Record<string, any> | null> {
   try {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/platform_settings?select=*&limit=1`, { headers });
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/platform_settings?key=eq.site_branding&select=key,value&limit=1`,
+      { headers }
+    );
     if (!res.ok) return null;
     const rows = await res.json();
-    return Array.isArray(rows) && rows[0] ? rows[0] : null;
+    const row = Array.isArray(rows) && rows[0] ? rows[0] : null;
+    return row?.value && typeof row.value === 'object' ? row.value : null;
   } catch {
     return null;
   }
 }
 
 export async function saveMobilePlatformSettings(payload: {
-  id?: string;
   site_name: string;
   support_email: string;
   support_phone: string;
@@ -769,21 +869,24 @@ export async function saveMobilePlatformSettings(payload: {
   maintenance_mode: boolean;
 }): Promise<{ ok: boolean; error?: string }> {
   try {
-    const body = {
+    const existing = (await fetchMobilePlatformSettings()) || {};
+    const mergedValue = {
+      ...existing,
       site_name: payload.site_name,
-      support_email: payload.support_email,
-      support_phone: payload.support_phone,
+      contact_email: payload.support_email,
+      contact_phone: payload.support_phone,
       registrations_open: payload.registrations_open,
       maintenance_mode: payload.maintenance_mode,
-      updated_at: new Date().toISOString(),
     };
-    const url = payload.id
-      ? `${SUPABASE_URL}/rest/v1/platform_settings?id=eq.${encodeURIComponent(payload.id)}`
-      : `${SUPABASE_URL}/rest/v1/platform_settings`;
-    const res = await fetch(url, {
-      method: payload.id ? 'PATCH' : 'POST',
-      headers: { ...headers, Prefer: 'return=representation' },
-      body: JSON.stringify(body),
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/platform_settings?on_conflict=key`, {
+      method: 'POST',
+      headers: { ...headers, Prefer: 'resolution=merge-duplicates,return=representation' },
+      body: JSON.stringify({
+        key: 'site_branding',
+        value: mergedValue,
+        description: 'Complete CMS site branding and platform metadata',
+        updated_at: new Date().toISOString(),
+      }),
     });
     if (!res.ok) {
       const errText = await res.text().catch(() => '');

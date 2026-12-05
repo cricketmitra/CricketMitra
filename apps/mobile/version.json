@@ -1,11 +1,11 @@
 {
-  "versionCode": 22,
-  "versionName": "1.0.21",
+  "versionCode": 23,
+  "versionName": "1.0.22",
   "apkUrl": "https://github.com/cricketmitra/CricketMitra/releases/latest/download/app-release.apk",
   "changelog": [
-    "Organized Role-Based CMS Hamburger Menu (Dashboard, Tournaments, Teams, Players, Matches, Registrations, Accounts, Platform Settings)",
-    "Live Admin & Host Analytics Dashboard with Approved/Pending counts & filters",
-    "Platform Settings management connected to live Supabase database",
-    "Clean UI without duplicate buttons or clutter"
+    "1:1 Unified Login Accounts & Roles across Website and Android App",
+    "Unified Profile & Password Forms (Name, Phone, City/Locality, Photo, Current/New/Confirm Password)",
+    "Live Supabase DB persistence & verification across Web & Mobile",
+    "Organized Role-Based CMS Hamburger Menu & Analytics Dashboard"
   ]
 }

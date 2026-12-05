@@ -484,11 +484,42 @@ export async function updateTeamInDb(
 
 export async function updateUserProfileInDb(input: {
   id: string;
+  username?: string;
+  role?: string;
   name: string;
   phone?: string;
   locality?: string;
 }): Promise<boolean> {
   if (!isSupabaseConfigured || !supabase) return false;
+  const cleanUser = (input.username || '').trim().toLowerCase();
+  if (cleanUser) {
+    const { data, error } = await supabase
+      .from('organizer_managed_accounts')
+      .update({
+        name: input.name,
+        phone: input.phone || null,
+        updated_at: new Date().toISOString(),
+      })
+      .ilike('username', cleanUser)
+      .select('id');
+    if (!error && data && data.length > 0) return true;
+
+    const { error: insertError } = await supabase.from('organizer_managed_accounts').insert([
+      {
+        organizer_name: 'CricketMitra Official',
+        tournament_name: input.locality || 'All Tournaments',
+        role: input.role || 'admin',
+        name: input.name,
+        username: cleanUser,
+        password: '',
+        phone: input.phone || null,
+        assigned_match: 'All Matches',
+        status: 'active',
+      },
+    ]);
+    return !insertError;
+  }
+
   const { error } = await supabase
     .from('organizer_managed_accounts')
     .update({

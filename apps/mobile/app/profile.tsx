@@ -132,10 +132,13 @@ export default function MobileProfileScreen() {
       setAdminPlayers(Array.isArray(plys) ? plys : []);
       setAdminAccounts(Array.isArray(accs) ? accs : []);
       if (settings) {
-        setSettingsId(settings.id);
         if (settings.site_name) setSiteNameSetting(settings.site_name);
-        if (settings.support_email) setSupportEmailSetting(settings.support_email);
-        if (settings.support_phone) setSupportPhoneSetting(settings.support_phone);
+        if (settings.contact_email || settings.support_email) {
+          setSupportEmailSetting(settings.contact_email || settings.support_email);
+        }
+        if (settings.contact_phone || settings.support_phone) {
+          setSupportPhoneSetting(settings.contact_phone || settings.support_phone);
+        }
         if (typeof settings.registrations_open === 'boolean') setRegsOpenSetting(settings.registrations_open);
         if (typeof settings.maintenance_mode === 'boolean') setMaintenanceSetting(settings.maintenance_mode);
       }
@@ -147,14 +150,18 @@ export default function MobileProfileScreen() {
   };
   const [editName, setEditName] = useState(currentUser.name);
   const [editPhone, setEditPhone] = useState(currentUser.phone);
+  const [editLocality, setEditLocality] = useState(currentUser.locality);
 
   useEffect(() => {
     setEditName(currentUser.name);
     setEditPhone(currentUser.phone);
-  }, [currentUser.name, currentUser.phone]);
+    setEditLocality(currentUser.locality);
+  }, [currentUser.name, currentUser.phone, currentUser.locality]);
   const [editPhotoData, setEditPhotoData] = useState('');
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [currentPasswordInput, setCurrentPasswordInput] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [confirmPasswordInput, setConfirmPasswordInput] = useState('');
   const [teamEditName, setTeamEditName] = useState(currentUser.teams[0] || 'Mahagama Royals');
   const [newPlayerName, setNewPlayerName] = useState('');
   const [newPlayerRole, setNewPlayerRole] = useState('Batsman');
@@ -544,7 +551,7 @@ export default function MobileProfileScreen() {
       {/* App Info Footer */}
       <View style={[styles.sectionCard, { alignItems: 'center' }]}>
         <Text style={styles.appInfoTitle}>CricketMitra Mobile (Android)</Text>
-        <Text style={styles.appInfoSub}>Version 1.0.21 • Package: in.cricketmitra.app</Text>
+        <Text style={styles.appInfoSub}>Version 1.0.22 • Package: in.cricketmitra.app</Text>
         <Text style={[styles.appInfoSub, { color: '#102D24', fontWeight: '800', marginTop: 4 }]}>
           Developed &amp; Designed by Muzaffar Iqbal Ishaati
         </Text>
@@ -597,6 +604,21 @@ export default function MobileProfileScreen() {
                 onChangeText={setEditPhone}
                 keyboardType="phone-pad"
               />
+              <Text style={styles.toolSub}>City / Locality</Text>
+              <TextInput
+                style={{
+                  backgroundColor: '#F8FAFC',
+                  borderWidth: 1,
+                  borderColor: '#CBD5E1',
+                  borderRadius: 10,
+                  padding: 10,
+                  marginBottom: 12,
+                  color: '#0F172A',
+                }}
+                value={editLocality}
+                onChangeText={setEditLocality}
+                placeholder="e.g. Sarotiya, Mahagama (Godda)"
+              />
               <TouchableOpacity
                 style={[styles.switchRoleBtn, { justifyContent: 'center', marginBottom: 16 }]}
                 onPress={async () => {
@@ -628,6 +650,7 @@ export default function MobileProfileScreen() {
                     username: accountUsername,
                     name: trimmedName,
                     phone: trimmedPhone,
+                    locality: editLocality.trim() || currentUser.locality,
                   });
                   Alert.alert(
                     'Profile Updated',
@@ -677,7 +700,39 @@ export default function MobileProfileScreen() {
                 </Text>
               </TouchableOpacity>
 
+              <Text style={styles.toolSub}>Current Password</Text>
+              <TextInput
+                style={{
+                  backgroundColor: '#F8FAFC',
+                  borderWidth: 1,
+                  borderColor: '#CBD5E1',
+                  borderRadius: 10,
+                  padding: 10,
+                  marginBottom: 10,
+                  color: '#0F172A',
+                }}
+                secureTextEntry
+                placeholder="Enter current password"
+                value={currentPasswordInput}
+                onChangeText={setCurrentPasswordInput}
+              />
               <Text style={styles.toolSub}>New Password (min 6 chars)</Text>
+              <TextInput
+                style={{
+                  backgroundColor: '#F8FAFC',
+                  borderWidth: 1,
+                  borderColor: '#CBD5E1',
+                  borderRadius: 10,
+                  padding: 10,
+                  marginBottom: 10,
+                  color: '#0F172A',
+                }}
+                secureTextEntry
+                placeholder="Enter new password"
+                value={newPassword}
+                onChangeText={setNewPassword}
+              />
+              <Text style={styles.toolSub}>Confirm New Password</Text>
               <TextInput
                 style={{
                   backgroundColor: '#F8FAFC',
@@ -689,9 +744,9 @@ export default function MobileProfileScreen() {
                   color: '#0F172A',
                 }}
                 secureTextEntry
-                placeholder="Enter new password"
-                value={newPassword}
-                onChangeText={setNewPassword}
+                placeholder="Re-enter new password"
+                value={confirmPasswordInput}
+                onChangeText={setConfirmPasswordInput}
               />
               <TouchableOpacity
                 style={[
@@ -699,24 +754,31 @@ export default function MobileProfileScreen() {
                   { justifyContent: 'center', backgroundColor: '#102D24' },
                 ]}
                 onPress={async () => {
-                  if (newPassword.length < 6) {
+                  if (newPassword.trim().length < 6) {
                     Alert.alert('Error', 'Password must be at least 6 characters.');
+                    return;
+                  }
+                  if (newPassword !== confirmPasswordInput) {
+                    Alert.alert('Error', 'New password and confirm password do not match.');
                     return;
                   }
                   const accountUsername =
                     currentUser.username ||
                     (currentUser.digitalId ? currentUser.digitalId.toLowerCase() : '') ||
                     currentUser.role;
-                  const ok = await changeMobilePasswordInSupabase({
+                  const res = await changeMobilePasswordInSupabase({
                     username: accountUsername,
+                    currentPassword: currentPasswordInput,
                     newPassword,
                   });
-                  if (ok) {
+                  if (res.ok) {
+                    setCurrentPasswordInput('');
                     setNewPassword('');
-                    Alert.alert('Success', 'Password updated in Supabase!');
+                    setConfirmPasswordInput('');
+                    Alert.alert('Success', 'Password updated in live Supabase database!');
                     setShowAccountModal(false);
                   } else {
-                    Alert.alert('Update Failed', 'Could not update password in Supabase.');
+                    Alert.alert('Update Failed', res.error || 'Could not update password in Supabase.');
                   }
                 }}
               >
@@ -1429,7 +1491,6 @@ export default function MobileProfileScreen() {
                     onPress={async () => {
                       setSavingSettings(true);
                       const res = await saveMobilePlatformSettings({
-                        id: settingsId,
                         site_name: siteNameSetting.trim() || 'CricketMitra',
                         support_email: supportEmailSetting.trim(),
                         support_phone: supportPhoneSetting.trim(),
