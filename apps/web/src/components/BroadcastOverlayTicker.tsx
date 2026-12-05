@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Match, MatchScoreSnapshot } from '../shared/types/index';
+import { supabase, isSupabaseConfigured } from '../lib/supabaseClient';
 
 interface BroadcastOverlayTickerProps {
   match: Match;
@@ -11,17 +12,49 @@ interface BroadcastOverlayTickerProps {
 
 export default function BroadcastOverlayTicker({
   match,
-  snapshot,
+  snapshot: initialSnapshot,
 }: BroadcastOverlayTickerProps) {
   const router = useRouter();
+  const [snapshot, setSnapshot] = useState<MatchScoreSnapshot>(initialSnapshot);
 
-  // Auto-refresh every 5 seconds so YouTube/OBS viewers see real-time ball updates
+  useEffect(() => {
+    setSnapshot(initialSnapshot);
+  }, [initialSnapshot]);
+
+  // Supabase Realtime (<200ms) + 10s fallback refresh
   useEffect(() => {
     const id = setInterval(() => {
       router.refresh();
-    }, 5000);
-    return () => clearInterval(id);
-  }, [router]);
+    }, 10000);
+
+    if (!isSupabaseConfigured || !supabase) {
+      return () => clearInterval(id);
+    }
+
+    const channel = supabase
+      .channel(`overlay-${match.id}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'match_score_snapshots',
+          filter: `match_id=eq.${match.id}`,
+        },
+        (payload) => {
+          const nextSnap = (payload.new as { snapshot?: Partial<MatchScoreSnapshot> })?.snapshot;
+          if (nextSnap) {
+            setSnapshot((prev) => ({ ...prev, ...nextSnap }));
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      clearInterval(id);
+      supabase?.removeChannel(channel);
+    };
+  }, [router, match.id]);
 
   return (
     <div className="fixed inset-0 pointer-events-none flex flex-col justify-end p-4 sm:p-6 bg-transparent">

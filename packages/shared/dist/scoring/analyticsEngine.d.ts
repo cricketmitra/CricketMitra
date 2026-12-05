@@ -58,6 +58,22 @@ export declare function computeRunDistribution(input: {
 }): RunDistribution;
 export declare const SHOT_ZONES: readonly ["Deep Cover", "Extra Cover", "Long Off", "Straight", "Long On", "Deep Mid-Wicket", "Square Leg", "Fine Leg", "Third Man", "Deep Point"];
 export type ShotZone = (typeof SHOT_ZONES)[number];
+export interface WagonWheelSector {
+    zone: ShotZone;
+    angleDeg: number;
+    runs: number;
+    fours: number;
+    sixes: number;
+    shots: number;
+    percentage: number;
+}
+/**
+ * Computes polar Wagon Wheel sectors across 10 fielding zones.
+ */
+export declare function computeWagonWheelZones(shots: Array<{
+    zone: string;
+    runs: number;
+}>): WagonWheelSector[];
 /**
  * Generates CricHeroes-style ball-by-ball commentary enriched with shot zone & context.
  */

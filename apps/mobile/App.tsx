@@ -11,6 +11,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { MobileRoute, navStore } from './lib/navStore';
 import { cricketStore } from './lib/cricketStore';
+import { offlineScoringDb } from './lib/sqliteStore';
 import InAppUpdaterModal from './components/InAppUpdaterModal';
 
 import MobileHomeScreen from './app/index';
@@ -84,7 +85,14 @@ export default function App() {
 
   useEffect(() => {
     cricketStore.syncFromSupabase();
-    return navStore.subscribe(setRoute);
+    const syncTimer = setInterval(() => {
+      offlineScoringDb.flushSyncQueue().catch(() => {});
+    }, 20000);
+    const unsub = navStore.subscribe(setRoute);
+    return () => {
+      clearInterval(syncTimer);
+      unsub();
+    };
   }, []);
 
   const isSubRoute = route === 'scorer' || route === 'players';

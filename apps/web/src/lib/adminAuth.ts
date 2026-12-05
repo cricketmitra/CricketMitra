@@ -25,6 +25,13 @@ const ADMIN_STORAGE_KEY = 'cricketmitra_admin_session';
 
 export function verifyAdminCredentials(loginId: string, password: string): boolean {
   const normalizedInput = loginId.trim().toLowerCase();
+  const envLoginId = process.env.NEXT_PUBLIC_ADMIN_LOGIN_ID?.trim().toLowerCase();
+  const envPassword = process.env.NEXT_PUBLIC_ADMIN_PASSWORD;
+
+  if (envLoginId && envPassword) {
+    return normalizedInput === envLoginId && password === envPassword;
+  }
+
   const validId =
     normalizedInput === DEFAULT_ADMIN_CREDENTIALS.loginId.toLowerCase() ||
     normalizedInput === DEFAULT_ADMIN_CREDENTIALS.username.toLowerCase() ||

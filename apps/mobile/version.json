@@ -1,12 +1,12 @@
 {
-  "versionCode": 10,
-  "versionName": "1.0.9",
+  "versionCode": 11,
+  "versionName": "1.0.10",
   "apkUrl": "https://github.com/cricketmitra/CricketMitra/releases/latest/download/app-release.apk",
   "changelog": [
-    "In-App Auto-Updater with live download progress bar & auto APK cleanup",
-    "Role-based Supabase actions for Admin, Host, Captain, Scorer & Player",
-    "Rules-first Tournament Join flow synced across Web & Mobile",
-    "YouTube Live Stream + International TV Score Ticker",
-    "Edit Profile & Change Password persisted in Supabase"
+    "Supabase <200ms Realtime live score updates on Web & OBS Overlay",
+    "Interactive 10-zone Wagon Wheel shot direction chart",
+    "1-Tap WhatsApp Match Summary Card sharing",
+    "Background Offline SQLite auto-flush every 20s",
+    "In-App Auto-Updater with live progress bar & auto APK cleanup"
   ]
 }

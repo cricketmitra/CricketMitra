@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   computeInningsChartSeries,
   computeRunDistribution,
+  computeWagonWheelZones,
   generateBallCommentary,
   classifyPlayerArchetypes,
 } from '../src/scoring/analyticsEngine';
@@ -87,5 +88,16 @@ describe('Analytics & MVP Engine', () => {
       getYouTubeEmbedUrl('https://www.youtube.com/live/dQw4w9WgXcQ'),
       'https://www.youtube.com/embed/dQw4w9WgXcQ?rel=0&modestbranding=1&playsinline=1'
     );
+  });
+
+  it('computes Wagon Wheel sectors across fielding zones', () => {
+    const sectors = computeWagonWheelZones([
+      { zone: 'Deep Mid-Wicket', runs: 6 },
+      { zone: 'Deep Cover', runs: 4 },
+    ]);
+    assert.equal(sectors.length, 10);
+    const midWicket = sectors.find((s) => s.zone === 'Deep Mid-Wicket');
+    assert.equal(midWicket?.sixes, 1);
+    assert.equal(midWicket?.percentage, 60);
   });
 });

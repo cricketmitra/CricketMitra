@@ -134,6 +134,51 @@ export const SHOT_ZONES = [
 
 export type ShotZone = (typeof SHOT_ZONES)[number];
 
+export interface WagonWheelSector {
+  zone: ShotZone;
+  angleDeg: number;
+  runs: number;
+  fours: number;
+  sixes: number;
+  shots: number;
+  percentage: number;
+}
+
+/**
+ * Computes polar Wagon Wheel sectors across 10 fielding zones.
+ */
+export function computeWagonWheelZones(
+  shots: Array<{ zone: string; runs: number }>
+): WagonWheelSector[] {
+  const counts = new Map<ShotZone, { runs: number; fours: number; sixes: number; shots: number }>();
+  for (const z of SHOT_ZONES) {
+    counts.set(z, { runs: 0, fours: 0, sixes: 0, shots: 0 });
+  }
+  let totalRuns = 0;
+  for (const s of shots) {
+    const zone = SHOT_ZONES.find((z) => z.toLowerCase() === s.zone.toLowerCase()) ?? 'Straight';
+    const entry = counts.get(zone)!;
+    entry.runs += s.runs;
+    entry.shots += 1;
+    if (s.runs === 4) entry.fours += 1;
+    if (s.runs === 6) entry.sixes += 1;
+    totalRuns += s.runs;
+  }
+
+  return SHOT_ZONES.map((zone, idx) => {
+    const entry = counts.get(zone)!;
+    return {
+      zone,
+      angleDeg: idx * (360 / SHOT_ZONES.length),
+      runs: entry.runs,
+      fours: entry.fours,
+      sixes: entry.sixes,
+      shots: entry.shots,
+      percentage: totalRuns > 0 ? Number(((entry.runs / totalRuns) * 100).toFixed(1)) : 0,
+    };
+  });
+}
+
 /**
  * Generates CricHeroes-style ball-by-ball commentary enriched with shot zone & context.
  */

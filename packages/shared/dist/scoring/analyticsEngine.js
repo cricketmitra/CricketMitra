@@ -7,6 +7,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.SHOT_ZONES = void 0;
 exports.computeInningsChartSeries = computeInningsChartSeries;
 exports.computeRunDistribution = computeRunDistribution;
+exports.computeWagonWheelZones = computeWagonWheelZones;
 exports.generateBallCommentary = generateBallCommentary;
 exports.classifyPlayerArchetypes = classifyPlayerArchetypes;
 /**
@@ -74,6 +75,39 @@ exports.SHOT_ZONES = [
     'Third Man',
     'Deep Point',
 ];
+/**
+ * Computes polar Wagon Wheel sectors across 10 fielding zones.
+ */
+function computeWagonWheelZones(shots) {
+    const counts = new Map();
+    for (const z of exports.SHOT_ZONES) {
+        counts.set(z, { runs: 0, fours: 0, sixes: 0, shots: 0 });
+    }
+    let totalRuns = 0;
+    for (const s of shots) {
+        const zone = exports.SHOT_ZONES.find((z) => z.toLowerCase() === s.zone.toLowerCase()) ?? 'Straight';
+        const entry = counts.get(zone);
+        entry.runs += s.runs;
+        entry.shots += 1;
+        if (s.runs === 4)
+            entry.fours += 1;
+        if (s.runs === 6)
+            entry.sixes += 1;
+        totalRuns += s.runs;
+    }
+    return exports.SHOT_ZONES.map((zone, idx) => {
+        const entry = counts.get(zone);
+        return {
+            zone,
+            angleDeg: idx * (360 / exports.SHOT_ZONES.length),
+            runs: entry.runs,
+            fours: entry.fours,
+            sixes: entry.sixes,
+            shots: entry.shots,
+            percentage: totalRuns > 0 ? Number(((entry.runs / totalRuns) * 100).toFixed(1)) : 0,
+        };
+    });
+}
 /**
  * Generates CricHeroes-style ball-by-ball commentary enriched with shot zone & context.
  */

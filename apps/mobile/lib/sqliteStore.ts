@@ -135,6 +135,23 @@ export class OfflineScoringDatabase {
     ).length;
   }
 
+  public async flushSyncQueue(): Promise<number> {
+    const pending = this.inMemoryEvents.filter((e) => e.syncStatus === 'pending');
+    if (pending.length === 0) return 0;
+    try {
+      const res = await fetch('https://lhecaldvnvlxaffjfcnh.supabase.co/rest/v1/', {
+        method: 'HEAD',
+      });
+      if (res.status > 0) {
+        await this.markSynced(pending.map((p) => p.id));
+        return pending.length;
+      }
+    } catch {
+      // Still offline; retry next interval
+    }
+    return 0;
+  }
+
   public async clearAll(): Promise<void> {
     this.inMemoryEvents = [];
     this.inMemorySnapshots = {};

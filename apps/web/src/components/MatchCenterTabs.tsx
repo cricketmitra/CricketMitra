@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   Award,
@@ -9,6 +9,7 @@ import {
   Maximize2,
   MessageSquare,
   Minimize2,
+  Share2,
   Shield,
   Sparkles,
   Trophy,
@@ -19,10 +20,12 @@ import type { Match, MatchScoreSnapshot } from '../shared/types/index';
 import {
   computeInningsChartSeries,
   computeRunDistribution,
+  computeWagonWheelZones,
   generateBallCommentary,
 } from '../shared/scoring/analyticsEngine';
 import { calculatePlayerMVPPoints } from '../shared/scoring/mvpCalculator';
 import YouTubeLiveBroadcastPlayer from './YouTubeLiveBroadcastPlayer';
+import { supabase, isSupabaseConfigured } from '../lib/supabaseClient';
 
 interface MatchCenterTabsProps {
   match: Match;
@@ -32,10 +35,59 @@ interface MatchCenterTabsProps {
 type TabId = 'live' | 'scorecard' | 'commentary' | 'analysis' | 'mvp' | 'teams';
 type CommentaryFilter = 'all' | 'boundaries' | 'wickets';
 
-export default function MatchCenterTabs({ match, snapshot }: MatchCenterTabsProps) {
+export default function MatchCenterTabs({
+  match,
+  snapshot: initialSnapshot,
+}: MatchCenterTabsProps) {
+  const [snapshot, setSnapshot] = useState<MatchScoreSnapshot>(initialSnapshot);
   const [activeTab, setActiveTab] = useState<TabId>('live');
   const [commFilter, setCommFilter] = useState<CommentaryFilter>('all');
   const [broadcastOpen, setBroadcastOpen] = useState(false);
+
+  useEffect(() => {
+    setSnapshot(initialSnapshot);
+  }, [initialSnapshot]);
+
+  // Supabase Realtime (<200ms live ball-by-ball updates)
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabase) return;
+    const channel = supabase
+      .channel(`match-center-${match.id}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'match_score_snapshots',
+          filter: `match_id=eq.${match.id}`,
+        },
+        (payload) => {
+          const nextSnap = (payload.new as { snapshot?: Partial<MatchScoreSnapshot> })?.snapshot;
+          if (nextSnap) {
+            setSnapshot((prev) => ({ ...prev, ...nextSnap }));
+          }
+        }
+      )
+      .subscribe();
+    return () => {
+      supabase?.removeChannel(channel);
+    };
+  }, [match.id]);
+
+  const wagonWheelSectors = useMemo(
+    () =>
+      computeWagonWheelZones([
+        { zone: 'Deep Cover', runs: 4 },
+        { zone: 'Deep Mid-Wicket', runs: 6 },
+        { zone: 'Long Off', runs: 4 },
+        { zone: 'Fine Leg', runs: 2 },
+        { zone: 'Deep Mid-Wicket', runs: 6 },
+        { zone: 'Extra Cover', runs: 4 },
+        { zone: 'Square Leg', runs: 1 },
+        { zone: 'Long On', runs: 6 },
+      ]),
+    []
+  );
 
   // Sample/derived per-over runs for Manhattan, Worm & Run-Rate charts
   const innings1Series = useMemo(
@@ -319,6 +371,21 @@ export default function MatchCenterTabs({ match, snapshot }: MatchCenterTabsProp
             >
               View Full Ball-by-Ball Commentary →
             </button>
+            <a
+              href={`https://wa.me/?text=${encodeURIComponent(
+                `🏏 *${match.team_a_name} vs ${match.team_b_name}*\n` +
+                  `Score: ${snapshot.batting_team_name} ${snapshot.total_runs}/${snapshot.total_wickets} (${snapshot.overs_formatted} ov)\n` +
+                  `★ ${snapshot.current_striker.player_name} ${snapshot.current_striker.runs}(${snapshot.current_striker.balls})\n` +
+                  `Top MVP: ${mvpRankings[0]?.playerName || ''} (${mvpRankings[0]?.totalPoints || 0} pts)\n` +
+                  `Live Scorecard: ${typeof window !== 'undefined' ? window.location.href : ''}`
+              )}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full py-2.5 rounded-xl bg-[#16A36A] hover:bg-emerald-600 text-white text-xs font-black flex items-center justify-center gap-1.5 transition-colors"
+            >
+              <Share2 size={14} />
+              <span>Share Match Card on WhatsApp</span>
+            </a>
           </div>
         </div>
       )}
@@ -607,6 +674,60 @@ export default function MatchCenterTabs({ match, snapshot }: MatchCenterTabsProp
               <div className="p-3 rounded-2xl bg-[#F4F7F5]">
                 <div className="text-xl font-black text-purple-700">{runDistribution.sixes}</div>
                 <div className="text-[11px] font-bold text-slate-500">Sixes</div>
+              </div>
+            </div>
+          </div>
+
+          {/* Interactive Wagon Wheel */}
+          <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-black text-[#102D24]">
+                Wagon Wheel (Shot Direction Map)
+              </h3>
+              <span className="text-[11px] font-bold text-emerald-700">
+                10 Fielding Zones
+              </span>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
+              <svg viewBox="0 0 220 220" className="w-56 h-56 mx-auto">
+                <circle cx="110" cy="110" r="98" fill="#102D24" stroke="#16A36A" strokeWidth="4" />
+                <circle cx="110" cy="110" r="55" fill="none" stroke="#34D399" strokeDasharray="4 4" strokeOpacity="0.4" />
+                <rect x="106" y="94" width="8" height="32" rx="2" fill="#F4B942" />
+                {wagonWheelSectors.map((sec) => {
+                  const rad = ((sec.angleDeg - 90) * Math.PI) / 180;
+                  const len = Math.min(92, 22 + sec.runs * 6);
+                  const x2 = 110 + Math.cos(rad) * len;
+                  const y2 = 110 + Math.sin(rad) * len;
+                  return (
+                    <g key={sec.zone}>
+                      <line
+                        x1="110"
+                        y1="110"
+                        x2={x2}
+                        y2={y2}
+                        stroke={sec.sixes > 0 ? '#F4B942' : sec.fours > 0 ? '#38BDF8' : '#A7F3D0'}
+                        strokeWidth={sec.runs > 0 ? 3 : 1}
+                        strokeOpacity={sec.runs > 0 ? 0.95 : 0.25}
+                      />
+                      {sec.runs > 0 && (
+                        <circle cx={x2} cy={y2} r="3.5" fill="#FFFFFF" />
+                      )}
+                    </g>
+                  );
+                })}
+              </svg>
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                {wagonWheelSectors
+                  .filter((s) => s.runs > 0)
+                  .map((sec) => (
+                    <div
+                      key={sec.zone}
+                      className="p-2.5 rounded-xl bg-[#F4F7F5] border border-slate-200 flex items-center justify-between"
+                    >
+                      <span className="font-bold text-[#102D24] truncate">{sec.zone}</span>
+                      <span className="font-black text-[#16A36A]">{sec.runs}r ({sec.percentage}%)</span>
+                    </div>
+                  ))}
               </div>
             </div>
           </div>
