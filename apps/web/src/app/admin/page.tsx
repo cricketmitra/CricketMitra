@@ -1436,22 +1436,9 @@ export default function AdminCMSPage() {
             <div className="space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <h2 className="text-2xl font-black text-[#102D24]">Tournament Team Entries Directory</h2>
+                  <h2 className="text-2xl font-black text-[#102D24]">Tournament Team Registrations</h2>
                   <p className="text-xs text-slate-500">
-                    Platform-wide read-only log of team registrations across all hosted tournaments.
-                  </p>
-                </div>
-              </div>
-
-              {/* Strict Scope Alert */}
-              <div className="p-4 bg-emerald-50 rounded-2xl border border-emerald-200 text-xs text-emerald-950 flex items-start gap-2.5">
-                <ShieldCheck size={20} className="text-[#16A36A] shrink-0 mt-0.5" />
-                <div className="space-y-1">
-                  <div className="font-bold text-emerald-900">
-                    Host Autonomy Rule: Team Approvals are Exclusively Handled by Tournament Hosts
-                  </div>
-                  <p className="text-emerald-800 leading-relaxed">
-                    Under the CricketMitra platform architecture, individual tournament hosts approve or reject incoming team applications and verify UPI payments from their Organizer Dashboard (<Link href="/dashboard" className="underline font-bold text-emerald-950">/dashboard</Link>). Platform Admin does not interfere in ground-level team selections.
+                    Approve or reject incoming team applications and verify entry fee payments across all tournaments.
                   </p>
                 </div>
               </div>

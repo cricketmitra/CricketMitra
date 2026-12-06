@@ -199,7 +199,34 @@ export async function addMobilePlayerToSupabase(payload: {
   bowling_style?: string;
 }): Promise<boolean> {
   try {
-    const slug = `${payload.full_name
+    // Prevent duplicate player creation: check global persistent players registry first
+    const cleanName = payload.full_name.trim();
+    const cleanCity = payload.city.trim();
+    const dupRes = await fetch(
+      `${SUPABASE_URL}/rest/v1/players?full_name=ilike.${encodeURIComponent(
+        cleanName
+      )}&select=id,full_name,city&limit=5`,
+      { headers }
+    );
+    if (dupRes.ok) {
+      const existing = await dupRes.json();
+      if (
+        Array.isArray(existing) &&
+        existing.some(
+          (p: any) =>
+            String(p.full_name || '').toLowerCase() === cleanName.toLowerCase() &&
+            (!cleanCity ||
+              String(p.city || '')
+                .toLowerCase()
+                .includes(cleanCity.split(',')[0].trim().toLowerCase()))
+        )
+      ) {
+        // Player already exists with lifetime records — reuse permanent record without duplicating
+        return true;
+      }
+    }
+
+    const slug = `${cleanName
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-|-$/g, '')}-${Date.now().toString().slice(-4)}`;
@@ -207,9 +234,9 @@ export async function addMobilePlayerToSupabase(payload: {
       method: 'POST',
       headers,
       body: JSON.stringify({
-        full_name: payload.full_name,
+        full_name: cleanName,
         slug,
-        city: payload.city,
+        city: cleanCity,
         playing_role: payload.playing_role,
         ...(payload.batting_style ? { batting_style: payload.batting_style } : {}),
         ...(payload.bowling_style ? { bowling_style: payload.bowling_style } : {}),
@@ -218,6 +245,24 @@ export async function addMobilePlayerToSupabase(payload: {
     return res.ok;
   } catch {
     return false;
+  }
+}
+
+export async function searchGlobalPlayersInSupabase(query: string) {
+  const q = query.trim();
+  if (q.length < 2) return [];
+  try {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/players?or=(full_name.ilike.*${encodeURIComponent(
+        q
+      )}*,city.ilike.*${encodeURIComponent(q)}*,slug.ilike.*${encodeURIComponent(
+        q
+      )}*)&select=id,full_name,city,playing_role,matches,runs,wickets&limit=8`,
+      { headers }
+    );
+    return res.ok ? await res.json() : [];
+  } catch {
+    return [];
   }
 }
 

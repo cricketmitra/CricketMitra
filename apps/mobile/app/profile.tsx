@@ -34,6 +34,7 @@ import {
   deleteMobilePlayerInSupabase,
   fetchMobileTeamPlayers,
   createMobileMatchInSupabase,
+  searchGlobalPlayersInSupabase,
   fetchMobileTeams,
   createMobileTeamInSupabase,
   deleteMobileTeamInSupabase,
@@ -165,6 +166,7 @@ export default function MobileProfileScreen() {
   const [teamEditName, setTeamEditName] = useState(currentUser.teams[0] || 'Mahagama Royals');
   const [newPlayerName, setNewPlayerName] = useState('');
   const [newPlayerRole, setNewPlayerRole] = useState('Batsman');
+  const [playerSuggestions, setPlayerSuggestions] = useState<any[]>([]);
   const [pendingCount, setPendingCount] = useState(0);
 
   const handleProfileAction = (action: ProfileAction) => {
@@ -673,7 +675,7 @@ export default function MobileProfileScreen() {
                 <Text style={[styles.switchRoleBtnText, { flex: 0 }]}>Save Team Profile</Text>
               </TouchableOpacity>
 
-              <Text style={styles.toolSub}>Add New Squad Player</Text>
+              <Text style={styles.toolSub}>Add Squad Player (Auto-Checks Global Player Registry)</Text>
               <TextInput
                 style={{
                   backgroundColor: '#F8FAFC',
@@ -684,10 +686,47 @@ export default function MobileProfileScreen() {
                   marginBottom: 8,
                   color: '#0F172A',
                 }}
-                placeholder="Player Full Name"
+                placeholder="Search by Name, Phone or City (e.g. Vicky, Sarotiya)"
                 value={newPlayerName}
-                onChangeText={setNewPlayerName}
+                onChangeText={async (txt) => {
+                  setNewPlayerName(txt);
+                  if (txt.trim().length >= 2) {
+                    const matches = await searchGlobalPlayersInSupabase(txt);
+                    setPlayerSuggestions(Array.isArray(matches) ? matches : []);
+                  } else {
+                    setPlayerSuggestions([]);
+                  }
+                }}
               />
+              {playerSuggestions.length > 0 && (
+                <View style={{ backgroundColor: '#ECFDF5', borderRadius: 10, borderWidth: 1, borderColor: '#16A36A', padding: 8, marginBottom: 10 }}>
+                  <Text style={{ fontSize: 10, fontWeight: '900', color: '#065F46', marginBottom: 4 }}>
+                    EXISTING PLATFORM PLAYERS FOUND (TAP TO SELECT &amp; KEEP HISTORY):
+                  </Text>
+                  {playerSuggestions.map((sp) => (
+                    <TouchableOpacity
+                      key={sp.id}
+                      onPress={() => {
+                        setNewPlayerName(sp.full_name || '');
+                        setNewPlayerRole(sp.playing_role || 'Batsman');
+                        setPlayerSuggestions([]);
+                        Alert.alert(
+                          'Permanent Player Selected',
+                          `Linked "${sp.full_name}" (${sp.city || 'Godda'}) — ${sp.matches || 0} Matches, ${sp.runs || 0} Runs, ${sp.wickets || 0} Wickets preserved!`
+                        );
+                      }}
+                      style={{ paddingVertical: 6, borderTopWidth: 1, borderTopColor: '#A7F3D0' }}
+                    >
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: '#102D24' }}>
+                        {sp.full_name} ({sp.playing_role || 'Player'})
+                      </Text>
+                      <Text style={{ fontSize: 10, color: '#065F46' }}>
+                        📍 {sp.city || 'Godda'} • {sp.matches || 0}M • {sp.runs || 0}R • {sp.wickets || 0}W
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              )}
               <TextInput
                 style={{
                   backgroundColor: '#F8FAFC',

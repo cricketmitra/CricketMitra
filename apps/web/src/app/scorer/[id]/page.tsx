@@ -1,9 +1,10 @@
 import React from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { getScoreSnapshot } from '../../../lib/supabaseClient';
+import { getMatchById, getScoreSnapshot, getTournaments } from '../../../lib/supabaseClient';
 import ScoringConsole from '../../../components/ScoringConsole';
 import ScorerToolsPanel from '../../../components/ScorerToolsPanel';
+import ScorerUrlGuard from '../../../components/ScorerUrlGuard';
 import { ArrowLeft } from 'lucide-react';
 
 export const revalidate = 0; // Dynamic scoring page
@@ -14,11 +15,18 @@ export default async function ScorerPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const snapshot = await getScoreSnapshot(id);
+  const [snapshot, match, tournaments] = await Promise.all([
+    getScoreSnapshot(id),
+    getMatchById(id),
+    getTournaments().catch(() => []),
+  ]);
 
   if (!snapshot) {
     notFound();
   }
+
+  const tournamentName =
+    tournaments.find((t) => t.id === match?.tournament_id)?.name || 'CricketMitra Tournament';
 
   return (
     <div className="min-h-screen bg-[#F4F7F5] pb-16">
@@ -44,12 +52,14 @@ export default async function ScorerPage({
         </div>
       </div>
 
-      <ScorerToolsPanel
-        matchId={id}
-        teamAName={snapshot.batting_team_name || 'Team A'}
-        teamBName={snapshot.bowling_team_name || 'Team B'}
-      />
-      <ScoringConsole initialSnapshot={snapshot} />
+      <ScorerUrlGuard tournamentName={tournamentName}>
+        <ScorerToolsPanel
+          matchId={id}
+          teamAName={snapshot.batting_team_name || 'Team A'}
+          teamBName={snapshot.bowling_team_name || 'Team B'}
+        />
+        <ScoringConsole initialSnapshot={snapshot} />
+      </ScorerUrlGuard>
     </div>
   );
 }

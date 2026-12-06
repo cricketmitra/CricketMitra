@@ -109,9 +109,39 @@ export default function MobileCmsScreen({ section }: { section: CmsSection }) {
         fetchMobileManagedAccounts(),
         fetchMobilePlatformSettings(),
       ]);
-      setRegs(Array.isArray(r) ? r : []);
-      setTournaments(Array.isArray(t) ? t : []);
-      setMatches(Array.isArray(m) ? m : []);
+      const hostTourn = (currentUser.teams?.[0] || '').trim().toLowerCase();
+      const isScopedHost =
+        currentUser.role === 'host' &&
+        hostTourn &&
+        hostTourn !== 'all tournaments' &&
+        hostTourn !== 'cricketmitra';
+
+      const allTourns = Array.isArray(t) ? t : [];
+      const scopedTourns = isScopedHost
+        ? allTourns.filter((tr: any) =>
+            String(tr.name || '').toLowerCase().includes(hostTourn) ||
+            hostTourn.includes(String(tr.name || '').toLowerCase())
+          )
+        : allTourns;
+      const scopedTournIds = new Set(scopedTourns.map((tr: any) => tr.id));
+
+      const allRegs = Array.isArray(r) ? r : [];
+      const scopedRegs = isScopedHost
+        ? allRegs.filter(
+            (reg: any) =>
+              scopedTournIds.has(reg.tournament_id) ||
+              String(reg.tournament_name || '').toLowerCase().includes(hostTourn)
+          )
+        : allRegs;
+
+      const allMatches = Array.isArray(m) ? m : [];
+      const scopedMatches = isScopedHost
+        ? allMatches.filter((mt: any) => scopedTournIds.has(mt.tournament_id))
+        : allMatches;
+
+      setRegs(scopedRegs);
+      setTournaments(scopedTourns);
+      setMatches(scopedMatches);
       setTeams(Array.isArray(tm) ? tm : []);
       setPlayers(Array.isArray(p) ? p : []);
       setAccounts(Array.isArray(a) ? a : []);
