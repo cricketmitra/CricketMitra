@@ -65,15 +65,33 @@ export default function BroadcastOverlayTicker({
     ? { label: 'CRACKING FOUR!', bg: 'bg-blue-600' }
     : null;
 
+  const milestoneBanner =
+    snapshot.current_striker.runs >= 100
+      ? `CENTURY! ${snapshot.current_striker.player_name} ${snapshot.current_striker.runs}*`
+      : snapshot.current_striker.runs >= 50
+      ? `HALF CENTURY! ${snapshot.current_striker.player_name} ${snapshot.current_striker.runs}*`
+      : snapshot.current_bowler.wickets >= 5
+      ? `5-WICKET HAUL! ${snapshot.current_bowler.player_name} (${snapshot.current_bowler.wickets}W)`
+      : snapshot.current_bowler.wickets >= 3
+      ? `3-WICKET HAUL! ${snapshot.current_bowler.player_name} (${snapshot.current_bowler.wickets}W)`
+      : null;
+
   return (
     <div className="fixed inset-0 pointer-events-none flex flex-col justify-end p-4 sm:p-6 bg-transparent">
-      {eventBanner && (
-        <div className="w-full max-w-6xl mx-auto mb-2 flex justify-center">
-          <span
-            className={`${eventBanner.bg} text-white text-sm font-black px-5 py-1.5 rounded-full shadow-lg tracking-widest animate-pulse`}
-          >
-            {eventBanner.label}
-          </span>
+      {(eventBanner || milestoneBanner) && (
+        <div className="w-full max-w-6xl mx-auto mb-2 flex justify-center gap-2">
+          {eventBanner && (
+            <span
+              className={`${eventBanner.bg} text-white text-sm font-black px-5 py-1.5 rounded-full shadow-lg tracking-widest animate-pulse`}
+            >
+              {eventBanner.label}
+            </span>
+          )}
+          {milestoneBanner && (
+            <span className="bg-[#F4B942] text-[#102D24] text-sm font-black px-5 py-1.5 rounded-full shadow-lg tracking-wide">
+              {milestoneBanner}
+            </span>
+          )}
         </div>
       )}
       <div className="w-full max-w-6xl mx-auto rounded-2xl overflow-hidden shadow-2xl border-2 border-[#F4B942] bg-[#0b1f19]/95 text-white">

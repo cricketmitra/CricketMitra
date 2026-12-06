@@ -69,6 +69,14 @@ export default async function MatchDetailPage({
           </Link>
 
           <div className="flex items-center gap-2">
+            {snapshot.status === 'completed' && (
+              <Link
+                href="/dashboard"
+                className="bg-[#16A36A] hover:bg-emerald-500 text-white text-xs font-black px-3 py-1.5 rounded-xl transition-colors"
+              >
+                Schedule Next Round
+              </Link>
+            )}
             <AwardCertificateModal
               matchTitle={`${match.team_a_name} vs ${match.team_b_name}`}
               venue={match.venue}

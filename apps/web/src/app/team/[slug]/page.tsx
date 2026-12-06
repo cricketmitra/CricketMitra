@@ -1,7 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { getTeams, getPlayers } from '../../../lib/supabaseClient';
+import { getTeams, getPlayers, getAllMatches } from '../../../lib/supabaseClient';
 import { classifyPlayerArchetypes } from '../../../shared/scoring/analyticsEngine';
 import { Users, MapPin, Trophy, Shield, ArrowLeft } from 'lucide-react';
 
@@ -20,8 +20,21 @@ export default async function TeamDetailPage({
     notFound();
   }
 
-  const players = await getPlayers();
+  const [players, allMatches] = await Promise.all([getPlayers(), getAllMatches()]);
   const teamPlayers = players.filter((p) => p.city.toLowerCase() === team.city.toLowerCase());
+  const teamMatches = allMatches
+    .filter(
+      (m) =>
+        m.team_a_id === team.id ||
+        m.team_b_id === team.id ||
+        m.team_a_name.toLowerCase() === team.name.toLowerCase() ||
+        m.team_b_name.toLowerCase() === team.name.toLowerCase()
+    )
+    .slice(0, 5);
+  const winRate =
+    team.matches_played > 0
+      ? Math.round((team.matches_won / team.matches_played) * 100)
+      : 0;
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
@@ -60,8 +73,43 @@ export default async function TeamDetailPage({
             <div className="text-2xl font-black text-red-400">{team.matches_lost}</div>
             <div className="text-[10px] text-emerald-300">Lost</div>
           </div>
+          <div className="border-l border-emerald-800 pl-4">
+            <div className="text-2xl font-black text-[#F4B942]">{winRate}%</div>
+            <div className="text-[10px] text-emerald-300">Win %</div>
+          </div>
         </div>
       </div>
+
+      {/* Recent 5 Matches & Head-to-Head Form */}
+      {teamMatches.length > 0 && (
+        <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-3">
+          <h2 className="text-lg font-black text-[#102D24] flex items-center gap-2">
+            <Trophy size={18} className="text-[#F4B942]" />
+            <span>Recent Matches &amp; Head-to-Head Form</span>
+          </h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {teamMatches.map((m) => (
+              <Link
+                key={m.id}
+                href={`/match/${m.id}`}
+                className="p-4 rounded-2xl bg-[#F4F7F5] border border-slate-200 hover:border-[#16A36A] transition-colors flex items-center justify-between gap-2"
+              >
+                <div>
+                  <div className="text-xs font-black text-[#102D24]">
+                    {m.team_a_name} vs {m.team_b_name}
+                  </div>
+                  <div className="text-[11px] text-slate-500">
+                    {m.win_margin || `${m.overs} Overs • ${m.venue}`}
+                  </div>
+                </div>
+                <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 uppercase">
+                  {m.status === 'in_progress' ? 'LIVE' : m.status}
+                </span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Squad / Players */}
       <div className="space-y-4">
