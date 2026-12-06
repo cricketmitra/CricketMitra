@@ -463,6 +463,80 @@ export async function uploadMobileMediaToDrive(payload: {
   return { success: false, error: lastError };
 }
 
+export async function fetchMobileUserAvatar(
+  usernameOrKey: string
+): Promise<string | null> {
+  const cleanKey = usernameOrKey.trim().toLowerCase();
+  if (!cleanKey) return null;
+  try {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/platform_settings?key=eq.mobile_user_avatars&select=value&limit=1`,
+      { headers }
+    );
+    if (res.ok) {
+      const rows = await res.json();
+      const map = rows?.[0]?.value;
+      if (map && typeof map === 'object' && typeof map[cleanKey] === 'string' && map[cleanKey]) {
+        return map[cleanKey];
+      }
+    }
+  } catch {
+    // Ignore offline/network errors
+  }
+  return null;
+}
+
+export async function saveMobileUserAvatar(
+  usernameOrKey: string,
+  avatarUrl: string
+): Promise<boolean> {
+  const cleanKey = usernameOrKey.trim().toLowerCase();
+  if (!cleanKey || !avatarUrl) return false;
+  try {
+    // 1. Best-effort update on organizer_managed_accounts if avatar_url column exists
+    await fetch(
+      `${SUPABASE_URL}/rest/v1/organizer_managed_accounts?username=ilike.${encodeURIComponent(cleanKey)}`,
+      {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify({ avatar_url: avatarUrl }),
+      }
+    ).catch(() => null);
+
+    // 2. Persist in platform_settings JSONB map (always available)
+    let existingMap: Record<string, string> = {};
+    const getRes = await fetch(
+      `${SUPABASE_URL}/rest/v1/platform_settings?key=eq.mobile_user_avatars&select=value&limit=1`,
+      { headers }
+    );
+    if (getRes.ok) {
+      const rows = await getRes.json();
+      if (rows?.[0]?.value && typeof rows[0].value === 'object') {
+        existingMap = { ...rows[0].value };
+      }
+    }
+    existingMap[cleanKey] = avatarUrl;
+    const upsertRes = await fetch(
+      `${SUPABASE_URL}/rest/v1/platform_settings?on_conflict=key`,
+      {
+        method: 'POST',
+        headers: {
+          ...headers,
+          Prefer: 'resolution=merge-duplicates,return=minimal',
+        },
+        body: JSON.stringify({
+          key: 'mobile_user_avatars',
+          value: existingMap,
+          updated_at: new Date().toISOString(),
+        }),
+      }
+    );
+    return upsertRes.ok;
+  } catch {
+    return false;
+  }
+}
+
 export async function loginMobileAccount(
   username: string,
   password: string
@@ -478,6 +552,7 @@ export async function loginMobileAccount(
     digitalId: string;
     locality: string;
     teams: string[];
+    avatarUrl?: string;
   };
 }> {
   const cleanUser = username.trim().toLowerCase();
@@ -516,6 +591,11 @@ export async function loginMobileAccount(
             };
           }
 
+          const resolvedAvatar =
+            account.avatar_url ||
+            (await fetchMobileUserAvatar(account.username || cleanUser)) ||
+            undefined;
+
           return {
             success: true,
             user: {
@@ -527,6 +607,7 @@ export async function loginMobileAccount(
               digitalId: (account.username || cleanUser).toUpperCase(),
               locality: account.tournament_name || 'Godda, Jharkhand',
               teams: account.tournament_name ? [account.tournament_name] : [],
+              avatarUrl: resolvedAvatar,
             },
           };
         }
@@ -603,6 +684,10 @@ export async function loginMobileAccount(
     (a) => a.ids.includes(cleanUser) && a.password === cleanPass
   );
   if (sysMatch) {
+    const resolvedAvatar =
+      (await fetchMobileUserAvatar(sysMatch.username)) ||
+      (await fetchMobileUserAvatar(sysMatch.id)) ||
+      undefined;
     return {
       success: true,
       user: {
@@ -614,6 +699,7 @@ export async function loginMobileAccount(
         digitalId: sysMatch.digitalId,
         locality: sysMatch.locality,
         teams: sysMatch.teams,
+        avatarUrl: resolvedAvatar,
       },
     };
   }

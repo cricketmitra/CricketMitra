@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   Alert,
+  Image,
   NativeModules,
   Platform,
   ScrollView,
@@ -11,7 +12,6 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import * as ImagePicker from 'expo-image-picker';
 import { authStore, MobileUserProfile } from '../lib/authStore';
 import { navStore } from '../lib/navStore';
 import {
@@ -29,6 +29,7 @@ import {
   fetchSupabasePlayers,
   fetchSupabaseTournaments,
   saveMobilePlatformSettings,
+  saveMobileUserAvatar,
   toggleMobileAccountStatus,
   updateMobileMatchInSupabase,
   updateMobilePlayerInSupabase,
@@ -273,41 +274,62 @@ export default function MobileCmsScreen({ section }: { section: CmsSection }) {
 
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>Profile Photo</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 }}>
+            <View
+              style={{
+                width: 60,
+                height: 60,
+                borderRadius: 30,
+                backgroundColor: '#102D24',
+                alignItems: 'center',
+                justifyContent: 'center',
+                overflow: 'hidden',
+                borderWidth: 2,
+                borderColor: '#D9A738',
+              }}
+            >
+              {currentUser.avatarUrl ? (
+                <Image
+                  source={{ uri: currentUser.avatarUrl }}
+                  style={{ width: '100%', height: '100%' }}
+                  resizeMode="cover"
+                />
+              ) : (
+                <Text style={{ color: '#F4B942', fontWeight: '900', fontSize: 18 }}>
+                  {currentUser.name
+                    .split(' ')
+                    .map((n) => n[0])
+                    .join('')
+                    .slice(0, 2)
+                    .toUpperCase()}
+                </Text>
+              )}
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>
+                {currentUser.avatarUrl ? 'Current Profile Picture' : 'No Profile Photo Set'}
+              </Text>
+              <Text style={{ fontSize: 11, color: '#64748B', marginTop: 2 }}>
+                {currentUser.avatarUrl
+                  ? 'Synced with your account & visible in Profile and Drawer.'
+                  : 'Choose a photo from your gallery to upload.'}
+              </Text>
+            </View>
+          </View>
           <TouchableOpacity
             style={[styles.primaryBtn, { backgroundColor: '#16A36A' }]}
             disabled={uploadingPhoto}
             onPress={async () => {
-              if (Platform.OS !== 'android' && Platform.OS !== 'ios') {
-                Alert.alert('Unavailable', 'Gallery photo picker is only available on mobile.');
+              if (Platform.OS !== 'android' || !NativeModules.AppUpdater?.pickImageBase64) {
+                Alert.alert('Unavailable', 'Gallery photo picker is only available in the Android app.');
                 return;
               }
               try {
-                let base64Str = '';
-                let mime = 'image/jpeg';
-                let fName = `profile-${currentUser.role}-${Date.now()}.jpg`;
-                const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-                if (perm.granted) {
-                  const picked = await ImagePicker.launchImageLibraryAsync({
-                    mediaTypes: ['images'],
-                    allowsEditing: true,
-                    aspect: [1, 1],
-                    quality: 0.75,
-                    base64: true,
-                  });
-                  if (picked.canceled || !picked.assets?.[0]?.base64) return;
-                  base64Str = picked.assets[0].base64;
-                  mime = picked.assets[0].mimeType || 'image/jpeg';
-                  fName = picked.assets[0].fileName || fName;
-                } else if (NativeModules.AppUpdater?.pickImageBase64) {
-                  const picked = await NativeModules.AppUpdater.pickImageBase64();
-                  if (!picked || !picked.base64) return;
-                  base64Str = picked.base64;
-                  mime = picked.mimeType || 'image/jpeg';
-                  fName = picked.fileName || fName;
-                } else {
-                  Alert.alert('Permission Required', 'Please allow photo library access.');
-                  return;
-                }
+                const picked = await NativeModules.AppUpdater.pickImageBase64();
+                if (!picked || !picked.base64) return;
+                const base64Str = picked.base64;
+                const mime = picked.mimeType || 'image/jpeg';
+                const fName = picked.fileName || `profile-${currentUser.role}-${Date.now()}.jpg`;
                 setUploadingPhoto(true);
                 const res = await uploadMobileMediaToDrive({
                   fileName: fName,
@@ -318,6 +340,13 @@ export default function MobileCmsScreen({ section }: { section: CmsSection }) {
                 setUploadingPhoto(false);
                 if (res.success && res.url) {
                   authStore.setUserProfile({ ...currentUser, avatarUrl: res.url });
+                  const avatarKey =
+                    currentUser.username ||
+                    (currentUser.digitalId ? currentUser.digitalId.toLowerCase() : '') ||
+                    currentUser.id;
+                  if (avatarKey) {
+                    void saveMobileUserAvatar(avatarKey, res.url);
+                  }
                   Alert.alert('Photo Uploaded', 'Profile photo updated!');
                 } else {
                   Alert.alert('Upload Failed', res.error || 'Could not upload photo.');

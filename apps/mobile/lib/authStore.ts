@@ -91,8 +91,21 @@ class AuthStore {
   private avatarMap: Record<string, string> = {};
   private listeners: Array<(user: MobileUserProfile) => void> = [];
 
-  private getAvatarKey(profile: Partial<MobileUserProfile>): string {
-    return (profile.username || profile.id || profile.phone || '').trim().toLowerCase();
+  private getAvatarKeys(profile: Partial<MobileUserProfile>): string[] {
+    return Array.from(
+      new Set(
+        [profile.username, profile.id, profile.digitalId, profile.phone]
+          .map((v) => (v || '').trim().toLowerCase())
+          .filter(Boolean)
+      )
+    );
+  }
+
+  private lookupAvatar(profile: Partial<MobileUserProfile>): string | undefined {
+    for (const k of this.getAvatarKeys(profile)) {
+      if (this.avatarMap[k]) return this.avatarMap[k];
+    }
+    return undefined;
   }
 
   private constructor() {}
@@ -110,22 +123,24 @@ class AuthStore {
 
   public setRole(role: UserRole): void {
     const base = SAMPLE_USERS[role];
-    const key = this.getAvatarKey(base);
-    this.currentUser =
-      !base.avatarUrl && key && this.avatarMap[key]
-        ? { ...base, avatarUrl: this.avatarMap[key] }
-        : base;
+    const saved = !base.avatarUrl ? this.lookupAvatar(base) : undefined;
+    this.currentUser = saved ? { ...base, avatarUrl: saved } : base;
     void this.persistSession(this.currentUser);
     this.notify();
   }
 
   public setUserProfile(profile: MobileUserProfile): void {
-    const key = this.getAvatarKey(profile);
-    if (profile.avatarUrl && key) {
-      this.avatarMap[key] = profile.avatarUrl;
+    const keys = this.getAvatarKeys(profile);
+    if (profile.avatarUrl && keys.length > 0) {
+      for (const k of keys) {
+        this.avatarMap[k] = profile.avatarUrl;
+      }
       void this.persistAvatars();
-    } else if (!profile.avatarUrl && key && this.avatarMap[key]) {
-      profile = { ...profile, avatarUrl: this.avatarMap[key] };
+    } else if (!profile.avatarUrl) {
+      const saved = this.lookupAvatar(profile);
+      if (saved) {
+        profile = { ...profile, avatarUrl: saved };
+      }
     }
     this.currentUser = profile;
     void this.persistSession(profile);
@@ -158,9 +173,9 @@ class AuthStore {
       if (row?.value) {
         const parsed = JSON.parse(row.value) as MobileUserProfile;
         if (parsed && parsed.role && parsed.role !== ('player' as any)) {
-          const key = this.getAvatarKey(parsed);
-          if (!parsed.avatarUrl && key && this.avatarMap[key]) {
-            parsed.avatarUrl = this.avatarMap[key];
+          if (!parsed.avatarUrl) {
+            const saved = this.lookupAvatar(parsed);
+            if (saved) parsed.avatarUrl = saved;
           }
           this.currentUser = parsed;
           this.notify();

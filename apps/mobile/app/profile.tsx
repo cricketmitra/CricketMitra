@@ -22,6 +22,7 @@ import {
   updateMobileTeamInSupabase,
   addMobilePlayerToSupabase,
   uploadMobileMediaToDrive,
+  saveMobileUserAvatar,
   loginMobileAccount,
   createMobileScorerAccount,
   fetchMobileRegistrations,
@@ -535,6 +536,13 @@ export default function MobileProfileScreen() {
                     setUploadingPhoto(false);
                     if (res.success && res.url) {
                       authStore.setUserProfile({ ...currentUser, avatarUrl: res.url });
+                      const avatarKey =
+                        currentUser.username ||
+                        (currentUser.digitalId ? currentUser.digitalId.toLowerCase() : '') ||
+                        currentUser.id;
+                      if (avatarKey) {
+                        void saveMobileUserAvatar(avatarKey, res.url);
+                      }
                       Alert.alert('Photo Uploaded', 'Your profile photo was uploaded to Google Drive!');
                     } else {
                       Alert.alert('Upload Failed', res.error || 'Could not upload photo to Google Drive.');
@@ -904,11 +912,12 @@ export default function MobileProfileScreen() {
                       name: res.user.name,
                       phone: res.user.phone,
                       role: res.user.role,
-                      locality: 'Godda, Jharkhand',
+                      locality: res.user.locality || 'Godda, Jharkhand',
                       baseGround: 'CricketMitra Ground',
                       digitalId: res.user.digitalId,
                       inaamTokens: 0,
                       teams: res.user.teams,
+                      avatarUrl: res.user.avatarUrl,
                     });
                     setLoginPass('');
                     setShowRoleModal(false);

@@ -17,7 +17,7 @@ import { MobileRoute, navStore, ProfileAction } from './lib/navStore';
 import { cricketStore } from './lib/cricketStore';
 import { offlineScoringDb } from './lib/sqliteStore';
 import { authStore, MobileUserProfile } from './lib/authStore';
-import { loginMobileAccount } from './lib/supabaseMobile';
+import { fetchMobileUserAvatar, loginMobileAccount } from './lib/supabaseMobile';
 import InAppUpdaterModal from './components/InAppUpdaterModal';
 
 import MobileHomeScreen from './app/index';
@@ -112,7 +112,18 @@ export default function App() {
   const [guestBypass, setGuestBypass] = useState(false);
 
   useEffect(() => {
-    authStore.hydrateFromStorage().finally(() => setAuthReady(true));
+    authStore.hydrateFromStorage().finally(async () => {
+      setAuthReady(true);
+      const u = authStore.getCurrentUser();
+      if (u && u.role !== 'spectator' && !u.avatarUrl) {
+        const key =
+          u.username || (u.digitalId ? u.digitalId.toLowerCase() : '') || u.id;
+        const cloudAvatar = key ? await fetchMobileUserAvatar(key) : null;
+        if (cloudAvatar) {
+          authStore.setUserProfile({ ...u, avatarUrl: cloudAvatar });
+        }
+      }
+    });
     cricketStore.syncFromSupabase();
     const syncTimer = setInterval(() => {
       offlineScoringDb.flushSyncQueue().catch(() => {});
@@ -280,6 +291,7 @@ export default function App() {
                         digitalId: res.user.digitalId,
                         inaamTokens: 0,
                         teams: res.user.teams,
+                        avatarUrl: res.user.avatarUrl,
                       });
                       setGatePassword('');
                       setGuestBypass(false);
