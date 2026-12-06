@@ -1,10 +1,11 @@
 {
-  "versionCode": 31,
-  "versionName": "1.0.30",
+  "versionCode": 32,
+  "versionName": "1.0.31",
   "apkUrl": "https://github.com/cricketmitra/CricketMitra/releases/latest/download/app-release.apk",
   "changelog": [
-    "Global Permanent Player Registry & Smart Duplicate Finder Dropdown (Name/Phone/City)",
-    "Strict Role Isolation: Host (Own Tournament), Captain (Own Team), Scorer (URL + Match Guard)",
-    "Removed Confusing Read-Only Registration Notice in Admin CMS"
+    "Auto Team Stats & Points Sync on Match Completion",
+    "Captain Squad Lock During Live Match (Fair Play Rule)",
+    "Clickable Batter & Bowler Career Profile Links on Live Scorecard",
+    "Permanent Player ID Badge & Global Phone/Location Registry Migration"
   ]
 }

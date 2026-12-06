@@ -1,6 +1,13 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+
+const toPlayerSlug = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '') || 'player';
 import {
   Activity,
   Award,
@@ -422,7 +429,12 @@ export default function MatchCenterTabs({
               <tbody className="divide-y divide-slate-100">
                 <tr className="bg-emerald-50/40 font-semibold">
                   <td className="py-2.5 px-3 text-[#102D24] font-bold">
-                    ★ {snapshot.current_striker.player_name}
+                    <Link
+                      href={`/player/${toPlayerSlug(snapshot.current_striker.player_name)}`}
+                      className="hover:text-[#16A36A] hover:underline"
+                    >
+                      ★ {snapshot.current_striker.player_name}
+                    </Link>
                   </td>
                   <td className="py-2.5 px-3 text-emerald-800 text-xs font-bold">Not Out</td>
                   <td className="py-2.5 px-2 text-center font-black text-[#16A36A] text-base">
@@ -440,7 +452,12 @@ export default function MatchCenterTabs({
 
                 <tr className="font-semibold">
                   <td className="py-2.5 px-3 text-[#102D24] font-bold">
-                    {snapshot.current_non_striker.player_name}
+                    <Link
+                      href={`/player/${toPlayerSlug(snapshot.current_non_striker.player_name)}`}
+                      className="hover:text-[#16A36A] hover:underline"
+                    >
+                      {snapshot.current_non_striker.player_name}
+                    </Link>
                   </td>
                   <td className="py-2.5 px-3 text-slate-500 text-xs">Not Out</td>
                   <td className="py-2.5 px-2 text-center font-black text-slate-900 text-base">
@@ -498,7 +515,12 @@ export default function MatchCenterTabs({
                 <tbody>
                   <tr className="font-medium">
                     <td className="py-2.5 px-3 font-bold text-[#102D24]">
-                      {snapshot.current_bowler.player_name}
+                      <Link
+                        href={`/player/${toPlayerSlug(snapshot.current_bowler.player_name)}`}
+                        className="hover:text-[#16A36A] hover:underline"
+                      >
+                        {snapshot.current_bowler.player_name}
+                      </Link>
                     </td>
                     <td className="py-2.5 px-2 text-center">{snapshot.current_bowler.overs_formatted}</td>
                     <td className="py-2.5 px-2 text-center">{snapshot.current_bowler.maidens}</td>

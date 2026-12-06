@@ -35,6 +35,7 @@ import {
   fetchMobileTeamPlayers,
   createMobileMatchInSupabase,
   searchGlobalPlayersInSupabase,
+  fetchMobileLiveMatchesWithSnapshots,
   fetchMobileTeams,
   createMobileTeamInSupabase,
   deleteMobileTeamInSupabase,
@@ -100,8 +101,22 @@ export default function MobileProfileScreen() {
   const [newAccUsername, setNewAccUsername] = useState('');
   const [newAccPassword, setNewAccPassword] = useState('');
   const [squadPlayers, setSquadPlayers] = useState<any[]>([]);
+  const [squadLockedLive, setSquadLockedLive] = useState(false);
 
   const loadCaptainSquad = async () => {
+    const liveList = await fetchMobileLiveMatchesWithSnapshots();
+    const myTeamLower = (teamEditName || currentUser.teams[0] || '').trim().toLowerCase();
+    const hasLiveMatch =
+      currentUser.role === 'captain' &&
+      Boolean(myTeamLower) &&
+      liveList.some(
+        (m) =>
+          m.status === 'in_progress' &&
+          (m.teamAName.toLowerCase().includes(myTeamLower) ||
+            m.teamBName.toLowerCase().includes(myTeamLower))
+      );
+    setSquadLockedLive(hasLiveMatch);
+
     if (currentUser.role === 'admin') {
       const plys = await fetchSupabasePlayers();
       setSquadPlayers(Array.isArray(plys) ? plys.slice(0, 25) : []);
@@ -676,6 +691,16 @@ export default function MobileProfileScreen() {
               </TouchableOpacity>
 
               <Text style={styles.toolSub}>Add Squad Player (Auto-Checks Global Player Registry)</Text>
+              {squadLockedLive && (
+                <View style={{ backgroundColor: '#FEE2E2', borderWidth: 1, borderColor: '#DC2626', borderRadius: 10, padding: 10, marginBottom: 10 }}>
+                  <Text style={{ fontSize: 11, fontWeight: '900', color: '#DC2626' }}>
+                    Squad Locked During Live Match (Fair Play Rule)
+                  </Text>
+                  <Text style={{ fontSize: 10, color: '#7F1D1D', marginTop: 2 }}>
+                    You cannot add or remove squad players while your team has a live match in progress.
+                  </Text>
+                </View>
+              )}
               <TextInput
                 style={{
                   backgroundColor: '#F8FAFC',

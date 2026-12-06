@@ -386,6 +386,40 @@ export async function completeMobileMatchInSupabase(payload: {
         }),
       }
     );
+    if (res.ok) {
+      // Auto-sync matches_played & matches_won in Supabase teams table
+      fetch(
+        `${SUPABASE_URL}/rest/v1/matches?id=eq.${encodeURIComponent(payload.matchId)}&select=team_a_id,team_b_id&limit=1`,
+        { headers }
+      )
+        .then((r) => (r.ok ? r.json() : []))
+        .then(async (rows) => {
+          const m = Array.isArray(rows) ? rows[0] : null;
+          if (!m) return;
+          for (const tid of [m.team_a_id, m.team_b_id].filter(Boolean)) {
+            const tRes = await fetch(
+              `${SUPABASE_URL}/rest/v1/teams?id=eq.${encodeURIComponent(tid)}&select=id,name,matches_played,matches_won&limit=1`,
+              { headers }
+            );
+            const tRows = tRes.ok ? await tRes.json() : [];
+            const tm = Array.isArray(tRows) ? tRows[0] : null;
+            if (tm) {
+              const won = payload.winMargin
+                .toLowerCase()
+                .includes(String(tm.name || '').toLowerCase());
+              await fetch(`${SUPABASE_URL}/rest/v1/teams?id=eq.${encodeURIComponent(tid)}`, {
+                method: 'PATCH',
+                headers,
+                body: JSON.stringify({
+                  matches_played: Number(tm.matches_played || 0) + 1,
+                  matches_won: Number(tm.matches_won || 0) + (won ? 1 : 0),
+                }),
+              });
+            }
+          }
+        })
+        .catch(() => {});
+    }
     return res.ok;
   } catch {
     return false;

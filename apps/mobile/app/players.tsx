@@ -190,6 +190,9 @@ export default function MobilePlayersScreen() {
               </View>
 
               <Text style={styles.playerLocality}>📍 {player.locality}</Text>
+              <Text style={{ fontSize: 10, fontWeight: '800', color: '#0369A1', marginBottom: 2 }}>
+                Permanent ID: {player.verifiedId || player.id}
+              </Text>
               <Text style={styles.playerRoleText}>
                 {player.role} • {player.matchesPlayed} Matches • {classifyPlayerArchetypes({
                   playingRole: player.role,
