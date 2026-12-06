@@ -1019,6 +1019,8 @@ export async function deleteMobileManagedAccount(id: string): Promise<boolean> {
 
 export interface MobileLiveMatchItem {
   id: string;
+  tournamentId: string;
+  tournamentName: string;
   teamAName: string;
   teamBName: string;
   venue: string;
@@ -1035,19 +1037,25 @@ export interface MobileLiveMatchItem {
 
 export async function fetchMobileLiveMatchesWithSnapshots(): Promise<MobileLiveMatchItem[]> {
   try {
-    const [mRes, tRes, sRes] = await Promise.all([
-      fetch(`${SUPABASE_URL}/rest/v1/matches?select=*&order=created_at.desc&limit=15`, { headers }),
+    const [mRes, tRes, sRes, trRes] = await Promise.all([
+      fetch(`${SUPABASE_URL}/rest/v1/matches?select=*&order=created_at.desc&limit=25`, { headers }),
       fetch(`${SUPABASE_URL}/rest/v1/teams?select=id,name`, { headers }),
       fetch(`${SUPABASE_URL}/rest/v1/match_score_snapshots?select=*`, { headers }),
+      fetch(`${SUPABASE_URL}/rest/v1/tournaments?select=id,name`, { headers }),
     ]);
     if (!mRes.ok) return [];
     const matches = await mRes.json();
     const teams = tRes.ok ? await tRes.json() : [];
     const snapshots = sRes.ok ? await sRes.json() : [];
+    const tournaments = trRes.ok ? await trRes.json() : [];
 
     const teamMap = new Map<string, string>();
     if (Array.isArray(teams)) {
       teams.forEach((t: any) => teamMap.set(t.id, t.name));
+    }
+    const tournMap = new Map<string, string>();
+    if (Array.isArray(tournaments)) {
+      tournaments.forEach((tr: any) => tournMap.set(tr.id, tr.name));
     }
     const snapMap = new Map<string, any>();
     if (Array.isArray(snapshots)) {
@@ -1059,6 +1067,8 @@ export async function fetchMobileLiveMatchesWithSnapshots(): Promise<MobileLiveM
       const snap = snapMap.get(m.id) || {};
       return {
         id: m.id,
+        tournamentId: m.tournament_id || '',
+        tournamentName: tournMap.get(m.tournament_id) || 'CricketMitra Tournament',
         teamAName: teamMap.get(m.team_a_id) || 'Team A',
         teamBName: teamMap.get(m.team_b_id) || 'Team B',
         venue: m.venue || 'Local Ground',

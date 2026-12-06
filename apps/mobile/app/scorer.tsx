@@ -42,9 +42,22 @@ export default function MobileScorerScreen() {
     });
     offlineScoringDb.getPendingCount(selectedMatchId).then(setPendingSync);
     fetchMobileLiveMatchesWithSnapshots().then((list) => {
-      if (list.length > 0) {
-        setAvailableMatches(list);
-        const active = list.find((m) => m.status === 'in_progress') || list[0];
+      const user = authStore.getCurrentUser();
+      const assignedTourn = (user.teams[0] || '').trim().toLowerCase();
+      const scoped =
+        user.role === 'scorer' &&
+        assignedTourn &&
+        assignedTourn !== 'all tournaments' &&
+        assignedTourn !== 'cricketmitra'
+          ? list.filter(
+              (m) =>
+                m.tournamentName.toLowerCase().includes(assignedTourn) ||
+                assignedTourn.includes(m.tournamentName.toLowerCase())
+            )
+          : list;
+      setAvailableMatches(scoped);
+      if (scoped.length > 0) {
+        const active = scoped.find((m) => m.status === 'in_progress') || scoped[0];
         setSelectedMatchId(active.id);
         setRuns(active.runs);
         setWickets(active.wickets);
@@ -221,6 +234,28 @@ export default function MobileScorerScreen() {
 
   return (
     <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
+      {currentUser.role === 'scorer' && currentUser.teams[0] ? (
+        <View
+          style={{
+            backgroundColor: '#ECFDF5',
+            borderWidth: 1,
+            borderColor: '#16A36A',
+            borderRadius: 12,
+            padding: 10,
+            marginBottom: 10,
+          }}
+        >
+          <Text style={{ fontSize: 11, fontWeight: '900', color: '#065F46' }}>
+            Assigned Tournament Only: {currentUser.teams[0]}
+          </Text>
+          {availableMatches.length === 0 && (
+            <Text style={{ fontSize: 11, color: '#DC2626', marginTop: 2, fontWeight: '700' }}>
+              No matches scheduled in your tournament yet. Other tournaments are locked.
+            </Text>
+          )}
+        </View>
+      ) : null}
+
       {availableMatches.length > 0 && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 10 }}>
           <View style={{ flexDirection: 'row', gap: 8 }}>

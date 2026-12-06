@@ -35,6 +35,7 @@ import {
   Sliders,
 } from 'lucide-react';
 import { getCurrentSession, clearSession, UserSession } from '../../../lib/authService';
+import { getAllMatches, getTournaments } from '../../../lib/supabaseClient';
 import { MatchPosterModal } from '../../../components/MatchPosterModal';
 import { AiUmpireBotModal } from '../../../components/AiUmpireBotModal';
 import { RainDlsModal } from '../../../components/RainDlsModal';
@@ -71,9 +72,57 @@ export default function ScorerDashboardPage() {
   const [tossWinner, setTossWinner] = useState('Mahagama Royals');
   const [tossDecision, setTossDecision] = useState<'bat' | 'bowl'>('bat');
 
+  const [liveAssignedMatches, setLiveAssignedMatches] = useState<Array<{
+    id: string;
+    tournament: string;
+    matchNumber: string;
+    team1: string;
+    score1: string;
+    team2: string;
+    score2: string;
+    equation: string;
+    venue: string;
+    status: string;
+    date: string;
+    activeInnings: number;
+  }>>([]);
+
   useEffect(() => {
-    setSession(getCurrentSession());
+    const activeSession = getCurrentSession();
+    setSession(activeSession);
     setAuthChecked(true);
+
+    Promise.all([getAllMatches(), getTournaments()]).then(([allMatches, allTournaments]) => {
+      const tournMap = new Map(allTournaments.map((t) => [t.id, t.name]));
+      const assignedTourn = (activeSession?.tournamentName || '').trim().toLowerCase();
+      const filtered =
+        activeSession?.role === 'scorer' &&
+        assignedTourn &&
+        assignedTourn !== 'all tournaments' &&
+        assignedTourn !== 'cricketmitra'
+          ? allMatches.filter((m) => {
+              const tName = (tournMap.get(m.tournament_id) || '').toLowerCase();
+              return tName.includes(assignedTourn) || assignedTourn.includes(tName);
+            })
+          : allMatches;
+
+      setLiveAssignedMatches(
+        filtered.map((m) => ({
+          id: m.id,
+          tournament: tournMap.get(m.tournament_id) || activeSession?.tournamentName || 'Tournament',
+          matchNumber: m.round_name || m.match_type || 'Match',
+          team1: m.team_a_name,
+          score1: m.status === 'in_progress' ? 'Live' : 'Scheduled',
+          team2: m.team_b_name,
+          score2: m.status === 'completed' ? 'Completed' : 'Ready',
+          equation: m.win_margin || `${m.overs} Overs • ${m.venue}`,
+          venue: m.venue,
+          status: m.status === 'in_progress' ? 'live' : m.status,
+          date: m.match_date || 'Today',
+          activeInnings: m.current_innings || 1,
+        }))
+      );
+    }).catch(() => {});
   }, []);
 
   const handleLogout = () => {
@@ -97,36 +146,7 @@ export default function ScorerDashboardPage() {
     setTimeout(() => setSyncStatus(null), 3000);
   };
 
-  const assignedMatches = [
-    {
-      id: '0b111111-1111-1111-1111-111111111111',
-      tournament: session?.tournamentName || 'Sarotiya Premier League 2026',
-      matchNumber: 'Match 7 (Group A)',
-      team1: 'Mahagama Royals',
-      score1: '164/7 (20.0)',
-      team2: 'Sarotiya Super Kings',
-      score2: '118/3 (12.2)',
-      equation: 'Sarotiya Super Kings need 47 runs in 46 balls (Req RR: 6.13)',
-      venue: 'Gandhi Maidan, Sarotiya',
-      status: 'live',
-      date: 'Today, 10:00 AM',
-      activeInnings: 2,
-    },
-    {
-      id: '0b222222-2222-2222-2222-222222222222',
-      tournament: session?.tournamentName || 'Sarotiya Premier League 2026',
-      matchNumber: 'Match 8 (Group B)',
-      team1: 'Urjanagar Blasters',
-      score1: 'Yet to bat',
-      team2: 'Godda Warriors',
-      score2: 'Yet to bat',
-      equation: 'Match begins at 02:30 PM (Pre-match Toss setup ready)',
-      venue: 'Gandhi Maidan, Sarotiya',
-      status: 'scheduled',
-      date: 'Today, 02:30 PM',
-      activeInnings: 1,
-    },
-  ];
+  const assignedMatches = liveAssignedMatches;
 
   const correctionLogs = [
     { id: 'c1', over: 'Over 11.4', change: 'Extra converted from Bye to Leg Bye', time: '12 mins ago', match: 'SPL Match 7' },
