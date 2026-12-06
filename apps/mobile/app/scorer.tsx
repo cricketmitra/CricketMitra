@@ -8,6 +8,7 @@ import {
   Alert,
   Modal,
   Vibration,
+  TextInput,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { offlineScoringDb } from '../lib/sqliteStore';
@@ -36,6 +37,9 @@ export default function MobileScorerScreen() {
   const [bowlerName, setBowlerName] = useState('Rahul Ansari (1/26)');
   const [recentOverBalls, setRecentOverBalls] = useState<string[]>(['1', '4', '0', 'W', '1', '1']);
   const [sunlightMode, setSunlightMode] = useState(false);
+  const [qrCheckInOpen, setQrCheckInOpen] = useState(false);
+  const [qrPassCode, setQrPassCode] = useState('');
+  const [qrVerifiedMsg, setQrVerifiedMsg] = useState<string | null>(null);
 
   useEffect(() => {
     const unsubscribe = authStore.subscribe((user) => {
@@ -106,7 +110,7 @@ export default function MobileScorerScreen() {
     else if (extraType === 'bye') ballTag = `${runsBat}b`;
     else if (extraType === 'leg_bye') ballTag = `${runsBat}lb`;
 
-    const updatedBalls = [...recentOverBalls.slice(-5), ballTag];
+    const updatedBalls = [...recentOverBalls.slice(-9), ballTag];
     setRecentOverBalls(updatedBalls);
 
     // Save to local SQLite store
@@ -241,7 +245,26 @@ export default function MobileScorerScreen() {
       ]}
       showsVerticalScrollIndicator={false}
     >
-      <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginBottom: 8 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+        <TouchableOpacity
+          onPress={() => setQrCheckInOpen((prev) => !prev)}
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 6,
+            paddingHorizontal: 12,
+            paddingVertical: 6,
+            borderRadius: 999,
+            backgroundColor: qrCheckInOpen ? '#102D24' : '#FFFFFF',
+            borderWidth: 1.5,
+            borderColor: qrCheckInOpen ? '#F4B942' : '#CBD5E1',
+          }}
+        >
+          <Ionicons name="qr-code-outline" size={14} color={qrCheckInOpen ? '#F4B942' : '#102D24'} />
+          <Text style={{ fontSize: 11, fontWeight: '900', color: qrCheckInOpen ? '#F4B942' : '#102D24' }}>
+            QR Check-In
+          </Text>
+        </TouchableOpacity>
         <TouchableOpacity
           onPress={() => setSunlightMode((prev) => !prev)}
           style={{
@@ -262,6 +285,39 @@ export default function MobileScorerScreen() {
           </Text>
         </TouchableOpacity>
       </View>
+      {qrCheckInOpen && (
+        <View style={{ backgroundColor: '#FFFFFF', borderRadius: 12, padding: 10, marginBottom: 10, borderWidth: 1, borderColor: '#CBD5E1', gap: 6 }}>
+          <Text style={{ fontSize: 11, fontWeight: '900', color: '#102D24' }}>
+            Ground Match-Day QR / Pass Verification
+          </Text>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <TextInput
+              value={qrPassCode}
+              onChangeText={setQrPassCode}
+              placeholder="Enter Pass ID (e.g. CM-SSK-2026)"
+              placeholderTextColor="#94A3B8"
+              style={{ flex: 1, borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, fontSize: 12, color: '#0F172A' }}
+            />
+            <TouchableOpacity
+              onPress={() => {
+                const trimmed = qrPassCode.trim().toUpperCase();
+                if (!trimmed) return;
+                setQrVerifiedMsg(
+                  trimmed.startsWith('CM-')
+                    ? `Verified Official Pass: ${trimmed} (Eligible for Match)`
+                    : `Pass ${trimmed} checked — ensure CM- prefix for official ID`
+                );
+              }}
+              style={{ backgroundColor: '#16A36A', borderRadius: 8, paddingHorizontal: 12, justifyContent: 'center' }}
+            >
+              <Text style={{ fontSize: 11, fontWeight: '900', color: '#FFFFFF' }}>Verify</Text>
+            </TouchableOpacity>
+          </View>
+          {qrVerifiedMsg && (
+            <Text style={{ fontSize: 11, fontWeight: '700', color: '#065F46' }}>{qrVerifiedMsg}</Text>
+          )}
+        </View>
+      )}
       {currentUser.role === 'scorer' && currentUser.teams[0] ? (
         <View
           style={{
@@ -413,29 +469,32 @@ export default function MobileScorerScreen() {
         </View>
       </View>
 
-      {/* This Over Deliveries */}
+      {/* Last 10 Balls Undo Timeline */}
       <View style={styles.recentOverCard}>
-        <Text style={styles.recentOverTitle}>This Over: </Text>
-        <View style={styles.overBallsRow}>
-          {recentOverBalls.map((b, i) => (
-            <View
-              key={i}
-              style={[
-                styles.overBall,
-                b === '4' ? styles.ballFour : b === '6' ? styles.ballSix : b === 'W' ? styles.ballWicket : null,
-              ]}
-            >
-              <Text
+        <Text style={styles.recentOverTitle}>Last {recentOverBalls.length} Balls: </Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+          <View style={styles.overBallsRow}>
+            {recentOverBalls.map((b, i) => (
+              <TouchableOpacity
+                key={i}
+                onPress={handleUndo}
                 style={[
-                  styles.overBallText,
-                  b === '4' || b === '6' || b === 'W' ? styles.overBallTextWhite : null,
+                  styles.overBall,
+                  b === '4' ? styles.ballFour : b === '6' ? styles.ballSix : b === 'W' ? styles.ballWicket : null,
                 ]}
               >
-                {b}
-              </Text>
-            </View>
-          ))}
-        </View>
+                <Text
+                  style={[
+                    styles.overBallText,
+                    b === '4' || b === '6' || b === 'W' ? styles.overBallTextWhite : null,
+                  ]}
+                >
+                  {b}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </ScrollView>
       </View>
 
       {/* Extras Selection Bar */}

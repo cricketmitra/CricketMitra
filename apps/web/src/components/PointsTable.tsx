@@ -39,6 +39,12 @@ export default function PointsTable({
           <tbody className="divide-y divide-slate-100">
             {standings.map((row, index) => {
               const isTopTwo = index < 2;
+              const isQualified = isTopTwo && row.played > 0;
+              const isEliminated =
+                !isTopTwo &&
+                row.played >= 3 &&
+                standings[1] &&
+                row.points + 2 < standings[1].points;
               const isPositiveNRR = row.net_run_rate >= 0;
               return (
                 <tr
@@ -56,6 +62,22 @@ export default function PointsTable({
                     )}
                     <span>{row.team_name}</span>
                     <span className="text-xs text-slate-400 font-normal">({row.team_short_name})</span>
+                    {isQualified && (
+                      <span
+                        title="Qualified for Knockouts"
+                        className="text-[10px] font-black bg-emerald-600 text-white px-1.5 py-0.5 rounded"
+                      >
+                        Q
+                      </span>
+                    )}
+                    {isEliminated && (
+                      <span
+                        title="Eliminated from Knockout Race"
+                        className="text-[10px] font-black bg-red-100 text-red-700 border border-red-200 px-1.5 py-0.5 rounded"
+                      >
+                        E
+                      </span>
+                    )}
                   </td>
                   <td className="py-3 px-2 text-center text-slate-700">{row.played}</td>
                   <td className="py-3 px-2 text-center text-emerald-700 font-bold">{row.won}</td>

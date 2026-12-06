@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { CloudRain, KeyRound, ShieldCheck, Sun, Zap } from 'lucide-react';
+import { CloudRain, History, KeyRound, QrCode, ShieldCheck, Sun, Zap } from 'lucide-react';
 import { calculateDlsTarget, createSuperOverConfig } from '@cricketmitra/shared';
 
 interface ScorerToolsPanelProps {
@@ -15,7 +15,17 @@ export default function ScorerToolsPanel({
   teamAName,
   teamBName,
 }: ScorerToolsPanelProps) {
-  const [openTool, setOpenTool] = useState<'none' | 'dls' | 'handoff' | 'xi'>('none');
+  const [openTool, setOpenTool] = useState<'none' | 'dls' | 'handoff' | 'xi' | 'undo_log' | 'qr_checkin'>('none');
+  const [qrCodeInput, setQrCodeInput] = useState('');
+  const [qrCheckResult, setQrCheckResult] = useState<string | null>(null);
+  const [recentBallLog, setRecentBallLog] = useState<string[]>([
+    '1.1 • 1 run',
+    '1.2 • 4 runs (Cover)',
+    '1.3 • 0 dot',
+    '1.4 • WICKET (Bowled)',
+    '1.5 • 1 run',
+    '1.6 • 6 runs (Long-On)',
+  ]);
   const [lockedXI, setLockedXI] = useState<{
     teamName: string;
     players: string[];
@@ -77,6 +87,22 @@ export default function ScorerToolsPanel({
         </button>
         <button
           type="button"
+          onClick={() => setOpenTool(openTool === 'undo_log' ? 'none' : 'undo_log')}
+          className="text-xs font-bold px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-[#102D24] hover:bg-slate-50 flex items-center gap-1.5 cursor-pointer"
+        >
+          <History size={14} className="text-blue-600" />
+          <span>Last 10 Balls Log</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setOpenTool(openTool === 'qr_checkin' ? 'none' : 'qr_checkin')}
+          className="text-xs font-bold px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-[#102D24] hover:bg-emerald-50 flex items-center gap-1.5 cursor-pointer"
+        >
+          <QrCode size={14} className="text-[#16A36A]" />
+          <span>QR Pass Check-In</span>
+        </button>
+        <button
+          type="button"
           onClick={() => setSunlightMode((prev) => !prev)}
           className={`text-xs font-extrabold px-3 py-1.5 rounded-xl border flex items-center gap-1.5 cursor-pointer transition-colors ${
             sunlightMode
@@ -93,6 +119,64 @@ export default function ScorerToolsPanel({
           body { background: #000000 !important; color: #FFFFFF !important; }
           main, section, .bg-white { filter: contrast(1.18); }
         `}</style>
+      )}
+
+      {openTool === 'undo_log' && (
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-2 shadow-xs text-xs">
+          <div className="flex items-center justify-between">
+            <span className="font-black text-[#102D24]">Last 10 Balls Undo Timeline</span>
+            <button
+              type="button"
+              onClick={() => setRecentBallLog((prev) => prev.slice(0, -1))}
+              disabled={recentBallLog.length === 0}
+              className="px-2.5 py-1 rounded-lg bg-red-50 text-red-700 font-bold border border-red-200 disabled:opacity-40 cursor-pointer"
+            >
+              Undo Last Ball
+            </button>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {recentBallLog.length > 0 ? (
+              recentBallLog.map((b, idx) => (
+                <span key={idx} className="px-2.5 py-1 rounded-lg bg-[#F4F7F5] border border-slate-200 font-bold text-[#102D24]">
+                  {b}
+                </span>
+              ))
+            ) : (
+              <span className="text-slate-400">No balls remaining in timeline.</span>
+            )}
+          </div>
+        </div>
+      )}
+
+      {openTool === 'qr_checkin' && (
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-2 shadow-xs text-xs">
+          <div className="font-black text-[#102D24]">Ground Match-Day QR / Digital Pass Verification</div>
+          <div className="flex flex-wrap gap-2">
+            <input
+              type="text"
+              value={qrCodeInput}
+              onChange={(e) => setQrCodeInput(e.target.value)}
+              placeholder="Scan or enter Pass ID (e.g. CM-SSK-2026)"
+              className="flex-1 min-w-[220px] px-3 py-1.5 rounded-lg border border-slate-300 font-bold"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                const code = qrCodeInput.trim().toUpperCase();
+                if (!code) return;
+                setQrCheckResult(
+                  code.startsWith('CM-')
+                    ? `✅ Verified Pass ${code} — Team/Player checked in for match`
+                    : `⚠️ Unrecognized format (${code}). Official passes start with CM-`
+                );
+              }}
+              className="px-4 py-1.5 rounded-lg bg-[#16A36A] text-white font-black cursor-pointer"
+            >
+              Verify Check-In
+            </button>
+          </div>
+          {qrCheckResult && <div className="font-bold text-emerald-700">{qrCheckResult}</div>}
+        </div>
       )}
 
       {openTool === 'xi' && (

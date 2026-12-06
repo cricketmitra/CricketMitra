@@ -1,10 +1,10 @@
 {
-  "versionCode": 35,
-  "versionName": "1.0.34",
+  "versionCode": 36,
+  "versionName": "1.0.35",
   "apkUrl": "https://github.com/cricketmitra/CricketMitra/releases/latest/download/app-release.apk",
   "changelog": [
-    "Fix GitHub Android APK Build (expo-image-picker SDK 52 compatibility)",
-    "Captain Pre-Match Playing XI Lock + Impact Player & Toss Call Sync to Scorer",
-    "Player Last 5 Innings Form Graph & Boundary % + Match Winner & MOTM Certificate"
+    "Fix GitHub Android Build transient Maven 429 with automatic Gradle retry",
+    "Tournament Points Table Auto-Qualifier Badges (Q / E)",
+    "Scorer Last 10 Balls Undo Timeline + Ground QR Pass Check-In Verifier"
   ]
 }

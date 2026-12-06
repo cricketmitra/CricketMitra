@@ -50,7 +50,7 @@ jobs:
           EXPO_ROUTER_APP_ROOT: ../../app
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon
+          ./gradlew assembleRelease --no-daemon || (sleep 15 && ./gradlew assembleRelease --no-daemon)
 
       - name: Upload CricketMitra APK Artifact
         uses: actions/upload-artifact@v4
