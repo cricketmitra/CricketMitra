@@ -1,4 +1,5 @@
 import React from 'react';
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getMatchById, getScoreSnapshot } from '../../../lib/supabaseClient';
@@ -21,6 +22,24 @@ import {
 } from 'lucide-react';
 
 export const revalidate = 10; // Rapid revalidation for live match updates
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const match = await getMatchById(slug);
+  if (!match) return { title: 'Live Match | CricketMitra' };
+  const snapshot = await getScoreSnapshot(match.id);
+  const title = `${match.team_a_name} vs ${match.team_b_name} — ${snapshot.total_runs}/${snapshot.total_wickets} (${snapshot.overs_formatted} ov)`;
+  const description = `${match.match_type} (${match.overs} Overs) at ${match.venue} • Live Scorecard on CricketMitra`;
+  return {
+    title,
+    description,
+    openGraph: { title, description, type: 'article' },
+  };
+}
 
 export default async function MatchDetailPage({
   params,

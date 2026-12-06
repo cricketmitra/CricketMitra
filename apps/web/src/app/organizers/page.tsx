@@ -1,30 +1,28 @@
 import React from 'react';
 import Link from 'next/link';
-import { Shield, MapPin, Trophy, Phone, ArrowRight } from 'lucide-react';
+import { Shield, MapPin, Phone, ArrowRight } from 'lucide-react';
+import { getTournaments } from '../../lib/supabaseClient';
 
-export default function OrganizersPage() {
-  const organizers = [
-    {
-      id: 'o1',
-      slug: 'sarotiya-youth-cricket-club',
-      name: 'Sarotiya Youth Cricket Club',
-      locality: 'Sarotiya, Mahagama (814165)',
-      tournamentsCount: 4,
-      phone: '+91 98765 43210',
-      verified: true,
-      description: 'Successfully organizing grassroots cricket tournaments in Sarotiya for the past 6 seasons.',
-    },
-    {
-      id: 'o2',
-      slug: 'mahagama-sports-association',
-      name: 'Mahagama Sports Association',
-      locality: 'Mahagama Bazar, Godda',
-      tournamentsCount: 2,
-      phone: '+91 98765 43211',
-      verified: true,
-      description: 'Premier sports body promoting youth cricket talent across the Mahagama subdivision.',
-    },
-  ];
+export const revalidate = 60;
+
+export default async function OrganizersPage() {
+  const tournaments = await getTournaments().catch(() => []);
+  const seen = new Set<string>();
+  const organizers = tournaments
+    .filter((t) => {
+      const key = `${t.venue_name}-${t.contact_number}`.toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .map((t) => ({
+      id: t.id,
+      slug: t.slug,
+      name: `${t.name} Committee`,
+      locality: t.venue_name,
+      phone: t.contact_number || 'Organizer Desk',
+      description: t.description,
+    }));
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
@@ -36,40 +34,52 @@ export default function OrganizersPage() {
           Tournament Organizers
         </h1>
         <p className="text-xs sm:text-sm text-slate-500 mt-1">
-          Registered and verified cricket organizers across Godda, Mahagama, and Sarotiya.
+          Verified tournament hosts active on CricketMitra.
         </p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {organizers.map((org) => (
-          <div
-            key={org.id}
-            className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm hover:shadow-md transition-all flex flex-col justify-between space-y-4"
-          >
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-xs bg-emerald-100 text-emerald-800 font-bold px-2.5 py-0.5 rounded-full">
-                  ✓ Verified Organizer
-                </span>
+      {organizers.length === 0 ? (
+        <div className="bg-white rounded-3xl p-8 border border-slate-200 text-center text-sm text-slate-500">
+          No organizers listed yet. Host a tournament to appear in this directory!
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {organizers.map((org) => (
+            <div
+              key={org.id}
+              className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm hover:shadow-md transition-all flex flex-col justify-between space-y-4"
+            >
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs bg-emerald-100 text-emerald-800 font-bold px-2.5 py-0.5 rounded-full">
+                    ✓ Verified Organizer
+                  </span>
+                </div>
+                <h3 className="text-xl font-black text-[#102D24]">{org.name}</h3>
+                <p className="text-xs text-slate-500 mt-1 line-clamp-2">{org.description}</p>
+                <div className="flex items-center gap-2 text-xs text-slate-600 mt-3">
+                  <MapPin size={14} className="text-[#16A36A]" />
+                  <span>{org.locality}</span>
+                </div>
               </div>
-              <h3 className="text-xl font-black text-[#102D24]">{org.name}</h3>
-              <p className="text-xs text-slate-500 mt-1">{org.description}</p>
-              <div className="flex items-center gap-2 text-xs text-slate-600 mt-3">
-                <MapPin size={14} className="text-[#16A36A]" />
-                <span>{org.locality}</span>
+
+              <div className="pt-4 border-t border-slate-100 flex items-center justify-between text-xs">
+                <span className="flex items-center gap-1.5 font-mono text-slate-600">
+                  <Phone size={13} className="text-[#16A36A]" />
+                  {org.phone}
+                </span>
+                <Link
+                  href={`/tournament/${org.slug}`}
+                  className="font-bold text-[#16A36A] hover:underline flex items-center gap-1"
+                >
+                  <span>View Tournament</span>
+                  <ArrowRight size={14} />
+                </Link>
               </div>
             </div>
-
-            <Link
-              href="/tournaments"
-              className="bg-[#102D24] hover:bg-[#16A36A] text-white font-bold py-2.5 px-4 rounded-xl text-xs flex items-center justify-center gap-1.5 transition-colors"
-            >
-              <span>View Hosted Tournaments</span>
-              <ArrowRight size={14} />
-            </Link>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

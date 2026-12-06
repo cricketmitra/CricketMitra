@@ -980,3 +980,64 @@ export async function deleteMobileManagedAccount(id: string): Promise<boolean> {
     return false;
   }
 }
+
+export interface MobileLiveMatchItem {
+  id: string;
+  teamAName: string;
+  teamBName: string;
+  venue: string;
+  overs: number;
+  status: string;
+  matchType: string;
+  roundName: string;
+  runs: number;
+  wickets: number;
+  oversFormatted: string;
+  recentBalls: string[];
+  crr: number;
+}
+
+export async function fetchMobileLiveMatchesWithSnapshots(): Promise<MobileLiveMatchItem[]> {
+  try {
+    const [mRes, tRes, sRes] = await Promise.all([
+      fetch(`${SUPABASE_URL}/rest/v1/matches?select=*&order=created_at.desc&limit=15`, { headers }),
+      fetch(`${SUPABASE_URL}/rest/v1/teams?select=id,name`, { headers }),
+      fetch(`${SUPABASE_URL}/rest/v1/match_score_snapshots?select=*`, { headers }),
+    ]);
+    if (!mRes.ok) return [];
+    const matches = await mRes.json();
+    const teams = tRes.ok ? await tRes.json() : [];
+    const snapshots = sRes.ok ? await sRes.json() : [];
+
+    const teamMap = new Map<string, string>();
+    if (Array.isArray(teams)) {
+      teams.forEach((t: any) => teamMap.set(t.id, t.name));
+    }
+    const snapMap = new Map<string, any>();
+    if (Array.isArray(snapshots)) {
+      snapshots.forEach((s: any) => snapMap.set(s.match_id, s.snapshot || {}));
+    }
+
+    if (!Array.isArray(matches)) return [];
+    return matches.map((m: any) => {
+      const snap = snapMap.get(m.id) || {};
+      return {
+        id: m.id,
+        teamAName: teamMap.get(m.team_a_id) || 'Team A',
+        teamBName: teamMap.get(m.team_b_id) || 'Team B',
+        venue: m.venue || 'Local Ground',
+        overs: m.overs || 10,
+        status: m.status || 'upcoming',
+        matchType: m.match_type || 'T10',
+        roundName: m.round_name || 'Match',
+        runs: Number(snap.total_runs || 0),
+        wickets: Number(snap.total_wickets || 0),
+        oversFormatted: String(snap.overs_formatted || '0.0'),
+        recentBalls: Array.isArray(snap.recent_balls) ? snap.recent_balls : [],
+        crr: Number(snap.current_run_rate || 0),
+      };
+    });
+  } catch {
+    return [];
+  }
+}

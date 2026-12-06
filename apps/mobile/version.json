@@ -1,11 +1,12 @@
 {
-  "versionCode": 27,
-  "versionName": "1.0.26",
+  "versionCode": 28,
+  "versionName": "1.0.27",
   "apkUrl": "https://github.com/cricketmitra/CricketMitra/releases/latest/download/app-release.apk",
   "changelog": [
-    "Aligned Web Admin CMS sidebar 1:1 with Mobile Admin CMS",
-    "Removed duplicate Role Shortcuts from Mobile Profile for a lightweight UI",
-    "Removed all Hinglish strings from Mobile App for clean, consistent English UI",
-    "Removed hardcoded admin credential hints from Web Admin login page"
+    "Production Live Match & Score Snapshot Sync in Mobile Live & Scorer Screens",
+    "Active Match Selector in Mobile Ground Scorer Console",
+    "Unified Live Supabase Users & Roles Management in Admin CMS",
+    "Projected Knockout Bracket Tree, OpenGraph Previews, Sitemap & Robots SEO",
+    "Live Supabase Organizers Directory"
   ]
 }

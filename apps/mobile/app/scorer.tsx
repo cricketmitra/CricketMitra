@@ -16,14 +16,18 @@ import { navStore } from '../lib/navStore';
 import {
   syncMobileScoreToSupabase,
   completeMobileMatchInSupabase,
+  fetchMobileLiveMatchesWithSnapshots,
+  MobileLiveMatchItem,
 } from '../lib/supabaseMobile';
 import { BallEventInput } from '@cricketmitra/shared';
 
 export default function MobileScorerScreen() {
   const [currentUser, setCurrentUser] = useState(authStore.getCurrentUser());
-  const [runs, setRuns] = useState(118);
-  const [wickets, setWickets] = useState(3);
-  const [balls, setBalls] = useState(74); // 12.2 overs
+  const [availableMatches, setAvailableMatches] = useState<MobileLiveMatchItem[]>([]);
+  const [selectedMatchId, setSelectedMatchId] = useState('0b333333-3333-3333-3333-333333333333');
+  const [runs, setRuns] = useState(0);
+  const [wickets, setWickets] = useState(0);
+  const [balls, setBalls] = useState(0);
   const [pendingSync, setPendingSync] = useState(0);
   const [extraType, setExtraType] = useState<'none' | 'wide' | 'no_ball' | 'bye' | 'leg_bye'>('none');
   const [showWicketModal, setShowWicketModal] = useState(false);
@@ -36,7 +40,16 @@ export default function MobileScorerScreen() {
     const unsubscribe = authStore.subscribe((user) => {
       setCurrentUser(user);
     });
-    offlineScoringDb.getPendingCount('m-spl-07').then(setPendingSync);
+    offlineScoringDb.getPendingCount(selectedMatchId).then(setPendingSync);
+    fetchMobileLiveMatchesWithSnapshots().then((list) => {
+      if (list.length > 0) {
+        setAvailableMatches(list);
+        const active = list.find((m) => m.status === 'in_progress') || list[0];
+        setSelectedMatchId(active.id);
+        setRuns(active.runs);
+        setWickets(active.wickets);
+      }
+    });
     return unsubscribe;
   }, []);
 
@@ -103,7 +116,7 @@ export default function MobileScorerScreen() {
 
     await offlineScoringDb.saveEventLocally(event);
     const synced = await syncMobileScoreToSupabase({
-      matchId: '0b333333-3333-3333-3333-333333333333',
+      matchId: selectedMatchId,
       runs: newTotalRuns,
       wickets: newWickets,
       balls: newBalls,
@@ -208,6 +221,40 @@ export default function MobileScorerScreen() {
 
   return (
     <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
+      {availableMatches.length > 0 && (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 10 }}>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {availableMatches.map((m) => (
+              <TouchableOpacity
+                key={m.id}
+                onPress={() => {
+                  setSelectedMatchId(m.id);
+                  setRuns(m.runs);
+                  setWickets(m.wickets);
+                }}
+                style={{
+                  paddingHorizontal: 12,
+                  paddingVertical: 7,
+                  borderRadius: 10,
+                  backgroundColor: selectedMatchId === m.id ? '#102D24' : '#FFFFFF',
+                  borderWidth: 1,
+                  borderColor: selectedMatchId === m.id ? '#F4B942' : '#CBD5E1',
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 11,
+                    fontWeight: '800',
+                    color: selectedMatchId === m.id ? '#F4B942' : '#334155',
+                  }}
+                >
+                  {m.teamAName} vs {m.teamBName}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </ScrollView>
+      )}
       {/* High Contrast Sunlight Score Banner */}
       <View style={styles.scoreBanner}>
         <View style={styles.bannerHeader}>
@@ -264,7 +311,7 @@ export default function MobileScorerScreen() {
               style={[styles.swapStrikeBtn, { backgroundColor: '#16A36A' }]}
               onPress={async () => {
                 const ok = await completeMobileMatchInSupabase({
-                  matchId: '0b333333-3333-3333-3333-333333333333',
+                  matchId: selectedMatchId,
                   winMargin: `Final Score: ${runs}/${wickets}`,
                 });
                 Alert.alert(

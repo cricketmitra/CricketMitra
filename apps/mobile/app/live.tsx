@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -19,6 +19,10 @@ import {
   computeWagonWheelZones,
   generateBallCommentary,
 } from '@cricketmitra/shared';
+import {
+  fetchMobileLiveMatchesWithSnapshots,
+  MobileLiveMatchItem,
+} from '../lib/supabaseMobile';
 
 export default function MobileLiveScreen() {
   const [showFullScorecard, setShowFullScorecard] = useState(false);
@@ -27,8 +31,43 @@ export default function MobileLiveScreen() {
   const [ytInput, setYtInput] = useState('');
   const [ytVideoId, setYtVideoId] = useState<string | null>(null);
   const [showYtEditor, setShowYtEditor] = useState(false);
+  const [liveMatches, setLiveMatches] = useState<MobileLiveMatchItem[]>([]);
 
-  const matchData = {
+  const loadLive = () => {
+    fetchMobileLiveMatchesWithSnapshots().then((items) => {
+      if (items.length > 0) setLiveMatches(items);
+    });
+  };
+
+  useEffect(() => {
+    loadLive();
+  }, []);
+
+  const primaryLive = liveMatches.find((m) => m.status === 'in_progress') || liveMatches[0];
+
+  const matchData = primaryLive
+    ? {
+        title: `${primaryLive.roundName} (${primaryLive.matchType})`,
+        venue: primaryLive.venue,
+        team1: {
+          name: primaryLive.teamAName,
+          score: `${primaryLive.runs}/${primaryLive.wickets}`,
+          overs: primaryLive.oversFormatted,
+        },
+        team2: {
+          name: primaryLive.teamBName,
+          score: `${primaryLive.runs}/${primaryLive.wickets}`,
+          overs: primaryLive.oversFormatted,
+          isBatting: true,
+        },
+        equation: `CRR: ${primaryLive.crr} • ${primaryLive.overs} Overs Match`,
+        striker: { name: 'Striker', runs: 0, balls: 0, fours: 0, sixes: 0, sr: '0.0' },
+        nonStriker: { name: 'Non-Striker', runs: 0, balls: 0, fours: 0, sixes: 0, sr: '0.0' },
+        bowler: { name: 'Current Bowler', overs: primaryLive.oversFormatted, maidens: 0, runs: primaryLive.runs, wickets: primaryLive.wickets, econ: String(primaryLive.crr) },
+        recentOver: primaryLive.recentBalls.length > 0 ? primaryLive.recentBalls : ['0'],
+        currentPartnerShip: 'Live Supabase Sync Active',
+      }
+    : {
     title: 'SPL 2026 • Match 7 (Super League)',
     venue: 'Gandhi Maidan, Sarotiya',
     team1: {

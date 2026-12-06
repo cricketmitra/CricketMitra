@@ -8,7 +8,9 @@ import {
   getAllMatches,
   getPlayers,
 } from '../../../lib/supabaseClient';
+import type { Metadata } from 'next';
 import PointsTable from '../../../components/PointsTable';
+import KnockoutBracket from '../../../components/KnockoutBracket';
 import TournamentExportActions from '../../../components/TournamentExportActions';
 import TournamentLeaderboardSection from '../../../components/TournamentLeaderboardSection';
 import {
@@ -25,6 +27,23 @@ import {
 } from 'lucide-react';
 
 export const revalidate = 60;
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const tournament = await getTournamentBySlug(slug);
+  if (!tournament) return { title: 'Tournament | CricketMitra' };
+  const title = `${tournament.name} | CricketMitra`;
+  const description = `${tournament.format.toUpperCase()} (${tournament.overs} Overs) at ${tournament.venue_name} • 1st Prize ₹${tournament.prize_first.toLocaleString('en-IN')}`;
+  return {
+    title,
+    description,
+    openGraph: { title, description, type: 'website' },
+  };
+}
 
 export default async function TournamentDetailPage({
   params,
@@ -200,6 +219,15 @@ export default async function TournamentDetailPage({
         </div>
 
         {/* Section: Tournament Rules */}
+        <KnockoutBracket
+          standings={standings.map((s) => ({
+            team_id: s.team_id,
+            team_name: s.team_name,
+            points: s.points,
+            net_run_rate: s.net_run_rate,
+          }))}
+        />
+
         <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-4">
           <h2 className="text-xl font-black text-[#102D24] flex items-center gap-2">
             <FileText size={20} className="text-[#16A36A]" />
