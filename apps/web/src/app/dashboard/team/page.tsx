@@ -539,13 +539,22 @@ export default function TeamCaptainDashboardPage() {
                     Managed directly under your team account ({session?.teamName || 'Sarotiya Super Kings'}). Players do not need separate logins.
                   </p>
                 </div>
-                <button
-                  onClick={() => setActiveMenu('enroll')}
-                  className="bg-[#102D24] hover:bg-[#16A36A] text-white font-bold px-3.5 py-1.5 rounded-xl text-xs flex items-center gap-1.5"
-                >
-                  <UserPlus size={14} />
-                  <span>Enroll Player</span>
-                </button>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    className="bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 font-bold px-3.5 py-1.5 rounded-xl text-xs cursor-pointer"
+                  >
+                    Print Squad Roster PDF
+                  </button>
+                  <button
+                    onClick={() => setActiveMenu('enroll')}
+                    className="bg-[#102D24] hover:bg-[#16A36A] text-white font-bold px-3.5 py-1.5 rounded-xl text-xs flex items-center gap-1.5"
+                  >
+                    <UserPlus size={14} />
+                    <span>Enroll Player</span>
+                  </button>
+                </div>
               </div>
 
               <div className="overflow-x-auto">

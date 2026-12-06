@@ -1,10 +1,10 @@
 {
-  "versionCode": 42,
-  "versionName": "1.0.41",
+  "versionCode": 43,
+  "versionName": "1.0.42",
   "apkUrl": "https://github.com/cricketmitra/CricketMitra/releases/latest/download/app-release.apk",
   "changelog": [
-    "Fix gallery photo picker crash (ImageLoader not found) in Edit Profile",
-    "Show current profile picture preview in Edit Profile & Password screen",
-    "Persist & restore user profile pictures across devices via Supabase & SQLite"
+    "Manual Check for App Updates button in Edit Profile & Settings",
+    "Printable Team Squad Roster PDF + Bowler Dot-Ball Pressure Meter",
+    "Admin Platform CSV Backup Center (Players, Teams, Tournaments)"
   ]
 }

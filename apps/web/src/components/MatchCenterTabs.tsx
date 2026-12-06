@@ -437,6 +437,21 @@ export default function MatchCenterTabs({
                   <span className="font-mono">Eco: {snapshot.current_bowler.economy}</span>
                 </div>
               </div>
+              {(() => {
+                const totalRecent = Math.max(1, snapshot.recent_balls.length);
+                const dotCount = snapshot.recent_balls.filter((b) => b === '0').length;
+                const dotPct = Math.round((dotCount / totalRecent) * 100);
+                return (
+                  <div className="mt-2 bg-white border border-slate-200 rounded-xl px-3 py-2 flex items-center justify-between gap-3 text-[11px]">
+                    <span className="font-bold text-slate-600">
+                      Dot-Ball Pressure: <strong className="text-[#102D24]">{dotPct}%</strong> ({dotCount}/{totalRecent} recent balls)
+                    </span>
+                    <div className="w-28 h-2 rounded-full bg-slate-100 overflow-hidden">
+                      <div className="h-full bg-purple-600" style={{ width: `${dotPct}%` }} />
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
 
             {/* Partnership Tracker & Fall of Wickets */}

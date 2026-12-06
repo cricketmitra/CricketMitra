@@ -423,6 +423,40 @@ export default function MobileCmsScreen({ section }: { section: CmsSection }) {
             <Text style={styles.primaryBtnText}>Update Password</Text>
           </TouchableOpacity>
         </View>
+
+        <View style={styles.card}>
+          <Text style={styles.sectionTitle}>App Version &amp; Updates</Text>
+          <Text style={{ fontSize: 12, color: '#64748B', fontWeight: '600' }}>
+            Installed: v1.0.42 (Build 43)
+          </Text>
+          <TouchableOpacity
+            style={[styles.primaryBtn, { marginTop: 10, backgroundColor: '#102D24' }]}
+            onPress={async () => {
+              try {
+                const res = await fetch(
+                  `https://github.com/cricketmitra/CricketMitra/releases/latest/download/version.json?t=${Date.now()}`,
+                  { cache: 'no-store' }
+                );
+                if (!res.ok) {
+                  Alert.alert('Update Check', 'Could not reach release server right now.');
+                  return;
+                }
+                const remote = await res.json();
+                Alert.alert(
+                  'App Update Status',
+                  `Latest Release: v${remote.versionName} (Build ${remote.versionCode})\nYou are up to date once this release finishes installing.`
+                );
+              } catch {
+                Alert.alert('Offline', 'Connect to the internet to check for updates.');
+              }
+            }}
+          >
+            <Ionicons name="cloud-download-outline" size={18} color="#F4B942" />
+            <Text style={[styles.primaryBtnText, { color: '#F4B942' }]}>
+              Check for App Updates
+            </Text>
+          </TouchableOpacity>
+        </View>
       </ScrollView>
     );
   }

@@ -1179,6 +1179,64 @@ export default function AdminCMSPage() {
                   </button>
                 </div>
               </div>
+
+              {/* Admin Platform CSV Backup Center */}
+              <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-base font-black text-[#102D24]">Platform CSV Backup Center</h3>
+                    <p className="text-[11px] text-slate-500">
+                      Download full snapshots of permanent Players, Teams, and Tournaments in one click.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2 text-xs">
+                  {[
+                    {
+                      label: `Export Players CSV (${players.length})`,
+                      filename: 'cricketmitra-players-backup.csv',
+                      rows: players,
+                    },
+                    {
+                      label: `Export Teams CSV (${teams.length})`,
+                      filename: 'cricketmitra-teams-backup.csv',
+                      rows: teams,
+                    },
+                    {
+                      label: `Export Tournaments CSV (${tournaments.length})`,
+                      filename: 'cricketmitra-tournaments-backup.csv',
+                      rows: tournaments,
+                    },
+                  ].map((item) => (
+                    <button
+                      key={item.filename}
+                      type="button"
+                      onClick={() => {
+                        const list = item.rows as Array<Record<string, unknown>>;
+                        if (!list.length) return;
+                        const headers = Object.keys(list[0]);
+                        const csv = [
+                          headers.join(','),
+                          ...list.map((r) =>
+                            headers.map((h) => `"${String(r[h] ?? '').replace(/"/g, '""')}"`).join(',')
+                          ),
+                        ].join('\n');
+                        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = item.filename;
+                        a.click();
+                        URL.revokeObjectURL(url);
+                        addAuditLog('CSV_BACKUP_EXPORTED', `Exported ${item.filename}`);
+                      }}
+                      className="px-4 py-2 rounded-xl bg-[#102D24] hover:bg-[#16A36A] text-[#F4B942] hover:text-white font-black transition-colors cursor-pointer"
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
           )}
 
