@@ -90,10 +90,34 @@ export async function syncMobileScoreToSupabase(payload: {
           current_run_rate: crr,
           recent_balls: payload.recentBalls,
           status: 'in_progress',
+          current_striker: {
+            player_name: payload.strikerName,
+            runs: 0,
+            balls: 0,
+          },
+          current_non_striker: {
+            player_name: payload.nonStrikerName,
+            runs: 0,
+            balls: 0,
+          },
+          current_bowler: {
+            player_name: payload.bowlerName,
+            overs_formatted: oversFormatted,
+            runs_conceded: payload.runs,
+            wickets: payload.wickets,
+          },
         },
         updated_at: new Date().toISOString(),
       }),
     });
+    if (res.ok) {
+      // Ensure match row itself is marked live
+      fetch(`${SUPABASE_URL}/rest/v1/matches?id=eq.${encodeURIComponent(payload.matchId)}`, {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify({ status: 'in_progress', updated_at: new Date().toISOString() }),
+      }).catch(() => {});
+    }
     return res.ok;
   } catch {
     return false;
@@ -580,6 +604,18 @@ export async function updateMobileRegistrationStatus(
         body: JSON.stringify(body),
       }
     );
+    if (res.ok && status === 'approved') {
+      // Auto-register approved team in Supabase teams table
+      const regRes = await fetch(
+        `${SUPABASE_URL}/rest/v1/tournament_registrations?id=eq.${encodeURIComponent(id)}&select=team_name&limit=1`,
+        { headers }
+      );
+      if (regRes.ok) {
+        const regRows = await regRes.json();
+        const tName = Array.isArray(regRows) && regRows[0]?.team_name;
+        if (tName) await ensureTeamId(tName);
+      }
+    }
     return res.ok;
   } catch {
     return false;

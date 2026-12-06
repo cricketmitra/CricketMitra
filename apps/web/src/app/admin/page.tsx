@@ -234,10 +234,17 @@ export default function AdminCMSPage() {
         )
       );
 
-      // Also create team in teams list if not present
+      // Also create team in Supabase teams table + local state if not present
       if (!teams.some((tm) => tm.name.toLowerCase() === reg.team_name.toLowerCase())) {
+        const dbTeam = await createTeamInDb({
+          name: reg.team_name,
+          short_name: reg.team_name.slice(0, 3).toUpperCase(),
+          city: reg.city_village,
+          captain_name: reg.captain_name,
+          logo_url: reg.logo_url || '/favicon.svg',
+        });
         const newTm = {
-          id: `tm-${Date.now()}`,
+          id: dbTeam?.id || `tm-${Date.now()}`,
           name: reg.team_name,
           shortName: reg.team_name.slice(0, 3).toUpperCase(),
           manager: reg.captain_name,

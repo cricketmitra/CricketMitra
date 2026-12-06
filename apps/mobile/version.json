@@ -1,12 +1,11 @@
 {
-  "versionCode": 28,
-  "versionName": "1.0.27",
+  "versionCode": 29,
+  "versionName": "1.0.28",
   "apkUrl": "https://github.com/cricketmitra/CricketMitra/releases/latest/download/app-release.apk",
   "changelog": [
-    "Production Live Match & Score Snapshot Sync in Mobile Live & Scorer Screens",
-    "Active Match Selector in Mobile Ground Scorer Console",
-    "Unified Live Supabase Users & Roles Management in Admin CMS",
-    "Projected Knockout Bracket Tree, OpenGraph Previews, Sitemap & Robots SEO",
-    "Live Supabase Organizers Directory"
+    "End-to-End Workflow Sync: Approved Teams Auto-Save to Supabase Teams Table",
+    "Mobile Join Form Creates Team Captain Login ID in Supabase",
+    "Mobile Scorer Syncs Live Striker, Non-Striker & Bowler Names + Sets Match Live",
+    "Production Live Match Center, Knockout Bracket & OpenGraph Previews"
   ]
 }

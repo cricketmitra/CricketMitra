@@ -11,7 +11,10 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { cricketStore, MobileTournament } from '../lib/cricketStore';
-import { insertSupabaseRegistration } from '../lib/supabaseMobile';
+import {
+  insertSupabaseRegistration,
+  createMobileManagedAccount,
+} from '../lib/supabaseMobile';
 
 export default function MobileTournamentsScreen() {
   const [filter, setFilter] = useState<'all' | 'ongoing' | 'registration_open'>('all');
@@ -23,6 +26,8 @@ export default function MobileTournamentsScreen() {
   const [teamName, setTeamName] = useState('');
   const [captainName, setCaptainName] = useState('');
   const [captainPhone, setCaptainPhone] = useState('');
+  const [captainLoginId, setCaptainLoginId] = useState('');
+  const [captainPassword, setCaptainPassword] = useState('');
   const [isReEntry, setIsReEntry] = useState(false);
 
   const tournaments = cricketStore.getAllTournaments();
@@ -62,11 +67,23 @@ export default function MobileTournamentsScreen() {
         );
         return;
       }
+      if (captainLoginId.trim() && captainPassword.trim().length >= 6) {
+        await createMobileManagedAccount({
+          role: 'team_manager',
+          name: `${captainName.trim()} (${teamName.trim()})`,
+          username: captainLoginId.trim().toLowerCase(),
+          password: captainPassword.trim(),
+          phone: captainPhone.trim(),
+          tournamentName: selectedTournament.name,
+        });
+      }
       Alert.alert('Success', result.message);
       setShowRegisterModal(false);
       setTeamName('');
       setCaptainName('');
       setCaptainPhone('');
+      setCaptainLoginId('');
+      setCaptainPassword('');
       setIsReEntry(false);
     } else {
       Alert.alert('Rule Restriction', result.message);
@@ -364,6 +381,24 @@ export default function MobileTournamentsScreen() {
                   keyboardType="phone-pad"
                   value={captainPhone}
                   onChangeText={setCaptainPhone}
+                />
+
+                <Text style={styles.inputLabel}>Captain Login ID (For Team Management)</Text>
+                <TextInput
+                  style={styles.textInput}
+                  placeholder="e.g. captain_sarotiya"
+                  autoCapitalize="none"
+                  value={captainLoginId}
+                  onChangeText={setCaptainLoginId}
+                />
+
+                <Text style={styles.inputLabel}>Captain Password (Min 6 chars)</Text>
+                <TextInput
+                  style={styles.textInput}
+                  placeholder="Create password"
+                  secureTextEntry
+                  value={captainPassword}
+                  onChangeText={setCaptainPassword}
                 />
 
                 {/* Re-entry Option */}
