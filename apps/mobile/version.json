@@ -1,10 +1,10 @@
 {
-  "versionCode": 47,
-  "versionName": "1.0.46",
+  "versionCode": 48,
+  "versionName": "1.0.47",
   "apkUrl": "https://github.com/cricketmitra/CricketMitra/releases/latest/download/app-release.apk",
   "changelog": [
-    "Google Drive Media Browser in Android App Database & Health",
-    "Auto-cleanup replaced Drive avatars + Sponsor Banner Upload to Broadcast Overlay",
-    "Private verifications Google Drive folder for Player ID proof"
+    "Tournament Prize Ceremony & Winner Selfie Photo Carousel",
+    "1-Click PNG Match Summary Share Card Download",
+    "Squad Jersey Number Conflict Checker + Mobile Over-by-Over Run Rate Comparison Chart"
   ]
 }

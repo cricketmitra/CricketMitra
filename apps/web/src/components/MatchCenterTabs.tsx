@@ -652,14 +652,68 @@ export default function MatchCenterTabs({
                     {mvpRankings[0]?.playerName || snapshot.current_striker.player_name} ({mvpRankings[0]?.totalPoints || 0} pts)
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => window.print()}
-                  className="inline-flex items-center gap-1.5 bg-[#F4B942] text-[#102D24] px-3 py-1.5 rounded-lg text-[11px] font-black cursor-pointer"
-                >
-                  <Download size={12} />
-                  <span>Print / Save Certificate PDF</span>
-                </button>
+                <div className="flex flex-wrap justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    className="inline-flex items-center gap-1.5 bg-[#F4B942] text-[#102D24] px-3 py-1.5 rounded-lg text-[11px] font-black cursor-pointer"
+                  >
+                    <Download size={12} />
+                    <span>Print / Save PDF</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const canvas = document.createElement('canvas');
+                      canvas.width = 900;
+                      canvas.height = 500;
+                      const ctx = canvas.getContext('2d');
+                      if (!ctx) return;
+                      ctx.fillStyle = '#102D24';
+                      ctx.fillRect(0, 0, 900, 500);
+                      ctx.fillStyle = '#16A36A';
+                      ctx.fillRect(0, 0, 900, 12);
+                      ctx.fillStyle = '#F4B942';
+                      ctx.font = 'bold 26px sans-serif';
+                      ctx.fillText('CRICKETMITRA MATCH SUMMARY', 48, 70);
+                      ctx.fillStyle = '#FFFFFF';
+                      ctx.font = 'bold 36px sans-serif';
+                      ctx.fillText(`${match.team_a_name} vs ${match.team_b_name}`, 48, 135);
+                      ctx.fillStyle = '#86EFAC';
+                      ctx.font = 'bold 44px sans-serif';
+                      ctx.fillText(
+                        `${snapshot.batting_team_name} ${snapshot.total_runs}/${snapshot.total_wickets} (${snapshot.overs_formatted} ov)`,
+                        48,
+                        220
+                      );
+                      ctx.fillStyle = '#E2E8F0';
+                      ctx.font = '24px sans-serif';
+                      ctx.fillText(
+                        `Striker: ${snapshot.current_striker.player_name} ${snapshot.current_striker.runs}*(${snapshot.current_striker.balls})`,
+                        48,
+                        290
+                      );
+                      ctx.fillStyle = '#F4B942';
+                      ctx.font = 'bold 26px sans-serif';
+                      ctx.fillText(
+                        `Man of the Match (MVP): ${mvpRankings[0]?.playerName || snapshot.current_striker.player_name} (${mvpRankings[0]?.totalPoints || 0} pts)`,
+                        48,
+                        360
+                      );
+                      ctx.fillStyle = '#94A3B8';
+                      ctx.font = '18px sans-serif';
+                      ctx.fillText('cricketmitra.vercel.app • Official Grassroots Scorecard', 48, 450);
+                      const a = document.createElement('a');
+                      a.href = canvas.toDataURL('image/png');
+                      a.download = `cricketmitra-${match.id}-card.png`;
+                      a.click();
+                    }}
+                    className="inline-flex items-center gap-1.5 bg-white text-[#102D24] px-3 py-1.5 rounded-lg text-[11px] font-black cursor-pointer"
+                  >
+                    <Download size={12} />
+                    <span>Download PNG Card</span>
+                  </button>
+                </div>
               </div>
             )}
           </div>

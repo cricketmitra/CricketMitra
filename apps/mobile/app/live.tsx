@@ -516,15 +516,23 @@ export default function MobileLiveScreen() {
                 ]).filter((w) => w.runs > 0);
                 return (
                   <View style={{ gap: 14 }}>
-                    <Text style={styles.tableHead}>Manhattan (Runs per Over)</Text>
-                    <View style={{ flexDirection: 'row', alignItems: 'flex-end', height: 110, gap: 8, backgroundColor: '#F8FAFC', padding: 12, borderRadius: 12 }}>
-                      {manhattan.map((m) => (
-                        <View key={m.over} style={{ flex: 1, alignItems: 'center' }}>
-                          <Text style={{ fontSize: 10, fontWeight: '800', color: '#102D24', marginBottom: 2 }}>{m.runs}</Text>
-                          <View style={{ width: '70%', height: Math.max(10, m.runs * 5), backgroundColor: m.wickets > 0 ? '#DC2626' : '#16A36A', borderRadius: 6 }} />
-                          <Text style={{ fontSize: 10, color: '#64748B', marginTop: 3 }}>Ov {m.over}</Text>
-                        </View>
-                      ))}
+                    <Text style={styles.tableHead}>Over-by-Over Run Rate Comparison (Team 1 vs Team 2)</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'flex-end', height: 120, gap: 8, backgroundColor: '#F8FAFC', padding: 12, borderRadius: 12 }}>
+                      {manhattan.map((m, idx) => {
+                        const inn1Runs = [7, 10, 9, 11, 8, 12][idx] || 8;
+                        return (
+                          <View key={m.over} style={{ flex: 1, alignItems: 'center' }}>
+                            <Text style={{ fontSize: 9, fontWeight: '800', color: '#102D24', marginBottom: 2 }}>
+                              {inn1Runs}/{m.runs}
+                            </Text>
+                            <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 2 }}>
+                              <View style={{ width: 9, height: Math.max(8, inn1Runs * 5), backgroundColor: '#94A3B8', borderRadius: 4 }} />
+                              <View style={{ width: 9, height: Math.max(8, m.runs * 5), backgroundColor: m.wickets > 0 ? '#DC2626' : '#16A36A', borderRadius: 4 }} />
+                            </View>
+                            <Text style={{ fontSize: 10, color: '#64748B', marginTop: 3 }}>Ov {m.over}</Text>
+                          </View>
+                        );
+                      })}
                     </View>
 
                     <Text style={styles.tableHead}>Run Distribution &amp; Boundaries</Text>

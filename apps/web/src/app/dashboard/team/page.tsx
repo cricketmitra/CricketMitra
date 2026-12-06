@@ -231,6 +231,12 @@ export default function TeamCaptainDashboardPage() {
   const handleAddPlayer = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newPlayer.name.trim()) return;
+    const jerseyConflict = squad.find((p) => p.jersey === Number(newPlayer.jersey));
+    if (jerseyConflict) {
+      setTeamNotice(`Jersey #${newPlayer.jersey} is already assigned to ${jerseyConflict.name}. Please pick a unique jersey number.`);
+      setTimeout(() => setTeamNotice(null), 3500);
+      return;
+    }
 
     setSquad([
       ...squad,

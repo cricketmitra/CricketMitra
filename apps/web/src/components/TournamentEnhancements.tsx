@@ -177,7 +177,16 @@ export default function TournamentEnhancements({
           </h3>
           <span className="text-[11px] font-bold text-slate-500">Official Highlights</span>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+        <div className="flex overflow-x-auto gap-4 pb-2 text-xs snap-x">
+          {winnerSelfieUrl && (
+            <div className="min-w-[260px] snap-start bg-[#102D24] text-white rounded-2xl overflow-hidden border border-amber-400/50 shrink-0">
+              <img src={winnerSelfieUrl} alt="Winner Selfie" className="w-full h-32 object-cover" />
+              <div className="p-3">
+                <span className="text-[10px] font-black uppercase text-[#F4B942]">Latest Upload</span>
+                <div className="text-sm font-black">Match-Day Winner Selfie</div>
+              </div>
+            </div>
+          )}
           {[
             { title: 'Opening Ceremony & Toss', tag: 'Day 1 • Ground Pitch', bg: 'from-emerald-900 to-[#102D24]' },
             { title: 'Man of the Match Presentations', tag: 'Post-Match Awards', bg: 'from-amber-800 to-amber-950' },
@@ -185,7 +194,7 @@ export default function TournamentEnhancements({
           ].map((card) => (
             <div
               key={card.title}
-              className={`bg-gradient-to-br ${card.bg} text-white rounded-2xl p-5 space-y-2 border border-white/10`}
+              className={`min-w-[240px] flex-1 snap-start bg-gradient-to-br ${card.bg} text-white rounded-2xl p-5 space-y-2 border border-white/10 shrink-0`}
             >
               <span className="text-[10px] font-black uppercase tracking-wider text-[#F4B942]">
                 {card.tag}
