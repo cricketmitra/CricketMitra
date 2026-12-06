@@ -51,9 +51,6 @@ export default function OrganizersPage() {
                 <span className="text-xs bg-emerald-100 text-emerald-800 font-bold px-2.5 py-0.5 rounded-full">
                   ✓ Verified Organizer
                 </span>
-                <span className="text-xs text-slate-400 font-semibold">
-                  {org.tournamentsCount} Tournaments Hosted
-                </span>
               </div>
               <h3 className="text-xl font-black text-[#102D24]">{org.name}</h3>
               <p className="text-xs text-slate-500 mt-1">{org.description}</p>

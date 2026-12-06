@@ -65,6 +65,7 @@ import {
   ManagedAccount,
   getManagedAccounts,
   fetchRemoteManagedAccounts,
+  saveManagedAccount,
   deleteManagedAccount,
 } from '../../lib/authService';
 import {
@@ -106,16 +107,23 @@ export default function AdminCMSPage() {
     | 'tournaments'
     | 'matches'
     | 'users'
-    | 'organizers'
-    | 'scorers'
     | 'teams'
     | 'players'
-    | 'geography'
     | 'notifications'
     | 'system'
     | 'audit'
   >('overview');
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  const [showAddUserModal, setShowAddUserModal] = useState(false);
+  const [newAdminUser, setNewAdminUser] = useState({
+    name: '',
+    username: '',
+    password: '',
+    phone: '',
+    role: 'organizer' as UserRole,
+    tournament_name: '',
+  });
 
   // Search & Filter state
   const [searchQuery, setSearchQuery] = useState('');
@@ -965,12 +973,9 @@ export default function AdminCMSPage() {
     { id: 'players', label: 'Players', icon: Users, count: players.length },
     { id: 'matches', label: 'Matches', icon: Calendar, count: matches.length },
     { id: 'registrations', label: 'Registrations', icon: CheckCircle2, count: pendingRegistrationsCount },
-    { id: 'users', label: 'Officials & Accounts', icon: KeyRound, count: managedOfficials.length },
+    { id: 'users', label: 'Users & Roles', icon: KeyRound, count: managedOfficials.length },
     { id: 'settings', label: 'Platform Settings', icon: Settings },
     { id: 'site_settings', label: 'Branding & CMS', icon: Sparkles },
-    { id: 'organizers', label: 'Organizers', icon: Building2, count: organizers.length },
-    { id: 'scorers', label: 'Scorers', icon: Activity, count: scorers.length },
-    { id: 'geography', label: 'Locations', icon: MapPin, count: coverageAreas.length },
     { id: 'system', label: 'Database', icon: Database, count: 'Supabase' },
     { id: 'audit', label: 'Audit Trail', icon: Layers, count: auditLogs.length },
   ];
@@ -2249,353 +2254,239 @@ export default function AdminCMSPage() {
           )}
 
           {/* ========================================================================= */}
-          {/* 8. MODULE: USERS & ROLES */}
+          {/* 8. MODULE: UNIFIED USERS & ROLES MANAGEMENT (LIVE SUPABASE) */}
           {/* ========================================================================= */}
           {activeMenu === 'users' && (
             <div className="space-y-4">
-              <div>
-                <h2 className="text-2xl font-black text-[#102D24]">Users & Role Permissions</h2>
-                <p className="text-xs text-slate-500">Assign roles (Admin, Organizer, Scorer, Team Captain, Player) and suspend accounts.</p>
-              </div>
-
-              <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead className="bg-[#F4F7F5] text-slate-500 font-bold border-b border-slate-200">
-                      <tr>
-                        <th className="px-5 py-3.5">User Details</th>
-                        <th className="px-5 py-3.5">Phone</th>
-                        <th className="px-5 py-3.5">Role Permission</th>
-                        <th className="px-5 py-3.5">Account Status</th>
-                        <th className="px-5 py-3.5 text-right">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {users.map((u) => (
-                        <tr key={u.id} className="hover:bg-slate-50 transition-colors">
-                          <td className="px-5 py-4">
-                            <div className="font-bold text-[#102D24]">{u.name}</div>
-                            <div className="text-[11px] text-slate-400">{u.email}</div>
-                          </td>
-                          <td className="px-5 py-4 text-slate-600 font-mono">{u.phone}</td>
-                          <td className="px-5 py-4">
-                            <select
-                              value={u.role}
-                              onChange={(e) => updateUserRole(u.id, e.target.value as UserRole)}
-                              className="font-bold bg-slate-50 border border-slate-300 px-2.5 py-1 rounded-lg text-xs"
-                            >
-                              <option value="admin">Platform Admin</option>
-                              <option value="organizer">Tournament Organizer</option>
-                              <option value="scorer">Official Scorer</option>
-                              <option value="team_manager">Team Captain / Manager</option>
-                              <option value="player">Registered Player</option>
-                            </select>
-                          </td>
-                          <td className="px-5 py-4">
-                            <span
-                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${
-                                u.status === 'active' ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-700'
-                              }`}
-                            >
-                              {u.status}
-                            </span>
-                          </td>
-                          <td className="px-5 py-4 text-right">
-                            <button
-                              onClick={() => toggleUserStatus(u.id)}
-                              className={`text-xs font-bold px-3 py-1 rounded-xl border cursor-pointer ${
-                                u.status === 'active'
-                                  ? 'bg-red-50 text-red-700 border-red-200 hover:bg-red-100'
-                                  : 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
-                              }`}
-                            >
-                              {u.status === 'active' ? 'Suspend' : 'Activate'}
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* ========================================================================= */}
-          {/* 9. MODULE: ORGANIZERS */}
-          {/* ========================================================================= */}
-          {activeMenu === 'organizers' && (
-            <div className="space-y-4">
-              <div>
-                <h2 className="text-2xl font-black text-[#102D24]">Organizers Directory</h2>
-                <p className="text-xs text-slate-500">Clubs and sports associations verified to host tournaments.</p>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {organizers.map((o) => (
-                  <div key={o.id} className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm space-y-3">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-slate-500">{o.locality}</span>
-                      <span className={`text-[10px] font-black px-2 py-0.5 rounded-full uppercase ${
-                        o.verified ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
-                      }`}>
-                        {o.verified ? '✓ Verified' : 'Pending Verification'}
-                      </span>
-                    </div>
-                    <h3 className="text-base font-black text-[#102D24]">{o.name}</h3>
-                    <div className="text-xs text-slate-600">Contact: {o.contact}</div>
-                    <div className="text-xs text-slate-500">{o.tournamentsHosted} Tournaments Hosted</div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* ========================================================================= */}
-          {/* 10. MODULE: SCORERS & MATCH AUTHORITIES */}
-          {/* ========================================================================= */}
-          {activeMenu === 'scorers' && (
-            <div className="space-y-6">
-              <div>
-                <h2 className="text-2xl font-black text-[#102D24]">Official Scorers & Ground Umpires</h2>
-                <p className="text-xs text-slate-500">
-                  Comprehensive audit of official credentials generated by tournament organizers across all competitions.
-                </p>
-              </div>
-
-              {/* Dynamic Organizer-Created Accounts Table */}
-              <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden space-y-3 p-5">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                  <div>
-                    <h3 className="font-black text-sm text-[#102D24]">
-                      Organizer-Managed Official Accounts ({managedOfficials.length})
-                    </h3>
-                    <p className="text-[11px] text-slate-500">
-                      Real-time synchronized with Supabase PostgreSQL <code className="text-emerald-700 font-bold">organizer_managed_accounts</code>
-                    </p>
-                  </div>
-                  <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800">
-                    Cloud Synced
-                  </span>
-                </div>
-
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead className="bg-[#F4F7F5] text-slate-500 font-bold border-b border-slate-200">
-                      <tr>
-                        <th className="px-4 py-3">Official</th>
-                        <th className="px-4 py-3">Role</th>
-                        <th className="px-4 py-3">Host / Tournament</th>
-                        <th className="px-4 py-3">Login ID</th>
-                        <th className="px-4 py-3">Password</th>
-                        <th className="px-4 py-3">Assigned Fixture</th>
-                        <th className="px-4 py-3 text-right">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 font-medium">
-                      {managedOfficials.map((acc) => {
-                        const isVisible = showAdminPassMap[acc.id];
-                        const roleColor =
-                          acc.role === 'umpire'
-                            ? 'bg-blue-100 text-blue-800'
-                            : acc.role === 'organizer'
-                            ? 'bg-purple-100 text-purple-800'
-                            : 'bg-emerald-100 text-emerald-800';
-
-                        return (
-                          <tr key={acc.id} className="hover:bg-slate-50">
-                            <td className="px-4 py-3">
-                              <div className="font-bold text-[#102D24]">{acc.name}</div>
-                              <div className="text-[10px] text-slate-400 font-mono">{acc.phone || 'N/A'}</div>
-                            </td>
-                            <td className="px-4 py-3">
-                              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${roleColor}`}>
-                                {acc.role}
-                              </span>
-                            </td>
-                            <td className="px-4 py-3">
-                              <div className="font-bold text-slate-800 text-[11px] truncate max-w-[150px]">
-                                {acc.tournament_name || 'Tournament'}
-                              </div>
-                              <div className="text-[10px] text-slate-400 truncate max-w-[150px]">
-                                By: {acc.organizer_name || 'Host'}
-                              </div>
-                            </td>
-                            <td className="px-4 py-3">
-                              <span className="font-mono font-bold text-slate-900 bg-slate-100 px-2 py-0.5 rounded">
-                                {acc.username}
-                              </span>
-                            </td>
-                            <td className="px-4 py-3">
-                              <div className="flex items-center gap-1.5 font-mono text-slate-700">
-                                <span>{isVisible ? acc.password : '••••••••'}</span>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setShowAdminPassMap((prev) => ({
-                                      ...prev,
-                                      [acc.id]: !prev[acc.id],
-                                    }))
-                                  }
-                                  className="text-slate-400 hover:text-slate-700"
-                                  title="Toggle Password View"
-                                >
-                                  {isVisible ? <EyeOff size={12} /> : <Eye size={12} />}
-                                </button>
-                              </div>
-                            </td>
-                            <td className="px-4 py-3 text-[#16A36A] font-bold text-[11px]">
-                              {acc.assigned_match || 'All Matches'}
-                            </td>
-                            <td className="px-4 py-3 text-right">
-                              <button
-                                type="button"
-                                onClick={() => handleAdminDeleteOfficial(acc.id, acc.name)}
-                                className="text-red-500 hover:text-red-700 p-1 rounded hover:bg-red-50 transition-colors"
-                                title="Revoke Login"
-                              >
-                                <Trash2 size={13} />
-                              </button>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-
-              {/* Certified Ground Scorers Pool */}
-              <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden p-5 space-y-3">
-                <div className="border-b border-slate-100 pb-2">
-                  <h3 className="font-black text-sm text-[#102D24]">Platform Verified Scorers Pool</h3>
-                  <p className="text-[11px] text-slate-500">Certified officials eligible for tournament allocation</p>
-                </div>
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-[#F4F7F5] text-slate-500 font-bold border-b border-slate-200">
-                    <tr>
-                      <th className="px-4 py-3">Scorer Name</th>
-                      <th className="px-4 py-3">Contact</th>
-                      <th className="px-4 py-3">Locality</th>
-                      <th className="px-4 py-3">Assigned Match</th>
-                      <th className="px-4 py-3 text-right">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {scorers.map((s) => (
-                      <tr key={s.id} className="hover:bg-slate-50">
-                        <td className="px-4 py-3 font-bold text-[#102D24]">{s.name}</td>
-                        <td className="px-4 py-3 text-slate-600">{s.phone}</td>
-                        <td className="px-4 py-3 text-slate-500">{s.locality}</td>
-                        <td className="px-4 py-3 font-bold text-[#16A36A]">{s.assignedMatch}</td>
-                        <td className="px-4 py-3 text-right">
-                          <span className="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded-full uppercase">
-                            {s.state}
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-
-          {/* ========================================================================= */}
-          {/* 11. MODULE: GEOGRAPHY */}
-          {/* ========================================================================= */}
-          {activeMenu === 'geography' && (
-            <div className="space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <h2 className="text-2xl font-black text-[#102D24]">Coverage Localities & Jurisdictions</h2>
-                  <p className="text-xs text-slate-500">Initial anchor: Sarotiya (814165) • Expandable dynamically across Jharkhand & Bihar.</p>
+                  <h2 className="text-2xl font-black text-[#102D24]">Users &amp; Role Management</h2>
+                  <p className="text-xs text-slate-500">
+                    Manage all official accounts (Admin, Tournament Host, Scorer, Team Captain) synced with Supabase.
+                  </p>
                 </div>
                 <button
-                  onClick={() => setShowAddLocModal(true)}
+                  type="button"
+                  onClick={() => setShowAddUserModal(!showAddUserModal)}
                   className="bg-[#102D24] hover:bg-[#16A36A] text-white font-bold px-4 py-2.5 rounded-xl text-xs flex items-center gap-1.5 transition-colors shadow self-start sm:self-auto cursor-pointer"
                 >
                   <PlusCircle size={16} />
-                  <span>+ Add Locality</span>
+                  <span>+ Add User</span>
                 </button>
               </div>
 
-              {showAddLocModal && (
-                <form onSubmit={handleCreateLocality} className="bg-white p-6 rounded-3xl border border-slate-200 shadow-lg space-y-4">
+              {showAddUserModal && (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!newAdminUser.name.trim() || !newAdminUser.username.trim() || newAdminUser.password.length < 6) {
+                      alert('Please enter full name, login ID, and password (min 6 characters).');
+                      return;
+                    }
+                    const res = await saveManagedAccount({
+                      role: newAdminUser.role,
+                      name: newAdminUser.name.trim(),
+                      username: newAdminUser.username.trim().toLowerCase(),
+                      password: newAdminUser.password,
+                      phone: newAdminUser.phone.trim(),
+                      tournament_name: newAdminUser.tournament_name.trim() || 'All Tournaments',
+                      assigned_match: 'All Matches',
+                      status: 'active',
+                    });
+                    if (res.success) {
+                      const refreshed = await fetchRemoteManagedAccounts();
+                      setManagedOfficials(refreshed);
+                      setNewAdminUser({
+                        name: '',
+                        username: '',
+                        password: '',
+                        phone: '',
+                        role: 'organizer',
+                        tournament_name: '',
+                      });
+                      setShowAddUserModal(false);
+                      addAuditLog('USER_CREATED', `Admin created user ${res.account?.username} (${res.account?.role})`);
+                    } else {
+                      alert(res.message || 'Could not create user.');
+                    }
+                  }}
+                  className="bg-white p-6 rounded-3xl border border-slate-200 shadow-lg space-y-4"
+                >
                   <div className="flex justify-between items-center border-b pb-2">
-                    <h3 className="font-bold text-sm text-[#102D24]">Add Locality to Platform Coverage</h3>
-                    <button type="button" onClick={() => setShowAddLocModal(false)} className="text-slate-400 hover:text-black cursor-pointer">
+                    <h3 className="font-bold text-sm text-[#102D24]">Create Official User Account</h3>
+                    <button type="button" onClick={() => setShowAddUserModal(false)} className="text-slate-400 hover:text-black cursor-pointer">
                       <X size={18} />
                     </button>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
-                    <div>
-                      <label className="block font-bold text-slate-700 mb-1">Locality Name</label>
-                      <input
-                        type="text"
-                        required
-                        value={newLoc.name}
-                        onChange={(e) => setNewLoc({ ...newLoc, name: e.target.value })}
-                        placeholder="e.g. Boarijor"
-                        className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:border-[#16A36A]"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-bold text-slate-700 mb-1">Block</label>
-                      <input
-                        type="text"
-                        value={newLoc.block}
-                        onChange={(e) => setNewLoc({ ...newLoc, block: e.target.value })}
-                        className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:border-[#16A36A]"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-bold text-slate-700 mb-1">PIN Code</label>
-                      <input
-                        type="text"
-                        value={newLoc.pin}
-                        onChange={(e) => setNewLoc({ ...newLoc, pin: e.target.value })}
-                        className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:border-[#16A36A]"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-bold text-slate-700 mb-1">State</label>
-                      <select
-                        value={newLoc.state}
-                        onChange={(e) => setNewLoc({ ...newLoc, state: e.target.value })}
-                        className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
-                      >
-                        <option value="Jharkhand">Jharkhand</option>
-                        <option value="Bihar">Bihar</option>
-                        <option value="West Bengal">West Bengal</option>
-                      </select>
-                    </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                    <input
+                      type="text"
+                      required
+                      placeholder="Full Name *"
+                      value={newAdminUser.name}
+                      onChange={(e) => setNewAdminUser({ ...newAdminUser, name: e.target.value })}
+                      className="px-3 py-2 rounded-xl border border-slate-300"
+                    />
+                    <input
+                      type="text"
+                      required
+                      placeholder="Login ID / Email *"
+                      value={newAdminUser.username}
+                      onChange={(e) => setNewAdminUser({ ...newAdminUser, username: e.target.value })}
+                      className="px-3 py-2 rounded-xl border border-slate-300"
+                    />
+                    <input
+                      type="password"
+                      required
+                      placeholder="Password (min 6 chars) *"
+                      value={newAdminUser.password}
+                      onChange={(e) => setNewAdminUser({ ...newAdminUser, password: e.target.value })}
+                      className="px-3 py-2 rounded-xl border border-slate-300"
+                    />
+                    <input
+                      type="tel"
+                      placeholder="Phone / WhatsApp"
+                      value={newAdminUser.phone}
+                      onChange={(e) => setNewAdminUser({ ...newAdminUser, phone: e.target.value })}
+                      className="px-3 py-2 rounded-xl border border-slate-300"
+                    />
+                    <select
+                      value={newAdminUser.role}
+                      onChange={(e) => setNewAdminUser({ ...newAdminUser, role: e.target.value as UserRole })}
+                      className="px-3 py-2 rounded-xl border border-slate-300 font-bold"
+                    >
+                      <option value="admin">Platform Admin</option>
+                      <option value="organizer">Tournament Host / Organizer</option>
+                      <option value="scorer">Official Scorer</option>
+                      <option value="team_manager">Team Captain</option>
+                    </select>
+                    <input
+                      type="text"
+                      placeholder="Tournament / Team Name"
+                      value={newAdminUser.tournament_name}
+                      onChange={(e) => setNewAdminUser({ ...newAdminUser, tournament_name: e.target.value })}
+                      className="px-3 py-2 rounded-xl border border-slate-300"
+                    />
                   </div>
                   <div className="flex gap-2">
-                    <button type="submit" className="bg-[#102D24] text-white font-bold px-4 py-2 rounded-xl text-xs cursor-pointer">
-                      Add Locality
+                    <button type="submit" className="bg-[#16A36A] text-white font-bold px-4 py-2 rounded-xl text-xs cursor-pointer">
+                      Save User
                     </button>
-                    <button type="button" onClick={() => setShowAddLocModal(false)} className="bg-slate-100 text-slate-600 font-bold px-4 py-2 rounded-xl text-xs cursor-pointer">
+                    <button type="button" onClick={() => setShowAddUserModal(false)} className="bg-slate-100 text-slate-600 font-bold px-4 py-2 rounded-xl text-xs cursor-pointer">
                       Cancel
                     </button>
                   </div>
                 </form>
               )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-                {coverageAreas.map((area) => (
-                  <div key={area.id} className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between">
-                    <div>
-                      <div className="font-black text-sm text-[#102D24]">{area.name}</div>
-                      <div className="text-[11px] text-slate-500">
-                        {area.block}, {area.district} ({area.pin})
-                      </div>
-                    </div>
-                    <span className="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded-md">
-                      Active
-                    </span>
+              <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+                <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+                  <div className="text-xs font-black text-[#102D24]">
+                    All Registered Accounts ({managedOfficials.length})
                   </div>
-                ))}
+                  <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800">
+                    Supabase Live
+                  </span>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-[#F4F7F5] text-slate-500 font-bold border-b border-slate-200">
+                      <tr>
+                        <th className="px-5 py-3.5">User Details</th>
+                        <th className="px-5 py-3.5">Login ID</th>
+                        <th className="px-5 py-3.5">Phone</th>
+                        <th className="px-5 py-3.5">Role Permission</th>
+                        <th className="px-5 py-3.5">Status</th>
+                        <th className="px-5 py-3.5 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {managedOfficials.map((acc) => (
+                        <tr key={acc.id} className="hover:bg-slate-50 transition-colors">
+                          <td className="px-5 py-4">
+                            <div className="font-bold text-[#102D24]">{acc.name}</div>
+                            <div className="text-[11px] text-slate-400">{acc.tournament_name || 'CricketMitra'}</div>
+                          </td>
+                          <td className="px-5 py-4 font-mono font-bold text-slate-800">{acc.username}</td>
+                          <td className="px-5 py-4 text-slate-600 font-mono">{acc.phone || 'N/A'}</td>
+                          <td className="px-5 py-4">
+                            <select
+                              value={acc.role}
+                              onChange={async (e) => {
+                                const nextRole = e.target.value as UserRole;
+                                setManagedOfficials((prev) =>
+                                  prev.map((item) => (item.id === acc.id ? { ...item, role: nextRole } : item))
+                                );
+                                if (isSupabaseConfigured && supabase) {
+                                  await supabase
+                                    .from('organizer_managed_accounts')
+                                    .update({ role: nextRole })
+                                    .eq('id', acc.id);
+                                }
+                                addAuditLog('USER_ROLE_UPDATED', `${acc.username} -> ${nextRole}`);
+                              }}
+                              className="font-bold bg-slate-50 border border-slate-300 px-2.5 py-1 rounded-lg text-xs"
+                            >
+                              <option value="admin">Platform Admin</option>
+                              <option value="organizer">Tournament Host</option>
+                              <option value="scorer">Official Scorer</option>
+                              <option value="team_manager">Team Captain</option>
+                            </select>
+                          </td>
+                          <td className="px-5 py-4">
+                            <span
+                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${
+                                acc.status === 'active' ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-700'
+                              }`}
+                            >
+                              {acc.status || 'active'}
+                            </span>
+                          </td>
+                          <td className="px-5 py-4 text-right space-x-2">
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const nextStatus = acc.status === 'active' ? 'suspended' : 'active';
+                                setManagedOfficials((prev) =>
+                                  prev.map((item) => (item.id === acc.id ? { ...item, status: nextStatus } : item))
+                                );
+                                if (isSupabaseConfigured && supabase) {
+                                  await supabase
+                                    .from('organizer_managed_accounts')
+                                    .update({ status: nextStatus })
+                                    .eq('id', acc.id);
+                                }
+                                addAuditLog('USER_STATUS_CHANGED', `${acc.username} -> ${nextStatus}`);
+                              }}
+                              className={`text-xs font-bold px-3 py-1 rounded-xl border cursor-pointer ${
+                                acc.status === 'active'
+                                  ? 'bg-red-50 text-red-700 border-red-200 hover:bg-red-100'
+                                  : 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
+                              }`}
+                            >
+                              {acc.status === 'active' ? 'Suspend' : 'Activate'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleAdminDeleteOfficial(acc.id, acc.name)}
+                              className="text-red-500 hover:text-red-700 p-1 rounded hover:bg-red-50 transition-colors cursor-pointer"
+                              title="Delete User"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                      {managedOfficials.length === 0 && (
+                        <tr>
+                          <td colSpan={6} className="px-5 py-8 text-center text-slate-400">
+                            No accounts found in Supabase. Click &quot;+ Add User&quot; to create one.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
           )}
