@@ -252,7 +252,7 @@ export default function Footer() {
               <Smartphone size={20} />
             </div>
             <div>
-              <div className="text-sm font-black text-white">CricketMitra Android App (v1.0.31)</div>
+              <div className="text-sm font-black text-white">CricketMitra Android App (v1.0.32)</div>
               <div className="text-xs text-emerald-300">
                 Offline ground scoring, live scorecards &amp; tournament leaderboards
               </div>

@@ -14,6 +14,9 @@ export type MobileRoute =
   | 'cms_registrations'
   | 'cms_accounts'
   | 'cms_settings'
+  | 'cms_branding'
+  | 'cms_database'
+  | 'cms_audit'
   | 'edit_profile';
 
 export type ProfileAction =

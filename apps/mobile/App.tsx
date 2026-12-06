@@ -78,8 +78,11 @@ const ROUTE_TITLES: Record<MobileRoute, string> = {
   cms_players: 'Players',
   cms_matches: 'Matches',
   cms_registrations: 'Registrations',
-  cms_accounts: 'Officials & Accounts',
+  cms_accounts: 'Users & Roles',
   cms_settings: 'Platform Settings',
+  cms_branding: 'Branding & CMS',
+  cms_database: 'Database & Health',
+  cms_audit: 'Audit Trail',
   edit_profile: 'Edit Profile & Password',
 };
 
@@ -165,6 +168,12 @@ export default function App() {
         return <MobileCmsScreen section="accounts" />;
       case 'cms_settings':
         return <MobileCmsScreen section="settings" />;
+      case 'cms_branding':
+        return <MobileCmsScreen section="branding" />;
+      case 'cms_database':
+        return <MobileCmsScreen section="database" />;
+      case 'cms_audit':
+        return <MobileCmsScreen section="audit" />;
       case 'edit_profile':
         return <MobileCmsScreen section="edit_profile" />;
       case 'index':
@@ -461,7 +470,11 @@ export default function App() {
                         { label: 'Players', icon: 'people-outline' as const, target: 'cms_players' as MobileRoute },
                         { label: 'Matches', icon: 'calendar-outline' as const, target: 'cms_matches' as MobileRoute },
                         { label: 'Registrations', icon: 'checkmark-done-outline' as const, target: 'cms_registrations' as MobileRoute },
-                        { label: 'Officials & Accounts', icon: 'key-outline' as const, target: 'cms_accounts' as MobileRoute },
+                        { label: 'Users & Roles', icon: 'key-outline' as const, target: 'cms_accounts' as MobileRoute },
+                        { label: 'Platform Settings', icon: 'settings-outline' as const, target: 'cms_settings' as MobileRoute },
+                        { label: 'Branding & CMS', icon: 'color-palette-outline' as const, target: 'cms_branding' as MobileRoute },
+                        { label: 'Database & Health', icon: 'server-outline' as const, target: 'cms_database' as MobileRoute },
+                        { label: 'Audit Trail', icon: 'list-outline' as const, target: 'cms_audit' as MobileRoute },
                       ].map((item) => (
                         <TouchableOpacity
                           key={item.target}

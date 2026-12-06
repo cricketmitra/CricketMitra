@@ -2813,8 +2813,45 @@ export default function AdminCMSPage() {
           {/* ========================================================================= */}
           {activeMenu === 'audit' && (
             <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4">
-              <h2 className="text-2xl font-black text-[#102D24]">Platform Audit Trail</h2>
-              <p className="text-xs text-slate-500">Immutable ledger of administrative actions, moderation decisions, and scorer assignments.</p>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-2xl font-black text-[#102D24]">Platform Audit Trail</h2>
+                  <p className="text-xs text-slate-500">Immutable ledger of administrative actions, moderation decisions, and scorer assignments.</p>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const csv = [
+                        'id,action,target,user,timestamp',
+                        ...auditLogs.map(
+                          (l) =>
+                            `"${l.id}","${String(l.action).replace(/"/g, '""')}","${String(l.target).replace(/"/g, '""')}","${String(l.user).replace(/"/g, '""')}","${l.timestamp}"`
+                        ),
+                      ].join('\n');
+                      const a = document.createElement('a');
+                      a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
+                      a.download = `cricketmitra-audit-${Date.now()}.csv`;
+                      a.click();
+                    }}
+                    className="bg-[#102D24] hover:bg-emerald-950 text-white text-xs font-bold px-3.5 py-2 rounded-xl cursor-pointer"
+                  >
+                    Export CSV
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const a = document.createElement('a');
+                      a.href = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(auditLogs, null, 2));
+                      a.download = `cricketmitra-audit-${Date.now()}.json`;
+                      a.click();
+                    }}
+                    className="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold px-3.5 py-2 rounded-xl cursor-pointer"
+                  >
+                    Export JSON
+                  </button>
+                </div>
+              </div>
 
               <div className="space-y-2.5">
                 {auditLogs.map((log) => (

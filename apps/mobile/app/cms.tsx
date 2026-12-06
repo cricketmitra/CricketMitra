@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
 import { authStore, MobileUserProfile } from '../lib/authStore';
 import { navStore } from '../lib/navStore';
 import {
@@ -46,6 +47,9 @@ export type CmsSection =
   | 'registrations'
   | 'accounts'
   | 'settings'
+  | 'branding'
+  | 'database'
+  | 'audit'
   | 'edit_profile';
 
 export default function MobileCmsScreen({ section }: { section: CmsSection }) {
@@ -179,8 +183,11 @@ export default function MobileCmsScreen({ section }: { section: CmsSection }) {
     players: { title: 'Players', subtitle: 'Verified player profiles & roles', icon: 'people-outline' },
     matches: { title: 'Matches', subtitle: 'Live, upcoming & completed match fixtures', icon: 'calendar-outline' },
     registrations: { title: 'Registrations', subtitle: 'Approve or reject team tournament entries', icon: 'checkmark-done-outline' },
-    accounts: { title: 'Officials & Accounts', subtitle: 'Manage Host, Scorer & Captain login IDs', icon: 'key-outline' },
+    accounts: { title: 'Users & Roles', subtitle: 'Manage Admin, Host, Scorer & Captain login IDs', icon: 'key-outline' },
     settings: { title: 'Platform Settings', subtitle: 'Configure global site & registration controls', icon: 'settings-outline' },
+    branding: { title: 'Branding & CMS', subtitle: 'Customize site name, support contacts & branding', icon: 'color-palette-outline' },
+    database: { title: 'Database & Health', subtitle: 'Live Supabase PostgreSQL tables & Drive/Email health', icon: 'server-outline' },
+    audit: { title: 'Audit Trail', subtitle: 'Recent platform approvals, matches & account activity', icon: 'list-outline' },
     edit_profile: { title: 'Edit Profile & Password', subtitle: 'Update your name, phone, locality, photo & password', icon: 'person-outline' },
   };
   const meta = SECTION_META[section];
@@ -270,19 +277,43 @@ export default function MobileCmsScreen({ section }: { section: CmsSection }) {
             style={[styles.primaryBtn, { backgroundColor: '#16A36A' }]}
             disabled={uploadingPhoto}
             onPress={async () => {
-              if (Platform.OS !== 'android' || !NativeModules.AppUpdater?.pickImageBase64) {
-                Alert.alert('Unavailable', 'Gallery photo picker is only available in the Android app.');
+              if (Platform.OS !== 'android' && Platform.OS !== 'ios') {
+                Alert.alert('Unavailable', 'Gallery photo picker is only available on mobile.');
                 return;
               }
               try {
-                const picked = await NativeModules.AppUpdater.pickImageBase64();
-                if (!picked || !picked.base64) return;
+                let base64Str = '';
+                let mime = 'image/jpeg';
+                let fName = `profile-${currentUser.role}-${Date.now()}.jpg`;
+                const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+                if (perm.granted) {
+                  const picked = await ImagePicker.launchImageLibraryAsync({
+                    mediaTypes: ['images'],
+                    allowsEditing: true,
+                    aspect: [1, 1],
+                    quality: 0.75,
+                    base64: true,
+                  });
+                  if (picked.canceled || !picked.assets?.[0]?.base64) return;
+                  base64Str = picked.assets[0].base64;
+                  mime = picked.assets[0].mimeType || 'image/jpeg';
+                  fName = picked.assets[0].fileName || fName;
+                } else if (NativeModules.AppUpdater?.pickImageBase64) {
+                  const picked = await NativeModules.AppUpdater.pickImageBase64();
+                  if (!picked || !picked.base64) return;
+                  base64Str = picked.base64;
+                  mime = picked.mimeType || 'image/jpeg';
+                  fName = picked.fileName || fName;
+                } else {
+                  Alert.alert('Permission Required', 'Please allow photo library access.');
+                  return;
+                }
                 setUploadingPhoto(true);
                 const res = await uploadMobileMediaToDrive({
-                  fileName: picked.fileName || `profile-${currentUser.role}-${Date.now()}.jpg`,
-                  mimeType: picked.mimeType || 'image/jpeg',
+                  fileName: fName,
+                  mimeType: mime,
                   folder: 'profiles',
-                  base64Data: `data:${picked.mimeType || 'image/jpeg'};base64,${picked.base64}`,
+                  base64Data: `data:${mime};base64,${base64Str}`,
                 });
                 setUploadingPhoto(false);
                 if (res.success && res.url) {
@@ -778,6 +809,72 @@ export default function MobileCmsScreen({ section }: { section: CmsSection }) {
               {savingSettings ? 'Saving Settings...' : 'Save Platform Settings'}
             </Text>
           </TouchableOpacity>
+        </View>
+      )}
+
+      {/* BRANDING & CMS */}
+      {section === 'branding' && (
+        <View style={styles.card}>
+          <Text style={styles.sectionTitle}>Branding &amp; Site Identity</Text>
+          <Text style={styles.label}>Site Brand Name</Text>
+          <TextInput style={styles.input} value={siteNameSetting} onChangeText={setSiteNameSetting} />
+          <Text style={styles.label}>Official Contact Email</Text>
+          <TextInput style={styles.input} value={supportEmailSetting} onChangeText={setSupportEmailSetting} autoCapitalize="none" />
+          <Text style={styles.label}>Official Support Phone</Text>
+          <TextInput style={styles.input} value={supportPhoneSetting} onChangeText={setSupportPhoneSetting} />
+          <TouchableOpacity
+            disabled={savingSettings}
+            style={[styles.primaryBtn, { marginTop: 12 }]}
+            onPress={async () => {
+              setSavingSettings(true);
+              const res = await saveMobilePlatformSettings({
+                site_name: siteNameSetting.trim() || 'CricketMitra',
+                support_email: supportEmailSetting.trim(),
+                support_phone: supportPhoneSetting.trim(),
+                registrations_open: regsOpenSetting,
+                maintenance_mode: maintenanceSetting,
+              });
+              setSavingSettings(false);
+              Alert.alert(res.ok ? 'Saved' : 'Error', res.ok ? 'Branding synced to Supabase!' : (res.error || 'Failed'));
+            }}
+          >
+            <Text style={styles.primaryBtnText}>{savingSettings ? 'Saving...' : 'Save Branding'}</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {/* DATABASE & HEALTH */}
+      {section === 'database' && (
+        <View style={styles.card}>
+          <Text style={styles.sectionTitle}>Supabase Live Database &amp; Health</Text>
+          <Text style={styles.label}>• Tournaments: {tournaments.length} rows synced</Text>
+          <Text style={styles.label}>• Teams: {teams.length} rows synced</Text>
+          <Text style={styles.label}>• Players: {players.length} rows synced</Text>
+          <Text style={styles.label}>• Matches: {matches.length} rows synced</Text>
+          <Text style={styles.label}>• Registrations: {regs.length} rows synced</Text>
+          <Text style={styles.label}>• Users &amp; Roles: {accounts.length} rows synced</Text>
+          <TouchableOpacity style={[styles.primaryBtn, { marginTop: 12 }]} onPress={loadData}>
+            <Text style={styles.primaryBtnText}>Refresh Live Supabase Status</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {/* AUDIT TRAIL */}
+      {section === 'audit' && (
+        <View>
+          <Text style={styles.sectionTitle}>Recent Activity Audit Trail</Text>
+          {regs.slice(0, 8).map((r) => (
+            <View key={`aud-reg-${r.id}`} style={styles.card}>
+              <Text style={styles.itemTitle}>Registration: {r.team_name}</Text>
+              <Text style={styles.label}>Status: {r.status} • Captain: {r.captain_name}</Text>
+            </View>
+          ))}
+          {matches.slice(0, 6).map((m) => (
+            <View key={`aud-mat-${m.id}`} style={styles.card}>
+              <Text style={styles.itemTitle}>Match Fixture: {m.round_name || m.match_type}</Text>
+              <Text style={styles.label}>Status: {m.status} • {m.venue}</Text>
+            </View>
+          ))}
         </View>
       )}
     </ScrollView>

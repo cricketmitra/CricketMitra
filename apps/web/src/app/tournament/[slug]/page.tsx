@@ -154,6 +154,29 @@ export default async function TournamentDetailPage({
           </div>
         </div>
 
+        {/* Tournament Winner Trophy & Season Archive Banner (for completed tournaments) */}
+        {tournament.status === 'completed' && standings.length > 0 && (
+          <div className="bg-gradient-to-r from-[#102D24] to-[#163D31] text-white rounded-3xl p-6 border-2 border-[#F4B942] shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="text-[11px] font-black uppercase tracking-widest text-[#F4B942]">
+                Tournament Champions • Season Archive
+              </div>
+              <div className="text-2xl font-black flex items-center gap-2">
+                <Trophy size={22} className="text-[#F4B942]" />
+                <span>Champion: {standings[0].team_name}</span>
+              </div>
+              {standings[1] && (
+                <div className="text-xs text-emerald-200 font-semibold">
+                  Runner-Up: {standings[1].team_name} • {standings[0].points} Points (NRR {standings[0].net_run_rate})
+                </div>
+              )}
+            </div>
+            <span className="bg-[#F4B942] text-[#102D24] text-xs font-black px-4 py-2 rounded-xl self-start sm:self-auto">
+              1st Prize ₹{tournament.prize_first.toLocaleString('en-IN')}
+            </span>
+          </div>
+        )}
+
         {/* Section: Points Table */}
         <div className="space-y-4">
           <h2 className="text-2xl font-black text-[#102D24]">
