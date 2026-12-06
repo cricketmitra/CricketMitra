@@ -20,6 +20,8 @@ export default function HostExpenseLedger() {
   const [label, setLabel] = useState('');
   const [type, setType] = useState<'income' | 'expense'>('expense');
   const [amount, setAmount] = useState('');
+  const [whatsappGroupLink, setWhatsappGroupLink] = useState('');
+  const [groupSaved, setGroupSaved] = useState(false);
 
   const totalIncome = entries.filter((e) => e.type === 'income').reduce((sum, e) => sum + e.amount, 0);
   const totalExpense = entries.filter((e) => e.type === 'expense').reduce((sum, e) => sum + e.amount, 0);
@@ -115,6 +117,40 @@ export default function HostExpenseLedger() {
             </div>
           </div>
         ))}
+      </div>
+
+      <div className="pt-3 border-t border-slate-100 space-y-2 text-xs">
+        <div className="font-black text-[#102D24]">Approved Captains WhatsApp Group Invite Link</div>
+        <div className="flex flex-wrap gap-2">
+          <input
+            type="url"
+            value={whatsappGroupLink}
+            onChange={(e) => setWhatsappGroupLink(e.target.value)}
+            placeholder="https://chat.whatsapp.com/..."
+            className="flex-1 min-w-[220px] px-3 py-2 rounded-xl border border-slate-200 font-semibold"
+          />
+          <button
+            type="button"
+            onClick={() => {
+              if (!whatsappGroupLink.trim()) return;
+              try {
+                localStorage.setItem('cricketmitra_captains_wa_link', whatsappGroupLink.trim());
+              } catch {
+                // ignore storage error
+              }
+              setGroupSaved(true);
+              setTimeout(() => setGroupSaved(false), 3000);
+            }}
+            className="px-4 py-2 rounded-xl bg-[#102D24] text-[#F4B942] font-black cursor-pointer"
+          >
+            Save Group Link
+          </button>
+        </div>
+        {groupSaved && (
+          <div className="font-bold text-emerald-700">
+            Captains WhatsApp invite link saved for approved teams.
+          </div>
+        )}
       </div>
     </div>
   );

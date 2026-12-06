@@ -68,5 +68,6 @@ jobs:
           make_latest: true
           files: |
             apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+            apps/mobile/version.json
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

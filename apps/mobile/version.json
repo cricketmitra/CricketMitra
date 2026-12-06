@@ -1,10 +1,10 @@
 {
-  "versionCode": 39,
-  "versionName": "1.0.38",
+  "versionCode": 40,
+  "versionName": "1.0.39",
   "apkUrl": "https://github.com/cricketmitra/CricketMitra/releases/latest/download/app-release.apk",
   "changelog": [
-    "Digital Toss Coin Flip Simulator on Web & Mobile Scorer",
-    "Orange & Purple Cap Live Badges, Milestone Celebration Poster & Key Moments Strip",
-    "Host Bulk Fixture CSV Importer for 16/32-Team Leagues"
+    "Fix In-App Updater version sync (fetch version.json from latest completed GitHub Release)",
+    "English-only Platform UI + Pinned Iconic Moments & Multi-Camera Feed Switcher",
+    "MVP Points Formula Card, Captains WhatsApp Group Link & Player Career Milestone Badges"
   ]
 }

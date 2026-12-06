@@ -177,6 +177,26 @@ export default async function PlayerDetailPage({
             <div className="text-[11px] font-bold text-emerald-100 mt-0.5">Safe Catches</div>
           </div>
         </div>
+        <div className="flex flex-wrap gap-2 mt-4 pt-3 border-t border-white/10 text-[11px] font-black">
+          {player.runs >= 1000 && (
+            <span className="px-3 py-1 rounded-full bg-[#F4B942] text-[#102D24]">🏅 1,000+ Career Runs Club</span>
+          )}
+          {player.runs >= 500 && player.runs < 1000 && (
+            <span className="px-3 py-1 rounded-full bg-amber-300/20 text-[#F4B942] border border-[#F4B942]/40">
+              🏅 500+ Career Runs Club
+            </span>
+          )}
+          {player.wickets >= 50 && (
+            <span className="px-3 py-1 rounded-full bg-purple-400/20 text-purple-200 border border-purple-400/40">
+              🎯 50+ Career Wickets Club
+            </span>
+          )}
+          {player.matches >= 25 && (
+            <span className="px-3 py-1 rounded-full bg-emerald-400/20 text-emerald-200 border border-emerald-400/40">
+              ⭐ 25+ Matches Veteran
+            </span>
+          )}
+        </div>
       </div>
 
       {/* 2C. LAST 5 INNINGS FORM GRAPH & BOUNDARY BREAKDOWN */}

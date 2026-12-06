@@ -13,7 +13,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 
 const VERSION_CHECK_URL =
-  'https://raw.githubusercontent.com/cricketmitra/CricketMitra/main/apps/mobile/version.json';
+  'https://github.com/cricketmitra/CricketMitra/releases/latest/download/version.json';
 
 interface RemoteVersionInfo {
   versionCode: number;

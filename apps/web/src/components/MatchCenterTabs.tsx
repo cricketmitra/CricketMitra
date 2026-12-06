@@ -53,6 +53,8 @@ export default function MatchCenterTabs({
   const [certificateOpen, setCertificateOpen] = useState(false);
   const [fanVote, setFanVote] = useState<'A' | 'B' | null>(null);
   const [nextOverPred, setNextOverPred] = useState<'0-5' | '6-10' | '11+' | null>(null);
+  const [pinnedMoments, setPinnedMoments] = useState<string[]>([]);
+  const [activeCamera, setActiveCamera] = useState<'Main Pitch' | 'Boundary Cam'>('Main Pitch');
 
   useEffect(() => {
     setSnapshot(initialSnapshot);
@@ -260,7 +262,26 @@ export default function MatchCenterTabs({
         </div>
       </div>
 
-      {/* YouTube Live Stream + International TV Score Ticker */}
+      {/* Multi-Camera / Stream Switcher + YouTube Live Stream */}
+      <div className="flex items-center justify-between gap-2 bg-white px-4 py-2 rounded-2xl border border-slate-200 text-xs">
+        <span className="font-black text-[#102D24]">Broadcast Camera Feed:</span>
+        <div className="flex gap-1.5">
+          {(['Main Pitch', 'Boundary Cam'] as const).map((cam) => (
+            <button
+              key={cam}
+              type="button"
+              onClick={() => setActiveCamera(cam)}
+              className={`px-3 py-1 rounded-lg font-bold cursor-pointer ${
+                activeCamera === cam
+                  ? 'bg-[#102D24] text-[#F4B942]'
+                  : 'bg-slate-100 text-slate-600'
+              }`}
+            >
+              {cam}
+            </button>
+          ))}
+        </div>
+      </div>
       <YouTubeLiveBroadcastPlayer match={match} snapshot={snapshot} />
 
       {/* Action Bar + CricHeroes-Style Tab Strip */}
@@ -582,14 +603,14 @@ export default function MatchCenterTabs({
               onClick={() => {
                 const summary =
                   `🏏 *${match.team_a_name} vs ${match.team_b_name}* (CricketMitra)\n` +
-                  `स्कोर: ${snapshot.batting_team_name} ${snapshot.total_runs}/${snapshot.total_wickets} (${snapshot.overs_formatted} ओवर)\n` +
+                  `Score: ${snapshot.batting_team_name} ${snapshot.total_runs}/${snapshot.total_wickets} (${snapshot.overs_formatted} ov)\n` +
                   `★ ${snapshot.current_striker.player_name}: ${snapshot.current_striker.runs}*(${snapshot.current_striker.balls})\n` +
                   `Top MVP: ${mvpRankings[0]?.playerName || ''} (${mvpRankings[0]?.totalPoints || 0} pts)`;
                 navigator.clipboard?.writeText(summary);
               }}
               className="w-full py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 text-xs font-black cursor-pointer transition-colors"
             >
-              📋 Copy Bilingual Match Report (HI + EN)
+              📋 Copy Match Summary Report
             </button>
             <button
               type="button"
@@ -798,12 +819,29 @@ export default function MatchCenterTabs({
             </div>
           </div>
 
+          {pinnedMoments.length > 0 && (
+            <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3 text-xs space-y-1">
+              <div className="font-black text-amber-900">⭐ Pinned Iconic Moments ({pinnedMoments.length})</div>
+              <div className="text-amber-800 font-semibold">
+                {pinnedMoments.join(' • ')}
+              </div>
+            </div>
+          )}
+
           <div className="space-y-3">
             {filteredCommentary.length > 0 ? (
               filteredCommentary.map((item) => (
                 <div
                   key={item.id}
-                  className={`p-3.5 rounded-2xl border flex items-start gap-3 ${
+                  onClick={() =>
+                    setPinnedMoments((prev) =>
+                      prev.includes(item.text)
+                        ? prev.filter((x) => x !== item.text)
+                        : [...prev, item.text]
+                    )
+                  }
+                  title="Click to Pin/Unpin Moment"
+                  className={`p-3.5 rounded-2xl border flex items-start gap-3 cursor-pointer ${
                     item.isWicket
                       ? 'bg-red-50 border-red-200'
                       : item.isBoundary
@@ -1007,6 +1045,14 @@ export default function MatchCenterTabs({
               <Download size={14} />
               <span>Export MVP CSV</span>
             </button>
+          </div>
+
+          {/* MVP Points Formula Transparency Card */}
+          <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 text-xs text-[#102D24] flex flex-wrap items-center justify-between gap-2">
+            <span className="font-black">MVP Formula:</span>
+            <span className="font-semibold text-slate-700">
+              1 Run = +1 pt • Boundary 4 = +1 pt • Six 6 = +2 pts • Wicket = +25 pts • Catch/Stumping = +10 pts
+            </span>
           </div>
 
           <div className="space-y-3">

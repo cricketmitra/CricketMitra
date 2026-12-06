@@ -110,7 +110,6 @@ export default function App() {
   const [gatePassword, setGatePassword] = useState('');
   const [gateLoading, setGateLoading] = useState(false);
   const [guestBypass, setGuestBypass] = useState(false);
-  const [appLang, setAppLang] = useState<'EN' | 'HI'>('EN');
 
   useEffect(() => {
     authStore.hydrateFromStorage().finally(() => setAuthReady(true));
@@ -655,18 +654,6 @@ export default function App() {
                       <Text style={{ fontSize: 11, fontWeight: '900', color: '#64748B', marginBottom: 4 }}>
                         SETTINGS &amp; ACCOUNT
                       </Text>
-                      <TouchableOpacity
-                        onPress={() => setAppLang((prev) => (prev === 'EN' ? 'HI' : 'EN'))}
-                        style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
-                      >
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                          <Ionicons name="language-outline" size={18} color="#16A36A" />
-                          <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>App Language</Text>
-                        </View>
-                        <Text style={{ fontSize: 11, fontWeight: '900', color: '#16A36A', backgroundColor: '#ECFDF5', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 }}>
-                          {appLang === 'EN' ? 'English' : 'हिन्दी'}
-                        </Text>
-                      </TouchableOpacity>
                       {currentUser.role === 'admin' && (
                         <TouchableOpacity
                           onPress={() => navigateFromDrawer('cms_settings')}
