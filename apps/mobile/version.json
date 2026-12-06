@@ -1,10 +1,10 @@
 {
-  "versionCode": 48,
-  "versionName": "1.0.47",
+  "versionCode": 49,
+  "versionName": "1.0.48",
   "apkUrl": "https://github.com/cricketmitra/CricketMitra/releases/latest/download/app-release.apk",
   "changelog": [
-    "Tournament Prize Ceremony & Winner Selfie Photo Carousel",
-    "1-Click PNG Match Summary Share Card Download",
-    "Squad Jersey Number Conflict Checker + Mobile Over-by-Over Run Rate Comparison Chart"
+    "Interactive Striker, Non-Striker & Bowler Selector + Auto-Prompt Next Bowler on Over End",
+    "Wicket Dismissal Fielder (Caught/Stumped/Run Out By) + Next Incoming Batter Selector",
+    "1-Tap Swap Strike, Fair Play Leaderboard, Playing XI WhatsApp Export & Full Mobile Share"
   ]
 }

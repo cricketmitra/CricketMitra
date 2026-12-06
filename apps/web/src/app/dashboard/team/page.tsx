@@ -658,6 +658,22 @@ export default function TeamCaptainDashboardPage() {
                   >
                     {playingXILocked ? '🔒 Locked for Scorer (Click to Unlock)' : '✅ Lock Playing XI for Scorer'}
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const xiNames = squad.filter((p) => p.inPlayingXI).map((p, i) => `${i + 1}. ${p.name} (${p.role})`);
+                      const text =
+                        `🏏 *${teamName} — Playing XI*\n` +
+                        xiNames.join('\n') +
+                        `\n\nImpact Player: ${impactPlayerName || 'None'}\nToss Call: ${tossPreference}`;
+                      navigator.clipboard?.writeText(text);
+                      setTeamNotice('Playing XI & Impact Player copied for WhatsApp!');
+                      setTimeout(() => setTeamNotice(null), 3000);
+                    }}
+                    className="text-xs font-black px-3.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 cursor-pointer"
+                  >
+                    Copy XI for WhatsApp
+                  </button>
                 </div>
               </div>
 

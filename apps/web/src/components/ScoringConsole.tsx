@@ -36,6 +36,10 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
   const [pendingSyncCount, setPendingSyncCount] = useState(0);
   const [showWicketModal, setShowWicketModal] = useState(false);
   const [selectedDismissal, setSelectedDismissal] = useState<DismissalType>('bowled');
+  const [fielderName, setFielderName] = useState('');
+  const [incomingBatterName, setIncomingBatterName] = useState('');
+  const [playerEditTarget, setPlayerEditTarget] = useState<'striker' | 'non_striker' | 'bowler' | null>(null);
+  const [playerNameInput, setPlayerNameInput] = useState('');
   const [extraType, setExtraType] = useState<ExtraType>('none');
   const [lastActionMessage, setLastActionMessage] = useState<string>('Console ready for scoring');
 
@@ -91,18 +95,46 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
     const result = applyBallEvent(snapshot, event);
 
     // Save snapshot state
+    const nextState =
+      isWicket && incomingBatterName.trim()
+        ? {
+            ...result.nextState,
+            current_striker: {
+              ...result.nextState.current_striker,
+              player_id: `p-in-${Date.now()}`,
+              player_name: incomingBatterName.trim(),
+              runs: 0,
+              balls: 0,
+              fours: 0,
+              sixes: 0,
+              strike_rate: 0,
+            },
+          }
+        : result.nextState;
+
     setHistory((prev) => [...prev, snapshot]);
-    setSnapshot(result.nextState);
-    updateScoreSnapshot(snapshot.match_id, result.nextState);
+    setSnapshot(nextState);
+    updateScoreSnapshot(snapshot.match_id, nextState);
 
     // Reset extras selection
     setExtraType('none');
     setShowWicketModal(false);
+    if (isWicket) {
+      setIncomingBatterName('');
+    }
+    if (isWicket && fielderName.trim() && ['caught', 'stumped', 'run_out'].includes(selectedDismissal)) {
+      setLastActionMessage(
+        `WICKET! ${snapshot.current_striker.player_name} ${selectedDismissal.replace('_', ' ')} (${fielderName.trim()})`
+      );
+      setFielderName('');
+    }
 
     if (result.isMatchComplete && result.winMessage) {
       setLastActionMessage(`🏆 Match Finished: ${result.winMessage}`);
     } else if (result.isOverComplete) {
-      setLastActionMessage('🔔 Over Completed! Please rotate strike and select next bowler.');
+      setLastActionMessage('🔔 Over Completed! Please select the next bowler.');
+      setPlayerEditTarget('bowler');
+      setPlayerNameInput('');
     } else {
       setLastActionMessage(`Ball Recorded: ${result.commentary}`);
     }
@@ -329,9 +361,21 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
                   {snapshot.current_striker.runs} runs ({snapshot.current_striker.balls} balls) • 4s: {snapshot.current_striker.fours} • 6s: {snapshot.current_striker.sixes}
                 </span>
               </div>
-              <span className="text-xs font-extrabold text-emerald-900">
-                SR: {snapshot.current_striker.strike_rate}
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-extrabold text-emerald-900">
+                  SR: {snapshot.current_striker.strike_rate}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPlayerEditTarget('striker');
+                    setPlayerNameInput(snapshot.current_striker.player_name);
+                  }}
+                  className="text-[10px] font-black px-2 py-1 rounded-lg bg-white border border-emerald-300 text-emerald-800 cursor-pointer"
+                >
+                  Change
+                </button>
+              </div>
             </div>
 
             {/* Non-Striker */}
@@ -344,9 +388,21 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
                   {snapshot.current_non_striker.runs} runs ({snapshot.current_non_striker.balls} balls)
                 </span>
               </div>
-              <span className="text-xs font-semibold text-slate-600">
-                SR: {snapshot.current_non_striker.strike_rate}
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-semibold text-slate-600">
+                  SR: {snapshot.current_non_striker.strike_rate}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPlayerEditTarget('non_striker');
+                    setPlayerNameInput(snapshot.current_non_striker.player_name);
+                  }}
+                  className="text-[10px] font-black px-2 py-1 rounded-lg bg-white border border-slate-300 text-slate-700 cursor-pointer"
+                >
+                  Change
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -366,9 +422,21 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
                   {snapshot.current_bowler.overs_formatted} ov • {snapshot.current_bowler.maidens} maidens • {snapshot.current_bowler.runs_conceded} runs • {snapshot.current_bowler.wickets} wkts
                 </span>
               </div>
-              <span className="text-xs font-bold text-amber-900">
-                Eco: {snapshot.current_bowler.economy}
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-bold text-amber-900">
+                  Eco: {snapshot.current_bowler.economy}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPlayerEditTarget('bowler');
+                    setPlayerNameInput(snapshot.current_bowler.player_name);
+                  }}
+                  className="text-[10px] font-black px-2 py-1 rounded-lg bg-white border border-amber-300 text-amber-900 cursor-pointer"
+                >
+                  Change
+                </button>
+              </div>
             </div>
 
             <div className="text-xs text-slate-600 flex items-center justify-between">
@@ -526,6 +594,38 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
               ))}
             </div>
 
+            {(selectedDismissal === 'caught' || selectedDismissal === 'stumped' || selectedDismissal === 'run_out') && (
+              <div className="space-y-1">
+                <label className="text-xs font-bold text-slate-600 block">
+                  {selectedDismissal === 'caught'
+                    ? 'Caught By (Fielder Name)'
+                    : selectedDismissal === 'stumped'
+                    ? 'Stumped By (Wicketkeeper Name)'
+                    : 'Run Out By (Fielder Name)'}
+                </label>
+                <input
+                  type="text"
+                  value={fielderName}
+                  onChange={(e) => setFielderName(e.target.value)}
+                  placeholder="Enter fielder / keeper name"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold"
+                />
+              </div>
+            )}
+
+            <div className="space-y-1">
+              <label className="text-xs font-bold text-slate-600 block">
+                Next Incoming Batter (New Striker)
+              </label>
+              <input
+                type="text"
+                value={incomingBatterName}
+                onChange={(e) => setIncomingBatterName(e.target.value)}
+                placeholder="Enter new batsman name"
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold"
+              />
+            </div>
+
             <div className="flex gap-2 pt-2">
               <button
                 onClick={() => setShowWicketModal(false)}
@@ -538,6 +638,54 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
                 className="flex-1 py-2 text-xs font-bold bg-red-600 hover:bg-red-700 text-white rounded-xl"
               >
                 Confirm Out
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Player Selector Modal (Striker / Non-Striker / Bowler) */}
+      {playerEditTarget && (
+        <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl p-6 max-w-sm w-full space-y-4 shadow-2xl">
+            <h3 className="text-base font-black text-[#102D24] capitalize">
+              Select {playerEditTarget.replace('_', ' ')}
+            </h3>
+            <input
+              type="text"
+              value={playerNameInput}
+              onChange={(e) => setPlayerNameInput(e.target.value)}
+              placeholder="Enter player name"
+              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold"
+            />
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setPlayerEditTarget(null)}
+                className="flex-1 py-2 text-xs font-bold bg-slate-100 text-slate-700 rounded-xl cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const clean = playerNameInput.trim();
+                  if (!clean) return;
+                  setSnapshot((prev) => {
+                    if (playerEditTarget === 'striker') {
+                      return { ...prev, current_striker: { ...prev.current_striker, player_name: clean } };
+                    }
+                    if (playerEditTarget === 'non_striker') {
+                      return { ...prev, current_non_striker: { ...prev.current_non_striker, player_name: clean } };
+                    }
+                    return { ...prev, current_bowler: { ...prev.current_bowler, player_name: clean } };
+                  });
+                  setLastActionMessage(`Updated ${playerEditTarget.replace('_', ' ')} to ${clean}`);
+                  setPlayerEditTarget(null);
+                }}
+                className="flex-1 py-2 text-xs font-bold bg-[#16A36A] text-white rounded-xl cursor-pointer"
+              >
+                Save Player
               </button>
             </div>
           </div>

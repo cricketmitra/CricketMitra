@@ -33,6 +33,10 @@ export default function MobileScorerScreen() {
   const [pendingSync, setPendingSync] = useState(0);
   const [extraType, setExtraType] = useState<'none' | 'wide' | 'no_ball' | 'bye' | 'leg_bye'>('none');
   const [showWicketModal, setShowWicketModal] = useState(false);
+  const [wicketFielderName, setWicketFielderName] = useState('');
+  const [incomingBatterName, setIncomingBatterName] = useState('');
+  const [playerEditTarget, setPlayerEditTarget] = useState<'striker' | 'non_striker' | 'bowler' | null>(null);
+  const [playerEditInput, setPlayerEditInput] = useState('');
   const [strikerName, setStrikerName] = useState('Aman Kumar (54*)');
   const [nonStrikerName, setNonStrikerName] = useState('Vicky Singh (28*)');
   const [bowlerName, setBowlerName] = useState('Rahul Ansari (1/26)');
@@ -101,6 +105,8 @@ export default function MobileScorerScreen() {
       Vibration.vibrate(70);
     } else if (overCompleted) {
       Vibration.vibrate([0, 40, 40, 40]);
+      setPlayerEditTarget('bowler');
+      setPlayerEditInput('');
     }
 
     // Update ball tag in recent over display
@@ -501,21 +507,58 @@ export default function MobileScorerScreen() {
           <View style={styles.strikerBadge}>
             <Text style={styles.strikerBadgeText}>STRIKE *</Text>
           </View>
-          <Text style={styles.playerNameStriker}>{strikerName}</Text>
+          <Text style={[styles.playerNameStriker, { flex: 1 }]}>{strikerName}</Text>
+          <TouchableOpacity
+            onPress={() => {
+              const tmp = strikerName;
+              setStrikerName(nonStrikerName);
+              setNonStrikerName(tmp);
+            }}
+            style={{ backgroundColor: '#ECFDF5', borderWidth: 1, borderColor: '#16A36A', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, marginRight: 6 }}
+          >
+            <Text style={{ fontSize: 10, fontWeight: '900', color: '#16A36A' }}>Swap</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => {
+              setPlayerEditTarget('striker');
+              setPlayerEditInput(strikerName);
+            }}
+            style={{ backgroundColor: '#F1F5F9', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 }}
+          >
+            <Text style={{ fontSize: 10, fontWeight: '800', color: '#334155' }}>Change</Text>
+          </TouchableOpacity>
         </View>
 
         <View style={styles.strikerRow}>
           <View style={styles.nonStrikerBadge}>
             <Text style={styles.nonStrikerBadgeText}>NON-STR</Text>
           </View>
-          <Text style={styles.playerNameNonStriker}>{nonStrikerName}</Text>
+          <Text style={[styles.playerNameNonStriker, { flex: 1 }]}>{nonStrikerName}</Text>
+          <TouchableOpacity
+            onPress={() => {
+              setPlayerEditTarget('non_striker');
+              setPlayerEditInput(nonStrikerName);
+            }}
+            style={{ backgroundColor: '#F1F5F9', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 }}
+          >
+            <Text style={{ fontSize: 10, fontWeight: '800', color: '#334155' }}>Change</Text>
+          </TouchableOpacity>
         </View>
 
         <View style={[styles.strikerRow, { borderTopWidth: 1, borderTopColor: '#F1F5F9', paddingTop: 6 }]}>
           <View style={styles.bowlerBadge}>
             <Text style={styles.bowlerBadgeText}>BOWLER</Text>
           </View>
-          <Text style={styles.playerNameBowler}>{bowlerName}</Text>
+          <Text style={[styles.playerNameBowler, { flex: 1 }]}>{bowlerName}</Text>
+          <TouchableOpacity
+            onPress={() => {
+              setPlayerEditTarget('bowler');
+              setPlayerEditInput(bowlerName);
+            }}
+            style={{ backgroundColor: '#FEF3C7', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 }}
+          >
+            <Text style={{ fontSize: 10, fontWeight: '800', color: '#92400E' }}>Change</Text>
+          </TouchableOpacity>
         </View>
       </View>
 
@@ -680,6 +723,21 @@ export default function MobileScorerScreen() {
               </TouchableOpacity>
             </View>
 
+            <TextInput
+              value={wicketFielderName}
+              onChangeText={setWicketFielderName}
+              placeholder="Fielder / Keeper Name (for Caught, Stumped, Run Out)"
+              placeholderTextColor="#94A3B8"
+              style={{ borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, fontSize: 13, marginBottom: 8, color: '#0F172A' }}
+            />
+            <TextInput
+              value={incomingBatterName}
+              onChangeText={setIncomingBatterName}
+              placeholder="Next Incoming Batter (New Striker)"
+              placeholderTextColor="#94A3B8"
+              style={{ borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, fontSize: 13, marginBottom: 12, color: '#0F172A' }}
+            />
+
             <View style={styles.wicketGrid}>
               {[
                 'Bowled',
@@ -693,15 +751,65 @@ export default function MobileScorerScreen() {
                   key={wType}
                   style={styles.wicketTypeBtn}
                   onPress={() => {
+                    const fielder = wicketFielderName.trim();
+                    const detail = fielder && ['Caught', 'Run Out', 'Stumped'].includes(wType)
+                      ? `${wType} (${fielder})`
+                      : wType;
+                    const nextBat = incomingBatterName.trim();
                     setShowWicketModal(false);
-                    recordBall(0, true, wType);
-                    Alert.alert('Wicket Recorded', `Striker was dismissed via ${wType}.`);
+                    setWicketFielderName('');
+                    setIncomingBatterName('');
+                    recordBall(0, true, detail);
+                    if (nextBat) {
+                      setStrikerName(`${nextBat} (0*)`);
+                    }
+                    Alert.alert('Wicket Recorded', `Striker was dismissed via ${detail}.${nextBat ? `\nNew Striker: ${nextBat}` : ''}`);
                   }}
                 >
                   <Text style={styles.wicketTypeText}>{wType}</Text>
                 </TouchableOpacity>
               ))}
             </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Player Change Modal (Striker / Non-Striker / Bowler) */}
+      <Modal
+        visible={!!playerEditTarget}
+        animationType="fade"
+        transparent={true}
+        onRequestClose={() => setPlayerEditTarget(null)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>
+                Select {playerEditTarget === 'striker' ? 'Striker' : playerEditTarget === 'non_striker' ? 'Non-Striker' : 'Bowler'}
+              </Text>
+              <TouchableOpacity onPress={() => setPlayerEditTarget(null)}>
+                <Ionicons name="close" size={24} color="#1E293B" />
+              </TouchableOpacity>
+            </View>
+            <TextInput
+              value={playerEditInput}
+              onChangeText={setPlayerEditInput}
+              placeholder="Enter player name"
+              style={{ borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, marginBottom: 14, color: '#0F172A' }}
+            />
+            <TouchableOpacity
+              onPress={() => {
+                const clean = playerEditInput.trim();
+                if (!clean) return;
+                if (playerEditTarget === 'striker') setStrikerName(clean);
+                else if (playerEditTarget === 'non_striker') setNonStrikerName(clean);
+                else if (playerEditTarget === 'bowler') setBowlerName(clean);
+                setPlayerEditTarget(null);
+              }}
+              style={{ backgroundColor: '#16A36A', borderRadius: 12, paddingVertical: 12, alignItems: 'center' }}
+            >
+              <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 14 }}>Save Player</Text>
+            </TouchableOpacity>
           </View>
         </View>
       </Modal>

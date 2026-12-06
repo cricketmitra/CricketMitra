@@ -354,7 +354,7 @@ export default function MobileLiveScreen() {
             style={[styles.scorecardBtn, { backgroundColor: '#16A36A', paddingHorizontal: 14 }]}
             onPress={() => {
               Share.share({
-                message: `🏏 *${matchData.team1.name} vs ${matchData.team2.name}*\n${matchData.team2.name}: ${matchData.team2.score} (${matchData.team2.overs} ov)\n${matchData.equation}\nVenue: ${matchData.venue}\nLive on CricketMitra!`,
+                message: `🏏 *${matchData.team1.name} vs ${matchData.team2.name}*\n${matchData.team2.name}: ${matchData.team2.score} (${matchData.team2.overs} ov)\n★ ${matchData.striker.name} ${matchData.striker.runs}(${matchData.striker.balls}) | ${matchData.nonStriker.name} ${matchData.nonStriker.runs}(${matchData.nonStriker.balls})\n🎳 ${matchData.bowler.name} ${matchData.bowler.wickets}-${matchData.bowler.runs} (${matchData.bowler.overs})\n${matchData.equation}\nVenue: ${matchData.venue}\nLive on CricketMitra!`,
               }).catch(() => {});
             }}
           >
