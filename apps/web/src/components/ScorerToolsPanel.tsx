@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { CloudRain, Clock, History, KeyRound, QrCode, ShieldCheck, Sun, Zap } from 'lucide-react';
+import { CloudRain, Clock, Download, History, KeyRound, QrCode, ShieldCheck, Sun, Zap } from 'lucide-react';
 import { calculateDlsTarget, createSuperOverConfig } from '@cricketmitra/shared';
 
 interface ScorerToolsPanelProps {
@@ -15,7 +15,9 @@ export default function ScorerToolsPanel({
   teamAName,
   teamBName,
 }: ScorerToolsPanelProps) {
-  const [openTool, setOpenTool] = useState<'none' | 'dls' | 'handoff' | 'xi' | 'undo_log' | 'qr_checkin' | 'timer'>('none');
+  const [openTool, setOpenTool] = useState<'none' | 'dls' | 'handoff' | 'xi' | 'undo_log' | 'qr_checkin' | 'timer' | 'backup'>('none');
+  const [backupImportText, setBackupImportText] = useState('');
+  const [backupStatus, setBackupStatus] = useState<string | null>(null);
   const [timerSeconds, setTimerSeconds] = useState(0);
   const [fairPlayScore, setFairPlayScore] = useState('10');
   const [qrCodeInput, setQrCodeInput] = useState('');
@@ -123,6 +125,14 @@ export default function ScorerToolsPanel({
         </button>
         <button
           type="button"
+          onClick={() => setOpenTool(openTool === 'backup' ? 'none' : 'backup')}
+          className="text-xs font-bold px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-[#102D24] hover:bg-slate-50 flex items-center gap-1.5 cursor-pointer"
+        >
+          <Download size={14} className="text-blue-600" />
+          <span>Match Backup JSON</span>
+        </button>
+        <button
+          type="button"
           onClick={() => setSunlightMode((prev) => !prev)}
           className={`text-xs font-extrabold px-3 py-1.5 rounded-xl border flex items-center gap-1.5 cursor-pointer transition-colors ${
             sunlightMode
@@ -139,6 +149,71 @@ export default function ScorerToolsPanel({
           body { background: #000000 !important; color: #FFFFFF !important; }
           main, section, .bg-white { filter: contrast(1.18); }
         `}</style>
+      )}
+
+      {openTool === 'backup' && (
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-2.5 shadow-xs text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-black text-[#102D24]">Offline Match JSON Backup &amp; Restore</span>
+            <button
+              type="button"
+              onClick={() => {
+                const payload = JSON.stringify(
+                  {
+                    matchId,
+                    teamAName,
+                    teamBName,
+                    recentBallLog,
+                    fairPlayScore,
+                    exportedAt: new Date().toISOString(),
+                  },
+                  null,
+                  2
+                );
+                const blob = new Blob([payload], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `cricketmitra-match-${matchId}-backup.json`;
+                a.click();
+                URL.revokeObjectURL(url);
+                setBackupStatus('✅ Backup JSON downloaded safely.');
+              }}
+              className="px-3 py-1.5 rounded-lg bg-[#16A36A] text-white font-black cursor-pointer"
+            >
+              Download Match Backup
+            </button>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <input
+              type="text"
+              value={backupImportText}
+              onChange={(e) => setBackupImportText(e.target.value)}
+              placeholder="Paste backup JSON to restore ball timeline..."
+              className="flex-1 min-w-[220px] px-3 py-1.5 rounded-lg border border-slate-300 font-mono text-[11px]"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                try {
+                  const parsed = JSON.parse(backupImportText);
+                  if (Array.isArray(parsed.recentBallLog)) {
+                    setRecentBallLog(parsed.recentBallLog);
+                    setBackupStatus('✅ Match timeline restored from JSON backup.');
+                  } else {
+                    setBackupStatus('⚠️ Invalid backup JSON format.');
+                  }
+                } catch {
+                  setBackupStatus('⚠️ Could not parse JSON backup.');
+                }
+              }}
+              className="px-3 py-1.5 rounded-lg bg-[#102D24] text-[#F4B942] font-black cursor-pointer"
+            >
+              Restore JSON
+            </button>
+          </div>
+          {backupStatus && <div className="font-bold text-emerald-700">{backupStatus}</div>}
+        </div>
       )}
 
       {openTool === 'timer' && (

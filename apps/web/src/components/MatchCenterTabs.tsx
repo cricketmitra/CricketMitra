@@ -51,6 +51,8 @@ export default function MatchCenterTabs({
   const [commFilter, setCommFilter] = useState<CommentaryFilter>('all');
   const [broadcastOpen, setBroadcastOpen] = useState(false);
   const [certificateOpen, setCertificateOpen] = useState(false);
+  const [fanVote, setFanVote] = useState<'A' | 'B' | null>(null);
+  const [nextOverPred, setNextOverPred] = useState<'0-5' | '6-10' | '11+' | null>(null);
 
   useEffect(() => {
     setSnapshot(initialSnapshot);
@@ -447,6 +449,56 @@ export default function MatchCenterTabs({
                 Ball Type: {match.ball_type.replace('_', ' ').toUpperCase()} • {match.overs} Overs
               </li>
             </ul>
+
+            {/* Live Fan Poll & Next-Over Prediction */}
+            <div className="bg-[#F4F7F5] rounded-2xl p-3.5 border border-slate-200 space-y-2.5 text-xs">
+              <div className="font-black text-[#102D24]">Who Will Win Today? (Fan Poll)</div>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setFanVote('A')}
+                  className={`py-2 px-2.5 rounded-xl font-bold border text-left cursor-pointer transition-colors ${
+                    fanVote === 'A'
+                      ? 'bg-[#16A36A] text-white border-[#16A36A]'
+                      : 'bg-white text-[#102D24] border-slate-200'
+                  }`}
+                >
+                  <div>{match.team_a_name}</div>
+                  <div className="text-[10px] opacity-80">{fanVote === 'A' ? '58%' : fanVote === 'B' ? '44%' : '54%'}</div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFanVote('B')}
+                  className={`py-2 px-2.5 rounded-xl font-bold border text-left cursor-pointer transition-colors ${
+                    fanVote === 'B'
+                      ? 'bg-[#102D24] text-[#F4B942] border-[#102D24]'
+                      : 'bg-white text-[#102D24] border-slate-200'
+                  }`}
+                >
+                  <div>{match.team_b_name}</div>
+                  <div className="text-[10px] opacity-80">{fanVote === 'B' ? '56%' : fanVote === 'A' ? '42%' : '46%'}</div>
+                </button>
+              </div>
+              <div className="pt-1 flex items-center justify-between gap-1.5">
+                <span className="text-[10px] font-bold text-slate-500">Next Over Runs:</span>
+                <div className="flex gap-1">
+                  {(['0-5', '6-10', '11+'] as const).map((opt) => (
+                    <button
+                      key={opt}
+                      type="button"
+                      onClick={() => setNextOverPred(opt)}
+                      className={`px-2 py-1 rounded-lg text-[10px] font-black cursor-pointer ${
+                        nextOverPred === opt
+                          ? 'bg-[#F4B942] text-[#102D24]'
+                          : 'bg-white border border-slate-200 text-slate-600'
+                      }`}
+                    >
+                      {opt}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
             <button
               onClick={() => setActiveTab('commentary')}
               className="w-full py-2.5 rounded-xl bg-[#102D24] text-white text-xs font-bold hover:bg-[#16A36A] transition-colors"

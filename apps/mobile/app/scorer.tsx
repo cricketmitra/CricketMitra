@@ -9,6 +9,7 @@ import {
   Modal,
   Vibration,
   TextInput,
+  Share,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { offlineScoringDb } from '../lib/sqliteStore';
@@ -264,6 +265,35 @@ export default function MobileScorerScreen() {
           <Text style={{ fontSize: 11, fontWeight: '900', color: qrCheckInOpen ? '#F4B942' : '#102D24' }}>
             QR Check-In
           </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          onPress={() => {
+            const backup = JSON.stringify({
+              matchId: selectedMatchId,
+              runs,
+              wickets,
+              balls,
+              recentOverBalls,
+              exportedAt: new Date().toISOString(),
+            });
+            Share.share({
+              message: `CricketMitra Offline Match Backup (${selectedMatchId}):\n${backup}`,
+            }).catch(() => {});
+          }}
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 5,
+            paddingHorizontal: 10,
+            paddingVertical: 6,
+            borderRadius: 999,
+            backgroundColor: '#FFFFFF',
+            borderWidth: 1.5,
+            borderColor: '#CBD5E1',
+          }}
+        >
+          <Ionicons name="cloud-download-outline" size={14} color="#102D24" />
+          <Text style={{ fontSize: 11, fontWeight: '900', color: '#102D24' }}>Backup</Text>
         </TouchableOpacity>
         <TouchableOpacity
           onPress={() => setSunlightMode((prev) => !prev)}

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import HostExpenseLedger from '../../components/HostExpenseLedger';
 import {
   Trophy,
   LayoutDashboard,
@@ -993,6 +994,8 @@ export default function OrganizerDashboardPage() {
                   </button>
                 </div>
               </div>
+
+              <HostExpenseLedger />
             </div>
           )}
 

@@ -66,6 +66,7 @@ export default function TeamCaptainDashboardPage() {
   const [playingXILocked, setPlayingXILocked] = useState(false);
   const [impactPlayerName, setImpactPlayerName] = useState('');
   const [tossPreference, setTossPreference] = useState<'Bat First' | 'Bowl First'>('Bat First');
+  const [availabilityMap, setAvailabilityMap] = useState<Record<string, 'Available' | 'Injured' | 'Rested'>>({});
   const [selectedTournamentForEntry, setSelectedTournamentForEntry] = useState<any>({
     tournamentId: 'tr2',
     tournamentName: 'Mahagama Champions Trophy 2026',
@@ -161,14 +162,30 @@ export default function TeamCaptainDashboardPage() {
     window.location.href = '/login';
   };
 
+  const handleCycleAvailability = (id: string) => {
+    const order: Array<'Available' | 'Injured' | 'Rested'> = ['Available', 'Injured', 'Rested'];
+    setAvailabilityMap((prev) => {
+      const curr = prev[id] || 'Available';
+      const next = order[(order.indexOf(curr) + 1) % order.length];
+      return { ...prev, [id]: next };
+    });
+  };
+
   const handleTogglePlayingXI = (id: string) => {
     if (playingXILocked) {
       setTeamNotice('Playing XI is locked for today’s match. Unlock first to edit.');
       setTimeout(() => setTeamNotice(null), 3000);
       return;
     }
+    const status = availabilityMap[id] || 'Available';
     const currentXI = squad.filter((p) => p.inPlayingXI);
     const targetPlayer = squad.find((p) => p.id === id);
+
+    if (targetPlayer && !targetPlayer.inPlayingXI && status === 'Injured') {
+      setTeamNotice(`${targetPlayer.name} is marked Injured. Change status to Available before adding to Playing XI.`);
+      setTimeout(() => setTeamNotice(null), 3500);
+      return;
+    }
 
     if (targetPlayer && !targetPlayer.inPlayingXI && currentXI.length >= 11) {
       setTeamNotice('Playing XI limit reached (11 players). Please uncheck a player first.');
@@ -542,6 +559,7 @@ export default function TeamCaptainDashboardPage() {
                       <th className="px-5 py-3.5">Bowling Type</th>
                       <th className="px-5 py-3.5 text-right">Runs</th>
                       <th className="px-5 py-3.5 text-right">Wickets</th>
+                      <th className="px-5 py-3.5 text-center">Status</th>
                       <th className="px-5 py-3.5 text-center">ID Pass</th>
                     </tr>
                   </thead>
@@ -562,6 +580,27 @@ export default function TeamCaptainDashboardPage() {
                         <td className="px-5 py-3.5 text-slate-500">{p.bowling}</td>
                         <td className="px-5 py-3.5 text-right font-black text-amber-700">{p.runs}</td>
                         <td className="px-5 py-3.5 text-right font-black text-purple-700">{p.wickets}</td>
+                        <td className="px-5 py-3.5 text-center">
+                          {(() => {
+                            const st = availabilityMap[p.id] || 'Available';
+                            const cls =
+                              st === 'Injured'
+                                ? 'bg-red-100 text-red-700 border-red-200'
+                                : st === 'Rested'
+                                ? 'bg-amber-100 text-amber-800 border-amber-200'
+                                : 'bg-emerald-100 text-emerald-800 border-emerald-200';
+                            return (
+                              <button
+                                type="button"
+                                onClick={() => handleCycleAvailability(p.id)}
+                                title="Click to toggle Available / Injured / Rested"
+                                className={`px-2 py-0.5 rounded-lg text-[10px] font-black border cursor-pointer ${cls}`}
+                              >
+                                {st}
+                              </button>
+                            );
+                          })()}
+                        </td>
                         <td className="px-5 py-3.5 text-center">
                           <button
                             onClick={() => handleOpenPlayerCard(p)}

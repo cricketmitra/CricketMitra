@@ -1,10 +1,10 @@
 {
-  "versionCode": 37,
-  "versionName": "1.0.36",
+  "versionCode": 38,
+  "versionName": "1.0.37",
   "apkUrl": "https://github.com/cricketmitra/CricketMitra/releases/latest/download/app-release.apk",
   "changelog": [
-    "Role-Wise Hamburger Menus (Player & Spectator) + Bilingual EN/HI Toggle + Pull-to-Refresh",
-    "Knockout Bracket Tree, NRR Qualification Calculator, Rain 1-1 Point Split & Trophy Gallery",
-    "Sticky Match Mini-Header, Partnership & FOW, Break Timer, Fair Play, Sponsor Rotation & Player H2H Compare"
+    "Live Fan Poll & Next-Over Prediction Game in Match Center",
+    "Captain Squad Player Availability Tag (Available / Injured / Rested)",
+    "Host Expense & Prize Money Ledger + Scorer Offline Match JSON Backup & Restore"
   ]
 }
