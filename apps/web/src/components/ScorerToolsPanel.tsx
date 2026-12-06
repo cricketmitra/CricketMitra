@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { CloudRain, History, KeyRound, QrCode, ShieldCheck, Sun, Zap } from 'lucide-react';
+import { CloudRain, Clock, History, KeyRound, QrCode, ShieldCheck, Sun, Zap } from 'lucide-react';
 import { calculateDlsTarget, createSuperOverConfig } from '@cricketmitra/shared';
 
 interface ScorerToolsPanelProps {
@@ -15,7 +15,9 @@ export default function ScorerToolsPanel({
   teamAName,
   teamBName,
 }: ScorerToolsPanelProps) {
-  const [openTool, setOpenTool] = useState<'none' | 'dls' | 'handoff' | 'xi' | 'undo_log' | 'qr_checkin'>('none');
+  const [openTool, setOpenTool] = useState<'none' | 'dls' | 'handoff' | 'xi' | 'undo_log' | 'qr_checkin' | 'timer'>('none');
+  const [timerSeconds, setTimerSeconds] = useState(0);
+  const [fairPlayScore, setFairPlayScore] = useState('10');
   const [qrCodeInput, setQrCodeInput] = useState('');
   const [qrCheckResult, setQrCheckResult] = useState<string | null>(null);
   const [recentBallLog, setRecentBallLog] = useState<string[]>([
@@ -48,6 +50,12 @@ export default function ScorerToolsPanel({
       // ignore storage errors
     }
   }, []);
+
+  useEffect(() => {
+    if (timerSeconds <= 0) return;
+    const id = setInterval(() => setTimerSeconds((s) => Math.max(0, s - 1)), 1000);
+    return () => clearInterval(id);
+  }, [timerSeconds]);
 
   const dlsResult = calculateDlsTarget({
     firstInningsRuns: parseInt(firstRuns, 10) || 0,
@@ -103,6 +111,18 @@ export default function ScorerToolsPanel({
         </button>
         <button
           type="button"
+          onClick={() => setOpenTool(openTool === 'timer' ? 'none' : 'timer')}
+          className="text-xs font-bold px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-[#102D24] hover:bg-amber-50 flex items-center gap-1.5 cursor-pointer"
+        >
+          <Clock size={14} className="text-amber-600" />
+          <span>
+            {timerSeconds > 0
+              ? `Break ${Math.floor(timerSeconds / 60)}:${String(timerSeconds % 60).padStart(2, '0')}`
+              : 'Break Timer & Fair Play'}
+          </span>
+        </button>
+        <button
+          type="button"
           onClick={() => setSunlightMode((prev) => !prev)}
           className={`text-xs font-extrabold px-3 py-1.5 rounded-xl border flex items-center gap-1.5 cursor-pointer transition-colors ${
             sunlightMode
@@ -119,6 +139,58 @@ export default function ScorerToolsPanel({
           body { background: #000000 !important; color: #FFFFFF !important; }
           main, section, .bg-white { filter: contrast(1.18); }
         `}</style>
+      )}
+
+      {openTool === 'timer' && (
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3 shadow-xs text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-black text-[#102D24]">
+              Match Break Timer, Bowler Spell Limit &amp; Umpire Fair Play
+            </span>
+            <span className="font-mono font-black text-base text-[#16A36A]">
+              {Math.floor(timerSeconds / 60)}:{String(timerSeconds % 60).padStart(2, '0')}
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setTimerSeconds(150)}
+              className="px-3 py-1.5 rounded-lg bg-amber-100 text-amber-900 font-bold cursor-pointer"
+            >
+              Start Timeout (2:30)
+            </button>
+            <button
+              type="button"
+              onClick={() => setTimerSeconds(600)}
+              className="px-3 py-1.5 rounded-lg bg-emerald-100 text-emerald-900 font-bold cursor-pointer"
+            >
+              Innings Break (10:00)
+            </button>
+            <button
+              type="button"
+              onClick={() => setTimerSeconds(0)}
+              className="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 font-bold cursor-pointer"
+            >
+              Reset
+            </button>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+            <span className="text-slate-600 font-semibold">
+              Bowler Spell Rule: Max 2 ov (T10) / 4 ov (T20) per bowler
+            </span>
+            <label className="flex items-center gap-1.5 font-bold text-[#102D24]">
+              <span>Fair Play (1-10):</span>
+              <input
+                type="number"
+                min={1}
+                max={10}
+                value={fairPlayScore}
+                onChange={(e) => setFairPlayScore(e.target.value)}
+                className="w-14 px-2 py-1 rounded border border-slate-300 font-black text-center"
+              />
+            </label>
+          </div>
+        </div>
       )}
 
       {openTool === 'undo_log' && (

@@ -16,10 +16,23 @@ export default function BroadcastOverlayTicker({
 }: BroadcastOverlayTickerProps) {
   const router = useRouter();
   const [snapshot, setSnapshot] = useState<MatchScoreSnapshot>(initialSnapshot);
+  const [sponsorIndex, setSponsorIndex] = useState(0);
+  const sponsors = [
+    'Local Sports Emporium • Godda',
+    'Mahagama Cricket Academy • Official Partner',
+    'CricketMitra Grassroots Live Broadcast',
+  ];
 
   useEffect(() => {
     setSnapshot(initialSnapshot);
   }, [initialSnapshot]);
+
+  useEffect(() => {
+    const sponsorTimer = setInterval(() => {
+      setSponsorIndex((prev) => (prev + 1) % sponsors.length);
+    }, 6000);
+    return () => clearInterval(sponsorTimer);
+  }, [sponsors.length]);
 
   // Supabase Realtime (<200ms) + 10s fallback refresh
   useEffect(() => {
@@ -176,8 +189,8 @@ export default function BroadcastOverlayTicker({
           </div>
         </div>
         <div className="px-4 py-1 bg-[#16A36A] text-white text-[10px] font-black tracking-wider flex items-center justify-between">
-          <span>POWERED BY CRICKETMITRA LIVE • ZERO-COST VILLAGE &amp; DISTRICT BROADCAST</span>
-          <span>100% LIVE SYNC</span>
+          <span>SPONSOR: {sponsors[sponsorIndex].toUpperCase()}</span>
+          <span>CRICKETMITRA LIVE • 100% SYNC</span>
         </div>
       </div>
     </div>

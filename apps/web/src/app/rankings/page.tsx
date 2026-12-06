@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { getPlayers } from '../../lib/supabaseClient';
 import { Player } from '@cricketmitra/shared';
+import PlayerHeadToHead from '../../components/PlayerHeadToHead';
 import {
   Trophy,
   Award,
@@ -285,6 +286,8 @@ export default function RankingsPage() {
           ))}
         </div>
       </div>
+
+      {players.length >= 2 && <PlayerHeadToHead players={players} />}
     </div>
   );
 }

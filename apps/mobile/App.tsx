@@ -110,6 +110,7 @@ export default function App() {
   const [gatePassword, setGatePassword] = useState('');
   const [gateLoading, setGateLoading] = useState(false);
   const [guestBypass, setGuestBypass] = useState(false);
+  const [appLang, setAppLang] = useState<'EN' | 'HI'>('EN');
 
   useEffect(() => {
     authStore.hydrateFromStorage().finally(() => setAuthReady(true));
@@ -602,11 +603,70 @@ export default function App() {
                     </View>
                   )}
 
+                  {(currentUser.role as string) === 'player' && (
+                    <View style={{ marginBottom: 14 }}>
+                      <Text style={{ fontSize: 11, fontWeight: '900', color: '#7C3AED', marginBottom: 6 }}>
+                        PLAYER CAREER &amp; ID
+                      </Text>
+                      {[
+                        { label: 'My Career Profile & Stats', icon: 'person-circle-outline' as const, route: 'profile' as const },
+                        { label: 'All Players & Archetypes', icon: 'people-outline' as const, route: 'players' as const },
+                        { label: 'Top 10 Leaderboards', icon: 'podium-outline' as const, route: 'rankings' as const },
+                        { label: 'Live Matches', icon: 'radio-outline' as const, route: 'live' as const },
+                        { label: 'Tournaments', icon: 'trophy-outline' as const, route: 'tournaments' as const },
+                      ].map((item) => (
+                        <TouchableOpacity
+                          key={item.route}
+                          onPress={() => navigateFromDrawer(item.route)}
+                          style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
+                        >
+                          <Ionicons name={item.icon} size={18} color="#7C3AED" />
+                          <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>{item.label}</Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  )}
+
+                  {currentUser.role === 'spectator' && (
+                    <View style={{ marginBottom: 14 }}>
+                      <Text style={{ fontSize: 11, fontWeight: '900', color: '#0369A1', marginBottom: 6 }}>
+                        SPECTATOR &amp; FAN
+                      </Text>
+                      {[
+                        { label: 'Live Matches', icon: 'radio-outline' as const, route: 'live' as const },
+                        { label: 'Tournaments', icon: 'trophy-outline' as const, route: 'tournaments' as const },
+                        { label: 'Top 10 Rankings', icon: 'podium-outline' as const, route: 'rankings' as const },
+                        { label: 'Players Directory', icon: 'people-outline' as const, route: 'players' as const },
+                      ].map((item) => (
+                        <TouchableOpacity
+                          key={item.route}
+                          onPress={() => navigateFromDrawer(item.route)}
+                          style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
+                        >
+                          <Ionicons name={item.icon} size={18} color="#0369A1" />
+                          <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>{item.label}</Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  )}
+
                   {currentUser.role !== 'spectator' && (
                     <View style={{ marginTop: 8, paddingTop: 12, borderTopWidth: 1, borderTopColor: '#E2E8F0', gap: 6 }}>
                       <Text style={{ fontSize: 11, fontWeight: '900', color: '#64748B', marginBottom: 4 }}>
                         SETTINGS &amp; ACCOUNT
                       </Text>
+                      <TouchableOpacity
+                        onPress={() => setAppLang((prev) => (prev === 'EN' ? 'HI' : 'EN'))}
+                        style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
+                      >
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                          <Ionicons name="language-outline" size={18} color="#16A36A" />
+                          <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>App Language</Text>
+                        </View>
+                        <Text style={{ fontSize: 11, fontWeight: '900', color: '#16A36A', backgroundColor: '#ECFDF5', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 }}>
+                          {appLang === 'EN' ? 'English' : 'हिन्दी'}
+                        </Text>
+                      </TouchableOpacity>
                       {currentUser.role === 'admin' && (
                         <TouchableOpacity
                           onPress={() => navigateFromDrawer('cms_settings')}

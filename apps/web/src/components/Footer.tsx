@@ -25,6 +25,7 @@ export default function Footer() {
   const { branding } = useSiteBranding();
   const [emailInput, setEmailInput] = useState('');
   const [subscribed, setSubscribed] = useState(false);
+  const [lang, setLang] = useState<'EN' | 'HI'>('EN');
 
   if (pathname?.startsWith('/admin')) {
     return null;
@@ -252,7 +253,22 @@ export default function Footer() {
               <Smartphone size={20} />
             </div>
             <div>
-              <div className="text-sm font-black text-white">CricketMitra Android App (v1.0.35)</div>
+              <div className="text-sm font-black text-white">CricketMitra Android App (v1.0.36)</div>
+              <button
+                type="button"
+                onClick={() => {
+                  const next = lang === 'EN' ? 'HI' : 'EN';
+                  setLang(next);
+                  try {
+                    localStorage.setItem('cricketmitra_lang', next);
+                  } catch {
+                    // ignore storage errors
+                  }
+                }}
+                className="mt-1.5 inline-flex items-center gap-1.5 text-[11px] font-black px-2.5 py-1 rounded-lg bg-emerald-900/80 text-[#F4B942] border border-emerald-700 cursor-pointer"
+              >
+                <span>Language: {lang === 'EN' ? 'English (Switch to हिन्दी)' : 'हिन्दी (Switch to EN)'}</span>
+              </button>
               <div className="text-xs text-emerald-300">
                 Offline ground scoring, live scorecards &amp; tournament leaderboards
               </div>

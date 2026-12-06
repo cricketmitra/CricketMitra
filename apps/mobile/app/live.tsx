@@ -10,6 +10,7 @@ import {
   Linking,
   Alert,
   Share,
+  RefreshControl,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -29,6 +30,7 @@ export default function MobileLiveScreen() {
   const [activeScorecardTab, setActiveScorecardTab] = useState<'inn1' | 'inn2'>('inn2');
   const [matchCenterTab, setMatchCenterTab] = useState<'scorecard' | 'commentary' | 'graphs' | 'squads'>('scorecard');
   const [ytInput, setYtInput] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
   const [ytVideoId, setYtVideoId] = useState<string | null>(null);
   const [showYtEditor, setShowYtEditor] = useState(false);
   const [liveMatches, setLiveMatches] = useState<MobileLiveMatchItem[]>([]);
@@ -90,7 +92,22 @@ export default function MobileLiveScreen() {
   };
 
   return (
-    <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
+    <ScrollView
+      style={styles.container}
+      showsVerticalScrollIndicator={false}
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={() => {
+            setRefreshing(true);
+            fetchMobileLiveMatchesWithSnapshots()
+              .then(setLiveMatches)
+              .finally(() => setRefreshing(false));
+          }}
+          colors={['#16A36A']}
+        />
+      }
+    >
       <Text style={styles.heading}>Live & Today's Matches</Text>
       <Text style={styles.subheading}>
         Grassroots live scorecards with ball-by-ball updates from ground scorers.

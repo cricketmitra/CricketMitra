@@ -8,6 +8,7 @@ import {
   Modal,
   TextInput,
   Alert,
+  RefreshControl,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { cricketStore, MobileTournament } from '../lib/cricketStore';
@@ -21,6 +22,7 @@ export default function MobileTournamentsScreen() {
   const [selectedTournament, setSelectedTournament] = useState<MobileTournament | null>(null);
   const [showRegisterModal, setShowRegisterModal] = useState(false);
   const [rulesAccepted, setRulesAccepted] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
   // Team Registration Form State
   const [teamName, setTeamName] = useState('');
@@ -120,7 +122,20 @@ export default function MobileTournamentsScreen() {
         </TouchableOpacity>
       </View>
 
-      <ScrollView style={styles.scrollList} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        style={styles.scrollList}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => {
+              setRefreshing(true);
+              cricketStore.syncFromSupabase().finally(() => setRefreshing(false));
+            }}
+            colors={['#16A36A']}
+          />
+        }
+      >
         <Text style={styles.heading}>Grassroots Cricket Tournaments</Text>
         <Text style={styles.subheading}>
           Discover verified local tournaments, review host rules, and register your team.

@@ -244,6 +244,20 @@ export default function MatchCenterTabs({
 
   return (
     <div className="space-y-6">
+      {/* Sticky Match Mini-Header on Scroll */}
+      <div className="sticky top-16 z-20 bg-[#102D24]/95 backdrop-blur-md text-white px-4 py-2 rounded-2xl border border-emerald-800/70 shadow-sm flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="font-black flex items-center gap-2">
+          <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
+          <span>{snapshot.batting_team_name}</span>
+          <span className="text-[#F4B942]">
+            {snapshot.total_runs}/{snapshot.total_wickets} ({snapshot.overs_formatted}/{match.overs})
+          </span>
+        </div>
+        <div className="font-bold text-emerald-200">
+          CRR {snapshot.current_run_rate} • ★ {snapshot.current_striker.player_name} {snapshot.current_striker.runs}({snapshot.current_striker.balls})
+        </div>
+      </div>
+
       {/* YouTube Live Stream + International TV Score Ticker */}
       <YouTubeLiveBroadcastPlayer match={match} snapshot={snapshot} />
 
@@ -391,6 +405,28 @@ export default function MatchCenterTabs({
                 </div>
               </div>
             </div>
+
+            {/* Partnership Tracker & Fall of Wickets */}
+            <div className="pt-2 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-3">
+                <div className="font-black text-emerald-800 uppercase text-[10px]">Current Partnership</div>
+                <div className="text-sm font-black text-[#102D24] mt-0.5">
+                  {snapshot.current_striker.runs + snapshot.current_non_striker.runs} runs (
+                  {snapshot.current_striker.balls + snapshot.current_non_striker.balls} balls)
+                </div>
+                <div className="text-[11px] text-slate-600 mt-0.5">
+                  {snapshot.current_striker.player_name} &amp; {snapshot.current_non_striker.player_name}
+                </div>
+              </div>
+              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3">
+                <div className="font-black text-slate-600 uppercase text-[10px]">Fall of Wickets</div>
+                <div className="text-xs font-bold text-[#102D24] mt-1">
+                  {snapshot.total_wickets > 0
+                    ? `${snapshot.total_wickets} Wicket${snapshot.total_wickets > 1 ? 's' : ''} down at ${snapshot.total_runs} runs (${snapshot.overs_formatted} ov)`
+                    : 'No wickets fallen yet'}
+                </div>
+              </div>
+            </div>
           </div>
 
           {/* Match Notes & Recent Commentary Preview */}
@@ -432,6 +468,20 @@ export default function MatchCenterTabs({
               <Share2 size={14} />
               <span>Share Match Card on WhatsApp</span>
             </a>
+            <button
+              type="button"
+              onClick={() => {
+                const summary =
+                  `🏏 *${match.team_a_name} vs ${match.team_b_name}* (CricketMitra)\n` +
+                  `स्कोर: ${snapshot.batting_team_name} ${snapshot.total_runs}/${snapshot.total_wickets} (${snapshot.overs_formatted} ओवर)\n` +
+                  `★ ${snapshot.current_striker.player_name}: ${snapshot.current_striker.runs}*(${snapshot.current_striker.balls})\n` +
+                  `Top MVP: ${mvpRankings[0]?.playerName || ''} (${mvpRankings[0]?.totalPoints || 0} pts)`;
+                navigator.clipboard?.writeText(summary);
+              }}
+              className="w-full py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 text-xs font-black cursor-pointer transition-colors"
+            >
+              📋 Copy Bilingual Match Report (HI + EN)
+            </button>
             <button
               type="button"
               onClick={() => setCertificateOpen((prev) => !prev)}

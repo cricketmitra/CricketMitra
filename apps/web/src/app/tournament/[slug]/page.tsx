@@ -13,6 +13,7 @@ import PointsTable from '../../../components/PointsTable';
 import KnockoutBracket from '../../../components/KnockoutBracket';
 import TournamentExportActions from '../../../components/TournamentExportActions';
 import TournamentLeaderboardSection from '../../../components/TournamentLeaderboardSection';
+import TournamentEnhancements from '../../../components/TournamentEnhancements';
 import {
   Trophy,
   Calendar,
@@ -184,6 +185,13 @@ export default async function TournamentDetailPage({
           </h2>
           <PointsTable standings={standings} tournamentName={tournament.name} />
         </div>
+
+        {/* Section: Knockout Bracket, NRR Scenario, Rain Split & Gallery */}
+        <TournamentEnhancements
+          tournamentName={tournament.name}
+          standings={standings}
+          matches={tournamentMatches}
+        />
 
         {/* Section: Free Orange Cap, Purple Cap & MVP Leaderboard */}
         <TournamentLeaderboardSection players={players} tournamentName={tournament.name} />
