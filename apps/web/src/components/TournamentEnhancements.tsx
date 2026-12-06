@@ -21,6 +21,7 @@ export default function TournamentEnhancements({
   );
   const [abandonedNotice, setAbandonedNotice] = useState<string | null>(null);
   const [winnerSelfieUrl, setWinnerSelfieUrl] = useState<string>('');
+  const [sponsorBannerUrl, setSponsorBannerUrl] = useState<string>('');
 
   const knockoutMatches = matches.filter((m) =>
     /semi|final|quarter|qualifier|eliminator/i.test(m.round_name || '')
@@ -207,6 +208,21 @@ export default function TournamentEnhancements({
             folder="tournaments"
             placeholderText="Upload Winner Selfie to Google Drive"
             helperText="Saved directly to CricketMitra_Uploads/tournaments"
+          />
+          <ImageUpload
+            label="Ground Sponsor Banner (Live Broadcast Overlay)"
+            value={sponsorBannerUrl}
+            onChange={(url) => {
+              setSponsorBannerUrl(url);
+              try {
+                if (url) localStorage.setItem('cricketmitra_sponsor_banner', url);
+              } catch {
+                // ignore storage errors
+              }
+            }}
+            folder="tournaments"
+            placeholderText="Upload Sponsor Banner to Google Drive"
+            helperText="Automatically appears on Live Broadcast TV Overlay"
           />
         </div>
       </div>

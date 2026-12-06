@@ -68,6 +68,7 @@ export default function TeamCaptainDashboardPage() {
   const [impactPlayerName, setImpactPlayerName] = useState('');
   const [tossPreference, setTossPreference] = useState<'Bat First' | 'Bowl First'>('Bat First');
   const [availabilityMap, setAvailabilityMap] = useState<Record<string, 'Available' | 'Injured' | 'Rested'>>({});
+  const [playerIdProofUrl, setPlayerIdProofUrl] = useState<string>('');
   const [selectedTournamentForEntry, setSelectedTournamentForEntry] = useState<any>({
     tournamentId: 'tr2',
     tournamentName: 'Mahagama Champions Trophy 2026',
@@ -834,6 +835,15 @@ export default function TeamCaptainDashboardPage() {
                     />
                   </div>
                 </div>
+
+                <ImageUpload
+                  label="Player ID / Aadhaar Verification Proof (Optional — Private Drive)"
+                  value={playerIdProofUrl}
+                  onChange={setPlayerIdProofUrl}
+                  folder="verifications"
+                  placeholderText="Upload ID Proof to Google Drive"
+                  helperText="Stored securely in CricketMitra_Uploads/verifications for Host review"
+                />
 
                 <div className="pt-2">
                   <button

@@ -17,6 +17,7 @@ export default function BroadcastOverlayTicker({
   const router = useRouter();
   const [snapshot, setSnapshot] = useState<MatchScoreSnapshot>(initialSnapshot);
   const [sponsorIndex, setSponsorIndex] = useState(0);
+  const [customSponsorUrl, setCustomSponsorUrl] = useState<string | null>(null);
   const sponsors = [
     'Local Sports Emporium • Godda',
     'Mahagama Cricket Academy • Official Partner',
@@ -28,6 +29,12 @@ export default function BroadcastOverlayTicker({
   }, [initialSnapshot]);
 
   useEffect(() => {
+    try {
+      const saved = localStorage.getItem('cricketmitra_sponsor_banner');
+      if (saved) setCustomSponsorUrl(saved);
+    } catch {
+      // ignore storage errors
+    }
     const sponsorTimer = setInterval(() => {
       setSponsorIndex((prev) => (prev + 1) % sponsors.length);
     }, 6000);
@@ -189,7 +196,12 @@ export default function BroadcastOverlayTicker({
           </div>
         </div>
         <div className="px-4 py-1 bg-[#16A36A] text-white text-[10px] font-black tracking-wider flex items-center justify-between">
-          <span>SPONSOR: {sponsors[sponsorIndex].toUpperCase()}</span>
+          <div className="flex items-center gap-2">
+            {customSponsorUrl && (
+              <img src={customSponsorUrl} alt="Sponsor" className="h-4 w-auto rounded-xs object-contain bg-white px-0.5" />
+            )}
+            <span>SPONSOR: {sponsors[sponsorIndex].toUpperCase()}</span>
+          </div>
           <span>CRICKETMITRA LIVE • 100% SYNC</span>
         </div>
       </div>

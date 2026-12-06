@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   Alert,
   Image,
+  Linking,
   NativeModules,
   Platform,
   ScrollView,
@@ -89,6 +90,9 @@ export default function MobileCmsScreen({ section }: { section: CmsSection }) {
   const [editPhone, setEditPhone] = useState(currentUser.phone);
   const [editLocality, setEditLocality] = useState(currentUser.locality);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [driveFolder, setDriveFolder] = useState<'profiles' | 'tournaments' | 'teams' | 'backups'>('profiles');
+  const [driveFiles, setDriveFiles] = useState<Array<{ fileId: string; fileName: string; mimeType: string; url: string }>>([]);
+  const [loadingDrive, setLoadingDrive] = useState(false);
   const [currentPasswordInput, setCurrentPasswordInput] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPasswordInput, setConfirmPasswordInput] = useState('');
@@ -336,6 +340,7 @@ export default function MobileCmsScreen({ section }: { section: CmsSection }) {
                   mimeType: mime,
                   folder: 'profiles',
                   base64Data: `data:${mime};base64,${base64Str}`,
+                  previousUrl: currentUser.avatarUrl,
                 });
                 setUploadingPhoto(false);
                 if (res.success && res.url) {
@@ -427,7 +432,7 @@ export default function MobileCmsScreen({ section }: { section: CmsSection }) {
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>App Version &amp; Updates</Text>
           <Text style={{ fontSize: 12, color: '#64748B', fontWeight: '600' }}>
-            Installed: v1.0.45 (Build 46)
+            Installed: v1.0.46 (Build 47)
           </Text>
           <TouchableOpacity
             style={[styles.primaryBtn, { marginTop: 10, backgroundColor: '#102D24' }]}
@@ -919,6 +924,61 @@ export default function MobileCmsScreen({ section }: { section: CmsSection }) {
           <TouchableOpacity style={[styles.primaryBtn, { marginTop: 12 }]} onPress={loadData}>
             <Text style={styles.primaryBtnText}>Refresh Live Supabase Status</Text>
           </TouchableOpacity>
+        </View>
+      )}
+
+      {section === 'database' && (
+        <View style={styles.card}>
+          <Text style={styles.sectionTitle}>Google Drive Media Browser</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 8 }}>
+            {(['profiles', 'tournaments', 'teams', 'backups'] as const).map((f) => (
+              <TouchableOpacity
+                key={f}
+                onPress={() => setDriveFolder(f)}
+                style={{
+                  paddingHorizontal: 10,
+                  paddingVertical: 6,
+                  borderRadius: 8,
+                  backgroundColor: driveFolder === f ? '#102D24' : '#F1F5F9',
+                }}
+              >
+                <Text style={{ fontSize: 11, fontWeight: '800', color: driveFolder === f ? '#F4B942' : '#334155', textTransform: 'capitalize' }}>
+                  {f}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <TouchableOpacity
+            style={[styles.primaryBtn, { backgroundColor: '#102D24' }]}
+            onPress={async () => {
+              setLoadingDrive(true);
+              try {
+                const res = await fetch(`https://cricketmitra.vercel.app/api/storage/upload?folder=${driveFolder}`);
+                const data = await res.json();
+                setDriveFiles(Array.isArray(data.files) ? data.files : []);
+              } catch {
+                setDriveFiles([]);
+              } finally {
+                setLoadingDrive(false);
+              }
+            }}
+          >
+            <Text style={[styles.primaryBtnText, { color: '#F4B942' }]}>
+              {loadingDrive ? 'Loading Drive Files...' : `Load ${driveFolder} from Google Drive`}
+            </Text>
+          </TouchableOpacity>
+          {driveFiles.map((df) => (
+            <TouchableOpacity
+              key={df.fileId}
+              onPress={() => Linking.openURL(df.url)}
+              style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
+            >
+              <Text style={{ fontSize: 12, fontWeight: '700', color: '#0F172A', flex: 1 }} numberOfLines={1}>
+                {df.fileName}
+              </Text>
+              <Ionicons name="open-outline" size={16} color="#16A36A" />
+            </TouchableOpacity>
+          ))}
         </View>
       )}
 

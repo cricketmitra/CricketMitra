@@ -434,6 +434,7 @@ export async function uploadMobileMediaToDrive(payload: {
   mimeType: string;
   base64Data: string;
   folder?: string;
+  previousUrl?: string;
 }): Promise<{ success: boolean; url?: string; storage?: string; error?: string }> {
   const endpoints = Array.from(
     new Set([`${MOBILE_API_BASE}/api/storage/upload`, 'https://cricketmitra.vercel.app/api/storage/upload'])
@@ -449,6 +450,7 @@ export async function uploadMobileMediaToDrive(payload: {
           mimeType: payload.mimeType,
           folder: payload.folder || 'mobile',
           base64Data: payload.base64Data,
+          previousUrl: payload.previousUrl,
         }),
       });
       const data = await res.json().catch(() => null);

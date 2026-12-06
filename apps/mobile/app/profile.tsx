@@ -532,6 +532,7 @@ export default function MobileProfileScreen() {
                       mimeType: picked.mimeType || 'image/jpeg',
                       folder: 'profiles',
                       base64Data: `data:${picked.mimeType || 'image/jpeg'};base64,${picked.base64}`,
+                      previousUrl: currentUser.avatarUrl,
                     });
                     setUploadingPhoto(false);
                     if (res.success && res.url) {

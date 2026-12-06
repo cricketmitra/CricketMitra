@@ -12,7 +12,7 @@ interface DriveFileItem {
   updatedAt?: string;
 }
 
-const FOLDERS = ['profiles', 'tournaments', 'teams', 'backups', 'general'] as const;
+const FOLDERS = ['profiles', 'tournaments', 'teams', 'backups', 'verifications', 'general'] as const;
 
 export default function DriveMediaBrowser() {
   const [folder, setFolder] = useState<(typeof FOLDERS)[number]>('profiles');
