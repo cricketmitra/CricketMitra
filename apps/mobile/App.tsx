@@ -79,7 +79,7 @@ const ROUTE_TITLES: Record<MobileRoute, string> = {
   cms_matches: 'Matches',
   cms_registrations: 'Registrations',
   cms_accounts: 'Users & Roles',
-  cms_settings: 'Platform Settings',
+  cms_settings: 'Settings',
   cms_branding: 'Branding & CMS',
   cms_database: 'Database & Health',
   cms_audit: 'Audit Trail',
@@ -471,7 +471,6 @@ export default function App() {
                         { label: 'Matches', icon: 'calendar-outline' as const, target: 'cms_matches' as MobileRoute },
                         { label: 'Registrations', icon: 'checkmark-done-outline' as const, target: 'cms_registrations' as MobileRoute },
                         { label: 'Users & Roles', icon: 'key-outline' as const, target: 'cms_accounts' as MobileRoute },
-                        { label: 'Platform Settings', icon: 'settings-outline' as const, target: 'cms_settings' as MobileRoute },
                         { label: 'Branding & CMS', icon: 'color-palette-outline' as const, target: 'cms_branding' as MobileRoute },
                         { label: 'Database & Health', icon: 'server-outline' as const, target: 'cms_database' as MobileRoute },
                         { label: 'Audit Trail', icon: 'list-outline' as const, target: 'cms_audit' as MobileRoute },
@@ -660,7 +659,7 @@ export default function App() {
                           style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
                         >
                           <Ionicons name="settings-outline" size={18} color="#102D24" />
-                          <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Platform Settings</Text>
+                          <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Settings</Text>
                         </TouchableOpacity>
                       )}
                       <TouchableOpacity

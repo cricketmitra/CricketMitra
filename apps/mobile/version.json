@@ -1,10 +1,10 @@
 {
-  "versionCode": 40,
-  "versionName": "1.0.39",
+  "versionCode": 41,
+  "versionName": "1.0.40",
   "apkUrl": "https://github.com/cricketmitra/CricketMitra/releases/latest/download/app-release.apk",
   "changelog": [
-    "Fix In-App Updater version sync (fetch version.json from latest completed GitHub Release)",
-    "English-only Platform UI + Pinned Iconic Moments & Multi-Camera Feed Switcher",
-    "MVP Points Formula Card, Captains WhatsApp Group Link & Player Career Milestone Badges"
+    "Persist Profile Picture across Logout & Login per user in SQLite",
+    "Remove duplicate Platform Settings item from Mobile Drawer (single Settings entry)",
+    "Keep Mobile Drawer & Session Sync clean across all roles"
   ]
 }

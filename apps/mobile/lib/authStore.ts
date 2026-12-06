@@ -88,7 +88,12 @@ export const SAMPLE_USERS: Record<UserRole, MobileUserProfile> = {
 class AuthStore {
   private static instance: AuthStore;
   private currentUser: MobileUserProfile = SAMPLE_USERS.spectator;
+  private avatarMap: Record<string, string> = {};
   private listeners: Array<(user: MobileUserProfile) => void> = [];
+
+  private getAvatarKey(profile: Partial<MobileUserProfile>): string {
+    return (profile.username || profile.id || profile.phone || '').trim().toLowerCase();
+  }
 
   private constructor() {}
 
@@ -104,12 +109,24 @@ class AuthStore {
   }
 
   public setRole(role: UserRole): void {
-    this.currentUser = SAMPLE_USERS[role];
+    const base = SAMPLE_USERS[role];
+    const key = this.getAvatarKey(base);
+    this.currentUser =
+      !base.avatarUrl && key && this.avatarMap[key]
+        ? { ...base, avatarUrl: this.avatarMap[key] }
+        : base;
     void this.persistSession(this.currentUser);
     this.notify();
   }
 
   public setUserProfile(profile: MobileUserProfile): void {
+    const key = this.getAvatarKey(profile);
+    if (profile.avatarUrl && key) {
+      this.avatarMap[key] = profile.avatarUrl;
+      void this.persistAvatars();
+    } else if (!profile.avatarUrl && key && this.avatarMap[key]) {
+      profile = { ...profile, avatarUrl: this.avatarMap[key] };
+    }
     this.currentUser = profile;
     void this.persistSession(profile);
     this.notify();
@@ -127,6 +144,13 @@ class AuthStore {
       await db.execAsync(
         'CREATE TABLE IF NOT EXISTS auth_session (key TEXT PRIMARY KEY, value TEXT);'
       );
+      const avatarRow = await db.getFirstAsync<{ value: string }>(
+        'SELECT value FROM auth_session WHERE key = ?',
+        ['user_avatars']
+      );
+      if (avatarRow?.value) {
+        this.avatarMap = JSON.parse(avatarRow.value) as Record<string, string>;
+      }
       const row = await db.getFirstAsync<{ value: string }>(
         'SELECT value FROM auth_session WHERE key = ?',
         ['current_user']
@@ -134,12 +158,31 @@ class AuthStore {
       if (row?.value) {
         const parsed = JSON.parse(row.value) as MobileUserProfile;
         if (parsed && parsed.role && parsed.role !== ('player' as any)) {
+          const key = this.getAvatarKey(parsed);
+          if (!parsed.avatarUrl && key && this.avatarMap[key]) {
+            parsed.avatarUrl = this.avatarMap[key];
+          }
           this.currentUser = parsed;
           this.notify();
         }
       }
     } catch {
       // Headless/non-SQLite fallback: keep in-memory session
+    }
+  }
+
+  private async persistAvatars(): Promise<void> {
+    try {
+      const db = await SQLite.openDatabaseAsync('cricketmitra_auth.db');
+      await db.execAsync(
+        'CREATE TABLE IF NOT EXISTS auth_session (key TEXT PRIMARY KEY, value TEXT);'
+      );
+      await db.runAsync(
+        'INSERT OR REPLACE INTO auth_session (key, value) VALUES (?, ?)',
+        ['user_avatars', JSON.stringify(this.avatarMap)]
+      );
+    } catch {
+      // Ignore storage write errors
     }
   }
 
