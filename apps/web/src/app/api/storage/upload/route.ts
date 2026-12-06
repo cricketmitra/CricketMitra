@@ -1,12 +1,19 @@
 import { NextResponse } from 'next/server';
 
-const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB safety cap
+const MAX_UPLOAD_BYTES = 20 * 1024 * 1024; // 20 MB safety cap
 const ALLOWED_MIME_TYPES = new Set([
   'image/png',
   'image/jpeg',
   'image/jpg',
   'image/webp',
   'image/gif',
+  'image/svg+xml',
+  'application/pdf',
+  'application/json',
+  'text/csv',
+  'text/plain',
+  'video/mp4',
+  'application/zip',
 ]);
 
 function sanitizeFolder(input: string): string {
@@ -57,7 +64,7 @@ export async function POST(req: Request) {
       }
       if (file.size > MAX_UPLOAD_BYTES) {
         return NextResponse.json(
-          { success: false, error: 'File exceeds 10 MB upload limit.' },
+          { success: false, error: 'File exceeds 20 MB upload limit.' },
           { status: 400 }
         );
       }
@@ -87,7 +94,7 @@ export async function POST(req: Request) {
     const estimatedBytes = Math.floor((cleanBase64.length * 3) / 4);
     if (estimatedBytes > MAX_UPLOAD_BYTES) {
       return NextResponse.json(
-        { success: false, error: 'File exceeds 10 MB upload limit.' },
+        { success: false, error: 'File exceeds 20 MB upload limit.' },
         { status: 400 }
       );
     }
@@ -95,7 +102,7 @@ export async function POST(req: Request) {
     const normalizedMime = mimeType.toLowerCase().trim();
     if (!ALLOWED_MIME_TYPES.has(normalizedMime)) {
       return NextResponse.json(
-        { success: false, error: 'Unsupported file type. Only PNG, JPEG, WebP, and GIF images are allowed.' },
+        { success: false, error: 'Unsupported file type. Allowed: Images, PDF, JSON, CSV, TXT, MP4, ZIP.' },
         { status: 400 }
       );
     }
@@ -193,5 +200,38 @@ export async function POST(req: Request) {
       { success: false, error: error?.message || 'Upload failed' },
       { status: 500 }
     );
+  }
+}
+
+export async function GET(req: Request) {
+  try {
+    const { searchParams } = new URL(req.url);
+    const folder = sanitizeFolder(searchParams.get('folder') || 'profiles');
+    const webhookUrl =
+      process.env.GOOGLE_DRIVE_WEBHOOK_URL ||
+      process.env.GOOGLE_APPS_SCRIPT_WEBHOOK_URL;
+    if (!webhookUrl || webhookUrl.includes('YOUR_DEPLOYED_SCRIPT_ID')) {
+      return NextResponse.json({ success: false, files: [], error: 'Drive webhook not configured.' });
+    }
+    const driveRes = await fetch(webhookUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        secret: process.env.GOOGLE_APPS_SCRIPT_SECRET || undefined,
+        action: 'list_drive_files',
+        folder,
+      }),
+    });
+    const driveJson = await driveRes.json().catch(() => null);
+    if (driveRes.ok && driveJson?.status === 'success' && Array.isArray(driveJson.files)) {
+      return NextResponse.json({ success: true, files: driveJson.files });
+    }
+    return NextResponse.json({
+      success: false,
+      files: [],
+      error: driveJson?.error || 'list_drive_files not yet deployed on Apps Script.',
+    });
+  } catch (err: any) {
+    return NextResponse.json({ success: false, files: [], error: err?.message || 'Failed to list Drive files.' });
   }
 }

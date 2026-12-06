@@ -1,10 +1,10 @@
 {
-  "versionCode": 43,
-  "versionName": "1.0.42",
+  "versionCode": 44,
+  "versionName": "1.0.43",
   "apkUrl": "https://github.com/cricketmitra/CricketMitra/releases/latest/download/app-release.apk",
   "changelog": [
-    "Manual Check for App Updates button in Edit Profile & Settings",
-    "Printable Team Squad Roster PDF + Bowler Dot-Ball Pressure Meter",
-    "Admin Platform CSV Backup Center (Players, Teams, Tournaments)"
+    "Support all file types (Images, PDF, JSON, CSV, MP4, ZIP) in Google Drive Storage",
+    "Add Google Drive file listing & 1-tap Restore Old Profile Photo in Edit Profile",
+    "Sync restored Google Drive avatar across Supabase & SQLite"
   ]
 }

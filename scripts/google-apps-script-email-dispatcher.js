@@ -28,6 +28,41 @@ function getOrCreateFolder_(parentFolder, folderName) {
   return parentFolder.createFolder(safeName);
 }
 
+function handleDriveList_(data) {
+  try {
+    var folderName = String(data.folder || "profiles").replace(/[^a-zA-Z0-9_-]/g, "") || "profiles";
+    var rootName = "CricketMitra_Uploads";
+    var roots = DriveApp.getFoldersByName(rootName);
+    if (!roots.hasNext()) {
+      return ContentService.createTextOutput(JSON.stringify({ status: "success", files: [] })).setMimeType(ContentService.MimeType.JSON);
+    }
+    var rootFolder = roots.next();
+    var subs = rootFolder.getFoldersByName(folderName);
+    if (!subs.hasNext()) {
+      return ContentService.createTextOutput(JSON.stringify({ status: "success", files: [] })).setMimeType(ContentService.MimeType.JSON);
+    }
+    var subFolder = subs.next();
+    var it = subFolder.getFiles();
+    var files = [];
+    while (it.hasNext()) {
+      var f = it.next();
+      var fid = f.getId();
+      files.push({
+        fileId: fid,
+        fileName: f.getName(),
+        mimeType: f.getMimeType(),
+        url: "https://drive.google.com/uc?export=view&id=" + fid,
+        thumbnailUrl: "https://drive.google.com/thumbnail?id=" + fid + "&sz=w600",
+        updatedAt: f.getLastUpdated().toISOString(),
+      });
+    }
+    files.sort(function (a, b) { return a.updatedAt < b.updatedAt ? 1 : -1; });
+    return ContentService.createTextOutput(JSON.stringify({ status: "success", files: files.slice(0, 30) })).setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({ status: "error", error: String(err) })).setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
 function handleDriveUpload_(data) {
   var base64Input = data.base64Data || data.dataUrl || "";
   if (!base64Input) {
@@ -167,6 +202,10 @@ function doPost(e) {
 
     if (data.action === "delete_drive_file") {
       return handleDriveDelete_(data);
+    }
+
+    if (data.action === "list_drive_files") {
+      return handleDriveList_(data);
     }
 
     var recipient = String(data.to || "").trim();
