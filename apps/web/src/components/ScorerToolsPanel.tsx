@@ -8,12 +8,19 @@ interface ScorerToolsPanelProps {
   matchId: string;
   teamAName: string;
   teamBName: string;
+  tournamentRules?: {
+    overs?: number;
+    ballType?: string;
+    lbwRule?: string;
+    freeHitRule?: string;
+  };
 }
 
 export default function ScorerToolsPanel({
   matchId,
   teamAName,
   teamBName,
+  tournamentRules,
 }: ScorerToolsPanelProps) {
   const [openTool, setOpenTool] = useState<'none' | 'dls' | 'handoff' | 'xi' | 'undo_log' | 'qr_checkin' | 'timer' | 'backup' | 'toss'>('none');
   const [tossWinner, setTossWinner] = useState<string | null>(null);
@@ -72,6 +79,18 @@ export default function ScorerToolsPanel({
 
   return (
     <div className="max-w-5xl mx-auto px-4 pt-3 space-y-2">
+      {tournamentRules && (
+        <div className="bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 text-[11px] font-bold text-[#102D24] flex flex-wrap items-center justify-between gap-2">
+          <span>
+            Active Tournament Rules: {tournamentRules.overs || 20} Overs •{' '}
+            {(tournamentRules.ballType || 'tennis').replace('_', ' ').toUpperCase()} • Max{' '}
+            {Math.max(1, Math.floor((tournamentRules.overs || 20) / 5))} Ov/Bowler
+          </span>
+          <span className="text-emerald-700">
+            {tournamentRules.lbwRule || 'No LBW'} • {tournamentRules.freeHitRule || 'Free Hit Active'}
+          </span>
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"

@@ -35,6 +35,15 @@ export default function MobileScorerScreen() {
   const [showWicketModal, setShowWicketModal] = useState(false);
   const [wicketFielderName, setWicketFielderName] = useState('');
   const [incomingBatterName, setIncomingBatterName] = useState('');
+  const [wicketExtra, setWicketExtra] = useState<'none' | 'wide' | 'no_ball'>('none');
+  const [freeHitActive, setFreeHitActive] = useState(false);
+  const [shotZone, setShotZone] = useState<string | null>(null);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+
+  const showToast = (msg: string) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg(null), 2000);
+  };
   const [playerEditTarget, setPlayerEditTarget] = useState<'striker' | 'non_striker' | 'bowler' | null>(null);
   const [playerEditInput, setPlayerEditInput] = useState('');
   const [strikerName, setStrikerName] = useState('Aman Kumar (54*)');
@@ -97,6 +106,8 @@ export default function MobileScorerScreen() {
     setRuns(newTotalRuns);
     setWickets(newWickets);
     setBalls(newBalls);
+    if (extraType === 'no_ball') setFreeHitActive(true);
+    else if (isLegal) setFreeHitActive(false);
 
     // Tactile haptic feedback for ground scorers
     if (isWicket) {
@@ -465,6 +476,13 @@ export default function MobileScorerScreen() {
 
       {/* Crease & Bowler Control Bar */}
       <View style={styles.creaseControlCard}>
+        {toastMsg && (
+          <View style={{ backgroundColor: '#16A36A', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, marginBottom: 8 }}>
+            <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '900', textAlign: 'center' }}>
+              {toastMsg}
+            </Text>
+          </View>
+        )}
         <View style={styles.creaseHeaderRow}>
           <Text style={styles.creaseCardTitle}>Batters & Bowler</Text>
           <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -478,9 +496,24 @@ export default function MobileScorerScreen() {
               <Ionicons name="disc" size={14} color="#92400E" />
               <Text style={[styles.swapStrikeText, { color: '#92400E' }]}>Toss</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.swapStrikeBtn} onPress={swapStrike}>
+            <TouchableOpacity style={styles.swapStrikeBtn} onPress={() => { swapStrike(); showToast('Strike swapped!'); }}>
               <Ionicons name="swap-horizontal" size={14} color="#102D24" />
               <Text style={styles.swapStrikeText}>Swap Strike</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.swapStrikeBtn, { backgroundColor: '#FEF3C7' }]}
+              onPress={() => {
+                const target = runs + 1;
+                setRuns(0);
+                setWickets(0);
+                setBalls(0);
+                setRecentOverBalls([]);
+                setPlayerEditTarget('striker');
+                setPlayerEditInput('');
+                Alert.alert('2nd Innings Started', `Target set to ${target} runs. Select opening Striker.`);
+              }}
+            >
+              <Text style={[styles.swapStrikeText, { color: '#92400E' }]}>2nd Inn</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.swapStrikeBtn, { backgroundColor: '#16A36A' }]}
@@ -508,16 +541,6 @@ export default function MobileScorerScreen() {
             <Text style={styles.strikerBadgeText}>STRIKE *</Text>
           </View>
           <Text style={[styles.playerNameStriker, { flex: 1 }]}>{strikerName}</Text>
-          <TouchableOpacity
-            onPress={() => {
-              const tmp = strikerName;
-              setStrikerName(nonStrikerName);
-              setNonStrikerName(tmp);
-            }}
-            style={{ backgroundColor: '#ECFDF5', borderWidth: 1, borderColor: '#16A36A', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, marginRight: 6 }}
-          >
-            <Text style={{ fontSize: 10, fontWeight: '900', color: '#16A36A' }}>Swap</Text>
-          </TouchableOpacity>
           <TouchableOpacity
             onPress={() => {
               setPlayerEditTarget('striker');
@@ -590,6 +613,20 @@ export default function MobileScorerScreen() {
         </ScrollView>
       </View>
 
+      {/* Powerplay & Free Hit Indicators */}
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 8 }}>
+        {Math.floor(balls / 6) < 3 && (
+          <View style={{ backgroundColor: '#DBEAFE', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8 }}>
+            <Text style={{ fontSize: 10, fontWeight: '900', color: '#1E40AF' }}>POWERPLAY (Ov 1-3)</Text>
+          </View>
+        )}
+        {freeHitActive && (
+          <View style={{ flex: 1, backgroundColor: '#DC2626', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8 }}>
+            <Text style={{ fontSize: 10, fontWeight: '900', color: '#FFFFFF' }}>🔥 FREE HIT ACTIVE</Text>
+          </View>
+        )}
+      </View>
+
       {/* Extras Selection Bar */}
       <View style={styles.extrasSection}>
         <Text style={styles.sectionHeading}>Delivery Extras Modifier:</Text>
@@ -630,6 +667,42 @@ export default function MobileScorerScreen() {
             </Text>
           </TouchableOpacity>
         </View>
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+          <TouchableOpacity
+            onPress={() => setRuns((r) => r + 5)}
+            style={[styles.extraBtn, { backgroundColor: '#FEF3C7', borderColor: '#F4B942' }]}
+          >
+            <Text style={[styles.extraBtnText, { color: '#92400E' }]}>+5 Penalty</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => Alert.alert('Dead Ball', 'Dead Ball logged (0 runs, 0 balls counted).')}
+            style={styles.extraBtn}
+          >
+            <Text style={styles.extraBtnText}>Dead Ball</Text>
+          </TouchableOpacity>
+        </View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 8 }}>
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            {['Cover', 'Long On', 'Mid-Wicket', 'Fine Leg', 'Point'].map((z) => (
+              <TouchableOpacity
+                key={z}
+                onPress={() => setShotZone(z)}
+                style={{
+                  paddingHorizontal: 10,
+                  paddingVertical: 5,
+                  borderRadius: 8,
+                  backgroundColor: shotZone === z ? '#16A36A' : '#FFFFFF',
+                  borderWidth: 1,
+                  borderColor: shotZone === z ? '#16A36A' : '#CBD5E1',
+                }}
+              >
+                <Text style={{ fontSize: 10, fontWeight: '800', color: shotZone === z ? '#FFFFFF' : '#334155' }}>
+                  {z}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </ScrollView>
       </View>
 
       {/* Main Scoring Keypad (1-Tap Sunlight Contrast) */}
@@ -735,8 +808,30 @@ export default function MobileScorerScreen() {
               onChangeText={setIncomingBatterName}
               placeholder="Next Incoming Batter (New Striker)"
               placeholderTextColor="#94A3B8"
-              style={{ borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, fontSize: 13, marginBottom: 12, color: '#0F172A' }}
+              style={{ borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, fontSize: 13, marginBottom: 8, color: '#0F172A' }}
             />
+
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+              <Text style={{ fontSize: 11, fontWeight: '800', color: '#475569' }}>Extra on Wicket:</Text>
+              <View style={{ flexDirection: 'row', gap: 6 }}>
+                {(['none', 'wide', 'no_ball'] as const).map((ex) => (
+                  <TouchableOpacity
+                    key={ex}
+                    onPress={() => setWicketExtra(ex)}
+                    style={{
+                      paddingHorizontal: 10,
+                      paddingVertical: 5,
+                      borderRadius: 8,
+                      backgroundColor: wicketExtra === ex ? '#D97706' : '#F1F5F9',
+                    }}
+                  >
+                    <Text style={{ fontSize: 10, fontWeight: '900', color: wicketExtra === ex ? '#FFFFFF' : '#334155' }}>
+                      {ex === 'none' ? 'Legal' : ex === 'wide' ? 'Wide' : 'No Ball'}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
 
             <View style={styles.wicketGrid}>
               {[
@@ -756,19 +851,39 @@ export default function MobileScorerScreen() {
                       ? `${wType} (${fielder})`
                       : wType;
                     const nextBat = incomingBatterName.trim();
+                    const extraRunsOnWicket = wicketExtra !== 'none' ? 1 : 0;
                     setShowWicketModal(false);
                     setWicketFielderName('');
                     setIncomingBatterName('');
-                    recordBall(0, true, detail);
+                    setWicketExtra('none');
+                    if (extraRunsOnWicket > 0) {
+                      setRuns((prev) => prev + 1);
+                      Alert.alert('Wicket + Extra Recorded', `${detail} + 1 Extra.${nextBat ? `\nNew Striker: ${nextBat}` : ''}`);
+                    } else {
+                      recordBall(0, true, detail);
+                      Alert.alert('Wicket Recorded', `Striker was dismissed via ${detail}.${nextBat ? `\nNew Striker: ${nextBat}` : ''}`);
+                    }
                     if (nextBat) {
                       setStrikerName(`${nextBat} (0*)`);
                     }
-                    Alert.alert('Wicket Recorded', `Striker was dismissed via ${detail}.${nextBat ? `\nNew Striker: ${nextBat}` : ''}`);
                   }}
                 >
                   <Text style={styles.wicketTypeText}>{wType}</Text>
                 </TouchableOpacity>
               ))}
+              <TouchableOpacity
+                style={[styles.wicketTypeBtn, { backgroundColor: '#FEF3C7', borderColor: '#F4B942' }]}
+                onPress={() => {
+                  const nextBat = incomingBatterName.trim() || 'New Batter';
+                  setShowWicketModal(false);
+                  setWicketFielderName('');
+                  setIncomingBatterName('');
+                  setStrikerName(`${nextBat} (0*)`);
+                  Alert.alert('Retired Hurt', `No wicket added. New Striker: ${nextBat}`);
+                }}
+              >
+                <Text style={[styles.wicketTypeText, { color: '#92400E' }]}>Retired Hurt</Text>
+              </TouchableOpacity>
             </View>
           </View>
         </View>
@@ -1152,6 +1267,7 @@ const styles = StyleSheet.create({
   },
   runBtn: {
     flex: 1,
+    minHeight: 48,
     backgroundColor: '#F8FAFC',
     borderRadius: 12,
     paddingVertical: 14,

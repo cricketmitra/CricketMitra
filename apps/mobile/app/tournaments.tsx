@@ -30,6 +30,7 @@ export default function MobileTournamentsScreen() {
   const [captainPhone, setCaptainPhone] = useState('');
   const [captainLoginId, setCaptainLoginId] = useState('');
   const [captainPassword, setCaptainPassword] = useState('');
+  const [utrNumber, setUtrNumber] = useState('');
   const [isReEntry, setIsReEntry] = useState(false);
 
   const tournaments = cricketStore.getAllTournaments();
@@ -43,6 +44,13 @@ export default function MobileTournamentsScreen() {
     if (!selectedTournament) return;
     if (!teamName.trim() || !captainName.trim() || !captainPhone.trim()) {
       Alert.alert('Required Fields', 'Please enter team name, captain name, and phone number.');
+      return;
+    }
+    if ((selectedTournament.advanceDeposit || 0) > 0 && utrNumber.trim().length < 8) {
+      Alert.alert(
+        'Mandatory Advance UTR Required',
+        `Host requires minimum advance ₹${selectedTournament.advanceDeposit} via UPI (${selectedTournament.organizerUpiId || 'sarotiya.sports@upi'}). Please enter your 12-digit UTR reference.`
+      );
       return;
     }
 
@@ -86,6 +94,7 @@ export default function MobileTournamentsScreen() {
       setCaptainPhone('');
       setCaptainLoginId('');
       setCaptainPassword('');
+      setUtrNumber('');
       setIsReEntry(false);
     } else {
       Alert.alert('Rule Restriction', result.message);
@@ -140,6 +149,18 @@ export default function MobileTournamentsScreen() {
         <Text style={styles.subheading}>
           Discover verified local tournaments, review host rules, and register your team.
         </Text>
+
+        {filteredTournaments.length === 0 && (
+          <View style={[styles.card, { alignItems: 'center', paddingVertical: 28, gap: 8 }]}>
+            <Ionicons name="trophy-outline" size={32} color="#16A36A" />
+            <Text style={{ fontSize: 15, fontWeight: '900', color: '#102D24' }}>
+              No Tournaments Listed Yet
+            </Text>
+            <Text style={{ fontSize: 12, color: '#64748B', textAlign: 'center' }}>
+              Pull down to refresh or host a new tournament from your organizer dashboard.
+            </Text>
+          </View>
+        )}
 
         {filteredTournaments.map((t) => (
           <View key={t.id} style={styles.card}>
@@ -256,6 +277,22 @@ export default function MobileTournamentsScreen() {
               </View>
 
               <ScrollView style={styles.modalScroll}>
+                {/* Prize Pool & Trophy Breakdown Card */}
+                <View style={[styles.modalCard, { backgroundColor: '#102D24', borderColor: '#F4B942' }]}>
+                  <Text style={[styles.modalSectionTitle, { color: '#F4B942' }]}>
+                    🏆 Prize Pool &amp; Trophy Breakdown
+                  </Text>
+                  <Text style={[styles.modalRuleVal, { color: '#FFFFFF', fontWeight: '800', fontSize: 15 }]}>
+                    1st Prize: {selectedTournament.prize} + Grand Trophy
+                  </Text>
+                  <Text style={[styles.modalRuleVal, { color: '#A7F3D0', marginTop: 4 }]}>
+                    • Entry Fee: {selectedTournament.entryFee} • Format: {selectedTournament.overs} ({selectedTournament.ballType} Ball)
+                  </Text>
+                  <Text style={[styles.modalRuleVal, { color: '#FDE68A', marginTop: 2 }]}>
+                    • Man of the Series, Best Batter &amp; Bowler Trophies Included
+                  </Text>
+                </View>
+
                 <View style={styles.modalCard}>
                   <Text style={styles.modalSectionTitle}>📋 Official Tournament Rules</Text>
                   <View style={styles.modalRuleRow}>
@@ -275,6 +312,15 @@ export default function MobileTournamentsScreen() {
                     </Text>
                   </View>
                   <View style={styles.modalRuleRow}>
+                    <Text style={styles.modalRuleKey}>Entry Fee &amp; Advance Rule:</Text>
+                    <Text style={styles.modalRuleVal}>
+                      {selectedTournament.entryFee} •{' '}
+                      {(selectedTournament.advanceDeposit || 0) > 0
+                        ? `Mandatory Minimum Advance ₹${selectedTournament.advanceDeposit} (UPI)`
+                        : 'Optional / Pay on Ground Allowed'}
+                    </Text>
+                  </View>
+                  <View style={styles.modalRuleRow}>
                     <Text style={styles.modalRuleKey}>Squad Limits:</Text>
                     <Text style={styles.modalRuleVal}>
                       Minimum {selectedTournament.rules.minSquadSize} – Maximum {selectedTournament.rules.maxSquadSize} players
@@ -285,13 +331,18 @@ export default function MobileTournamentsScreen() {
                 {/* Registered Teams */}
                 <View style={styles.modalCard}>
                   <Text style={styles.modalSectionTitle}>
-                    🏏 Registered Teams ({selectedTournament.registeredTeams.length})
+                    🏏 Participating Teams ({selectedTournament.registeredTeams.length} / {selectedTournament.teamLimit || selectedTournament.teamsCount || 16} Joined)
                   </Text>
                   {selectedTournament.registeredTeams.map((team) => (
                     <View key={team.id} style={styles.teamRow}>
-                      <View>
+                      <View style={{ flex: 1 }}>
                         <Text style={styles.teamRowName}>{team.name}</Text>
                         <Text style={styles.teamRowCap}>Capt: {team.captain}</Text>
+                        {team.status === 'rejected' && team.rejectionReason && (
+                          <Text style={{ fontSize: 11, color: '#DC2626', marginTop: 2 }}>
+                            Reason: {team.rejectionReason}
+                          </Text>
+                        )}
                       </View>
                       <View style={styles.teamTagRow}>
                         {team.isReEntry && (
@@ -299,7 +350,22 @@ export default function MobileTournamentsScreen() {
                             <Text style={styles.reEntryText}>Re-Entry</Text>
                           </View>
                         )}
-                        <Text style={styles.approvedText}>✓ {team.status.toUpperCase()}</Text>
+                        <Text
+                          style={[
+                            styles.approvedText,
+                            team.status === 'rejected'
+                              ? { color: '#DC2626' }
+                              : team.status === 'pending'
+                              ? { color: '#D97706' }
+                              : null,
+                          ]}
+                        >
+                          {team.status === 'approved'
+                            ? '✓ APPROVED'
+                            : team.status === 'rejected'
+                            ? '✕ REJECTED'
+                            : '⏳ PENDING'}
+                        </Text>
                       </View>
                     </View>
                   ))}
@@ -414,6 +480,18 @@ export default function MobileTournamentsScreen() {
                   secureTextEntry
                   value={captainPassword}
                   onChangeText={setCaptainPassword}
+                />
+
+                <Text style={styles.inputLabel}>
+                  {(selectedTournament.advanceDeposit || 0) > 0
+                    ? `12-Digit UPI UTR * (Advance ₹${selectedTournament.advanceDeposit} to ${selectedTournament.organizerUpiId || 'sarotiya.sports@upi'})`
+                    : `UPI UTR Reference (Optional • Host UPI: ${selectedTournament.organizerUpiId || 'sarotiya.sports@upi'})`}
+                </Text>
+                <TextInput
+                  style={styles.textInput}
+                  placeholder="e.g. 431289012345 (Leave empty for Cash on Ground)"
+                  value={utrNumber}
+                  onChangeText={setUtrNumber}
                 />
 
                 {/* Re-entry Option */}

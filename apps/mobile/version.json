@@ -1,10 +1,10 @@
 {
-  "versionCode": 49,
-  "versionName": "1.0.48",
+  "versionCode": 56,
+  "versionName": "1.0.55",
   "apkUrl": "https://github.com/cricketmitra/CricketMitra/releases/latest/download/app-release.apk",
   "changelog": [
-    "Interactive Striker, Non-Striker & Bowler Selector + Auto-Prompt Next Bowler on Over End",
-    "Wicket Dismissal Fielder (Caught/Stumped/Run Out By) + Next Incoming Batter Selector",
-    "1-Tap Swap Strike, Fair Play Leaderboard, Playing XI WhatsApp Export & Full Mobile Share"
+    "Host Entry Fee Payment Rule (Mandatory Minimum Advance vs Optional Pay on Ground)",
+    "Live Tournament Slots Counter & Participating Teams Directory + Rejection Reason Prompt",
+    "Auto-Sync Tournament Pre-Built Rules (Overs, Ball Type, Max Ov/Bowler) to Scorer"
   ]
 }

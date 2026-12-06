@@ -1252,6 +1252,35 @@ export default function AdminCMSPage() {
                       {item.label}
                     </button>
                   ))}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const report = JSON.stringify(
+                        {
+                          exportedAt: new Date().toISOString(),
+                          counts: {
+                            players: players.length,
+                            teams: teams.length,
+                            tournaments: tournaments.length,
+                            registrations: registrations.length,
+                          },
+                          branding: cmsBranding.site_name,
+                        },
+                        null,
+                        2
+                      );
+                      const blob = new Blob([report], { type: 'application/json' });
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement('a');
+                      a.href = url;
+                      a.download = 'cricketmitra-health-report.json';
+                      a.click();
+                      URL.revokeObjectURL(url);
+                    }}
+                    className="px-4 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-200 font-black transition-colors cursor-pointer"
+                  >
+                    Export Health JSON
+                  </button>
                 </div>
               </div>
 

@@ -18,6 +18,7 @@ export default function BroadcastOverlayTicker({
   const [snapshot, setSnapshot] = useState<MatchScoreSnapshot>(initialSnapshot);
   const [sponsorIndex, setSponsorIndex] = useState(0);
   const [customSponsorUrl, setCustomSponsorUrl] = useState<string | null>(null);
+  const [overlayTheme, setOverlayTheme] = useState<'green' | 'gold' | 'neon'>('green');
   const sponsors = [
     'Local Sports Emporium • Godda',
     'Mahagama Cricket Academy • Official Partner',
@@ -195,14 +196,36 @@ export default function BroadcastOverlayTicker({
             </div>
           </div>
         </div>
-        <div className="px-4 py-1 bg-[#16A36A] text-white text-[10px] font-black tracking-wider flex items-center justify-between">
+        <div
+          className={`px-4 py-1 text-white text-[10px] font-black tracking-wider flex items-center justify-between ${
+            overlayTheme === 'gold'
+              ? 'bg-amber-600'
+              : overlayTheme === 'neon'
+              ? 'bg-purple-700'
+              : 'bg-[#16A36A]'
+          }`}
+        >
           <div className="flex items-center gap-2">
             {customSponsorUrl && (
               <img src={customSponsorUrl} alt="Sponsor" className="h-4 w-auto rounded-xs object-contain bg-white px-0.5" />
             )}
             <span>SPONSOR: {sponsors[sponsorIndex].toUpperCase()}</span>
           </div>
-          <span>CRICKETMITRA LIVE • 100% SYNC</span>
+          <div className="flex items-center gap-2">
+            {(['green', 'gold', 'neon'] as const).map((t) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => setOverlayTheme(t)}
+                className={`px-1.5 py-0.5 rounded text-[9px] uppercase cursor-pointer ${
+                  overlayTheme === t ? 'bg-black/40 text-amber-300' : 'bg-black/15 text-white/80'
+                }`}
+              >
+                {t}
+              </button>
+            ))}
+            <span>100% SYNC</span>
+          </div>
         </div>
       </div>
     </div>

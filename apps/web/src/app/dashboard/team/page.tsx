@@ -39,7 +39,13 @@ import {
   validatePlayerTournamentEligibility,
   enrollPlayerInTournamentSquad,
 } from '../../../lib/playerService';
-import { saveWebUserAvatar } from '../../../lib/supabaseClient';
+import {
+  saveWebUserAvatar,
+  getTournamentRegistrations,
+  TournamentRegistrationItem,
+  supabase,
+  isSupabaseConfigured,
+} from '../../../lib/supabaseClient';
 import { useSiteBranding } from '../../../lib/brandingContext';
 import RoleRestrictedNotice from '../../../components/RoleRestrictedNotice';
 
@@ -69,6 +75,7 @@ export default function TeamCaptainDashboardPage() {
   const [tossPreference, setTossPreference] = useState<'Bat First' | 'Bowl First'>('Bat First');
   const [availabilityMap, setAvailabilityMap] = useState<Record<string, 'Available' | 'Injured' | 'Rested'>>({});
   const [playerIdProofUrl, setPlayerIdProofUrl] = useState<string>('');
+  const [ageCategory, setAgeCategory] = useState<'Open' | 'Under-19' | 'Senior'>('Open');
   const [selectedTournamentForEntry, setSelectedTournamentForEntry] = useState<any>({
     tournamentId: 'tr2',
     tournamentName: 'Mahagama Champions Trophy 2026',
@@ -127,6 +134,7 @@ export default function TeamCaptainDashboardPage() {
 
   const [newPlayer, setNewPlayer] = useState({ name: '', role: 'All-Rounder', batting: 'Right Hand', bowling: 'Right-arm Medium', jersey: 25 });
   const [teamNotice, setTeamNotice] = useState<string | null>(null);
+  const [liveRegistrations, setLiveRegistrations] = useState<TournamentRegistrationItem[]>([]);
 
   // Tournament applications state
   const [tournaments, setTournaments] = useState([
@@ -155,9 +163,58 @@ export default function TeamCaptainDashboardPage() {
   ]);
 
   useEffect(() => {
-    setSession(getCurrentSession());
+    const s = getCurrentSession();
+    setSession(s);
     setAuthChecked(true);
+    getTournamentRegistrations()
+      .then((rows) => {
+        if (rows && rows.length > 0) {
+          setLiveRegistrations(rows);
+        }
+      })
+      .catch(() => {});
   }, []);
+
+  const handleDownloadReceipt = (reg: {
+    tournamentName: string;
+    teamName: string;
+    captainName: string;
+    utrNumber: string;
+    amountPaid: number;
+    status: string;
+    notes?: string;
+  }) => {
+    const receiptText = [
+      '========================================',
+      '    CRICKETMITRA ENTRY RECEIPT',
+      '========================================',
+      `Tournament : ${reg.tournamentName}`,
+      `Team Name  : ${reg.teamName}`,
+      `Captain    : ${reg.captainName}`,
+      `Status     : ${reg.status.toUpperCase()}`,
+      `UTR / Ref  : ${reg.utrNumber || 'N/A'}`,
+      `Amount Paid: Rs.${reg.amountPaid || 0}`,
+      reg.notes ? `Host Note  : ${reg.notes}` : '',
+      `Generated  : ${new Date().toLocaleString('en-IN')}`,
+      '========================================',
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    navigator.clipboard?.writeText(receiptText);
+    const blob = new Blob([receiptText], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `CricketMitra-Receipt-${reg.teamName.replace(/[^a-z0-9]+/gi, '-')}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+
+    setTeamNotice(`Entry Receipt downloaded & copied for ${reg.tournamentName}!`);
+    setTimeout(() => setTeamNotice(null), 3000);
+  };
 
   const handleLogout = () => {
     clearSession();
@@ -591,6 +648,23 @@ export default function TeamCaptainDashboardPage() {
                               XI
                             </span>
                           )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const tags = ['', ' (C)', ' (VC)', ' (WK)'];
+                              const base = p.name.replace(/ \((C|VC|WK)\)$/, '');
+                              const currMatch = p.name.match(/ \((C|VC|WK)\)$/);
+                              const currTag = currMatch ? currMatch[0] : '';
+                              const nextTag = tags[(tags.indexOf(currTag) + 1) % tags.length];
+                              setSquad((prev) =>
+                                prev.map((sp) => (sp.id === p.id ? { ...sp, name: `${base}${nextTag}` } : sp))
+                              );
+                            }}
+                            title="Cycle (C) / (VC) / (WK) Tag"
+                            className="ml-1.5 text-[10px] bg-amber-50 text-amber-800 border border-amber-200 px-1.5 py-0.5 rounded font-black cursor-pointer"
+                          >
+                            Tag
+                          </button>
                         </td>
                         <td className="px-5 py-3.5 text-slate-600">{p.role}</td>
                         <td className="px-5 py-3.5 text-slate-500">{p.batting}</td>
@@ -649,6 +723,25 @@ export default function TeamCaptainDashboardPage() {
                   </div>
                   <button
                     type="button"
+                    disabled={playingXILocked}
+                    onClick={() => {
+                      const top11Ids = new Set(
+                        [...squad]
+                          .filter((p) => (availabilityMap[p.id] || 'Available') !== 'Injured')
+                          .sort((a, b) => b.runs + b.wickets * 20 - (a.runs + a.wickets * 20))
+                          .slice(0, 11)
+                          .map((p) => p.id)
+                      );
+                      setSquad((prev) => prev.map((p) => ({ ...p, inPlayingXI: top11Ids.has(p.id) })));
+                      setTeamNotice('Auto-picked Best Playing XI from available career stats!');
+                      setTimeout(() => setTeamNotice(null), 3000);
+                    }}
+                    className="text-xs font-black px-3 py-1.5 rounded-xl bg-blue-50 text-blue-800 border border-blue-200 cursor-pointer disabled:opacity-50"
+                  >
+                    Auto-Pick Best XI
+                  </button>
+                  <button
+                    type="button"
                     onClick={handleToggleLockPlayingXI}
                     className={`text-xs font-black px-3.5 py-1.5 rounded-xl cursor-pointer transition-colors ${
                       playingXILocked
@@ -673,6 +766,31 @@ export default function TeamCaptainDashboardPage() {
                     className="text-xs font-black px-3.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 cursor-pointer"
                   >
                     Copy XI for WhatsApp
+                  </button>
+                  <button
+                    type="button"
+                    disabled={playingXILocked}
+                    onClick={async () => {
+                      const activeXI = squad
+                        .filter((p) => p.inPlayingXI)
+                        .map((p) => ({ name: p.name, role: p.role, jersey: p.jersey }));
+                      const syncNote = `Playing XI (${activeXI.length}) synced | Impact: ${impactPlayerName || 'None'} | Toss Call: ${tossPreference}`;
+                      if (isSupabaseConfigured && supabase && liveRegistrations.length > 0) {
+                        const targetReg =
+                          liveRegistrations.find(
+                            (r) => r.team_name.toLowerCase() === teamName.toLowerCase()
+                          ) || liveRegistrations[0];
+                        await supabase
+                          .from('tournament_registrations')
+                          .update({ squad: activeXI, notes: syncNote })
+                          .eq('id', targetReg.id);
+                      }
+                      setTeamNotice(`✅ ${syncNote} — Live for Host & Scorer!`);
+                      setTimeout(() => setTeamNotice(null), 4000);
+                    }}
+                    className="text-xs font-black px-3.5 py-1.5 rounded-xl bg-[#102D24] hover:bg-[#16A36A] disabled:opacity-50 text-white cursor-pointer transition-colors"
+                  >
+                    Sync XI to Host &amp; Scorer
                   </button>
                 </div>
               </div>
@@ -706,6 +824,18 @@ export default function TeamCaptainDashboardPage() {
                   >
                     <option value="Bat First">Bat First</option>
                     <option value="Bowl First">Bowl First</option>
+                  </select>
+                </label>
+                <label className="flex items-center gap-2 font-bold text-slate-600">
+                  <span>Category:</span>
+                  <select
+                    value={ageCategory}
+                    onChange={(e) => setAgeCategory(e.target.value as 'Open' | 'Under-19' | 'Senior')}
+                    className="border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white text-[#102D24] font-bold"
+                  >
+                    <option value="Open">Open</option>
+                    <option value="Under-19">Under-19</option>
+                    <option value="Senior">Senior</option>
                   </select>
                 </label>
               </div>
@@ -881,6 +1011,98 @@ export default function TeamCaptainDashboardPage() {
 
           {/* 5. TOURNAMENTS */}
           {activeMenu === 'tournaments' && (
+            <div className="space-y-6">
+              {/* Live Registration & Receipt Status Tracker */}
+              {liveRegistrations.length > 0 && (
+                <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                    <div>
+                      <h3 className="text-base font-black text-[#102D24]">
+                        Live Tournament Registration &amp; Receipt Tracker
+                      </h3>
+                      <p className="text-xs text-slate-500">
+                        Track Host approval status, rejection reasons, UTR verification, and download entry receipts.
+                      </p>
+                    </div>
+                    <span className="text-[11px] font-bold bg-emerald-50 text-emerald-800 px-3 py-1 rounded-full">
+                      {liveRegistrations.length} Live Records
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {liveRegistrations.slice(0, 6).map((reg) => (
+                      <div
+                        key={reg.id}
+                        className="p-4 rounded-2xl border border-slate-200 bg-slate-50 space-y-2.5"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span
+                            className={`text-[10px] font-black px-2.5 py-0.5 rounded-full uppercase ${
+                              reg.status === 'approved'
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : reg.status === 'rejected'
+                                ? 'bg-red-100 text-red-800'
+                                : 'bg-amber-100 text-amber-800'
+                            }`}
+                          >
+                            {reg.status === 'approved'
+                              ? '✓ Approved'
+                              : reg.status === 'rejected'
+                              ? '✕ Rejected'
+                              : '⏳ Pending Approval'}
+                          </span>
+                          <span className="text-[11px] font-mono font-bold text-slate-600">
+                            UTR: {reg.utr_number || 'CASH'}
+                          </span>
+                        </div>
+
+                        <div>
+                          <div className="text-sm font-black text-[#102D24]">
+                            {reg.tournament_name || 'Tournament Entry'}
+                          </div>
+                          <div className="text-xs text-slate-600">
+                            Team: <strong>{reg.team_name}</strong> • Captain: {reg.captain_name}
+                          </div>
+                        </div>
+
+                        {reg.status === 'rejected' && reg.notes && (
+                          <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-800">
+                            <strong>Host Rejection Reason:</strong> {reg.notes}
+                          </div>
+                        )}
+
+                        {reg.status !== 'rejected' && reg.notes && (
+                          <div className="text-[11px] text-slate-500">Note: {reg.notes}</div>
+                        )}
+
+                        <div className="pt-2 border-t border-slate-200 flex items-center justify-between text-xs">
+                          <span className="font-bold text-slate-700">
+                            Paid: ₹{reg.amount_paid || 0} ({reg.payment_status})
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleDownloadReceipt({
+                                tournamentName: reg.tournament_name || 'Tournament Entry',
+                                teamName: reg.team_name,
+                                captainName: reg.captain_name,
+                                utrNumber: reg.utr_number || 'CASH_ON_GROUND',
+                                amountPaid: reg.amount_paid || 0,
+                                status: reg.status,
+                                notes: reg.notes,
+                              })
+                            }
+                            className="bg-[#102D24] hover:bg-[#16A36A] text-white font-bold px-3 py-1.5 rounded-xl text-[11px] transition-colors"
+                          >
+                            Download Receipt
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {tournaments.map((t) => (
                 <div key={t.id} className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-3">
@@ -890,7 +1112,23 @@ export default function TeamCaptainDashboardPage() {
                     }`}>
                       {t.status === 'approved' ? '✓ Registration Approved' : '⏳ Application Submitted'}
                     </span>
-                    <span className="text-xs text-slate-400 font-semibold">{t.format}</span>
+                    <div className="flex items-center gap-2">
+                      {t.status === 'approved' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const receipt = `CRICKETMITRA APPROVED ENTRY RECEIPT\nTournament: ${t.name}\nTeam: ${teamName}\nFormat: ${t.format}\nFee Paid: Rs.${t.entryFee}\nStatus: VERIFIED & APPROVED`;
+                            navigator.clipboard?.writeText(receipt);
+                            setTeamNotice(`Entry Receipt copied for ${t.name}!`);
+                            setTimeout(() => setTeamNotice(null), 3000);
+                          }}
+                          className="text-[10px] font-black px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 cursor-pointer"
+                        >
+                          Entry Receipt
+                        </button>
+                      )}
+                      <span className="text-xs text-slate-400 font-semibold">{t.format}</span>
+                    </div>
                   </div>
                   <h4 className="text-base font-black text-[#102D24]">{t.name}</h4>
                   <p className="text-xs text-slate-500">{t.organizer} • {t.dates}</p>
@@ -955,6 +1193,7 @@ export default function TeamCaptainDashboardPage() {
                   <span>Apply & Pay Advance via UPI QR</span>
                 </button>
               </div>
+            </div>
             </div>
           )}
 

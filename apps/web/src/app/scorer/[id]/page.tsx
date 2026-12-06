@@ -25,8 +25,8 @@ export default async function ScorerPage({
     notFound();
   }
 
-  const tournamentName =
-    tournaments.find((t) => t.id === match?.tournament_id)?.name || 'CricketMitra Tournament';
+  const matchedTournament = tournaments.find((t) => t.id === match?.tournament_id);
+  const tournamentName = matchedTournament?.name || 'CricketMitra Tournament';
 
   return (
     <div className="min-h-screen bg-[#F4F7F5] pb-16">
@@ -57,6 +57,10 @@ export default async function ScorerPage({
           matchId={id}
           teamAName={snapshot.batting_team_name || 'Team A'}
           teamBName={snapshot.bowling_team_name || 'Team B'}
+          tournamentRules={{
+            overs: matchedTournament?.overs || match?.overs,
+            ballType: matchedTournament?.ball_type || match?.ball_type,
+          }}
         />
         <ScoringConsole initialSnapshot={snapshot} />
       </ScorerUrlGuard>

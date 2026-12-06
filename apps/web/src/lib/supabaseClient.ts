@@ -52,7 +52,7 @@ export async function getTournaments(): Promise<Tournament[]> {
     }
     return [];
   }
-  return MOCK_TOURNAMENTS;
+  return [];
 }
 
 export async function getTournamentBySlug(slug: string): Promise<Tournament | null> {
@@ -92,7 +92,7 @@ export async function getLiveMatches(): Promise<Match[]> {
     }
     return [];
   }
-  return MOCK_MATCHES.filter((m) => m.status === 'in_progress');
+  return [];
 }
 
 export async function getAllMatches(): Promise<Match[]> {
@@ -111,7 +111,7 @@ export async function getAllMatches(): Promise<Match[]> {
     }
     return [];
   }
-  return MOCK_MATCHES;
+  return [];
 }
 
 export async function getMatchById(id: string): Promise<Match | null> {
@@ -582,7 +582,7 @@ export async function getTeams(): Promise<Team[]> {
     }
     return [];
   }
-  return MOCK_TEAMS;
+  return [];
 }
 
 export async function getPlayers(): Promise<Player[]> {
@@ -601,7 +601,7 @@ export async function getPlayers(): Promise<Player[]> {
     }
     return [];
   }
-  return MOCK_PLAYERS;
+  return [];
 }
 
 export async function getStandings(tournamentId?: string): Promise<StandingsRow[]> {
@@ -621,7 +621,7 @@ export async function getStandings(tournamentId?: string): Promise<StandingsRow[
     }
     return [];
   }
-  return MOCK_STANDINGS;
+  return [];
 }
 
 export interface SiteBranding {

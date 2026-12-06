@@ -51,6 +51,9 @@ export interface MobileTournament {
   status: 'ongoing' | 'registration_open' | 'completed';
   prize: string;
   entryFee: string;
+  advanceDeposit?: number;
+  organizerUpiId?: string;
+  teamLimit?: number;
   overs: string;
   ballType: 'Leather' | 'Tennis';
   hostName: string;
@@ -63,6 +66,8 @@ export interface MobileTournament {
     captain: string;
     captainPhone: string;
     isReEntry: boolean;
+    utrNumber?: string;
+    rejectionReason?: string;
     status: 'approved' | 'pending' | 'rejected';
   }>;
 }
@@ -513,8 +518,8 @@ export const INITIAL_TOURNAMENTS: MobileTournament[] = [
 
 class CricketDataStore {
   private static instance: CricketDataStore;
-  private players: PlayerRecord[] = [...INITIAL_PLAYERS];
-  private tournaments: MobileTournament[] = [...INITIAL_TOURNAMENTS];
+  private players: PlayerRecord[] = [];
+  private tournaments: MobileTournament[] = [];
 
   private constructor() {}
 

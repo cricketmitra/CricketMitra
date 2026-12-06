@@ -197,6 +197,30 @@ export default async function PlayerDetailPage({
             </span>
           )}
         </div>
+
+        {/* Career Milestone Progress Bar & Best Against Opponent */}
+        {(() => {
+          const nextTarget = player.runs < 500 ? 500 : player.runs < 1000 ? 1000 : 1500;
+          const pct = Math.min(100, Math.round((player.runs / nextTarget) * 100));
+          const topTeam = teams[0] || 'District XI';
+          return (
+            <div className="mt-3 pt-3 border-t border-white/10 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div className="space-y-1.5">
+                <div className="flex justify-between font-bold text-emerald-200">
+                  <span>Next Milestone: {nextTarget} Runs Club</span>
+                  <span className="text-[#F4B942]">{player.runs} / {nextTarget} ({pct}%)</span>
+                </div>
+                <div className="w-full h-2 rounded-full bg-white/15 overflow-hidden">
+                  <div className="h-full bg-[#F4B942]" style={{ width: `${pct}%` }} />
+                </div>
+              </div>
+              <div className="bg-white/10 rounded-xl px-3 py-2 flex items-center justify-between">
+                <span className="font-bold text-emerald-200">Best Career Impact:</span>
+                <span className="font-black text-white">HS {player.highest_score} • {topTeam}</span>
+              </div>
+            </div>
+          );
+        })()}
       </div>
 
       {/* 2C. LAST 5 INNINGS FORM GRAPH & BOUNDARY BREAKDOWN */}

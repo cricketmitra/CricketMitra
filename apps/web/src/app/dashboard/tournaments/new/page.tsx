@@ -864,6 +864,48 @@ export default function NewTournamentPage() {
                   <option value="T10">T10 (10 Overs)</option>
                   <option value="CUSTOM">Custom Overs</option>
                 </select>
+                <div className="flex flex-wrap gap-1.5 mt-2">
+                  {[
+                    {
+                      label: 'T10 Tennis Gully',
+                      match_type: 'T10',
+                      overs: 10,
+                      ball_type: 'green_tennis',
+                      lbw_rule: 'No (Tennis Standard)',
+                    },
+                    {
+                      label: 'T12 Box Cricket',
+                      match_type: 'CUSTOM',
+                      overs: 12,
+                      ball_type: 'soft_tennis',
+                      lbw_rule: 'No (Box Rules)',
+                    },
+                    {
+                      label: 'T20 Leather Official',
+                      match_type: 'T20',
+                      overs: 20,
+                      ball_type: 'leather',
+                      lbw_rule: 'Yes (ICC Standard)',
+                    },
+                  ].map((preset) => (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          match_type: preset.match_type,
+                          overs: preset.overs,
+                          ball_type: preset.ball_type,
+                          lbw_rule: preset.lbw_rule,
+                        }))
+                      }
+                      className="text-[10px] font-black px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 cursor-pointer"
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
               </div>
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
@@ -921,6 +963,43 @@ export default function NewTournamentPage() {
               </div>
             </div>
 
+            {/* Entry Fee Payment Requirement Rule (Mandatory Advance vs Optional / Pay on Ground) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-[#F4F7F5] p-4 rounded-2xl border border-slate-200">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                  Entry Fee Payment Rule
+                </label>
+                <select
+                  value={formData.advance_deposit_fee > 0 ? 'mandatory' : 'optional'}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      advance_deposit_fee: e.target.value === 'mandatory' ? Math.max(500, Math.round(formData.entry_fee / 2)) : 0,
+                    })
+                  }
+                  className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm font-bold bg-white"
+                >
+                  <option value="mandatory">Mandatory Minimum Advance (UPI Required)</option>
+                  <option value="optional">Optional / Pay on Ground Allowed</option>
+                </select>
+              </div>
+              {formData.advance_deposit_fee > 0 && (
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                    Minimum Advance Required (₹)
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={formData.entry_fee}
+                    value={formData.advance_deposit_fee}
+                    onChange={(e) => setFormData({ ...formData, advance_deposit_fee: Number(e.target.value) })}
+                    className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-bold text-[#102D24] bg-white"
+                  />
+                </div>
+              )}
+            </div>
+
             {/* UPI Payment for Teams & Free Hit */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
@@ -935,6 +1014,30 @@ export default function NewTournamentPage() {
                   onChange={(e) => setFormData({ ...formData, organizer_upi_id: e.target.value })}
                   className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-mono font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
                 />
+                {formData.organizer_upi_id.trim() && (
+                  <div className="mt-2 p-3 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center gap-3">
+                    <img
+                      src={`https://api.qrserver.com/v1/create-qr-code/?size=96x96&data=${encodeURIComponent(
+                        `upi://pay?pa=${formData.organizer_upi_id.trim()}&pn=${encodeURIComponent(
+                          formData.name || 'CricketMitra Host'
+                        )}&am=${
+                          Number(formData.advance_deposit_fee) > 0
+                            ? Number(formData.advance_deposit_fee)
+                            : Number(formData.entry_fee) || 0
+                        }&cu=INR`
+                      )}`}
+                      alt="Host UPI QR Preview"
+                      className="w-16 h-16 rounded-lg border border-emerald-200 bg-white p-1"
+                    />
+                    <div className="text-[11px] text-emerald-900 space-y-0.5">
+                      <div className="font-black">✓ Live Host UPI QR Ready</div>
+                      <div>UPI: <span className="font-mono font-bold">{formData.organizer_upi_id.trim()}</span></div>
+                      <div className="text-emerald-700">
+                        Captains will scan this QR &amp; enter 12-digit UTR to join.
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase mb-1">

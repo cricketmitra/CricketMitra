@@ -38,9 +38,16 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
   const [selectedDismissal, setSelectedDismissal] = useState<DismissalType>('bowled');
   const [fielderName, setFielderName] = useState('');
   const [incomingBatterName, setIncomingBatterName] = useState('');
+  const [wicketExtra, setWicketExtra] = useState<'none' | 'wide' | 'no_ball'>('none');
+  const [lockedPlayers, setLockedPlayers] = useState<string[]>([]);
   const [playerEditTarget, setPlayerEditTarget] = useState<'striker' | 'non_striker' | 'bowler' | null>(null);
   const [playerNameInput, setPlayerNameInput] = useState('');
   const [extraType, setExtraType] = useState<ExtraType>('none');
+  const [freeHitActive, setFreeHitActive] = useState(false);
+  const [shotZone, setShotZone] = useState<string | null>(null);
+  const [consecutiveWickets, setConsecutiveWickets] = useState(0);
+  const [umpireReview, setUmpireReview] = useState(false);
+  const [deliveryTag, setDeliveryTag] = useState<'Yorker' | 'Bouncer' | 'Slower' | 'Overthrow' | null>(null);
   const [lastActionMessage, setLastActionMessage] = useState<string>('Console ready for scoring');
 
   // Load initialized match data from local storage only if newer than server snapshot
@@ -62,14 +69,26 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
           }
         }
       } catch (e) {}
+      try {
+        const xiRaw = localStorage.getItem('cricketmitra_locked_xi');
+        if (xiRaw) {
+          const xiParsed = JSON.parse(xiRaw);
+          if (Array.isArray(xiParsed?.players)) {
+            setLockedPlayers(xiParsed.players);
+          }
+        }
+      } catch {
+        // ignore
+      }
     }
   }, [initialSnapshot.match_id, initialSnapshot.last_updated]);
 
   // Submit scoring delivery
-  const handleScoreBall = (runsBat: number, isWicket = false) => {
-    const isLegal = extraType !== 'wide' && extraType !== 'no_ball' && extraType !== 'penalty';
-    const isByeOrLegBye = extraType === 'bye' || extraType === 'leg_bye';
-    const isExtraOnly = isByeOrLegBye || extraType === 'wide' || extraType === 'penalty';
+  const handleScoreBall = (runsBat: number, isWicket = false, overrideExtra?: ExtraType) => {
+    const activeExtra = overrideExtra ?? extraType;
+    const isLegal = activeExtra !== 'wide' && activeExtra !== 'no_ball' && activeExtra !== 'penalty';
+    const isByeOrLegBye = activeExtra === 'bye' || activeExtra === 'leg_bye';
+    const isExtraOnly = isByeOrLegBye || activeExtra === 'wide' || activeExtra === 'penalty';
     const eventId = `evt-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
 
     const event: BallEventInput = {
@@ -82,8 +101,8 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
       striker_id: snapshot.current_striker.player_id,
       non_striker_id: snapshot.current_non_striker.player_id,
       runs_bat: isExtraOnly ? 0 : runsBat,
-      extra_type: extraType,
-      extra_runs: extraType !== 'none' ? runsBat : 0,
+      extra_type: activeExtra,
+      extra_runs: activeExtra !== 'none' ? (runsBat || 1) : 0,
       is_wicket: isWicket,
       dismissal_type: isWicket ? selectedDismissal : undefined,
       dismissed_player_id: isWicket ? snapshot.current_striker.player_id : undefined,
@@ -118,6 +137,13 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
 
     // Reset extras selection
     setExtraType('none');
+    if (activeExtra === 'no_ball') {
+      setFreeHitActive(true);
+    } else if (isLegal) {
+      setFreeHitActive(false);
+    }
+    setConsecutiveWickets((prev) => (isWicket ? prev + 1 : 0));
+    setDeliveryTag(null);
     setShowWicketModal(false);
     if (isWicket) {
       setIncomingBatterName('');
@@ -319,6 +345,32 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
                   <span>Swap Strike</span>
                 </button>
                 <button
+                  type="button"
+                  onClick={() => {
+                    if (!confirm(`Start 2nd Innings? Target will be ${snapshot.total_runs + 1} runs.`)) return;
+                    setSnapshot((prev) => ({
+                      ...prev,
+                      current_innings: 2,
+                      target_runs: prev.total_runs + 1,
+                      batting_team_id: prev.bowling_team_id,
+                      batting_team_name: prev.bowling_team_name,
+                      bowling_team_id: prev.batting_team_id,
+                      bowling_team_name: prev.batting_team_name,
+                      total_runs: 0,
+                      total_wickets: 0,
+                      legal_balls: 0,
+                      overs_formatted: '0.0',
+                      recent_balls: [],
+                    }));
+                    setLastActionMessage(`2nd Innings Started! Target: ${snapshot.total_runs + 1}`);
+                    setPlayerEditTarget('striker');
+                    setPlayerNameInput('');
+                  }}
+                  className="text-[11px] bg-amber-100 hover:bg-amber-200 text-amber-900 px-2 py-0.5 rounded font-bold cursor-pointer"
+                >
+                  2nd Innings
+                </button>
+                <button
                   onClick={async () => {
                     if (!confirm('Finish this match and auto-update Tournament Points Table & NRR?')) return;
                     const battingWon =
@@ -348,14 +400,38 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
                 >
                   <span>Finish Match</span>
                 </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!confirm('Start 6-Ball Super Over (Tie-Breaker, max 2 wickets)?')) return;
+                    setSnapshot((prev) => ({
+                      ...prev,
+                      max_overs: 1,
+                      total_runs: 0,
+                      total_wickets: 0,
+                      legal_balls: 0,
+                      overs_formatted: '0.0',
+                      recent_balls: [],
+                    }));
+                    setLastActionMessage('🔥 SUPER OVER STARTED (1 Over, Max 2 Wickets)');
+                  }}
+                  className="text-[11px] bg-purple-100 hover:bg-purple-200 text-purple-900 px-2 py-0.5 rounded font-bold cursor-pointer"
+                >
+                  Super Over
+                </button>
               </div>
             </div>
 
             {/* Striker */}
             <div className="bg-emerald-50 border border-emerald-300 rounded-xl p-2.5 mb-2 flex justify-between items-center">
               <div>
-                <span className="text-xs font-black text-emerald-800 block">
-                  ★ Striker: {snapshot.current_striker.player_name}
+                <span className="text-xs font-black text-emerald-800 block tabular-nums">
+                  ★ Striker: {snapshot.current_striker.player_name} <span className="text-[10px] font-bold text-emerald-600">(RHB)</span>
+                  {snapshot.current_striker.runs >= 100 ? (
+                    <span className="ml-1.5 px-1.5 py-0.5 rounded bg-amber-300 text-amber-950 text-[10px]">💯 100!</span>
+                  ) : snapshot.current_striker.runs >= 50 ? (
+                    <span className="ml-1.5 px-1.5 py-0.5 rounded bg-amber-200 text-amber-950 text-[10px]">🎉 50!</span>
+                  ) : null}
                 </span>
                 <span className="text-[11px] text-emerald-600">
                   {snapshot.current_striker.runs} runs ({snapshot.current_striker.balls} balls) • 4s: {snapshot.current_striker.fours} • 6s: {snapshot.current_striker.sixes}
@@ -420,6 +496,11 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
                 </span>
                 <span className="text-xs text-amber-800">
                   {snapshot.current_bowler.overs_formatted} ov • {snapshot.current_bowler.maidens} maidens • {snapshot.current_bowler.runs_conceded} runs • {snapshot.current_bowler.wickets} wkts
+                  {snapshot.current_bowler.maidens > 0 && (
+                    <span className="ml-1.5 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-black text-[10px]">
+                      MAIDEN (+15 MVP)
+                    </span>
+                  )}
                 </span>
               </div>
               <div className="flex items-center gap-2">
@@ -441,20 +522,61 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
 
             <div className="text-xs text-slate-600 flex items-center justify-between">
               <span>Partnership: <strong>{snapshot.partnership.runs} runs</strong> ({snapshot.partnership.balls} balls)</span>
-              <span>Max Overs: <strong>{snapshot.max_overs}</strong></span>
+              <div className="flex items-center gap-2">
+                {Math.floor(snapshot.legal_balls / 6) < 3 && (
+                  <span className="px-2 py-0.5 rounded bg-blue-100 text-blue-800 font-black text-[10px]">
+                    POWERPLAY (Ov 1-3)
+                  </span>
+                )}
+                <span>Max Overs: <strong>{snapshot.max_overs}</strong></span>
+              </div>
             </div>
           </div>
         </div>
       </div>
 
+      {freeHitActive && (
+        <div className="mb-3 bg-gradient-to-r from-red-600 to-amber-500 text-white px-4 py-2 rounded-2xl text-xs font-black flex items-center justify-between shadow-sm">
+          <span>🔥 FREE HIT ACTIVE — Bowler Cannot Dismiss via Bowled / Caught / LBW!</span>
+          <button
+            type="button"
+            onClick={() => setFreeHitActive(false)}
+            className="text-[10px] bg-black/25 px-2 py-0.5 rounded cursor-pointer"
+          >
+            Clear
+          </button>
+        </div>
+      )}
+
+      {consecutiveWickets >= 2 && (
+        <div className="mb-3 bg-purple-700 text-white px-4 py-2 rounded-2xl text-xs font-black flex items-center justify-between shadow-sm animate-pulse">
+          <span>🔥 HAT-TRICK BALL! {snapshot.current_bowler.player_name} on 2 in 2!</span>
+        </div>
+      )}
+
+      {umpireReview && (
+        <div className="mb-3 bg-amber-500 text-slate-950 px-4 py-2 rounded-2xl text-xs font-black flex items-center justify-between">
+          <span>📺 UMPIRE REVIEW IN PROGRESS (Play Paused)</span>
+          <button type="button" onClick={() => setUmpireReview(false)} className="text-[10px] bg-black/20 px-2 py-0.5 rounded cursor-pointer">
+            Resume
+          </button>
+        </div>
+      )}
+
+      {snapshot.target_runs !== undefined && snapshot.max_overs * 6 - snapshot.legal_balls <= 12 && snapshot.target_runs > snapshot.total_runs && (
+        <div className="mb-3 bg-[#102D24] text-[#F4B942] px-4 py-2 rounded-2xl text-xs font-black">
+          ⚡ LAST-OVER THRILLER: Need {snapshot.target_runs - snapshot.total_runs} off {Math.max(0, snapshot.max_overs * 6 - snapshot.legal_balls)} balls
+        </div>
+      )}
+
       {/* Extras Selector Mode Bar */}
-      <div className="bg-slate-100 rounded-2xl p-2 mb-4 flex items-center justify-around gap-1 border border-slate-300">
+      <div className="bg-slate-100 rounded-2xl p-2 mb-3 flex flex-wrap items-center justify-around gap-1 border border-slate-300">
         <span className="text-xs font-bold text-slate-500 px-2">Extras:</span>
         {(['none', 'wide', 'no_ball', 'bye', 'leg_bye'] as ExtraType[]).map((t) => (
           <button
             key={t}
             onClick={() => setExtraType(t)}
-            className={`flex-1 py-2 text-xs font-bold rounded-xl transition-all ${
+            className={`flex-1 min-w-[70px] py-2 text-xs font-bold rounded-xl transition-all ${
               extraType === t
                 ? 'bg-[#102D24] text-white shadow'
                 : 'bg-white text-slate-700 hover:bg-slate-200'
@@ -471,6 +593,62 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
               : 'Leg Bye'}
           </button>
         ))}
+        <button
+          type="button"
+          onClick={() => handleScoreBall(5, false, 'penalty')}
+          className="px-3 py-2 rounded-xl text-xs font-black bg-amber-100 hover:bg-amber-200 text-amber-900 cursor-pointer"
+        >
+          +5 Pen
+        </button>
+        <button
+          type="button"
+          onClick={() => setLastActionMessage('Dead Ball recorded (0 runs, 0 balls counted)')}
+          className="px-3 py-2 rounded-xl text-xs font-black bg-white border border-slate-300 text-slate-700 cursor-pointer"
+        >
+          Dead Ball
+        </button>
+      </div>
+
+      {/* Optional Shot-Zone Picker for 4s & 6s */}
+      <div className="mb-4 flex flex-wrap items-center gap-1.5 text-[11px]">
+        <span className="font-bold text-slate-500">Shot Zone (4s/6s):</span>
+        {['Cover', 'Long On', 'Mid-Wicket', 'Fine Leg', 'Point'].map((z) => (
+          <button
+            key={z}
+            type="button"
+            onClick={() => {
+              setShotZone(z);
+              setLastActionMessage(`Shot Zone tagged: ${z}`);
+            }}
+            className={`px-2.5 py-1 rounded-lg font-bold cursor-pointer ${
+              shotZone === z ? 'bg-[#16A36A] text-white' : 'bg-white border border-slate-200 text-slate-600'
+            }`}
+          >
+            {z}
+          </button>
+        ))}
+        {(['Yorker', 'Bouncer', 'Slower', 'Overthrow'] as const).map((tag) => (
+          <button
+            key={tag}
+            type="button"
+            onClick={() => {
+              setDeliveryTag(tag);
+              setLastActionMessage(`Delivery tagged: ${tag}`);
+            }}
+            className={`px-2 py-1 rounded-lg font-bold cursor-pointer ${
+              deliveryTag === tag ? 'bg-[#102D24] text-[#F4B942]' : 'bg-slate-100 text-slate-600'
+            }`}
+          >
+            {tag}
+          </button>
+        ))}
+        <button
+          type="button"
+          onClick={() => setUmpireReview((p) => !p)}
+          className="px-2.5 py-1 rounded-lg font-bold bg-amber-100 text-amber-900 cursor-pointer"
+        >
+          Umpire Review
+        </button>
       </div>
 
       {/* Giant Fast Scoring Touch Buttons */}
@@ -624,17 +802,78 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
                 placeholder="Enter new batsman name"
                 className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold"
               />
+              {lockedPlayers.length > 0 && (
+                <div className="flex flex-wrap gap-1 pt-1">
+                  {lockedPlayers.slice(0, 6).map((lp) => (
+                    <button
+                      key={lp}
+                      type="button"
+                      onClick={() => setIncomingBatterName(lp)}
+                      className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 cursor-pointer"
+                    >
+                      {lp}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center justify-between text-xs pt-1">
+              <span className="font-bold text-slate-600">Extra on Wicket Ball:</span>
+              <div className="flex gap-1">
+                {(['none', 'wide', 'no_ball'] as const).map((ex) => (
+                  <button
+                    key={ex}
+                    type="button"
+                    onClick={() => setWicketExtra(ex)}
+                    className={`px-2 py-1 rounded-lg text-[10px] font-bold uppercase cursor-pointer ${
+                      wicketExtra === ex ? 'bg-amber-500 text-white' : 'bg-slate-100 text-slate-600'
+                    }`}
+                  >
+                    {ex === 'none' ? 'Legal' : ex.replace('_', ' ')}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div className="flex gap-2 pt-2">
               <button
                 onClick={() => setShowWicketModal(false)}
-                className="flex-1 py-2 text-xs font-bold bg-slate-100 text-slate-700 rounded-xl"
+                className="py-2 px-3 text-xs font-bold bg-slate-100 text-slate-700 rounded-xl"
               >
                 Cancel
               </button>
               <button
-                onClick={() => handleScoreBall(0, true)}
+                type="button"
+                onClick={() => {
+                  const nextName = incomingBatterName.trim() || 'New Batter';
+                  setSnapshot((prev) => ({
+                    ...prev,
+                    current_striker: {
+                      ...prev.current_striker,
+                      player_id: `p-ret-${Date.now()}`,
+                      player_name: nextName,
+                      runs: 0,
+                      balls: 0,
+                      fours: 0,
+                      sixes: 0,
+                      strike_rate: 0,
+                    },
+                  }));
+                  setLastActionMessage(`${snapshot.current_striker.player_name} Retired Hurt • New Striker: ${nextName}`);
+                  setIncomingBatterName('');
+                  setShowWicketModal(false);
+                }}
+                className="py-2 px-3 text-xs font-bold bg-amber-100 text-amber-900 rounded-xl cursor-pointer"
+              >
+                Retired Hurt
+              </button>
+              <button
+                onClick={() => {
+                  const extraToUse = wicketExtra;
+                  setWicketExtra('none');
+                  handleScoreBall(0, true, extraToUse);
+                }}
                 className="flex-1 py-2 text-xs font-bold bg-red-600 hover:bg-red-700 text-white rounded-xl"
               >
                 Confirm Out
@@ -658,6 +897,20 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
               placeholder="Enter player name"
               className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold"
             />
+            {lockedPlayers.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {lockedPlayers.map((lp) => (
+                  <button
+                    key={lp}
+                    type="button"
+                    onClick={() => setPlayerNameInput(lp)}
+                    className="text-[10px] font-bold px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 cursor-pointer"
+                  >
+                    {lp}
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="flex gap-2">
               <button
                 type="button"

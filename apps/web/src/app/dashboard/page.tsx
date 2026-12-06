@@ -109,6 +109,9 @@ export default function OrganizerDashboardPage() {
     locality: '',
   });
   const [selectedFixtureToStart, setSelectedFixtureToStart] = useState<MatchFixtureData | null>(null);
+  const [whatsappAlertUrl, setWhatsappAlertUrl] = useState<string | null>(null);
+  const [fixtureGenFormat, setFixtureGenFormat] = useState<'knockout' | 'league'>('knockout');
+  const [fixtureGenVenue, setFixtureGenVenue] = useState('Gandhi Maidan, Sarotiya');
   const [activeMenu, setActiveMenu] = useState<
     'overview' | 'tournaments' | 'teams' | 'fixtures' | 'scorers' | 'rules' | 'budget' | 'auction' | 'sponsors' | 'dls' | 'ai_tools' | 'whatsapp' | 'settings' | 'prize_kit' | 'toss_room'
   >('overview');
@@ -498,6 +501,13 @@ export default function OrganizerDashboardPage() {
     );
     setNotificationStatus(`✅ Spot Confirmed for ${target?.teamName}! UTR #${target?.utrNumber} verified. Entry approved.`);
 
+    const cleanPhone = (target?.phone || '').replace(/\D/g, '');
+    const waPhone = cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
+    const waMsg = `🎉 *CricketMitra Entry Approved!*\nTeam: *${target?.teamName || 'Team'}*\nTournament: *${session?.tournamentName || 'Tournament'}*\nUTR #${target?.utrNumber || 'VERIFIED'} verified.\nYour spot is confirmed! Check fixtures & receipt in your Captain Dashboard.`;
+    setWhatsappAlertUrl(
+      waPhone ? `https://wa.me/${waPhone}?text=${encodeURIComponent(waMsg)}` : `https://wa.me/?text=${encodeURIComponent(waMsg)}`
+    );
+
     // Dispatch automated confirmation email
     sendTeamStatusUpdateToCaptain(
       'cricketmitraofficial@gmail.com',
@@ -506,11 +516,20 @@ export default function OrganizerDashboardPage() {
       'approved'
     );
 
-    setTimeout(() => setNotificationStatus(null), 4000);
+    setTimeout(() => setNotificationStatus(null), 8000);
   };
 
   const rejectTeam = async (id: string, reason?: string) => {
-    const defaultReason = reason || 'Incomplete Registration Details / Payment Verification Failed';
+    const customReason =
+      reason ||
+      (typeof window !== 'undefined'
+        ? window.prompt(
+            'Enter Rejection Reason (shown to Team Captain):',
+            'Invalid UTR / Payment Verification Failed'
+          )
+        : 'Incomplete Registration Details / Payment Verification Failed');
+    if (customReason === null) return;
+    const defaultReason = customReason.trim() || 'Incomplete Registration Details / Payment Verification Failed';
     const target = teamApplications.find((t) => t.id === id);
     if (isSupabaseConfigured && supabase) {
       try {
@@ -534,6 +553,13 @@ export default function OrganizerDashboardPage() {
     );
     setNotificationStatus(`❌ Application rejected for ${target?.teamName}: ${defaultReason}`);
 
+    const cleanPhone = (target?.phone || '').replace(/\D/g, '');
+    const waPhone = cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
+    const waMsg = `⚠️ *CricketMitra Entry Update*\nTeam: *${target?.teamName || 'Team'}*\nTournament: *${session?.tournamentName || 'Tournament'}*\nStatus: *REJECTED*\nReason: ${defaultReason}\nPlease contact the Tournament Host or resubmit with valid UTR.`;
+    setWhatsappAlertUrl(
+      waPhone ? `https://wa.me/${waPhone}?text=${encodeURIComponent(waMsg)}` : `https://wa.me/?text=${encodeURIComponent(waMsg)}`
+    );
+
     // Dispatch automated rejection email alert
     sendTeamStatusUpdateToCaptain(
       'cricketmitraofficial@gmail.com',
@@ -543,7 +569,7 @@ export default function OrganizerDashboardPage() {
       defaultReason
     );
 
-    setTimeout(() => setNotificationStatus(null), 4000);
+    setTimeout(() => setNotificationStatus(null), 8000);
   };
 
   const handleRegisterHostTeam = async (e: React.FormEvent) => {
@@ -859,9 +885,21 @@ export default function OrganizerDashboardPage() {
         {/* RIGHT CONTENT PANEL */}
         <main className="flex-1 p-4 sm:p-6 lg:p-8 space-y-6 overflow-y-auto">
           {notificationStatus && (
-            <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-center gap-2 text-xs font-bold text-emerald-900 animate-fadeIn">
-              <CheckCircle size={18} className="text-[#16A36A]" />
-              <span>{notificationStatus}</span>
+            <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-emerald-900 animate-fadeIn">
+              <div className="flex items-center gap-2">
+                <CheckCircle size={18} className="text-[#16A36A] shrink-0" />
+                <span>{notificationStatus}</span>
+              </div>
+              {whatsappAlertUrl && (
+                <a
+                  href={whatsappAlertUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="bg-[#25D366] hover:bg-[#1fb857] text-white font-black px-3 py-1.5 rounded-xl text-[11px] shadow-sm transition-colors"
+                >
+                  📲 Send WhatsApp Alert to Captain
+                </a>
+              )}
             </div>
           )}
 
@@ -1075,7 +1113,39 @@ export default function OrganizerDashboardPage() {
                           className="bg-[#25D366] hover:bg-[#20bd5a] text-white font-bold px-3 py-1.5 rounded-xl flex items-center gap-1.5 shadow-xs active:scale-95 transition-all"
                         >
                           <Share2 size={13} />
-                          <span>Share Flyer (WhatsApp / FB)</span>
+                          <span>Share</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const origin = typeof window !== 'undefined' ? window.location.origin : 'https://cricketmitra.live';
+                            const flyer = [
+                              `🏆 *${t.name}*`,
+                              `📍 Venue: ${t.venue}`,
+                              `📅 Dates: ${t.dates}`,
+                              `🏏 Format: ${t.format} (${rulesPreset.oversPerInnings || 12} Overs • ${rulesPreset.ballType})`,
+                              `🥇 1st Prize: ₹${t.firstPrize.toLocaleString('en-IN')}`,
+                              `💰 Entry Fee: ₹${t.entryFee.toLocaleString('en-IN')}`,
+                              `👥 Team Limit: ${t.teamLimit} Teams`,
+                              `📜 Key Rules: Free Hit=${rulesPreset.freeHitOnNoBall ? 'Yes' : 'No'} • Super Over=${rulesPreset.superOver ? 'Yes' : 'No'}`,
+                              `🔗 Join Online: ${origin}/tournament/${t.slug}/register`,
+                            ].join('\n');
+                            navigator.clipboard?.writeText(flyer);
+                            const blob = new Blob([flyer], { type: 'text/plain;charset=utf-8' });
+                            const url = URL.createObjectURL(blob);
+                            const a = document.createElement('a');
+                            a.href = url;
+                            a.download = `${t.slug}-rules-flyer.txt`;
+                            document.body.appendChild(a);
+                            a.click();
+                            document.body.removeChild(a);
+                            URL.revokeObjectURL(url);
+                            setNotificationStatus(`📄 Rules & WhatsApp Flyer downloaded & copied for ${t.name}!`);
+                            setTimeout(() => setNotificationStatus(null), 4000);
+                          }}
+                          className="bg-slate-100 hover:bg-slate-200 text-[#102D24] font-bold px-3 py-1.5 rounded-xl flex items-center gap-1 transition-colors"
+                        >
+                          <span>📄 Rules Flyer</span>
                         </button>
                       </div>
                       <button
@@ -1228,6 +1298,102 @@ export default function OrganizerDashboardPage() {
           {/* 4. FIXTURES & TOURNAMENT BRACKET */}
           {activeMenu === 'fixtures' && (
             <div className="space-y-6">
+              {/* Auto-Fixture Generator from Approved Teams */}
+              <div className="bg-gradient-to-br from-[#102D24] to-[#0f382c] text-white rounded-3xl p-6 border border-emerald-800 shadow-lg space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <span className="text-[10px] font-black uppercase tracking-wider bg-[#F4B942] text-[#102D24] px-2.5 py-0.5 rounded-full">
+                      1-Click Auto Scheduler
+                    </span>
+                    <h3 className="text-lg font-black mt-1.5">
+                      Auto-Generate Fixtures from Approved Teams
+                    </h3>
+                    <p className="text-xs text-emerald-200">
+                      {teamApplications.filter((a) => a.status === 'approved').length} approved teams ready. Default tournament rules ({rulesPreset.oversPerInnings || 12} overs, {rulesPreset.ballType}) auto-apply.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase text-emerald-200 mb-1">
+                      Bracket Format
+                    </label>
+                    <select
+                      value={fixtureGenFormat}
+                      onChange={(e) => setFixtureGenFormat(e.target.value as 'knockout' | 'league')}
+                      className="w-full px-3 py-2 rounded-xl bg-emerald-950/60 border border-emerald-700 text-xs font-bold text-white"
+                    >
+                      <option value="knockout">Knockout Bracket (Adjacent Pairs)</option>
+                      <option value="league">Round-Robin League (All Play All)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase text-emerald-200 mb-1">
+                      Default Ground / Venue
+                    </label>
+                    <input
+                      type="text"
+                      value={fixtureGenVenue}
+                      onChange={(e) => setFixtureGenVenue(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-emerald-950/60 border border-emerald-700 text-xs font-bold text-white"
+                    />
+                  </div>
+                  <div className="flex items-end">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const approved = teamApplications.filter((a) => a.status === 'approved');
+                        if (approved.length < 2) {
+                          setNotificationStatus('⚠️ Need at least 2 approved teams to auto-generate fixtures.');
+                          setTimeout(() => setNotificationStatus(null), 4000);
+                          return;
+                        }
+                        const generated: typeof fixtures = [];
+                        const baseDate = new Date();
+                        if (fixtureGenFormat === 'knockout') {
+                          for (let i = 0; i + 1 < approved.length; i += 2) {
+                            const d = new Date(baseDate.getTime() + (generated.length + 1) * 86400000);
+                            generated.push({
+                              id: `fx-auto-${Date.now()}-${i}`,
+                              matchNumber: `Match ${fixtures.length + generated.length + 1}`,
+                              team1: approved[i].teamName,
+                              team2: approved[i + 1].teamName,
+                              venue: fixtureGenVenue || 'Main Ground',
+                              date: d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
+                              scorer: 'Unassigned',
+                              status: 'scheduled',
+                            });
+                          }
+                        } else {
+                          for (let i = 0; i < approved.length; i++) {
+                            for (let j = i + 1; j < approved.length; j++) {
+                              const d = new Date(baseDate.getTime() + (generated.length + 1) * 86400000);
+                              generated.push({
+                                id: `fx-auto-${Date.now()}-${i}-${j}`,
+                                matchNumber: `Match ${fixtures.length + generated.length + 1}`,
+                                team1: approved[i].teamName,
+                                team2: approved[j].teamName,
+                                venue: fixtureGenVenue || 'Main Ground',
+                                date: d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
+                                scorer: 'Unassigned',
+                                status: 'scheduled',
+                              });
+                            }
+                          }
+                        }
+                        setFixtures((prev) => [...prev, ...generated]);
+                        setNotificationStatus(`✅ Auto-generated ${generated.length} ${fixtureGenFormat.toUpperCase()} fixtures from ${approved.length} approved teams!`);
+                        setTimeout(() => setNotificationStatus(null), 5000);
+                      }}
+                      className="w-full bg-[#16A36A] hover:bg-emerald-500 text-white font-black py-2.5 px-4 rounded-xl text-xs shadow active:scale-95 transition-all"
+                    >
+                      ⚡ Auto-Generate Fixtures ({teamApplications.filter((a) => a.status === 'approved').length} Teams)
+                    </button>
+                  </div>
+                </div>
+              </div>
+
               <TournamentScheduleManager />
               <BulkFixtureImporter
                 onImport={(rows) => {
@@ -1365,6 +1531,49 @@ export default function OrganizerDashboardPage() {
                   >
                     <RefreshCw size={14} className={isSavingOfficial ? 'animate-spin' : ''} />
                     <span className="hidden sm:inline">Sync Cloud</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const officials = managedAccounts.filter((a) => a.role === 'scorer' || a.role === 'umpire');
+                      if (officials.length === 0) {
+                        setNotificationStatus('⚠️ No Scorers or Umpires found yet. Create one first.');
+                        setTimeout(() => setNotificationStatus(null), 3000);
+                        return;
+                      }
+                      const origin = typeof window !== 'undefined' ? window.location.origin : 'https://cricketmitra.live';
+                      const passText = [
+                        '==============================================',
+                        `   CRICKETMITRA OFFICIAL GROUND PASSES (${session?.tournamentName || 'Tournament'})`,
+                        '==============================================',
+                        ...officials.map((o, idx) =>
+                          [
+                            `#${idx + 1} ${o.role.toUpperCase()} PASS`,
+                            `   Name          : ${o.name}`,
+                            `   Login ID      : ${o.username}`,
+                            `   Assigned Match: ${o.assigned_match || 'Ground Official'}`,
+                            `   Portal Login  : ${origin}/login`,
+                            '----------------------------------------------',
+                          ].join('\n')
+                        ),
+                      ].join('\n');
+                      navigator.clipboard?.writeText(passText);
+                      const blob = new Blob([passText], { type: 'text/plain;charset=utf-8' });
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement('a');
+                      a.href = url;
+                      a.download = `CricketMitra-Official-Ground-Passes.txt`;
+                      document.body.appendChild(a);
+                      a.click();
+                      document.body.removeChild(a);
+                      URL.revokeObjectURL(url);
+                      setNotificationStatus(`🪪 Bulk Ground Passes (${officials.length} Officials) downloaded & copied!`);
+                      setTimeout(() => setNotificationStatus(null), 4000);
+                    }}
+                    className="bg-[#102D24] hover:bg-slate-800 text-white font-bold px-3.5 py-2.5 rounded-2xl text-xs flex items-center gap-1.5 shadow-sm transition-all active:scale-95"
+                  >
+                    <span>🪪 Bulk Ground Passes</span>
                   </button>
 
                   <button
@@ -2063,6 +2272,43 @@ export default function OrganizerDashboardPage() {
                   >
                     Export Statement
                   </button>
+                </div>
+              </div>
+
+              {/* Live Entry Fee Collection Summary from Registered Teams */}
+              <div className="p-4 rounded-2xl bg-gradient-to-r from-[#102D24] to-[#0f382c] text-white grid grid-cols-1 sm:grid-cols-3 gap-4 items-center">
+                <div>
+                  <span className="text-[10px] font-black uppercase tracking-wider text-emerald-300 block">
+                    Live Team Entry Collections
+                  </span>
+                  <div className="text-xl font-black text-[#F4B942]">
+                    ₹{teamApplications.filter((a) => a.status === 'approved').reduce((sum, a) => sum + (a.amountPaid || 0), 0).toLocaleString('en-IN')}
+                  </div>
+                  <span className="text-[11px] text-emerald-200">
+                    {teamApplications.filter((a) => a.status === 'approved').length} Approved Teams Verified
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-black uppercase tracking-wider text-amber-300 block">
+                    Pending Advance / UTR Check
+                  </span>
+                  <div className="text-xl font-black text-white">
+                    ₹{teamApplications.filter((a) => a.status === 'pending').reduce((sum, a) => sum + (a.amountPaid || 0), 0).toLocaleString('en-IN')}
+                  </div>
+                  <span className="text-[11px] text-emerald-200">
+                    {teamApplications.filter((a) => a.status === 'pending').length} Applications Awaiting Approval
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-black uppercase tracking-wider text-slate-300 block">
+                    Expected Remaining Balance
+                  </span>
+                  <div className="text-xl font-black text-emerald-300">
+                    ₹{teamApplications.filter((a) => a.status !== 'rejected').reduce((sum, a) => sum + Math.max(0, (a.totalFee || 0) - (a.amountPaid || 0)), 0).toLocaleString('en-IN')}
+                  </div>
+                  <span className="text-[11px] text-emerald-200">
+                    Collectible at Toss / Match Day
+                  </span>
                 </div>
               </div>
 

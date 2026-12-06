@@ -95,6 +95,7 @@ export default function MobileLiveScreen() {
     <ScrollView
       style={styles.container}
       showsVerticalScrollIndicator={false}
+      stickyHeaderIndices={[0]}
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
@@ -108,7 +109,17 @@ export default function MobileLiveScreen() {
         />
       }
     >
-      <Text style={styles.heading}>Live & Today's Matches</Text>
+      {/* Floating Sticky Scorebug */}
+      <View style={{ backgroundColor: '#102D24', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 12, marginBottom: 10, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderWidth: 1, borderColor: '#16A36A' }}>
+        <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '900' }}>
+          ● {matchData.team2.name} {matchData.team2.score} ({matchData.team2.overs})
+        </Text>
+        <Text style={{ color: '#F4B942', fontSize: 11, fontWeight: '800', fontVariant: ['tabular-nums'] }}>
+          {primaryLive ? `CRR ${primaryLive.crr}` : 'LIVE'}
+        </Text>
+      </View>
+
+      <Text style={styles.heading}>Live &amp; Today&apos;s Matches</Text>
       <Text style={styles.subheading}>
         Grassroots live scorecards with ball-by-ball updates from ground scorers.
       </Text>

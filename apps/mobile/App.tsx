@@ -110,6 +110,8 @@ export default function App() {
   const [gatePassword, setGatePassword] = useState('');
   const [gateLoading, setGateLoading] = useState(false);
   const [guestBypass, setGuestBypass] = useState(false);
+  const [nightMode, setNightMode] = useState(false);
+  const [drawerSearch, setDrawerSearch] = useState('');
 
   useEffect(() => {
     authStore.hydrateFromStorage().finally(async () => {
@@ -457,7 +459,30 @@ export default function App() {
                   </View>
                 </View>
 
-                <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 14, paddingBottom: 48 }}>
+                <ScrollView style={{ flex: 1, backgroundColor: nightMode ? '#0F172A' : '#FFFFFF' }} contentContainerStyle={{ padding: 14, paddingBottom: 48 }}>
+                  <TextInput
+                    value={drawerSearch}
+                    onChangeText={setDrawerSearch}
+                    placeholder="Quick search players, teams, tournaments..."
+                    placeholderTextColor="#94A3B8"
+                    onSubmitEditing={() => {
+                      if (drawerSearch.trim()) {
+                        navigateFromDrawer('players');
+                        setDrawerSearch('');
+                      }
+                    }}
+                    style={{
+                      backgroundColor: nightMode ? '#1E293B' : '#F8FAFC',
+                      color: nightMode ? '#FFFFFF' : '#0F172A',
+                      borderWidth: 1,
+                      borderColor: nightMode ? '#334155' : '#E2E8F0',
+                      borderRadius: 10,
+                      paddingHorizontal: 12,
+                      paddingVertical: 8,
+                      fontSize: 12,
+                      marginBottom: 12,
+                    }}
+                  />
                   {currentUser.role === 'spectator' ? (
                     <TouchableOpacity
                       onPress={() => openActionFromDrawer('sign_in')}
@@ -665,6 +690,18 @@ export default function App() {
                       <Text style={{ fontSize: 11, fontWeight: '900', color: '#64748B', marginBottom: 4 }}>
                         SETTINGS &amp; ACCOUNT
                       </Text>
+                      <TouchableOpacity
+                        onPress={() => setNightMode((prev) => !prev)}
+                        style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
+                      >
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                          <Ionicons name="moon-outline" size={18} color="#6366F1" />
+                          <Text style={{ fontSize: 13, fontWeight: '700', color: nightMode ? '#E2E8F0' : '#0F172A' }}>Night Match Dark Mode</Text>
+                        </View>
+                        <Text style={{ fontSize: 11, fontWeight: '900', color: nightMode ? '#F4B942' : '#64748B' }}>
+                          {nightMode ? 'ON' : 'OFF'}
+                        </Text>
+                      </TouchableOpacity>
                       {currentUser.role === 'admin' && (
                         <TouchableOpacity
                           onPress={() => navigateFromDrawer('cms_settings')}

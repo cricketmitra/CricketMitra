@@ -7,6 +7,7 @@ import {
   getTeams,
   getAllMatches,
   getPlayers,
+  getTournamentRegistrations,
 } from '../../../lib/supabaseClient';
 import type { Metadata } from 'next';
 import PointsTable from '../../../components/PointsTable';
@@ -58,12 +59,21 @@ export default async function TournamentDetailPage({
     notFound();
   }
 
-  const [standings, teams, matches, players] = await Promise.all([
+  const [standings, teams, matches, players, registrations] = await Promise.all([
     getStandings(tournament.id),
     getTeams(),
     getAllMatches(),
     getPlayers(),
+    getTournamentRegistrations().catch(() => []),
   ]);
+
+  const approvedTeams = registrations.filter(
+    (r) => r.tournament_id === tournament.id && r.status === 'approved'
+  );
+  const joinedCount = Math.max(approvedTeams.length, tournament.registered_teams_count || 0);
+  const teamLimit = tournament.team_limit || 16;
+  const slotsLeft = Math.max(0, teamLimit - joinedCount);
+  const joinedPct = Math.min(100, Math.round((joinedCount / Math.max(1, teamLimit)) * 100));
 
   const tournamentMatches = matches.filter((m) => m.tournament_id === tournament.id);
 
@@ -138,9 +148,12 @@ export default async function TournamentDetailPage({
             </div>
 
             <div className="border-l border-emerald-800 md:pl-6 space-y-1">
-              <div className="text-xs text-slate-300 font-bold uppercase">Man of the Series</div>
+              <div className="text-xs text-slate-300 font-bold uppercase">Man of the Series &amp; Trophies</div>
               <div className="text-base font-black text-amber-300">
                 {tournament.prize_details.man_of_the_series || 'Motorcycle + Award Trophy'}
+              </div>
+              <div className="text-[11px] text-emerald-200">
+                Best Batter &amp; Bowler Trophies • Official Kit Included
               </div>
             </div>
 
@@ -177,6 +190,49 @@ export default async function TournamentDetailPage({
             </span>
           </div>
         )}
+
+        {/* Section: Live Slots Counter & Participating Teams Directory */}
+        <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-xl font-black text-[#102D24]">
+                Participating Teams ({joinedCount} / {teamLimit} Joined)
+              </h2>
+              <p className="text-xs text-slate-500">
+                {slotsLeft > 0
+                  ? `${slotsLeft} team slot${slotsLeft > 1 ? 's' : ''} remaining for registration`
+                  : 'Tournament slots are full'}
+              </p>
+            </div>
+            <span className="text-xs font-black px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
+              {joinedPct}% Filled
+            </span>
+          </div>
+          <div className="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden">
+            <div className="h-full bg-[#16A36A] transition-all" style={{ width: `${joinedPct}%` }} />
+          </div>
+          {approvedTeams.length > 0 ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs pt-1">
+              {approvedTeams.map((reg) => (
+                <div key={reg.id} className="p-3.5 rounded-2xl bg-[#F4F7F5] border border-slate-200 flex items-center justify-between gap-2">
+                  <div>
+                    <div className="font-black text-[#102D24]">{reg.team_name}</div>
+                    <div className="text-[11px] text-slate-500">
+                      Capt: {reg.captain_name} • {reg.city_village}
+                    </div>
+                  </div>
+                  <span className="px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-800 font-black text-[10px]">
+                    {reg.squad?.length || 11} Players
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-xl p-3">
+              Approved teams will appear here as soon as the Tournament Host approves incoming applications.
+            </div>
+          )}
+        </div>
 
         {/* Section: Points Table */}
         <div className="space-y-4">

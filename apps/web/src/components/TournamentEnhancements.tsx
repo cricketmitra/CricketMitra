@@ -22,6 +22,21 @@ export default function TournamentEnhancements({
   const [abandonedNotice, setAbandonedNotice] = useState<string | null>(null);
   const [winnerSelfieUrl, setWinnerSelfieUrl] = useState<string>('');
   const [sponsorBannerUrl, setSponsorBannerUrl] = useState<string>('');
+  const [awards, setAwards] = useState({
+    mos: '',
+    bestBat: '',
+    bestBowl: '',
+    emerging: '',
+  });
+  const [awardsSaved, setAwardsSaved] = useState(false);
+  const [umpiresText, setUmpiresText] = useState('Rakesh Verma, Irfan Khan');
+  const [trophyChecks, setTrophyChecks] = useState({
+    winnerTrophy: true,
+    runnerUp: true,
+    motmMedals: false,
+    caps: true,
+  });
+  const [digestCopied, setDigestCopied] = useState(false);
 
   const knockoutMatches = matches.filter((m) =>
     /semi|final|quarter|qualifier|eliminator/i.test(m.round_name || '')
@@ -51,6 +66,13 @@ export default function TournamentEnhancements({
           <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full">
             {tournamentName}
           </span>
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="text-[11px] font-black px-3 py-1 rounded-full bg-[#102D24] text-[#F4B942] cursor-pointer"
+          >
+            Print Schedule Poster (A4)
+          </button>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
@@ -192,6 +214,100 @@ export default function TournamentEnhancements({
           </div>
         </div>
       )}
+
+      {/* 2C. TOURNAMENT AWARD WINNERS DECLARATION */}
+      <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
+        <div className="flex items-center justify-between">
+          <h3 className="text-lg font-black text-[#102D24]">Tournament Award Winners</h3>
+          {awardsSaved && (
+            <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full">
+              Awards Declared!
+            </span>
+          )}
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+          {[
+            { key: 'mos', label: 'Man of the Series' },
+            { key: 'bestBat', label: 'Best Batsman (Orange Cap)' },
+            { key: 'bestBowl', label: 'Best Bowler (Purple Cap)' },
+            { key: 'emerging', label: 'Emerging Player' },
+          ].map((f) => (
+            <label key={f.key} className="space-y-1">
+              <span className="font-bold text-slate-500 block">{f.label}</span>
+              <input
+                type="text"
+                value={awards[f.key as keyof typeof awards]}
+                onChange={(e) => setAwards((prev) => ({ ...prev, [f.key]: e.target.value }))}
+                placeholder="Player name"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold"
+              />
+            </label>
+          ))}
+        </div>
+        <button
+          type="button"
+          onClick={() => setAwardsSaved(true)}
+          className="px-4 py-2 rounded-xl bg-[#102D24] text-[#F4B942] text-xs font-black cursor-pointer"
+        >
+          Declare Tournament Awards
+        </button>
+
+        {/* Umpire Roster, Trophy Inventory & Star Performers Digest */}
+        <div className="pt-4 border-t border-slate-100 grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+          <div className="space-y-2">
+            <label className="font-black text-[#102D24] block">Ground Umpires &amp; Volunteers Roster</label>
+            <input
+              type="text"
+              value={umpiresText}
+              onChange={(e) => setUmpiresText(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold"
+            />
+            <div className="flex flex-wrap gap-2 pt-1">
+              {[
+                { key: 'winnerTrophy' as const, label: 'Winner Trophy' },
+                { key: 'runnerUp' as const, label: 'Runner-Up Trophy' },
+                { key: 'motmMedals' as const, label: 'MOTM Medals' },
+                { key: 'caps' as const, label: 'Orange/Purple Caps' },
+              ].map((t) => (
+                <button
+                  key={t.key}
+                  type="button"
+                  onClick={() => setTrophyChecks((prev) => ({ ...prev, [t.key]: !prev[t.key] }))}
+                  className={`px-2.5 py-1 rounded-lg font-bold border cursor-pointer ${
+                    trophyChecks[t.key]
+                      ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                      : 'bg-slate-50 text-slate-500 border-slate-200'
+                  }`}
+                >
+                  {trophyChecks[t.key] ? '✓ ' : ''}{t.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="bg-[#F4F7F5] rounded-2xl p-4 border border-slate-200 space-y-2">
+            <div className="font-black text-[#102D24]">Team of the Tournament &amp; Daily Star Digest</div>
+            <div className="text-[11px] text-slate-600">
+              Top Performers: {standings.slice(0, 3).map((s) => s.team_name).join(', ') || tournamentName}
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                const msg = `🌟 *${tournamentName} — Today's Star Performers*\nTop Teams: ${standings
+                  .slice(0, 3)
+                  .map((s) => `${s.team_name} (${s.points} pts)`)
+                  .join(' | ')}\nUmpires: ${umpiresText}\nLive on CricketMitra!`;
+                navigator.clipboard?.writeText(msg);
+                setDigestCopied(true);
+                setTimeout(() => setDigestCopied(false), 3000);
+              }}
+              className="px-3.5 py-2 rounded-xl bg-[#16A36A] text-white font-black cursor-pointer"
+            >
+              {digestCopied ? 'Copied Star Digest!' : 'Copy Star Performers Digest'}
+            </button>
+          </div>
+        </div>
+      </div>
 
       {/* 3. TOURNAMENT PHOTO & CEREMONY GALLERY */}
       <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-4">

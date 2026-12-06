@@ -144,7 +144,7 @@ export default function TournamentTeamRegisterPage() {
   };
 
   const handleCopyUpi = () => {
-    const upi = tournament?.contact_number || 'sarotiya.sports@upi';
+    const upi = (tournament as any)?.organizer_upi_id || 'sarotiya.sports@upi';
     navigator.clipboard.writeText(upi);
     setCopiedUpi(true);
     setTimeout(() => setCopiedUpi(false), 2000);
@@ -174,8 +174,8 @@ export default function TournamentTeamRegisterPage() {
       setFormError('Account Password and Confirm Password do not match.');
       return;
     }
-    if (paymentMethod === 'upi' && (tournament?.entry_fee || 0) > 0 && !utrNumber.trim()) {
-      setFormError('Please enter your 12-digit UPI UTR / Transaction Reference Number.');
+    if (paymentMethod === 'upi' && (tournament?.entry_fee || 0) > 0 && utrNumber.trim().length < 8) {
+      setFormError('Please enter a valid 12-digit UPI UTR / Transaction Reference Number (min 8 chars).');
       return;
     }
     if (!declaredRules) {
@@ -405,11 +405,13 @@ export default function TournamentTeamRegisterPage() {
     );
   }
 
-  const organizerUpi = 'sarotiya.sports@upi';
+  const organizerUpi = (tournament as any)?.organizer_upi_id || 'sarotiya.sports@upi';
   const entryFee = tournament?.entry_fee || 0;
+  const advanceRequired = (tournament as any)?.advance_deposit_fee || 0;
+  const qrPayAmount = advanceRequired > 0 ? advanceRequired : entryFee;
   const upiUri = `upi://pay?pa=${encodeURIComponent(organizerUpi)}&pn=${encodeURIComponent(
     tournament?.name || 'Cricket Tournament'
-  )}&am=${entryFee}&cu=INR&tn=${encodeURIComponent(
+  )}&am=${qrPayAmount}&cu=INR&tn=${encodeURIComponent(
     `Entry Fee: ${teamName || 'Team'} (${tournament?.name || 'Tournament'})`
   )}`;
   const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(
@@ -902,7 +904,12 @@ export default function TournamentTeamRegisterPage() {
               <div className="space-y-4">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                    Payment Method *
+                    Payment Method *{' '}
+                    {Number((tournament as any)?.advance_deposit_fee ?? 0) > 0 && (
+                      <span className="text-[11px] font-black text-amber-700 ml-1">
+                        (Minimum Advance ₹{(tournament as any).advance_deposit_fee} Mandatory)
+                      </span>
+                    )}
                   </label>
                   <div className="grid grid-cols-2 gap-3">
                     <button
@@ -917,18 +924,20 @@ export default function TournamentTeamRegisterPage() {
                       <CreditCard size={15} />
                       <span>UPI Online</span>
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => setPaymentMethod('cash')}
-                      className={`p-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
-                        paymentMethod === 'cash'
-                          ? 'border-[#16A36A] bg-emerald-50 text-emerald-900 shadow-xs'
-                          : 'border-slate-200 bg-white text-slate-600'
-                      }`}
-                    >
-                      <Users size={15} />
-                      <span>Pay on Ground (Cash)</span>
-                    </button>
+                    {Number((tournament as any)?.advance_deposit_fee ?? 0) === 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setPaymentMethod('cash')}
+                        className={`p-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                          paymentMethod === 'cash'
+                            ? 'border-[#16A36A] bg-emerald-50 text-emerald-900 shadow-xs'
+                            : 'border-slate-200 bg-white text-slate-600'
+                        }`}
+                      >
+                        <Users size={15} />
+                        <span>Pay on Ground (Cash)</span>
+                      </button>
+                    )}
                   </div>
                 </div>
 

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { getPlayers } from '../../lib/supabaseClient';
 import { Player } from '@cricketmitra/shared';
 import PlayerHeadToHead from '../../components/PlayerHeadToHead';
+import { EmptyStateCard, SkeletonCardList } from '../../components/UiStates';
 import {
   Trophy,
   Award,
@@ -231,7 +232,21 @@ export default function RankingsPage() {
         </div>
 
         <div className="divide-y divide-slate-100">
-          {activeData.data.map((p, idx) => (
+          {loading ? (
+            <div className="p-4">
+              <SkeletonCardList count={5} />
+            </div>
+          ) : activeData.data.length === 0 ? (
+            <div className="p-4">
+              <EmptyStateCard
+                title="No Verified Player Stats Yet"
+                subtitle="Once matches are scored on CricketMitra, Top 10 leaderboards will appear here automatically."
+                actionLabel="Browse Tournaments"
+                actionHref="/tournaments"
+              />
+            </div>
+          ) : (
+            activeData.data.map((p, idx) => (
             <div
               key={p.id}
               className={`p-4 sm:p-5 flex items-center justify-between transition-colors ${
@@ -283,7 +298,8 @@ export default function RankingsPage() {
                 </span>
               </div>
             </div>
-          ))}
+          ))
+          )}
         </div>
       </div>
 

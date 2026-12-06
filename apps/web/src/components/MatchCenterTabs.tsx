@@ -55,6 +55,8 @@ export default function MatchCenterTabs({
   const [nextOverPred, setNextOverPred] = useState<'0-5' | '6-10' | '11+' | null>(null);
   const [pinnedMoments, setPinnedMoments] = useState<string[]>([]);
   const [activeCamera, setActiveCamera] = useState<'Main Pitch' | 'Boundary Cam'>('Main Pitch');
+  const [reminderSet, setReminderSet] = useState(false);
+  const [reactions, setReactions] = useState({ fire: 12, clap: 18, bat: 9, wow: 6 });
 
   useEffect(() => {
     setSnapshot(initialSnapshot);
@@ -257,8 +259,13 @@ export default function MatchCenterTabs({
             {snapshot.total_runs}/{snapshot.total_wickets} ({snapshot.overs_formatted}/{match.overs})
           </span>
         </div>
-        <div className="font-bold text-emerald-200">
-          CRR {snapshot.current_run_rate} • ★ {snapshot.current_striker.player_name} {snapshot.current_striker.runs}({snapshot.current_striker.balls})
+        <div className="font-bold text-emerald-200 flex items-center gap-2">
+          <span className="px-2 py-0.5 rounded bg-emerald-800/80 text-[#F4B942] animate-pulse">
+            Last: {snapshot.recent_balls[snapshot.recent_balls.length - 1] || '0'}
+          </span>
+          <span>
+            CRR {snapshot.current_run_rate} • ★ {snapshot.current_striker.player_name} {snapshot.current_striker.runs}({snapshot.current_striker.balls})
+          </span>
         </div>
       </div>
 
@@ -627,6 +634,39 @@ export default function MatchCenterTabs({
             >
               📋 Copy Match Summary Report
             </button>
+            <button
+              type="button"
+              onClick={() => setReminderSet((prev) => !prev)}
+              className={`w-full py-2 rounded-xl text-xs font-black border cursor-pointer transition-colors ${
+                reminderSet
+                  ? 'bg-amber-100 text-amber-900 border-amber-300'
+                  : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+              }`}
+            >
+              {reminderSet ? '🔔 Reminder Active (15m Before Match)' : '🔔 Notify Me 15m Before Match'}
+            </button>
+            <div className="flex items-center justify-between text-[10px] font-bold text-slate-500 pt-1">
+              <span>{match.team_a_name} Form: <strong className="text-emerald-700">W W L W W</strong></span>
+              <span>{match.team_b_name} Form: <strong className="text-amber-700">W L W W L</strong></span>
+            </div>
+            {/* Live Fan Emoji Reactions Bar */}
+            <div className="flex items-center justify-between gap-1.5 pt-1">
+              {[
+                { key: 'fire' as const, emoji: '🔥', count: reactions.fire },
+                { key: 'clap' as const, emoji: '👏', count: reactions.clap },
+                { key: 'bat' as const, emoji: '🏏', count: reactions.bat },
+                { key: 'wow' as const, emoji: '😱', count: reactions.wow },
+              ].map((r) => (
+                <button
+                  key={r.key}
+                  type="button"
+                  onClick={() => setReactions((prev) => ({ ...prev, [r.key]: prev[r.key] + 1 }))}
+                  className="flex-1 py-1.5 rounded-xl bg-[#F4F7F5] hover:bg-emerald-50 border border-slate-200 text-xs font-black cursor-pointer"
+                >
+                  {r.emoji} {r.count}
+                </button>
+              ))}
+            </div>
             <button
               type="button"
               onClick={() => setCertificateOpen((prev) => !prev)}
