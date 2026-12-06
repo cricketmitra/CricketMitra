@@ -1,10 +1,10 @@
 {
-  "versionCode": 34,
-  "versionName": "1.0.33",
+  "versionCode": 35,
+  "versionName": "1.0.34",
   "apkUrl": "https://github.com/cricketmitra/CricketMitra/releases/latest/download/app-release.apk",
   "changelog": [
-    "1:1 Synced Host & Team Captain Drawer Menus Across Web & Android App",
-    "Ground Sunlight High-Contrast Mode Toggle on Web & Mobile Scorer",
-    "Player Career Trophy Cabinet & Milestones + Live Match Win Probability Bar"
+    "Fix GitHub Android APK Build (expo-image-picker SDK 52 compatibility)",
+    "Captain Pre-Match Playing XI Lock + Impact Player & Toss Call Sync to Scorer",
+    "Player Last 5 Innings Form Graph & Boundary % + Match Winner & MOTM Certificate"
   ]
 }

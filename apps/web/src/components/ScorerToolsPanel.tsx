@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { CloudRain, KeyRound, Sun, Zap } from 'lucide-react';
+import { CloudRain, KeyRound, ShieldCheck, Sun, Zap } from 'lucide-react';
 import { calculateDlsTarget, createSuperOverConfig } from '@cricketmitra/shared';
 
 interface ScorerToolsPanelProps {
@@ -15,7 +15,13 @@ export default function ScorerToolsPanel({
   teamAName,
   teamBName,
 }: ScorerToolsPanelProps) {
-  const [openTool, setOpenTool] = useState<'none' | 'dls' | 'handoff'>('none');
+  const [openTool, setOpenTool] = useState<'none' | 'dls' | 'handoff' | 'xi'>('none');
+  const [lockedXI, setLockedXI] = useState<{
+    teamName: string;
+    players: string[];
+    impactPlayer: string;
+    tossPreference: string;
+  } | null>(null);
   const [firstRuns, setFirstRuns] = useState('120');
   const [schedOvers, setSchedOvers] = useState('10');
   const [revOvers, setRevOvers] = useState('7');
@@ -25,6 +31,12 @@ export default function ScorerToolsPanel({
 
   useEffect(() => {
     setHandoffPin(String(Math.floor(1000 + Math.random() * 9000)));
+    try {
+      const raw = localStorage.getItem('cricketmitra_locked_xi');
+      if (raw) setLockedXI(JSON.parse(raw));
+    } catch {
+      // ignore storage errors
+    }
   }, []);
 
   const dlsResult = calculateDlsTarget({
@@ -57,6 +69,14 @@ export default function ScorerToolsPanel({
         </button>
         <button
           type="button"
+          onClick={() => setOpenTool(openTool === 'xi' ? 'none' : 'xi')}
+          className="text-xs font-bold px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-[#102D24] hover:bg-emerald-50 flex items-center gap-1.5 cursor-pointer"
+        >
+          <ShieldCheck size={14} className="text-[#16A36A]" />
+          <span>Locked Playing XI</span>
+        </button>
+        <button
+          type="button"
           onClick={() => setSunlightMode((prev) => !prev)}
           className={`text-xs font-extrabold px-3 py-1.5 rounded-xl border flex items-center gap-1.5 cursor-pointer transition-colors ${
             sunlightMode
@@ -73,6 +93,34 @@ export default function ScorerToolsPanel({
           body { background: #000000 !important; color: #FFFFFF !important; }
           main, section, .bg-white { filter: contrast(1.18); }
         `}</style>
+      )}
+
+      {openTool === 'xi' && (
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-2 shadow-xs text-xs">
+          <div className="flex items-center justify-between">
+            <span className="font-black text-[#102D24]">
+              Captain Locked Playing XI {lockedXI ? `(${lockedXI.teamName})` : ''}
+            </span>
+            {lockedXI && (
+              <span className="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-bold">
+                Toss: {lockedXI.tossPreference} • Impact: {lockedXI.impactPlayer}
+              </span>
+            )}
+          </div>
+          {lockedXI && lockedXI.players.length > 0 ? (
+            <div className="flex flex-wrap gap-1.5 pt-1">
+              {lockedXI.players.map((p, i) => (
+                <span key={i} className="bg-[#F4F7F5] border border-slate-200 px-2.5 py-1 rounded-lg font-bold text-[#102D24]">
+                  {i + 1}. {p}
+                </span>
+              ))}
+            </div>
+          ) : (
+            <p className="text-slate-500">
+              No Playing XI locked by Captain yet. Captain can lock their 11 players + Impact Player from Team Dashboard before toss.
+            </p>
+          )}
+        </div>
       )}
 
       {openTool === 'dls' && (

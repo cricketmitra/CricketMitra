@@ -63,6 +63,9 @@ export default function TeamCaptainDashboardPage() {
   const [whatsappMatchAlerts, setWhatsappMatchAlerts] = useState(true);
   const [whatsappTossAlerts, setWhatsappTossAlerts] = useState(true);
   const [settingsSuccess, setSettingsSuccess] = useState(false);
+  const [playingXILocked, setPlayingXILocked] = useState(false);
+  const [impactPlayerName, setImpactPlayerName] = useState('');
+  const [tossPreference, setTossPreference] = useState<'Bat First' | 'Bowl First'>('Bat First');
   const [selectedTournamentForEntry, setSelectedTournamentForEntry] = useState<any>({
     tournamentId: 'tr2',
     tournamentName: 'Mahagama Champions Trophy 2026',
@@ -159,6 +162,11 @@ export default function TeamCaptainDashboardPage() {
   };
 
   const handleTogglePlayingXI = (id: string) => {
+    if (playingXILocked) {
+      setTeamNotice('Playing XI is locked for today’s match. Unlock first to edit.');
+      setTimeout(() => setTeamNotice(null), 3000);
+      return;
+    }
     const currentXI = squad.filter((p) => p.inPlayingXI);
     const targetPlayer = squad.find((p) => p.id === id);
 
@@ -171,6 +179,34 @@ export default function TeamCaptainDashboardPage() {
     setSquad((prev) =>
       prev.map((p) => (p.id === id ? { ...p, inPlayingXI: !p.inPlayingXI } : p))
     );
+  };
+
+  const handleToggleLockPlayingXI = () => {
+    const nextLocked = !playingXILocked;
+    setPlayingXILocked(nextLocked);
+    if (typeof window !== 'undefined') {
+      if (nextLocked) {
+        const lockedNames = squad.filter((p) => p.inPlayingXI).map((p) => p.name);
+        localStorage.setItem(
+          'cricketmitra_locked_xi',
+          JSON.stringify({
+            teamName,
+            players: lockedNames,
+            impactPlayer: impactPlayerName || 'None',
+            tossPreference,
+            lockedAt: new Date().toISOString(),
+          })
+        );
+      } else {
+        localStorage.removeItem('cricketmitra_locked_xi');
+      }
+    }
+    setTeamNotice(
+      nextLocked
+        ? 'Playing XI locked & synced to Ground Scorer Console!'
+        : 'Playing XI unlocked for edits.'
+    );
+    setTimeout(() => setTeamNotice(null), 3500);
   };
 
   const handleAddPlayer = (e: React.FormEvent) => {
@@ -551,9 +587,55 @@ export default function TeamCaptainDashboardPage() {
                   <h2 className="text-xl font-black text-[#102D24]">Starting Playing XI Selector</h2>
                   <p className="text-xs text-slate-500">Toggle checkboxes to designate the 11 starting players for today&apos;s match.</p>
                 </div>
-                <div className="bg-emerald-50 text-emerald-800 text-xs font-bold px-3 py-1.5 rounded-xl border border-emerald-200">
-                  Selected: {playingXICount}/11 Players
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="bg-emerald-50 text-emerald-800 text-xs font-bold px-3 py-1.5 rounded-xl border border-emerald-200">
+                    Selected: {playingXICount}/11 Players
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleToggleLockPlayingXI}
+                    className={`text-xs font-black px-3.5 py-1.5 rounded-xl cursor-pointer transition-colors ${
+                      playingXILocked
+                        ? 'bg-amber-100 text-amber-900 border border-amber-300'
+                        : 'bg-[#102D24] text-[#F4B942] hover:bg-emerald-950'
+                    }`}
+                  >
+                    {playingXILocked ? '🔒 Locked for Scorer (Click to Unlock)' : '✅ Lock Playing XI for Scorer'}
+                  </button>
                 </div>
+              </div>
+
+              <div className="px-5 flex flex-wrap items-center gap-3 text-xs">
+                <label className="flex items-center gap-2 font-bold text-slate-600">
+                  <span>Impact Player:</span>
+                  <select
+                    value={impactPlayerName}
+                    disabled={playingXILocked}
+                    onChange={(e) => setImpactPlayerName(e.target.value)}
+                    className="border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white text-[#102D24] font-bold"
+                  >
+                    <option value="">None Selected</option>
+                    {squad
+                      .filter((p) => !p.inPlayingXI)
+                      .map((p) => (
+                        <option key={p.id} value={p.name}>
+                          {p.name}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+                <label className="flex items-center gap-2 font-bold text-slate-600">
+                  <span>Toss Call:</span>
+                  <select
+                    value={tossPreference}
+                    disabled={playingXILocked}
+                    onChange={(e) => setTossPreference(e.target.value as 'Bat First' | 'Bowl First')}
+                    className="border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white text-[#102D24] font-bold"
+                  >
+                    <option value="Bat First">Bat First</option>
+                    <option value="Bowl First">Bowl First</option>
+                  </select>
+                </label>
               </div>
 
               <div className="overflow-x-auto">

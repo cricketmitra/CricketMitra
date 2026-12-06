@@ -50,6 +50,7 @@ export default function MatchCenterTabs({
   const [activeTab, setActiveTab] = useState<TabId>('live');
   const [commFilter, setCommFilter] = useState<CommentaryFilter>('all');
   const [broadcastOpen, setBroadcastOpen] = useState(false);
+  const [certificateOpen, setCertificateOpen] = useState(false);
 
   useEffect(() => {
     setSnapshot(initialSnapshot);
@@ -431,6 +432,41 @@ export default function MatchCenterTabs({
               <Share2 size={14} />
               <span>Share Match Card on WhatsApp</span>
             </a>
+            <button
+              type="button"
+              onClick={() => setCertificateOpen((prev) => !prev)}
+              className="w-full py-2.5 rounded-xl bg-[#102D24] hover:bg-emerald-950 text-[#F4B942] text-xs font-black flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <Trophy size={14} />
+              <span>{certificateOpen ? 'Hide Match Certificate' : 'Winner & MOTM Certificate'}</span>
+            </button>
+            {certificateOpen && (
+              <div className="rounded-2xl border-2 border-[#F4B942] bg-gradient-to-br from-[#102D24] to-[#0A1F18] text-white p-4 space-y-2 text-center shadow-md">
+                <div className="text-[10px] font-black uppercase tracking-widest text-[#F4B942]">
+                  CricketMitra Official Match Certificate
+                </div>
+                <div className="text-sm font-black">
+                  {match.team_a_name} vs {match.team_b_name}
+                </div>
+                <div className="text-xs text-emerald-200 font-bold">
+                  {snapshot.batting_team_name} {snapshot.total_runs}/{snapshot.total_wickets} ({snapshot.overs_formatted} ov)
+                </div>
+                <div className="bg-white/10 rounded-xl p-2.5 border border-white/10">
+                  <div className="text-[10px] text-amber-300 font-bold uppercase">Man of the Match (MVP)</div>
+                  <div className="text-sm font-black text-white">
+                    {mvpRankings[0]?.playerName || snapshot.current_striker.player_name} ({mvpRankings[0]?.totalPoints || 0} pts)
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-1.5 bg-[#F4B942] text-[#102D24] px-3 py-1.5 rounded-lg text-[11px] font-black cursor-pointer"
+                >
+                  <Download size={12} />
+                  <span>Print / Save Certificate PDF</span>
+                </button>
+              </div>
+            )}
           </div>
         </div>
         );
