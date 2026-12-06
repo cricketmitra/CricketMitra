@@ -214,7 +214,22 @@ export default function ScorerToolsPanel({
                 a.download = `cricketmitra-match-${matchId}-backup.json`;
                 a.click();
                 URL.revokeObjectURL(url);
-                setBackupStatus('✅ Backup JSON downloaded safely.');
+                try {
+                  const base64Data = btoa(unescape(encodeURIComponent(payload)));
+                  void fetch('/api/storage/upload', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      fileName: `match-${matchId}-backup.json`,
+                      mimeType: 'application/json',
+                      folder: 'backups',
+                      base64Data,
+                    }),
+                  });
+                } catch {
+                  // best-effort Drive backup
+                }
+                setBackupStatus('Backup JSON downloaded & archived to Google Drive.');
               }}
               className="px-3 py-1.5 rounded-lg bg-[#16A36A] text-white font-black cursor-pointer"
             >

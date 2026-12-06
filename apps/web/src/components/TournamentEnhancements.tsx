@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { Calculator, Camera, CloudRain, GitBranch, Trophy } from 'lucide-react';
 import type { Match, StandingsRow } from '@cricketmitra/shared';
+import ImageUpload from './ImageUpload';
 
 interface TournamentEnhancementsProps {
   tournamentName: string;
@@ -19,6 +20,7 @@ export default function TournamentEnhancements({
     standings[2]?.team_id || standings[0]?.team_id || ''
   );
   const [abandonedNotice, setAbandonedNotice] = useState<string | null>(null);
+  const [winnerSelfieUrl, setWinnerSelfieUrl] = useState<string>('');
 
   const knockoutMatches = matches.filter((m) =>
     /semi|final|quarter|qualifier|eliminator/i.test(m.round_name || '')
@@ -193,6 +195,19 @@ export default function TournamentEnhancements({
               </div>
             </div>
           ))}
+        </div>
+        <div className="pt-3 border-t border-slate-100 space-y-2">
+          <div className="text-xs font-black text-[#102D24]">
+            Upload Match-Day Winner Selfie / Trophy Photo (Google Drive)
+          </div>
+          <ImageUpload
+            label="Winner Selfie / Ceremony Photo"
+            value={winnerSelfieUrl}
+            onChange={setWinnerSelfieUrl}
+            folder="tournaments"
+            placeholderText="Upload Winner Selfie to Google Drive"
+            helperText="Saved directly to CricketMitra_Uploads/tournaments"
+          />
         </div>
       </div>
     </div>

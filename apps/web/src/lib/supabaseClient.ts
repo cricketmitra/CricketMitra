@@ -697,6 +697,45 @@ export async function updateSiteBranding(branding: Partial<SiteBranding>): Promi
   return true;
 }
 
+export async function saveWebUserAvatar(usernameOrKey: string, avatarUrl: string): Promise<boolean> {
+  const cleanKey = usernameOrKey.trim().toLowerCase();
+  if (!cleanKey || !avatarUrl || !isSupabaseConfigured || !supabase) return false;
+  try {
+    const { data } = await supabase
+      .from('platform_settings')
+      .select('value')
+      .eq('key', 'user_avatars')
+      .maybeSingle();
+    const existing = (data?.value && typeof data.value === 'object' ? data.value : {}) as Record<string, string>;
+    const updated = { ...existing, [cleanKey]: avatarUrl };
+    const { error } = await supabase.from('platform_settings').upsert({
+      key: 'user_avatars',
+      value: updated,
+      description: 'Persistent user profile avatar URLs synced across web and mobile',
+      updated_at: new Date().toISOString(),
+    });
+    return !error;
+  } catch {
+    return false;
+  }
+}
+
+export async function fetchWebUserAvatar(usernameOrKey: string): Promise<string | null> {
+  const cleanKey = usernameOrKey.trim().toLowerCase();
+  if (!cleanKey || !isSupabaseConfigured || !supabase) return null;
+  try {
+    const { data } = await supabase
+      .from('platform_settings')
+      .select('value')
+      .eq('key', 'user_avatars')
+      .maybeSingle();
+    const map = (data?.value && typeof data.value === 'object' ? data.value : {}) as Record<string, string>;
+    return typeof map[cleanKey] === 'string' && map[cleanKey] ? map[cleanKey] : null;
+  } catch {
+    return null;
+  }
+}
+
 export interface TournamentRegistrationItem {
   id: string;
   tournament_id: string;

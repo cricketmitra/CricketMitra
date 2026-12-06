@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import DriveMediaBrowser from '../../components/DriveMediaBrowser';
 import {
   Shield,
   LayoutDashboard,
@@ -1228,6 +1229,22 @@ export default function AdminCMSPage() {
                         a.download = item.filename;
                         a.click();
                         URL.revokeObjectURL(url);
+                        // Also archive a copy in Google Drive backups folder
+                        try {
+                          const base64Data = btoa(unescape(encodeURIComponent(csv)));
+                          void fetch('/api/storage/upload', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                              fileName: item.filename,
+                              mimeType: 'text/csv',
+                              folder: 'backups',
+                              base64Data,
+                            }),
+                          });
+                        } catch {
+                          // best-effort Drive backup
+                        }
                         addAuditLog('CSV_BACKUP_EXPORTED', `Exported ${item.filename}`);
                       }}
                       className="px-4 py-2 rounded-xl bg-[#102D24] hover:bg-[#16A36A] text-[#F4B942] hover:text-white font-black transition-colors cursor-pointer"
@@ -1237,6 +1254,8 @@ export default function AdminCMSPage() {
                   ))}
                 </div>
               </div>
+
+              <DriveMediaBrowser />
             </div>
           )}
 
@@ -2863,6 +2882,8 @@ export default function AdminCMSPage() {
                   ))}
                 </div>
               </div>
+
+              <DriveMediaBrowser />
             </div>
           )}
 

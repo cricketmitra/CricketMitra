@@ -1,10 +1,10 @@
 {
-  "versionCode": 45,
-  "versionName": "1.0.44",
+  "versionCode": 46,
+  "versionName": "1.0.45",
   "apkUrl": "https://github.com/cricketmitra/CricketMitra/releases/latest/download/app-release.apk",
   "changelog": [
-    "Automatic Google Drive storage & Supabase avatar sync across Login/Logout",
-    "Remove unnecessary manual Drive restore UI (100% automatic sync)",
-    "Support all file types (Images, PDF, JSON, CSV, MP4, ZIP) in Google Drive"
+    "Google Drive Media & File Browser in Admin CMS",
+    "Auto-Save Match JSON & CSV Backups to Google Drive backups folder",
+    "Web & Mobile Avatar Sync via Supabase user_avatars + Match-Day Winner Selfie Upload"
   ]
 }

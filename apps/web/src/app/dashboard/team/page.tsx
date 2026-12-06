@@ -39,6 +39,7 @@ import {
   validatePlayerTournamentEligibility,
   enrollPlayerInTournamentSquad,
 } from '../../../lib/playerService';
+import { saveWebUserAvatar } from '../../../lib/supabaseClient';
 import { useSiteBranding } from '../../../lib/brandingContext';
 import RoleRestrictedNotice from '../../../components/RoleRestrictedNotice';
 
@@ -1106,7 +1107,11 @@ export default function TeamCaptainDashboardPage() {
                   <ImageUpload
                     label="Official Team Crest / Logo"
                     value={teamLogoUrl}
-                    onChange={setTeamLogoUrl}
+                    onChange={(url) => {
+                      setTeamLogoUrl(url);
+                      const key = session?.id || session?.teamName || teamName;
+                      if (key && url) void saveWebUserAvatar(key, url);
+                    }}
                     aspectRatio="square"
                     placeholderText="Upload Club Logo"
                     helperText="Official emblem shown on points table and match scorecards"
