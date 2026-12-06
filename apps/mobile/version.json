@@ -1,10 +1,10 @@
 {
-  "versionCode": 44,
-  "versionName": "1.0.43",
+  "versionCode": 45,
+  "versionName": "1.0.44",
   "apkUrl": "https://github.com/cricketmitra/CricketMitra/releases/latest/download/app-release.apk",
   "changelog": [
-    "Support all file types (Images, PDF, JSON, CSV, MP4, ZIP) in Google Drive Storage",
-    "Add Google Drive file listing & 1-tap Restore Old Profile Photo in Edit Profile",
-    "Sync restored Google Drive avatar across Supabase & SQLite"
+    "Automatic Google Drive storage & Supabase avatar sync across Login/Logout",
+    "Remove unnecessary manual Drive restore UI (100% automatic sync)",
+    "Support all file types (Images, PDF, JSON, CSV, MP4, ZIP) in Google Drive"
   ]
 }

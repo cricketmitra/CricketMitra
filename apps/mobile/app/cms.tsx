@@ -89,7 +89,6 @@ export default function MobileCmsScreen({ section }: { section: CmsSection }) {
   const [editPhone, setEditPhone] = useState(currentUser.phone);
   const [editLocality, setEditLocality] = useState(currentUser.locality);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
-  const [driveRestoreInput, setDriveRestoreInput] = useState('');
   const [currentPasswordInput, setCurrentPasswordInput] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPasswordInput, setConfirmPasswordInput] = useState('');
@@ -363,73 +362,6 @@ export default function MobileCmsScreen({ section }: { section: CmsSection }) {
               {uploadingPhoto ? 'Uploading Photo...' : 'Choose Photo from Gallery & Upload'}
             </Text>
           </TouchableOpacity>
-
-          <View style={{ marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: '#E2E8F0', gap: 8 }}>
-            <Text style={{ fontSize: 12, fontWeight: '800', color: '#102D24' }}>
-              Restore Old Photo from Google Drive
-            </Text>
-            <TouchableOpacity
-              style={[styles.primaryBtn, { backgroundColor: '#102D24' }]}
-              onPress={async () => {
-                try {
-                  const res = await fetch('https://cricketmitra.vercel.app/api/storage/upload?folder=profiles');
-                  const data = await res.json();
-                  if (data.success && Array.isArray(data.files) && data.files.length > 0) {
-                    const latest = data.files[0];
-                    authStore.setUserProfile({ ...currentUser, avatarUrl: latest.url });
-                    const avatarKey =
-                      currentUser.username ||
-                      (currentUser.digitalId ? currentUser.digitalId.toLowerCase() : '') ||
-                      currentUser.id;
-                    if (avatarKey) void saveMobileUserAvatar(avatarKey, latest.url);
-                    Alert.alert('Restored', `Loaded ${latest.fileName} from Google Drive!`);
-                  } else {
-                    Alert.alert(
-                      'Paste Drive Link Below',
-                      'Auto-list needs the updated Apps Script. Paste your Google Drive photo link or File ID below to restore immediately.'
-                    );
-                  }
-                } catch {
-                  Alert.alert('Network Error', 'Could not reach server. Paste your Google Drive link below.');
-                }
-              }}
-            >
-              <Ionicons name="cloud-outline" size={16} color="#F4B942" />
-              <Text style={[styles.primaryBtnText, { color: '#F4B942' }]}>Auto-Find in Google Drive</Text>
-            </TouchableOpacity>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              <TextInput
-                style={[styles.input, { flex: 1, marginBottom: 0 }]}
-                placeholder="Paste Google Drive link or File ID"
-                value={driveRestoreInput}
-                onChangeText={setDriveRestoreInput}
-                autoCapitalize="none"
-              />
-              <TouchableOpacity
-                style={{ backgroundColor: '#16A36A', borderRadius: 10, paddingHorizontal: 14, justifyContent: 'center' }}
-                onPress={() => {
-                  const raw = driveRestoreInput.trim();
-                  if (!raw) return;
-                  const idMatch = raw.match(/\/d\/([a-zA-Z0-9_-]+)/) || raw.match(/[?&]id=([a-zA-Z0-9_-]+)/);
-                  const finalUrl = idMatch
-                    ? `https://drive.google.com/uc?export=view&id=${idMatch[1]}`
-                    : raw.startsWith('http')
-                    ? raw
-                    : `https://drive.google.com/uc?export=view&id=${raw}`;
-                  authStore.setUserProfile({ ...currentUser, avatarUrl: finalUrl });
-                  const avatarKey =
-                    currentUser.username ||
-                    (currentUser.digitalId ? currentUser.digitalId.toLowerCase() : '') ||
-                    currentUser.id;
-                  if (avatarKey) void saveMobileUserAvatar(avatarKey, finalUrl);
-                  setDriveRestoreInput('');
-                  Alert.alert('Photo Restored', 'Your old Google Drive profile picture is restored!');
-                }}
-              >
-                <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 12 }}>Restore</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
         </View>
 
         <View style={styles.card}>
@@ -495,7 +427,7 @@ export default function MobileCmsScreen({ section }: { section: CmsSection }) {
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>App Version &amp; Updates</Text>
           <Text style={{ fontSize: 12, color: '#64748B', fontWeight: '600' }}>
-            Installed: v1.0.43 (Build 44)
+            Installed: v1.0.44 (Build 45)
           </Text>
           <TouchableOpacity
             style={[styles.primaryBtn, { marginTop: 10, backgroundColor: '#102D24' }]}
