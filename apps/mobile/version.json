@@ -1,10 +1,10 @@
 {
-  "versionCode": 38,
-  "versionName": "1.0.37",
+  "versionCode": 39,
+  "versionName": "1.0.38",
   "apkUrl": "https://github.com/cricketmitra/CricketMitra/releases/latest/download/app-release.apk",
   "changelog": [
-    "Live Fan Poll & Next-Over Prediction Game in Match Center",
-    "Captain Squad Player Availability Tag (Available / Injured / Rested)",
-    "Host Expense & Prize Money Ledger + Scorer Offline Match JSON Backup & Restore"
+    "Digital Toss Coin Flip Simulator on Web & Mobile Scorer",
+    "Orange & Purple Cap Live Badges, Milestone Celebration Poster & Key Moments Strip",
+    "Host Bulk Fixture CSV Importer for 16/32-Team Leagues"
   ]
 }

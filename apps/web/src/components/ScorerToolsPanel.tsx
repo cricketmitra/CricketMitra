@@ -15,7 +15,9 @@ export default function ScorerToolsPanel({
   teamAName,
   teamBName,
 }: ScorerToolsPanelProps) {
-  const [openTool, setOpenTool] = useState<'none' | 'dls' | 'handoff' | 'xi' | 'undo_log' | 'qr_checkin' | 'timer' | 'backup'>('none');
+  const [openTool, setOpenTool] = useState<'none' | 'dls' | 'handoff' | 'xi' | 'undo_log' | 'qr_checkin' | 'timer' | 'backup' | 'toss'>('none');
+  const [tossWinner, setTossWinner] = useState<string | null>(null);
+  const [tossCoin, setTossCoin] = useState<'HEADS' | 'TAILS' | null>(null);
   const [backupImportText, setBackupImportText] = useState('');
   const [backupStatus, setBackupStatus] = useState<string | null>(null);
   const [timerSeconds, setTimerSeconds] = useState(0);
@@ -133,6 +135,14 @@ export default function ScorerToolsPanel({
         </button>
         <button
           type="button"
+          onClick={() => setOpenTool(openTool === 'toss' ? 'none' : 'toss')}
+          className="text-xs font-bold px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-[#102D24] hover:bg-amber-50 flex items-center gap-1.5 cursor-pointer"
+        >
+          <Zap size={14} className="text-amber-500" />
+          <span>Digital Toss</span>
+        </button>
+        <button
+          type="button"
           onClick={() => setSunlightMode((prev) => !prev)}
           className={`text-xs font-extrabold px-3 py-1.5 rounded-xl border flex items-center gap-1.5 cursor-pointer transition-colors ${
             sunlightMode
@@ -149,6 +159,33 @@ export default function ScorerToolsPanel({
           body { background: #000000 !important; color: #FFFFFF !important; }
           main, section, .bg-white { filter: contrast(1.18); }
         `}</style>
+      )}
+
+      {openTool === 'toss' && (
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-2.5 shadow-xs text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-black text-[#102D24]">
+              Ground Digital Toss Coin Flip ({teamAName} vs {teamBName})
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                const coin = Math.random() < 0.5 ? 'HEADS' : 'TAILS';
+                const winner = Math.random() < 0.5 ? teamAName : teamBName;
+                setTossCoin(coin);
+                setTossWinner(`${winner} won the toss (${coin}) at ${new Date().toLocaleTimeString()}`);
+              }}
+              className="px-4 py-1.5 rounded-lg bg-[#102D24] text-[#F4B942] font-black cursor-pointer"
+            >
+              🪙 Flip Coin Now
+            </button>
+          </div>
+          {tossWinner && (
+            <div className="bg-amber-50 border border-amber-200 rounded-xl p-2.5 font-black text-amber-950">
+              {tossCoin} — {tossWinner}
+            </div>
+          )}
+        </div>
       )}
 
       {openTool === 'backup' && (

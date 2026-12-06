@@ -363,6 +363,11 @@ export default function MatchCenterTabs({
                   <tr className="bg-emerald-50/40 font-semibold">
                     <td className="py-2.5 px-3 font-bold text-[#102D24]">
                       ★ {snapshot.current_striker.player_name}
+                      {snapshot.current_striker.runs >= 30 && (
+                        <span className="ml-1.5 text-[10px] bg-orange-100 text-orange-700 border border-orange-200 px-1.5 py-0.5 rounded-full font-black">
+                          🧢 Orange Cap
+                        </span>
+                      )}
                     </td>
                     <td className="py-2.5 px-2 text-center font-black text-[#16A36A]">
                       {snapshot.current_striker.runs}
@@ -397,6 +402,11 @@ export default function MatchCenterTabs({
               <div className="flex flex-wrap items-center justify-between bg-[#F4F7F5] rounded-2xl p-3.5 text-xs sm:text-sm">
                 <span className="font-black text-[#102D24]">
                   {snapshot.current_bowler.player_name}
+                  {snapshot.current_bowler.wickets >= 2 && (
+                    <span className="ml-1.5 text-[10px] bg-purple-100 text-purple-700 border border-purple-200 px-1.5 py-0.5 rounded-full font-black">
+                      🧢 Purple Cap
+                    </span>
+                  )}
                 </span>
                 <div className="flex items-center gap-4 font-semibold text-slate-700">
                   <span>O: {snapshot.current_bowler.overs_formatted}</span>
@@ -426,6 +436,53 @@ export default function MatchCenterTabs({
                   {snapshot.total_wickets > 0
                     ? `${snapshot.total_wickets} Wicket${snapshot.total_wickets > 1 ? 's' : ''} down at ${snapshot.total_runs} runs (${snapshot.overs_formatted} ov)`
                     : 'No wickets fallen yet'}
+                </div>
+              </div>
+            </div>
+
+            {/* Key Moments Highlights (4s, 6s, Wickets) + Milestone Celebration */}
+            <div className="pt-2 border-t border-slate-100 space-y-2.5 text-xs">
+              {(snapshot.current_striker.runs >= 50 || snapshot.current_bowler.wickets >= 3) && (
+                <div className="bg-gradient-to-r from-amber-100 to-yellow-50 border border-amber-300 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2">
+                  <div className="font-black text-amber-950">
+                    🎉 Milestone Alert:{' '}
+                    {snapshot.current_striker.runs >= 50
+                      ? `${snapshot.current_striker.player_name} ${snapshot.current_striker.runs}*(${snapshot.current_striker.balls})!`
+                      : `${snapshot.current_bowler.player_name} ${snapshot.current_bowler.wickets} Wickets!`}
+                  </div>
+                  <a
+                    href={`https://wa.me/?text=${encodeURIComponent(
+                      `🎉 *MILESTONE ALERT on CricketMitra!*\n${snapshot.current_striker.player_name} (${snapshot.current_striker.runs} runs) • ${match.team_a_name} vs ${match.team_b_name}`
+                    )}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-2.5 py-1 rounded-lg bg-[#16A36A] text-white font-black text-[11px]"
+                  >
+                    Share Milestone Poster
+                  </a>
+                </div>
+              )}
+              <div>
+                <div className="font-black text-slate-500 uppercase text-[10px] mb-1.5">
+                  Key Moments (Boundaries &amp; Wickets)
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {snapshot.recent_balls
+                    .filter((b) => b === '4' || b === '6' || b.includes('W'))
+                    .map((b, idx) => (
+                      <span
+                        key={idx}
+                        className={`px-2.5 py-1 rounded-lg font-black text-[11px] text-white ${
+                          b.includes('W')
+                            ? 'bg-red-600'
+                            : b === '6'
+                            ? 'bg-purple-600'
+                            : 'bg-blue-600'
+                        }`}
+                      >
+                        {b.includes('W') ? 'WICKET!' : b === '6' ? 'SIX (6)' : 'FOUR (4)'}
+                      </span>
+                    ))}
                 </div>
               </div>
             </div>

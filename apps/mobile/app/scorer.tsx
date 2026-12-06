@@ -268,6 +268,26 @@ export default function MobileScorerScreen() {
         </TouchableOpacity>
         <TouchableOpacity
           onPress={() => {
+            const coin = Math.random() < 0.5 ? 'HEADS' : 'TAILS';
+            Alert.alert('Digital Toss Result', `🪙 ${coin}!\nRecorded at ${new Date().toLocaleTimeString()}`);
+          }}
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 5,
+            paddingHorizontal: 10,
+            paddingVertical: 6,
+            borderRadius: 999,
+            backgroundColor: '#FFFBEB',
+            borderWidth: 1.5,
+            borderColor: '#F4B942',
+          }}
+        >
+          <Ionicons name="disc-outline" size={14} color="#B45309" />
+          <Text style={{ fontSize: 11, fontWeight: '900', color: '#B45309' }}>Toss</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          onPress={() => {
             const backup = JSON.stringify({
               matchId: selectedMatchId,
               runs,

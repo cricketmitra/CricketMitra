@@ -253,7 +253,7 @@ export default function Footer() {
               <Smartphone size={20} />
             </div>
             <div>
-              <div className="text-sm font-black text-white">CricketMitra Android App (v1.0.37)</div>
+              <div className="text-sm font-black text-white">CricketMitra Android App (v1.0.38)</div>
               <button
                 type="button"
                 onClick={() => {

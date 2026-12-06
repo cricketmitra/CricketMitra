@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import HostExpenseLedger from '../../components/HostExpenseLedger';
+import BulkFixtureImporter from '../../components/BulkFixtureImporter';
 import {
   Trophy,
   LayoutDashboard,
@@ -1228,6 +1229,23 @@ export default function OrganizerDashboardPage() {
           {activeMenu === 'fixtures' && (
             <div className="space-y-6">
               <TournamentScheduleManager />
+              <BulkFixtureImporter
+                onImport={(rows) => {
+                  setFixtures((prev) => [
+                    ...prev,
+                    ...rows.map((r, i) => ({
+                      id: `fx-csv-${Date.now()}-${i}`,
+                      matchNumber: `Match ${prev.length + i + 1}`,
+                      team1: r.team1,
+                      team2: r.team2,
+                      venue: r.venue,
+                      date: r.date,
+                      scorer: 'Unassigned',
+                      status: 'scheduled',
+                    })),
+                  ]);
+                }}
+              />
 
               {/* Scorer Ground Allocation Box */}
               <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
