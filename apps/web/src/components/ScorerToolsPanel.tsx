@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { CloudRain, KeyRound, Zap } from 'lucide-react';
+import { CloudRain, KeyRound, Sun, Zap } from 'lucide-react';
 import { calculateDlsTarget, createSuperOverConfig } from '@cricketmitra/shared';
 
 interface ScorerToolsPanelProps {
@@ -21,6 +21,7 @@ export default function ScorerToolsPanel({
   const [revOvers, setRevOvers] = useState('7');
   const [wicketsLost, setWicketsLost] = useState('2');
   const [handoffPin, setHandoffPin] = useState('----');
+  const [sunlightMode, setSunlightMode] = useState(false);
 
   useEffect(() => {
     setHandoffPin(String(Math.floor(1000 + Math.random() * 9000)));
@@ -54,7 +55,25 @@ export default function ScorerToolsPanel({
           <KeyRound size={14} className="text-amber-600" />
           <span>Scorer Handoff PIN</span>
         </button>
+        <button
+          type="button"
+          onClick={() => setSunlightMode((prev) => !prev)}
+          className={`text-xs font-extrabold px-3 py-1.5 rounded-xl border flex items-center gap-1.5 cursor-pointer transition-colors ${
+            sunlightMode
+              ? 'bg-[#FDE047] border-black text-black shadow-xs'
+              : 'bg-white border-slate-200 text-[#102D24] hover:bg-yellow-50'
+          }`}
+        >
+          <Sun size={14} className={sunlightMode ? 'text-black' : 'text-amber-500'} />
+          <span>{sunlightMode ? 'Sunlight Mode: ON' : 'Sunlight Mode'}</span>
+        </button>
       </div>
+      {sunlightMode && (
+        <style>{`
+          body { background: #000000 !important; color: #FFFFFF !important; }
+          main, section, .bg-white { filter: contrast(1.18); }
+        `}</style>
+      )}
 
       {openTool === 'dls' && (
         <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3 shadow-xs">

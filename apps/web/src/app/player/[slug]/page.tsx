@@ -142,6 +142,43 @@ export default async function PlayerDetailPage({
         </div>
       </div>
 
+      {/* 2B. CAREER TROPHY CABINET & MILESTONES */}
+      <div className="bg-gradient-to-br from-[#102D24] via-[#13382C] to-[#0A1F18] text-white rounded-3xl p-5 border border-emerald-900 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <h3 className="text-sm font-black uppercase tracking-wider text-[#F4B942] flex items-center gap-2">
+            <Trophy size={16} />
+            <span>Trophy Cabinet &amp; Career Milestones</span>
+          </h3>
+          <span className="text-[11px] font-bold text-emerald-300 bg-emerald-950/70 border border-emerald-800 px-3 py-1 rounded-full">
+            Permanent Platform Record
+          </span>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+          <div className="bg-white/10 backdrop-blur-xs rounded-2xl p-3 border border-white/10 text-center">
+            <div className="text-xl font-black text-[#F4B942]">{player.fifties}</div>
+            <div className="text-[11px] font-bold text-emerald-100 mt-0.5">Half Centuries (50s)</div>
+          </div>
+          <div className="bg-white/10 backdrop-blur-xs rounded-2xl p-3 border border-white/10 text-center">
+            <div className="text-xl font-black text-[#F4B942]">{player.hundreds}</div>
+            <div className="text-[11px] font-bold text-emerald-100 mt-0.5">Centuries (100s)</div>
+          </div>
+          <div className="bg-white/10 backdrop-blur-xs rounded-2xl p-3 border border-white/10 text-center">
+            <div className="text-xl font-black text-white">
+              {player.sixes} <span className="text-xs font-bold text-emerald-300">/ {player.fours}</span>
+            </div>
+            <div className="text-[11px] font-bold text-emerald-100 mt-0.5">Boundary 6s &amp; 4s</div>
+          </div>
+          <div className="bg-white/10 backdrop-blur-xs rounded-2xl p-3 border border-white/10 text-center">
+            <div className="text-xl font-black text-purple-300">{player.wickets}</div>
+            <div className="text-[11px] font-bold text-emerald-100 mt-0.5">Career Wickets</div>
+          </div>
+          <div className="bg-white/10 backdrop-blur-xs rounded-2xl p-3 border border-white/10 text-center col-span-2 sm:col-span-1">
+            <div className="text-xl font-black text-emerald-300">{player.catches}</div>
+            <div className="text-[11px] font-bold text-emerald-100 mt-0.5">Safe Catches</div>
+          </div>
+        </div>
+      </div>
+
       {/* 3. WHERE PLAYER HAS PLAYED (KAHA KAHA KHELA HAI) & LAST MATCH */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Grounds & Teams */}

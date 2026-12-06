@@ -508,6 +508,13 @@ export default function App() {
                         <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Dashboard</Text>
                       </TouchableOpacity>
                       <TouchableOpacity
+                        onPress={() => navigateFromDrawer('cms_tournaments')}
+                        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
+                      >
+                        <Ionicons name="trophy-outline" size={18} color="#102D24" />
+                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>My Tournaments</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
                         onPress={() => navigateFromDrawer('cms_registrations')}
                         style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
                       >
@@ -527,6 +534,13 @@ export default function App() {
                           <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>{item.label}</Text>
                         </TouchableOpacity>
                       ))}
+                      <TouchableOpacity
+                        onPress={() => navigateFromDrawer('live')}
+                        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
+                      >
+                        <Ionicons name="radio-outline" size={18} color="#DC2626" />
+                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Live Matches</Text>
+                      </TouchableOpacity>
                     </View>
                   )}
 
@@ -561,15 +575,29 @@ export default function App() {
                         onPress={() => openActionFromDrawer('captain_dashboard')}
                         style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
                       >
-                        <Ionicons name="grid-outline" size={18} color="#102D24" />
-                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Dashboard</Text>
+                        <Ionicons name="shield-checkmark-outline" size={18} color="#102D24" />
+                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Team Profile &amp; Logo</Text>
                       </TouchableOpacity>
                       <TouchableOpacity
                         onPress={() => openActionFromDrawer('captain_team')}
                         style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
                       >
-                        <Ionicons name="shield-outline" size={18} color="#16A36A" />
-                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>My Team &amp; Squad</Text>
+                        <Ionicons name="people-outline" size={18} color="#16A36A" />
+                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Squad &amp; Duplicate Finder</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={() => navigateFromDrawer('tournaments')}
+                        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
+                      >
+                        <Ionicons name="trophy-outline" size={18} color="#D97706" />
+                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Join Tournament &amp; Rules</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={() => navigateFromDrawer('live')}
+                        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
+                      >
+                        <Ionicons name="radio-outline" size={18} color="#DC2626" />
+                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Live Matches</Text>
                       </TouchableOpacity>
                     </View>
                   )}

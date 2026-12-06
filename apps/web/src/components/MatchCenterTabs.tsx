@@ -279,9 +279,47 @@ export default function MatchCenterTabs({
       </div>
 
       {/* TAB 1: LIVE / SUMMARY */}
-      {activeTab === 'live' && (
+      {activeTab === 'live' && (() => {
+        const crrNum = Number(snapshot.current_run_rate) || 6.5;
+        const oversPlayed = parseFloat(snapshot.overs_formatted || '0') || 0;
+        const oversLeft = Math.max(0.5, (match.overs || 20) - oversPlayed);
+        const rrrNum =
+          snapshot.target_runs && snapshot.target_runs > snapshot.total_runs
+            ? (snapshot.target_runs - snapshot.total_runs) / oversLeft
+            : crrNum;
+        const batWinPct = Math.min(
+          92,
+          Math.max(8, Math.round(54 + (crrNum - rrrNum) * 7 - snapshot.total_wickets * 3.5))
+        );
+        const bowlWinPct = 100 - batWinPct;
+        return (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2 bg-white rounded-3xl border border-slate-200 shadow-sm p-6 space-y-5">
+            {/* Live Win Probability Bar */}
+            <div className="bg-[#F4F7F5] rounded-2xl p-3.5 border border-slate-200/80 space-y-2">
+              <div className="flex items-center justify-between text-xs font-extrabold">
+                <span className="text-[#16A36A]">
+                  {snapshot.batting_team_name} {batWinPct}%
+                </span>
+                <span className="text-[10px] uppercase tracking-wider text-slate-500 font-black">
+                  Live Win Probability
+                </span>
+                <span className="text-[#102D24]">
+                  {bowlWinPct}% {snapshot.bowling_team_name}
+                </span>
+              </div>
+              <div className="w-full h-2.5 rounded-full bg-slate-200 overflow-hidden flex">
+                <div
+                  className="h-full bg-[#16A36A] transition-all duration-500"
+                  style={{ width: `${batWinPct}%` }}
+                />
+                <div
+                  className="h-full bg-[#102D24] transition-all duration-500"
+                  style={{ width: `${bowlWinPct}%` }}
+                />
+              </div>
+            </div>
+
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h3 className="text-base font-black text-[#102D24] flex items-center gap-2">
                 <Zap size={18} className="text-[#16A36A]" />
@@ -395,7 +433,8 @@ export default function MatchCenterTabs({
             </a>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* TAB 2: SCORECARD */}
       {activeTab === 'scorecard' && (

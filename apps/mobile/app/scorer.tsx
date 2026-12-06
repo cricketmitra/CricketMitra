@@ -35,6 +35,7 @@ export default function MobileScorerScreen() {
   const [nonStrikerName, setNonStrikerName] = useState('Vicky Singh (28*)');
   const [bowlerName, setBowlerName] = useState('Rahul Ansari (1/26)');
   const [recentOverBalls, setRecentOverBalls] = useState<string[]>(['1', '4', '0', 'W', '1', '1']);
+  const [sunlightMode, setSunlightMode] = useState(false);
 
   useEffect(() => {
     const unsubscribe = authStore.subscribe((user) => {
@@ -233,7 +234,34 @@ export default function MobileScorerScreen() {
   }
 
   return (
-    <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
+    <ScrollView
+      style={[
+        styles.container,
+        sunlightMode && { backgroundColor: '#000000' },
+      ]}
+      showsVerticalScrollIndicator={false}
+    >
+      <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginBottom: 8 }}>
+        <TouchableOpacity
+          onPress={() => setSunlightMode((prev) => !prev)}
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 6,
+            paddingHorizontal: 12,
+            paddingVertical: 6,
+            borderRadius: 999,
+            backgroundColor: sunlightMode ? '#FDE047' : '#FFFFFF',
+            borderWidth: 1.5,
+            borderColor: sunlightMode ? '#FDE047' : '#CBD5E1',
+          }}
+        >
+          <Ionicons name="sunny" size={14} color={sunlightMode ? '#000000' : '#D97706'} />
+          <Text style={{ fontSize: 11, fontWeight: '900', color: sunlightMode ? '#000000' : '#102D24' }}>
+            {sunlightMode ? 'Sunlight Mode: ON' : 'Sunlight Mode'}
+          </Text>
+        </TouchableOpacity>
+      </View>
       {currentUser.role === 'scorer' && currentUser.teams[0] ? (
         <View
           style={{
@@ -291,7 +319,7 @@ export default function MobileScorerScreen() {
         </ScrollView>
       )}
       {/* High Contrast Sunlight Score Banner */}
-      <View style={styles.scoreBanner}>
+      <View style={[styles.scoreBanner, sunlightMode && { backgroundColor: '#000000', borderWidth: 2, borderColor: '#FDE047' }]}>
         <View style={styles.bannerHeader}>
           <View>
             <Text style={styles.bannerTournament}>SPL 2026 • Match 7</Text>

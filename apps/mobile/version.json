@@ -1,10 +1,10 @@
 {
-  "versionCode": 33,
-  "versionName": "1.0.32",
+  "versionCode": 34,
+  "versionName": "1.0.33",
   "apkUrl": "https://github.com/cricketmitra/CricketMitra/releases/latest/download/app-release.apk",
   "changelog": [
-    "1:1 Synced Admin Menu & Functions Across Web & Android App (Branding, Database & Health, Audit Trail)",
-    "Native Gallery/Camera Photo Picker (expo-image-picker) to Google Drive",
-    "Completed Tournament Champions Archive Banner & Admin Audit CSV/JSON Export"
+    "1:1 Synced Host & Team Captain Drawer Menus Across Web & Android App",
+    "Ground Sunlight High-Contrast Mode Toggle on Web & Mobile Scorer",
+    "Player Career Trophy Cabinet & Milestones + Live Match Win Probability Bar"
   ]
 }

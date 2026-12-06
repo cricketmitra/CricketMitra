@@ -191,6 +191,31 @@ export default function MobileLiveScreen() {
             <Text style={styles.tvEq}>Need 47 in 46b</Text>
           </View>
         </View>
+
+        {/* Live Win Probability Bar */}
+        {(() => {
+          const crrVal = primaryLive ? Number(primaryLive.crr) || 7.5 : 9.6;
+          const wicketsVal = primaryLive ? primaryLive.wickets : 3;
+          const batWinPct = Math.min(92, Math.max(8, Math.round(52 + (crrVal - 7.5) * 4 - wicketsVal * 3.5)));
+          const bowlWinPct = 100 - batWinPct;
+          return (
+            <View style={{ backgroundColor: '#F4F7F5', borderRadius: 12, padding: 10, marginTop: 10, borderWidth: 1, borderColor: '#E2E8F0' }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                <Text style={{ fontSize: 11, fontWeight: '900', color: '#16A36A' }}>
+                  {matchData.team2.name} {batWinPct}%
+                </Text>
+                <Text style={{ fontSize: 10, fontWeight: '800', color: '#64748B' }}>WIN PROBABILITY</Text>
+                <Text style={{ fontSize: 11, fontWeight: '900', color: '#102D24' }}>
+                  {bowlWinPct}% {matchData.team1.name}
+                </Text>
+              </View>
+              <View style={{ flexDirection: 'row', height: 8, borderRadius: 999, overflow: 'hidden', backgroundColor: '#CBD5E1' }}>
+                <View style={{ width: `${batWinPct}%`, backgroundColor: '#16A36A' }} />
+                <View style={{ width: `${bowlWinPct}%`, backgroundColor: '#102D24' }} />
+              </View>
+            </View>
+          );
+        })()}
       </View>
 
       {/* Main Live Match Card */}
