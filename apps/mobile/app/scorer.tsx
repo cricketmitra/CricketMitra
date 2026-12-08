@@ -148,7 +148,7 @@ export default function MobileScorerScreen() {
     // Save to local SQLite store
     const event: BallEventInput = {
       id: eventId,
-      match_id: 'm-spl-07',
+      match_id: selectedMatchId,
       innings: 2,
       over_number: Math.floor(balls / 6),
       ball_number_in_over: (balls % 6) + 1,
@@ -196,13 +196,13 @@ export default function MobileScorerScreen() {
   };
 
   const handleUndo = async () => {
-    const undone = await offlineScoringDb.undoLastEvent('m-spl-07');
+    const undone = await offlineScoringDb.undoLastEvent(selectedMatchId);
     if (undone) {
       setRuns((prev) => Math.max(0, prev - undone.runs_bat - (undone.extra_runs || 0)));
       if (undone.is_wicket) setWickets((prev) => Math.max(0, prev - 1));
       if (undone.is_legal_delivery) setBalls((prev) => Math.max(0, prev - 1));
       setRecentOverBalls((prev) => prev.slice(0, -1));
-      const pending = await offlineScoringDb.getPendingCount('m-spl-07');
+      const pending = await offlineScoringDb.getPendingCount(selectedMatchId);
       setPendingSync(pending);
       Alert.alert('Undo Successful', 'Last delivery was removed from offline SQLite journal.');
     } else {
@@ -211,14 +211,14 @@ export default function MobileScorerScreen() {
   };
 
   const handleSyncNow = async () => {
-    const pendingEvents = await offlineScoringDb.getPendingEvents('m-spl-07');
+    const pendingEvents = await offlineScoringDb.getPendingEvents(selectedMatchId);
     if (pendingEvents.length === 0) {
       Alert.alert('Already Up to Date', 'All deliveries are synced with the cloud server.');
       return;
     }
 
     const syncedCount = await offlineScoringDb.flushSyncQueue();
-    const remaining = await offlineScoringDb.getPendingCount('m-spl-07');
+    const remaining = await offlineScoringDb.getPendingCount(selectedMatchId);
     setPendingSync(remaining);
     if (syncedCount > 0) {
       Alert.alert(
@@ -464,11 +464,19 @@ export default function MobileScorerScreen() {
         </View>
       )}
       {/* High Contrast Sunlight Score Banner */}
+      {(() => {
+        const activeMatch = availableMatches.find((m) => m.id === selectedMatchId);
+        const maxOvers = activeMatch?.overs || 20;
+        return (
       <View style={[styles.scoreBanner, sunlightMode && { backgroundColor: '#000000', borderWidth: 2, borderColor: '#FDE047' }]}>
         <View style={styles.bannerHeader}>
           <View>
-            <Text style={styles.bannerTournament}>SPL 2026 • Match 7</Text>
-            <Text style={styles.bannerTeams}>Sarotiya Super Kings (Chasing)</Text>
+            <Text style={styles.bannerTournament}>
+              {activeMatch ? `${activeMatch.tournamentName} • ${activeMatch.roundName}` : 'CricketMitra Live Match'}
+            </Text>
+            <Text style={styles.bannerTeams}>
+              {activeMatch ? `${activeMatch.teamAName} vs ${activeMatch.teamBName}` : 'Live Scoring Console'}
+            </Text>
           </View>
           <TouchableOpacity style={styles.syncBadge} onPress={handleSyncNow}>
             <Ionicons
@@ -486,15 +494,17 @@ export default function MobileScorerScreen() {
           <Text style={styles.bigScore}>
             {runs}/{wickets}
           </Text>
-          <Text style={styles.oversText}>({oversFormatted} / 20.0 ov)</Text>
+          <Text style={styles.oversText}>({oversFormatted} / {maxOvers}.0 ov)</Text>
         </View>
 
         <View style={styles.equationRow}>
           <Text style={styles.equationText}>
-            Target: 165 | Need {Math.max(0, 165 - runs)} in {Math.max(0, 120 - balls)} balls
+            CRR: {balls > 0 ? ((runs * 6) / balls).toFixed(2) : '0.00'} • Venue: {activeMatch?.venue || 'Main Ground'}
           </Text>
         </View>
       </View>
+        );
+      })()}
 
       {/* Crease & Bowler Control Bar */}
       <View style={styles.creaseControlCard}>

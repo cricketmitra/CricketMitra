@@ -222,6 +222,22 @@ export default function Navbar() {
 
             {/* Desktop Right CTA */}
             <div className="hidden md:flex items-center gap-3">
+              {currentSession?.role === 'organizer' && (
+                <Link
+                  href="/dashboard/tournaments/new"
+                  className="bg-[#16A36A] hover:bg-emerald-500 text-white text-xs font-black px-3.5 py-2 rounded-xl shadow-md transition-all"
+                >
+                  + Host Tournament
+                </Link>
+              )}
+              {currentSession?.role === 'team_manager' && (
+                <Link
+                  href="/tournaments/upcoming"
+                  className="bg-[#16A36A] hover:bg-emerald-500 text-white text-xs font-black px-3.5 py-2 rounded-xl shadow-md transition-all"
+                >
+                  Join Tournament
+                </Link>
+              )}
               <Link
                 href="/download"
                 className="bg-[#F4B942] hover:bg-amber-400 text-[#102D24] text-xs font-black px-3.5 py-2 rounded-xl shadow-md transition-all flex items-center gap-1.5"

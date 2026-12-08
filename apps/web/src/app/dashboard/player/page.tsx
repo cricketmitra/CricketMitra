@@ -151,15 +151,11 @@ export default function PlayerDashboardPage() {
   };
 
   const menuItems = [
-    { id: 'overview', label: 'Dashboard', icon: LayoutDashboard },
+    { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+    { id: 'profile', label: 'Profile & ID', icon: User },
+    { id: 'performance', label: 'Stats & History', icon: TrendingUp },
+    { id: 'honors', label: 'Honors & Rewards', icon: Award, count: 3 },
     { id: 'ai_scout', label: 'AI Scout', icon: Sparkles, badgeColor: 'bg-purple-500 text-white', count: 'A+' },
-    { id: 'profile', label: 'Profile', icon: User },
-    { id: 'performance', label: 'Performance', icon: TrendingUp },
-    { id: 'idcard', label: 'Digital ID', icon: ShieldCheck },
-    { id: 'privacy', label: 'Privacy', icon: Shield },
-    { id: 'honors', label: 'Honors', icon: Award, count: 3 },
-    { id: 'inaam', label: 'Rewards', icon: Gift, badgeColor: 'bg-amber-400 text-black', count: '₹1.5k' },
-    { id: 'history', label: 'History', icon: History },
     { id: 'settings', label: 'Settings', icon: Settings },
   ];
 
@@ -363,6 +359,11 @@ export default function PlayerDashboardPage() {
           {/* 2. PROFILE EDIT */}
           {activeMenu === 'profile' && (
             <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
+              <div className="flex flex-wrap gap-2 border-b border-slate-100 pb-3 text-xs">
+                <button type="button" onClick={() => setActiveMenu('profile')} className="px-3 py-1.5 rounded-xl bg-[#102D24] text-white font-bold">Profile Info</button>
+                <button type="button" onClick={() => setActiveMenu('idcard')} className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold">Digital ID Card</button>
+                <button type="button" onClick={() => setActiveMenu('privacy')} className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold">Privacy</button>
+              </div>
               <h2 className="text-2xl font-black text-[#102D24]">Edit Playing Characteristics</h2>
               <p className="text-xs text-slate-500">Keep your batting style, bowling style, and preferred position up to date.</p>
 
@@ -463,6 +464,10 @@ export default function PlayerDashboardPage() {
           {/* 3. PERFORMANCE BREAKDOWN */}
           {activeMenu === 'performance' && (
             <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
+              <div className="flex flex-wrap gap-2 border-b border-slate-100 pb-3 text-xs">
+                <button type="button" onClick={() => setActiveMenu('performance')} className="px-3 py-1.5 rounded-xl bg-[#102D24] text-white font-bold">Performance Stats</button>
+                <button type="button" onClick={() => setActiveMenu('history')} className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold">Club History</button>
+              </div>
               <h2 className="text-2xl font-black text-[#102D24]">Innings-by-Innings Breakdown</h2>
               <div className="space-y-3">
                 <div className="p-4 bg-emerald-50 rounded-2xl border border-emerald-200 flex justify-between items-center text-xs">
@@ -493,6 +498,11 @@ export default function PlayerDashboardPage() {
           {/* 4. PRIVACY GUARD */}
           {activeMenu === 'privacy' && (
             <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
+              <div className="flex flex-wrap gap-2 border-b border-slate-100 pb-3 text-xs">
+                <button type="button" onClick={() => setActiveMenu('profile')} className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold">Profile Info</button>
+                <button type="button" onClick={() => setActiveMenu('idcard')} className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold">Digital ID Card</button>
+                <button type="button" onClick={() => setActiveMenu('privacy')} className="px-3 py-1.5 rounded-xl bg-[#102D24] text-white font-bold">Privacy</button>
+              </div>
               <h2 className="text-2xl font-black text-[#102D24]">Contact Privacy Guard</h2>
               <p className="text-xs text-slate-500">Protect personal mobile number and email from public exposure.</p>
 
@@ -516,6 +526,10 @@ export default function PlayerDashboardPage() {
           {/* 5. HONORS */}
           {activeMenu === 'honors' && (
             <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
+              <div className="flex flex-wrap gap-2 border-b border-slate-100 pb-3 text-xs">
+                <button type="button" onClick={() => setActiveMenu('honors')} className="px-3 py-1.5 rounded-xl bg-[#102D24] text-white font-bold">Trophies &amp; Honors</button>
+                <button type="button" onClick={() => setActiveMenu('inaam')} className="px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold">🎁 UPI Inaam / Rewards</button>
+              </div>
               <h2 className="text-2xl font-black text-[#102D24]">Honors & Match Medals</h2>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="p-4 bg-amber-50 rounded-2xl border border-amber-200 space-y-1 text-xs">
@@ -540,6 +554,10 @@ export default function PlayerDashboardPage() {
           {/* 6. HISTORY */}
           {activeMenu === 'history' && (
             <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
+              <div className="flex flex-wrap gap-2 border-b border-slate-100 pb-3 text-xs">
+                <button type="button" onClick={() => setActiveMenu('performance')} className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold">Performance Stats</button>
+                <button type="button" onClick={() => setActiveMenu('history')} className="px-3 py-1.5 rounded-xl bg-[#102D24] text-white font-bold">Club History</button>
+              </div>
               <h2 className="text-2xl font-black text-[#102D24]">Club Affiliation History</h2>
               <div className="space-y-2 text-xs">
                 <div className="p-3 bg-slate-50 rounded-xl flex justify-between">
@@ -557,6 +575,11 @@ export default function PlayerDashboardPage() {
           {/* 7. DIGITAL ID CARD TAB */}
           {activeMenu === 'idcard' && (
             <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
+              <div className="flex flex-wrap gap-2 border-b border-slate-100 pb-3 text-xs">
+                <button type="button" onClick={() => setActiveMenu('profile')} className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold">Profile Info</button>
+                <button type="button" onClick={() => setActiveMenu('idcard')} className="px-3 py-1.5 rounded-xl bg-[#102D24] text-white font-bold">Digital ID Card</button>
+                <button type="button" onClick={() => setActiveMenu('privacy')} className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold">Privacy</button>
+              </div>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
                 <div>
                   <h2 className="text-2xl font-black text-[#102D24]">Verified Digital Match Pass</h2>
@@ -664,6 +687,10 @@ export default function PlayerDashboardPage() {
           {/* 9. UPI REWARDS & INAAM LEDGER */}
           {activeMenu === 'inaam' && (
             <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-6">
+              <div className="flex flex-wrap gap-2 border-b border-slate-100 pb-3 text-xs">
+                <button type="button" onClick={() => setActiveMenu('honors')} className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold">Trophies &amp; Honors</button>
+                <button type="button" onClick={() => setActiveMenu('inaam')} className="px-3 py-1.5 rounded-xl bg-[#102D24] text-white font-bold">🎁 UPI Inaam / Rewards</button>
+              </div>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
                 <div>
                   <h2 className="text-xl font-black text-[#102D24] flex items-center gap-2">

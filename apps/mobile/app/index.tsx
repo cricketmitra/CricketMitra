@@ -9,6 +9,7 @@ import {
   Modal,
 } from 'react-native';
 import { navStore } from '../lib/navStore';
+import { authStore } from '../lib/authStore';
 import { Ionicons } from '@expo/vector-icons';
 import { cricketStore, PlayerRecord, MobileTournament } from '../lib/cricketStore';
 
@@ -19,6 +20,7 @@ export default function MobileHomeScreen() {
   const topOrange = cricketStore.getTop10OrangeCap()[0];
   const topPurple = cricketStore.getTop10PurpleCap()[0];
   const tournaments = cricketStore.getAllTournaments();
+  const currentUser = authStore.getCurrentUser();
 
   const searchResults = searchQuery.trim()
     ? cricketStore.universalSearch(searchQuery)
@@ -74,6 +76,34 @@ export default function MobileHomeScreen() {
         <Text style={styles.heroSubtitle}>
           Discover grassroots cricket tournaments, follow verified ball-by-ball scorecards, and track player records.
         </Text>
+        <TouchableOpacity
+          style={{
+            marginTop: 10,
+            backgroundColor: '#16A36A',
+            paddingVertical: 10,
+            paddingHorizontal: 14,
+            borderRadius: 12,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+          }}
+          onPress={() => {
+            if (currentUser.role === 'scorer') navStore.navigate('/scorer');
+            else if (currentUser.role === 'host') navStore.openProfileAction('host_dashboard');
+            else if (currentUser.role === 'captain') navStore.openProfileAction('captain_dashboard');
+            else navStore.navigate('/tournaments');
+          }}
+        >
+          <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 12 }}>
+            {currentUser.role === 'scorer'
+              ? '🏏 Scorer: Start Live Scoring →'
+              : currentUser.role === 'host'
+              ? '🏆 Host: Manage Tournaments →'
+              : currentUser.role === 'captain'
+              ? '🛡️ Captain: My Team & Join →'
+              : '⚡ Browse & Join Tournaments →'}
+          </Text>
+        </TouchableOpacity>
       </View>
 
       {/* Quick Action Navigation Grid (Role-safe: NO scorer console exposed) */}

@@ -42,10 +42,12 @@ import {
 import {
   saveWebUserAvatar,
   getTournamentRegistrations,
+  getTournaments,
   TournamentRegistrationItem,
   supabase,
   isSupabaseConfigured,
 } from '../../../lib/supabaseClient';
+import { Tournament } from '@cricketmitra/shared';
 import { useSiteBranding } from '../../../lib/brandingContext';
 import RoleRestrictedNotice from '../../../components/RoleRestrictedNotice';
 
@@ -135,6 +137,7 @@ export default function TeamCaptainDashboardPage() {
   const [newPlayer, setNewPlayer] = useState({ name: '', role: 'All-Rounder', batting: 'Right Hand', bowling: 'Right-arm Medium', jersey: 25 });
   const [teamNotice, setTeamNotice] = useState<string | null>(null);
   const [liveRegistrations, setLiveRegistrations] = useState<TournamentRegistrationItem[]>([]);
+  const [openTournaments, setOpenTournaments] = useState<Tournament[]>([]);
 
   // Tournament applications state
   const [tournaments, setTournaments] = useState([
@@ -196,6 +199,16 @@ export default function TeamCaptainDashboardPage() {
         }
       } catch {}
     }
+
+    getTournaments()
+      .then((allT) => {
+        if (allT && allT.length > 0) {
+          setOpenTournaments(
+            allT.filter((t) => t.status === 'registration_open' || t.status === 'published' || t.status === 'ongoing')
+          );
+        }
+      })
+      .catch(() => {});
 
     getTournamentRegistrations()
       .then((rows) => {
@@ -448,12 +461,12 @@ export default function TeamCaptainDashboardPage() {
   const playingXICount = squad.filter((p) => p.inPlayingXI).length;
 
   const menuItems = [
-    { id: 'overview', label: 'Dashboard', icon: LayoutDashboard },
-    { id: 'squad', label: 'Squad & Add Player', icon: Users, count: squad.length },
-    { id: 'playing_xi', label: 'Playing XI', icon: Shirt, count: `${playingXICount}/11`, badgeColor: playingXICount === 11 ? 'bg-emerald-400 text-black' : 'bg-amber-400 text-black' },
-    { id: 'tournaments', label: 'Tournaments', icon: Trophy, count: tournaments.length },
-    { id: 'matches', label: 'Fixtures', icon: Calendar },
-    { id: 'settings', label: 'Settings', icon: Settings },
+    { id: 'overview', label: 'Team Overview', icon: LayoutDashboard },
+    { id: 'squad', label: 'My Squad', icon: Users, count: squad.length },
+    { id: 'playing_xi', label: 'Playing XI & Toss', icon: Shirt, count: `${playingXICount}/11`, badgeColor: playingXICount === 11 ? 'bg-emerald-400 text-black' : 'bg-amber-400 text-black' },
+    { id: 'tournaments', label: 'Joined Tournaments', icon: Trophy, count: tournaments.length },
+    { id: 'matches', label: 'Team Matches', icon: Calendar },
+    { id: 'settings', label: 'Team Profile', icon: Settings },
   ];
 
   if (authChecked && (!session || (session.role !== 'team_manager' && session.role !== 'admin'))) {
@@ -659,6 +672,14 @@ export default function TeamCaptainDashboardPage() {
                   </button>
 
                   <button
+                    type="button"
+                    onClick={() => setActiveMenu('auction')}
+                    className="bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 font-bold px-3.5 py-1.5 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Gavel size={14} />
+                    <span>Live Player Auction</span>
+                  </button>
+                  <button
                     onClick={() => setActiveMenu('enroll')}
                     className="p-4 bg-blue-50 hover:bg-blue-100 rounded-2xl border border-blue-200 text-left transition-colors"
                   >
@@ -697,6 +718,14 @@ export default function TeamCaptainDashboardPage() {
                     className="bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 font-bold px-3.5 py-1.5 rounded-xl text-xs cursor-pointer"
                   >
                     Print Squad Roster PDF
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveMenu('auction')}
+                    className="bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 font-bold px-3.5 py-1.5 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Gavel size={14} />
+                    <span>Live Player Auction</span>
                   </button>
                   <button
                     onClick={() => setActiveMenu('enroll')}
@@ -1330,46 +1359,38 @@ export default function TeamCaptainDashboardPage() {
                 </div>
               ))}
 
-              {/* Apply for New Upcoming Tournament Card */}
-              <div className="bg-gradient-to-br from-emerald-50 to-teal-50 p-6 rounded-3xl border-2 border-dashed border-emerald-300 flex flex-col justify-between space-y-4">
-                <div>
-                  <span className="text-[10px] font-black uppercase tracking-wider text-[#16A36A]">
-                    Upcoming Championship
-                  </span>
-                  <h4 className="text-base font-black text-[#102D24] mt-0.5">Godda District Trophy 2026</h4>
-                  <p className="text-xs text-slate-500">
-                    Gandhi Maidan, Godda • Starts 05 Dec 2026 • Leather Ball
-                  </p>
-                  <div className="text-xs font-bold text-slate-700 mt-2 space-y-0.5">
-                    <div>Entry Fee: ₹2,500 (Advance to lock spot: ₹1,000)</div>
-                    <div className="text-emerald-800 text-[11px]">Rule: Godda District Residents Only</div>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedTournamentForEntry({
-                      tournamentId: 'tr3',
-                      tournamentName: 'Godda District Trophy 2026',
-                      organizerName: 'Godda District Cricket Association',
-                      organizerUpiId: 'godda.dca@upi',
-                      venue: 'Gandhi Maidan, Godda Town',
-                      dates: '05 Dec – 20 Dec 2026',
-                      totalEntryFee: 2500,
-                      advanceDepositRequired: 1000,
-                      lbwRule: 'Yes (Official Leather Ball / LBW Applicable)',
-                      localityRule: 'Open for All Teams & Players',
-                      freeHitRule: 'Yes (All No-Balls)',
-                    });
-                    setEntryModalOpen(true);
-                  }}
-                  className="w-full bg-[#16A36A] hover:bg-emerald-600 text-white font-black py-2.5 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow"
+              {/* Live Open Tournaments to Join */}
+              {openTournaments.slice(0, 2).map((tr) => (
+                <div
+                  key={tr.id}
+                  className="bg-gradient-to-br from-emerald-50 to-teal-50 p-6 rounded-3xl border-2 border-dashed border-emerald-300 flex flex-col justify-between space-y-4"
                 >
-                  <CreditCard size={14} />
-                  <span>Apply & Pay Advance via UPI QR</span>
-                </button>
-              </div>
+                  <div>
+                    <span className="text-[10px] font-black uppercase tracking-wider text-[#16A36A]">
+                      {tr.status.replace('_', ' ')} • {tr.overs} Overs ({tr.ball_type})
+                    </span>
+                    <h4 className="text-base font-black text-[#102D24] mt-0.5">{tr.name}</h4>
+                    <p className="text-xs text-slate-500">
+                      📍 {tr.venue_name} • {tr.start_date} – {tr.end_date}
+                    </p>
+                    <div className="text-xs font-bold text-slate-700 mt-2 space-y-0.5">
+                      <div>
+                        Entry Fee: ₹{(tr.entry_fee || 0).toLocaleString('en-IN')} • 1st Prize: ₹{(tr.prize_first || 0).toLocaleString('en-IN')}
+                      </div>
+                      <div className="text-emerald-800 text-[11px]">
+                        Slots: {tr.registered_teams_count || 0}/{tr.team_limit || 16} Joined
+                      </div>
+                    </div>
+                  </div>
+                  <Link
+                    href={`/tournament/${tr.slug}/register`}
+                    className="w-full bg-[#16A36A] hover:bg-emerald-600 text-white font-black py-2.5 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow"
+                  >
+                    <CreditCard size={14} />
+                    <span>Join This Tournament →</span>
+                  </Link>
+                </div>
+              ))}
             </div>
             </div>
           )}

@@ -157,10 +157,10 @@ export default function ScorerDashboardPage() {
 
   const menuItems = [
     { id: 'overview', label: 'Dashboard', icon: LayoutDashboard },
-    { id: 'assigned', label: 'Assigned Matches', icon: Calendar, count: assignedMatches.length },
-    { id: 'toss', label: 'Coin Toss', icon: Coins },
-    { id: 'offline', label: 'Offline Queue', icon: RefreshCw, count: offlineCount, badgeColor: offlineCount > 0 ? 'bg-amber-400 text-black' : undefined },
-    { id: 'corrections', label: 'Correction Log', icon: Layers, count: correctionLogs.length },
+    { id: 'assigned', label: 'My Matches', icon: Calendar, count: assignedMatches.length },
+    { id: 'toss', label: 'Digital Toss', icon: Coins },
+    { id: 'offline', label: 'Offline Sync', icon: RefreshCw, count: offlineCount, badgeColor: offlineCount > 0 ? 'bg-amber-400 text-black' : undefined },
+    { id: 'corrections', label: 'Undo & Audit Log', icon: Layers, count: correctionLogs.length },
     { id: 'settings', label: 'Settings', icon: Settings },
   ];
 

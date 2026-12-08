@@ -815,14 +815,14 @@ export default function OrganizerDashboardPage() {
   const pendingAppsCount = teamApplications.filter((a) => a.status === 'pending').length;
 
   const sidebarItems = [
-    { id: 'overview', label: 'Dashboard', icon: LayoutDashboard },
-    { id: 'tournaments', label: 'Tournaments', icon: Trophy, count: myTournaments.length },
-    { id: 'teams', label: 'Teams', icon: Users, count: pendingAppsCount, badgeColor: 'bg-amber-400 text-black' },
-    { id: 'fixtures', label: 'Fixtures', icon: Calendar, count: fixtures.length },
-    { id: 'scorers', label: 'Scorers', icon: UserPlus, count: managedAccounts.filter((a) => a.role === 'scorer' || a.role === 'umpire').length },
-    { id: 'rules', label: 'Rules', icon: SlidersHorizontal },
-    { id: 'budget', label: 'Budget', icon: Wallet },
-    { id: 'settings', label: 'Settings & Tools', icon: Settings },
+    { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+    { id: 'tournaments', label: 'My Tournaments', icon: Trophy, count: myTournaments.length },
+    { id: 'teams', label: 'Team Approvals', icon: Users, count: pendingAppsCount, badgeColor: 'bg-amber-400 text-black' },
+    { id: 'fixtures', label: 'Match Schedule', icon: Calendar, count: fixtures.length },
+    { id: 'scorers', label: 'Scorers & Umpires', icon: UserPlus, count: managedAccounts.filter((a) => a.role === 'scorer' || a.role === 'umpire').length },
+    { id: 'rules', label: 'Tournament Rules', icon: SlidersHorizontal },
+    { id: 'budget', label: 'Fees & Ledger', icon: Wallet },
+    { id: 'settings', label: 'Tools & Settings', icon: Settings },
   ];
 
   if (authChecked && (!session || (session.role !== 'organizer' && session.role !== 'admin'))) {
@@ -1146,6 +1146,15 @@ export default function OrganizerDashboardPage() {
                     <div className="font-bold text-xs text-[#102D24]">Budget &amp; Fee Ledger</div>
                     <div className="text-[11px] text-slate-500">Track entry fees &amp; expenses</div>
                   </button>
+
+                  <Link
+                    href="/dashboard/scorer"
+                    className="p-4 bg-amber-50 hover:bg-amber-100 rounded-2xl border border-amber-200 text-left transition-colors block"
+                  >
+                    <Activity size={20} className="text-amber-600 mb-2" />
+                    <div className="font-bold text-xs text-[#102D24]">Open Live Scorer</div>
+                    <div className="text-[11px] text-slate-500">Launch ground scoring</div>
+                  </Link>
                 </div>
               </div>
             </div>
