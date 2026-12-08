@@ -99,7 +99,7 @@ jobs:
                 throw new Error("Drive upload failed: " + JSON.stringify(data));
               }
               const apkUrl = data.fileId
-                ? `https://drive.google.com/uc?export=download&id=${data.fileId}`
+                ? `https://drive.usercontent.google.com/download?id=${data.fileId}&export=download&confirm=t`
                 : data.url;
               console.log("Uploaded APK to Google Drive:", apkUrl);
 

@@ -22,7 +22,10 @@ export async function GET() {
         const rows = await res.json();
         const val = Array.isArray(rows) && rows[0]?.value ? rows[0].value : null;
         if (val && val.apkUrl) {
-          return NextResponse.json(val);
+          const directUrl = val.fileId
+            ? `https://drive.usercontent.google.com/download?id=${val.fileId}&export=download&confirm=t`
+            : String(val.apkUrl);
+          return NextResponse.json({ ...val, apkUrl: directUrl });
         }
       }
     } catch {

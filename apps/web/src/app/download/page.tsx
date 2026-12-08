@@ -52,10 +52,15 @@ async function getLatestAppInfo(): Promise<LatestAppInfo> {
     const rows = await res.json();
     const val = Array.isArray(rows) && rows[0]?.value ? rows[0].value : null;
     if (val && typeof val === 'object') {
+      const rawUrl = String(val.apkUrl || '');
+      const fileId = val.fileId ? String(val.fileId) : '';
+      const directApkUrl = fileId
+        ? `https://drive.usercontent.google.com/download?id=${fileId}&export=download&confirm=t`
+        : rawUrl;
       return {
         versionName: String(val.versionName || fallback.versionName),
         versionCode: Number(val.versionCode || fallback.versionCode),
-        apkUrl: String(val.apkUrl || ''),
+        apkUrl: directApkUrl,
         driveUrl: String(val.driveUrl || ''),
       };
     }

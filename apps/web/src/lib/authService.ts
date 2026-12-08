@@ -129,44 +129,7 @@ export const SYSTEM_ACCOUNTS: Record<UserRole, SystemAccount> = {
 };
 
 
-export const DEFAULT_MANAGED_ACCOUNTS: ManagedAccount[] = [
-  {
-    id: 'acc-scorer-1',
-    organizer_name: 'Sarotiya Youth Cricket Club',
-    tournament_name: 'Sarotiya Premier League 2026',
-    role: 'scorer',
-    name: 'Md. Imran',
-    username: 'scorer',
-    password: 'Scorer@2026',
-    phone: '+91 98765 43212',
-    assigned_match: 'SPL Match 7 (SSK vs MR)',
-    status: 'active',
-  },
-  {
-    id: 'acc-scorer-2',
-    organizer_name: 'Sarotiya Youth Cricket Club',
-    tournament_name: 'Sarotiya Premier League 2026',
-    role: 'scorer',
-    name: 'Rajesh Kumar',
-    username: 'scorer_rajesh',
-    password: 'Rajesh@2026',
-    phone: '+91 98765 43215',
-    assigned_match: 'SPL Match 8 (UB vs GW)',
-    status: 'active',
-  },
-  {
-    id: 'acc-org-1',
-    organizer_name: 'Sarotiya Youth Cricket Club',
-    tournament_name: 'Sarotiya Premier League 2026',
-    role: 'organizer',
-    name: 'Sanjay Kumar (SPL Host)',
-    username: 'organizer',
-    password: 'Organizer@2026',
-    phone: '+91 98765 43211',
-    assigned_match: 'Tournament Director',
-    status: 'active',
-  },
-];
+export const DEFAULT_MANAGED_ACCOUNTS: ManagedAccount[] = [];
 
 const SESSION_STORAGE_KEY = 'cricketmitra_user_session';
 const MANAGED_ACCOUNTS_KEY = 'cricketmitra_managed_accounts';
@@ -175,17 +138,14 @@ const MANAGED_ACCOUNTS_KEY = 'cricketmitra_managed_accounts';
  * Returns all custom/managed accounts created by tournament organizers
  */
 export function getManagedAccounts(): ManagedAccount[] {
-  if (typeof window === 'undefined') return DEFAULT_MANAGED_ACCOUNTS;
+  if (typeof window === 'undefined') return [];
   try {
     const raw = localStorage.getItem(MANAGED_ACCOUNTS_KEY);
-    if (!raw) {
-      localStorage.setItem(MANAGED_ACCOUNTS_KEY, JSON.stringify(DEFAULT_MANAGED_ACCOUNTS));
-      return DEFAULT_MANAGED_ACCOUNTS;
-    }
+    if (!raw) return [];
     const parsed = JSON.parse(raw) as ManagedAccount[];
-    return parsed.length > 0 ? parsed : DEFAULT_MANAGED_ACCOUNTS;
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
-    return DEFAULT_MANAGED_ACCOUNTS;
+    return [];
   }
 }
 
