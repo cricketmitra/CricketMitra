@@ -2,9 +2,10 @@ import React from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { getMatchById, getScoreSnapshot } from '../../../lib/supabaseClient';
+import { getMatchById, getScoreSnapshot, supabase, isSupabaseConfigured } from '../../../lib/supabaseClient';
 import MatchHeaderScorerButton from '../../../components/MatchHeaderScorerButton';
 import { LiveMatchAutoRefresh } from '../../../components/LiveMatchAutoRefresh';
+import { getYouTubeEmbedUrl } from '../../../shared/scoring/youtubeHelper';
 import MatchShareButton from '../../../components/MatchShareButton';
 import MatchPrintButton from '../../../components/MatchPrintButton';
 import AwardCertificateModal from '../../../components/AwardCertificateModal';
@@ -33,6 +34,19 @@ export async function generateMetadata({
   const match = await getMatchById(slug);
   if (!match) return { title: 'Live Match | CricketMitra' };
   const snapshot = await getScoreSnapshot(match.id);
+  let streamUrl =
+    (match as any)?.youtube_live_url || (match as any)?.live_stream_url || '';
+  if (!streamUrl && isSupabaseConfigured && supabase) {
+    const { data: streamRow } = await supabase
+      .from('platform_settings')
+      .select('value')
+      .eq('key', `match_stream_${match.id}`)
+      .limit(1)
+      .single();
+    if ((streamRow as any)?.value?.url) {
+      streamUrl = (streamRow as any).value.url;
+    }
+  }
   const title = `${match.team_a_name} vs ${match.team_b_name} — ${snapshot.total_runs}/${snapshot.total_wickets} (${snapshot.overs_formatted} ov)`;
   const description = `${match.match_type} (${match.overs} Overs) at ${match.venue} • Live Scorecard on CricketMitra`;
   return {
@@ -55,6 +69,19 @@ export default async function MatchDetailPage({
   }
 
   const snapshot = await getScoreSnapshot(match.id);
+  let streamUrl =
+    (match as any)?.youtube_live_url || (match as any)?.live_stream_url || '';
+  if (!streamUrl && isSupabaseConfigured && supabase) {
+    const { data: streamRow } = await supabase
+      .from('platform_settings')
+      .select('value')
+      .eq('key', `match_stream_${match.id}`)
+      .limit(1)
+      .single();
+    if ((streamRow as any)?.value?.url) {
+      streamUrl = (streamRow as any).value.url;
+    }
+  }
 
   return (
     <div className="space-y-6 pb-16">
@@ -98,6 +125,25 @@ export default async function MatchDetailPage({
       </div>
 
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+        {/* YouTube Live Stream Embed (when configured) */}
+        {(() => {
+          const ytEmbed = getYouTubeEmbedUrl(streamUrl);
+          if (!ytEmbed) return null;
+          return (
+            <div className="bg-black rounded-3xl overflow-hidden border border-slate-800 shadow-lg">
+              <div className="aspect-video w-full">
+                <iframe
+                  src={ytEmbed}
+                  title={`${match.team_a_name} vs ${match.team_b_name} Live Stream`}
+                  className="w-full h-full"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                />
+              </div>
+            </div>
+          );
+        })()}
+
         {/* Match Header Information */}
         <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">

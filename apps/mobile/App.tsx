@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   Alert,
   Image,
+  Linking,
   Modal,
   ScrollView,
   StyleSheet,
@@ -132,10 +133,24 @@ export default function App() {
     }, 20000);
     const unsubNav = navStore.subscribe(setRoute);
     const unsubAuth = authStore.subscribe(setCurrentUser);
+
+    const handleDeepLink = (url: string | null) => {
+      if (!url) return;
+      const lower = url.toLowerCase();
+      if (lower.includes('scorer')) navStore.navigate('scorer');
+      else if (lower.includes('live') || lower.includes('match')) navStore.navigate('live');
+      else if (lower.includes('tournament')) navStore.navigate('tournaments');
+      else if (lower.includes('ranking')) navStore.navigate('rankings');
+      else if (lower.includes('player')) navStore.navigate('players');
+    };
+    Linking.getInitialURL().then(handleDeepLink).catch(() => {});
+    const linkSub = Linking.addEventListener('url', ({ url }) => handleDeepLink(url));
+
     return () => {
       clearInterval(syncTimer);
       unsubNav();
       unsubAuth();
+      linkSub.remove();
     };
   }, []);
 

@@ -449,10 +449,8 @@ export default function TeamCaptainDashboardPage() {
 
   const menuItems = [
     { id: 'overview', label: 'Dashboard', icon: LayoutDashboard },
-    { id: 'squad', label: 'Squad', icon: Users, count: squad.length },
+    { id: 'squad', label: 'Squad & Add Player', icon: Users, count: squad.length },
     { id: 'playing_xi', label: 'Playing XI', icon: Shirt, count: `${playingXICount}/11`, badgeColor: playingXICount === 11 ? 'bg-emerald-400 text-black' : 'bg-amber-400 text-black' },
-    { id: 'auction', label: 'Player Auction', icon: Gavel, badgeColor: 'bg-amber-400 text-black', count: 'Live' },
-    { id: 'enroll', label: 'Add Player', icon: UserPlus },
     { id: 'tournaments', label: 'Tournaments', icon: Trophy, count: tournaments.length },
     { id: 'matches', label: 'Fixtures', icon: Calendar },
     { id: 'settings', label: 'Settings', icon: Settings },
@@ -728,7 +726,24 @@ export default function TeamCaptainDashboardPage() {
                   <tbody className="divide-y divide-slate-100">
                     {squad.map((p) => (
                       <tr key={p.id} className="hover:bg-slate-50 transition-colors">
-                        <td className="px-5 py-3.5 font-mono font-bold text-slate-400">{p.jersey}</td>
+                        <td className="px-5 py-3.5 font-mono font-bold text-slate-600">
+                          <input
+                            type="number"
+                            min={0}
+                            max={999}
+                            value={p.jersey}
+                            onChange={(e) => {
+                              const nextJ = Number(e.target.value) || 0;
+                              const nextSquad = squad.map((sp) =>
+                                sp.id === p.id ? { ...sp, jersey: nextJ } : sp
+                              );
+                              setSquad(nextSquad);
+                              persistSquad(nextSquad);
+                            }}
+                            className="w-12 px-1.5 py-0.5 rounded border border-slate-200 bg-white text-center font-mono font-bold text-slate-700"
+                            title="Quick-edit Jersey Number"
+                          />
+                        </td>
                         <td className="px-5 py-3.5 font-bold text-[#102D24]">
                           {p.name}
                           {p.inPlayingXI && (
@@ -754,7 +769,26 @@ export default function TeamCaptainDashboardPage() {
                             Tag
                           </button>
                         </td>
-                        <td className="px-5 py-3.5 text-slate-600">{p.role}</td>
+                        <td className="px-5 py-3.5 text-slate-600">
+                          <select
+                            value={p.role}
+                            onChange={(e) => {
+                              const nextRole = e.target.value;
+                              const nextSquad = squad.map((sp) =>
+                                sp.id === p.id ? { ...sp, role: nextRole } : sp
+                              );
+                              setSquad(nextSquad);
+                              persistSquad(nextSquad);
+                            }}
+                            className="px-2 py-1 rounded-lg border border-slate-200 bg-white text-xs font-bold text-slate-700"
+                            title="Quick-edit Playing Role"
+                          >
+                            <option value="Batsman">Batsman</option>
+                            <option value="Bowler">Bowler</option>
+                            <option value="All-Rounder">All-Rounder</option>
+                            <option value="Wicketkeeper Batsman">Wicketkeeper Batsman</option>
+                          </select>
+                        </td>
                         <td className="px-5 py-3.5 text-slate-500">{p.batting}</td>
                         <td className="px-5 py-3.5 text-slate-500">{p.bowling}</td>
                         <td className="px-5 py-3.5 text-right font-black text-amber-700">{p.runs}</td>
@@ -781,13 +815,30 @@ export default function TeamCaptainDashboardPage() {
                           })()}
                         </td>
                         <td className="px-5 py-3.5 text-center">
-                          <button
-                            onClick={() => handleOpenPlayerCard(p)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[11px] font-bold border border-emerald-300 transition-colors active:scale-95"
-                          >
-                            <ShieldCheck size={13} className="text-[#16A36A]" />
-                            <span>View QR</span>
-                          </button>
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              onClick={() => handleOpenPlayerCard(p)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[11px] font-bold border border-emerald-300 transition-colors active:scale-95"
+                            >
+                              <ShieldCheck size={13} className="text-[#16A36A]" />
+                              <span>View QR</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (!window.confirm(`Remove ${p.name} from squad?`)) return;
+                                const nextSquad = squad.filter((sp) => sp.id !== p.id);
+                                setSquad(nextSquad);
+                                persistSquad(nextSquad);
+                                setTeamNotice(`Removed ${p.name} from squad.`);
+                                setTimeout(() => setTeamNotice(null), 3000);
+                              }}
+                              title="Remove player from squad"
+                              className="p-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 transition-colors"
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -965,7 +1016,26 @@ export default function TeamCaptainDashboardPage() {
                             </span>
                           )}
                         </td>
-                        <td className="px-5 py-3.5 text-slate-600">{p.role}</td>
+                        <td className="px-5 py-3.5 text-slate-600">
+                          <select
+                            value={p.role}
+                            onChange={(e) => {
+                              const nextRole = e.target.value;
+                              const nextSquad = squad.map((sp) =>
+                                sp.id === p.id ? { ...sp, role: nextRole } : sp
+                              );
+                              setSquad(nextSquad);
+                              persistSquad(nextSquad);
+                            }}
+                            className="px-2 py-1 rounded-lg border border-slate-200 bg-white text-xs font-bold text-slate-700"
+                            title="Quick-edit Playing Role"
+                          >
+                            <option value="Batsman">Batsman</option>
+                            <option value="Bowler">Bowler</option>
+                            <option value="All-Rounder">All-Rounder</option>
+                            <option value="Wicketkeeper Batsman">Wicketkeeper Batsman</option>
+                          </select>
+                        </td>
                         <td className="px-5 py-3.5 text-slate-500">{p.batting}</td>
                         <td className="px-5 py-3.5 text-slate-500">{p.bowling}</td>
                       </tr>

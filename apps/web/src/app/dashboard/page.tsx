@@ -110,6 +110,8 @@ export default function OrganizerDashboardPage() {
     locality: '',
   });
   const [selectedFixtureToStart, setSelectedFixtureToStart] = useState<MatchFixtureData | null>(null);
+  const [teamSearchQuery, setTeamSearchQuery] = useState('');
+  const [teamStatusFilter, setTeamStatusFilter] = useState<'all' | 'pending' | 'approved' | 'rejected'>('all');
   const [whatsappAlertUrl, setWhatsappAlertUrl] = useState<string | null>(null);
   const [fixtureGenFormat, setFixtureGenFormat] = useState<'knockout' | 'league'>('knockout');
   const [fixtureGenVenue, setFixtureGenVenue] = useState('Gandhi Maidan, Sarotiya');
@@ -819,15 +821,8 @@ export default function OrganizerDashboardPage() {
     { id: 'fixtures', label: 'Fixtures', icon: Calendar, count: fixtures.length },
     { id: 'scorers', label: 'Scorers', icon: UserPlus, count: managedAccounts.filter((a) => a.role === 'scorer' || a.role === 'umpire').length },
     { id: 'rules', label: 'Rules', icon: SlidersHorizontal },
-    { id: 'budget', label: 'Budget', icon: Wallet, count: '₹25k+' },
-    { id: 'auction', label: 'Player Auction', icon: Gavel, badgeColor: 'bg-amber-400 text-black', count: 'Live' },
-    { id: 'sponsors', label: 'Sponsors', icon: Award, count: 'Deck' },
-    { id: 'dls', label: 'Rain DLS', icon: CloudRain },
-    { id: 'ai_tools', label: 'AI Tools', icon: Sparkles, badgeColor: 'bg-purple-500 text-white', count: 'AI' },
-    { id: 'whatsapp', label: 'WhatsApp & Alerts', icon: Smartphone },
-    { id: 'prize_kit', label: 'Prize Kit', icon: Award, badgeColor: 'bg-amber-400 text-black', count: 'Honors' },
-    { id: 'toss_room', label: 'Ground Toss', icon: Coins, count: '3D' },
-    { id: 'settings', label: 'Settings', icon: Settings },
+    { id: 'budget', label: 'Budget', icon: Wallet },
+    { id: 'settings', label: 'Settings & Tools', icon: Settings },
   ];
 
   if (authChecked && (!session || (session.role !== 'organizer' && session.role !== 'admin'))) {
@@ -1144,17 +1139,15 @@ export default function OrganizerDashboardPage() {
                   </button>
 
                   <button
-                    onClick={() => setActiveMenu('whatsapp')}
+                    onClick={() => setActiveMenu('budget')}
                     className="p-4 bg-blue-50 hover:bg-blue-100 rounded-2xl border border-blue-200 text-left transition-colors"
                   >
-                    <Smartphone size={20} className="text-blue-600 mb-2" />
-                    <div className="font-bold text-xs text-[#102D24]">WhatsApp QR & Alerts</div>
-                    <div className="text-[11px] text-slate-500">Auto-send match alerts</div>
+                    <Wallet size={20} className="text-blue-600 mb-2" />
+                    <div className="font-bold text-xs text-[#102D24]">Budget &amp; Fee Ledger</div>
+                    <div className="text-[11px] text-slate-500">Track entry fees &amp; expenses</div>
                   </button>
                 </div>
               </div>
-
-              <HostExpenseLedger />
             </div>
           )}
 
@@ -1176,6 +1169,15 @@ export default function OrganizerDashboardPage() {
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {myTournaments.length === 0 && (
+                  <div className="col-span-full bg-white p-8 rounded-3xl border border-dashed border-slate-300 text-center space-y-2">
+                    <Trophy size={28} className="mx-auto text-[#16A36A]" />
+                    <div className="text-base font-black text-[#102D24]">No Tournaments Hosted Yet</div>
+                    <p className="text-xs text-slate-500">
+                      Click &quot;+ Host Tournament&quot; above to launch your first tournament with auto-applied rules.
+                    </p>
+                  </div>
+                )}
                 {myTournaments.map((t) => (
                   <div key={t.id} className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4">
                     <div className="flex items-center justify-between gap-2">
@@ -1290,12 +1292,29 @@ export default function OrganizerDashboardPage() {
                           <span>📄 Rules Flyer</span>
                         </button>
                       </div>
-                      <button
-                        onClick={() => setActiveMenu('teams')}
-                        className="bg-[#102D24] text-white font-bold px-3 py-1.5 rounded-xl hover:bg-[#16A36A] transition-colors"
-                      >
-                        Manage Teams
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => setActiveMenu('teams')}
+                          className="bg-[#102D24] text-white font-bold px-3 py-1.5 rounded-xl hover:bg-[#16A36A] transition-colors"
+                        >
+                          Manage Teams
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (!window.confirm(`Archive / Delete tournament "${t.name}"?`)) return;
+                            setMyTournaments((prev) => prev.filter((item) => item.id !== t.id));
+                            if (isSupabaseConfigured && supabase && /^[0-9a-f]{8}-/i.test(t.id)) {
+                              await supabase.from('tournaments').delete().eq('id', t.id);
+                            }
+                            setNotificationStatus(`🗑️ Tournament "${t.name}" archived/deleted.`);
+                            setTimeout(() => setNotificationStatus(null), 3500);
+                          }}
+                          className="bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-bold px-2.5 py-1.5 rounded-xl transition-colors"
+                        >
+                          Delete
+                        </button>
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -1329,6 +1348,36 @@ export default function OrganizerDashboardPage() {
                 </div>
               </div>
 
+              <div className="px-5 pt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                  {(['all', 'pending', 'approved', 'rejected'] as const).map((st) => (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => setTeamStatusFilter(st)}
+                      className={`px-3 py-1.5 rounded-xl font-bold capitalize transition-colors ${
+                        teamStatusFilter === st
+                          ? 'bg-[#102D24] text-white'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      }`}
+                    >
+                      {st} (
+                      {st === 'all'
+                        ? teamApplications.length
+                        : teamApplications.filter((a) => a.status === st).length}
+                      )
+                    </button>
+                  ))}
+                </div>
+                <input
+                  type="text"
+                  value={teamSearchQuery}
+                  onChange={(e) => setTeamSearchQuery(e.target.value)}
+                  placeholder="Search team, captain, or UTR..."
+                  className="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-semibold w-full sm:w-64"
+                />
+              </div>
+
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead className="bg-[#F4F7F5] text-slate-600 font-bold border-b border-slate-200">
@@ -1342,7 +1391,20 @@ export default function OrganizerDashboardPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {teamApplications.map((app) => (
+                    {teamApplications
+                      .filter((app) =>
+                        teamStatusFilter === 'all' ? true : app.status === teamStatusFilter
+                      )
+                      .filter((app) => {
+                        const q = teamSearchQuery.trim().toLowerCase();
+                        if (!q) return true;
+                        return (
+                          app.teamName.toLowerCase().includes(q) ||
+                          app.manager.toLowerCase().includes(q) ||
+                          (app.utrNumber || '').toLowerCase().includes(q)
+                        );
+                      })
+                      .map((app) => (
                       <tr key={app.id} className="hover:bg-slate-50/80 transition-colors">
                         <td className="px-4 py-4">
                           <div className="font-bold text-[#102D24] text-sm">{app.teamName}</div>
@@ -1652,7 +1714,6 @@ export default function OrganizerDashboardPage() {
                 </div>
               </div>
 
-              <TournamentScheduleManager />
               <BulkFixtureImporter
                 onImport={async (rows) => {
                   const imported = rows.map((r, i) => ({
@@ -2938,6 +2999,34 @@ export default function OrganizerDashboardPage() {
 
           {/* 9. COMPREHENSIVE ORGANIZER SETTINGS */}
           {activeMenu === 'settings' && (
+            <div className="space-y-6">
+              {/* Host Utility Tools Quick Shortcuts */}
+              <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-3">
+                <h3 className="text-sm font-black text-[#102D24] uppercase tracking-wider">
+                  Host Utility Tools (1-Click Launch)
+                </h3>
+                <div className="flex flex-wrap gap-2 text-xs">
+                  {[
+                    { id: 'whatsapp', label: '📲 WhatsApp QR & Alerts' },
+                    { id: 'dls', label: '🌧️ Rain DLS Calculator' },
+                    { id: 'toss_room', label: '🪙 3D Ground Toss' },
+                    { id: 'sponsors', label: '🤝 Sponsor Deck' },
+                    { id: 'prize_kit', label: '🏆 Prize Kit & Honors' },
+                    { id: 'auction', label: '🔨 Player Auction' },
+                    { id: 'ai_tools', label: '✨ AI Match Tools' },
+                  ].map((tool) => (
+                    <button
+                      key={tool.id}
+                      type="button"
+                      onClick={() => setActiveMenu(tool.id as any)}
+                      className="px-3.5 py-2 rounded-xl bg-slate-50 hover:bg-emerald-50 border border-slate-200 hover:border-emerald-300 font-bold text-[#102D24] transition-colors cursor-pointer"
+                    >
+                      {tool.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
             <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
                 <div>
@@ -3129,6 +3218,7 @@ export default function OrganizerDashboardPage() {
                   </button>
                 </div>
               </form>
+            </div>
             </div>
           )}
 

@@ -1101,6 +1101,20 @@ export default function AdminCMSPage() {
 
         {/* RIGHT CMS CONTENT PANEL */}
         <main className="flex-1 p-4 sm:p-6 lg:p-8 space-y-6 overflow-y-auto">
+          {/* Supabase Live Health Bar */}
+          <div className="bg-[#102D24] text-white rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs shadow-sm">
+            <div className="flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-[#16A36A] animate-pulse" />
+              <span className="font-black">Supabase Cloud Live Health</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 text-[11px] font-bold text-emerald-200">
+              <span>🏆 Tournaments: {tournaments.length}</span>
+              <span>📋 Registrations: {registrations.length}</span>
+              <span>🏏 Matches: {matches.length}</span>
+              <span>👤 Players: {players.length}</span>
+            </div>
+          </div>
+
           {/* Notification Alert for actions */}
           {regActionMessage && (
             <div className="p-4 bg-emerald-50 border border-emerald-300 rounded-2xl flex items-center gap-2.5 text-emerald-900 font-bold text-xs shadow-xs animate-fadeIn">

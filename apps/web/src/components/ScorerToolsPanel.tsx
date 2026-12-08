@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { CloudRain, Clock, Download, History, KeyRound, QrCode, ShieldCheck, Sun, Zap } from 'lucide-react';
+import { CloudRain, Clock, Download, History, KeyRound, QrCode, ShieldCheck, Sun, Zap, Video } from 'lucide-react';
 import { calculateDlsTarget, createSuperOverConfig } from '@cricketmitra/shared';
+import { supabase, isSupabaseConfigured } from '../lib/supabaseClient';
 
 interface ScorerToolsPanelProps {
   matchId: string;
@@ -22,7 +23,9 @@ export default function ScorerToolsPanel({
   teamBName,
   tournamentRules,
 }: ScorerToolsPanelProps) {
-  const [openTool, setOpenTool] = useState<'none' | 'dls' | 'handoff' | 'xi' | 'undo_log' | 'qr_checkin' | 'timer' | 'backup' | 'toss'>('none');
+  const [openTool, setOpenTool] = useState<'none' | 'dls' | 'handoff' | 'xi' | 'undo_log' | 'qr_checkin' | 'timer' | 'backup' | 'toss' | 'stream'>('none');
+  const [youtubeUrl, setYoutubeUrl] = useState('');
+  const [streamSaveMsg, setStreamSaveMsg] = useState<string | null>(null);
   const [tossWinner, setTossWinner] = useState<string | null>(null);
   const [tossCoin, setTossCoin] = useState<'HEADS' | 'TAILS' | null>(null);
   const [backupImportText, setBackupImportText] = useState('');
@@ -172,7 +175,59 @@ export default function ScorerToolsPanel({
           <Sun size={14} className={sunlightMode ? 'text-black' : 'text-amber-500'} />
           <span>{sunlightMode ? 'Sunlight Mode: ON' : 'Sunlight Mode'}</span>
         </button>
+        <button
+          type="button"
+          onClick={() => setOpenTool(openTool === 'stream' ? 'none' : 'stream')}
+          className="text-xs font-extrabold px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-red-50 text-[#102D24] flex items-center gap-1.5 cursor-pointer"
+        >
+          <Video size={14} className="text-red-600" />
+          <span>YouTube Live Link</span>
+        </button>
       </div>
+      {openTool === 'stream' && (
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-2.5 shadow-xs text-xs">
+          <div className="font-black text-[#102D24]">
+            Attach YouTube Live Stream (Auto-embeds on Public Match Page)
+          </div>
+          <div className="flex flex-col sm:flex-row gap-2">
+            <input
+              type="url"
+              value={youtubeUrl}
+              onChange={(e) => setYoutubeUrl(e.target.value)}
+              placeholder="https://www.youtube.com/live/... or https://youtu.be/..."
+              className="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold"
+            />
+            <button
+              type="button"
+              onClick={async () => {
+                if (!youtubeUrl.trim()) return;
+                if (isSupabaseConfigured && supabase) {
+                  await supabase
+                    .from('platform_settings')
+                    .upsert(
+                      { key: `match_stream_${matchId}`, value: { url: youtubeUrl.trim() } },
+                      { onConflict: 'key' }
+                    );
+                  if (/^[0-9a-f]{8}-/i.test(matchId)) {
+                    await supabase
+                      .from('matches')
+                      .update({ youtube_live_url: youtubeUrl.trim() })
+                      .eq('id', matchId);
+                  }
+                }
+                setStreamSaveMsg('✅ YouTube Live Stream linked to Match Page!');
+                setTimeout(() => setStreamSaveMsg(null), 3500);
+              }}
+              className="bg-red-600 hover:bg-red-700 text-white font-black px-4 py-2 rounded-xl cursor-pointer"
+            >
+              Save Stream Link
+            </button>
+          </div>
+          {streamSaveMsg && (
+            <div className="text-emerald-700 font-bold">{streamSaveMsg}</div>
+          )}
+        </div>
+      )}
       {sunlightMode && (
         <style>{`
           body { background: #000000 !important; color: #FFFFFF !important; }
