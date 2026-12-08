@@ -43,20 +43,51 @@ export async function insertSupabaseRegistration(payload: {
   captain_name: string;
   captain_phone: string;
   city_village: string;
-}) {
+  utr_number?: string;
+  payment_method?: string;
+  amount_paid?: number;
+  payment_status?: 'pending' | 'verified' | 'pay_on_ground';
+  notes?: string;
+  isReEntry?: boolean;
+}): Promise<{ ok: boolean; error?: string }> {
   try {
+    if (!payload.isReEntry) {
+      const dupRes = await fetch(
+        `${SUPABASE_URL}/rest/v1/tournament_registrations?select=id&tournament_id=eq.${encodeURIComponent(
+          payload.tournament_id
+        )}&team_name=ilike.${encodeURIComponent(payload.team_name.trim())}`,
+        { headers }
+      );
+      if (dupRes.ok) {
+        const dupRows = await dupRes.json();
+        if (Array.isArray(dupRows) && dupRows.length > 0) {
+          return {
+            ok: false,
+            error: `Team "${payload.team_name.trim()}" is already registered in this tournament.`,
+          };
+        }
+      }
+    }
+
+    const { isReEntry: _re, ...dbPayload } = payload;
     const res = await fetch(`${SUPABASE_URL}/rest/v1/tournament_registrations`, {
       method: 'POST',
       headers: { ...headers, Prefer: 'return=representation' },
       body: JSON.stringify({
-        ...payload,
+        ...dbPayload,
+        utr_number: payload.utr_number || 'CASH_ON_GROUND',
+        payment_method: payload.payment_method || (payload.utr_number ? 'upi' : 'cash'),
+        amount_paid: payload.amount_paid ?? 0,
         status: 'pending_approval',
-        payment_status: 'pay_on_ground',
+        payment_status: payload.payment_status || (payload.utr_number ? 'verified' : 'pay_on_ground'),
       }),
     });
-    return res.ok;
+    if (!res.ok) {
+      return { ok: false, error: 'Could not save team registration to live database.' };
+    }
+    return { ok: true };
   } catch {
-    return false;
+    return { ok: false, error: 'Network error while saving registration.' };
   }
 }
 
@@ -1252,5 +1283,37 @@ export async function fetchMobileLiveMatchesWithSnapshots(): Promise<MobileLiveM
     });
   } catch {
     return [];
+  }
+}
+
+export async function fetchMobileTournaments(): Promise<any[]> {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/tournaments?select=*&order=created_at.desc`, {
+      headers,
+    });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return Array.isArray(data) ? data : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchMobileLockedXI(): Promise<{
+  teamName?: string;
+  players?: string[];
+  impactPlayer?: string;
+  tossPreference?: string;
+} | null> {
+  try {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/platform_settings?key=eq.latest_locked_xi&select=value&limit=1`,
+      { headers }
+    );
+    if (!res.ok) return null;
+    const rows = await res.json();
+    return Array.isArray(rows) && rows[0]?.value ? rows[0].value : null;
+  } catch {
+    return null;
   }
 }

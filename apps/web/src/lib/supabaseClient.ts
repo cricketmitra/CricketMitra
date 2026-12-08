@@ -249,9 +249,25 @@ export async function completeMatchAndStandingsInDb(params: {
   winnerOversDecimal: number;
   loserRuns: number;
   loserOversDecimal: number;
+  playerUpdates?: Array<{
+    playerName: string;
+    runs?: number;
+    balls?: number;
+    wickets?: number;
+  }>;
 }): Promise<boolean> {
   if (!isSupabaseConfigured || !supabase) return false;
   try {
+    let resolvedTournamentId = params.tournamentId;
+    if (!resolvedTournamentId) {
+      const { data: matchRow } = await supabase
+        .from('matches')
+        .select('tournament_id')
+        .eq('id', params.matchId)
+        .single();
+      if (matchRow?.tournament_id) resolvedTournamentId = matchRow.tournament_id;
+    }
+
     const { error: matchError } = await supabase
       .from('matches')
       .update({
@@ -267,11 +283,11 @@ export async function completeMatchAndStandingsInDb(params: {
       return false;
     }
 
-    if (params.tournamentId) {
+    if (resolvedTournamentId) {
       const { data: rows, error: fetchError } = await supabase
         .from('team_tournament_stats')
         .select('*')
-        .eq('tournament_id', params.tournamentId)
+        .eq('tournament_id', resolvedTournamentId)
         .in('team_id', [params.winnerTeamId, params.loserTeamId]);
 
       if (fetchError) {
@@ -302,13 +318,37 @@ export async function completeMatchAndStandingsInDb(params: {
               overs_bowled: updated.overs_bowled,
               net_run_rate: updated.net_run_rate,
             })
-            .eq('tournament_id', params.tournamentId)
+            .eq('tournament_id', resolvedTournamentId)
             .eq('team_id', row.team_id);
 
           if (updateError) {
             console.warn('completeMatchAndStandingsInDb stats update error:', updateError.message);
             return false;
           }
+        }
+      }
+    }
+
+    // Increment player career stats in Supabase players table
+    if (params.playerUpdates && params.playerUpdates.length > 0) {
+      for (const pu of params.playerUpdates) {
+        if (!pu.playerName) continue;
+        const { data: existingPlayer } = await supabase
+          .from('players')
+          .select('id, runs, balls_faced, wickets, matches_played')
+          .ilike('full_name', pu.playerName.trim())
+          .limit(1)
+          .single();
+        if (existingPlayer?.id) {
+          await supabase
+            .from('players')
+            .update({
+              runs: Number(existingPlayer.runs || 0) + Number(pu.runs || 0),
+              balls_faced: Number(existingPlayer.balls_faced || 0) + Number(pu.balls || 0),
+              wickets: Number(existingPlayer.wickets || 0) + Number(pu.wickets || 0),
+              matches_played: Number(existingPlayer.matches_played || 0) + 1,
+            })
+            .eq('id', existingPlayer.id);
         }
       }
     }

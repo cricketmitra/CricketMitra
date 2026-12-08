@@ -77,7 +77,8 @@ import { DreamTeamAndPrizeChequeModal } from '../../components/DreamTeamAndPrize
 import { StartMatchModal, MatchFixtureData } from '../../components/StartMatchModal';
 import { TournamentShareModal, TournamentShareData } from '../../components/TournamentShareModal';
 import { HostWhatsAppManager } from '../../components/HostWhatsAppManager';
-import { supabase, isSupabaseConfigured } from '../../lib/supabaseClient';
+import { supabase, isSupabaseConfigured, getTournaments, getAllMatches, getStandings, updateTournamentStatusInDb } from '../../lib/supabaseClient';
+import { generateKnockoutFixtures } from '@cricketmitra/shared';
 import { sendTeamStatusUpdateToCaptain } from '../../lib/emailAlerts';
 import { useSiteBranding } from '../../lib/brandingContext';
 import RoleRestrictedNotice from '../../components/RoleRestrictedNotice';
@@ -358,11 +359,11 @@ export default function OrganizerDashboardPage() {
               locality: r.city_village,
               tournament: currentSession?.tournamentName || 'Tournament',
               players: r.squad?.length || 11,
-              status: r.status || 'pending',
+              status: r.status === 'pending_approval' ? 'pending' : (r.status || 'pending'),
               utrNumber: r.utr_number || 'Cash on Ground',
-              amountPaid: r.amount_paid || 1000,
+              amountPaid: r.amount_paid ?? 0,
               totalFee: 2000,
-              paymentStatus: r.payment_status || 'verified',
+              paymentStatus: r.payment_status || 'pending',
               localityDeclaration: r.city_village || 'Local Panchayat',
               lbwAccepted: true,
             }));
@@ -370,7 +371,97 @@ export default function OrganizerDashboardPage() {
           }
         });
     }
+
+    // Load live Tournaments & Matches from Supabase
+    Promise.all([getTournaments(), getAllMatches()])
+      .then(([remoteTournaments, remoteMatches]) => {
+        if (remoteTournaments && remoteTournaments.length > 0) {
+          setMyTournaments(
+            remoteTournaments.map((t) => ({
+              id: t.id,
+              name: t.name,
+              slug: t.slug,
+              venue: t.venue_name,
+              status: t.status,
+              format: t.match_type || t.format || 'T20',
+              ballType: t.ball_type || 'Tennis',
+              registeredTeams: t.registered_teams_count || 0,
+              teamLimit: t.team_limit || 16,
+              entryFee: t.entry_fee || 0,
+              firstPrize: t.prize_first || 0,
+              dates: `${t.start_date} – ${t.end_date}`,
+            }))
+          );
+        }
+        if (remoteMatches && remoteMatches.length > 0) {
+          setFixtures(
+            remoteMatches.slice(0, 20).map((m, idx) => ({
+              id: m.id,
+              matchNumber: m.round_name || `Match ${idx + 1}`,
+              team1: m.team_a_name,
+              team2: m.team_b_name,
+              date: m.match_date || 'Scheduled',
+              venue: m.venue || 'Main Ground',
+              scorer: 'Assigned Scorer',
+              status: m.status === 'in_progress' ? 'live' : m.status,
+            }))
+          );
+        }
+      })
+      .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const savedRules = localStorage.getItem('cricketmitra_host_rules');
+      if (savedRules) setRulesPreset((prev) => ({ ...prev, ...JSON.parse(savedRules) }));
+      const savedExpenses = localStorage.getItem('cricketmitra_host_expenses');
+      if (savedExpenses) setExpensesList(JSON.parse(savedExpenses));
+      const savedSponsors = localStorage.getItem('cricketmitra_host_sponsors');
+      if (savedSponsors) setSponsorList(JSON.parse(savedSponsors));
+    } catch {
+      // ignore parse errors
+    }
+    if (isSupabaseConfigured && supabase) {
+      const s = getCurrentSession();
+      const ledgerKey = `host_ledger_${(s?.loginId || 'default').toLowerCase()}`;
+      supabase
+        .from('platform_settings')
+        .select('value')
+        .eq('key', ledgerKey)
+        .limit(1)
+        .single()
+        .then(({ data }) => {
+          const val = (data as any)?.value;
+          if (val) {
+            if (val.rulesPreset) setRulesPreset((prev) => ({ ...prev, ...val.rulesPreset }));
+            if (Array.isArray(val.expensesList)) setExpensesList(val.expensesList);
+            if (Array.isArray(val.sponsorList)) setSponsorList(val.sponsorList);
+          }
+        });
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem('cricketmitra_host_rules', JSON.stringify(rulesPreset));
+        localStorage.setItem('cricketmitra_host_expenses', JSON.stringify(expensesList));
+        localStorage.setItem('cricketmitra_host_sponsors', JSON.stringify(sponsorList));
+      } catch {}
+    }
+    if (isSupabaseConfigured && supabase && session?.loginId) {
+      const ledgerKey = `host_ledger_${session.loginId.toLowerCase()}`;
+      supabase
+        .from('platform_settings')
+        .upsert(
+          { key: ledgerKey, value: { rulesPreset, expensesList, sponsorList } },
+          { onConflict: 'key' }
+        )
+        .then(() => {});
+    }
+  }, [rulesPreset, expensesList, sponsorList, session?.loginId]);
 
   const handleOfficialNameChange = (name: string) => {
     const clean = name.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 10);
@@ -496,9 +587,22 @@ export default function OrganizerDashboardPage() {
         return;
       }
     }
+    const newApprovedCount = teamApplications.filter(
+      (t) => t.id === id || t.status === 'approved'
+    ).length;
     setTeamApplications((prev) =>
       prev.map((t) => (t.id === id ? { ...t, status: 'approved', paymentStatus: 'verified' } : t))
     );
+    setMyTournaments((prev) =>
+      prev.map((tr, idx) => (idx === 0 ? { ...tr, registeredTeams: newApprovedCount } : tr))
+    );
+    if (isSupabaseConfigured && supabase && myTournaments[0]?.id && /^[0-9a-f]{8}-/i.test(myTournaments[0].id)) {
+      supabase
+        .from('tournaments')
+        .update({ registered_teams_count: newApprovedCount })
+        .eq('id', myTournaments[0].id)
+        .then(() => {});
+    }
     setNotificationStatus(`✅ Spot Confirmed for ${target?.teamName}! UTR #${target?.utrNumber} verified. Entry approved.`);
 
     const cleanPhone = (target?.phone || '').replace(/\D/g, '');
@@ -632,10 +736,26 @@ export default function OrganizerDashboardPage() {
     setTimeout(() => setNotificationStatus(null), 4000);
   };
 
-  const assignScorerToFixture = (fixtureId: string, scorerName: string) => {
+  const assignScorerToFixture = async (fixtureId: string, scorerName: string) => {
+    const targetFx = fixtures.find((f) => f.id === fixtureId);
     setFixtures((prev) =>
       prev.map((f) => (f.id === fixtureId ? { ...f, scorer: scorerName } : f))
     );
+    if (isSupabaseConfigured && supabase && scorerName !== 'Unassigned') {
+      const acc = managedAccounts.find((a) => a.name === scorerName);
+      if (acc) {
+        const matchLabel = targetFx ? `${targetFx.matchNumber}: ${targetFx.team1} vs ${targetFx.team2}` : fixtureId;
+        await supabase
+          .from('managed_accounts')
+          .update({ assigned_match: matchLabel })
+          .eq('username', acc.username);
+        setManagedAccounts((prev) =>
+          prev.map((a) => (a.username === acc.username ? { ...a, assigned_match: matchLabel } : a))
+        );
+      }
+    }
+    setNotificationStatus(`✅ Assigned ${scorerName} to ${targetFx?.matchNumber || 'fixture'} & synced!`);
+    setTimeout(() => setNotificationStatus(null), 3000);
   };
 
   const triggerScheduleBroadcast = async () => {
@@ -1058,12 +1178,34 @@ export default function OrganizerDashboardPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {myTournaments.map((t) => (
                   <div key={t.id} className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4">
-                    <div className="flex items-center justify-between">
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${
-                        t.status === 'ongoing' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700'
-                      }`}>
-                        {t.status}
-                      </span>
+                    <div className="flex items-center justify-between gap-2">
+                      <select
+                        value={t.status}
+                        onChange={async (e) => {
+                          const nextStatus = e.target.value;
+                          setMyTournaments((prev) =>
+                            prev.map((item) => (item.id === t.id ? { ...item, status: nextStatus } : item))
+                          );
+                          if (/^[0-9a-f]{8}-/i.test(t.id)) {
+                            await updateTournamentStatusInDb(t.id, nextStatus);
+                          }
+                          setNotificationStatus(`✅ ${t.name} status updated to ${nextStatus.replace('_', ' ').toUpperCase()}`);
+                          setTimeout(() => setNotificationStatus(null), 3500);
+                        }}
+                        className={`text-[10px] font-black px-2.5 py-1 rounded-full uppercase border cursor-pointer ${
+                          t.status === 'ongoing'
+                            ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                            : t.status === 'completed'
+                            ? 'bg-amber-100 text-amber-900 border-amber-300'
+                            : 'bg-slate-100 text-slate-700 border-slate-300'
+                        }`}
+                      >
+                        <option value="registration_open">REGISTRATION OPEN</option>
+                        <option value="ongoing">ONGOING</option>
+                        <option value="registration_closed">REGISTRATION CLOSED</option>
+                        <option value="completed">COMPLETED</option>
+                        <option value="draft">DRAFT</option>
+                      </select>
                       <span className="text-xs text-slate-400 font-semibold">{t.dates}</span>
                     </div>
 
@@ -1342,7 +1484,7 @@ export default function OrganizerDashboardPage() {
                   <div className="flex items-end">
                     <button
                       type="button"
-                      onClick={() => {
+                      onClick={async () => {
                         const approved = teamApplications.filter((a) => a.status === 'approved');
                         if (approved.length < 2) {
                           setNotificationStatus('⚠️ Need at least 2 approved teams to auto-generate fixtures.');
@@ -1382,13 +1524,129 @@ export default function OrganizerDashboardPage() {
                             }
                           }
                         }
+
+                        // Persist auto-generated fixtures to Supabase matches table when configured
+                        let savedCount = 0;
+                        if (isSupabaseConfigured && supabase) {
+                          const activeTournId = myTournaments[0]?.id;
+                          const isUuid = activeTournId && /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(activeTournId);
+                          const rowsToInsert = generated.map((g, idx) => ({
+                            ...(isUuid ? { tournament_id: activeTournId } : {}),
+                            round_name: g.matchNumber,
+                            team_a_name: g.team1,
+                            team_b_name: g.team2,
+                            venue: g.venue,
+                            match_date: new Date(baseDate.getTime() + (idx + 1) * 86400000).toISOString().split('T')[0],
+                            overs: rulesPreset.oversPerInnings || 12,
+                            ball_type: rulesPreset.ballType || 'green_tennis',
+                            status: 'scheduled',
+                          }));
+                          const { data: insertedRows } = await supabase
+                            .from('matches')
+                            .insert(rowsToInsert)
+                            .select('id');
+                          if (insertedRows && insertedRows.length > 0) {
+                            savedCount = insertedRows.length;
+                            insertedRows.forEach((row: any, idx: number) => {
+                              if (generated[idx] && row?.id) generated[idx].id = row.id;
+                            });
+                          }
+                        }
+
                         setFixtures((prev) => [...prev, ...generated]);
-                        setNotificationStatus(`✅ Auto-generated ${generated.length} ${fixtureGenFormat.toUpperCase()} fixtures from ${approved.length} approved teams!`);
+                        setNotificationStatus(
+                          savedCount > 0
+                            ? `✅ Auto-generated & saved ${savedCount} ${fixtureGenFormat.toUpperCase()} fixtures to Supabase!`
+                            : `✅ Auto-generated ${generated.length} ${fixtureGenFormat.toUpperCase()} fixtures from ${approved.length} approved teams!`
+                        );
                         setTimeout(() => setNotificationStatus(null), 5000);
                       }}
                       className="w-full bg-[#16A36A] hover:bg-emerald-500 text-white font-black py-2.5 px-4 rounded-xl text-xs shadow active:scale-95 transition-all"
                     >
                       ⚡ Auto-Generate Fixtures ({teamApplications.filter((a) => a.status === 'approved').length} Teams)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const activeTournId = myTournaments[0]?.id || 'c1111111-1111-1111-1111-111111111111';
+                        const standingsRows = await getStandings(activeTournId).catch(() => []);
+                        const sourceEntries =
+                          standingsRows && standingsRows.length >= 2
+                            ? standingsRows.map((s: any) => ({
+                                team_id: s.team_id,
+                                team_name: s.team_name,
+                                points: s.points || 0,
+                                net_run_rate: Number(s.net_run_rate || 0),
+                                won: s.won || 0,
+                              }))
+                            : teamApplications
+                                .filter((a) => a.status === 'approved')
+                                .map((a, idx) => ({
+                                  team_id: a.id,
+                                  team_name: a.teamName,
+                                  points: 0,
+                                  net_run_rate: 0,
+                                  won: 0,
+                                  rank: idx + 1,
+                                }));
+
+                        const koFixtures = generateKnockoutFixtures(sourceEntries);
+                        if (koFixtures.length === 0) {
+                          setNotificationStatus('⚠️ Need at least 2 teams in standings/approved list to generate Knockouts.');
+                          setTimeout(() => setNotificationStatus(null), 4000);
+                          return;
+                        }
+
+                        const baseDate = new Date();
+                        const mapped = koFixtures.map((kf, idx) => ({
+                          id: `fx-ko-${Date.now()}-${idx}`,
+                          matchNumber: kf.round_name,
+                          team1: kf.team_a_name,
+                          team2: kf.team_b_name,
+                          venue: fixtureGenVenue || 'Main Ground',
+                          date: new Date(baseDate.getTime() + (idx + 1) * 86400000).toLocaleDateString('en-IN', {
+                            day: '2-digit',
+                            month: 'short',
+                            year: 'numeric',
+                          }),
+                          scorer: 'Unassigned',
+                          status: 'scheduled',
+                        }));
+
+                        if (isSupabaseConfigured && supabase) {
+                          const isUuid = activeTournId && /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(activeTournId);
+                          const { data: insertedKo } = await supabase
+                            .from('matches')
+                            .insert(
+                              mapped.map((g, idx) => ({
+                                ...(isUuid ? { tournament_id: activeTournId } : {}),
+                                round_name: g.matchNumber,
+                                team_a_name: g.team1,
+                                team_b_name: g.team2,
+                                venue: g.venue,
+                                match_date: new Date(baseDate.getTime() + (idx + 1) * 86400000)
+                                  .toISOString()
+                                  .split('T')[0],
+                                overs: rulesPreset.oversPerInnings || 12,
+                                ball_type: rulesPreset.ballType || 'green_tennis',
+                                status: 'scheduled',
+                              }))
+                            )
+                            .select('id');
+                          if (insertedKo) {
+                            insertedKo.forEach((row: any, idx: number) => {
+                              if (mapped[idx] && row?.id) mapped[idx].id = row.id;
+                            });
+                          }
+                        }
+
+                        setFixtures((prev) => [...prev, ...mapped]);
+                        setNotificationStatus(`🏆 Generated ${mapped.length} Knockout Playoffs (Semi-Finals & Final) from Standings!`);
+                        setTimeout(() => setNotificationStatus(null), 5000);
+                      }}
+                      className="w-full mt-2 bg-amber-400 hover:bg-amber-300 text-[#102D24] font-black py-2 px-4 rounded-xl text-xs shadow active:scale-95 transition-all"
+                    >
+                      🏆 Generate Semi-Finals &amp; Final from Standings
                     </button>
                   </div>
                 </div>
@@ -1396,20 +1654,45 @@ export default function OrganizerDashboardPage() {
 
               <TournamentScheduleManager />
               <BulkFixtureImporter
-                onImport={(rows) => {
-                  setFixtures((prev) => [
-                    ...prev,
-                    ...rows.map((r, i) => ({
-                      id: `fx-csv-${Date.now()}-${i}`,
-                      matchNumber: `Match ${prev.length + i + 1}`,
-                      team1: r.team1,
-                      team2: r.team2,
-                      venue: r.venue,
-                      date: r.date,
-                      scorer: 'Unassigned',
-                      status: 'scheduled',
-                    })),
-                  ]);
+                onImport={async (rows) => {
+                  const imported = rows.map((r, i) => ({
+                    id: `fx-csv-${Date.now()}-${i}`,
+                    matchNumber: `Match ${fixtures.length + i + 1}`,
+                    team1: r.team1,
+                    team2: r.team2,
+                    venue: r.venue,
+                    date: r.date,
+                    scorer: 'Unassigned',
+                    status: 'scheduled',
+                  }));
+                  if (isSupabaseConfigured && supabase) {
+                    const activeTournId = myTournaments[0]?.id;
+                    const isUuid = activeTournId && /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(activeTournId);
+                    const { data: insertedCsv } = await supabase
+                      .from('matches')
+                      .insert(
+                        imported.map((g) => ({
+                          ...(isUuid ? { tournament_id: activeTournId } : {}),
+                          round_name: g.matchNumber,
+                          team_a_name: g.team1,
+                          team_b_name: g.team2,
+                          venue: g.venue || 'Main Ground',
+                          match_date: g.date || new Date().toISOString().split('T')[0],
+                          overs: rulesPreset.oversPerInnings || 12,
+                          ball_type: rulesPreset.ballType || 'green_tennis',
+                          status: 'scheduled',
+                        }))
+                      )
+                      .select('id');
+                    if (insertedCsv) {
+                      insertedCsv.forEach((row: any, idx: number) => {
+                        if (imported[idx] && row?.id) imported[idx].id = row.id;
+                      });
+                    }
+                  }
+                  setFixtures((prev) => [...prev, ...imported]);
+                  setNotificationStatus(`✅ Imported & saved ${imported.length} CSV fixture(s) to Supabase!`);
+                  setTimeout(() => setNotificationStatus(null), 4000);
                 }}
               />
 
@@ -1472,6 +1755,16 @@ export default function OrganizerDashboardPage() {
                           </Link>
                         )}
 
+                        {fx.status === 'completed' && (
+                          <Link
+                            href={`/match/${fx.id}`}
+                            className="bg-[#102D24] hover:bg-[#16A36A] text-white font-black px-4 py-2 rounded-xl text-xs flex items-center gap-1.5 shadow active:scale-95 transition-all"
+                          >
+                            <Trophy size={13} />
+                            <span>View Scorecard →</span>
+                          </Link>
+                        )}
+
                         <select
                           value={fx.scorer}
                           onChange={(e) => assignScorerToFixture(fx.id, e.target.value)}
@@ -1486,6 +1779,51 @@ export default function OrganizerDashboardPage() {
                               </option>
                             ))}
                         </select>
+
+                        {fx.status === 'scheduled' && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const newDate = window.prompt('Enter new Match Date (e.g. 2026-12-15 or 15 Dec 2026):', fx.date);
+                                if (!newDate) return;
+                                const newVenue = window.prompt('Enter Ground / Venue:', fx.venue);
+                                if (!newVenue) return;
+                                setFixtures((prev) =>
+                                  prev.map((item) =>
+                                    item.id === fx.id ? { ...item, date: newDate.trim(), venue: newVenue.trim() } : item
+                                  )
+                                );
+                                if (isSupabaseConfigured && supabase && /^[0-9a-f]{8}-/i.test(fx.id)) {
+                                  await supabase
+                                    .from('matches')
+                                    .update({ match_date: newDate.trim(), venue: newVenue.trim() })
+                                    .eq('id', fx.id);
+                                }
+                                setNotificationStatus(`📅 Rescheduled ${fx.matchNumber} to ${newDate.trim()} (${newVenue.trim()})`);
+                                setTimeout(() => setNotificationStatus(null), 4000);
+                              }}
+                              className="px-2.5 py-2 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold text-xs"
+                            >
+                              Reschedule
+                            </button>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                if (!window.confirm(`Delete ${fx.matchNumber} (${fx.team1} vs ${fx.team2})?`)) return;
+                                setFixtures((prev) => prev.filter((item) => item.id !== fx.id));
+                                if (isSupabaseConfigured && supabase && /^[0-9a-f]{8}-/i.test(fx.id)) {
+                                  await supabase.from('matches').delete().eq('id', fx.id);
+                                }
+                                setNotificationStatus(`🗑️ Deleted fixture ${fx.matchNumber}.`);
+                                setTimeout(() => setNotificationStatus(null), 3000);
+                              }}
+                              className="px-2.5 py-2 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 font-bold text-xs"
+                            >
+                              Delete
+                            </button>
+                          </>
+                        )}
                       </div>
                     </div>
                   ))}

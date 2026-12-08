@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Award, Printer, X } from 'lucide-react';
+import { Award, Printer, X, Download } from 'lucide-react';
 
 interface AwardCertificateModalProps {
   matchTitle: string;
@@ -97,7 +97,37 @@ export default function AwardCertificateModal({
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 print:hidden">
+            <div className="flex flex-wrap justify-end gap-2 print:hidden">
+              <button
+                type="button"
+                onClick={() => {
+                  const certText = [
+                    '==============================================',
+                    '      CRICKETMITRA OFFICIAL RECOGNITION',
+                    '==============================================',
+                    `Award     : ${awardTitle}`,
+                    `Winner    : ${winnerName || 'Star Player'}`,
+                    `Match     : ${matchTitle}`,
+                    `Venue     : ${venue}`,
+                    `Date      : ${new Date().toLocaleDateString('en-IN')}`,
+                    '==============================================',
+                  ].join('\n');
+                  navigator.clipboard?.writeText(certText);
+                  const blob = new Blob([certText], { type: 'text/plain;charset=utf-8' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = `CricketMitra-${selectedAward}-${(winnerName || 'Winner').replace(/[^a-z0-9]+/gi, '-')}.txt`;
+                  document.body.appendChild(a);
+                  a.click();
+                  document.body.removeChild(a);
+                  URL.revokeObjectURL(url);
+                }}
+                className="bg-[#102D24] hover:bg-slate-800 text-white text-xs font-black px-4 py-2.5 rounded-xl flex items-center gap-1.5 cursor-pointer"
+              >
+                <Download size={14} />
+                <span>Download Certificate</span>
+              </button>
               <button
                 type="button"
                 onClick={() => window.print()}

@@ -1,6 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
 import LiveMatchCard from '../../components/LiveMatchCard';
+import { LiveMatchAutoRefresh } from '../../components/LiveMatchAutoRefresh';
 import { getAllMatches, getScoreSnapshot } from '../../lib/supabaseClient';
 import { Activity, Calendar, Trophy, ArrowRight } from 'lucide-react';
 
@@ -21,9 +22,12 @@ export default async function MatchesPage() {
         <div className="text-xs font-bold text-[#16A36A] uppercase tracking-wider">
           Match Center
         </div>
-        <h1 className="text-3xl font-black text-[#102D24] tracking-tight">
-          Matches & Results
-        </h1>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className="text-3xl font-black text-[#102D24] tracking-tight">
+            Matches & Results
+          </h1>
+          <LiveMatchAutoRefresh isLive={liveMatches.length > 0} />
+        </div>
         <p className="text-xs sm:text-sm text-slate-500 mt-1">
           Live games, fixtures, and verified scorecards from active cricket tournaments.
         </p>

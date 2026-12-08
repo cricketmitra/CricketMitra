@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -15,6 +15,8 @@ import { cricketStore, MobileTournament } from '../lib/cricketStore';
 import {
   insertSupabaseRegistration,
   createMobileManagedAccount,
+  fetchMobileTournaments,
+  fetchMobileRegistrations,
 } from '../lib/supabaseMobile';
 
 export default function MobileTournamentsScreen() {
@@ -32,8 +34,76 @@ export default function MobileTournamentsScreen() {
   const [captainPassword, setCaptainPassword] = useState('');
   const [utrNumber, setUtrNumber] = useState('');
   const [isReEntry, setIsReEntry] = useState(false);
+  const [remoteTournaments, setRemoteTournaments] = useState<MobileTournament[]>([]);
 
-  const tournaments = cricketStore.getAllTournaments();
+  const loadRemoteTournaments = useCallback(async () => {
+    try {
+      const [rows, regs] = await Promise.all([
+        fetchMobileTournaments(),
+        fetchMobileRegistrations(),
+      ]);
+      if (rows && rows.length > 0) {
+        const mapped: MobileTournament[] = rows.map((t: any) => {
+          const tRegs = (regs || []).filter((r: any) => r.tournament_id === t.id);
+          const pd = t.prize_details || {};
+          return {
+            id: t.id,
+            name: t.name,
+            locality: t.venue_name || 'Local Ground',
+            dates: `${t.start_date || ''} – ${t.end_date || ''}`,
+            status:
+              t.status === 'in_progress'
+                ? 'ongoing'
+                : t.status === 'completed'
+                ? 'completed'
+                : 'registration_open',
+            prize: `₹${Number(t.prize_first || 0).toLocaleString('en-IN')}`,
+            entryFee: `₹${Number(t.entry_fee || 0).toLocaleString('en-IN')}`,
+            advanceDeposit: Number(pd.advance_deposit_fee || 0),
+            organizerUpiId: pd.organizer_upi_id || 'sarotiya.sports@upi',
+            teamLimit: Number(t.team_limit || 16),
+            overs: `${t.overs || 12} Overs`,
+            ballType: String(t.ball_type || '').toLowerCase().includes('leather') ? 'Leather' : 'Tennis',
+            hostName: t.organizer_name || 'Tournament Host',
+            hostPhone: t.contact_number || '+91 98765 43210',
+            rules: {
+              allowReEntry: Boolean(t.allow_team_reentry),
+              allowMultiTeamPlayer: Boolean(t.allow_multi_team_player_in_same_tournament),
+              allowMultiTournamentPlayer: true,
+              maxSquadSize: 16,
+              minSquadSize: 11,
+            },
+            teamsCount: t.team_limit || 16,
+            registeredTeams: tRegs.map((r: any) => ({
+              id: r.id,
+              name: r.team_name,
+              captain: r.captain_name,
+              captainPhone: r.captain_phone || '',
+              isReEntry: false,
+              utrNumber: r.utr_number,
+              rejectionReason: r.status === 'rejected' ? r.notes : undefined,
+              status:
+                r.status === 'approved'
+                  ? 'approved'
+                  : r.status === 'rejected'
+                  ? 'rejected'
+                  : 'pending',
+            })),
+          };
+        });
+        setRemoteTournaments(mapped);
+      }
+    } catch {
+      // Fallback to local cricketStore
+    }
+  }, []);
+
+  useEffect(() => {
+    loadRemoteTournaments();
+  }, [loadRemoteTournaments]);
+
+  const tournaments =
+    remoteTournaments.length > 0 ? remoteTournaments : cricketStore.getAllTournaments();
 
   const filteredTournaments = tournaments.filter((t) => {
     if (filter === 'all') return true;
@@ -63,17 +133,31 @@ export default function MobileTournamentsScreen() {
     );
 
     if (result.success) {
+      const hasUtr = utrNumber.trim().length > 0;
+      const numericEntryFee = Number(String(selectedTournament.entryFee).replace(/[^0-9.]/g, '')) || 0;
+      const paidAmt = hasUtr
+        ? (selectedTournament.advanceDeposit || 0) > 0
+          ? selectedTournament.advanceDeposit!
+          : numericEntryFee
+        : 0;
       const savedRemote = await insertSupabaseRegistration({
         tournament_id: selectedTournament.id,
         team_name: teamName.trim(),
         captain_name: captainName.trim(),
         captain_phone: captainPhone.trim(),
         city_village: selectedTournament.locality,
+        utr_number: utrNumber.trim() || 'CASH_ON_GROUND',
+        payment_method: hasUtr ? 'upi' : 'cash',
+        amount_paid: paidAmt,
+        payment_status: hasUtr ? 'verified' : 'pay_on_ground',
+        notes: isReEntry ? '[RE-ENTRY] Registered via Mobile App' : 'Registered via Mobile App',
+        isReEntry,
       });
-      if (!savedRemote) {
+      if (!savedRemote.ok) {
         Alert.alert(
-          'Database Error',
-          'Could not save team registration to live database. Please check your connection and try again.'
+          'Registration Error',
+          savedRemote.error ||
+            'Could not save team registration to live database. Please check your connection and try again.'
         );
         return;
       }
@@ -139,7 +223,9 @@ export default function MobileTournamentsScreen() {
             refreshing={refreshing}
             onRefresh={() => {
               setRefreshing(true);
-              cricketStore.syncFromSupabase().finally(() => setRefreshing(false));
+              Promise.all([cricketStore.syncFromSupabase(), loadRemoteTournaments()]).finally(() =>
+                setRefreshing(false)
+              );
             }}
             colors={['#16A36A']}
           />

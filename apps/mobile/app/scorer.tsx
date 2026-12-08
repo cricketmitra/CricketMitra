@@ -19,6 +19,7 @@ import {
   syncMobileScoreToSupabase,
   completeMobileMatchInSupabase,
   fetchMobileLiveMatchesWithSnapshots,
+  fetchMobileLockedXI,
   MobileLiveMatchItem,
 } from '../lib/supabaseMobile';
 import { BallEventInput } from '@cricketmitra/shared';
@@ -54,12 +55,25 @@ export default function MobileScorerScreen() {
   const [qrCheckInOpen, setQrCheckInOpen] = useState(false);
   const [qrPassCode, setQrPassCode] = useState('');
   const [qrVerifiedMsg, setQrVerifiedMsg] = useState<string | null>(null);
+  const [lockedXIInfo, setLockedXIInfo] = useState<{
+    teamName?: string;
+    players?: string[];
+    impactPlayer?: string;
+    tossPreference?: string;
+  } | null>(null);
 
   useEffect(() => {
     const unsubscribe = authStore.subscribe((user) => {
       setCurrentUser(user);
     });
     offlineScoringDb.getPendingCount(selectedMatchId).then(setPendingSync);
+    fetchMobileLockedXI().then((xi) => {
+      if (xi && Array.isArray(xi.players) && xi.players.length > 0) {
+        setLockedXIInfo(xi);
+        if (xi.players[0]) setStrikerName(xi.players[0]);
+        if (xi.players[1]) setNonStrikerName(xi.players[1]);
+      }
+    });
     fetchMobileLiveMatchesWithSnapshots().then((list) => {
       const user = authStore.getCurrentUser();
       const assignedTourn = (user.teams[0] || '').trim().toLowerCase();
@@ -162,13 +176,10 @@ export default function MobileScorerScreen() {
       bowlerName,
     }).catch(() => false);
     if (!synced) {
-      Alert.alert(
-        'Database Save Error',
-        'Live score could not be saved to Supabase. Please check your internet connection.'
-      );
+      setPendingSync((prev) => prev + 1);
+    } else {
+      setPendingSync(0);
     }
-    const pending = await offlineScoringDb.getPendingCount('m-spl-07');
-    setPendingSync(pending);
     setExtraType('none');
 
     // Auto rotate strike on odd runs XOR end-of-over swap
@@ -440,6 +451,17 @@ export default function MobileScorerScreen() {
             ))}
           </View>
         </ScrollView>
+      )}
+      {/* Synced Playing XI & Toss Banner */}
+      {lockedXIInfo && (
+        <View style={{ backgroundColor: '#ECFDF5', borderColor: '#6EE7B7', borderWidth: 1, borderRadius: 12, padding: 10, marginHorizontal: 16, marginBottom: 8 }}>
+          <Text style={{ fontSize: 11, fontWeight: '900', color: '#065F46' }}>
+            📋 Synced Playing XI ({lockedXIInfo.teamName || 'Team'}) • Toss Call: {lockedXIInfo.tossPreference || 'Bat First'}
+          </Text>
+          <Text style={{ fontSize: 10, color: '#047857', marginTop: 2 }} numberOfLines={1}>
+            XI: {(lockedXIInfo.players || []).join(', ')}
+          </Text>
+        </View>
       )}
       {/* High Contrast Sunlight Score Banner */}
       <View style={[styles.scoreBanner, sunlightMode && { backgroundColor: '#000000', borderWidth: 2, borderColor: '#FDE047' }]}>

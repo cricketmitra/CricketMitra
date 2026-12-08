@@ -83,6 +83,32 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
     }
   }, [initialSnapshot.match_id, initialSnapshot.last_updated]);
 
+  // Real-time browser Online/Offline listener + auto-flush queued balls
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    setIsOnline(navigator.onLine);
+    const handleOnline = () => {
+      setIsOnline(true);
+      setPendingSyncCount((prev) => {
+        if (prev > 0) {
+          updateScoreSnapshot(snapshot.match_id, snapshot);
+          setLastActionMessage(`✅ Back Online! Synced ${prev} queued ball(s) to cloud.`);
+        }
+        return 0;
+      });
+    };
+    const handleOffline = () => {
+      setIsOnline(false);
+      setLastActionMessage('🟡 Offline Mode — Balls are saved locally & queued for sync.');
+    };
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, [snapshot]);
+
   // Submit scoring delivery
   const handleScoreBall = (runsBat: number, isWicket = false, overrideExtra?: ExtraType) => {
     const activeExtra = overrideExtra ?? extraType;
@@ -156,7 +182,38 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
     }
 
     if (result.isMatchComplete && result.winMessage) {
-      setLastActionMessage(`🏆 Match Finished: ${result.winMessage}`);
+      setLastActionMessage(`🏆 Match Finished: ${result.winMessage} — Auto-updating Standings...`);
+      const battingWon =
+        nextState.target_runs !== undefined && nextState.total_runs >= nextState.target_runs;
+      const winnerId = battingWon ? nextState.batting_team_id : nextState.bowling_team_id;
+      const loserId = battingWon ? nextState.bowling_team_id : nextState.batting_team_id;
+      const firstInningsRuns = nextState.target_runs ? nextState.target_runs - 1 : 0;
+      completeMatchAndStandingsInDb({
+        matchId: nextState.match_id,
+        winnerTeamId: winnerId,
+        loserTeamId: loserId,
+        winMargin: result.winMessage,
+        winnerRuns: battingWon ? nextState.total_runs : firstInningsRuns,
+        winnerOversDecimal: battingWon ? Math.max(0.1, nextState.legal_balls / 6) : nextState.max_overs,
+        loserRuns: battingWon ? firstInningsRuns : nextState.total_runs,
+        loserOversDecimal: battingWon ? nextState.max_overs : Math.max(0.1, nextState.legal_balls / 6),
+        playerUpdates: [
+          {
+            playerName: nextState.current_striker.player_name,
+            runs: nextState.current_striker.runs,
+            balls: nextState.current_striker.balls,
+          },
+          {
+            playerName: nextState.current_non_striker.player_name,
+            runs: nextState.current_non_striker.runs,
+            balls: nextState.current_non_striker.balls,
+          },
+          {
+            playerName: nextState.current_bowler.player_name,
+            wickets: nextState.current_bowler.wickets,
+          },
+        ],
+      }).catch(() => {});
     } else if (result.isOverComplete) {
       setLastActionMessage('🔔 Over Completed! Please select the next bowler.');
       setPlayerEditTarget('bowler');
@@ -173,7 +230,10 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
   // Undo Last Ball
   const handleUndo = () => {
     if (history.length <= 1) return;
-    const previousSnapshot = history[history.length - 1];
+    const previousSnapshot: MatchScoreSnapshot = {
+      ...history[history.length - 1],
+      last_updated: new Date().toISOString(),
+    };
     setHistory((prev) => prev.slice(0, -1));
     setSnapshot(previousSnapshot);
     updateScoreSnapshot(snapshot.match_id, previousSnapshot);

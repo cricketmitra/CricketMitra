@@ -23,6 +23,7 @@ import {
 export default function RankingsPage() {
   const [players, setPlayers] = useState<Player[]>([]);
   const [loading, setLoading] = useState(true);
+  const [selectedLocality, setSelectedLocality] = useState<string>('ALL');
   const [activeCategory, setActiveCategory] = useState<
     'runs' | 'wickets' | 'strike_rate' | 'sixes' | 'economy' | 'matches' | 'milestones' | 'fielding'
   >('runs');
@@ -34,23 +35,29 @@ export default function RankingsPage() {
     });
   }, []);
 
+  const localities = Array.from(new Set(players.map((p) => p.city).filter(Boolean))).sort();
+  const filteredPlayers =
+    selectedLocality === 'ALL'
+      ? players
+      : players.filter((p) => p.city === selectedLocality);
+
   // Top 10 Leaderboards
-  const top10Runs = [...players].sort((a, b) => b.runs - a.runs).slice(0, 10);
-  const top10Wickets = [...players].sort((a, b) => b.wickets - a.wickets).slice(0, 10);
-  const top10StrikeRate = [...players]
+  const top10Runs = [...filteredPlayers].sort((a, b) => b.runs - a.runs).slice(0, 10);
+  const top10Wickets = [...filteredPlayers].sort((a, b) => b.wickets - a.wickets).slice(0, 10);
+  const top10StrikeRate = [...filteredPlayers]
     .filter((p) => p.runs >= 80)
     .sort((a, b) => b.batting_strike_rate - a.batting_strike_rate)
     .slice(0, 10);
-  const top10Sixes = [...players].sort((a, b) => b.sixes - a.sixes).slice(0, 10);
-  const top10Economy = [...players]
+  const top10Sixes = [...filteredPlayers].sort((a, b) => b.sixes - a.sixes).slice(0, 10);
+  const top10Economy = [...filteredPlayers]
     .filter((p) => p.overs_bowled >= 8)
     .sort((a, b) => a.bowling_economy - b.bowling_economy)
     .slice(0, 10);
-  const top10Matches = [...players].sort((a, b) => b.matches - a.matches).slice(0, 10);
-  const top10Milestones = [...players]
+  const top10Matches = [...filteredPlayers].sort((a, b) => b.matches - a.matches).slice(0, 10);
+  const top10Milestones = [...filteredPlayers]
     .sort((a, b) => b.hundreds * 2 + b.fifties - (a.hundreds * 2 + a.fifties))
     .slice(0, 10);
-  const top10Fielding = [...players]
+  const top10Fielding = [...filteredPlayers]
     .sort((a, b) => b.catches + b.run_outs + b.stumpings - (a.catches + a.run_outs + a.stumpings))
     .slice(0, 10);
 
@@ -167,6 +174,28 @@ export default function RankingsPage() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-black text-[#102D24]">
+            Player Leaderboards &amp; Rankings
+          </h1>
+          <p className="text-xs text-slate-500 mt-1">
+            Filter top performers by village, block, or city across batting, bowling, and fielding.
+          </p>
+        </div>
+        <select
+          value={selectedLocality}
+          onChange={(e) => setSelectedLocality(e.target.value)}
+          className="px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-[#102D24] shadow-xs"
+        >
+          <option value="ALL">All Localities ({players.length} Players)</option>
+          {localities.map((loc) => (
+            <option key={loc} value={loc}>
+              📍 {loc}
+            </option>
+          ))}
+        </select>
+      </div>
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-5">
         <div>

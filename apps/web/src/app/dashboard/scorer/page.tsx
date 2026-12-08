@@ -95,7 +95,7 @@ export default function ScorerDashboardPage() {
     Promise.all([getAllMatches(), getTournaments()]).then(([allMatches, allTournaments]) => {
       const tournMap = new Map(allTournaments.map((t) => [t.id, t.name]));
       const assignedTourn = (activeSession?.tournamentName || '').trim().toLowerCase();
-      const filtered =
+      const matched =
         activeSession?.role === 'scorer' &&
         assignedTourn &&
         assignedTourn !== 'all tournaments' &&
@@ -105,6 +105,7 @@ export default function ScorerDashboardPage() {
               return tName.includes(assignedTourn) || assignedTourn.includes(tName);
             })
           : allMatches;
+      const filtered = matched.length > 0 ? matched : allMatches;
 
       setLiveAssignedMatches(
         filtered.map((m) => ({

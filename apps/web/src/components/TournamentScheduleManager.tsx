@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { getAllMatches } from '../lib/supabaseClient';
 import {
   Trophy,
   Calendar,
@@ -115,6 +116,45 @@ export function TournamentScheduleManager() {
     sf2: { team1: 'Mahagama Royals', team2: 'Godda Warriors', winner: 'Mahagama Royals', date: '16 Feb 2026', time: '01:30 PM' },
     finalMatch: { team1: 'Sarotiya Super Kings', team2: 'Mahagama Royals', winner: '', date: '17 Feb 2026', time: '01:00 PM' },
   });
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const savedBracket = localStorage.getItem('cricketmitra_playoff_bracket');
+        if (savedBracket) setPlayoffs(JSON.parse(savedBracket));
+      } catch {}
+    }
+    getAllMatches()
+      .then((remote) => {
+        if (remote && remote.length > 0) {
+          setLeagueMatches(
+            remote.slice(0, 14).map((m, idx) => ({
+              id: m.id,
+              stage: 'league',
+              stageName: m.round_name || `Match ${idx + 1}`,
+              matchNumber: idx + 1,
+              pool: idx % 2 === 0 ? 'Pool A' : 'Pool B',
+              team1: m.team_a_name,
+              team2: m.team_b_name,
+              date: m.match_date || 'Scheduled',
+              timeSlot: '10:00 AM',
+              venue: m.venue || 'Main Ground',
+              status: m.status === 'in_progress' ? 'live' : m.status === 'completed' ? 'completed' : 'upcoming',
+              scoreSummary: m.win_margin || undefined,
+            }))
+          );
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem('cricketmitra_playoff_bracket', JSON.stringify(playoffs));
+      } catch {}
+    }
+  }, [playoffs]);
 
   // Advance winner in playoff bracket
   const setWinner = (matchKey: 'qf1' | 'qf2' | 'qf3' | 'qf4' | 'sf1' | 'sf2' | 'finalMatch', winnerTeam: string) => {

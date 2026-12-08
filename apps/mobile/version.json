@@ -1,6 +1,6 @@
 {
-  "versionCode": 56,
-  "versionName": "1.0.55",
+  "versionCode": 62,
+  "versionName": "1.0.61",
   "apkUrl": "https://github.com/cricketmitra/CricketMitra/releases/latest/download/app-release.apk",
   "changelog": [
     "Host Entry Fee Payment Rule (Mandatory Minimum Advance vs Optional Pay on Ground)",

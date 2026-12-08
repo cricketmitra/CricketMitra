@@ -85,6 +85,7 @@ export default function TournamentTeamRegisterPage() {
   const [utrNumber, setUtrNumber] = useState('');
   const [copiedUpi, setCopiedUpi] = useState(false);
   const [declaredRules, setDeclaredRules] = useState(false);
+  const [isReEntry, setIsReEntry] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
   // Squad Members (Default 11 slots)
@@ -144,7 +145,10 @@ export default function TournamentTeamRegisterPage() {
   };
 
   const handleCopyUpi = () => {
-    const upi = (tournament as any)?.organizer_upi_id || 'sarotiya.sports@upi';
+    const upi =
+      (tournament as any)?.organizer_upi_id ||
+      (tournament?.prize_details as any)?.organizer_upi_id ||
+      'sarotiya.sports@upi';
     navigator.clipboard.writeText(upi);
     setCopiedUpi(true);
     setTimeout(() => setCopiedUpi(false), 2000);
@@ -198,6 +202,15 @@ export default function TournamentTeamRegisterPage() {
       captainPhone.replace(/\D/g, '') ||
       `team_${teamName.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8)}`;
 
+    const paidAmount =
+      isReEntry && (tournament as any)?.team_reentry_fee
+        ? Number((tournament as any).team_reentry_fee)
+        : paymentMethod === 'upi'
+        ? advanceRequired > 0
+          ? advanceRequired
+          : tournament?.entry_fee || 0
+        : 0;
+
     const payload = {
       tournament_id: tournament?.id,
       team_name: teamName.trim(),
@@ -207,10 +220,10 @@ export default function TournamentTeamRegisterPage() {
       logo_url: logoUrl || '/favicon.svg',
       utr_number: utrNumber.trim() || 'CASH_ON_GROUND',
       payment_method: paymentMethod,
-      amount_paid: paymentMethod === 'upi' ? tournament?.entry_fee || 0 : 0,
+      amount_paid: paidAmount,
       status: 'pending_approval',
       payment_status: paymentMethod === 'upi' ? 'verified' : 'pay_on_ground',
-      notes: `Registered via Web Portal. Email: ${captainEmail.trim() || 'N/A'}. Manager: ${managerName || 'N/A'} (${managerPhone || 'N/A'}). Account: ${cleanTeamLoginId.toLowerCase()}`,
+      notes: `${isReEntry ? '[RE-ENTRY] ' : ''}Registered via Web Portal. Email: ${captainEmail.trim() || 'N/A'}. Manager: ${managerName || 'N/A'} (${managerPhone || 'N/A'}). Account: ${cleanTeamLoginId.toLowerCase()}`,
       squad: validPlayers,
     };
 
@@ -229,10 +242,28 @@ export default function TournamentTeamRegisterPage() {
 
     try {
       if (isSupabaseConfigured && supabase && tournament?.id) {
-        await supabase.from('tournament_registrations').insert([payload]);
+        if (!isReEntry) {
+          const { data: dupRows } = await supabase
+            .from('tournament_registrations')
+            .select('id, team_name')
+            .eq('tournament_id', tournament.id)
+            .ilike('team_name', teamName.trim());
+          if (dupRows && dupRows.length > 0) {
+            setFormError(`Team "${teamName.trim()}" is already registered in this tournament.`);
+            return;
+          }
+        }
+        const { error: insertError } = await supabase
+          .from('tournament_registrations')
+          .insert([payload]);
+        if (insertError) {
+          setFormError(`Database Error: Could not submit registration (${insertError.message}).`);
+          return;
+        }
       }
-    } catch (err) {
-      console.warn('Could not insert to remote Supabase, proceeding with confirmation:', err);
+    } catch (err: any) {
+      setFormError(`Registration failed: ${err?.message || 'Unable to reach Supabase.'}`);
+      return;
     }
 
     // 1. Create Team Manager Account in Supabase & LocalStorage
@@ -405,9 +436,15 @@ export default function TournamentTeamRegisterPage() {
     );
   }
 
-  const organizerUpi = (tournament as any)?.organizer_upi_id || 'sarotiya.sports@upi';
+  const organizerUpi =
+    (tournament as any)?.organizer_upi_id ||
+    (tournament?.prize_details as any)?.organizer_upi_id ||
+    'sarotiya.sports@upi';
   const entryFee = tournament?.entry_fee || 0;
-  const advanceRequired = (tournament as any)?.advance_deposit_fee || 0;
+  const advanceRequired =
+    (tournament as any)?.advance_deposit_fee ??
+    (tournament?.prize_details as any)?.advance_deposit_fee ??
+    0;
   const qrPayAmount = advanceRequired > 0 ? advanceRequired : entryFee;
   const upiUri = `upi://pay?pa=${encodeURIComponent(organizerUpi)}&pn=${encodeURIComponent(
     tournament?.name || 'Cricket Tournament'
@@ -924,7 +961,7 @@ export default function TournamentTeamRegisterPage() {
                       <CreditCard size={15} />
                       <span>UPI Online</span>
                     </button>
-                    {Number((tournament as any)?.advance_deposit_fee ?? 0) === 0 && (
+                    {advanceRequired === 0 && (
                       <button
                         type="button"
                         onClick={() => setPaymentMethod('cash')}
@@ -940,6 +977,25 @@ export default function TournamentTeamRegisterPage() {
                     )}
                   </div>
                 </div>
+
+                {(tournament as any)?.allow_team_reentry && (
+                  <label className="flex items-start gap-2.5 p-3 rounded-xl bg-amber-50 border border-amber-200 cursor-pointer text-xs">
+                    <input
+                      type="checkbox"
+                      checked={isReEntry}
+                      onChange={(e) => setIsReEntry(e.target.checked)}
+                      className="mt-0.5 accent-[#16A36A]"
+                    />
+                    <div>
+                      <div className="font-black text-amber-950">
+                        Re-Entry Team Registration (Fee: ₹{(tournament as any)?.team_reentry_fee || entryFee})
+                      </div>
+                      <div className="text-amber-800 text-[11px]">
+                        Check this if your team was eliminated earlier and is re-entering under Host rules.
+                      </div>
+                    </div>
+                  </label>
+                )}
 
                 {paymentMethod === 'upi' && (
                   <div>

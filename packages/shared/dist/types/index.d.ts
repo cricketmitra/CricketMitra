@@ -62,6 +62,8 @@ export interface Tournament {
     registration_start_date: string;
     registration_end_date: string;
     entry_fee: number;
+    advance_deposit_fee?: number;
+    organizer_upi_id?: string;
     prize_first: number;
     prize_second?: number;
     prize_third?: number;
@@ -72,6 +74,11 @@ export interface Tournament {
         man_of_the_series?: string;
         best_batsman?: string;
         best_bowler?: string;
+        organizer_upi_id?: string;
+        advance_deposit_fee?: number;
+        lbw_rule?: string;
+        free_hit_rule?: string;
+        locality_rule?: string;
         other_awards?: string[];
     };
     format: TournamentFormat;

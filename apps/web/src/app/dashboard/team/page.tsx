@@ -166,10 +166,67 @@ export default function TeamCaptainDashboardPage() {
     const s = getCurrentSession();
     setSession(s);
     setAuthChecked(true);
+    if (s?.teamName) {
+      setTeamName(s.teamName);
+      setShortCode(
+        s.teamName
+          .split(/\s+/)
+          .map((w) => w[0])
+          .join('')
+          .toUpperCase()
+          .slice(0, 4) || 'TEAM'
+      );
+    }
+    if (s?.phone) setCaptainPhone(s.phone);
+    if (s?.locality) setHomeGround(s.locality);
+    if (typeof window !== 'undefined') {
+      try {
+        const savedSettings = localStorage.getItem(
+          `cricketmitra_team_settings_${(s?.loginId || 'default').toLowerCase()}`
+        );
+        if (savedSettings) {
+          const parsed = JSON.parse(savedSettings);
+          if (parsed.teamName) setTeamName(parsed.teamName);
+          if (parsed.shortCode) setShortCode(parsed.shortCode);
+          if (parsed.homeGround) setHomeGround(parsed.homeGround);
+          if (parsed.captainPhone) setCaptainPhone(parsed.captainPhone);
+          if (parsed.primaryColor) setPrimaryColor(parsed.primaryColor);
+          if (parsed.secondaryColor) setSecondaryColor(parsed.secondaryColor);
+          if (parsed.teamLogoUrl) setTeamLogoUrl(parsed.teamLogoUrl);
+        }
+      } catch {}
+    }
+
     getTournamentRegistrations()
       .then((rows) => {
         if (rows && rows.length > 0) {
           setLiveRegistrations(rows);
+          const myReg = rows.find(
+            (r) =>
+              (s?.teamName && r.team_name.toLowerCase() === s.teamName.toLowerCase()) ||
+              (s?.phone && r.captain_phone === s.phone) ||
+              (s?.loginId && r.notes?.toLowerCase().includes(s.loginId.toLowerCase()))
+          );
+          if (myReg) {
+            setTeamName(myReg.team_name);
+            if (myReg.captain_phone) setCaptainPhone(myReg.captain_phone);
+            if (myReg.city_village) setHomeGround(myReg.city_village);
+            if (myReg.squad && myReg.squad.length > 0) {
+              setSquad(
+                myReg.squad.map((p: any, idx: number) => ({
+                  id: `reg-p-${idx + 1}`,
+                  name: p.name,
+                  role: p.role || 'All-Rounder',
+                  batting: 'Right Hand',
+                  bowling: 'Right-arm Medium',
+                  runs: 0,
+                  wickets: 0,
+                  inPlayingXI: idx < 11,
+                  jersey: p.jersey || idx + 1,
+                }))
+              );
+            }
+          }
         }
       })
       .catch(() => {});
@@ -230,6 +287,29 @@ export default function TeamCaptainDashboardPage() {
     });
   };
 
+  const persistSquad = async (nextSquad: typeof squad) => {
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem(`cricketmitra_captain_squad_${teamName.toLowerCase()}`, JSON.stringify(nextSquad));
+      } catch {}
+    }
+    if (isSupabaseConfigured && supabase && liveRegistrations.length > 0) {
+      const targetReg = liveRegistrations.find(
+        (r) =>
+          r.team_name.toLowerCase() === teamName.toLowerCase() ||
+          (session?.phone && r.captain_phone === session.phone)
+      );
+      if (targetReg) {
+        await supabase
+          .from('tournament_registrations')
+          .update({
+            squad: nextSquad.map((p) => ({ name: p.name, role: p.role, jersey: p.jersey })),
+          })
+          .eq('id', targetReg.id);
+      }
+    }
+  };
+
   const handleTogglePlayingXI = (id: string) => {
     if (playingXILocked) {
       setTeamNotice('Playing XI is locked for today’s match. Unlock first to edit.');
@@ -252,9 +332,9 @@ export default function TeamCaptainDashboardPage() {
       return;
     }
 
-    setSquad((prev) =>
-      prev.map((p) => (p.id === id ? { ...p, inPlayingXI: !p.inPlayingXI } : p))
-    );
+    const nextSquad = squad.map((p) => (p.id === id ? { ...p, inPlayingXI: !p.inPlayingXI } : p));
+    setSquad(nextSquad);
+    persistSquad(nextSquad);
   };
 
   const handleToggleLockPlayingXI = () => {
@@ -263,16 +343,20 @@ export default function TeamCaptainDashboardPage() {
     if (typeof window !== 'undefined') {
       if (nextLocked) {
         const lockedNames = squad.filter((p) => p.inPlayingXI).map((p) => p.name);
-        localStorage.setItem(
-          'cricketmitra_locked_xi',
-          JSON.stringify({
-            teamName,
-            players: lockedNames,
-            impactPlayer: impactPlayerName || 'None',
-            tossPreference,
-            lockedAt: new Date().toISOString(),
-          })
-        );
+        const lockedPayload = {
+          teamName,
+          players: lockedNames,
+          impactPlayer: impactPlayerName || 'None',
+          tossPreference,
+          lockedAt: new Date().toISOString(),
+        };
+        localStorage.setItem('cricketmitra_locked_xi', JSON.stringify(lockedPayload));
+        if (isSupabaseConfigured && supabase) {
+          supabase
+            .from('platform_settings')
+            .upsert({ key: 'latest_locked_xi', value: lockedPayload }, { onConflict: 'key' })
+            .then(() => {});
+        }
       } else {
         localStorage.removeItem('cricketmitra_locked_xi');
       }
@@ -295,7 +379,7 @@ export default function TeamCaptainDashboardPage() {
       return;
     }
 
-    setSquad([
+    const nextSquad = [
       ...squad,
       {
         id: `p-${Date.now()}`,
@@ -308,7 +392,9 @@ export default function TeamCaptainDashboardPage() {
         inPlayingXI: squad.filter((p) => p.inPlayingXI).length < 11,
         jersey: Number(newPlayer.jersey),
       },
-    ]);
+    ];
+    setSquad(nextSquad);
+    persistSquad(nextSquad);
     setNewPlayer({ name: '', role: 'All-Rounder', batting: 'Right Hand', bowling: 'Right-arm Medium', jersey: 25 });
     setTeamNotice('New player successfully enrolled into squad.');
     setActiveMenu('squad');
@@ -352,7 +438,9 @@ export default function TeamCaptainDashboardPage() {
       jersey: squad.length + 1,
     };
 
-    setSquad((prev) => [...prev, newEntry]);
+    const nextSquad = [...squad, newEntry];
+    setSquad(nextSquad);
+    persistSquad(nextSquad);
     setTeamNotice(`✓ Added ${player.full_name} (${player.city}) to squad! Career stats preserved (${player.runs} runs, ${player.wickets} wkts).`);
     setTimeout(() => setTeamNotice(null), 4000);
   };
@@ -1075,27 +1163,46 @@ export default function TeamCaptainDashboardPage() {
                           <div className="text-[11px] text-slate-500">Note: {reg.notes}</div>
                         )}
 
-                        <div className="pt-2 border-t border-slate-200 flex items-center justify-between text-xs">
+                        <div className="pt-2 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
                           <span className="font-bold text-slate-700">
                             Paid: ₹{reg.amount_paid || 0} ({reg.payment_status})
                           </span>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleDownloadReceipt({
-                                tournamentName: reg.tournament_name || 'Tournament Entry',
-                                teamName: reg.team_name,
-                                captainName: reg.captain_name,
-                                utrNumber: reg.utr_number || 'CASH_ON_GROUND',
-                                amountPaid: reg.amount_paid || 0,
-                                status: reg.status,
-                                notes: reg.notes,
-                              })
-                            }
-                            className="bg-[#102D24] hover:bg-[#16A36A] text-white font-bold px-3 py-1.5 rounded-xl text-[11px] transition-colors"
-                          >
-                            Download Receipt
-                          </button>
+                          <div className="flex items-center gap-1.5">
+                            {reg.status === 'pending_approval' && (
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  if (!window.confirm(`Withdraw pending application for ${reg.tournament_name || 'this tournament'}?`)) return;
+                                  if (isSupabaseConfigured && supabase && !reg.id.startsWith('reg-seeded')) {
+                                    await supabase.from('tournament_registrations').delete().eq('id', reg.id);
+                                  }
+                                  setLiveRegistrations((prev) => prev.filter((item) => item.id !== reg.id));
+                                  setTeamNotice(`Withdrawn pending application for ${reg.tournament_name || reg.team_name}.`);
+                                  setTimeout(() => setTeamNotice(null), 3500);
+                                }}
+                                className="bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-bold px-2.5 py-1.5 rounded-xl text-[11px] transition-colors"
+                              >
+                                Withdraw
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleDownloadReceipt({
+                                  tournamentName: reg.tournament_name || 'Tournament Entry',
+                                  teamName: reg.team_name,
+                                  captainName: reg.captain_name,
+                                  utrNumber: reg.utr_number || 'CASH_ON_GROUND',
+                                  amountPaid: reg.amount_paid || 0,
+                                  status: reg.status,
+                                  notes: reg.notes,
+                                })
+                              }
+                              className="bg-[#102D24] hover:bg-[#16A36A] text-white font-bold px-3 py-1.5 rounded-xl text-[11px] transition-colors"
+                            >
+                              Download Receipt
+                            </button>
+                          </div>
                         </div>
                       </div>
                     ))}
@@ -1236,8 +1343,42 @@ export default function TeamCaptainDashboardPage() {
               </div>
 
               <form
-                onSubmit={(e) => {
+                onSubmit={async (e) => {
                   e.preventDefault();
+                  if (typeof window !== 'undefined') {
+                    try {
+                      localStorage.setItem(
+                        `cricketmitra_team_settings_${(session?.loginId || 'default').toLowerCase()}`,
+                        JSON.stringify({
+                          teamName,
+                          shortCode,
+                          homeGround,
+                          captainPhone,
+                          primaryColor,
+                          secondaryColor,
+                          teamLogoUrl,
+                        })
+                      );
+                    } catch {}
+                  }
+                  if (isSupabaseConfigured && supabase && liveRegistrations.length > 0) {
+                    const targetReg = liveRegistrations.find(
+                      (r) =>
+                        r.team_name.toLowerCase() === teamName.toLowerCase() ||
+                        (session?.phone && r.captain_phone === session.phone)
+                    );
+                    if (targetReg) {
+                      await supabase
+                        .from('tournament_registrations')
+                        .update({
+                          team_name: teamName.trim(),
+                          captain_phone: captainPhone.trim(),
+                          city_village: homeGround.trim(),
+                          logo_url: teamLogoUrl,
+                        })
+                        .eq('id', targetReg.id);
+                    }
+                  }
                   setSettingsSuccess(true);
                   setTimeout(() => setSettingsSuccess(false), 3000);
                 }}

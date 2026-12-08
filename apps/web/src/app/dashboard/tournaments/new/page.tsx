@@ -250,6 +250,27 @@ export default function NewTournamentPage() {
               entry_fee: formData.entry_fee,
               prize_first: formData.prize_first,
               prize_second: formData.prize_second,
+              prize_details: {
+                first_prize: formData.prize_first,
+                second_prize: formData.prize_second,
+                man_of_the_series: (formData as any).man_of_the_series || 'Trophy + Cash Award',
+                organizer_upi_id: formData.organizer_upi_id.trim(),
+                advance_deposit_fee: Number(formData.advance_deposit_fee) || 0,
+                lbw_rule: formData.lbw_rule,
+                free_hit_rule: formData.free_hit_rule,
+                locality_rule: (formData as any).locality_rule || formData.locality || 'Open',
+              },
+              rules: formData.rules_english
+                .split('\n')
+                .map((r) => r.trim())
+                .filter(Boolean),
+              rules_hindi: formData.rules_hindi
+                .split('\n')
+                .map((r) => r.trim())
+                .filter(Boolean),
+              allow_team_reentry: formData.allow_team_reentry,
+              team_reentry_fee: formData.team_reentry_fee,
+              allow_multi_team_player_in_same_tournament: formData.allow_multi_team_player,
               team_limit: formData.team_limit,
               contact_number: organizerPhone.trim() || formData.contact_number,
               description: formData.description.trim(),

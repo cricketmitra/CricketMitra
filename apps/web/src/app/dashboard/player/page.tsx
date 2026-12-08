@@ -42,6 +42,7 @@ import { generatePlayerScoutingReport } from '../../../lib/cricketAiService';
 import ImageUpload from '../../../components/ImageUpload';
 import { useSiteBranding } from '../../../lib/brandingContext';
 import RoleRestrictedNotice from '../../../components/RoleRestrictedNotice';
+import { supabase, isSupabaseConfigured, saveWebUserAvatar } from '../../../lib/supabaseClient';
 
 export default function PlayerDashboardPage() {
   const { branding } = useSiteBranding();
@@ -78,6 +79,25 @@ export default function PlayerDashboardPage() {
     setSession(s);
     setAuthChecked(true);
     if (s?.name) setPlayerName(s.name);
+    if (s?.phone) setPlayerWhatsapp(s.phone);
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = localStorage.getItem(
+          `cricketmitra_player_profile_${(s?.loginId || 'default').toLowerCase()}`
+        );
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed.playerName) setPlayerName(parsed.playerName);
+          if (parsed.playingRole) setPlayingRole(parsed.playingRole);
+          if (parsed.jerseyNumber) setJerseyNumber(parsed.jerseyNumber);
+          if (parsed.battingStyle) setBattingStyle(parsed.battingStyle);
+          if (parsed.bowlingStyle) setBowlingStyle(parsed.bowlingStyle);
+          if (parsed.battingOrder) setBattingOrder(parsed.battingOrder);
+          if (parsed.profilePhotoUrl) setProfilePhotoUrl(parsed.profilePhotoUrl);
+          if (parsed.upiId) setUpiId(parsed.upiId);
+        }
+      } catch {}
+    }
   }, []);
 
   const handleLogout = () => {
@@ -85,8 +105,47 @@ export default function PlayerDashboardPage() {
     window.location.href = '/login';
   };
 
-  const handleSaveProfile = (e: React.FormEvent) => {
+  const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem(
+          `cricketmitra_player_profile_${(session?.loginId || 'default').toLowerCase()}`,
+          JSON.stringify({
+            playerName,
+            playingRole,
+            jerseyNumber,
+            battingStyle,
+            bowlingStyle,
+            battingOrder,
+            profilePhotoUrl,
+            upiId,
+          })
+        );
+      } catch {}
+    }
+    if (profilePhotoUrl && session?.loginId) {
+      saveWebUserAvatar(session.loginId, profilePhotoUrl).catch(() => {});
+    }
+    if (isSupabaseConfigured && supabase && playerName.trim()) {
+      const { data: existing } = await supabase
+        .from('players')
+        .select('id')
+        .ilike('full_name', playerName.trim())
+        .limit(1)
+        .single();
+      if (existing?.id) {
+        await supabase
+          .from('players')
+          .update({
+            playing_role: playingRole,
+            batting_style: battingStyle,
+            bowling_style: bowlingStyle,
+            ...(profilePhotoUrl ? { avatar_url: profilePhotoUrl } : {}),
+          })
+          .eq('id', existing.id);
+      }
+    }
     setSaveSuccess(true);
     setTimeout(() => setSaveSuccess(false), 3000);
   };

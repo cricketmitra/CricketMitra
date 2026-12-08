@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getMatchById, getScoreSnapshot } from '../../../lib/supabaseClient';
 import MatchHeaderScorerButton from '../../../components/MatchHeaderScorerButton';
+import { LiveMatchAutoRefresh } from '../../../components/LiveMatchAutoRefresh';
 import MatchShareButton from '../../../components/MatchShareButton';
 import MatchPrintButton from '../../../components/MatchPrintButton';
 import AwardCertificateModal from '../../../components/AwardCertificateModal';
@@ -69,6 +70,7 @@ export default async function MatchDetailPage({
           </Link>
 
           <div className="flex items-center gap-2">
+            <LiveMatchAutoRefresh isLive={snapshot.status === 'in_progress'} />
             {snapshot.status === 'completed' && (
               <Link
                 href="/dashboard"
