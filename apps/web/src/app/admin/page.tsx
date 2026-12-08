@@ -110,7 +110,6 @@ export default function AdminCMSPage() {
     | 'users'
     | 'teams'
     | 'players'
-    | 'notifications'
     | 'system'
     | 'audit'
   >('overview');
@@ -984,7 +983,7 @@ export default function AdminCMSPage() {
     { id: 'users', label: 'Users & Roles', icon: KeyRound, count: managedOfficials.length },
     { id: 'settings', label: 'Platform Settings', icon: Settings },
     { id: 'site_settings', label: 'Branding & CMS', icon: Sparkles },
-    { id: 'system', label: 'Database', icon: Database, count: 'Supabase' },
+    { id: 'system', label: 'Database & Health', icon: Database, count: 'Supabase' },
     { id: 'audit', label: 'Audit Trail', icon: Layers, count: auditLogs.length },
   ];
 
@@ -2601,26 +2600,6 @@ export default function AdminCMSPage() {
                     </tbody>
                   </table>
                 </div>
-              </div>
-            </div>
-          )}
-
-          {/* ========================================================================= */}
-          {/* 12. MODULE: NOTIFICATIONS */}
-          {/* ========================================================================= */}
-          {activeMenu === 'notifications' && (
-            <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4">
-              <h2 className="text-2xl font-black text-[#102D24]">Platform Notification Center</h2>
-              <p className="text-xs text-slate-500">Monitor automated match toss alerts, boundary push notifications, and daily digests.</p>
-
-              <div className="p-4 bg-emerald-50 rounded-2xl border border-emerald-200 space-y-2">
-                <div className="flex items-center gap-2 font-bold text-xs text-emerald-900">
-                  <CheckCircle size={16} className="text-[#16A36A]" />
-                  <span>Google Apps Script / Webhook Engine: ACTIVE</span>
-                </div>
-                <p className="text-xs text-emerald-800">
-                  Real-time match scores and tournament registration notifications are dispatched automatically.
-                </p>
               </div>
             </div>
           )}

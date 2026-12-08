@@ -210,15 +210,15 @@ export default function MobileProfileScreen() {
         navStore.navigate('/scorer');
         break;
       case 'host_dashboard':
-      case 'admin_dashboard':
         setAdminTab('dashboard');
         loadAdminData();
         setShowAdminModal(true);
         break;
+      case 'admin_dashboard':
+        navStore.navigate('cms_dashboard');
+        break;
       case 'admin_settings':
-        setAdminTab('settings');
-        loadAdminData();
-        setShowAdminModal(true);
+        navStore.navigate('cms_settings');
         break;
       case 'host_create_scorer':
         setShowScorerModal(true);
@@ -227,35 +227,27 @@ export default function MobileProfileScreen() {
         setShowMatchModal(true);
         break;
       case 'host_registrations':
-      case 'admin_registrations':
         setAdminTab('registrations');
         loadAdminData();
         setShowAdminModal(true);
         break;
+      case 'admin_registrations':
+        navStore.navigate('cms_registrations');
+        break;
       case 'admin_tournaments':
-        setAdminTab('tournaments');
-        loadAdminData();
-        setShowAdminModal(true);
+        navStore.navigate('cms_tournaments');
         break;
       case 'admin_matches':
-        setAdminTab('matches');
-        loadAdminData();
-        setShowAdminModal(true);
+        navStore.navigate('cms_matches');
         break;
       case 'admin_teams':
-        setAdminTab('teams');
-        loadAdminData();
-        setShowAdminModal(true);
+        navStore.navigate('cms_teams');
         break;
       case 'admin_players':
-        setAdminTab('players');
-        loadAdminData();
-        setShowAdminModal(true);
+        navStore.navigate('cms_players');
         break;
       case 'admin_accounts':
-        setAdminTab('accounts');
-        loadAdminData();
-        setShowAdminModal(true);
+        navStore.navigate('cms_accounts');
         break;
     }
   };

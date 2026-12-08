@@ -80,7 +80,7 @@ const ROUTE_TITLES: Record<MobileRoute, string> = {
   cms_matches: 'Matches',
   cms_registrations: 'Registrations',
   cms_accounts: 'Users & Roles',
-  cms_settings: 'Settings',
+  cms_settings: 'Platform Settings',
   cms_branding: 'Branding & CMS',
   cms_database: 'Database & Health',
   cms_audit: 'Audit Trail',
@@ -111,8 +111,6 @@ export default function App() {
   const [gatePassword, setGatePassword] = useState('');
   const [gateLoading, setGateLoading] = useState(false);
   const [guestBypass, setGuestBypass] = useState(false);
-  const [nightMode, setNightMode] = useState(false);
-  const [drawerSearch, setDrawerSearch] = useState('');
 
   useEffect(() => {
     authStore.hydrateFromStorage().finally(async () => {
@@ -399,7 +397,7 @@ export default function App() {
               </Text>
             </View>
             <TouchableOpacity
-              onPress={() => setDrawerOpen(true)}
+              onPress={() => navStore.navigate('profile')}
               style={{
                 backgroundColor: currentUser.role === 'spectator' ? '#16A36A' : '#F4B942',
                 paddingHorizontal: 10,
@@ -414,7 +412,7 @@ export default function App() {
                   color: currentUser.role === 'spectator' ? '#FFFFFF' : '#102D24',
                 }}
               >
-                {currentUser.role === 'spectator' ? 'MENU' : currentUser.role.toUpperCase()}
+                {currentUser.role === 'spectator' ? 'SIGN IN' : currentUser.role.toUpperCase()}
               </Text>
             </TouchableOpacity>
           </View>
@@ -428,7 +426,7 @@ export default function App() {
           >
             <View style={{ flex: 1, flexDirection: 'row', backgroundColor: 'rgba(0,0,0,0.55)' }}>
               <View style={{ width: '82%', maxWidth: 340, backgroundColor: '#FFFFFF', height: '100%' }}>
-                <View style={{ backgroundColor: '#102D24', paddingTop: 28, paddingBottom: 20, paddingHorizontal: 16 }}>
+                <View style={{ backgroundColor: '#102D24', paddingTop: 42, paddingBottom: 20, paddingHorizontal: 16 }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
                       <View
@@ -474,30 +472,7 @@ export default function App() {
                   </View>
                 </View>
 
-                <ScrollView style={{ flex: 1, backgroundColor: nightMode ? '#0F172A' : '#FFFFFF' }} contentContainerStyle={{ padding: 14, paddingBottom: 48 }}>
-                  <TextInput
-                    value={drawerSearch}
-                    onChangeText={setDrawerSearch}
-                    placeholder="Quick search players, teams, tournaments..."
-                    placeholderTextColor="#94A3B8"
-                    onSubmitEditing={() => {
-                      if (drawerSearch.trim()) {
-                        navigateFromDrawer('players');
-                        setDrawerSearch('');
-                      }
-                    }}
-                    style={{
-                      backgroundColor: nightMode ? '#1E293B' : '#F8FAFC',
-                      color: nightMode ? '#FFFFFF' : '#0F172A',
-                      borderWidth: 1,
-                      borderColor: nightMode ? '#334155' : '#E2E8F0',
-                      borderRadius: 10,
-                      paddingHorizontal: 12,
-                      paddingVertical: 8,
-                      fontSize: 12,
-                      marginBottom: 12,
-                    }}
-                  />
+                <ScrollView style={{ flex: 1, backgroundColor: '#FFFFFF' }} contentContainerStyle={{ padding: 14, paddingBottom: 48 }}>
                   {currentUser.role === 'spectator' ? (
                     <TouchableOpacity
                       onPress={() => openActionFromDrawer('sign_in')}
@@ -523,26 +498,35 @@ export default function App() {
                         { label: 'Matches', icon: 'calendar-outline' as const, target: 'cms_matches' as MobileRoute },
                         { label: 'Registrations', icon: 'checkmark-done-outline' as const, target: 'cms_registrations' as MobileRoute },
                         { label: 'Users & Roles', icon: 'key-outline' as const, target: 'cms_accounts' as MobileRoute },
+                        { label: 'Platform Settings', icon: 'settings-outline' as const, target: 'cms_settings' as MobileRoute },
                         { label: 'Branding & CMS', icon: 'color-palette-outline' as const, target: 'cms_branding' as MobileRoute },
                         { label: 'Database & Health', icon: 'server-outline' as const, target: 'cms_database' as MobileRoute },
                         { label: 'Audit Trail', icon: 'list-outline' as const, target: 'cms_audit' as MobileRoute },
-                      ].map((item) => (
-                        <TouchableOpacity
-                          key={item.target}
-                          onPress={() => navigateFromDrawer(item.target)}
-                          style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
-                        >
-                          <Ionicons name={item.icon} size={18} color="#102D24" />
-                          <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>{item.label}</Text>
-                        </TouchableOpacity>
-                      ))}
-                      <TouchableOpacity
-                        onPress={() => navigateFromDrawer('scorer')}
-                        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
-                      >
-                        <Ionicons name="create-outline" size={18} color="#16A36A" />
-                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Ground Scorer Console</Text>
-                      </TouchableOpacity>
+                      ].map((item) => {
+                        const isActive = route === item.target;
+                        return (
+                          <TouchableOpacity
+                            key={item.target}
+                            onPress={() => navigateFromDrawer(item.target)}
+                            style={{
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              gap: 10,
+                              paddingVertical: 10,
+                              paddingHorizontal: 8,
+                              borderRadius: 10,
+                              backgroundColor: isActive ? '#ECFDF5' : 'transparent',
+                              borderBottomWidth: 1,
+                              borderBottomColor: '#F1F5F9',
+                            }}
+                          >
+                            <Ionicons name={item.icon} size={18} color={isActive ? '#16A36A' : '#102D24'} />
+                            <Text style={{ fontSize: 13, fontWeight: isActive ? '900' : '700', color: isActive ? '#102D24' : '#0F172A' }}>
+                              {item.label}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
                     </View>
                   )}
 
@@ -703,29 +687,8 @@ export default function App() {
                   {currentUser.role !== 'spectator' && (
                     <View style={{ marginTop: 8, paddingTop: 12, borderTopWidth: 1, borderTopColor: '#E2E8F0', gap: 6 }}>
                       <Text style={{ fontSize: 11, fontWeight: '900', color: '#64748B', marginBottom: 4 }}>
-                        SETTINGS &amp; ACCOUNT
+                        ACCOUNT
                       </Text>
-                      <TouchableOpacity
-                        onPress={() => setNightMode((prev) => !prev)}
-                        style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
-                      >
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                          <Ionicons name="moon-outline" size={18} color="#6366F1" />
-                          <Text style={{ fontSize: 13, fontWeight: '700', color: nightMode ? '#E2E8F0' : '#0F172A' }}>Night Match Dark Mode</Text>
-                        </View>
-                        <Text style={{ fontSize: 11, fontWeight: '900', color: nightMode ? '#F4B942' : '#64748B' }}>
-                          {nightMode ? 'ON' : 'OFF'}
-                        </Text>
-                      </TouchableOpacity>
-                      {currentUser.role === 'admin' && (
-                        <TouchableOpacity
-                          onPress={() => navigateFromDrawer('cms_settings')}
-                          style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
-                        >
-                          <Ionicons name="settings-outline" size={18} color="#102D24" />
-                          <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Settings</Text>
-                        </TouchableOpacity>
-                      )}
                       <TouchableOpacity
                         onPress={() => navigateFromDrawer('edit_profile')}
                         style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
