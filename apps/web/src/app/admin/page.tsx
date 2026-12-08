@@ -2504,6 +2504,8 @@ export default function AdminCMSPage() {
                       <option value="organizer">Tournament Host / Organizer</option>
                       <option value="scorer">Official Scorer</option>
                       <option value="team_manager">Team Captain</option>
+                      <option value="umpire">Ground Umpire</option>
+                      <option value="player">Cricket Player</option>
                     </select>
                     <input
                       type="text"
@@ -2576,6 +2578,8 @@ export default function AdminCMSPage() {
                               <option value="organizer">Tournament Host</option>
                               <option value="scorer">Official Scorer</option>
                               <option value="team_manager">Team Captain</option>
+                              <option value="umpire">Ground Umpire</option>
+                              <option value="player">Cricket Player</option>
                             </select>
                           </td>
                           <td className="px-5 py-4">

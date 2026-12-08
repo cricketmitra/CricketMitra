@@ -819,7 +819,7 @@ export async function getSiteBranding(): Promise<SiteBranding> {
         .from('platform_settings')
         .select('value')
         .eq('key', 'site_branding')
-        .single();
+        .maybeSingle();
 
       if (!error && data?.value) {
         return { ...DEFAULT_SITE_BRANDING, ...(data.value as Partial<SiteBranding>) };

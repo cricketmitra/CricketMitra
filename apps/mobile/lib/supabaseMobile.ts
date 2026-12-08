@@ -595,7 +595,7 @@ export async function loginMobileAccount(
   }
 
   try {
-    const safeUser = cleanUser.replace(/[,().*%]/g, '');
+    const safeUser = cleanUser.replace(/[,()*%]/g, '');
     const res = await fetch(
       `${SUPABASE_URL}/rest/v1/organizer_managed_accounts?or=(username.ilike.${encodeURIComponent(
         safeUser
@@ -815,7 +815,7 @@ export async function loginMobileWithEmailOtp(
   }
 
   try {
-    const safeEmail = cleanEmail.replace(/[,().*%]/g, '');
+    const safeEmail = cleanEmail.replace(/[,()*%]/g, '');
     const res = await fetch(
       `${SUPABASE_URL}/rest/v1/organizer_managed_accounts?username=ilike.${encodeURIComponent(safeEmail)}&select=*&limit=1`,
       { headers }

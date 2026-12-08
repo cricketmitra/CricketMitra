@@ -435,7 +435,7 @@ export default function OrganizerDashboardPage() {
         .select('value')
         .eq('key', ledgerKey)
         .limit(1)
-        .single()
+        .maybeSingle()
         .then(({ data }) => {
           const val = (data as any)?.value;
           if (val) {

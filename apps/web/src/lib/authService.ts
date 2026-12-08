@@ -563,7 +563,7 @@ export async function loginWithCredentialsAsync(
   // Query Supabase directly for dynamic accounts
   if (isSupabaseConfigured && supabase) {
     try {
-      const safeCleanId = cleanId.replace(/[,().*%]/g, '');
+      const safeCleanId = cleanId.replace(/[,()*%]/g, '');
       if (safeCleanId) {
         const { data, error } = await supabase
           .from('organizer_managed_accounts')
@@ -663,7 +663,7 @@ export async function loginWithVerifiedEmailAsync(
 
   if (isSupabaseConfigured && supabase) {
     try {
-      const safeEmail = cleanEmail.replace(/[,().*%]/g, '');
+      const safeEmail = cleanEmail.replace(/[,()*%]/g, '');
       const { data } = await supabase
         .from('organizer_managed_accounts')
         .select('*')
