@@ -335,7 +335,7 @@ export async function completeMatchAndStandingsInDb(params: {
         if (!pu.playerName) continue;
         const { data: existingPlayer } = await supabase
           .from('players')
-          .select('id, runs, balls_faced, wickets, matches_played')
+          .select('id, runs, wickets, matches')
           .ilike('full_name', pu.playerName.trim())
           .limit(1)
           .single();
@@ -344,9 +344,8 @@ export async function completeMatchAndStandingsInDb(params: {
             .from('players')
             .update({
               runs: Number(existingPlayer.runs || 0) + Number(pu.runs || 0),
-              balls_faced: Number(existingPlayer.balls_faced || 0) + Number(pu.balls || 0),
               wickets: Number(existingPlayer.wickets || 0) + Number(pu.wickets || 0),
-              matches_played: Number(existingPlayer.matches_played || 0) + 1,
+              matches: Number(existingPlayer.matches || 0) + 1,
             })
             .eq('id', existingPlayer.id);
         }
@@ -357,6 +356,84 @@ export async function completeMatchAndStandingsInDb(params: {
     console.warn('completeMatchAndStandingsInDb error:', err);
     return false;
   }
+}
+
+async function resolveOrCreateTeamId(teamName: string): Promise<string | null> {
+  if (!isSupabaseConfigured || !supabase || !teamName.trim()) return null;
+  const clean = teamName.trim();
+  const { data: found } = await supabase
+    .from('teams')
+    .select('id')
+    .ilike('name', clean)
+    .limit(1)
+    .single();
+  if (found?.id) return found.id;
+  const created = await createTeamInDb({
+    name: clean,
+    short_name:
+      clean
+        .split(/\s+/)
+        .map((w) => w[0])
+        .join('')
+        .toUpperCase()
+        .slice(0, 4) || 'TM',
+    city: 'Local Ground',
+  });
+  return created?.id || null;
+}
+
+export async function createFixturesInDb(
+  tournamentId: string,
+  items: Array<{
+    matchNumber: number;
+    roundName: string;
+    teamAName: string;
+    teamBName: string;
+    venue: string;
+    matchDate: string;
+    overs: number;
+    ballType: string;
+  }>
+): Promise<string[]> {
+  if (!isSupabaseConfigured || !supabase) return [];
+  const validTournId = /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(tournamentId)
+    ? tournamentId
+    : 'c1111111-1111-1111-1111-111111111111';
+  const insertedIds: string[] = [];
+  for (const item of items) {
+    try {
+      const [teamAId, teamBId] = await Promise.all([
+        resolveOrCreateTeamId(item.teamAName),
+        resolveOrCreateTeamId(item.teamBName),
+      ]);
+      if (!teamAId || !teamBId) {
+        insertedIds.push('');
+        continue;
+      }
+      const { data } = await supabase
+        .from('matches')
+        .insert([
+          {
+            tournament_id: validTournId,
+            match_number: item.matchNumber,
+            round_name: item.roundName,
+            team_a_id: teamAId,
+            team_b_id: teamBId,
+            venue: item.venue || 'Main Ground',
+            match_date: item.matchDate || new Date().toISOString(),
+            overs: item.overs || 12,
+            ball_type: item.ballType || 'green_tennis',
+            status: 'scheduled',
+          },
+        ])
+        .select('id')
+        .single();
+      insertedIds.push(data?.id || '');
+    } catch {
+      insertedIds.push('');
+    }
+  }
+  return insertedIds;
 }
 
 export async function createTournamentInDb(input: {

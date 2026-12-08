@@ -208,12 +208,6 @@ export default function ScorerToolsPanel({
                       { key: `match_stream_${matchId}`, value: { url: youtubeUrl.trim() } },
                       { onConflict: 'key' }
                     );
-                  if (/^[0-9a-f]{8}-/i.test(matchId)) {
-                    await supabase
-                      .from('matches')
-                      .update({ youtube_live_url: youtubeUrl.trim() })
-                      .eq('id', matchId);
-                  }
                 }
                 setStreamSaveMsg('✅ YouTube Live Stream linked to Match Page!');
                 setTimeout(() => setStreamSaveMsg(null), 3500);

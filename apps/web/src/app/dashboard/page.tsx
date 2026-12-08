@@ -77,7 +77,7 @@ import { DreamTeamAndPrizeChequeModal } from '../../components/DreamTeamAndPrize
 import { StartMatchModal, MatchFixtureData } from '../../components/StartMatchModal';
 import { TournamentShareModal, TournamentShareData } from '../../components/TournamentShareModal';
 import { HostWhatsAppManager } from '../../components/HostWhatsAppManager';
-import { supabase, isSupabaseConfigured, getTournaments, getAllMatches, getStandings, updateTournamentStatusInDb } from '../../lib/supabaseClient';
+import { supabase, isSupabaseConfigured, getTournaments, getAllMatches, getStandings, updateTournamentStatusInDb, createFixturesInDb } from '../../lib/supabaseClient';
 import { generateKnockoutFixtures } from '@cricketmitra/shared';
 import { sendTeamStatusUpdateToCaptain } from '../../lib/emailAlerts';
 import { useSiteBranding } from '../../lib/brandingContext';
@@ -1599,29 +1599,26 @@ export default function OrganizerDashboardPage() {
                         // Persist auto-generated fixtures to Supabase matches table when configured
                         let savedCount = 0;
                         if (isSupabaseConfigured && supabase) {
-                          const activeTournId = myTournaments[0]?.id;
-                          const isUuid = activeTournId && /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(activeTournId);
-                          const rowsToInsert = generated.map((g, idx) => ({
-                            ...(isUuid ? { tournament_id: activeTournId } : {}),
-                            round_name: g.matchNumber,
-                            team_a_name: g.team1,
-                            team_b_name: g.team2,
-                            venue: g.venue,
-                            match_date: new Date(baseDate.getTime() + (idx + 1) * 86400000).toISOString().split('T')[0],
-                            overs: rulesPreset.oversPerInnings || 12,
-                            ball_type: rulesPreset.ballType || 'green_tennis',
-                            status: 'scheduled',
-                          }));
-                          const { data: insertedRows } = await supabase
-                            .from('matches')
-                            .insert(rowsToInsert)
-                            .select('id');
-                          if (insertedRows && insertedRows.length > 0) {
-                            savedCount = insertedRows.length;
-                            insertedRows.forEach((row: any, idx: number) => {
-                              if (generated[idx] && row?.id) generated[idx].id = row.id;
-                            });
-                          }
+                          const activeTournId = myTournaments[0]?.id || 'c1111111-1111-1111-1111-111111111111';
+                          const ids = await createFixturesInDb(
+                            activeTournId,
+                            generated.map((g, idx) => ({
+                              matchNumber: fixtures.length + idx + 1,
+                              roundName: g.matchNumber,
+                              teamAName: g.team1,
+                              teamBName: g.team2,
+                              venue: g.venue,
+                              matchDate: new Date(baseDate.getTime() + (idx + 1) * 86400000).toISOString(),
+                              overs: rulesPreset.oversPerInnings || 12,
+                              ballType: rulesPreset.ballType || 'green_tennis',
+                            }))
+                          );
+                          ids.forEach((id, idx) => {
+                            if (id && generated[idx]) {
+                              generated[idx].id = id;
+                              savedCount++;
+                            }
+                          });
                         }
 
                         setFixtures((prev) => [...prev, ...generated]);
@@ -1685,30 +1682,22 @@ export default function OrganizerDashboardPage() {
                         }));
 
                         if (isSupabaseConfigured && supabase) {
-                          const isUuid = activeTournId && /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(activeTournId);
-                          const { data: insertedKo } = await supabase
-                            .from('matches')
-                            .insert(
-                              mapped.map((g, idx) => ({
-                                ...(isUuid ? { tournament_id: activeTournId } : {}),
-                                round_name: g.matchNumber,
-                                team_a_name: g.team1,
-                                team_b_name: g.team2,
-                                venue: g.venue,
-                                match_date: new Date(baseDate.getTime() + (idx + 1) * 86400000)
-                                  .toISOString()
-                                  .split('T')[0],
-                                overs: rulesPreset.oversPerInnings || 12,
-                                ball_type: rulesPreset.ballType || 'green_tennis',
-                                status: 'scheduled',
-                              }))
-                            )
-                            .select('id');
-                          if (insertedKo) {
-                            insertedKo.forEach((row: any, idx: number) => {
-                              if (mapped[idx] && row?.id) mapped[idx].id = row.id;
-                            });
-                          }
+                          const ids = await createFixturesInDb(
+                            activeTournId,
+                            mapped.map((g, idx) => ({
+                              matchNumber: fixtures.length + idx + 1,
+                              roundName: g.matchNumber,
+                              teamAName: g.team1,
+                              teamBName: g.team2,
+                              venue: g.venue,
+                              matchDate: new Date(baseDate.getTime() + (idx + 1) * 86400000).toISOString(),
+                              overs: rulesPreset.oversPerInnings || 12,
+                              ballType: rulesPreset.ballType || 'green_tennis',
+                            }))
+                          );
+                          ids.forEach((id, idx) => {
+                            if (id && mapped[idx]) mapped[idx].id = id;
+                          });
                         }
 
                         setFixtures((prev) => [...prev, ...mapped]);
@@ -1736,29 +1725,23 @@ export default function OrganizerDashboardPage() {
                     status: 'scheduled',
                   }));
                   if (isSupabaseConfigured && supabase) {
-                    const activeTournId = myTournaments[0]?.id;
-                    const isUuid = activeTournId && /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(activeTournId);
-                    const { data: insertedCsv } = await supabase
-                      .from('matches')
-                      .insert(
-                        imported.map((g) => ({
-                          ...(isUuid ? { tournament_id: activeTournId } : {}),
-                          round_name: g.matchNumber,
-                          team_a_name: g.team1,
-                          team_b_name: g.team2,
-                          venue: g.venue || 'Main Ground',
-                          match_date: g.date || new Date().toISOString().split('T')[0],
-                          overs: rulesPreset.oversPerInnings || 12,
-                          ball_type: rulesPreset.ballType || 'green_tennis',
-                          status: 'scheduled',
-                        }))
-                      )
-                      .select('id');
-                    if (insertedCsv) {
-                      insertedCsv.forEach((row: any, idx: number) => {
-                        if (imported[idx] && row?.id) imported[idx].id = row.id;
-                      });
-                    }
+                    const activeTournId = myTournaments[0]?.id || 'c1111111-1111-1111-1111-111111111111';
+                    const ids = await createFixturesInDb(
+                      activeTournId,
+                      imported.map((g, idx) => ({
+                        matchNumber: fixtures.length + idx + 1,
+                        roundName: g.matchNumber,
+                        teamAName: g.team1,
+                        teamBName: g.team2,
+                        venue: g.venue || 'Main Ground',
+                        matchDate: g.date || new Date().toISOString(),
+                        overs: rulesPreset.oversPerInnings || 12,
+                        ballType: rulesPreset.ballType || 'green_tennis',
+                      }))
+                    );
+                    ids.forEach((id, idx) => {
+                      if (id && imported[idx]) imported[idx].id = id;
+                    });
                   }
                   setFixtures((prev) => [...prev, ...imported]);
                   setNotificationStatus(`✅ Imported & saved ${imported.length} CSV fixture(s) to Supabase!`);

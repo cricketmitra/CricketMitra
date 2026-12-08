@@ -238,6 +238,8 @@ export default function NewTournamentPage() {
             {
               name: formData.name.trim(),
               slug: tournamentSlug,
+              organizer_id: '0c111111-1111-1111-1111-111111111111',
+              locality_id: 'c1111111-1111-1111-1111-111111111111',
               venue_name: formData.venue_name.trim(),
               start_date: formData.start_date,
               end_date: formData.end_date,
@@ -259,18 +261,18 @@ export default function NewTournamentPage() {
                 lbw_rule: formData.lbw_rule,
                 free_hit_rule: formData.free_hit_rule,
                 locality_rule: (formData as any).locality_rule || formData.locality || 'Open',
+                allow_team_reentry: formData.allow_team_reentry,
+                team_reentry_fee: formData.team_reentry_fee,
+                allow_multi_team_player: formData.allow_multi_team_player,
+                rules_hindi: formData.rules_hindi
+                  .split('\n')
+                  .map((r) => r.trim())
+                  .filter(Boolean),
               },
               rules: formData.rules_english
                 .split('\n')
                 .map((r) => r.trim())
                 .filter(Boolean),
-              rules_hindi: formData.rules_hindi
-                .split('\n')
-                .map((r) => r.trim())
-                .filter(Boolean),
-              allow_team_reentry: formData.allow_team_reentry,
-              team_reentry_fee: formData.team_reentry_fee,
-              allow_multi_team_player_in_same_tournament: formData.allow_multi_team_player,
               team_limit: formData.team_limit,
               contact_number: organizerPhone.trim() || formData.contact_number,
               description: formData.description.trim(),

@@ -141,7 +141,7 @@ export default function PlayerDashboardPage() {
             playing_role: playingRole,
             batting_style: battingStyle,
             bowling_style: bowlingStyle,
-            ...(profilePhotoUrl ? { avatar_url: profilePhotoUrl } : {}),
+            ...(profilePhotoUrl ? { profile_photo_url: profilePhotoUrl } : {}),
           })
           .eq('id', existing.id);
       }

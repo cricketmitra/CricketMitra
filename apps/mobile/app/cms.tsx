@@ -432,7 +432,7 @@ export default function MobileCmsScreen({ section }: { section: CmsSection }) {
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>App Version &amp; Updates</Text>
           <Text style={{ fontSize: 12, color: '#64748B', fontWeight: '600' }}>
-            Installed: v1.0.67 (Build 68)
+            Installed: v1.0.68 (Build 69)
           </Text>
           <TouchableOpacity
             style={[styles.primaryBtn, { marginTop: 10, backgroundColor: '#102D24' }]}

@@ -978,7 +978,8 @@ export default function TournamentTeamRegisterPage() {
                   </div>
                 </div>
 
-                {(tournament as any)?.allow_team_reentry && (
+                {((tournament as any)?.allow_team_reentry ||
+                  (tournament?.prize_details as any)?.allow_team_reentry) && (
                   <label className="flex items-start gap-2.5 p-3 rounded-xl bg-amber-50 border border-amber-200 cursor-pointer text-xs">
                     <input
                       type="checkbox"
@@ -988,7 +989,11 @@ export default function TournamentTeamRegisterPage() {
                     />
                     <div>
                       <div className="font-black text-amber-950">
-                        Re-Entry Team Registration (Fee: ₹{(tournament as any)?.team_reentry_fee || entryFee})
+                        Re-Entry Team Registration (Fee: ₹
+                        {(tournament as any)?.team_reentry_fee ||
+                          (tournament?.prize_details as any)?.team_reentry_fee ||
+                          entryFee}
+                        )
                       </div>
                       <div className="text-amber-800 text-[11px]">
                         Check this if your team was eliminated earlier and is re-entering under Host rules.
