@@ -947,7 +947,7 @@ export default function OrganizerDashboardPage() {
       <div className="flex-1 flex max-w-7xl w-full mx-auto">
         {/* LEFT SIDEBAR MENU */}
         <aside
-          className={`fixed inset-y-0 left-0 z-30 w-64 bg-[#102D24] text-white pt-16 lg:pt-0 transform transition-transform lg:translate-x-0 lg:static lg:block border-r border-[#16A36A]/30 shrink-0 ${
+          className={`fixed inset-y-0 left-0 z-30 w-64 bg-[#102D24] text-white pt-20 lg:pt-16 transform transition-transform lg:translate-x-0 lg:static lg:block border-r border-[#16A36A]/30 shrink-0 ${
             sidebarOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
         >
@@ -1039,7 +1039,9 @@ export default function OrganizerDashboardPage() {
                 <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm">
                   <div className="text-xs font-bold text-slate-400 uppercase">Tournaments</div>
                   <div className="text-3xl font-black text-[#102D24] mt-1">{myTournaments.length}</div>
-                  <div className="text-xs text-emerald-600 font-semibold mt-1">1 Ongoing (SPL 2026)</div>
+                  <div className="text-xs text-emerald-600 font-semibold mt-1">
+                    {myTournaments.filter((t) => t.status === 'published' || t.status === 'ongoing').length} Live • {myTournaments.filter((t) => t.status === 'draft').length} Pending
+                  </div>
                 </div>
 
                 <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm">

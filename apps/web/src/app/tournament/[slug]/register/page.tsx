@@ -391,7 +391,7 @@ export default function TournamentTeamRegisterPage() {
               </div>
               <div className="bg-emerald-900/60 p-3 rounded-xl border border-emerald-700/50">
                 <span className="text-[10px] text-emerald-300 uppercase block font-bold">Password:</span>
-                <span className="font-bold text-white text-sm select-all">{registrationReceipt.password}</span>
+                <span className="font-bold text-emerald-100 text-xs">Use your chosen account password to sign in</span>
               </div>
             </div>
           </div>

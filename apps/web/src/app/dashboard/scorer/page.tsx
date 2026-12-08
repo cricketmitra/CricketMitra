@@ -164,7 +164,7 @@ export default function ScorerDashboardPage() {
     { id: 'settings', label: 'Settings', icon: Settings },
   ];
 
-  if (authChecked && (!session || (session.role !== 'scorer' && session.role !== 'admin'))) {
+  if (authChecked && (!session || (session.role !== 'scorer' && session.role !== 'umpire' && session.role !== 'admin'))) {
     return (
       <RoleRestrictedNotice
         requiredRole="scorer"
@@ -230,11 +230,11 @@ export default function ScorerDashboardPage() {
             <span>Match Poster</span>
           </button>
           <Link
-            href="/scorer/0b111111-1111-1111-1111-111111111111"
+            href={liveAssignedMatches[0]?.id ? `/scorer/${liveAssignedMatches[0].id}` : '/matches'}
             className="hidden sm:flex items-center gap-1.5 bg-[#16A36A] hover:bg-emerald-600 text-white font-bold px-3 py-1.5 rounded-xl shadow transition-colors"
           >
             <Activity size={14} />
-            <span>Open Live Console</span>
+            <span>{liveAssignedMatches[0]?.id ? 'Open Live Console' : 'View Matches'}</span>
           </Link>
           <button
             onClick={handleLogout}
@@ -250,7 +250,7 @@ export default function ScorerDashboardPage() {
       <div className="flex-1 flex max-w-7xl w-full mx-auto">
         {/* LEFT SIDEBAR MENU */}
         <aside
-          className={`fixed inset-y-0 left-0 z-30 w-64 bg-[#102D24] text-white pt-16 lg:pt-0 transform transition-transform lg:translate-x-0 lg:static lg:block border-r border-[#16A36A]/30 shrink-0 ${
+          className={`fixed inset-y-0 left-0 z-30 w-64 bg-[#102D24] text-white pt-20 lg:pt-16 transform transition-transform lg:translate-x-0 lg:static lg:block border-r border-[#16A36A]/30 shrink-0 ${
             sidebarOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
         >
@@ -347,8 +347,10 @@ export default function ScorerDashboardPage() {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm">
                   <div className="text-xs font-bold text-slate-400 uppercase">Assigned Matches</div>
-                  <div className="text-3xl font-black text-[#102D24] mt-1">2 Matches</div>
-                  <div className="text-xs text-blue-600 font-semibold mt-1">Match 7 (Live) & Match 8 (Upcoming)</div>
+                  <div className="text-3xl font-black text-[#102D24] mt-1">{liveAssignedMatches.length} Matches</div>
+                  <div className="text-xs text-blue-600 font-semibold mt-1">
+                    {liveAssignedMatches.filter((m) => m.status === 'in_progress').length} Live • {liveAssignedMatches.filter((m) => m.status === 'scheduled').length} Upcoming
+                  </div>
                 </div>
 
                 <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm">
@@ -368,18 +370,22 @@ export default function ScorerDashboardPage() {
               <div className="bg-gradient-to-r from-[#102D24] to-[#0f382c] text-white p-6 rounded-3xl border border-emerald-800 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="space-y-1">
                   <span className="text-[10px] bg-red-600 text-white font-extrabold px-2 py-0.5 rounded uppercase">
-                    Live Match Active
+                    {liveAssignedMatches[0] ? (liveAssignedMatches[0].status === 'in_progress' ? 'Live Match Active' : 'Scheduled Match') : 'Scorer Console'}
                   </span>
-                  <h3 className="text-lg font-black text-white">SPL Match 7: SSK vs MR</h3>
-                  <p className="text-xs text-emerald-200">Sarotiya Super Kings 118/3 in 12.2 overs • Chasing 165</p>
+                  <h3 className="text-lg font-black text-white">
+                    {liveAssignedMatches[0] ? `${liveAssignedMatches[0].matchNumber}: ${liveAssignedMatches[0].team1} vs ${liveAssignedMatches[0].team2}` : 'No Match Assigned Yet'}
+                  </h3>
+                  <p className="text-xs text-emerald-200">
+                    {liveAssignedMatches[0] ? `${liveAssignedMatches[0].venue} • ${liveAssignedMatches[0].tournament}` : 'Ask your Tournament Organizer to schedule and assign a match.'}
+                  </p>
                 </div>
 
                 <Link
-                  href="/scorer/0b111111-1111-1111-1111-111111111111"
+                  href={liveAssignedMatches[0]?.id ? `/scorer/${liveAssignedMatches[0].id}` : '/matches'}
                   className="bg-[#16A36A] hover:bg-emerald-600 text-white font-black px-5 py-3 rounded-2xl text-xs flex items-center gap-2 shadow-lg transition-transform active:scale-95"
                 >
                   <Activity size={18} />
-                  <span>Launch Scoring Console →</span>
+                  <span>{liveAssignedMatches[0]?.id ? 'Launch Scoring Console →' : 'Browse Matches →'}</span>
                 </Link>
               </div>
 

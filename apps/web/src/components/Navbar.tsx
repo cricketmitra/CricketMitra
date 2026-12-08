@@ -212,6 +212,8 @@ export default function Navbar() {
                       ? 'Organizer Hub'
                       : currentSession.role === 'scorer'
                       ? 'Scorer Console'
+                      : currentSession.role === 'umpire'
+                      ? 'Umpire Console'
                       : currentSession.role === 'team_manager'
                       ? 'Team Captain'
                       : 'Player Profile'}
@@ -265,7 +267,7 @@ export default function Navbar() {
                 </Link>
               )}
 
-              {currentSession && currentSession.role === 'scorer' && (
+              {currentSession && (currentSession.role === 'scorer' || currentSession.role === 'umpire') && (
                 <Link
                   href="/dashboard/scorer"
                   className="bg-blue-600 hover:bg-blue-500 text-white text-xs font-black px-4 py-2.5 rounded-xl shadow-md transition-all flex items-center gap-1.5"
@@ -414,7 +416,7 @@ export default function Navbar() {
                 </Link>
               )}
 
-              {currentSession && currentSession.role === 'scorer' && (
+              {currentSession && (currentSession.role === 'scorer' || currentSession.role === 'umpire') && (
                 <Link
                   href="/dashboard/scorer"
                   onClick={() => setMobileMenuOpen(false)}
