@@ -46,7 +46,7 @@ export async function POST(req: Request) {
     const managedRes = await fetch(
       `${cfg.url}/rest/v1/organizer_managed_accounts?or=(username.ilike.${encodeURIComponent(
         safeId
-      )},phone.ilike.*${encodeURIComponent(safeId)}*)&select=id,organizer_name,tournament_name,role,name,username,password,phone,assigned_match,status,avatar_url&limit=1`,
+      )},phone.ilike.*${encodeURIComponent(safeId)}*)&select=id,organizer_name,tournament_name,role,name,username,password,phone,assigned_match,status&limit=1`,
       { headers, cache: 'no-store' }
     );
 
