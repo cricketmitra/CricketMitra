@@ -1,25 +1,61 @@
 import React from 'react';
 import Link from 'next/link';
 import { getTeams } from '../../lib/supabaseClient';
-import { Users, MapPin, ArrowRight } from 'lucide-react';
+import { Users, MapPin, ArrowRight, Search } from 'lucide-react';
 
 export const revalidate = 60;
 
-export default async function TeamsPage() {
-  const teams = await getTeams();
+export default async function TeamsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string }>;
+}) {
+  const params = await searchParams;
+  const query = (params?.q || '').trim().toLowerCase();
+  const allTeams = await getTeams();
+  const teams = query
+    ? allTeams.filter(
+        (t) =>
+          t.name.toLowerCase().includes(query) ||
+          t.city.toLowerCase().includes(query) ||
+          (t.district || '').toLowerCase().includes(query) ||
+          (t.captain_name || '').toLowerCase().includes(query)
+      )
+    : allTeams;
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-      <div>
-        <div className="text-xs font-bold text-[#16A36A] uppercase tracking-wider">
-          Registered Cricket Clubs
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <div className="text-xs font-bold text-[#16A36A] uppercase tracking-wider">
+            Registered Cricket Clubs
+          </div>
+          <h1 className="text-3xl font-black text-[#102D24] tracking-tight">
+            Teams
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-500 mt-1">
+            Explore local cricket teams and clubs from Godda, Sarotiya, Mahagama, and nearby areas.
+          </p>
         </div>
-        <h1 className="text-3xl font-black text-[#102D24] tracking-tight">
-          Teams
-        </h1>
-        <p className="text-xs sm:text-sm text-slate-500 mt-1">
-          Explore local cricket teams and clubs from Godda, Sarotiya, Mahagama, and nearby areas.
-        </p>
+
+        <form action="/teams" method="get" className="flex items-center gap-2 w-full sm:w-auto">
+          <div className="relative flex-1 sm:w-64">
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              name="q"
+              defaultValue={params?.q || ''}
+              placeholder="Search team, village, captain..."
+              className="w-full pl-8 pr-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white"
+            />
+          </div>
+          <button
+            type="submit"
+            className="bg-[#102D24] hover:bg-[#16A36A] text-white text-xs font-bold px-4 py-2 rounded-xl transition-colors"
+          >
+            Search
+          </button>
+        </form>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

@@ -368,6 +368,8 @@ export default function OrganizerDashboardPage() {
               paymentStatus: r.payment_status || 'pending',
               localityDeclaration: r.city_village || 'Local Panchayat',
               lbwAccepted: true,
+              captainEmail:
+                ((r.notes || '').match(/Email:\s*([^\s;]+@[^\s;]+)/i) || [])[1] || '',
             }));
             setTeamApplications(mapped);
           }
@@ -616,7 +618,7 @@ export default function OrganizerDashboardPage() {
 
     // Dispatch automated confirmation email
     sendTeamStatusUpdateToCaptain(
-      'cricketmitraofficial@gmail.com',
+      (target as any)?.captainEmail || 'cricketmitraofficial@gmail.com',
       target?.teamName || 'Team',
       session?.tournamentName || 'Tournament',
       'approved'
@@ -668,7 +670,7 @@ export default function OrganizerDashboardPage() {
 
     // Dispatch automated rejection email alert
     sendTeamStatusUpdateToCaptain(
-      'cricketmitraofficial@gmail.com',
+      (target as any)?.captainEmail || 'cricketmitraofficial@gmail.com',
       target?.teamName || 'Team',
       session?.tournamentName || 'Tournament',
       'rejected',
@@ -794,7 +796,7 @@ export default function OrganizerDashboardPage() {
     setStartMatchModalOpen(true);
   };
 
-  const handleMatchLaunched = (data: any) => {
+  const handleMatchLaunched = async (data: any) => {
     setFixtures((prev) =>
       prev.map((f) =>
         f.id === data.fixtureId
@@ -806,6 +808,12 @@ export default function OrganizerDashboardPage() {
           : f
       )
     );
+    if (isSupabaseConfigured && supabase && /^[0-9a-f]{8}-/i.test(data.fixtureId)) {
+      await supabase
+        .from('matches')
+        .update({ status: 'in_progress', updated_at: new Date().toISOString() })
+        .eq('id', data.fixtureId);
+    }
     setNotificationStatus(
       `🔴 MATCH LIVE! ${data.fixtureId.toUpperCase()}: ${data.battingTeam} vs ${data.bowlingTeam} launched! Scorer: ${data.scorer}`
     );
