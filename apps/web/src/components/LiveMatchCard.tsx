@@ -272,7 +272,7 @@ export default function LiveMatchCard({
           {/* Primary Action Buttons (Thumb Zone Optimized) */}
           <div className="flex flex-col sm:flex-row items-stretch gap-2">
             <Link
-              href={`/match/${snapshot.match_id}`}
+              href={snapshot.match_id ? `/match/${snapshot.match_id}` : '/live'}
               className="flex-1 bg-[#102D24] hover:bg-[#16A36A] active:scale-[0.98] text-white font-bold py-3 px-4 rounded-xl text-xs flex items-center justify-center gap-2 transition-all shadow-md min-h-[44px] cursor-pointer"
             >
               <span>View Full Ball-by-Ball Scorecard</span>

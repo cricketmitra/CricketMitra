@@ -22,7 +22,16 @@ export default async function PlayersPage() {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
+      {players.length === 0 ? (
+        <div className="bg-white rounded-3xl p-10 border border-slate-200 text-center space-y-2">
+          <User size={28} className="text-slate-400 mx-auto" />
+          <h2 className="text-base font-black text-[#102D24]">No Players Registered Yet</h2>
+          <p className="text-xs text-slate-500">
+            Players will appear here automatically once teams register squads for tournaments.
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
         {players.map((p) => (
           <Link
             key={p.id}
@@ -50,7 +59,8 @@ export default async function PlayersPage() {
             </div>
           </Link>
         ))}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

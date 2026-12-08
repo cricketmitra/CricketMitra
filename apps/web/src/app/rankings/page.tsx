@@ -251,7 +251,7 @@ export default function RankingsPage() {
             </div>
             <div>
               <h2 className="text-base sm:text-lg font-black text-white">{activeData.title}</h2>
-              <p className="text-xs text-emerald-200">Total 10 verified grassroots records</p>
+              <p className="text-xs text-emerald-200">Total {players.length} verified grassroots records</p>
             </div>
           </div>
 

@@ -1134,7 +1134,9 @@ export default function AdminCMSPage() {
                 <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm">
                   <div className="text-xs font-bold text-slate-400 uppercase">Tournaments</div>
                   <div className="text-3xl font-black text-[#102D24] mt-1">{tournaments.length}</div>
-                  <div className="text-xs text-emerald-600 font-semibold mt-1">1 Ongoing (SPL 2026)</div>
+                  <div className="text-xs text-emerald-600 font-semibold mt-1">
+                    {tournaments.filter((t) => t.status === 'published' || t.status === 'ongoing').length} Live • {tournaments.filter((t) => t.status === 'draft').length} Pending
+                  </div>
                 </div>
 
                 <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm">
@@ -1147,8 +1149,12 @@ export default function AdminCMSPage() {
 
                 <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm">
                   <div className="text-xs font-bold text-slate-400 uppercase">Live Matches</div>
-                  <div className="text-3xl font-black text-red-600 mt-1">1 Live</div>
-                  <div className="text-xs text-slate-500 mt-1">1 Scheduled Today</div>
+                  <div className="text-3xl font-black text-red-600 mt-1">
+                    {matches.filter((m) => m.status === 'in_progress').length} Live
+                  </div>
+                  <div className="text-xs text-slate-500 mt-1">
+                    {matches.filter((m) => m.status === 'scheduled').length} Scheduled
+                  </div>
                 </div>
 
                 <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm">

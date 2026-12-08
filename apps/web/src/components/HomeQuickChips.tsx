@@ -20,7 +20,7 @@ export default function HomeQuickChips() {
           className="shrink-0 flex items-center gap-1.5 bg-red-50 text-red-700 font-extrabold text-xs px-3.5 py-2 rounded-xl border border-red-200 active:scale-95 transition-transform"
         >
           <span className="w-2 h-2 rounded-full bg-red-500 animate-ping"></span>
-          <span>Live Score (1)</span>
+          <span>Live Score</span>
         </Link>
 
         <Link
@@ -28,7 +28,7 @@ export default function HomeQuickChips() {
           className="shrink-0 flex items-center gap-1.5 bg-emerald-50 text-emerald-800 font-bold text-xs px-3.5 py-2 rounded-xl border border-emerald-200 active:scale-95 transition-transform"
         >
           <Trophy size={14} className="text-[#16A36A]" />
-          <span>Tournaments (3)</span>
+          <span>Tournaments</span>
         </Link>
 
         <Link
@@ -36,7 +36,7 @@ export default function HomeQuickChips() {
           className="shrink-0 flex items-center gap-1.5 bg-slate-50 text-slate-700 font-bold text-xs px-3.5 py-2 rounded-xl border border-slate-200 active:scale-95 transition-transform"
         >
           <Users size={14} className="text-slate-600" />
-          <span>Teams (6)</span>
+          <span>Teams</span>
         </Link>
 
         <Link

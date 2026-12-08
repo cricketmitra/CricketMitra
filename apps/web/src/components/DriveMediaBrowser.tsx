@@ -33,7 +33,12 @@ export default function DriveMediaBrowser() {
         }
       } else {
         setFiles([]);
-        setNote(data.error || 'Deploy updated Apps Script to browse Drive folders live.');
+        const errText = String(data.error || '');
+        if (errText.toLowerCase().includes('recipient email')) {
+          setNote('Google Drive upload is active. Folder listing requires list_drive_files in Apps Script.');
+        } else {
+          setNote(errText || 'Deploy updated Apps Script to browse Drive folders live.');
+        }
       }
     } catch {
       setFiles([]);

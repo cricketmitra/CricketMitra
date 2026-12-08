@@ -8,9 +8,11 @@ import HomeHeroRoleActions from '../components/HomeHeroRoleActions';
 import HomeQuickChips from '../components/HomeQuickChips';
 import {
   getTournaments,
+  getLiveMatches,
   getScoreSnapshot,
   getStandings,
   getPlayers,
+  getTeams,
 } from '../lib/supabaseClient';
 import {
   Trophy,
@@ -29,14 +31,19 @@ import {
 export const revalidate = 60; // ISR cache revalidation (Cost-optimized for Vercel/Supabase)
 
 export default async function HomePage() {
-  const [tournaments, snapshot, standings, players] = await Promise.all([
+  const [tournaments, liveMatches, players, teams] = await Promise.all([
     getTournaments(),
-    getScoreSnapshot('0b333333-3333-3333-3333-333333333333'),
-    getStandings('0a111111-1111-1111-1111-111111111111'),
+    getLiveMatches(),
     getPlayers(),
+    getTeams(),
   ]);
 
   const ongoingTournament = tournaments.find((t) => t.status === 'ongoing') || tournaments[0];
+  const featuredLiveMatch = liveMatches[0] || null;
+  const [snapshot, standings] = await Promise.all([
+    featuredLiveMatch ? getScoreSnapshot(featuredLiveMatch.id) : Promise.resolve(null),
+    ongoingTournament ? getStandings(ongoingTournament.id) : Promise.resolve([]),
+  ]);
   const topBatsmen = [...players].sort((a, b) => b.runs - a.runs).slice(0, 3);
   const topBowlers = [...players].sort((a, b) => b.wickets - a.wickets).slice(0, 3);
 
@@ -84,16 +91,16 @@ export default async function HomePage() {
               {/* Quick Metrics */}
               <div className="grid grid-cols-3 gap-2.5 pt-2.5 border-t border-emerald-800/80 max-w-md">
                 <div className="bg-emerald-950/40 p-2 rounded-xl border border-emerald-800/40">
-                  <div className="text-lg sm:text-xl font-black text-white">16+</div>
-                  <div className="text-[10px] text-emerald-300 font-medium">Local Teams</div>
+                  <div className="text-lg sm:text-xl font-black text-white">{teams.length}</div>
+                  <div className="text-[10px] text-emerald-300 font-medium">Registered Teams</div>
                 </div>
                 <div className="bg-emerald-950/40 p-2 rounded-xl border border-emerald-800/40">
-                  <div className="text-lg sm:text-xl font-black text-[#F4B942]">₹51,000</div>
-                  <div className="text-[10px] text-emerald-300 font-medium">Top Prize</div>
+                  <div className="text-lg sm:text-xl font-black text-[#F4B942]">{tournaments.length}</div>
+                  <div className="text-[10px] text-emerald-300 font-medium">Tournaments</div>
                 </div>
                 <div className="bg-emerald-950/40 p-2 rounded-xl border border-emerald-800/40">
                   <div className="text-lg sm:text-xl font-black text-[#16A36A]">100%</div>
-                  <div className="text-[10px] text-emerald-300 font-medium">Ball-by-Ball</div>
+                  <div className="text-[10px] text-emerald-300 font-medium">Free &amp; Live</div>
                 </div>
               </div>
             </div>
@@ -104,12 +111,36 @@ export default async function HomePage() {
                 <Flame size={14} className="text-red-400 animate-pulse" />
                 <span>Featured Live Match</span>
               </div>
-              <LiveMatchCard
-                snapshot={snapshot}
-                tournamentName={ongoingTournament?.name || 'Premier Cricket Championship'}
-                roundName="Group Derby Match"
-                venueName={ongoingTournament?.venue_name || 'Main Cricket Ground'}
-              />
+              {featuredLiveMatch && snapshot ? (
+                <LiveMatchCard
+                  snapshot={snapshot}
+                  tournamentName={ongoingTournament?.name || 'Live Tournament'}
+                  roundName={featuredLiveMatch.round_name || 'Live Match'}
+                  venueName={featuredLiveMatch.venue || ongoingTournament?.venue_name || 'Main Cricket Ground'}
+                />
+              ) : (
+                <div className="bg-[#0b1f19] border border-emerald-800/80 rounded-3xl p-6 text-center space-y-3 shadow-lg">
+                  <Activity size={28} className="text-[#16A36A] mx-auto" />
+                  <h3 className="text-base font-black text-white">No Live Match Right Now</h3>
+                  <p className="text-xs text-emerald-200/80">
+                    Start a match from the Scorer Console or browse scheduled tournaments.
+                  </p>
+                  <div className="flex justify-center gap-2 pt-1">
+                    <Link
+                      href="/live"
+                      className="bg-[#16A36A] hover:bg-emerald-500 text-white text-xs font-bold px-4 py-2 rounded-xl transition-colors"
+                    >
+                      View Match Center
+                    </Link>
+                    <Link
+                      href="/tournaments"
+                      className="bg-emerald-950 hover:bg-emerald-900 text-emerald-200 border border-emerald-700 text-xs font-bold px-4 py-2 rounded-xl transition-colors"
+                    >
+                      Tournaments
+                    </Link>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -141,25 +172,40 @@ export default async function HomePage() {
             </Link>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {tournaments.map((tournament) => (
-              <TournamentCard key={tournament.id} tournament={tournament} />
-            ))}
-          </div>
+          {tournaments.length > 0 ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {tournaments.map((tournament) => (
+                <TournamentCard key={tournament.id} tournament={tournament} />
+              ))}
+            </div>
+          ) : (
+            <div className="bg-white rounded-2xl p-8 border border-slate-200 text-center space-y-2">
+              <p className="text-sm font-bold text-[#102D24]">No Active Tournaments Yet</p>
+              <p className="text-xs text-slate-500">
+                Organizers can publish a new tournament to start team registrations and live scoring.
+              </p>
+            </div>
+          )}
         </section>
 
-        {/* SECTION: SPL 2026 POINTS TABLE & TOP PERFORMERS */}
+        {/* SECTION: TOURNAMENT POINTS TABLE & TOP PERFORMERS */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* Points Table (8 Cols) */}
           <div className="lg:col-span-8 space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-xl sm:text-2xl font-black text-[#102D24] flex items-center gap-2">
                 <BarChart2 size={22} className="text-[#16A36A]" />
-                <span>Sarotiya Premier League 2026 Standings</span>
+                <span>{ongoingTournament ? `${ongoingTournament.name} Standings` : 'Tournament Standings'}</span>
               </h2>
               <span className="text-xs font-semibold text-slate-500 hidden sm:inline">Includes Net Run Rate (NRR)</span>
             </div>
-            <PointsTable standings={standings} tournamentName="SPL Season 4" />
+            {standings.length > 0 ? (
+              <PointsTable standings={standings} tournamentName={ongoingTournament?.name || 'Tournament Standings'} />
+            ) : (
+              <div className="bg-white rounded-2xl p-8 border border-slate-200 text-center text-xs text-slate-500">
+                Points table will update automatically as tournament matches are completed.
+              </div>
+            )}
           </div>
 
           {/* Top Performers Spotlight (4 Cols) */}
