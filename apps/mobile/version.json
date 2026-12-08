@@ -1,10 +1,10 @@
 {
-  "versionCode": 72,
-  "versionName": "1.0.71",
+  "versionCode": 73,
+  "versionName": "1.0.72",
   "apkUrl": "https://cricketmitra.vercel.app/download",
   "changelog": [
-    "Direct Google Drive APK download & in-app update support",
-    "Server-side HMAC Email OTP persistence in Supabase via Script.new",
-    "Private repository CI/CD with automated Google Drive APK publishing"
+    "Unified Settings module (General & Flags, Branding & CMS, Database & Health) across Web & App",
+    "Clean Hamburger Menu + 1-tap CMS Quick-Switcher Bar on Android",
+    "Direct drive.usercontent.google.com APK download without Google account prompt"
   ]
 }

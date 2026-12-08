@@ -80,9 +80,9 @@ const ROUTE_TITLES: Record<MobileRoute, string> = {
   cms_matches: 'Matches',
   cms_registrations: 'Registrations',
   cms_accounts: 'Users & Roles',
-  cms_settings: 'Platform Settings',
-  cms_branding: 'Branding & CMS',
-  cms_database: 'Database & Health',
+  cms_settings: 'Settings',
+  cms_branding: 'Settings',
+  cms_database: 'Settings',
   cms_audit: 'Audit Trail',
   edit_profile: 'Edit Profile & Password',
 };
@@ -195,7 +195,9 @@ export default function App() {
       case 'cms_settings':
         return <MobileCmsScreen section="settings" />;
       case 'cms_branding':
-        return <MobileCmsScreen section="branding" />;
+        return <MobileCmsScreen section="settings" initialSettingsTab="branding" />;
+      case 'cms_database':
+        return <MobileCmsScreen section="settings" initialSettingsTab="database" />;
       case 'cms_database':
         return <MobileCmsScreen section="database" />;
       case 'cms_audit':
@@ -498,10 +500,8 @@ export default function App() {
                         { label: 'Matches', icon: 'calendar-outline' as const, target: 'cms_matches' as MobileRoute },
                         { label: 'Registrations', icon: 'checkmark-done-outline' as const, target: 'cms_registrations' as MobileRoute },
                         { label: 'Users & Roles', icon: 'key-outline' as const, target: 'cms_accounts' as MobileRoute },
-                        { label: 'Platform Settings', icon: 'settings-outline' as const, target: 'cms_settings' as MobileRoute },
-                        { label: 'Branding & CMS', icon: 'color-palette-outline' as const, target: 'cms_branding' as MobileRoute },
-                        { label: 'Database & Health', icon: 'server-outline' as const, target: 'cms_database' as MobileRoute },
                         { label: 'Audit Trail', icon: 'list-outline' as const, target: 'cms_audit' as MobileRoute },
+                        { label: 'Settings', icon: 'settings-outline' as const, target: 'cms_settings' as MobileRoute },
                       ].map((item) => {
                         const isActive = route === item.target;
                         return (

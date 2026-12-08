@@ -102,7 +102,6 @@ export default function AdminCMSPage() {
   // CMS Sidebar State
   const [activeMenu, setActiveMenu] = useState<
     | 'overview'
-    | 'site_settings'
     | 'settings'
     | 'registrations'
     | 'tournaments'
@@ -110,9 +109,9 @@ export default function AdminCMSPage() {
     | 'users'
     | 'teams'
     | 'players'
-    | 'system'
     | 'audit'
   >('overview');
+  const [settingsSubTab, setSettingsSubTab] = useState<'general' | 'branding' | 'database'>('general');
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const [showAddUserModal, setShowAddUserModal] = useState(false);
@@ -981,10 +980,8 @@ export default function AdminCMSPage() {
     { id: 'matches', label: 'Matches', icon: Calendar, count: matches.length },
     { id: 'registrations', label: 'Registrations', icon: CheckCircle2, count: pendingRegistrationsCount },
     { id: 'users', label: 'Users & Roles', icon: KeyRound, count: managedOfficials.length },
-    { id: 'settings', label: 'Platform Settings', icon: Settings },
-    { id: 'site_settings', label: 'Branding & CMS', icon: Sparkles },
-    { id: 'system', label: 'Database & Health', icon: Database, count: 'Supabase' },
     { id: 'audit', label: 'Audit Trail', icon: Layers, count: auditLogs.length },
+    { id: 'settings', label: 'Settings', icon: Settings },
   ];
 
   return (
@@ -1166,7 +1163,10 @@ export default function AdminCMSPage() {
                 <h3 className="font-black text-base text-[#102D24]">Quick Administrative Shortcuts</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <button
-                    onClick={() => setActiveMenu('site_settings')}
+                    onClick={() => {
+                      setSettingsSubTab('branding');
+                      setActiveMenu('settings');
+                    }}
                     className="p-4 bg-emerald-50 hover:bg-emerald-100/70 rounded-2xl border border-emerald-200 text-left transition-all cursor-pointer"
                   >
                     <Sparkles size={20} className="text-[#16A36A] mb-2" />
@@ -1302,9 +1302,35 @@ export default function AdminCMSPage() {
           )}
 
           {/* ========================================================================= */}
+          {/* SETTINGS SUB-TABS (General & Flags | Branding & CMS | Database & Health)  */}
+          {/* ========================================================================= */}
+          {activeMenu === 'settings' && (
+            <div className="bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm inline-flex flex-wrap gap-1">
+              {[
+                { id: 'general' as const, label: 'General & Flags' },
+                { id: 'branding' as const, label: 'Branding & CMS' },
+                { id: 'database' as const, label: 'Database & Health' },
+              ].map((sub) => (
+                <button
+                  key={sub.id}
+                  type="button"
+                  onClick={() => setSettingsSubTab(sub.id)}
+                  className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                    settingsSubTab === sub.id
+                      ? 'bg-[#102D24] text-[#F4B942] shadow-sm'
+                      : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  {sub.label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* ========================================================================= */}
           {/* 2. MODULE: COMPLETE SITE BRANDING & CMS SETTINGS */}
           {/* ========================================================================= */}
-          {activeMenu === 'site_settings' && (
+          {activeMenu === 'settings' && settingsSubTab === 'branding' && (
             <div className="space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
@@ -2607,7 +2633,7 @@ export default function AdminCMSPage() {
           {/* ========================================================================= */}
           {/* 12B. MODULE: PLATFORM SETTINGS */}
           {/* ========================================================================= */}
-          {activeMenu === 'settings' && (
+          {activeMenu === 'settings' && settingsSubTab === 'general' && (
             <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-6">
               <div className="border-b border-slate-100 pb-3 flex items-center justify-between">
                 <div>
@@ -2776,7 +2802,7 @@ export default function AdminCMSPage() {
           {/* ========================================================================= */}
           {/* 13. MODULE: SYSTEM & SUPABASE 42 TABLES AUDIT */}
           {/* ========================================================================= */}
-          {activeMenu === 'system' && (
+          {activeMenu === 'settings' && settingsSubTab === 'database' && (
             <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>

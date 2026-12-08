@@ -54,7 +54,17 @@ export type CmsSection =
   | 'audit'
   | 'edit_profile';
 
-export default function MobileCmsScreen({ section }: { section: CmsSection }) {
+export default function MobileCmsScreen({
+  section,
+  initialSettingsTab = 'general',
+}: {
+  section: CmsSection;
+  initialSettingsTab?: 'general' | 'branding' | 'database';
+}) {
+  const [settingsTab, setSettingsTab] = useState<'general' | 'branding' | 'database'>(initialSettingsTab);
+  React.useEffect(() => {
+    setSettingsTab(initialSettingsTab);
+  }, [initialSettingsTab]);
   const [currentUser, setCurrentUser] = useState<MobileUserProfile>(
     authStore.getCurrentUser()
   );
@@ -189,7 +199,7 @@ export default function MobileCmsScreen({ section }: { section: CmsSection }) {
     matches: { title: 'Matches', subtitle: 'Live, upcoming & completed match fixtures', icon: 'calendar-outline' },
     registrations: { title: 'Registrations', subtitle: 'Approve or reject team tournament entries', icon: 'checkmark-done-outline' },
     accounts: { title: 'Users & Roles', subtitle: 'Manage Admin, Host, Scorer & Captain login IDs', icon: 'key-outline' },
-    settings: { title: 'Platform Settings', subtitle: 'Configure global site & registration controls', icon: 'settings-outline' },
+    settings: { title: 'Settings', subtitle: 'Platform flags, branding & CMS, and database health', icon: 'settings-outline' },
     branding: { title: 'Branding & CMS', subtitle: 'Customize site name, support contacts & branding', icon: 'color-palette-outline' },
     database: { title: 'Database & Health', subtitle: 'Live Supabase PostgreSQL tables & Drive/Email health', icon: 'server-outline' },
     audit: { title: 'Audit Trail', subtitle: 'Recent platform approvals, matches & account activity', icon: 'list-outline' },
@@ -432,14 +442,14 @@ export default function MobileCmsScreen({ section }: { section: CmsSection }) {
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>App Version &amp; Updates</Text>
           <Text style={{ fontSize: 12, color: '#64748B', fontWeight: '600' }}>
-            Installed: v1.0.71 (Build 72)
+            Installed: v1.0.72 (Build 73)
           </Text>
           <TouchableOpacity
             style={[styles.primaryBtn, { marginTop: 10, backgroundColor: '#102D24' }]}
             onPress={async () => {
               try {
                 const res = await fetch(
-                  `https://github.com/cricketmitra/CricketMitra/releases/latest/download/version.json?t=${Date.now()}`,
+                  `https://cricketmitra.vercel.app/api/app/latest?t=${Date.now()}`,
                   { cache: 'no-store' }
                 );
                 if (!res.ok) {
@@ -469,6 +479,44 @@ export default function MobileCmsScreen({ section }: { section: CmsSection }) {
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <SectionBanner />
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={{ marginBottom: 12 }}
+        contentContainerStyle={{ gap: 6, paddingVertical: 2 }}
+      >
+        {[
+          { label: 'Dashboard', sec: 'dashboard', route: 'cms_dashboard' },
+          { label: 'Tournaments', sec: 'tournaments', route: 'cms_tournaments' },
+          { label: 'Teams', sec: 'teams', route: 'cms_teams' },
+          { label: 'Players', sec: 'players', route: 'cms_players' },
+          { label: 'Matches', sec: 'matches', route: 'cms_matches' },
+          { label: 'Registrations', sec: 'registrations', route: 'cms_registrations' },
+          { label: 'Users & Roles', sec: 'accounts', route: 'cms_accounts' },
+          { label: 'Audit Trail', sec: 'audit', route: 'cms_audit' },
+          { label: 'Settings', sec: 'settings', route: 'cms_settings' },
+        ].map((tab) => {
+          const active = section === tab.sec || (tab.sec === 'settings' && (section === 'branding' || section === 'database'));
+          return (
+            <TouchableOpacity
+              key={tab.route}
+              onPress={() => navStore.navigate(tab.route as any)}
+              style={{
+                paddingHorizontal: 12,
+                paddingVertical: 7,
+                borderRadius: 999,
+                backgroundColor: active ? '#102D24' : '#FFFFFF',
+                borderWidth: 1,
+                borderColor: active ? '#102D24' : '#E2E8F0',
+              }}
+            >
+              <Text style={{ fontSize: 11, fontWeight: '800', color: active ? '#F4B942' : '#334155' }}>
+                {tab.label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
       {loading && <Text style={styles.loadingText}>Loading live Supabase records...</Text>}
 
       {/* DASHBOARD: ONLY ANALYTICS (NO TABS) */}
@@ -824,110 +872,125 @@ export default function MobileCmsScreen({ section }: { section: CmsSection }) {
         </View>
       )}
 
-      {/* PLATFORM SETTINGS */}
-      {section === 'settings' && (
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Platform Settings</Text>
-          <Text style={styles.label}>Platform Name</Text>
-          <TextInput style={styles.input} value={siteNameSetting} onChangeText={setSiteNameSetting} />
-          <Text style={styles.label}>Official Support Email</Text>
-          <TextInput
-            style={styles.input}
-            value={supportEmailSetting}
-            onChangeText={setSupportEmailSetting}
-            autoCapitalize="none"
-          />
-          <Text style={styles.label}>Support Phone / WhatsApp</Text>
-          <TextInput style={styles.input} value={supportPhoneSetting} onChangeText={setSupportPhoneSetting} />
-          <View style={styles.actionRow}>
-            <TouchableOpacity
-              onPress={() => setRegsOpenSetting((v) => !v)}
-              style={[styles.actionBtn, { flex: 1, backgroundColor: regsOpenSetting ? '#16A36A' : '#DC2626', alignItems: 'center' }]}
-            >
-              <Text style={styles.actionBtnText}>Registrations: {regsOpenSetting ? 'OPEN' : 'CLOSED'}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={() => setMaintenanceSetting((v) => !v)}
-              style={[styles.actionBtn, { flex: 1, backgroundColor: maintenanceSetting ? '#B45309' : '#334155', alignItems: 'center' }]}
-            >
-              <Text style={styles.actionBtnText}>Maintenance: {maintenanceSetting ? 'ON' : 'OFF'}</Text>
-            </TouchableOpacity>
+      {/* CONSOLIDATED SETTINGS (General & Flags | Branding & CMS | Database & Health) */}
+      {(section === 'settings' || section === 'branding' || section === 'database') && (
+        <>
+          <View style={{ flexDirection: 'row', backgroundColor: '#E2E8F0', borderRadius: 10, padding: 4, marginBottom: 12 }}>
+            {[
+              { id: 'general' as const, label: 'General & Flags' },
+              { id: 'branding' as const, label: 'Branding & CMS' },
+              { id: 'database' as const, label: 'Database & Health' },
+            ].map((sub) => (
+              <TouchableOpacity
+                key={sub.id}
+                onPress={() => setSettingsTab(sub.id)}
+                style={{
+                  flex: 1,
+                  paddingVertical: 8,
+                  borderRadius: 8,
+                  backgroundColor: settingsTab === sub.id ? '#FFFFFF' : 'transparent',
+                  alignItems: 'center',
+                }}
+              >
+                <Text style={{ fontSize: 11, fontWeight: '800', color: settingsTab === sub.id ? '#102D24' : '#64748B' }}>
+                  {sub.label}
+                </Text>
+              </TouchableOpacity>
+            ))}
           </View>
-          <TouchableOpacity
-            disabled={savingSettings}
-            style={[styles.primaryBtn, { marginTop: 12 }]}
-            onPress={async () => {
-              setSavingSettings(true);
-              const res = await saveMobilePlatformSettings({
-                site_name: siteNameSetting.trim() || 'CricketMitra',
-                support_email: supportEmailSetting.trim(),
-                support_phone: supportPhoneSetting.trim(),
-                registrations_open: regsOpenSetting,
-                maintenance_mode: maintenanceSetting,
-              });
-              setSavingSettings(false);
-              if (res.ok) {
-                Alert.alert('Settings Saved', 'Platform settings updated in live Supabase database!');
-              } else {
-                Alert.alert('Database Error', res.error || 'Could not save platform settings.');
-              }
-            }}
-          >
-            <Text style={styles.primaryBtnText}>
-              {savingSettings ? 'Saving Settings...' : 'Save Platform Settings'}
-            </Text>
-          </TouchableOpacity>
-        </View>
+
+          {settingsTab === 'general' && (
+            <View style={styles.card}>
+              <Text style={styles.sectionTitle}>General &amp; Feature Flags</Text>
+              <View style={styles.actionRow}>
+                <TouchableOpacity
+                  onPress={() => setRegsOpenSetting((v) => !v)}
+                  style={[styles.actionBtn, { flex: 1, backgroundColor: regsOpenSetting ? '#16A36A' : '#DC2626', alignItems: 'center' }]}
+                >
+                  <Text style={styles.actionBtnText}>Registrations: {regsOpenSetting ? 'OPEN' : 'CLOSED'}</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => setMaintenanceSetting((v) => !v)}
+                  style={[styles.actionBtn, { flex: 1, backgroundColor: maintenanceSetting ? '#B45309' : '#334155', alignItems: 'center' }]}
+                >
+                  <Text style={styles.actionBtnText}>Maintenance: {maintenanceSetting ? 'ON' : 'OFF'}</Text>
+                </TouchableOpacity>
+              </View>
+              <TouchableOpacity
+                disabled={savingSettings}
+                style={[styles.primaryBtn, { marginTop: 12 }]}
+                onPress={async () => {
+                  setSavingSettings(true);
+                  const res = await saveMobilePlatformSettings({
+                    site_name: siteNameSetting.trim() || 'CricketMitra',
+                    support_email: supportEmailSetting.trim(),
+                    support_phone: supportPhoneSetting.trim(),
+                    registrations_open: regsOpenSetting,
+                    maintenance_mode: maintenanceSetting,
+                  });
+                  setSavingSettings(false);
+                  if (res.ok) {
+                    Alert.alert('Settings Saved', 'Settings updated in live Supabase database!');
+                  } else {
+                    Alert.alert('Database Error', res.error || 'Could not save settings.');
+                  }
+                }}
+              >
+                <Text style={styles.primaryBtnText}>
+                  {savingSettings ? 'Saving Settings...' : 'Save Settings'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          )}
+
+          {settingsTab === 'branding' && (
+            <View style={styles.card}>
+              <Text style={styles.sectionTitle}>Branding &amp; Site Identity</Text>
+              <Text style={styles.label}>Site Brand Name</Text>
+              <TextInput style={styles.input} value={siteNameSetting} onChangeText={setSiteNameSetting} />
+              <Text style={styles.label}>Official Contact Email</Text>
+              <TextInput style={styles.input} value={supportEmailSetting} onChangeText={setSupportEmailSetting} autoCapitalize="none" />
+              <Text style={styles.label}>Official Support Phone</Text>
+              <TextInput style={styles.input} value={supportPhoneSetting} onChangeText={setSupportPhoneSetting} />
+              <TouchableOpacity
+                disabled={savingSettings}
+                style={[styles.primaryBtn, { marginTop: 12 }]}
+                onPress={async () => {
+                  setSavingSettings(true);
+                  const res = await saveMobilePlatformSettings({
+                    site_name: siteNameSetting.trim() || 'CricketMitra',
+                    support_email: supportEmailSetting.trim(),
+                    support_phone: supportPhoneSetting.trim(),
+                    registrations_open: regsOpenSetting,
+                    maintenance_mode: maintenanceSetting,
+                  });
+                  setSavingSettings(false);
+                  Alert.alert(res.ok ? 'Saved' : 'Error', res.ok ? 'Branding synced to Supabase!' : (res.error || 'Failed'));
+                }}
+              >
+                <Text style={styles.primaryBtnText}>{savingSettings ? 'Saving...' : 'Save Branding'}</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+
+          {settingsTab === 'database' && (
+            <View style={styles.card}>
+              <Text style={styles.sectionTitle}>Supabase Live Database &amp; Health</Text>
+              <Text style={styles.label}>• Tournaments: {tournaments.length} rows synced</Text>
+              <Text style={styles.label}>• Teams: {teams.length} rows synced</Text>
+              <Text style={styles.label}>• Players: {players.length} rows synced</Text>
+              <Text style={styles.label}>• Matches: {matches.length} rows synced</Text>
+              <Text style={styles.label}>• Registrations: {regs.length} rows synced</Text>
+              <Text style={styles.label}>• Users &amp; Roles: {accounts.length} rows synced</Text>
+              <TouchableOpacity style={[styles.primaryBtn, { marginTop: 12 }]} onPress={loadData}>
+                <Text style={styles.primaryBtnText}>Refresh Live Supabase Status</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+        </>
       )}
 
-      {/* BRANDING & CMS */}
-      {section === 'branding' && (
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Branding &amp; Site Identity</Text>
-          <Text style={styles.label}>Site Brand Name</Text>
-          <TextInput style={styles.input} value={siteNameSetting} onChangeText={setSiteNameSetting} />
-          <Text style={styles.label}>Official Contact Email</Text>
-          <TextInput style={styles.input} value={supportEmailSetting} onChangeText={setSupportEmailSetting} autoCapitalize="none" />
-          <Text style={styles.label}>Official Support Phone</Text>
-          <TextInput style={styles.input} value={supportPhoneSetting} onChangeText={setSupportPhoneSetting} />
-          <TouchableOpacity
-            disabled={savingSettings}
-            style={[styles.primaryBtn, { marginTop: 12 }]}
-            onPress={async () => {
-              setSavingSettings(true);
-              const res = await saveMobilePlatformSettings({
-                site_name: siteNameSetting.trim() || 'CricketMitra',
-                support_email: supportEmailSetting.trim(),
-                support_phone: supportPhoneSetting.trim(),
-                registrations_open: regsOpenSetting,
-                maintenance_mode: maintenanceSetting,
-              });
-              setSavingSettings(false);
-              Alert.alert(res.ok ? 'Saved' : 'Error', res.ok ? 'Branding synced to Supabase!' : (res.error || 'Failed'));
-            }}
-          >
-            <Text style={styles.primaryBtnText}>{savingSettings ? 'Saving...' : 'Save Branding'}</Text>
-          </TouchableOpacity>
-        </View>
-      )}
-
-      {/* DATABASE & HEALTH */}
-      {section === 'database' && (
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Supabase Live Database &amp; Health</Text>
-          <Text style={styles.label}>• Tournaments: {tournaments.length} rows synced</Text>
-          <Text style={styles.label}>• Teams: {teams.length} rows synced</Text>
-          <Text style={styles.label}>• Players: {players.length} rows synced</Text>
-          <Text style={styles.label}>• Matches: {matches.length} rows synced</Text>
-          <Text style={styles.label}>• Registrations: {regs.length} rows synced</Text>
-          <Text style={styles.label}>• Users &amp; Roles: {accounts.length} rows synced</Text>
-          <TouchableOpacity style={[styles.primaryBtn, { marginTop: 12 }]} onPress={loadData}>
-            <Text style={styles.primaryBtnText}>Refresh Live Supabase Status</Text>
-          </TouchableOpacity>
-        </View>
-      )}
-
-      {section === 'database' && (
+      {((section === 'settings' && settingsTab === 'database') || section === 'database') && (
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>Google Drive Media Browser</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 8 }}>
