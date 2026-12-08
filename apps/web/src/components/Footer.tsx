@@ -265,15 +265,13 @@ export default function Footer() {
             >
               Download APK
             </Link>
-            <a
-              href="https://github.com/cricketmitra/CricketMitra/releases/latest/download/app-release.apk"
-              target="_blank"
-              rel="noopener noreferrer"
+            <Link
+              href="/download"
               className="bg-emerald-950 hover:bg-emerald-900 text-emerald-200 border border-emerald-700 text-xs font-bold px-3.5 py-2.5 rounded-xl flex items-center gap-1 transition-colors"
             >
-              <span>Direct Link</span>
+              <span>Drive APK</span>
               <ExternalLink size={12} />
-            </a>
+            </Link>
           </div>
         </div>
 

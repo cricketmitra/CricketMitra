@@ -92,6 +92,7 @@ export default async function DownloadAppPage() {
             {hasApkUrl ? (
               <a
                 href={latest.apkUrl}
+                download="Cricket Mitra.apk"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 bg-[#F4B942] hover:bg-amber-400 text-[#102D24] font-black text-sm px-6 py-3.5 rounded-2xl shadow-lg transition-all active:scale-95"
@@ -154,7 +155,7 @@ export default async function DownloadAppPage() {
             <div className="font-black text-[#16A36A]">Step 1</div>
             <div className="font-bold text-[#102D24]">APK Download Karein</div>
             <p className="text-slate-600 text-xs">
-              Upar diye gaye &ldquo;Download Android APK&rdquo; button par tap karke `app-release.apk` download karein.
+              Upar diye gaye &ldquo;Download Android APK&rdquo; button par tap karke `Cricket Mitra.apk` download karein.
             </p>
           </div>
 
