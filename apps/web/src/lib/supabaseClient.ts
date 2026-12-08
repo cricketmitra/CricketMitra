@@ -1,12 +1,4 @@
 import { createClient } from '@supabase/supabase-js';
-import {
-  MOCK_TOURNAMENTS,
-  MOCK_TEAMS,
-  MOCK_PLAYERS,
-  MOCK_MATCHES,
-  MOCK_LIVE_SNAPSHOT,
-  MOCK_STANDINGS,
-} from './mockData';
 import { Tournament, Match, MatchScoreSnapshot, Player, Team, StandingsRow } from '@cricketmitra/shared';
 import { computeUpdatedStandingRow } from '../shared/scoring/cricketEngine';
 import { hashPasswordSha256, verifyPasswordHash } from '../shared/validation/passwordHash';
@@ -72,8 +64,7 @@ export async function getTournamentBySlug(slug: string): Promise<Tournament | nu
     }
     return null;
   }
-  const match = MOCK_TOURNAMENTS.find((t) => t.slug === slug);
-  return match || null;
+  return null;
 }
 
 export async function getLiveMatches(): Promise<Match[]> {
@@ -131,15 +122,61 @@ export async function getMatchById(id: string): Promise<Match | null> {
     }
     return null;
   }
-  return MOCK_MATCHES.find((m) => m.id === id) || null;
+  return null;
+}
+
+function createEmptyScoreSnapshot(matchId: string): MatchScoreSnapshot {
+  return {
+    match_id: matchId,
+    current_innings: 1,
+    batting_team_id: '',
+    batting_team_name: 'Team A',
+    bowling_team_id: '',
+    bowling_team_name: 'Team B',
+    total_runs: 0,
+    total_wickets: 0,
+    legal_balls: 0,
+    overs_formatted: '0.0',
+    max_overs: 20,
+    current_run_rate: 0,
+    current_striker: {
+      player_id: '',
+      player_name: 'Striker',
+      runs: 0,
+      balls: 0,
+      fours: 0,
+      sixes: 0,
+      strike_rate: 0,
+    },
+    current_non_striker: {
+      player_id: '',
+      player_name: 'Non-Striker',
+      runs: 0,
+      balls: 0,
+      fours: 0,
+      sixes: 0,
+      strike_rate: 0,
+    },
+    current_bowler: {
+      player_id: '',
+      player_name: 'Bowler',
+      overs_formatted: '0.0',
+      legal_balls: 0,
+      maidens: 0,
+      runs_conceded: 0,
+      wickets: 0,
+      economy: 0,
+    },
+    partnership: { runs: 0, balls: 0 },
+    recent_balls: [],
+    status: 'scheduled',
+    last_updated: new Date().toISOString(),
+  };
 }
 
 // In-memory score store for local live scorer sessions
-const scoreSnapshotsMap: Record<string, MatchScoreSnapshot> = {
-  [MOCK_LIVE_SNAPSHOT.match_id]: { ...MOCK_LIVE_SNAPSHOT },
-  '0b111111-1111-1111-1111-111111111111': { ...MOCK_LIVE_SNAPSHOT, match_id: '0b111111-1111-1111-1111-111111111111' },
-};
-let dynamicScoreSnapshot: MatchScoreSnapshot = { ...MOCK_LIVE_SNAPSHOT };
+const scoreSnapshotsMap: Record<string, MatchScoreSnapshot> = {};
+let dynamicScoreSnapshot: MatchScoreSnapshot = createEmptyScoreSnapshot('');
 
 export function setMatchSnapshot(matchId: string, snapshot: MatchScoreSnapshot): void {
   scoreSnapshotsMap[matchId] = snapshot;

@@ -89,54 +89,43 @@ export default function MatchCenterTabs({
   }, [match.id]);
 
   const wagonWheelSectors = useMemo(
-    () =>
-      computeWagonWheelZones([
-        { zone: 'Deep Cover', runs: 4 },
-        { zone: 'Deep Mid-Wicket', runs: 6 },
-        { zone: 'Long Off', runs: 4 },
-        { zone: 'Fine Leg', runs: 2 },
-        { zone: 'Deep Mid-Wicket', runs: 6 },
-        { zone: 'Extra Cover', runs: 4 },
-        { zone: 'Square Leg', runs: 1 },
-        { zone: 'Long On', runs: 6 },
-      ]),
+    () => computeWagonWheelZones([]),
     []
   );
 
-  // Sample/derived per-over runs for Manhattan, Worm & Run-Rate charts
-  const innings1Series = useMemo(
-    () =>
-      computeInningsChartSeries(
-        [6, 11, 8, 14, 9, 7, 12, 5, 10, 15, 8, 11, 9, 13, 6, 10],
-        [0, 1, 0, 0, 1, 0, 1, 1, 0, 0, 1, 0, 1, 0, 1, 0]
-      ),
-    []
-  );
+  // Derived per-over runs from live snapshot (empty until overs are bowled)
+  const innings1Series = useMemo(() => {
+    if (snapshot.current_innings === 1 && snapshot.total_runs > 0) {
+      return computeInningsChartSeries([snapshot.total_runs], [snapshot.total_wickets]);
+    }
+    return computeInningsChartSeries([], []);
+  }, [snapshot.current_innings, snapshot.total_runs, snapshot.total_wickets]);
 
-  const innings2Series = useMemo(
-    () =>
-      computeInningsChartSeries(
-        [9, 13, 6, 15, 8, 11, 7, 14, 10, 12, 8, 5],
-        [0, 0, 1, 0, 1, 0, 0, 0, 1, 0, 0, 0],
-        snapshot.target_runs ?? 165,
+  const innings2Series = useMemo(() => {
+    if (snapshot.current_innings === 2 && snapshot.total_runs > 0) {
+      return computeInningsChartSeries(
+        [snapshot.total_runs],
+        [snapshot.total_wickets],
+        snapshot.target_runs,
         match.overs || 20
-      ),
-    [snapshot.target_runs, match.overs]
-  );
+      );
+    }
+    return computeInningsChartSeries([], [], snapshot.target_runs, match.overs || 20);
+  }, [snapshot.current_innings, snapshot.total_runs, snapshot.total_wickets, snapshot.target_runs, match.overs]);
 
-  const runDistribution = useMemo(
-    () =>
-      computeRunDistribution({
-        dots: 24,
-        ones: 28,
-        twos: 7,
-        threes: 1,
-        fours: snapshot.current_striker.fours + snapshot.current_non_striker.fours + 4,
-        sixes: snapshot.current_striker.sixes + snapshot.current_non_striker.sixes + 1,
-        extras: 8,
-      }),
-    [snapshot]
-  );
+  const runDistribution = useMemo(() => {
+    const fours = (snapshot.current_striker?.fours || 0) + (snapshot.current_non_striker?.fours || 0);
+    const sixes = (snapshot.current_striker?.sixes || 0) + (snapshot.current_non_striker?.sixes || 0);
+    return computeRunDistribution({
+      dots: 0,
+      ones: Math.max(0, (snapshot.total_runs || 0) - fours * 4 - sixes * 6),
+      twos: 0,
+      threes: 0,
+      fours,
+      sixes,
+      extras: 0,
+    });
+  }, [snapshot]);
 
   const commentaryFeed = useMemo(() => {
     const zones = ['Deep Mid-Wicket', 'Extra Cover', 'Long Off', 'Fine Leg', 'Deep Point'];

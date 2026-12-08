@@ -740,6 +740,180 @@ export async function loginMobileAccount(
   return { success: false, error: 'Invalid Login ID or password.' };
 }
 
+const WEB_API_BASE = 'https://cricketmitra.vercel.app';
+
+export async function requestMobileEmailOtp(email: string): Promise<{
+  success: boolean;
+  error?: string;
+  cooldownSeconds?: number;
+}> {
+  const cleanEmail = email.trim().toLowerCase();
+  if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    return { success: false, error: 'Please enter a valid Email ID.' };
+  }
+  try {
+    const res = await fetch(`${WEB_API_BASE}/api/auth/otp`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'request',
+        identifier: cleanEmail,
+        email: cleanEmail,
+        name: cleanEmail.split('@')[0],
+      }),
+    });
+    const json = await res.json();
+    if (!res.ok || !json?.success) {
+      return { success: false, error: json?.error || 'Failed to send Email OTP.' };
+    }
+    return { success: true, cooldownSeconds: Number(json.cooldownSeconds || 60) };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Unable to reach OTP service.' };
+  }
+}
+
+export async function loginMobileWithEmailOtp(
+  email: string,
+  otp: string
+): Promise<{
+  success: boolean;
+  error?: string;
+  user?: {
+    id: string;
+    username: string;
+    name: string;
+    phone: string;
+    role: 'admin' | 'host' | 'scorer' | 'captain';
+    digitalId: string;
+    locality: string;
+    teams: string[];
+    avatarUrl?: string;
+  };
+}> {
+  const cleanEmail = email.trim().toLowerCase();
+  const cleanOtp = otp.trim();
+  if (!cleanEmail || !/^\d{6}$/.test(cleanOtp)) {
+    return { success: false, error: 'Please enter a valid Email ID and 6-digit OTP.' };
+  }
+
+  try {
+    const verifyRes = await fetch(`${WEB_API_BASE}/api/auth/otp`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'verify',
+        identifier: cleanEmail,
+        otp: cleanOtp,
+      }),
+    });
+    const verifyJson = await verifyRes.json();
+    if (!verifyRes.ok || !verifyJson?.success) {
+      return { success: false, error: verifyJson?.error || 'Invalid or expired Email OTP.' };
+    }
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'OTP verification failed.' };
+  }
+
+  try {
+    const safeEmail = cleanEmail.replace(/[,().*%]/g, '');
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/organizer_managed_accounts?username=ilike.${encodeURIComponent(safeEmail)}&select=*&limit=1`,
+      { headers }
+    );
+    if (res.ok) {
+      const rows = await res.json();
+      const account = Array.isArray(rows) ? rows[0] : null;
+      if (account) {
+        let mappedRole: 'admin' | 'host' | 'scorer' | 'captain' = 'captain';
+        if (account.role === 'admin') mappedRole = 'admin';
+        else if (account.role === 'organizer' || account.role === 'host') mappedRole = 'host';
+        else if (account.role === 'scorer') mappedRole = 'scorer';
+        const resolvedAvatar =
+          account.avatar_url || (await fetchMobileUserAvatar(account.username || cleanEmail)) || undefined;
+        return {
+          success: true,
+          user: {
+            id: account.id || `usr-${Date.now()}`,
+            username: account.username || cleanEmail,
+            name: account.name || cleanEmail.split('@')[0],
+            phone: account.phone || '',
+            role: mappedRole,
+            digitalId: (account.username || cleanEmail).toUpperCase(),
+            locality: account.tournament_name || 'Godda, Jharkhand',
+            teams: account.tournament_name ? [account.tournament_name] : [],
+            avatarUrl: resolvedAvatar,
+          },
+        };
+      }
+    }
+  } catch {
+    // check system accounts below
+  }
+
+  if (cleanEmail === 'cricketmitraofficial@gmail.com' || cleanEmail === 'admin@cricketmitra.live') {
+    return {
+      success: true,
+      user: {
+        id: 'u-adm-01',
+        username: 'cricketmitraofficial@gmail.com',
+        name: 'Platform Administrator',
+        phone: '+91 98765 43210',
+        role: 'admin',
+        digitalId: 'CRICKETMITRAOFFICIAL@GMAIL.COM',
+        locality: 'Godda, Jharkhand (814133)',
+        teams: [],
+      },
+    };
+  }
+  if (cleanEmail === 'organizer@sarotiya.com') {
+    return {
+      success: true,
+      user: {
+        id: 'u-hst-01',
+        username: 'organizer',
+        name: 'Sarotiya Youth Club Admin',
+        phone: '+91 98765 43211',
+        role: 'host',
+        digitalId: 'ORGANIZER',
+        locality: 'Sarotiya, Mahagama (814165)',
+        teams: [],
+      },
+    };
+  }
+  if (cleanEmail === 'scorer@cricketmitra.in') {
+    return {
+      success: true,
+      user: {
+        id: 'u-scr-01',
+        username: 'scorer',
+        name: 'Md. Imran (Official Scorer)',
+        phone: '+91 98765 43212',
+        role: 'scorer',
+        digitalId: 'SCORER',
+        locality: 'Mahagama, Godda (814154)',
+        teams: [],
+      },
+    };
+  }
+  if (cleanEmail === 'manager@sarotiya.in') {
+    return {
+      success: true,
+      user: {
+        id: 'u-cap-01',
+        username: 'manager',
+        name: 'Aman Verma (SSK Captain)',
+        phone: '+91 98765 43213',
+        role: 'captain',
+        digitalId: 'MANAGER',
+        locality: 'Sarotiya, Mahagama (814165)',
+        teams: ['Sarotiya Super Kings'],
+      },
+    };
+  }
+
+  return { success: false, error: 'No CricketMitra account found with this Email ID.' };
+}
+
 export async function createMobileScorerAccount(payload: {
   name: string;
   username: string;

@@ -128,7 +128,6 @@ export const SYSTEM_ACCOUNTS: Record<UserRole, SystemAccount> = {
   },
 };
 
-export const DEMO_ACCOUNTS = SYSTEM_ACCOUNTS;
 
 export const DEFAULT_MANAGED_ACCOUNTS: ManagedAccount[] = [
   {
@@ -656,15 +655,107 @@ export async function loginWithCredentialsAsync(
 }
 
 /**
- * Mobile OTP login verification (requires server-verified OTP challenge; fails closed without SMS gateway)
+ * Email OTP login completion (called only after server-verified Email OTP via /api/auth/otp)
  */
-export function loginWithOtp(
-  _phoneInput: string,
-  _otpInput: string
-): { success: boolean; session?: UserSession; message?: string } {
+export async function loginWithVerifiedEmailAsync(
+  emailInput: string
+): Promise<{ success: boolean; session?: UserSession; message?: string }> {
+  const cleanEmail = emailInput.trim().toLowerCase();
+  if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    return { success: false, message: 'Please enter a valid registered Email ID.' };
+  }
+
+  for (const account of Object.values(SYSTEM_ACCOUNTS)) {
+    if (account.loginId.toLowerCase() === cleanEmail) {
+      const session: UserSession = {
+        id: account.loginId,
+        loginId: account.loginId,
+        name: account.name,
+        role: account.role,
+        phone: account.phone,
+        email: account.loginId,
+        locality: account.locality,
+        authenticatedAt: new Date().toISOString(),
+      };
+      saveSession(session);
+      return { success: true, session };
+    }
+  }
+
+  const managedAccounts = getManagedAccounts();
+  const localMatch = managedAccounts.find((a) => a.username.toLowerCase() === cleanEmail);
+  if (localMatch) {
+    const session: UserSession = {
+      id: localMatch.id,
+      loginId: localMatch.username,
+      name: localMatch.name,
+      role: localMatch.role,
+      phone: localMatch.phone,
+      email: cleanEmail,
+      locality: localMatch.tournament_name || 'Ground Location',
+      assignedMatch: localMatch.assigned_match,
+      tournamentName: localMatch.tournament_name,
+      authenticatedAt: new Date().toISOString(),
+    };
+    saveSession(session);
+    return { success: true, session };
+  }
+
+  if (isSupabaseConfigured && supabase) {
+    try {
+      const safeEmail = cleanEmail.replace(/[,().*%]/g, '');
+      const { data } = await supabase
+        .from('organizer_managed_accounts')
+        .select('*')
+        .ilike('username', safeEmail)
+        .limit(1);
+
+      if (data && data.length > 0) {
+        const acc = data[0] as ManagedAccount;
+        const session: UserSession = {
+          id: acc.id,
+          loginId: acc.username,
+          name: acc.name,
+          role: acc.role,
+          phone: acc.phone,
+          email: cleanEmail,
+          locality: acc.tournament_name,
+          assignedMatch: acc.assigned_match,
+          tournamentName: acc.tournament_name,
+          authenticatedAt: new Date().toISOString(),
+        };
+        saveSession(session);
+        return { success: true, session };
+      }
+
+      const { data: usersData } = await supabase
+        .from('users')
+        .select('id, name, email, phone, role')
+        .ilike('email', safeEmail)
+        .limit(1);
+
+      if (usersData && usersData.length > 0) {
+        const u = usersData[0] as { id: string; name?: string; email?: string; phone?: string; role?: UserRole };
+        const session: UserSession = {
+          id: u.id,
+          loginId: u.email || cleanEmail,
+          name: u.name || cleanEmail.split('@')[0],
+          role: u.role || 'player',
+          phone: u.phone,
+          email: u.email || cleanEmail,
+          authenticatedAt: new Date().toISOString(),
+        };
+        saveSession(session);
+        return { success: true, session };
+      }
+    } catch (err) {
+      console.warn('Supabase email OTP login lookup error:', err);
+    }
+  }
+
   return {
     success: false,
-    message: 'OTP login is disabled until an SMS verification gateway is configured. Please sign in with your Login ID and Password.',
+    message: 'No CricketMitra account found with this Email ID.',
   };
 }
 

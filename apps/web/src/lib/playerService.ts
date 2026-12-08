@@ -13,7 +13,6 @@
  */
 
 import { Player } from '@cricketmitra/shared';
-import { MOCK_PLAYERS } from './mockData';
 import { supabase, isSupabaseConfigured } from './supabaseClient';
 
 const PLAYER_REGISTRY_KEY = 'cricketmitra_persistent_players_v1';
@@ -30,20 +29,16 @@ export interface TournamentSquadRegistry {
  * Retrieve all persistent players across all teams and tournaments
  */
 export function getAllPersistentPlayers(): Player[] {
-  if (typeof window === 'undefined') return MOCK_PLAYERS;
+  if (typeof window === 'undefined') return [];
 
   try {
     const raw = localStorage.getItem(PLAYER_REGISTRY_KEY);
-    if (!raw) {
-      // Seed with mock players
-      localStorage.setItem(PLAYER_REGISTRY_KEY, JSON.stringify(MOCK_PLAYERS));
-      return MOCK_PLAYERS;
-    }
+    if (!raw) return [];
     const parsed: Player[] = JSON.parse(raw);
-    return parsed.length > 0 ? parsed : MOCK_PLAYERS;
+    return Array.isArray(parsed) ? parsed : [];
   } catch (err) {
     console.warn('Error reading persistent player registry:', err);
-    return MOCK_PLAYERS;
+    return [];
   }
 }
 

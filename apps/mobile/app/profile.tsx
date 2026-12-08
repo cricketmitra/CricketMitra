@@ -24,6 +24,8 @@ import {
   uploadMobileMediaToDrive,
   saveMobileUserAvatar,
   loginMobileAccount,
+  requestMobileEmailOtp,
+  loginMobileWithEmailOtp,
   createMobileScorerAccount,
   fetchMobileRegistrations,
   updateMobileRegistrationStatus,
@@ -68,8 +70,12 @@ export default function MobileProfileScreen() {
   const [matchOvers, setMatchOvers] = useState('10');
   const [creatingMatch, setCreatingMatch] = useState(false);
 
+  const [loginMethod, setLoginMethod] = useState<'password' | 'email_otp'>('password');
   const [loginId, setLoginId] = useState('');
   const [loginPass, setLoginPass] = useState('');
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginOtp, setLoginOtp] = useState('');
+  const [loginOtpSent, setLoginOtpSent] = useState(false);
   const [loginLoading, setLoginLoading] = useState(false);
 
   const [scorerName, setScorerName] = useState('');
@@ -867,71 +873,187 @@ export default function MobileProfileScreen() {
             </View>
 
             <ScrollView style={styles.modalScroll}>
-              <Text style={styles.toolSub}>Login ID / Username (Host, Scorer, Captain or Admin)</Text>
-              <TextInput
-                style={{
-                  backgroundColor: '#F8FAFC',
-                  borderWidth: 1,
-                  borderColor: '#CBD5E1',
-                  borderRadius: 10,
-                  padding: 10,
-                  marginBottom: 8,
-                  color: '#0F172A',
-                }}
-                placeholder="e.g. host_id or admin@cricketmitra.live"
-                value={loginId}
-                onChangeText={setLoginId}
-                autoCapitalize="none"
-              />
-              <Text style={styles.toolSub}>Password</Text>
-              <TextInput
-                style={{
-                  backgroundColor: '#F8FAFC',
-                  borderWidth: 1,
-                  borderColor: '#CBD5E1',
-                  borderRadius: 10,
-                  padding: 10,
-                  marginBottom: 12,
-                  color: '#0F172A',
-                }}
-                placeholder="Enter password"
-                value={loginPass}
-                onChangeText={setLoginPass}
-                secureTextEntry
-              />
-              <TouchableOpacity
-                style={[styles.switchRoleBtn, { justifyContent: 'center', marginBottom: 12, backgroundColor: '#102D24' }]}
-                disabled={loginLoading}
-                onPress={async () => {
-                  setLoginLoading(true);
-                  const res = await loginMobileAccount(loginId, loginPass);
-                  setLoginLoading(false);
-                  if (res.success && res.user) {
-                    authStore.setUserProfile({
-                      id: res.user.id,
-                      username: res.user.username,
-                      name: res.user.name,
-                      phone: res.user.phone,
-                      role: res.user.role,
-                      locality: res.user.locality || 'Godda, Jharkhand',
-                      baseGround: 'CricketMitra Ground',
-                      digitalId: res.user.digitalId,
-                      inaamTokens: 0,
-                      teams: res.user.teams,
-                      avatarUrl: res.user.avatarUrl,
-                    });
-                    setLoginPass('');
-                    setShowRoleModal(false);
-                    Alert.alert('Signed In', `Logged in as ${res.user.name} (${res.user.role.toUpperCase()})`);
-                  } else {
-                    Alert.alert('Sign In Failed', res.error || 'Invalid credentials');
-                  }
-                }}
-              >
-                <Text style={[styles.switchRoleBtnText, { flex: 0, color: '#FFFFFF' }]}>
-                  {loginLoading ? 'Signing In...' : 'Sign In'}
-                </Text>
-              </TouchableOpacity>
+              <View style={{ flexDirection: 'row', backgroundColor: '#F1F5F9', borderRadius: 10, padding: 4, marginBottom: 12 }}>
+                <TouchableOpacity
+                  style={{ flex: 1, paddingVertical: 8, borderRadius: 8, backgroundColor: loginMethod === 'password' ? '#FFFFFF' : 'transparent', alignItems: 'center' }}
+                  onPress={() => setLoginMethod('password')}
+                >
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: loginMethod === 'password' ? '#102D24' : '#64748B' }}>Email/Mobile & Pass</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={{ flex: 1, paddingVertical: 8, borderRadius: 8, backgroundColor: loginMethod === 'email_otp' ? '#FFFFFF' : 'transparent', alignItems: 'center' }}
+                  onPress={() => setLoginMethod('email_otp')}
+                >
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: loginMethod === 'email_otp' ? '#102D24' : '#64748B' }}>Email & Email OTP</Text>
+                </TouchableOpacity>
+              </View>
+
+              {loginMethod === 'password' ? (
+                <>
+                  <Text style={styles.toolSub}>Email ID, Mobile Number, or Login ID</Text>
+                  <TextInput
+                    style={{
+                      backgroundColor: '#F8FAFC',
+                      borderWidth: 1,
+                      borderColor: '#CBD5E1',
+                      borderRadius: 10,
+                      padding: 10,
+                      marginBottom: 8,
+                      color: '#0F172A',
+                    }}
+                    placeholder="e.g. organizer@sarotiya.com or +919876543210"
+                    value={loginId}
+                    onChangeText={setLoginId}
+                    autoCapitalize="none"
+                  />
+                  <Text style={styles.toolSub}>Password</Text>
+                  <TextInput
+                    style={{
+                      backgroundColor: '#F8FAFC',
+                      borderWidth: 1,
+                      borderColor: '#CBD5E1',
+                      borderRadius: 10,
+                      padding: 10,
+                      marginBottom: 12,
+                      color: '#0F172A',
+                    }}
+                    placeholder="Enter password"
+                    value={loginPass}
+                    onChangeText={setLoginPass}
+                    secureTextEntry
+                  />
+                  <TouchableOpacity
+                    style={[styles.switchRoleBtn, { justifyContent: 'center', marginBottom: 12, backgroundColor: '#102D24' }]}
+                    disabled={loginLoading}
+                    onPress={async () => {
+                      setLoginLoading(true);
+                      const res = await loginMobileAccount(loginId, loginPass);
+                      setLoginLoading(false);
+                      if (res.success && res.user) {
+                        authStore.setUserProfile({
+                          id: res.user.id,
+                          username: res.user.username,
+                          name: res.user.name,
+                          phone: res.user.phone,
+                          role: res.user.role,
+                          locality: res.user.locality || 'Godda, Jharkhand',
+                          baseGround: 'CricketMitra Ground',
+                          digitalId: res.user.digitalId,
+                          inaamTokens: 0,
+                          teams: res.user.teams,
+                          avatarUrl: res.user.avatarUrl,
+                        });
+                        setLoginPass('');
+                        setShowRoleModal(false);
+                        Alert.alert('Signed In', `Logged in as ${res.user.name} (${res.user.role.toUpperCase()})`);
+                      } else {
+                        Alert.alert('Sign In Failed', res.error || 'Invalid credentials');
+                      }
+                    }}
+                  >
+                    <Text style={[styles.switchRoleBtnText, { flex: 0, color: '#FFFFFF' }]}>
+                      {loginLoading ? 'Signing In...' : 'Sign In'}
+                    </Text>
+                  </TouchableOpacity>
+                </>
+              ) : (
+                <>
+                  <Text style={styles.toolSub}>Registered Email ID</Text>
+                  <TextInput
+                    style={{
+                      backgroundColor: '#F8FAFC',
+                      borderWidth: 1,
+                      borderColor: '#CBD5E1',
+                      borderRadius: 10,
+                      padding: 10,
+                      marginBottom: 8,
+                      color: '#0F172A',
+                    }}
+                    placeholder="e.g. organizer@sarotiya.com"
+                    value={loginEmail}
+                    onChangeText={setLoginEmail}
+                    autoCapitalize="none"
+                    keyboardType="email-address"
+                    editable={!loginOtpSent}
+                  />
+                  {loginOtpSent && (
+                    <>
+                      <Text style={styles.toolSub}>6-Digit Email OTP</Text>
+                      <TextInput
+                        style={{
+                          backgroundColor: '#F8FAFC',
+                          borderWidth: 1,
+                          borderColor: '#CBD5E1',
+                          borderRadius: 10,
+                          padding: 10,
+                          marginBottom: 8,
+                          color: '#0F172A',
+                        }}
+                        placeholder="Enter 6-digit Email OTP"
+                        value={loginOtp}
+                        onChangeText={setLoginOtp}
+                        keyboardType="number-pad"
+                        maxLength={6}
+                      />
+                      <TouchableOpacity
+                        onPress={() => {
+                          setLoginOtpSent(false);
+                          setLoginOtp('');
+                        }}
+                        style={{ marginBottom: 10 }}
+                      >
+                        <Text style={{ color: '#16A36A', fontSize: 12, fontWeight: '700' }}>Change Email ID</Text>
+                      </TouchableOpacity>
+                    </>
+                  )}
+                  <TouchableOpacity
+                    style={[styles.switchRoleBtn, { justifyContent: 'center', marginBottom: 12, backgroundColor: '#102D24' }]}
+                    disabled={loginLoading}
+                    onPress={async () => {
+                      setLoginLoading(true);
+                      if (!loginOtpSent) {
+                        const reqRes = await requestMobileEmailOtp(loginEmail);
+                        setLoginLoading(false);
+                        if (reqRes.success) {
+                          setLoginOtpSent(true);
+                          Alert.alert('Email OTP Sent', `A 6-digit OTP has been sent to ${loginEmail.trim()}.`);
+                        } else {
+                          Alert.alert('OTP Error', reqRes.error || 'Failed to send Email OTP.');
+                        }
+                      } else {
+                        const res = await loginMobileWithEmailOtp(loginEmail, loginOtp);
+                        setLoginLoading(false);
+                        if (res.success && res.user) {
+                          authStore.setUserProfile({
+                            id: res.user.id,
+                            username: res.user.username,
+                            name: res.user.name,
+                            phone: res.user.phone,
+                            role: res.user.role,
+                            locality: res.user.locality || 'Godda, Jharkhand',
+                            baseGround: 'CricketMitra Ground',
+                            digitalId: res.user.digitalId,
+                            inaamTokens: 0,
+                            teams: res.user.teams,
+                            avatarUrl: res.user.avatarUrl,
+                          });
+                          setLoginEmail('');
+                          setLoginOtp('');
+                          setLoginOtpSent(false);
+                          setShowRoleModal(false);
+                          Alert.alert('Signed In', `Logged in as ${res.user.name} (${res.user.role.toUpperCase()})`);
+                        } else {
+                          Alert.alert('OTP Verification Failed', res.error || 'Invalid OTP');
+                        }
+                      }
+                    }}
+                  >
+                    <Text style={[styles.switchRoleBtnText, { flex: 0, color: '#FFFFFF' }]}>
+                      {loginLoading ? 'Please wait...' : loginOtpSent ? 'Verify Email OTP & Sign In' : 'Send Email OTP'}
+                    </Text>
+                  </TouchableOpacity>
+                </>
+              )}
 
               {currentUser.role !== 'spectator' && (
                 <TouchableOpacity

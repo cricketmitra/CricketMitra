@@ -28,7 +28,6 @@ import {
 } from 'lucide-react';
 import ImageUpload from '../../../../components/ImageUpload';
 import { supabase, isSupabaseConfigured } from '../../../../lib/supabaseClient';
-import { MOCK_TOURNAMENTS } from '../../../../lib/mockData';
 import { Tournament } from '@cricketmitra/shared';
 import { saveManagedAccount, saveSession, UserSession } from '../../../../lib/authService';
 import { sendNewTeamRegisteredAlertToHost } from '../../../../lib/emailAlerts';
@@ -119,8 +118,7 @@ export default function TournamentTeamRegisterPage() {
           console.warn('Error fetching tourney:', err);
         }
       }
-      const match = MOCK_TOURNAMENTS.find((t) => t.slug === slug);
-      setTournament(match || MOCK_TOURNAMENTS[0]);
+      setTournament(null);
       setLoading(false);
     }
     loadTourney();

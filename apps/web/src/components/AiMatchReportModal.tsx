@@ -20,39 +20,35 @@ export function AiMatchReportModal({
 
   if (!isOpen) return null;
 
-  const sampleMatch: MatchSummaryData = {
-    tournamentName: matchData?.tournamentName || 'Sarotiya Premier League 2026',
-    matchNumber: matchData?.matchNumber || 'Match 7 (Group A)',
-    venue: matchData?.venue || 'Gandhi Maidan, Sarotiya, Mahagama (Godda)',
+  const resolvedMatch: MatchSummaryData = {
+    tournamentName: matchData?.tournamentName || 'CricketMitra Tournament',
+    matchNumber: matchData?.matchNumber || 'Match Summary',
+    venue: matchData?.venue || 'Tournament Ground',
     teamA: matchData?.teamA || {
-      name: 'Sarotiya Super Kings',
-      score: 168,
-      wickets: 4,
-      overs: '16.0',
-      topBatter: { name: 'Md. Faisal', runs: 68, balls: 28, fours: 5, sixes: 4 },
-      topBowler: { name: 'Alok Kumar', wickets: 3, runs: 18, overs: '4.0' },
+      name: 'Team A',
+      score: 0,
+      wickets: 0,
+      overs: '0.0',
     },
     teamB: matchData?.teamB || {
-      name: 'Mahagama Stars',
-      score: 150,
-      wickets: 7,
-      overs: '16.0',
-      topBatter: { name: 'Vicky Singh', runs: 42, balls: 26, fours: 4, sixes: 2 },
-      topBowler: { name: 'Praveen Das', wickets: 2, runs: 28, overs: '3.0' },
+      name: 'Team B',
+      score: 0,
+      wickets: 0,
+      overs: '0.0',
     },
-    result: 'Sarotiya Super Kings won by 18 runs',
-    winnerTeam: 'Sarotiya Super Kings',
-    margin: '18 runs',
+    result: matchData?.result || 'Match result pending',
+    winnerTeam: matchData?.winnerTeam || '',
+    margin: matchData?.margin || '',
     manOfTheMatch: matchData?.manOfTheMatch || {
-      name: 'Md. Faisal',
-      team: 'Sarotiya Super Kings',
-      performance: '68 runs (28b, 4x6, 5x4) & 1 catch',
-      points: 113,
+      name: 'TBD',
+      team: '-',
+      performance: 'Pending',
+      points: 0,
     },
-    date: 'Sunday, 15 March 2026',
+    date: matchData?.date || new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }),
   };
 
-  const report = generateNewspaperReport(sampleMatch, lang);
+  const report = generateNewspaperReport(resolvedMatch, lang);
 
   const handleCopy = async () => {
     try {
@@ -126,7 +122,7 @@ export function AiMatchReportModal({
           <div className="bg-slate-950/70 p-5 sm:p-6 rounded-2xl border border-slate-800 space-y-3 font-serif">
             {/* Dateline */}
             <div className="text-[11px] text-emerald-400 font-sans font-bold uppercase tracking-wider">
-              PRESS RELEASE • {sampleMatch.venue}
+              PRESS RELEASE • {resolvedMatch.venue}
             </div>
 
             {/* Headline */}

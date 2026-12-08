@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import {
   Shield,
   ArrowRight,
-  Phone,
+  Mail,
   Lock,
   UserCheck,
   Trophy,
@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import {
   loginWithCredentialsAsync,
-  loginWithOtp,
+  loginWithVerifiedEmailAsync,
   getRoleDashboardUrl,
   UserRole,
 } from '../../lib/authService';
@@ -37,9 +37,16 @@ function LoginFormContent() {
   const [loginMethod, setLoginMethod] = useState<'password' | 'otp'>('password');
   const [loginId, setLoginId] = useState('');
   const [password, setPassword] = useState('');
-  const [phoneNumber, setPhoneNumber] = useState('+91');
+  const [emailInput, setEmailInput] = useState('');
   const [otpCode, setOtpCode] = useState('');
   const [otpSent, setOtpSent] = useState(false);
+  const [cooldownSec, setCooldownSec] = useState(0);
+
+  React.useEffect(() => {
+    if (cooldownSec <= 0) return;
+    const t = setTimeout(() => setCooldownSec((c) => Math.max(0, c - 1)), 1000);
+    return () => clearTimeout(t);
+  }, [cooldownSec]);
 
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
@@ -75,18 +82,62 @@ function LoginFormContent() {
         setErrorMessage(res.message || 'Invalid credentials. Please verify your Login ID and Password.');
       }
     } else {
-      setTimeout(() => {
-        setIsLoading(false);
-        // Mobile OTP Flow
-        if (!otpSent) {
-          if (!phoneNumber || phoneNumber.length < 10) {
-            setErrorMessage('Please enter a valid 10-digit mobile number.');
+      // Email + Email OTP Flow
+      const cleanEmail = emailInput.trim().toLowerCase();
+      if (!otpSent) {
+        if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+          setIsLoading(false);
+          setErrorMessage('Please enter a valid Email ID.');
+          return;
+        }
+        try {
+          const otpRes = await fetch('/api/auth/otp', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'request',
+              identifier: cleanEmail,
+              email: cleanEmail,
+              name: cleanEmail.split('@')[0],
+            }),
+          });
+          const otpJson = await otpRes.json();
+          setIsLoading(false);
+          if (!otpRes.ok || !otpJson?.success) {
+            if (otpJson?.retryAfterSeconds) setCooldownSec(Number(otpJson.retryAfterSeconds));
+            setErrorMessage(otpJson?.error || 'Failed to send Email OTP.');
             return;
           }
           setOtpSent(true);
-          setErrorMessage('');
-        } else {
-          const res = loginWithOtp(phoneNumber, otpCode);
+          setCooldownSec(Number(otpJson.cooldownSeconds || 60));
+        } catch (err: any) {
+          setIsLoading(false);
+          setErrorMessage(err?.message || 'Failed to send Email OTP.');
+        }
+      } else {
+        if (!/^\d{6}$/.test(otpCode.trim())) {
+          setIsLoading(false);
+          setErrorMessage('Please enter the 6-digit Email OTP code.');
+          return;
+        }
+        try {
+          const verifyRes = await fetch('/api/auth/otp', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'verify',
+              identifier: cleanEmail,
+              otp: otpCode.trim(),
+            }),
+          });
+          const verifyJson = await verifyRes.json();
+          if (!verifyRes.ok || !verifyJson?.success) {
+            setIsLoading(false);
+            setErrorMessage(verifyJson?.error || 'Invalid or expired Email OTP.');
+            return;
+          }
+          const res = await loginWithVerifiedEmailAsync(cleanEmail);
+          setIsLoading(false);
           if (res.success && res.session) {
             const redirectUrl = getRoleDashboardUrl(res.session.role);
             setSuccessInfo({
@@ -96,12 +147,15 @@ function LoginFormContent() {
             });
             setTimeout(() => {
               router.push(redirectUrl);
-            }, 1000);
+            }, 800);
           } else {
-            setErrorMessage(res.message || 'Invalid OTP code.');
+            setErrorMessage(res.message || 'No account found for this Email ID.');
           }
+        } catch (err: any) {
+          setIsLoading(false);
+          setErrorMessage(err?.message || 'OTP verification failed.');
         }
-      }, 600);
+      }
     }
   };
 
@@ -137,7 +191,7 @@ function LoginFormContent() {
                 : 'hover:text-[#102D24]'
             }`}
           >
-            Login ID & Password
+            Email / Mobile & Password
           </button>
           <button
             type="button"
@@ -151,7 +205,7 @@ function LoginFormContent() {
                 : 'hover:text-[#102D24]'
             }`}
           >
-            Mobile OTP Verification
+            Email & Email OTP
           </button>
         </div>
 
@@ -221,32 +275,36 @@ function LoginFormContent() {
               {!otpSent ? (
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">
-                    Mobile Number (E.164 Format)
+                    Registered Email ID
                   </label>
                   <div className="relative">
+                    <Mail size={16} className="absolute left-3.5 top-3 text-slate-400" />
                     <input
-                      type="tel"
+                      type="email"
                       required
-                      value={phoneNumber}
-                      onChange={(e) => setPhoneNumber(e.target.value)}
-                      placeholder="+91 98765 43210"
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:border-[#16A36A] focus:ring-1 focus:ring-[#16A36A]"
+                      value={emailInput}
+                      onChange={(e) => setEmailInput(e.target.value)}
+                      placeholder="e.g. organizer@sarotiya.com"
+                      className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:border-[#16A36A] focus:ring-1 focus:ring-[#16A36A]"
                     />
                   </div>
                   <p className="text-[11px] text-slate-400 mt-1">
-                    Enter your 10-digit mobile number to receive a secure login verification code.
+                    Enter your registered Email ID to receive a 6-digit login OTP on your email.
                   </p>
                 </div>
               ) : (
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <label className="block font-bold text-slate-700">Enter 6-Digit Verification Code</label>
+                    <label className="block font-bold text-slate-700">Enter 6-Digit Email OTP</label>
                     <button
                       type="button"
-                      onClick={() => setOtpSent(false)}
+                      onClick={() => {
+                        setOtpSent(false);
+                        setOtpCode('');
+                      }}
                       className="text-[11px] text-[#16A36A] font-bold hover:underline"
                     >
-                      Change Number ({phoneNumber})
+                      Change Email ({emailInput})
                     </button>
                   </div>
                   <input
@@ -257,9 +315,22 @@ function LoginFormContent() {
                     placeholder="Enter 6-digit code"
                     className="w-full px-3.5 py-2.5 text-center text-xl tracking-widest font-black rounded-xl border border-slate-300 focus:outline-none focus:border-[#16A36A]"
                   />
-                  <p className="text-[11px] text-slate-400 text-center">
-                    Enter the code sent to your mobile phone number.
-                  </p>
+                  <div className="flex items-center justify-between text-[11px] text-slate-400">
+                    <span>Enter the 6-digit OTP sent to your email.</span>
+                    {cooldownSec > 0 ? (
+                      <span>Resend in {cooldownSec}s</span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOtpSent(false);
+                        }}
+                        className="text-[#16A36A] font-bold hover:underline"
+                      >
+                        Resend OTP
+                      </button>
+                    )}
+                  </div>
                 </div>
               )}
             </>
