@@ -984,6 +984,33 @@ export default function PlayerDashboardPage() {
         playerRole={playingRole}
         upiId={upiId}
       />
+
+      {/* Mobile-First Sticky Bottom Action Bar */}
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#102D24] border-t border-emerald-800 px-2 py-1.5 flex items-center justify-around text-[10px] font-bold text-emerald-200 shadow-2xl">
+        {[
+          { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+          { id: 'profile', label: 'Profile', icon: User },
+          { id: 'performance', label: 'Stats', icon: TrendingUp },
+          { id: 'honors', label: 'Honors', icon: Award },
+          { id: 'settings', label: 'Settings', icon: Settings },
+        ].map((item) => {
+          const Icon = item.icon;
+          const active = activeMenu === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setActiveMenu(item.id as any)}
+              className={`flex flex-col items-center gap-0.5 px-2.5 py-1 rounded-xl ${
+                active ? 'bg-[#16A36A] text-white' : 'text-emerald-200'
+              }`}
+            >
+              <Icon size={16} />
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+      </nav>
     </div>
   );
 }

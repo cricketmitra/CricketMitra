@@ -17,7 +17,6 @@ import {
   Smartphone,
 } from 'lucide-react';
 import { findAccountByIdentifier, resetPasswordAsync } from '../../lib/authService';
-import { sendPasswordResetOtpEmail } from '../../lib/emailAlerts';
 
 export default function ForgotPasswordPage() {
   const router = useRouter();
@@ -33,12 +32,18 @@ export default function ForgotPasswordPage() {
   const [showPassword, setShowPassword] = useState(false);
 
   // Internal verification states
-  const [generatedOtp, setGeneratedOtp] = useState<string>('');
   const [targetEmail, setTargetEmail] = useState<string>('');
   const [accountName, setAccountName] = useState<string>('');
+  const [cooldownSec, setCooldownSec] = useState<number>(0);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (cooldownSec <= 0) return;
+    const t = setTimeout(() => setCooldownSec((c) => Math.max(0, c - 1)), 1000);
+    return () => clearTimeout(t);
+  }, [cooldownSec]);
 
   // STEP 1: Send OTP to Email
   const handleRequestOtp = async (e: React.FormEvent) => {
@@ -65,15 +70,28 @@ export default function ForgotPasswordPage() {
         res.email ||
         (identifier.includes('@') ? identifier.trim() : 'cricketmitraofficial@gmail.com');
 
-      // Generate secure 6-digit OTP
-      const randomCode = Math.floor(100000 + Math.random() * 900000).toString();
-      setGeneratedOtp(randomCode);
       setTargetEmail(recipientEmail);
       setAccountName(res.name || 'Account Holder');
 
-      // Send OTP via centralized email alert dispatcher
-      await sendPasswordResetOtpEmail(recipientEmail, randomCode, res.name);
+      const otpRes = await fetch('/api/auth/otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'request',
+          identifier: identifier.trim(),
+          email: recipientEmail,
+          name: res.name,
+        }),
+      });
+      const otpJson = await otpRes.json();
+      if (!otpRes.ok || !otpJson?.success) {
+        setErrorMessage(otpJson?.error || 'Failed to dispatch verification OTP. Please try again.');
+        if (otpJson?.retryAfterSeconds) setCooldownSec(Number(otpJson.retryAfterSeconds));
+        setLoading(false);
+        return;
+      }
 
+      setCooldownSec(Number(otpJson.cooldownSeconds || 60));
       setSuccessMessage(`A 6-digit security code has been sent to ${recipientEmail}. Please check your inbox.`);
       setStep(2);
     } catch (err: any) {
@@ -95,12 +113,6 @@ export default function ForgotPasswordPage() {
       return;
     }
 
-    if (otpInput.trim() !== generatedOtp.trim()) {
-      setErrorMessage('Invalid verification code. Please check the 6-digit OTP sent to your email.');
-      setLoading(false);
-      return;
-    }
-
     if (newPassword.length < 6) {
       setErrorMessage('New password must be at least 6 characters long.');
       setLoading(false);
@@ -114,6 +126,22 @@ export default function ForgotPasswordPage() {
     }
 
     try {
+      const verifyRes = await fetch('/api/auth/otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'verify',
+          identifier: identifier.trim(),
+          otp: otpInput.trim(),
+        }),
+      });
+      const verifyJson = await verifyRes.json();
+      if (!verifyRes.ok || !verifyJson?.verified) {
+        setErrorMessage(verifyJson?.error || 'Invalid or expired OTP.');
+        setLoading(false);
+        return;
+      }
+
       const res = await resetPasswordAsync(identifier.trim(), newPassword.trim());
       if (res.success) {
         setStep(3);
@@ -229,6 +257,17 @@ export default function ForgotPasswordPage() {
                 onChange={(e) => setOtpInput(e.target.value)}
                 className="w-full px-4 py-3 rounded-xl border border-slate-300 text-center text-xl font-mono font-black tracking-widest focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
               />
+              <div className="mt-2 flex items-center justify-between text-[11px]">
+                <span className="text-slate-500">Valid for 10 minutes (Max 5 attempts)</span>
+                <button
+                  type="button"
+                  disabled={cooldownSec > 0 || loading}
+                  onClick={handleRequestOtp as any}
+                  className="font-bold text-[#16A36A] hover:underline disabled:text-slate-400 cursor-pointer"
+                >
+                  {cooldownSec > 0 ? `Resend OTP in ${cooldownSec}s` : 'Resend OTP'}
+                </button>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
