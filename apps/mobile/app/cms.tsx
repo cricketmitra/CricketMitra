@@ -82,7 +82,7 @@ export default function MobileCmsScreen({
   const [matchFilter, setMatchFilter] = useState<'all' | 'in_progress' | 'upcoming' | 'completed'>('all');
 
   // Create Account State
-  const [newAccRole, setNewAccRole] = useState<'organizer' | 'scorer' | 'team_manager'>('organizer');
+  const [newAccRole, setNewAccRole] = useState<'organizer' | 'scorer' | 'umpire' | 'team_manager' | 'player'>('organizer');
   const [newAccName, setNewAccName] = useState('');
   const [newAccUsername, setNewAccUsername] = useState('');
   const [newAccPassword, setNewAccPassword] = useState('');
@@ -795,14 +795,14 @@ export default function MobileCmsScreen({
           <View style={styles.card}>
             <Text style={styles.sectionTitle}>Create Official Account</Text>
             <View style={styles.filterRow}>
-              {(['organizer', 'scorer', 'team_manager'] as const).map((r) => (
+              {(['organizer', 'scorer', 'umpire', 'team_manager', 'player'] as const).map((r) => (
                 <TouchableOpacity
                   key={r}
                   onPress={() => setNewAccRole(r)}
                   style={[styles.filterPill, newAccRole === r && styles.filterPillActive]}
                 >
                   <Text style={[styles.filterText, newAccRole === r && styles.filterTextActive]}>
-                    {r === 'organizer' ? 'HOST' : r === 'team_manager' ? 'CAPTAIN' : 'SCORER'}
+                    {r === 'organizer' ? 'HOST' : r === 'team_manager' ? 'CAPTAIN' : r === 'umpire' ? 'UMPIRE' : r === 'player' ? 'PLAYER' : 'SCORER'}
                   </Text>
                 </TouchableOpacity>
               ))}

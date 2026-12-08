@@ -8,6 +8,7 @@ import * as SQLite from 'expo-sqlite';
 
 export type UserRole =
   | 'spectator'
+  | 'player'
   | 'captain'
   | 'scorer'
   | 'host'
@@ -36,6 +37,17 @@ export const SAMPLE_USERS: Record<UserRole, MobileUserProfile> = {
     locality: 'Godda, Jharkhand',
     baseGround: 'Gandhi Stadium, Godda',
     digitalId: 'GUEST-VIEWER',
+    inaamTokens: 0,
+    teams: [],
+  },
+  player: {
+    id: 'u-ply-01',
+    name: 'Cricket Player',
+    phone: '',
+    role: 'player',
+    locality: 'Godda, Jharkhand',
+    baseGround: 'Gandhi Stadium, Godda',
+    digitalId: 'CM-PLY-0001',
     inaamTokens: 0,
     teams: [],
   },

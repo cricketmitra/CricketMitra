@@ -581,7 +581,7 @@ export async function loginMobileAccount(
     username: string;
     name: string;
     phone: string;
-    role: 'admin' | 'host' | 'scorer' | 'captain';
+    role: 'admin' | 'host' | 'scorer' | 'captain' | 'player';
     digitalId: string;
     locality: string;
     teams: string[];
@@ -592,6 +592,50 @@ export async function loginMobileAccount(
   const cleanPass = password.trim();
   if (!cleanUser || !cleanPass) {
     return { success: false, error: 'Login ID and password are required.' };
+  }
+
+  // Prefer server-side /api/auth/login so password hashes never reach client
+  try {
+    const authRes = await fetch(`${WEB_API_BASE}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identifier: cleanUser, password: cleanPass }),
+    });
+    const authJson = await authRes.json().catch(() => null);
+    if (authRes.ok && authJson?.success && authJson?.user) {
+      const account = authJson.user;
+      let mappedRole: 'admin' | 'host' | 'scorer' | 'captain' | 'player' = 'player';
+      if (account.role === 'admin') mappedRole = 'admin';
+      else if (account.role === 'organizer' || account.role === 'host') mappedRole = 'host';
+      else if (account.role === 'scorer' || account.role === 'umpire') mappedRole = 'scorer';
+      else if (account.role === 'team_manager' || account.role === 'captain') mappedRole = 'captain';
+      else if (account.role === 'player') mappedRole = 'player';
+
+      const resolvedAvatar =
+        account.avatar_url ||
+        (await fetchMobileUserAvatar(account.username || cleanUser)) ||
+        undefined;
+
+      return {
+        success: true,
+        user: {
+          id: account.id || `usr-${Date.now()}`,
+          username: account.username || cleanUser,
+          name: account.name || cleanUser,
+          phone: account.phone || '',
+          role: mappedRole,
+          digitalId: (account.username || cleanUser).toUpperCase(),
+          locality: account.tournament_name || 'Godda, Jharkhand',
+          teams: account.tournament_name ? [account.tournament_name] : [],
+          avatarUrl: resolvedAvatar,
+        },
+      };
+    }
+    if (authRes.status === 401 || authRes.status === 403) {
+      return { success: false, error: authJson?.message || 'Invalid Login ID or password.' };
+    }
+  } catch {
+    // Fall through to Supabase/offline check if web API is unreachable
   }
 
   try {
@@ -611,11 +655,12 @@ export async function loginMobileAccount(
         }
         const passValid = await verifyPasswordHash(cleanPass, account.password || '');
         if (passValid) {
-          let mappedRole: 'admin' | 'host' | 'scorer' | 'captain' | null = null;
+          let mappedRole: 'admin' | 'host' | 'scorer' | 'captain' | 'player' | null = null;
           if (account.role === 'admin') mappedRole = 'admin';
           else if (account.role === 'organizer' || account.role === 'host') mappedRole = 'host';
-          else if (account.role === 'scorer') mappedRole = 'scorer';
+          else if (account.role === 'scorer' || account.role === 'umpire') mappedRole = 'scorer';
           else if (account.role === 'team_manager' || account.role === 'captain') mappedRole = 'captain';
+          else if (account.role === 'player') mappedRole = 'player';
 
           if (!mappedRole) {
             return {
@@ -783,7 +828,7 @@ export async function loginMobileWithEmailOtp(
     username: string;
     name: string;
     phone: string;
-    role: 'admin' | 'host' | 'scorer' | 'captain';
+    role: 'admin' | 'host' | 'scorer' | 'captain' | 'player';
     digitalId: string;
     locality: string;
     teams: string[];
@@ -824,10 +869,11 @@ export async function loginMobileWithEmailOtp(
       const rows = await res.json();
       const account = Array.isArray(rows) ? rows[0] : null;
       if (account) {
-        let mappedRole: 'admin' | 'host' | 'scorer' | 'captain' = 'captain';
+        let mappedRole: 'admin' | 'host' | 'scorer' | 'captain' | 'player' = 'captain';
         if (account.role === 'admin') mappedRole = 'admin';
         else if (account.role === 'organizer' || account.role === 'host') mappedRole = 'host';
-        else if (account.role === 'scorer') mappedRole = 'scorer';
+        else if (account.role === 'scorer' || account.role === 'umpire') mappedRole = 'scorer';
+        else if (account.role === 'player') mappedRole = 'player';
         const resolvedAvatar =
           account.avatar_url || (await fetchMobileUserAvatar(account.username || cleanEmail)) || undefined;
         return {
@@ -1326,7 +1372,7 @@ export async function fetchMobileManagedAccounts() {
 }
 
 export async function createMobileManagedAccount(payload: {
-  role: 'organizer' | 'scorer' | 'team_manager';
+  role: 'organizer' | 'scorer' | 'umpire' | 'team_manager' | 'player';
   name: string;
   username: string;
   password: string;

@@ -560,52 +560,39 @@ export async function loginWithCredentialsAsync(
     }
   }
 
-  // Query Supabase directly for dynamic accounts
-  if (isSupabaseConfigured && supabase) {
-    try {
-      const safeCleanId = cleanId.replace(/[,()*%]/g, '');
-      if (safeCleanId) {
-        const { data, error } = await supabase
-          .from('organizer_managed_accounts')
-          .select('*')
-          .or(`username.ilike.${safeCleanId},phone.ilike.%${safeCleanId}%`)
-          .limit(1);
-
-      if (!error && data && data.length > 0) {
-        const acc = data[0] as ManagedAccount;
-        const passOk = await verifyPasswordHash(cleanPass, acc.password);
-        if (!passOk) {
-          return {
-            success: false,
-            message: 'Invalid credentials. Please check your Login ID and Password.',
-          };
-        }
-        const session: UserSession = {
-          id: acc.id,
-          loginId: acc.username,
-          name: acc.name,
-          role: acc.role,
-          phone: acc.phone,
-          email: acc.username.includes('@') ? acc.username : undefined,
-          locality: acc.tournament_name,
-          assignedMatch: acc.assigned_match,
-          tournamentName: acc.tournament_name,
-          authenticatedAt: new Date().toISOString(),
-        };
-
-        // Cache in local managed accounts
-        const current = getManagedAccounts();
-        if (!current.some((a) => a.id === acc.id)) {
-          localStorage.setItem(MANAGED_ACCOUNTS_KEY, JSON.stringify([acc, ...current]));
-        }
-
-        saveSession(session);
-        return { success: true, session };
-      }
-      }
-    } catch (err) {
-      console.warn('Supabase direct login check error:', err);
+  // Verify credentials via server-side /api/auth/login (never exposes password hashes to client)
+  try {
+    const res = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identifier: cleanId, password: cleanPass }),
+    });
+    const data = await res.json().catch(() => null);
+    if (res.ok && data?.success && data?.user) {
+      const u = data.user;
+      const session: UserSession = {
+        id: u.id,
+        loginId: u.username,
+        name: u.name,
+        role: u.role,
+        phone: u.phone,
+        email: u.email,
+        locality: u.tournament_name || 'Ground Location',
+        assignedMatch: u.assigned_match,
+        tournamentName: u.tournament_name,
+        authenticatedAt: new Date().toISOString(),
+      };
+      saveSession(session);
+      return { success: true, session };
     }
+    if (res.status === 401 || res.status === 403) {
+      return {
+        success: false,
+        message: data?.message || 'Invalid credentials. Please check your Login ID and Password.',
+      };
+    }
+  } catch (err) {
+    console.warn('Server login check fallback:', err);
   }
 
   return {
