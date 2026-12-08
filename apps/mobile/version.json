@@ -1,10 +1,10 @@
 {
-  "versionCode": 71,
-  "versionName": "1.0.70",
-  "apkUrl": "https://github.com/cricketmitra/CricketMitra/releases/latest/download/app-release.apk",
+  "versionCode": 72,
+  "versionName": "1.0.71",
+  "apkUrl": "https://cricketmitra.vercel.app/download",
   "changelog": [
-    "Host Entry Fee Payment Rule (Mandatory Minimum Advance vs Optional Pay on Ground)",
-    "Live Tournament Slots Counter & Participating Teams Directory + Rejection Reason Prompt",
-    "Auto-Sync Tournament Pre-Built Rules (Overs, Ball Type, Max Ov/Bowler) to Scorer"
+    "Direct Google Drive APK download & in-app update support",
+    "Server-side HMAC Email OTP persistence in Supabase via Script.new",
+    "Private repository CI/CD with automated Google Drive APK publishing"
   ]
 }

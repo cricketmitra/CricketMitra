@@ -18,7 +18,10 @@ const MAX_ATTEMPTS = 5;
 const otpStore = new Map<string, OtpRecord>();
 
 function hashOtp(identifier: string, otp: string): string {
-  const secret = process.env.GOOGLE_APPS_SCRIPT_SECRET || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'cricketmitra-otp-salt';
+  const secret =
+    process.env.GOOGLE_APPS_SCRIPT_SECRET ||
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+    'cricketmitra-otp-salt';
   return crypto
     .createHmac('sha256', secret)
     .update(`${identifier.toLowerCase().trim()}:${otp}`)
@@ -27,6 +30,101 @@ function hashOtp(identifier: string, otp: string): string {
 
 function normalizeKey(identifier: string): string {
   return identifier.toLowerCase().trim();
+}
+
+function getSettingsKey(identifierKey: string): string {
+  const digest = crypto.createHash('sha256').update(identifierKey).digest('hex').slice(0, 32);
+  return `otp_reset_${digest}`;
+}
+
+function getSupabaseConfig(): { url: string; key: string } | null {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !key) return null;
+  return { url, key };
+}
+
+async function loadOtpRecord(identifierKey: string): Promise<OtpRecord | undefined> {
+  const cfg = getSupabaseConfig();
+  if (cfg) {
+    try {
+      const settingsKey = getSettingsKey(identifierKey);
+      const res = await fetch(
+        `${cfg.url}/rest/v1/platform_settings?key=eq.${encodeURIComponent(settingsKey)}&select=value&limit=1`,
+        {
+          headers: {
+            apikey: cfg.key,
+            Authorization: `Bearer ${cfg.key}`,
+          },
+          cache: 'no-store',
+        }
+      );
+      if (res.ok) {
+        const rows = await res.json();
+        const val = Array.isArray(rows) && rows[0]?.value ? (rows[0].value as OtpRecord) : undefined;
+        if (val && typeof val.otpHash === 'string') {
+          otpStore.set(identifierKey, val);
+          return val;
+        }
+      }
+    } catch {
+      // fall through to in-memory cache
+    }
+  }
+  return otpStore.get(identifierKey);
+}
+
+async function saveOtpRecord(identifierKey: string, record: OtpRecord): Promise<void> {
+  otpStore.set(identifierKey, record);
+
+  const now = Date.now();
+  if (otpStore.size > 1000) {
+    for (const [k, rec] of otpStore.entries()) {
+      if (now > rec.expiresAt || rec.used) otpStore.delete(k);
+    }
+  }
+
+  const cfg = getSupabaseConfig();
+  if (!cfg) return;
+
+  try {
+    const settingsKey = getSettingsKey(identifierKey);
+    await fetch(`${cfg.url}/rest/v1/platform_settings?on_conflict=key`, {
+      method: 'POST',
+      headers: {
+        apikey: cfg.key,
+        Authorization: `Bearer ${cfg.key}`,
+        'Content-Type': 'application/json',
+        Prefer: 'resolution=merge-duplicates',
+      },
+      body: JSON.stringify([{ key: settingsKey, value: record }]),
+    });
+  } catch {
+    // in-memory store remains available for single-instance fallback
+  }
+}
+
+async function deleteOtpRecord(identifierKey: string): Promise<void> {
+  otpStore.delete(identifierKey);
+
+  const cfg = getSupabaseConfig();
+  if (!cfg) return;
+
+  try {
+    const settingsKey = getSettingsKey(identifierKey);
+    await fetch(
+      `${cfg.url}/rest/v1/platform_settings?key=eq.${encodeURIComponent(settingsKey)}`,
+      {
+        method: 'DELETE',
+        headers: {
+          apikey: cfg.key,
+          Authorization: `Bearer ${cfg.key}`,
+        },
+      }
+    );
+  } catch {
+    // ignore cleanup error
+  }
 }
 
 export async function POST(req: Request) {
@@ -49,7 +147,7 @@ export async function POST(req: Request) {
         return NextResponse.json({ success: false, error: 'A valid recipient email is required.' }, { status: 400 });
       }
 
-      const existing = otpStore.get(key);
+      const existing = await loadOtpRecord(key);
       const now = Date.now();
       if (existing && now - existing.lastSentAt < RESEND_COOLDOWN_MS) {
         const waitSec = Math.ceil((RESEND_COOLDOWN_MS - (now - existing.lastSentAt)) / 1000);
@@ -76,7 +174,7 @@ export async function POST(req: Request) {
         );
       }
 
-      otpStore.set(key, {
+      await saveOtpRecord(key, {
         otpHash,
         email,
         expiresAt: now + OTP_TTL_MS,
@@ -84,13 +182,6 @@ export async function POST(req: Request) {
         attempts: 0,
         used: false,
       });
-
-      // Prune stale entries
-      if (otpStore.size > 1000) {
-        for (const [k, rec] of otpStore.entries()) {
-          if (now > rec.expiresAt || rec.used) otpStore.delete(k);
-        }
-      }
 
       return NextResponse.json({
         success: true,
@@ -105,7 +196,7 @@ export async function POST(req: Request) {
         return NextResponse.json({ success: false, error: 'Please enter a valid 6-digit OTP.' }, { status: 400 });
       }
 
-      const record = otpStore.get(key);
+      const record = await loadOtpRecord(key);
       if (!record) {
         return NextResponse.json({ success: false, error: 'No active OTP found. Please request a new OTP.' }, { status: 400 });
       }
@@ -115,12 +206,12 @@ export async function POST(req: Request) {
       }
 
       if (Date.now() > record.expiresAt) {
-        otpStore.delete(key);
+        await deleteOtpRecord(key);
         return NextResponse.json({ success: false, error: 'OTP has expired. Please request a new code.' }, { status: 400 });
       }
 
       if (record.attempts >= MAX_ATTEMPTS) {
-        otpStore.delete(key);
+        await deleteOtpRecord(key);
         return NextResponse.json(
           { success: false, error: 'Too many incorrect attempts. Please request a new OTP.' },
           { status: 429 }
@@ -132,6 +223,7 @@ export async function POST(req: Request) {
 
       if (!valid) {
         record.attempts += 1;
+        await saveOtpRecord(key, record);
         const remaining = Math.max(0, MAX_ATTEMPTS - record.attempts);
         return NextResponse.json(
           { success: false, error: `Invalid OTP. ${remaining} attempt(s) remaining.` },
@@ -140,7 +232,7 @@ export async function POST(req: Request) {
       }
 
       record.used = true;
-      otpStore.delete(key);
+      await deleteOtpRecord(key);
       return NextResponse.json({ success: true, verified: true });
     }
 

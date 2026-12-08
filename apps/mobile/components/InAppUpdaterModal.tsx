@@ -13,7 +13,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 
 const VERSION_CHECK_URL =
-  'https://github.com/cricketmitra/CricketMitra/releases/latest/download/version.json';
+  'https://cricketmitra.vercel.app/api/app/latest';
 
 interface RemoteVersionInfo {
   versionCode: number;

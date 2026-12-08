@@ -17,12 +17,59 @@ export const metadata = {
     'Download the official CricketMitra Android APK for offline ball-by-ball scoring, live scorecards, tournament leaderboards, and team management.',
 };
 
-const APK_DIRECT_URL =
-  'https://github.com/cricketmitra/CricketMitra/releases/latest/download/app-release.apk';
-const RELEASES_PAGE_URL =
-  'https://github.com/cricketmitra/CricketMitra/releases';
+export const dynamic = 'force-dynamic';
 
-export default function DownloadAppPage() {
+interface LatestAppInfo {
+  versionName: string;
+  versionCode: number;
+  apkUrl: string;
+  driveUrl?: string;
+}
+
+async function getLatestAppInfo(): Promise<LatestAppInfo> {
+  const fallback: LatestAppInfo = {
+    versionName: '1.0.71',
+    versionCode: 72,
+    apkUrl: '',
+    driveUrl: '',
+  };
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!supabaseUrl || !supabaseKey) return fallback;
+
+  try {
+    const res = await fetch(
+      `${supabaseUrl}/rest/v1/platform_settings?key=eq.mobile_app_latest&select=value&limit=1`,
+      {
+        headers: {
+          apikey: supabaseKey,
+          Authorization: `Bearer ${supabaseKey}`,
+        },
+        cache: 'no-store',
+      }
+    );
+    if (!res.ok) return fallback;
+    const rows = await res.json();
+    const val = Array.isArray(rows) && rows[0]?.value ? rows[0].value : null;
+    if (val && typeof val === 'object') {
+      return {
+        versionName: String(val.versionName || fallback.versionName),
+        versionCode: Number(val.versionCode || fallback.versionCode),
+        apkUrl: String(val.apkUrl || ''),
+        driveUrl: String(val.driveUrl || ''),
+      };
+    }
+  } catch {
+    // use fallback
+  }
+  return fallback;
+}
+
+export default async function DownloadAppPage() {
+  const latest = await getLatestAppInfo();
+  const hasApkUrl = Boolean(latest.apkUrl);
+  const driveViewUrl = latest.driveUrl || latest.apkUrl;
+
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-10">
       {/* Hero Card */}
@@ -30,7 +77,7 @@ export default function DownloadAppPage() {
         <div className="space-y-4 max-w-xl">
           <div className="inline-flex items-center gap-2 bg-[#16A36A] text-white text-xs font-black px-3 py-1 rounded-full uppercase">
             <Smartphone size={14} />
-            <span>Official Android App • v1.0.12 (Digital Toss + MVP)</span>
+            <span>Official Android App • v{latest.versionName} (Google Drive Direct)</span>
           </div>
 
           <h1 className="text-3xl sm:text-4xl font-black tracking-tight">
@@ -42,25 +89,34 @@ export default function DownloadAppPage() {
           </p>
 
           <div className="flex flex-wrap items-center gap-3 pt-2">
-            <a
-              href={APK_DIRECT_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 bg-[#F4B942] hover:bg-amber-400 text-[#102D24] font-black text-sm px-6 py-3.5 rounded-2xl shadow-lg transition-all active:scale-95"
-            >
-              <Download size={18} />
-              <span>Download Android APK</span>
-            </a>
+            {hasApkUrl ? (
+              <a
+                href={latest.apkUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 bg-[#F4B942] hover:bg-amber-400 text-[#102D24] font-black text-sm px-6 py-3.5 rounded-2xl shadow-lg transition-all active:scale-95"
+              >
+                <Download size={18} />
+                <span>Download Android APK (v{latest.versionName})</span>
+              </a>
+            ) : (
+              <span className="inline-flex items-center gap-2 bg-emerald-950 text-emerald-200 border border-emerald-700 font-bold text-sm px-6 py-3.5 rounded-2xl">
+                <Download size={18} />
+                <span>APK Drive Sync Pending (v{latest.versionName})</span>
+              </span>
+            )}
 
-            <a
-              href={RELEASES_PAGE_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 bg-emerald-950 hover:bg-emerald-900 text-emerald-200 border border-emerald-700 font-bold text-xs px-4 py-3.5 rounded-2xl transition-colors"
-            >
-              <span>All Releases</span>
-              <ExternalLink size={14} />
-            </a>
+            {driveViewUrl && (
+              <a
+                href={driveViewUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 bg-emerald-950 hover:bg-emerald-900 text-emerald-200 border border-emerald-700 font-bold text-xs px-4 py-3.5 rounded-2xl transition-colors"
+              >
+                <span>Open in Google Drive</span>
+                <ExternalLink size={14} />
+              </a>
+            )}
           </div>
         </div>
 

@@ -59,7 +59,77 @@ jobs:
           path: apps/mobile/android/app/build/outputs/apk/release/app-release.apk
           retention-days: 30
 
+      - name: Publish APK to Google Drive & Supabase
+        env:
+          GOOGLE_APPS_SCRIPT_WEBHOOK_URL: ${{ secrets.GOOGLE_APPS_SCRIPT_WEBHOOK_URL }}
+          GOOGLE_APPS_SCRIPT_SECRET: ${{ secrets.GOOGLE_APPS_SCRIPT_SECRET }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            async function run() {
+              const webhook = process.env.GOOGLE_APPS_SCRIPT_WEBHOOK_URL;
+              const secret = process.env.GOOGLE_APPS_SCRIPT_SECRET;
+              if (!webhook || !secret) {
+                console.log("Skipping Google Drive APK upload: Script.new secrets not configured.");
+                return;
+              }
+              const version = JSON.parse(fs.readFileSync("apps/mobile/version.json", "utf8"));
+              const apkBuffer = fs.readFileSync("apps/mobile/android/app/build/outputs/apk/release/app-release.apk");
+              const res = await fetch(webhook, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  secret,
+                  action: "upload_drive_file",
+                  folder: "apk-releases",
+                  fileName: `CricketMitra-v${version.versionName}.apk`,
+                  mimeType: "application/vnd.android.package-archive",
+                  base64: apkBuffer.toString("base64"),
+                }),
+              });
+              const data = await res.json();
+              if (!res.ok || data.status !== "success") {
+                throw new Error("Drive upload failed: " + JSON.stringify(data));
+              }
+              const apkUrl = data.fileId
+                ? `https://drive.google.com/uc?export=download&id=${data.fileId}`
+                : data.url;
+              console.log("Uploaded APK to Google Drive:", apkUrl);
+
+              const sbUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+              const sbKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+              if (sbUrl && sbKey) {
+                const payload = {
+                  ...version,
+                  apkUrl,
+                  driveUrl: data.webViewUrl || data.url || apkUrl,
+                  fileId: data.fileId || null,
+                  updatedAt: new Date().toISOString(),
+                };
+                const sbRes = await fetch(`${sbUrl}/rest/v1/platform_settings?on_conflict=key`, {
+                  method: "POST",
+                  headers: {
+                    apikey: sbKey,
+                    Authorization: `Bearer ${sbKey}`,
+                    "Content-Type": "application/json",
+                    Prefer: "resolution=merge-duplicates",
+                  },
+                  body: JSON.stringify([{ key: "mobile_app_latest", value: payload }]),
+                });
+                if (!sbRes.ok) {
+                  throw new Error("Supabase platform_settings upsert failed: " + (await sbRes.text()));
+                }
+                console.log("Updated Supabase mobile_app_latest:", payload.versionName);
+              }
+            }
+            run().catch((err) => { console.error(err); process.exit(1); });
+          '
+
       - name: Publish Public GitHub Release APK
+        continue-on-error: true
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
