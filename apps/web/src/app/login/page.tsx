@@ -7,14 +7,8 @@ import {
   Shield,
   ArrowRight,
   Mail,
-  Lock,
-  UserCheck,
-  Trophy,
-  Activity,
-  Users,
   CheckCircle,
   AlertCircle,
-  HelpCircle,
 } from 'lucide-react';
 import {
   loginWithCredentialsAsync,
@@ -368,70 +362,8 @@ function LoginFormContent() {
             </Link>
           </p>
         </div>
-      </div>
-
-      {/* AUTHORIZED ROLE ACCESS DIRECTORY & GUIDANCE */}
-      <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
-        <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-          <Shield size={18} className="text-[#16A36A]" />
-          <h2 className="text-sm font-black text-[#102D24] uppercase tracking-wider">
-            Account Architecture & Access Roles
-          </h2>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-          <div className="p-3.5 rounded-2xl bg-[#F4F7F5] border border-slate-200 space-y-1">
-            <div className="flex items-center gap-1.5 font-black text-[#102D24]">
-              <Trophy size={14} className="text-[#16A36A]" />
-              <span>1. Tournament Hosts & Organizers</span>
-            </div>
-            <p className="text-[11px] text-slate-500">
-              Registered via <Link href="/register" className="text-[#16A36A] font-bold underline">/register</Link>. Host tournaments, approve team squads, schedule fixtures, and generate scorer & umpire credentials.
-            </p>
-          </div>
-
-          <div className="p-3.5 rounded-2xl bg-[#F4F7F5] border border-slate-200 space-y-1">
-            <div className="flex items-center gap-1.5 font-black text-[#102D24]">
-              <Users size={14} className="text-amber-600" />
-              <span>2. Team Captains & Managers</span>
-            </div>
-            <p className="text-[11px] text-slate-500">
-              Account created automatically when registering your team for a tournament. Sign in to manage your squad, player profiles, and Playing XI lineup.
-            </p>
-          </div>
-
-          <div className="p-3.5 rounded-2xl bg-[#F4F7F5] border border-slate-200 space-y-1">
-            <div className="flex items-center gap-1.5 font-black text-[#102D24]">
-              <Activity size={14} className="text-blue-600" />
-              <span>3. Ground Scorers & Umpires</span>
-            </div>
-            <p className="text-[11px] text-slate-500">
-              Created directly by the Tournament Organizer from their dashboard. Use your assigned Login ID & password to operate the ball-by-ball scoring console.
-            </p>
-          </div>
-
-          <div className="p-3.5 rounded-2xl bg-[#F4F7F5] border border-slate-200 space-y-1">
-            <div className="flex items-center gap-1.5 font-black text-[#102D24]">
-              <Shield size={14} className="text-purple-600" />
-              <span>4. Master Platform Admin</span>
-            </div>
-            <p className="text-[11px] text-slate-500">
-              Dedicated master administrator account (<code className="text-purple-700 font-bold font-mono">cricketmitraofficial@gmail.com</code>) to manage CMS, logos, settings, and platform health.
-            </p>
-          </div>
-        </div>
-
-        {/* Players Notice */}
-        <div className="p-3.5 bg-emerald-50 rounded-2xl border border-emerald-200 text-xs text-emerald-950 flex items-start gap-2.5">
-          <UserCheck size={18} className="text-[#16A36A] shrink-0 mt-0.5" />
-          <div>
-            <span className="font-bold text-emerald-900">Notice for Individual Players:</span>{' '}
-            Players do not need separate individual login accounts. All player details, batting/bowling statistics, and match lineups are managed directly by your Team Captain / Manager through their Team Dashboard.
-          </div>
-        </div>
-
-        <div className="border-t border-slate-100 pt-3 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-slate-400">
-          <span>Need help logging in? Contact official ground support</span>
+        <div className="border-t border-slate-100 pt-3 flex items-center justify-between text-[11px] text-slate-400">
+          <span>Need help logging in?</span>
           <Link href="/contact" className="font-bold text-[#16A36A] hover:underline">
             Contact Support →
           </Link>

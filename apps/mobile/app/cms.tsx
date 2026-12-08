@@ -985,6 +985,61 @@ export default function MobileCmsScreen({
               <TouchableOpacity style={[styles.primaryBtn, { marginTop: 12 }]} onPress={loadData}>
                 <Text style={styles.primaryBtnText}>Refresh Live Supabase Status</Text>
               </TouchableOpacity>
+              <View style={[styles.actionRow, { marginTop: 8 }]}>
+                <TouchableOpacity
+                  style={[styles.actionBtn, { flex: 1, backgroundColor: '#102D24', alignItems: 'center' }]}
+                  onPress={async () => {
+                    try {
+                      const res = await fetch('https://cricketmitra.vercel.app/api/admin/health', { cache: 'no-store' });
+                      const h = await res.json();
+                      Alert.alert(
+                        'Live System Health',
+                        `Supabase: ${h?.supabase?.ok ? 'OK' : 'Error'}\nEmail: ${h?.email?.ok ? 'OK' : 'Error'}\nGoogle Drive: ${h?.googleDrive?.ok ? 'OK' : 'Error'}\nWebhook Secret: ${h?.security?.webhookSecretConfigured ? 'Configured' : 'Missing'}`
+                      );
+                    } catch {
+                      Alert.alert('Health Check Failed', 'Could not reach server health endpoint.');
+                    }
+                  }}
+                >
+                  <Text style={styles.actionBtnText}>Check Live Status</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.actionBtn, { flex: 1, backgroundColor: '#16A36A', alignItems: 'center' }]}
+                  onPress={async () => {
+                    try {
+                      const res = await fetch('https://cricketmitra.vercel.app/api/admin/health', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ action: 'test_drive' }),
+                      });
+                      const json = await res.json();
+                      Alert.alert(res.ok ? 'Google Drive OK' : 'Drive Error', json?.message || json?.error || JSON.stringify(json));
+                    } catch {
+                      Alert.alert('Drive Test Failed', 'Could not reach server health endpoint.');
+                    }
+                  }}
+                >
+                  <Text style={styles.actionBtnText}>Test Google Drive</Text>
+                </TouchableOpacity>
+              </View>
+              <TouchableOpacity
+                style={[styles.actionBtn, { marginTop: 8, backgroundColor: '#B45309', alignItems: 'center' }]}
+                onPress={async () => {
+                  try {
+                    const res = await fetch('https://cricketmitra.vercel.app/api/admin/health', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ action: 'test_email' }),
+                    });
+                    const json = await res.json();
+                    Alert.alert(res.ok ? 'Test Email Sent' : 'Email Error', json?.message || json?.error || 'Checked email dispatcher.');
+                  } catch {
+                    Alert.alert('Email Test Failed', 'Could not reach server health endpoint.');
+                  }
+                }}
+              >
+                <Text style={styles.actionBtnText}>Send Test Email</Text>
+              </TouchableOpacity>
             </View>
           )}
         </>
