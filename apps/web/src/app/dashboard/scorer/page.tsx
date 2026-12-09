@@ -512,7 +512,7 @@ export default function ScorerDashboardPage() {
                   className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-black px-4 py-2 rounded-xl text-xs flex items-center gap-2 shadow active:scale-95 transition-all self-start sm:self-auto"
                 >
                   <Coins size={15} />
-                  <span>Launch 3D Coin Toss (सिक्का उछालें)</span>
+                  <span>Launch 3D Coin Toss</span>
                 </button>
               </div>
 

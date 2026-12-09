@@ -626,7 +626,7 @@ export function StartMatchModal({
                   onClick={() => setStep(2)}
                   className="bg-[#102D24] hover:bg-[#16A36A] text-white font-black px-6 py-3 rounded-2xl text-xs sm:text-sm flex items-center gap-2 shadow-lg transition-transform active:scale-95"
                 >
-                  <span>Proceed to Ground Toss (टॉस की ओर बढ़ें)</span>
+                  <span>Proceed to Ground Toss</span>
                   <ArrowRight size={16} />
                 </button>
               </div>
@@ -638,7 +638,7 @@ export function StartMatchModal({
             <div className="space-y-5 animate-fadeIn">
               <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="text-base font-black text-[#102D24]">Step 2: Live Ground Toss (टॉस और फैसला)</h3>
+                  <h3 className="text-base font-black text-[#102D24]">Step 2: Live Ground Toss</h3>
                   <p className="text-xs text-slate-500">Conduct the coin toss in front of both captains or manually enter outcome.</p>
                 </div>
 
@@ -733,7 +733,7 @@ export function StartMatchModal({
                       className="bg-amber-400 hover:bg-amber-300 text-slate-950 font-black px-6 py-2.5 rounded-xl text-xs shadow-lg active:scale-95 transition-all inline-flex items-center gap-2"
                     >
                       <Coins size={16} />
-                      <span>{isFlippingCoin ? 'Flipping Coin in Air...' : 'Flip Coin Now (सिक्का उछालें)'}</span>
+                      <span>{isFlippingCoin ? 'Flipping Coin in Air...' : 'Flip Coin Now'}</span>
                     </button>
                   </div>
                 </div>
@@ -744,7 +744,7 @@ export function StartMatchModal({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">
-                      👑 Toss Winner Team (टॉस विजेता टीम):
+                      👑 Toss Winner Team:
                     </label>
                     <div className="grid grid-cols-2 gap-2">
                       <button
@@ -774,7 +774,7 @@ export function StartMatchModal({
 
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">
-                      ⚔️ Elected Decision (टॉस जीतकर फैसला):
+                      ⚔️ Elected Decision:
                     </label>
                     <div className="grid grid-cols-2 gap-2">
                       <button
@@ -786,7 +786,7 @@ export function StartMatchModal({
                             : 'bg-white text-slate-700 border-slate-200'
                         }`}
                       >
-                        🏏 Bat First (बल्लेबाजी)
+                        🏏 Bat First
                       </button>
                       <button
                         type="button"
@@ -797,7 +797,7 @@ export function StartMatchModal({
                             : 'bg-white text-slate-700 border-slate-200'
                         }`}
                       >
-                        🎯 Bowl First (गेंदबाजी)
+                        🎯 Bowl First
                       </button>
                     </div>
                   </div>
@@ -832,7 +832,7 @@ export function StartMatchModal({
                   onClick={() => setStep(3)}
                   className="bg-[#102D24] hover:bg-[#16A36A] text-white font-black px-6 py-3 rounded-2xl text-xs sm:text-sm flex items-center gap-2 shadow-lg transition-transform active:scale-95"
                 >
-                  <span>Select Openers (ओपनिंग खिलाड़ी)</span>
+                  <span>Select Openers</span>
                   <ArrowRight size={16} />
                 </button>
               </div>

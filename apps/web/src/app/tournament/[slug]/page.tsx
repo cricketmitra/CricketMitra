@@ -157,13 +157,21 @@ export default async function TournamentDetailPage({
               </div>
             </div>
 
-            <div className="md:col-span-1 flex justify-end">
+            <div className="md:col-span-1 flex flex-col items-end gap-2">
               <Link
                 href={`/tournament/${tournament.slug}/register`}
                 className="w-full text-center bg-[#16A36A] hover:bg-emerald-500 text-white font-black py-3 px-4 rounded-xl text-xs sm:text-sm shadow-md transition-all active:scale-95"
               >
                 Register Your Team
               </Link>
+              <a
+                href={`https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(`https://cricketmitra.vercel.app/tournament/${tournament.slug}/register`)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full text-center bg-emerald-950/70 hover:bg-emerald-900 text-emerald-200 border border-emerald-700/60 font-bold py-2 px-3 rounded-xl text-[11px] transition-colors"
+              >
+                Download Registration QR
+              </a>
             </div>
           </div>
         </div>

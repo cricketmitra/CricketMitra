@@ -731,7 +731,12 @@ export function TournamentScheduleManager() {
                   <th className="py-2 px-1 text-center">W</th>
                   <th className="py-2 px-1 text-center">L</th>
                   <th className="py-2 px-1 text-center font-black">Pts</th>
-                  <th className="py-2 px-2 text-right">NRR</th>
+                  <th
+                    className="py-2 px-2 text-right cursor-help"
+                    title="Net Run Rate = (Runs Scored / Overs Faced) - (Runs Conceded / Overs Bowled)"
+                  >
+                    NRR ⓘ
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -781,7 +786,12 @@ export function TournamentScheduleManager() {
                   <th className="py-2 px-1 text-center">W</th>
                   <th className="py-2 px-1 text-center">L</th>
                   <th className="py-2 px-1 text-center font-black">Pts</th>
-                  <th className="py-2 px-2 text-right">NRR</th>
+                  <th
+                    className="py-2 px-2 text-right cursor-help"
+                    title="Net Run Rate = (Runs Scored / Overs Faced) - (Runs Conceded / Overs Bowled)"
+                  >
+                    NRR ⓘ
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">

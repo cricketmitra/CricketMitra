@@ -87,7 +87,7 @@ export default function TeamCaptainDashboardPage() {
     dates: 'Starts 18 Nov 2026',
     totalEntryFee: 2000,
     advanceDepositRequired: 1000,
-    lbwRule: 'No (Tennis Standard / नो LBW)',
+    lbwRule: 'No (Tennis Standard)',
     localityRule: 'Open for All Teams & Players (No Locality Restriction)',
     freeHitRule: 'Yes (All No-Balls)',
   });

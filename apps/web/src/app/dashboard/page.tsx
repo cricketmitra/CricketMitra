@@ -1094,7 +1094,7 @@ export default function OrganizerDashboardPage() {
                     className="bg-amber-400 hover:bg-amber-300 text-slate-950 font-black px-6 py-3 rounded-2xl text-xs sm:text-sm flex items-center gap-2 shadow-lg transition-transform active:scale-95 shrink-0"
                   >
                     <Play size={16} className="fill-slate-950" />
-                    <span>▶ Start Match (मैच शुरू करें)</span>
+                    <span>▶ Start Match</span>
                   </button>
                 </div>
               )}
@@ -1804,7 +1804,7 @@ export default function OrganizerDashboardPage() {
                             className="bg-[#16A36A] hover:bg-emerald-600 text-white font-black px-4 py-2 rounded-xl text-xs flex items-center gap-1.5 shadow active:scale-95 transition-all"
                           >
                             <Play size={13} className="fill-white" />
-                            <span>Start Match (मैच शुरू करें)</span>
+                            <span>Start Match</span>
                           </button>
                         )}
 
@@ -2421,32 +2421,6 @@ export default function OrganizerDashboardPage() {
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  {/* Language Toggle for Rules */}
-                  <div className="flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200 text-xs font-bold">
-                    <button
-                      type="button"
-                      onClick={() => setRulesLang('en')}
-                      className={`px-3 py-1 rounded-lg transition-all ${
-                        rulesLang === 'en'
-                          ? 'bg-[#102D24] text-white shadow-xs font-black'
-                          : 'text-slate-600 hover:text-slate-900'
-                      }`}
-                    >
-                      English Rules
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setRulesLang('hi')}
-                      className={`px-3 py-1 rounded-lg transition-all ${
-                        rulesLang === 'hi'
-                          ? 'bg-[#16A36A] text-white shadow-xs font-black'
-                          : 'text-slate-600 hover:text-slate-900'
-                      }`}
-                    >
-                      हिंदी नियम (Hindi Rules)
-                    </button>
-                  </div>
-
                   <button
                     onClick={() => {
                       setRulesPreset({
@@ -2491,52 +2465,6 @@ export default function OrganizerDashboardPage() {
                   </button>
                 </div>
               </div>
-
-              {/* HINDI OFFICIAL RULES DISPLAY & 1-CLICK SHARE BANNER */}
-              {rulesLang === 'hi' && (
-                <div className="bg-emerald-50/70 border-2 border-emerald-300 rounded-3xl p-5 space-y-4">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-emerald-200 pb-3">
-                    <div>
-                      <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-emerald-200 text-emerald-900">
-                        आधिकारिक टूर्नामेंट ग्राउंड नियम (हिंदी)
-                      </span>
-                      <h3 className="text-base font-black text-[#102D24] mt-1">
-                        मैच नियम व शर्तें (कप्तान व खिलाड़ियों के लिए)
-                      </h3>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const hindiRulesText = `📋 *${session?.tournamentName || 'क्रिकेट टूर्नामेंट'} • आधिकारिक मैच नियम* 📋\n\n1. नो LBW नियम: टेनिस व टेप बॉल क्रिकेट में LBW आउट मान्य नहीं रहेगा।\n2. सभी नो-बॉल पर फ्री हिट लागू रहेगी।\n3. 10/12 ओवर मैच में अधिकतम 2 ओवर प्रति गेंदबाज सीमा लागू होगी।\n4. ग्राउंड पर मुख्य अंपायरों का निर्णय अंतिम एवं सर्वमान्य रहेगा।\n5. दोनों टीमों को मैच समय से 30 मिनट पूर्व मैदान पर उपस्थित होना अनिवार्य है।\n\nआयोजन समिति • ${session?.name || 'टूर्नामेंट होस्ट'}`;
-                        window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(hindiRulesText)}`, '_blank');
-                      }}
-                      className="bg-[#25D366] hover:bg-[#20bd5a] text-white font-black text-xs px-4 py-2 rounded-xl flex items-center gap-1.5 shadow-sm active:scale-95 transition-all self-start sm:self-auto cursor-pointer"
-                    >
-                      <MessageCircle size={15} className="fill-white" />
-                      <span>व्हाट्सएप पर कप्तानों को नियम भेजें (Share on WhatsApp)</span>
-                    </button>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs leading-relaxed text-slate-800">
-                    <div className="p-3 bg-white rounded-xl border border-emerald-200 space-y-1">
-                      <strong className="text-emerald-900 block font-bold">1. LBW नियम (लेग बिफोर विकेट)</strong>
-                      <p className="text-slate-600">टेनिस और टेप बॉल मैचों में LBW आउट नहीं दिया जाएगा (नो LBW मान्य)।</p>
-                    </div>
-                    <div className="p-3 bg-white rounded-xl border border-emerald-200 space-y-1">
-                      <strong className="text-emerald-900 block font-bold">2. नो-बॉल और फ्री हिट</strong>
-                      <p className="text-slate-600">गेंदबाज द्वारा फ्रंट-फुट या फुलटॉस हाइट नो-बॉल फेंकने पर अगली गेंद पर अनिवार्य फ्री हिट होगी।</p>
-                    </div>
-                    <div className="p-3 bg-white rounded-xl border border-emerald-200 space-y-1">
-                      <strong className="text-emerald-900 block font-bold">3. गेंदबाज ओवर सीमा</strong>
-                      <p className="text-slate-600">10 ओवर के मैच में कोई भी गेंदबाज अधिकतम 2 ओवर और 12 ओवर के मैच में अधिकतम 3 ओवर फेंक सकता है।</p>
-                    </div>
-                    <div className="p-3 bg-white rounded-xl border border-emerald-200 space-y-1">
-                      <strong className="text-emerald-900 block font-bold">4. अंपायर का निर्णय अंतिम</strong>
-                      <p className="text-slate-600">ग्राउंड पर मुख्य अंपायरों का फैसला अंतिम एवं सर्वमान्य होगा। किसी भी प्रकार के विवाद पर टीम डिसक्वालीफाई होगी।</p>
-                    </div>
-                  </div>
-                </div>
-              )}
 
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 text-xs">
                 {/* Ball Type */}

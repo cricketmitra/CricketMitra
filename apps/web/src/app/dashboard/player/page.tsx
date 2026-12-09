@@ -694,7 +694,7 @@ export default function PlayerDashboardPage() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
                 <div>
                   <h2 className="text-xl font-black text-[#102D24] flex items-center gap-2">
-                    <span>Direct UPI Inaam Ledger (खिलाड़ी इनाम)</span>
+                    <span>Direct UPI Inaam Ledger</span>
                     <Gift size={18} className="text-amber-500" />
                   </h2>
                   <p className="text-xs text-slate-500">
@@ -742,7 +742,7 @@ export default function PlayerDashboardPage() {
 
               {/* Rewards Received Ledger */}
               <div className="space-y-3">
-                <h3 className="font-black text-sm text-[#102D24]">Recent Rewards Received (कुल: ₹1,504)</h3>
+                <h3 className="font-black text-sm text-[#102D24]">Recent Rewards Received (Total: ₹1,504)</h3>
                 <div className="space-y-2">
                   {[
                     { from: 'Mukhiya Sanjay Yadav', amount: 501, reason: '3 Consecutive Sixes vs Godda Warriors', date: 'Yesterday' },

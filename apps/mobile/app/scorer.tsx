@@ -62,6 +62,7 @@ export default function MobileScorerScreen() {
   const [bowlerName, setBowlerName] = useState('Rahul Ansari (1/26)');
   const [recentOverBalls, setRecentOverBalls] = useState<string[]>(['1', '4', '0', 'W', '1', '1']);
   const [sunlightMode, setSunlightMode] = useState(false);
+  const [hapticsEnabled, setHapticsEnabled] = useState(true);
   const [qrCheckInOpen, setQrCheckInOpen] = useState(false);
   const [qrPassCode, setQrPassCode] = useState('');
   const [qrVerifiedMsg, setQrVerifiedMsg] = useState<string | null>(null);
@@ -159,12 +160,16 @@ export default function MobileScorerScreen() {
     else if (isLegal) setFreeHitActive(false);
 
     // Tactile haptic feedback for ground scorers
-    if (isWicket) {
-      Vibration.vibrate([0, 80, 60, 120]);
-    } else if (!isByeOrLegBye && (runsBat === 6 || runsBat === 4)) {
-      Vibration.vibrate(70);
-    } else if (overCompleted) {
-      Vibration.vibrate([0, 40, 40, 40]);
+    if (hapticsEnabled) {
+      if (isWicket) {
+        Vibration.vibrate([0, 80, 60, 120]);
+      } else if (!isByeOrLegBye && (runsBat === 6 || runsBat === 4)) {
+        Vibration.vibrate(70);
+      } else if (overCompleted) {
+        Vibration.vibrate([0, 40, 40, 40]);
+      }
+    }
+    if (overCompleted) {
       setPlayerEditTarget('bowler');
       setPlayerEditInput('');
     }
@@ -394,6 +399,25 @@ export default function MobileScorerScreen() {
         >
           <Ionicons name="rainy-outline" size={14} color="#1D4ED8" />
           <Text style={{ fontSize: 11, fontWeight: '900', color: '#1D4ED8' }}>DLS</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          onPress={() => setHapticsEnabled((prev) => !prev)}
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 5,
+            paddingHorizontal: 10,
+            paddingVertical: 6,
+            borderRadius: 999,
+            backgroundColor: hapticsEnabled ? '#ECFDF5' : '#F1F5F9',
+            borderWidth: 1.5,
+            borderColor: hapticsEnabled ? '#6EE7B7' : '#CBD5E1',
+          }}
+        >
+          <Ionicons name={hapticsEnabled ? 'phone-portrait' : 'phone-portrait-outline'} size={14} color={hapticsEnabled ? '#065F46' : '#64748B'} />
+          <Text style={{ fontSize: 11, fontWeight: '900', color: hapticsEnabled ? '#065F46' : '#64748B' }}>
+            {hapticsEnabled ? 'Vibrate: ON' : 'Vibrate: OFF'}
+          </Text>
         </TouchableOpacity>
         <TouchableOpacity
           onPress={() => setSunlightMode((prev) => !prev)}
@@ -705,7 +729,12 @@ export default function MobileScorerScreen() {
           <View style={styles.bowlerBadge}>
             <Text style={styles.bowlerBadgeText}>BOWLER</Text>
           </View>
-          <Text style={[styles.playerNameBowler, { flex: 1 }]}>{bowlerName}</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.playerNameBowler}>{bowlerName}</Text>
+            <Text style={{ fontSize: 10, color: '#64748B', fontWeight: '700' }}>
+              {Math.floor((bowlerBallsMap[bowlerName] || 0) / 6)}.{(bowlerBallsMap[bowlerName] || 0) % 6} ov bowled this spell
+            </Text>
+          </View>
           <TouchableOpacity
             onPress={() => {
               setPlayerEditTarget('bowler');

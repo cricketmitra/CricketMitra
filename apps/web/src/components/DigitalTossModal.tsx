@@ -160,7 +160,7 @@ export function DigitalTossModal({
                         : 'border-slate-200 bg-slate-50 text-slate-700'
                     }`}
                   >
-                    HEADS (हेड)
+                    HEADS
                   </button>
                   <button
                     type="button"
@@ -171,7 +171,7 @@ export function DigitalTossModal({
                         : 'border-slate-200 bg-slate-50 text-slate-700'
                     }`}
                   >
-                    TAILS (टेल)
+                    TAILS
                   </button>
                 </div>
               </div>
@@ -197,7 +197,7 @@ export function DigitalTossModal({
                   {isFlipping ? '🪙' : tossResult ? (tossResult === 'heads' ? 'HEAD' : 'TAIL') : 'TOSS'}
                 </span>
                 <span className="text-[10px] font-black uppercase tracking-wider text-amber-900">
-                  {isFlipping ? 'Spinning...' : tossResult ? (tossResult === 'heads' ? 'हेड' : 'टेल') : 'SPL 2026'}
+                  {isFlipping ? 'Spinning...' : tossResult ? (tossResult === 'heads' ? 'HEADS' : 'TAILS') : 'SPL 2026'}
                 </span>
               </div>
             </div>
@@ -211,7 +211,7 @@ export function DigitalTossModal({
                 className="mt-6 flex items-center gap-2 bg-[#16A36A] hover:bg-emerald-600 disabled:bg-slate-700 text-white font-black text-xs sm:text-sm px-6 py-2.5 rounded-2xl shadow-lg active:scale-95 transition-all"
               >
                 <RefreshCw size={16} className={isFlipping ? 'animate-spin' : ''} />
-                <span>{isFlipping ? 'Spinning Coin in Air...' : 'SPIN COIN (टॉस उछालें)'}</span>
+                <span>{isFlipping ? 'Spinning Coin in Air...' : 'SPIN COIN'}</span>
               </button>
             )}
 
@@ -248,7 +248,7 @@ export function DigitalTossModal({
                   >
                     <span className="text-xl block mb-1">🏏</span>
                     <span className="text-xs sm:text-sm block">BAT FIRST</span>
-                    <span className="text-[10px] text-slate-500 font-normal">पहले बल्लेबाजी</span>
+                    <span className="text-[10px] text-slate-500 font-normal">Bat First</span>
                   </button>
 
                   <button
@@ -262,7 +262,7 @@ export function DigitalTossModal({
                   >
                     <span className="text-xl block mb-1">⚾</span>
                     <span className="text-xs sm:text-sm block">BOWL FIRST</span>
-                    <span className="text-[10px] text-slate-500 font-normal">पहले गेंदबाजी</span>
+                    <span className="text-[10px] text-slate-500 font-normal">Bowl First</span>
                   </button>
                 </div>
               </div>

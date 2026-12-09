@@ -129,7 +129,7 @@ export function DreamTeamAndPrizeChequeModal({
             }`}
           >
             <Users size={14} className="text-emerald-600" />
-            <span>Tournament Dream Playing XI (बेस्ट 11 टीम)</span>
+            <span>Tournament Dream Playing XI</span>
           </button>
 
           <button
@@ -141,7 +141,7 @@ export function DreamTeamAndPrizeChequeModal({
             }`}
           >
             <CreditCard size={14} className="text-amber-600" />
-            <span>Giant Dummy Prize Cheque (डमी चेक)</span>
+            <span>Giant Dummy Prize Cheque</span>
           </button>
         </div>
 
@@ -310,7 +310,7 @@ export function DreamTeamAndPrizeChequeModal({
               {/* Editable Fields */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Payee (प्राप्तकर्ता)</label>
+                  <label className="block font-bold text-slate-700 mb-1">Payee</label>
                   <input
                     type="text"
                     value={payee}
@@ -319,7 +319,7 @@ export function DreamTeamAndPrizeChequeModal({
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Amount (अंकों में ₹)</label>
+                  <label className="block font-bold text-slate-700 mb-1">Amount (₹)</label>
                   <input
                     type="text"
                     value={amountNumber}
@@ -328,7 +328,7 @@ export function DreamTeamAndPrizeChequeModal({
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Date (तारीख)</label>
+                  <label className="block font-bold text-slate-700 mb-1">Date</label>
                   <input
                     type="text"
                     value={chequeDate}
@@ -366,7 +366,7 @@ export function DreamTeamAndPrizeChequeModal({
 
                   <div className="text-right">
                     <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest block">
-                      DATE / दिनांक
+                      DATE
                     </span>
                     <div className="inline-block border-2 border-slate-400 bg-white px-3 py-1 rounded font-mono font-black text-sm tracking-widest shadow-sm">
                       {chequeDate}
