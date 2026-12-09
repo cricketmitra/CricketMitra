@@ -1,9 +1,9 @@
 {
-  "versionCode": 92,
-  "versionName": "1.0.91",
+  "versionCode": 93,
+  "versionName": "1.0.92",
   "apkUrl": "https://cricketmitra.vercel.app/download",
   "changelog": [
-    "Fixed Organizer/Admin Verify UTR & Approve and Reject buttons (UUID guard + sticky feedback banner + error alerts)",
-    "Fixed GitHub Actions APK Drive upload workflow with 3-attempt retry & safe response parsing"
+    "Android Back Button Fix: Navigates back through screen history instead of exiting; double-back on Home exits cleanly",
+    "Refresh Persistence: Web Dashboards (#tab + sessionStorage) and Android App (SQLite last_route) stay on the exact same page/tab on refresh"
   ]
 }

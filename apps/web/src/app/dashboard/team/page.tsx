@@ -96,6 +96,24 @@ export default function TeamCaptainDashboardPage() {
     'overview' | 'squad' | 'playing_xi' | 'enroll' | 'tournaments' | 'matches' | 'settings' | 'auction'
   >('overview');
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const hash = window.location.hash.replace('#tab=', '');
+    const saved = sessionStorage.getItem('cm_captain_tab');
+    const candidate = (hash || saved || '') as any;
+    if (candidate && ['overview', 'squad', 'playing_xi', 'enroll', 'tournaments', 'matches', 'settings', 'auction'].includes(candidate)) {
+      setActiveMenu(candidate);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    sessionStorage.setItem('cm_captain_tab', activeMenu);
+    if (window.location.hash !== `#tab=${activeMenu}`) {
+      window.history.replaceState(null, '', `#tab=${activeMenu}`);
+    }
+  }, [activeMenu]);
+
   const handleOpenPlayerCard = (p: any) => {
     setSelectedPlayer({
       id: `PL-GODDA-2026-${p.jersey * 11}`,

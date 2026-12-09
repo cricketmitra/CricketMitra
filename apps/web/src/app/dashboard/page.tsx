@@ -119,6 +119,24 @@ export default function OrganizerDashboardPage() {
     'overview' | 'tournaments' | 'teams' | 'fixtures' | 'scorers' | 'rules' | 'budget' | 'auction' | 'sponsors' | 'dls' | 'ai_tools' | 'whatsapp' | 'settings' | 'prize_kit' | 'toss_room'
   >('overview');
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const hash = window.location.hash.replace('#tab=', '');
+    const saved = sessionStorage.getItem('cm_organizer_tab');
+    const candidate = (hash || saved || '') as any;
+    if (candidate && ['overview', 'tournaments', 'teams', 'fixtures', 'scorers', 'rules', 'budget', 'auction', 'sponsors', 'dls', 'ai_tools', 'whatsapp', 'settings', 'prize_kit', 'toss_room'].includes(candidate)) {
+      setActiveMenu(candidate);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    sessionStorage.setItem('cm_organizer_tab', activeMenu);
+    if (window.location.hash !== `#tab=${activeMenu}`) {
+      window.history.replaceState(null, '', `#tab=${activeMenu}`);
+    }
+  }, [activeMenu]);
+
   // Budget & Ledger State
   const [entryFeeList, setEntryFeeList] = useState([
     { id: 'ef1', team: 'Sarotiya Super Kings', fee: 2000, status: 'paid', date: '01 Nov 2026' },

@@ -1,3 +1,5 @@
+import * as SQLite from 'expo-sqlite';
+
 export type MobileRoute =
   | 'index'
   | 'tournaments'
@@ -43,14 +45,74 @@ type ActionListener = (action: ProfileAction) => void;
 
 class NavStore {
   private current: MobileRoute = 'index';
+  private history: MobileRoute[] = [];
   private listeners: Listener[] = [];
   private pendingAction: ProfileAction | null = null;
   private actionListeners: ActionListener[] = [];
 
+  public async hydrateRoute(): Promise<void> {
+    try {
+      const db = await SQLite.openDatabaseAsync('cricketmitra_auth.db');
+      await db.execAsync(
+        'CREATE TABLE IF NOT EXISTS auth_session (key TEXT PRIMARY KEY, value TEXT);'
+      );
+      const row = await db.getFirstAsync<{ value: string }>(
+        'SELECT value FROM auth_session WHERE key = ?',
+        ['last_route']
+      );
+      if (row?.value && row.value !== this.current) {
+        this.current = row.value as MobileRoute;
+        this.listeners.forEach((l) => l(this.current));
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  private async persistRoute(route: MobileRoute): Promise<void> {
+    try {
+      const db = await SQLite.openDatabaseAsync('cricketmitra_auth.db');
+      await db.execAsync(
+        'CREATE TABLE IF NOT EXISTS auth_session (key TEXT PRIMARY KEY, value TEXT);'
+      );
+      await db.runAsync(
+        'INSERT OR REPLACE INTO auth_session (key, value) VALUES (?, ?)',
+        ['last_route', route]
+      );
+    } catch {
+      // ignore storage errors
+    }
+  }
+
   public navigate(path: string) {
     const clean = (path.replace(/^\//, '') || 'index') as MobileRoute;
+    if (clean !== this.current) {
+      this.history = [...this.history.slice(-24), this.current];
+    }
     this.current = clean;
+    this.persistRoute(clean);
     this.listeners.forEach((l) => l(clean));
+  }
+
+  public canGoBack(): boolean {
+    return this.history.length > 0 || this.current !== 'index';
+  }
+
+  public goBack(): boolean {
+    if (this.history.length > 0) {
+      const prev = this.history.pop()!;
+      this.current = prev;
+      this.persistRoute(prev);
+      this.listeners.forEach((l) => l(prev));
+      return true;
+    }
+    if (this.current !== 'index') {
+      this.current = 'index';
+      this.persistRoute('index');
+      this.listeners.forEach((l) => l('index'));
+      return true;
+    }
+    return false;
   }
 
   public openProfileAction(action: ProfileAction) {

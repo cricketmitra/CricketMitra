@@ -56,6 +56,24 @@ export default function ScorerDashboardPage() {
     'overview' | 'assigned' | 'toss' | 'offline' | 'corrections' | 'settings'
   >('overview');
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const hash = window.location.hash.replace('#tab=', '');
+    const saved = sessionStorage.getItem('cm_scorer_tab');
+    const candidate = (hash || saved || '') as any;
+    if (candidate && ['overview', 'assigned', 'toss', 'offline', 'corrections', 'settings'].includes(candidate)) {
+      setActiveMenu(candidate);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    sessionStorage.setItem('cm_scorer_tab', activeMenu);
+    if (window.location.hash !== `#tab=${activeMenu}`) {
+      window.history.replaceState(null, '', `#tab=${activeMenu}`);
+    }
+  }, [activeMenu]);
+
   const [offlineCount, setOfflineCount] = useState(3);
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncStatus, setSyncStatus] = useState<string | null>(null);

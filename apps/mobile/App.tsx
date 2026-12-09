@@ -1,14 +1,17 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Alert,
   AppState,
+  BackHandler,
   Image,
   Linking,
   Modal,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
+  ToastAndroid,
   TouchableOpacity,
   View,
 } from 'react-native';
@@ -112,6 +115,10 @@ export default function App() {
     authStore.getCurrentUser()
   );
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const drawerOpenRef = useRef(false);
+  useEffect(() => {
+    drawerOpenRef.current = drawerOpen;
+  }, [drawerOpen]);
   const [authReady, setAuthReady] = useState(false);
   const [gateMethod, setGateMethod] = useState<'password' | 'email_otp'>('password');
   const [gateLoginId, setGateLoginId] = useState('');
@@ -123,6 +130,7 @@ export default function App() {
   const [guestBypass, setGuestBypass] = useState(false);
 
   useEffect(() => {
+    navStore.hydrateRoute();
     authStore.hydrateFromStorage().finally(async () => {
       setAuthReady(true);
       const u = authStore.getCurrentUser();
@@ -162,9 +170,30 @@ export default function App() {
     Linking.getInitialURL().then(handleDeepLink).catch(() => {});
     const linkSub = Linking.addEventListener('url', ({ url }) => handleDeepLink(url));
 
+    let lastBackPress = 0;
+    const backSub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (drawerOpenRef.current) {
+        setDrawerOpen(false);
+        return true;
+      }
+      if (navStore.goBack()) {
+        return true;
+      }
+      const now = Date.now();
+      if (now - lastBackPress < 2000) {
+        return false; // exit app on double-back from Home
+      }
+      lastBackPress = now;
+      if (Platform.OS === 'android') {
+        ToastAndroid.show('Press back again to exit CricketMitra', ToastAndroid.SHORT);
+      }
+      return true;
+    });
+
     return () => {
       clearInterval(syncTimer);
       appStateSub.remove();
+      backSub.remove();
       unsubNav();
       unsubAuth();
       linkSub.remove();

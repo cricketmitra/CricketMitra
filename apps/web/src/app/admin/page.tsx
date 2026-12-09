@@ -111,6 +111,24 @@ export default function AdminCMSPage() {
     | 'players'
     | 'audit'
   >('overview');
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const hash = window.location.hash.replace('#tab=', '');
+    const saved = sessionStorage.getItem('cm_admin_tab');
+    const candidate = (hash || saved || '') as any;
+    if (candidate && ['overview', 'settings', 'registrations', 'tournaments', 'matches', 'users', 'teams', 'players', 'audit'].includes(candidate)) {
+      setActiveMenu(candidate);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    sessionStorage.setItem('cm_admin_tab', activeMenu);
+    if (window.location.hash !== `#tab=${activeMenu}`) {
+      window.history.replaceState(null, '', `#tab=${activeMenu}`);
+    }
+  }, [activeMenu]);
   const [settingsSubTab, setSettingsSubTab] = useState<'general' | 'branding' | 'database'>('general');
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
