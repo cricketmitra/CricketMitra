@@ -67,8 +67,8 @@ export default function NewTournamentPage() {
   const [loginInputId, setLoginInputId] = useState('');
   const [loginInputPassword, setLoginInputPassword] = useState('');
   const [isAuthenticating, setIsAuthenticating] = useState(false);
-  const [rulesLanguageTab, setRulesLanguageTab] = useState<'hi' | 'en'>('hi');
-  const [receiptLang, setReceiptLang] = useState<'hi' | 'en'>('hi');
+  const [rulesLanguageTab, setRulesLanguageTab] = useState<'hi' | 'en'>('en');
+  const [receiptLang, setReceiptLang] = useState<'hi' | 'en'>('en');
   const [copiedReceiptLink, setCopiedReceiptLink] = useState(false);
 
   // 2. Tournament Details States (NO locality restrictions)
@@ -383,32 +383,6 @@ export default function NewTournamentPage() {
                 <p className="text-[11px] text-slate-500">
                   Invite local cricket teams & players on WhatsApp and Facebook in 1-click
                 </p>
-              </div>
-
-              {/* Hindi / English Toggle */}
-              <div className="flex items-center bg-white p-0.5 rounded-xl border border-slate-300 text-xs font-bold shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setReceiptLang('en')}
-                  className={`px-2.5 py-1 rounded-lg transition-all ${
-                    receiptLang === 'en'
-                      ? 'bg-[#102D24] text-white font-black'
-                      : 'text-slate-500 hover:text-slate-800'
-                  }`}
-                >
-                  English
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setReceiptLang('hi')}
-                  className={`px-2.5 py-1 rounded-lg transition-all ${
-                    receiptLang === 'hi'
-                      ? 'bg-[#16A36A] text-white font-black'
-                      : 'text-slate-500 hover:text-slate-800'
-                  }`}
-                >
-                  हिंदी (Hindi)
-                </button>
               </div>
             </div>
 
@@ -1078,82 +1052,21 @@ export default function NewTournamentPage() {
               </div>
             </div>
 
-            {/* Tournament Rules in Hindi & English */}
+            {/* Tournament Match Rules */}
             <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
                 <div>
                   <label className="block text-xs font-bold text-slate-800 uppercase">
-                    Tournament Match Rules & Guidelines (टूर्नामेंट के नियम)
+                    Tournament Match Rules &amp; Guidelines
                   </label>
                   <p className="text-[11px] text-slate-500">
-                    Set official ground rules for participating captains (optionally in Hindi or English)
+                    Set official ground rules for participating captains
                   </p>
-                </div>
-                <div className="flex items-center bg-white p-0.5 rounded-xl border border-slate-300 text-xs font-bold shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setRulesLanguageTab('hi')}
-                    className={`px-3 py-1 rounded-lg transition-all ${
-                      rulesLanguageTab === 'hi'
-                        ? 'bg-[#16A36A] text-white shadow-xs font-black'
-                        : 'text-slate-500 hover:text-slate-800'
-                    }`}
-                  >
-                    हिंदी नियम (Hindi)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setRulesLanguageTab('en')}
-                    className={`px-3 py-1 rounded-lg transition-all ${
-                      rulesLanguageTab === 'en'
-                        ? 'bg-[#102D24] text-white shadow-xs font-black'
-                        : 'text-slate-500 hover:text-slate-800'
-                    }`}
-                  >
-                    English Rules
-                  </button>
                 </div>
               </div>
 
-              {rulesLanguageTab === 'hi' ? (
-                <div>
-                  <textarea
-                    rows={4}
-                    value={formData.rules_hindi}
-                    onChange={(e) => setFormData({ ...formData, rules_hindi: e.target.value })}
-                    className="w-full p-3 rounded-xl border border-slate-300 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#16A36A] leading-relaxed"
-                    placeholder="टूर्नामेंट के स्थानीय नियम हिंदी में लिखें (जैसे: नो LBW, 10 ओवर मैच, अंपायरों का निर्णय अंतिम)..."
-                  />
-                  <div className="flex flex-wrap gap-2 pt-1 text-[11px]">
-                    <span className="text-slate-500">सुझाए गए नियम:</span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setFormData({
-                          ...formData,
-                          rules_hindi:
-                            '1. टेनिस बॉल नियम: नो LBW मान्य रहेगा।\n2. सभी नो-बॉल पर फ्री हिट लागू होगी।\n3. 10 ओवर के मैच में अधिकतम 2 ओवर प्रति गेंदबाज।\n4. अंपायर का निर्णय अंतिम एवं सर्वमान्य होगा।',
-                        })
-                      }
-                      className="text-emerald-700 font-bold hover:underline"
-                    >
-                      + टेनिस बॉल नियम सेट
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setFormData({
-                          ...formData,
-                          rules_hindi:
-                            '1. लेदर बॉल मैच: MCC व BCCI मानक नियम लागू।\n2. LBW नियम मान्य रहेगा।\n3. फ्रंट-फुट नो-बॉल पर फ्री हिट लागू होगी।\n4. दोनों टीमों को मैच समय से 30 मिनट पूर्व रिपोर्ट करना होगा।',
-                        })
-                      }
-                      className="text-amber-800 font-bold hover:underline"
-                    >
-                      + लेदर बॉल नियम सेट
-                    </button>
-                  </div>
-                </div>
+              {false ? (
+                <div />
               ) : (
                 <div>
                   <textarea

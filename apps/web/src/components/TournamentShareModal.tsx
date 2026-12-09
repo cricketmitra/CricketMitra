@@ -222,31 +222,7 @@ _क्रिकेटमित्र • आपका क्रिकेट, �
               <label className="text-xs font-bold text-slate-700">
                 Promo Flyer Text
               </label>
-              {/* Language Switcher */}
-              <div className="flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200 text-[11px] font-bold">
-                <button
-                  type="button"
-                  onClick={() => setLanguage('en')}
-                  className={`px-2 py-0.5 rounded-md transition-all ${
-                    language === 'en'
-                      ? 'bg-white text-[#102D24] shadow-xs font-black'
-                      : 'text-slate-500 hover:text-slate-800'
-                  }`}
-                >
-                  English
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setLanguage('hi')}
-                  className={`px-2 py-0.5 rounded-md transition-all ${
-                    language === 'hi'
-                      ? 'bg-[#16A36A] text-white shadow-xs font-black'
-                      : 'text-slate-500 hover:text-slate-800'
-                  }`}
-                >
-                  हिंदी (Hindi)
-                </button>
-              </div>
+              <span className="text-[11px] font-bold text-slate-500">English (India)</span>
             </div>
 
             <button

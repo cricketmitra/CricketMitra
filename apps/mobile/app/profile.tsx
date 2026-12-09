@@ -796,21 +796,32 @@ export default function MobileProfileScreen() {
                   { justifyContent: 'center', backgroundColor: '#16A36A' },
                 ]}
                 onPress={async () => {
-                  if (!newPlayerName.trim()) {
-                    Alert.alert('Error', 'Please enter player name.');
+                  const names = newPlayerName
+                    .split(/[,\n]+/)
+                    .map((n) => n.trim())
+                    .filter(Boolean);
+                  if (names.length === 0) {
+                    Alert.alert('Error', 'Please enter player name(s). You can separate multiple names with commas.');
                     return;
                   }
-                  const ok = await addMobilePlayerToSupabase({
-                    full_name: newPlayerName.trim(),
-                    city: currentUser.locality,
-                    playing_role: newPlayerRole.trim() || 'Batsman',
-                  });
-                  if (ok) {
+                  let addedCount = 0;
+                  for (const name of names) {
+                    const ok = await addMobilePlayerToSupabase({
+                      full_name: name,
+                      city: currentUser.locality,
+                      playing_role: newPlayerRole.trim() || 'Batsman',
+                    });
+                    if (ok) addedCount += 1;
+                  }
+                  if (addedCount > 0) {
                     setNewPlayerName('');
-                    Alert.alert('Added', 'Player added to Supabase!');
-                    setShowTeamModal(false);
+                    loadCaptainSquad();
+                    Alert.alert(
+                      'Added',
+                      `${addedCount} player${addedCount > 1 ? 's' : ''} added to squad!`
+                    );
                   } else {
-                    Alert.alert('Error', 'Could not add player to Supabase. Please try again.');
+                    Alert.alert('Error', 'Could not add player(s) to Supabase. Please try again.');
                   }
                 }}
               >

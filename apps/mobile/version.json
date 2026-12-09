@@ -1,10 +1,10 @@
 {
-  "versionCode": 82,
-  "versionName": "1.0.81",
+  "versionCode": 83,
+  "versionName": "1.0.82",
   "apkUrl": "https://cricketmitra.vercel.app/download",
   "changelog": [
-    "Standardized entire platform UI to pure English (India) — removed mixed Hindi/Hinglish labels",
-    "Android Scorer: Boundary/Wicket Vibration ON/OFF toggle + Live Bowler Spell Overs counter",
-    "Web: Points Table NRR formula tooltip + Downloadable Tournament Registration QR link"
+    "Completed 100% English (India) UI standardization across all share & tournament creation flows",
+    "Android Captain Squad: Bulk Player Add via comma or line-separated names",
+    "Production-ready Web + Android release v1.0.82"
   ]
 }

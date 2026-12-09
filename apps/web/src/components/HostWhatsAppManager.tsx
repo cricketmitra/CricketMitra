@@ -271,37 +271,6 @@ https://cricketmitra.live/live`;
               </p>
             </div>
 
-            {/* Language Selector for Broadcast Messages */}
-            <div className="flex items-center justify-between bg-slate-100 p-2.5 rounded-2xl border border-slate-200">
-              <span className="text-xs font-bold text-slate-700">
-                Message Language for Sharing (शेयर करने की भाषा):
-              </span>
-              <div className="flex items-center bg-white p-0.5 rounded-xl border border-slate-200 text-xs font-bold shadow-xs">
-                <button
-                  type="button"
-                  onClick={() => setShareLang('en')}
-                  className={`px-3 py-1 rounded-lg transition-all ${
-                    shareLang === 'en'
-                      ? 'bg-[#102D24] text-white shadow-xs font-black'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  English
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShareLang('hi')}
-                  className={`px-3 py-1 rounded-lg transition-all ${
-                    shareLang === 'hi'
-                      ? 'bg-[#16A36A] text-white shadow-xs font-black'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  हिंदी (Hindi)
-                </button>
-              </div>
-            </div>
-
             {/* Quick Broadcast Cards */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {/* 1. Registration Invite Flyer */}
