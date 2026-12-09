@@ -13,6 +13,7 @@ import type { Metadata } from 'next';
 import PointsTable from '../../../components/PointsTable';
 import KnockoutBracket from '../../../components/KnockoutBracket';
 import TournamentExportActions from '../../../components/TournamentExportActions';
+import { TournamentRulesTabs } from '../../../components/TournamentRulesTabs';
 import TournamentLeaderboardSection from '../../../components/TournamentLeaderboardSection';
 import TournamentEnhancements from '../../../components/TournamentEnhancements';
 import {
@@ -241,6 +242,13 @@ export default async function TournamentDetailPage({
             </div>
           )}
         </div>
+
+        {/* Section: Official Tournament Rules (English Default / Hindi Tabs) */}
+        <TournamentRulesTabs
+          englishRules={Array.isArray(tournament.rules) ? tournament.rules.map(String) : []}
+          hindiRules={Array.isArray((tournament.prize_details as any)?.rules_hindi) ? (tournament.prize_details as any).rules_hindi.map(String) : []}
+          governance={tournament.prize_details as any}
+        />
 
         {/* Section: Points Table */}
         <div className="space-y-4">

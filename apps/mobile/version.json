@@ -1,9 +1,10 @@
 {
-  "versionCode": 88,
-  "versionName": "1.0.87",
+  "versionCode": 89,
+  "versionName": "1.0.88",
   "apkUrl": "https://cricketmitra.vercel.app/download",
   "changelog": [
-    "Added Night / Dew Rules Preset in Web Tournament Creation + pure English-IN rule enforcement labels",
-    "Added 1-tap Match Time Slot selector (09:00 AM / 01:30 PM / 04:00 PM / 07:30 PM) in Android Match Scheduler"
+    "Organizer Custom Tournament Rules Builder (Max Ov/Bowler, Max Squad Size, Last-Man Batting, Super Over, Re-Entry, Multi-Team)",
+    "Rule Enforcement with explicit Warning + Override/Break Rule confirmation on Registration & Bowler Over Limit",
+    "Separate English Rules (Default) & Hindi Rules tabs on Tournament Creation & Public Tournament Pages"
   ]
 }

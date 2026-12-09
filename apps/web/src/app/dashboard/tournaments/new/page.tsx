@@ -104,6 +104,10 @@ export default function NewTournamentPage() {
     allow_team_reentry: false,
     team_reentry_fee: 1000,
     allow_multi_team_player: false,
+    max_overs_per_bowler: 2,
+    max_squad_size: 15,
+    last_man_batting: false,
+    super_over_on_tie: true,
   });
 
   useEffect(() => {
@@ -265,6 +269,10 @@ export default function NewTournamentPage() {
                 allow_team_reentry: formData.allow_team_reentry,
                 team_reentry_fee: formData.team_reentry_fee,
                 allow_multi_team_player: formData.allow_multi_team_player,
+                max_overs_per_bowler: formData.max_overs_per_bowler,
+                max_squad_size: formData.max_squad_size,
+                last_man_batting: formData.last_man_batting,
+                super_over_on_tie: formData.super_over_on_tie,
                 rules_hindi: formData.rules_hindi
                   .split('\n')
                   .map((r) => r.trim())
@@ -1069,7 +1077,7 @@ export default function NewTournamentPage() {
               </div>
             </div>
 
-            {/* Tournament Match Rules */}
+            {/* Tournament Match Rules (Separate English Default & Hindi Tabs) */}
             <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
                 <div>
@@ -1077,13 +1085,92 @@ export default function NewTournamentPage() {
                     Tournament Match Rules &amp; Guidelines
                   </label>
                   <p className="text-[11px] text-slate-500">
-                    Set official ground rules for participating captains
+                    Customize all rules in English (default) and Hindi in separate tabs.
                   </p>
+                </div>
+                <div className="flex items-center bg-white p-0.5 rounded-xl border border-slate-300 text-xs font-bold shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setRulesLanguageTab('en')}
+                    className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${
+                      rulesLanguageTab === 'en'
+                        ? 'bg-[#102D24] text-white shadow-xs font-black'
+                        : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    English Rules
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRulesLanguageTab('hi')}
+                    className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${
+                      rulesLanguageTab === 'hi'
+                        ? 'bg-[#16A36A] text-white shadow-xs font-black'
+                        : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    Hindi Rules
+                  </button>
                 </div>
               </div>
 
-              {false ? (
-                <div />
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Max Ov/Bowler</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={10}
+                    value={formData.max_overs_per_bowler}
+                    onChange={(e) => setFormData({ ...formData, max_overs_per_bowler: Number(e.target.value) || 2 })}
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Max Squad Size</label>
+                  <input
+                    type="number"
+                    min={11}
+                    max={25}
+                    value={formData.max_squad_size}
+                    onChange={(e) => setFormData({ ...formData, max_squad_size: Number(e.target.value) || 15 })}
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Last-Man Batting</label>
+                  <select
+                    value={formData.last_man_batting ? 'yes' : 'no'}
+                    onChange={(e) => setFormData({ ...formData, last_man_batting: e.target.value === 'yes' })}
+                    className="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white font-bold"
+                  >
+                    <option value="no">Not Allowed</option>
+                    <option value="yes">Allowed</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Super Over on Tie</label>
+                  <select
+                    value={formData.super_over_on_tie ? 'yes' : 'no'}
+                    onChange={(e) => setFormData({ ...formData, super_over_on_tie: e.target.value === 'yes' })}
+                    className="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white font-bold"
+                  >
+                    <option value="yes">Yes (Super Over)</option>
+                    <option value="no">No (Share Points)</option>
+                  </select>
+                </div>
+              </div>
+
+              {rulesLanguageTab === 'hi' ? (
+                <div>
+                  <textarea
+                    rows={4}
+                    value={formData.rules_hindi}
+                    onChange={(e) => setFormData({ ...formData, rules_hindi: e.target.value })}
+                    className="w-full p-3 rounded-xl border border-slate-300 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#16A36A] leading-relaxed"
+                    placeholder="Enter Hindi version of tournament rules..."
+                  />
+                </div>
               ) : (
                 <div>
                   <textarea

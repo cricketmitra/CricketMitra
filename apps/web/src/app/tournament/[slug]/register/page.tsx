@@ -192,6 +192,28 @@ export default function TournamentTeamRegisterPage() {
       return;
     }
 
+    // Enforce Organizer Tournament Rules with Explicit Override Confirmation
+    const maxSquadLimit = Number((tournament?.prize_details as any)?.max_squad_size) || 15;
+    if (validPlayers.length > maxSquadLimit) {
+      const okBreakSquad = window.confirm(
+        `⚠️ Tournament Rule Warning: Maximum squad size is ${maxSquadLimit} players, but you entered ${validPlayers.length}.\n\nDo you want to break/override this rule (only if authorized by the Organizer)?`
+      );
+      if (!okBreakSquad) {
+        setFormError(`Rule Enforcement: Squad size cannot exceed ${maxSquadLimit} players unless Organizer override is confirmed.`);
+        return;
+      }
+    }
+    const allowReentryRule = Boolean((tournament?.prize_details as any)?.allow_team_reentry);
+    if (isReEntry && !allowReentryRule) {
+      const okBreakReentry = window.confirm(
+        '⚠️ Tournament Rule Warning: This tournament is Strict Knockout (Team Re-Entry is disabled).\n\nDo you want to break/override this rule (only if authorized by the Organizer)?'
+      );
+      if (!okBreakReentry) {
+        setFormError('Rule Enforcement: Team Re-Entry is not permitted by tournament rules unless Organizer override is confirmed.');
+        return;
+      }
+    }
+
     setSubmitting(true);
     const regId = `REG-${Date.now().toString(36).toUpperCase()}`;
 

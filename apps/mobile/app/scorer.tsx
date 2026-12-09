@@ -158,8 +158,22 @@ export default function MobileScorerScreen() {
       const maxBowlerOvers = Math.max(2, Math.floor(matchOvers / 5));
       if (nextBowlerBalls === maxBowlerOvers * 6) {
         Alert.alert(
-          'Bowler Spell Complete',
-          `${bowlerName} has completed the maximum ${maxBowlerOvers} overs quota for this ${matchOvers}-over match.`
+          '⚠️ Bowler Over-Limit Rule Reached',
+          `${bowlerName} has completed the maximum ${maxBowlerOvers} overs quota for this ${matchOvers}-over match.\n\nDo you want to break/override this rule or switch bowler?`,
+          [
+            {
+              text: 'Switch Bowler',
+              onPress: () => {
+                setPlayerEditTarget('bowler');
+                setPlayerEditInput('');
+              },
+            },
+            {
+              text: 'Break Rule (Override)',
+              style: 'destructive',
+              onPress: () => showToast(`Rule overridden for ${bowlerName}`),
+            },
+          ]
         );
       }
     }
