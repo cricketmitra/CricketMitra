@@ -1540,13 +1540,23 @@ export async function fetchMobileTournaments(): Promise<any[]> {
   }
 }
 
-export async function fetchMobileLockedXI(): Promise<{
+export async function fetchMobileLockedXI(matchId?: string): Promise<{
   teamName?: string;
   players?: string[];
   impactPlayer?: string;
   tossPreference?: string;
 } | null> {
   try {
+    if (matchId) {
+      const mRes = await fetch(
+        `${SUPABASE_URL}/rest/v1/platform_settings?key=eq.${encodeURIComponent(`locked_xi_${matchId}`)}&select=value&limit=1`,
+        { headers }
+      );
+      if (mRes.ok) {
+        const mRows = await mRes.json();
+        if (Array.isArray(mRows) && mRows[0]?.value) return mRows[0].value;
+      }
+    }
     const res = await fetch(
       `${SUPABASE_URL}/rest/v1/platform_settings?key=eq.latest_locked_xi&select=value&limit=1`,
       { headers }
@@ -1562,6 +1572,7 @@ export async function fetchMobileLockedXI(): Promise<{
 export async function saveMobileLockedXI(payload: {
   teamName: string;
   players: string[];
+  matchId?: string;
 }): Promise<boolean> {
   try {
     const value = {
@@ -1569,28 +1580,36 @@ export async function saveMobileLockedXI(payload: {
       players: payload.players.slice(0, 11),
       lockedAt: new Date().toISOString(),
     };
-    const checkRes = await fetch(
-      `${SUPABASE_URL}/rest/v1/platform_settings?key=eq.latest_locked_xi&select=id&limit=1`,
-      { headers }
-    );
-    const existing = checkRes.ok ? await checkRes.json() : [];
-    if (Array.isArray(existing) && existing[0]?.id) {
-      const patchRes = await fetch(
-        `${SUPABASE_URL}/rest/v1/platform_settings?id=eq.${encodeURIComponent(existing[0].id)}`,
-        {
-          method: 'PATCH',
-          headers,
-          body: JSON.stringify({ value }),
-        }
+    const keysToWrite = payload.matchId
+      ? [`locked_xi_${payload.matchId}`, 'latest_locked_xi']
+      : ['latest_locked_xi'];
+    let allOk = true;
+    for (const key of keysToWrite) {
+      const checkRes = await fetch(
+        `${SUPABASE_URL}/rest/v1/platform_settings?key=eq.${encodeURIComponent(key)}&select=id&limit=1`,
+        { headers }
       );
-      return patchRes.ok;
+      const existing = checkRes.ok ? await checkRes.json() : [];
+      if (Array.isArray(existing) && existing[0]?.id) {
+        const patchRes = await fetch(
+          `${SUPABASE_URL}/rest/v1/platform_settings?id=eq.${encodeURIComponent(existing[0].id)}`,
+          {
+            method: 'PATCH',
+            headers,
+            body: JSON.stringify({ value }),
+          }
+        );
+        if (!patchRes.ok) allOk = false;
+      } else {
+        const postRes = await fetch(`${SUPABASE_URL}/rest/v1/platform_settings`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ key, value }),
+        });
+        if (!postRes.ok) allOk = false;
+      }
     }
-    const postRes = await fetch(`${SUPABASE_URL}/rest/v1/platform_settings`, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({ key: 'latest_locked_xi', value }),
-    });
-    return postRes.ok;
+    return allOk;
   } catch {
     return false;
   }

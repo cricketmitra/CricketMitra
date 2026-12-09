@@ -1,10 +1,10 @@
 {
-  "versionCode": 80,
-  "versionName": "1.0.79",
+  "versionCode": 81,
+  "versionName": "1.0.80",
   "apkUrl": "https://cricketmitra.vercel.app/download",
   "changelog": [
-    "Android Scorer: Live 2nd Innings Target Chase Banner (Need X in Y balls + RRR), Bowler Spell Limit Alert & Super Over launcher",
-    "Android Captain Squad: Player Availability Tag (Available / Injured / Rested) with Playing XI injury guard",
-    "Android AppState lifecycle optimization: pauses background sync and auto-refreshes on foreground resume"
+    "Android Scorer: Rain DLS Revised Target Calculator modal + Apply Target button",
+    "Android Scorer: Live Partnership counter, Fall of Wickets (FoW) tracker & Auto Win-Margin Share on Finish",
+    "Per-Match Playing XI persistence (locked_xi_<matchId>) alongside latest_locked_xi"
   ]
 }

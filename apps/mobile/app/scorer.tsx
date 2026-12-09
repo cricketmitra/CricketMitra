@@ -22,7 +22,7 @@ import {
   fetchMobileLockedXI,
   MobileLiveMatchItem,
 } from '../lib/supabaseMobile';
-import { BallEventInput } from '@cricketmitra/shared';
+import { BallEventInput, calculateDlsTarget } from '@cricketmitra/shared';
 
 export default function MobileScorerScreen() {
   const [currentUser, setCurrentUser] = useState(authStore.getCurrentUser());
@@ -33,6 +33,14 @@ export default function MobileScorerScreen() {
   const [balls, setBalls] = useState(0);
   const [targetRuns, setTargetRuns] = useState<number | null>(null);
   const [bowlerBallsMap, setBowlerBallsMap] = useState<Record<string, number>>({});
+  const [partnershipRuns, setPartnershipRuns] = useState(0);
+  const [partnershipBalls, setPartnershipBalls] = useState(0);
+  const [fowList, setFowList] = useState<Array<{ wicket: number; score: number; over: string; batter: string }>>([]);
+  const [showDlsModal, setShowDlsModal] = useState(false);
+  const [dlsFirstInnRuns, setDlsFirstInnRuns] = useState('120');
+  const [dlsSchedOvers, setDlsSchedOvers] = useState('10');
+  const [dlsRevOvers, setDlsRevOvers] = useState('8');
+  const [dlsWicketsLost, setDlsWicketsLost] = useState('2');
   const [pendingSync, setPendingSync] = useState(0);
   const [extraType, setExtraType] = useState<'none' | 'wide' | 'no_ball' | 'bye' | 'leg_bye'>('none');
   const [showWicketModal, setShowWicketModal] = useState(false);
@@ -122,6 +130,18 @@ export default function MobileScorerScreen() {
     setRuns(newTotalRuns);
     setWickets(newWickets);
     setBalls(newBalls);
+    if (isWicket) {
+      const overLabel = `${Math.floor(newBalls / 6)}.${newBalls % 6}`;
+      setFowList((prev) => [
+        ...prev,
+        { wicket: newWickets, score: newTotalRuns, over: overLabel, batter: strikerName },
+      ]);
+      setPartnershipRuns(0);
+      setPartnershipBalls(0);
+    } else {
+      setPartnershipRuns((prev) => prev + totalDeliveryRuns);
+      if (isLegal) setPartnershipBalls((prev) => prev + 1);
+    }
     if (isLegal) {
       const nextBowlerBalls = (bowlerBallsMap[bowlerName] || 0) + 1;
       setBowlerBallsMap((prev) => ({ ...prev, [bowlerName]: nextBowlerBalls }));
@@ -359,6 +379,23 @@ export default function MobileScorerScreen() {
           <Text style={{ fontSize: 11, fontWeight: '900', color: '#102D24' }}>Backup</Text>
         </TouchableOpacity>
         <TouchableOpacity
+          onPress={() => setShowDlsModal(true)}
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 5,
+            paddingHorizontal: 10,
+            paddingVertical: 6,
+            borderRadius: 999,
+            backgroundColor: '#EFF6FF',
+            borderWidth: 1.5,
+            borderColor: '#93C5FD',
+          }}
+        >
+          <Ionicons name="rainy-outline" size={14} color="#1D4ED8" />
+          <Text style={{ fontSize: 11, fontWeight: '900', color: '#1D4ED8' }}>DLS</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
           onPress={() => setSunlightMode((prev) => !prev)}
           style={{
             flexDirection: 'row',
@@ -514,7 +551,7 @@ export default function MobileScorerScreen() {
 
         <View style={styles.equationRow}>
           <Text style={styles.equationText}>
-            CRR: {balls > 0 ? ((runs * 6) / balls).toFixed(2) : '0.00'} • Venue: {activeMatch?.venue || 'Main Ground'}
+            CRR: {balls > 0 ? ((runs * 6) / balls).toFixed(2) : '0.00'} • Partnership: {partnershipRuns} ({partnershipBalls}b) • Venue: {activeMatch?.venue || 'Main Ground'}
           </Text>
           {targetRuns !== null && (
             <Text style={[styles.equationText, { color: '#FDE047', fontWeight: '900', marginTop: 3 }]}>
@@ -523,6 +560,11 @@ export default function MobileScorerScreen() {
                 : `Target ${targetRuns} • Need ${Math.max(0, targetRuns - runs)} runs in ${Math.max(0, maxOvers * 6 - balls)} balls (RRR: ${
                     maxOvers * 6 - balls > 0 ? (((targetRuns - runs) * 6) / (maxOvers * 6 - balls)).toFixed(2) : '0.00'
                   })`}
+            </Text>
+          )}
+          {fowList.length > 0 && (
+            <Text style={[styles.equationText, { color: '#A7F3D0', fontSize: 10, marginTop: 3 }]} numberOfLines={1}>
+              FoW: {fowList.map((f) => `${f.wicket}-${f.score} (${f.over})`).join(' • ')}
             </Text>
           )}
         </View>
@@ -589,15 +631,35 @@ export default function MobileScorerScreen() {
             <TouchableOpacity
               style={[styles.swapStrikeBtn, { backgroundColor: '#16A36A' }]}
               onPress={async () => {
+                let winMargin = `Final Score: ${runs}/${wickets}`;
+                if (targetRuns !== null) {
+                  if (runs >= targetRuns) {
+                    const wkLeft = Math.max(1, 10 - wickets);
+                    winMargin = `Chased ${targetRuns} — Won by ${wkLeft} wicket${wkLeft > 1 ? 's' : ''}`;
+                  } else if (runs === targetRuns - 1) {
+                    winMargin = `Match Tied at ${runs}/${wickets}`;
+                  } else {
+                    const diff = targetRuns - 1 - runs;
+                    winMargin = `Defended ${targetRuns - 1} — Won by ${diff} run${diff > 1 ? 's' : ''}`;
+                  }
+                }
                 const ok = await completeMobileMatchInSupabase({
                   matchId: selectedMatchId,
-                  winMargin: `Final Score: ${runs}/${wickets}`,
+                  winMargin,
                 });
                 Alert.alert(
                   ok ? 'Match Completed' : 'Saved Offline',
-                  ok
-                    ? 'Match marked completed & synced to Supabase!'
-                    : 'Saved locally. Will sync when online.'
+                  `${winMargin}\n\n${ok ? 'Synced to Supabase!' : 'Saved locally. Will sync when online.'}`,
+                  [
+                    { text: 'OK' },
+                    {
+                      text: 'Share Summary',
+                      onPress: () =>
+                        Share.share({
+                          message: `🏏 CricketMitra Final Result\nScore: ${runs}/${wickets} (${oversFormatted} ov)\n${winMargin}`,
+                        }).catch(() => {}),
+                    },
+                  ]
                 );
               }}
             >
@@ -850,6 +912,80 @@ export default function MobileScorerScreen() {
       </TouchableOpacity>
 
       <View style={{ height: 30 }} />
+
+      {/* Rain DLS Target Calculator Modal */}
+      <Modal
+        visible={showDlsModal}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setShowDlsModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>🌧️ Rain DLS Revised Target</Text>
+              <TouchableOpacity onPress={() => setShowDlsModal(false)}>
+                <Ionicons name="close" size={24} color="#1E293B" />
+              </TouchableOpacity>
+            </View>
+            <View style={{ gap: 8 }}>
+              <Text style={{ fontSize: 11, fontWeight: '800', color: '#334155' }}>1st Innings Runs</Text>
+              <TextInput
+                value={dlsFirstInnRuns}
+                onChangeText={setDlsFirstInnRuns}
+                keyboardType="number-pad"
+                style={{ borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 8, padding: 8, color: '#0F172A' }}
+              />
+              <Text style={{ fontSize: 11, fontWeight: '800', color: '#334155' }}>Scheduled Overs</Text>
+              <TextInput
+                value={dlsSchedOvers}
+                onChangeText={setDlsSchedOvers}
+                keyboardType="number-pad"
+                style={{ borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 8, padding: 8, color: '#0F172A' }}
+              />
+              <Text style={{ fontSize: 11, fontWeight: '800', color: '#334155' }}>Revised Overs</Text>
+              <TextInput
+                value={dlsRevOvers}
+                onChangeText={setDlsRevOvers}
+                keyboardType="number-pad"
+                style={{ borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 8, padding: 8, color: '#0F172A' }}
+              />
+              <Text style={{ fontSize: 11, fontWeight: '800', color: '#334155' }}>Wickets Lost (2nd Innings)</Text>
+              <TextInput
+                value={dlsWicketsLost}
+                onChangeText={setDlsWicketsLost}
+                keyboardType="number-pad"
+                style={{ borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 8, padding: 8, color: '#0F172A' }}
+              />
+              {(() => {
+                const res = calculateDlsTarget({
+                  firstInningsRuns: parseInt(dlsFirstInnRuns, 10) || 100,
+                  scheduledOvers: parseInt(dlsSchedOvers, 10) || 10,
+                  revisedOvers: parseInt(dlsRevOvers, 10) || 8,
+                  wicketsLost: parseInt(dlsWicketsLost, 10) || 0,
+                });
+                return (
+                  <View style={{ backgroundColor: '#EFF6FF', borderRadius: 10, padding: 12, marginTop: 4 }}>
+                    <Text style={{ fontSize: 13, fontWeight: '900', color: '#1E3A8A' }}>{res.summary}</Text>
+                    <TouchableOpacity
+                      onPress={() => {
+                        setTargetRuns(res.revisedTarget);
+                        setShowDlsModal(false);
+                        showToast(`DLS Target set to ${res.revisedTarget}!`);
+                      }}
+                      style={{ backgroundColor: '#1D4ED8', borderRadius: 8, paddingVertical: 10, alignItems: 'center', marginTop: 8 }}
+                    >
+                      <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '900' }}>
+                        Apply Revised Target ({res.revisedTarget})
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                );
+              })()}
+            </View>
+          </View>
+        </View>
+      </Modal>
 
       {/* Wicket Dismissal Modal */}
       <Modal
