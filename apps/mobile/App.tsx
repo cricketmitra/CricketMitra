@@ -18,7 +18,12 @@ import { MobileRoute, navStore, ProfileAction } from './lib/navStore';
 import { cricketStore } from './lib/cricketStore';
 import { offlineScoringDb } from './lib/sqliteStore';
 import { authStore, MobileUserProfile } from './lib/authStore';
-import { fetchMobileUserAvatar, loginMobileAccount } from './lib/supabaseMobile';
+import {
+  fetchMobileUserAvatar,
+  loginMobileAccount,
+  requestMobileEmailOtp,
+  loginMobileWithEmailOtp,
+} from './lib/supabaseMobile';
 import InAppUpdaterModal from './components/InAppUpdaterModal';
 
 import MobileHomeScreen from './app/index';
@@ -107,8 +112,12 @@ export default function App() {
   );
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [authReady, setAuthReady] = useState(false);
+  const [gateMethod, setGateMethod] = useState<'password' | 'email_otp'>('password');
   const [gateLoginId, setGateLoginId] = useState('');
   const [gatePassword, setGatePassword] = useState('');
+  const [gateEmail, setGateEmail] = useState('');
+  const [gateOtp, setGateOtp] = useState('');
+  const [gateOtpSent, setGateOtpSent] = useState(false);
   const [gateLoading, setGateLoading] = useState(false);
   const [guestBypass, setGuestBypass] = useState(false);
 
@@ -242,7 +251,7 @@ export default function App() {
                   Your Cricket, Your Community
                 </Text>
                 <Text style={{ fontSize: 12, color: '#A7F3D0', marginTop: 8, textAlign: 'center' }}>
-                  Sign in with your Official ID (Admin, Tournament Host, Scorer, or Team Captain)
+                  Sign in with your Email ID, Mobile Number, or Login ID
                 </Text>
               </View>
 
@@ -254,80 +263,223 @@ export default function App() {
                   gap: 12,
                 }}
               >
-                <Text style={{ fontSize: 12, fontWeight: '800', color: '#334155' }}>
-                  LOGIN ID / USERNAME
-                </Text>
-                <TextInput
-                  style={{
-                    backgroundColor: '#F8FAFC',
-                    borderWidth: 1,
-                    borderColor: '#CBD5E1',
-                    borderRadius: 12,
-                    padding: 12,
-                    color: '#0F172A',
-                  }}
-                  placeholder="Enter your Login ID"
-                  value={gateLoginId}
-                  onChangeText={setGateLoginId}
-                  autoCapitalize="none"
-                />
+                <View style={{ flexDirection: 'row', backgroundColor: '#F1F5F9', borderRadius: 12, padding: 4 }}>
+                  <TouchableOpacity
+                    onPress={() => setGateMethod('password')}
+                    style={{
+                      flex: 1,
+                      paddingVertical: 8,
+                      borderRadius: 9,
+                      backgroundColor: gateMethod === 'password' ? '#FFFFFF' : 'transparent',
+                      alignItems: 'center',
+                    }}
+                  >
+                    <Text style={{ fontSize: 12, fontWeight: '800', color: gateMethod === 'password' ? '#102D24' : '#64748B' }}>
+                      Email/Mobile & Pass
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => setGateMethod('email_otp')}
+                    style={{
+                      flex: 1,
+                      paddingVertical: 8,
+                      borderRadius: 9,
+                      backgroundColor: gateMethod === 'email_otp' ? '#FFFFFF' : 'transparent',
+                      alignItems: 'center',
+                    }}
+                  >
+                    <Text style={{ fontSize: 12, fontWeight: '800', color: gateMethod === 'email_otp' ? '#102D24' : '#64748B' }}>
+                      Email & Email OTP
+                    </Text>
+                  </TouchableOpacity>
+                </View>
 
-                <Text style={{ fontSize: 12, fontWeight: '800', color: '#334155' }}>
-                  PASSWORD
-                </Text>
-                <TextInput
-                  style={{
-                    backgroundColor: '#F8FAFC',
-                    borderWidth: 1,
-                    borderColor: '#CBD5E1',
-                    borderRadius: 12,
-                    padding: 12,
-                    color: '#0F172A',
-                  }}
-                  placeholder="Enter your Password"
-                  value={gatePassword}
-                  onChangeText={setGatePassword}
-                  secureTextEntry
-                />
+                {gateMethod === 'password' ? (
+                  <>
+                    <Text style={{ fontSize: 12, fontWeight: '800', color: '#334155' }}>
+                      EMAIL ID, MOBILE NUMBER, OR LOGIN ID
+                    </Text>
+                    <TextInput
+                      style={{
+                        backgroundColor: '#F8FAFC',
+                        borderWidth: 1,
+                        borderColor: '#CBD5E1',
+                        borderRadius: 12,
+                        padding: 12,
+                        color: '#0F172A',
+                      }}
+                      placeholder="e.g. host.godda@cricketmitra.in or +91..."
+                      value={gateLoginId}
+                      onChangeText={setGateLoginId}
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      keyboardType="email-address"
+                    />
 
-                <TouchableOpacity
-                  disabled={gateLoading}
-                  onPress={async () => {
-                    setGateLoading(true);
-                    const res = await loginMobileAccount(gateLoginId, gatePassword);
-                    setGateLoading(false);
-                    if (res.success && res.user) {
-                      authStore.setUserProfile({
-                        id: res.user.id,
-                        username: res.user.username,
-                        name: res.user.name,
-                        phone: res.user.phone,
-                        role: res.user.role,
-                        locality: res.user.locality || 'Godda, Jharkhand',
-                        baseGround: 'CricketMitra Ground',
-                        digitalId: res.user.digitalId,
-                        inaamTokens: 0,
-                        teams: res.user.teams,
-                        avatarUrl: res.user.avatarUrl,
-                      });
-                      setGatePassword('');
-                      setGuestBypass(false);
-                    } else {
-                      Alert.alert('Sign In Failed', res.error || 'Invalid Login ID or Password');
-                    }
-                  }}
-                  style={{
-                    backgroundColor: '#16A36A',
-                    paddingVertical: 14,
-                    borderRadius: 12,
-                    alignItems: 'center',
-                    marginTop: 6,
-                  }}
-                >
-                  <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '900' }}>
-                    {gateLoading ? 'Signing In...' : 'Sign In'}
-                  </Text>
-                </TouchableOpacity>
+                    <Text style={{ fontSize: 12, fontWeight: '800', color: '#334155' }}>
+                      PASSWORD
+                    </Text>
+                    <TextInput
+                      style={{
+                        backgroundColor: '#F8FAFC',
+                        borderWidth: 1,
+                        borderColor: '#CBD5E1',
+                        borderRadius: 12,
+                        padding: 12,
+                        color: '#0F172A',
+                      }}
+                      placeholder="Enter your Password"
+                      value={gatePassword}
+                      onChangeText={setGatePassword}
+                      secureTextEntry
+                    />
+
+                    <TouchableOpacity
+                      disabled={gateLoading}
+                      onPress={async () => {
+                        setGateLoading(true);
+                        const res = await loginMobileAccount(gateLoginId, gatePassword);
+                        setGateLoading(false);
+                        if (res.success && res.user) {
+                          authStore.setUserProfile({
+                            id: res.user.id,
+                            username: res.user.username,
+                            name: res.user.name,
+                            phone: res.user.phone,
+                            role: res.user.role,
+                            locality: res.user.locality || 'Godda, Jharkhand',
+                            baseGround: 'CricketMitra Ground',
+                            digitalId: res.user.digitalId,
+                            inaamTokens: 0,
+                            teams: res.user.teams,
+                            avatarUrl: res.user.avatarUrl,
+                          });
+                          setGatePassword('');
+                          setGuestBypass(false);
+                        } else {
+                          Alert.alert('Sign In Failed', res.error || 'Invalid Login ID or Password');
+                        }
+                      }}
+                      style={{
+                        backgroundColor: '#16A36A',
+                        paddingVertical: 14,
+                        borderRadius: 12,
+                        alignItems: 'center',
+                        marginTop: 6,
+                      }}
+                    >
+                      <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '900' }}>
+                        {gateLoading ? 'Signing In...' : 'Sign In'}
+                      </Text>
+                    </TouchableOpacity>
+                  </>
+                ) : (
+                  <>
+                    <Text style={{ fontSize: 12, fontWeight: '800', color: '#334155' }}>
+                      REGISTERED EMAIL ID
+                    </Text>
+                    <TextInput
+                      style={{
+                        backgroundColor: '#F8FAFC',
+                        borderWidth: 1,
+                        borderColor: '#CBD5E1',
+                        borderRadius: 12,
+                        padding: 12,
+                        color: '#0F172A',
+                      }}
+                      placeholder="e.g. host.godda@cricketmitra.in"
+                      value={gateEmail}
+                      onChangeText={setGateEmail}
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      keyboardType="email-address"
+                      editable={!gateOtpSent}
+                    />
+                    {gateOtpSent && (
+                      <>
+                        <Text style={{ fontSize: 12, fontWeight: '800', color: '#334155' }}>
+                          6-DIGIT EMAIL OTP
+                        </Text>
+                        <TextInput
+                          style={{
+                            backgroundColor: '#F8FAFC',
+                            borderWidth: 1,
+                            borderColor: '#CBD5E1',
+                            borderRadius: 12,
+                            padding: 12,
+                            color: '#0F172A',
+                          }}
+                          placeholder="Enter 6-digit Email OTP"
+                          value={gateOtp}
+                          onChangeText={setGateOtp}
+                          keyboardType="number-pad"
+                          maxLength={6}
+                        />
+                        <TouchableOpacity
+                          onPress={() => {
+                            setGateOtpSent(false);
+                            setGateOtp('');
+                          }}
+                        >
+                          <Text style={{ color: '#16A36A', fontSize: 12, fontWeight: '700' }}>
+                            Change Email ID
+                          </Text>
+                        </TouchableOpacity>
+                      </>
+                    )}
+                    <TouchableOpacity
+                      disabled={gateLoading}
+                      onPress={async () => {
+                        setGateLoading(true);
+                        if (!gateOtpSent) {
+                          const reqRes = await requestMobileEmailOtp(gateEmail);
+                          setGateLoading(false);
+                          if (reqRes.success) {
+                            setGateOtpSent(true);
+                            Alert.alert('Email OTP Sent', `A 6-digit OTP has been sent to ${gateEmail.trim()}.`);
+                          } else {
+                            Alert.alert('OTP Error', reqRes.error || 'Failed to send Email OTP.');
+                          }
+                        } else {
+                          const res = await loginMobileWithEmailOtp(gateEmail, gateOtp);
+                          setGateLoading(false);
+                          if (res.success && res.user) {
+                            authStore.setUserProfile({
+                              id: res.user.id,
+                              username: res.user.username,
+                              name: res.user.name,
+                              phone: res.user.phone,
+                              role: res.user.role,
+                              locality: res.user.locality || 'Godda, Jharkhand',
+                              baseGround: 'CricketMitra Ground',
+                              digitalId: res.user.digitalId,
+                              inaamTokens: 0,
+                              teams: res.user.teams,
+                              avatarUrl: res.user.avatarUrl,
+                            });
+                            setGateEmail('');
+                            setGateOtp('');
+                            setGateOtpSent(false);
+                            setGuestBypass(false);
+                          } else {
+                            Alert.alert('Verification Failed', res.error || 'Invalid or expired Email OTP.');
+                          }
+                        }
+                      }}
+                      style={{
+                        backgroundColor: '#16A36A',
+                        paddingVertical: 14,
+                        borderRadius: 12,
+                        alignItems: 'center',
+                        marginTop: 6,
+                      }}
+                    >
+                      <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '900' }}>
+                        {gateLoading ? 'Please wait...' : gateOtpSent ? 'Verify Email OTP & Sign In' : 'Send Email OTP'}
+                      </Text>
+                    </TouchableOpacity>
+                  </>
+                )}
 
                 <TouchableOpacity
                   onPress={() => setGuestBypass(true)}

@@ -1,10 +1,10 @@
 {
-  "versionCode": 74,
-  "versionName": "1.0.73",
+  "versionCode": 75,
+  "versionName": "1.0.74",
   "apkUrl": "https://cricketmitra.vercel.app/download",
   "changelog": [
-    "Removed all dummy/hardcoded data from Mobile Home & Live screens",
-    "Dynamic app version display in Profile & CMS + server-side /api/auth/login",
-    "Full Umpire & Player role support across Web & Android"
+    "Added Email & Email OTP login tab on initial Android Sign-In screen",
+    "Fixed Android keyboard auto-space on Email/Login ID input",
+    "100% Web & Android parity across all roles & zero dummy data"
   ]
 }
