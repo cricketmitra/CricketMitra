@@ -1,9 +1,9 @@
 {
-  "versionCode": 94,
-  "versionName": "1.0.93",
+  "versionCode": 95,
+  "versionName": "1.0.94",
   "apkUrl": "https://cricketmitra.vercel.app/download",
   "changelog": [
-    "Android Header Back Arrow now uses history stack (navStore.goBack) across all screens",
-    "Web Dashboards: Added browser Back/Forward hashchange sync alongside refresh tab persistence"
+    "Organizer Tournament Creation: Replaced manual rules typing with 14-Rule 1-Tap Toggle Checklist (English Default / Hindi Tabs)",
+    "Auto-syncs checked rules to tournament rules_english, rules_hindi, and system-enforced governance flags"
   ]
 }

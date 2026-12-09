@@ -71,6 +71,48 @@ export default function NewTournamentPage() {
   const [receiptLang, setReceiptLang] = useState<'hi' | 'en'>('en');
   const [copiedReceiptLink, setCopiedReceiptLink] = useState(false);
 
+  const PRESET_RULES_CATALOG: Array<{ id: string; en: string; hi: string; defaultOn: boolean }> = [
+    { id: 'no_lbw', en: 'No LBW rule applicable for tennis/tape-ball matches.', hi: 'टेनिस व टेप-बॉल मैचों में LBW आउट मान्य नहीं होगा।', defaultOn: true },
+    { id: 'free_hit', en: 'Free hit applies on all front-foot and height no-balls.', hi: 'सभी फ्रंट-फुट व हाइट नो-बॉल पर अगली गेंद फ्री हिट रहेगी।', defaultOn: true },
+    { id: 'max_bowler_ov', en: 'Maximum overs per bowler applies according to match length.', hi: 'प्रति गेंदबाज अधिकतम ओवर सीमा मैच के अनुसार लागू होगी।', defaultOn: true },
+    { id: 'umpire_final', en: 'Field umpire decision is final and binding on all participating squads.', hi: 'मैदान पर अंपायरों का निर्णय अंतिम एवं सर्वमान्य होगा।', defaultOn: true },
+    { id: 'report_30m', en: 'Both teams must report 30 minutes before official match time.', hi: 'दोनों टीमों को निर्धारित समय से 30 मिनट पूर्व मैदान पर उपस्थित होना अनिवार्य है।', defaultOn: true },
+    { id: 'super_over', en: 'Tied matches will be decided via a 1-over Super Over.', hi: 'मैच टाई होने पर 1 ओवर का सुपर ओवर खेला जाएगा।', defaultOn: true },
+    { id: 'walkover_forfeit', en: 'Any team abandoning a match midway or disputing official decisions forfeits the match (Walkover) and entry fee.', hi: 'मैच बीच में छोड़ने या विवाद करने वाली टीम को वॉकओवर (हार) माना जाएगा और एंट्री फीस जब्त होगी।', defaultOn: true },
+    { id: 'single_team_player', en: 'A player cannot represent more than one team in this tournament.', hi: 'एक खिलाड़ी इस टूर्नामेंट में एक से अधिक टीमों से नहीं खेल सकता।', defaultOn: true },
+    { id: 'id_proof', en: 'Players must carry valid photo ID proof for ground verification if requested.', hi: 'आवश्यकता पड़ने पर खिलाड़ियों को ग्राउंड पर वैध फोटो पहचान पत्र दिखाना होगा।', defaultOn: true },
+    { id: 'toss_15m', en: 'Coin toss will be conducted 15 minutes prior to start; late teams may face overs deduction.', hi: 'मैच शुरू होने से 15 मिनट पहले टॉस होगा; देरी करने वाली टीम के ओवर काटे जा सकते हैं।', defaultOn: true },
+    { id: 'last_man', en: 'Last-man batting is allowed if only one batter remains.', hi: 'अंतिम एक बल्लेबाज शेष रहने पर भी बल्लेबाजी जारी रखने की अनुमति होगी।', defaultOn: false },
+    { id: 'night_dew', en: 'Wet ball towel wiping or replacement is permitted after 5 overs in night/dew matches.', hi: 'रात्रि/ओस वाले मैचों में 5 ओवर के बाद गीली गेंद पोंछने या बदलने की अनुमति होगी।', defaultOn: false },
+    { id: 'box_boundary', en: 'Local ground wall/tree boundary rules apply as briefed before toss.', hi: 'टॉस से पहले बताए गए स्थानीय ग्राउंड/दीवार बाउंड्री नियम लागू होंगे।', defaultOn: false },
+    { id: 'mankad', en: 'Non-striker run-out (backing up too far) is legal as per ICC laws.', hi: 'गेंद फेंकने से पहले क्रीज से बाहर निकलने पर नॉन-स्ट्राइकर रन-आउट मान्य होगा।', defaultOn: false },
+  ];
+
+  const [selectedRuleIds, setSelectedRuleIds] = useState<string[]>(
+    PRESET_RULES_CATALOG.filter((r) => r.defaultOn).map((r) => r.id)
+  );
+  const [extraCustomRule, setExtraCustomRule] = useState('');
+
+  const syncChecklistToFormData = (nextIds: string[], customLine: string) => {
+    const picked = PRESET_RULES_CATALOG.filter((r) => nextIds.includes(r.id));
+    const enLines = picked.map((r, i) => `${i + 1}. ${r.en}`);
+    const hiLines = picked.map((r, i) => `${i + 1}. ${r.hi}`);
+    if (customLine.trim()) {
+      enLines.push(`${enLines.length + 1}. ${customLine.trim()}`);
+      hiLines.push(`${hiLines.length + 1}. ${customLine.trim()}`);
+    }
+    setFormData((prev) => ({
+      ...prev,
+      rules_english: enLines.join('\n'),
+      rules_hindi: hiLines.join('\n'),
+      last_man_batting: nextIds.includes('last_man'),
+      super_over_on_tie: nextIds.includes('super_over'),
+      allow_multi_team_player: !nextIds.includes('single_team_player'),
+      lbw_rule: nextIds.includes('no_lbw') ? 'No (Tennis Standard)' : 'Yes (LBW Applicable)',
+      free_hit_rule: nextIds.includes('free_hit') ? 'Yes (All No-Balls)' : 'No',
+    }));
+  };
+
   // 2. Tournament Details States (NO locality restrictions)
   const [formData, setFormData] = useState({
     name: '',
@@ -1161,42 +1203,80 @@ export default function NewTournamentPage() {
                 </div>
               </div>
 
-              {rulesLanguageTab === 'hi' ? (
-                <div>
-                  <textarea
-                    rows={4}
-                    value={formData.rules_hindi}
-                    onChange={(e) => setFormData({ ...formData, rules_hindi: e.target.value })}
-                    className="w-full p-3 rounded-xl border border-slate-300 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#16A36A] leading-relaxed"
-                    placeholder="Enter Hindi version of tournament rules..."
-                  />
-                </div>
-              ) : (
-                <div>
-                  <textarea
-                    rows={4}
-                    value={formData.rules_english}
-                    onChange={(e) => setFormData({ ...formData, rules_english: e.target.value })}
-                    className="w-full p-3 rounded-xl border border-slate-300 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#16A36A] leading-relaxed"
-                    placeholder="Enter tournament rules in English (e.g. No LBW, Free hits on no balls, Umpire decision final)..."
-                  />
-                  <div className="flex flex-wrap gap-2 pt-1.5 text-[11px]">
+              {/* 1-Tap Pre-Written Rules Checklist (No Manual Typing Needed) */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-[11px] font-bold text-slate-600">
+                  <span>Tick rules to apply ({selectedRuleIds.length} active):</span>
+                  <div className="flex gap-2">
                     <button
                       type="button"
-                      onClick={() =>
-                        setFormData({
-                          ...formData,
-                          rules_english:
-                            '1. Night / Floodlight Rules: Wet ball towel wiping or replacement permitted after 5 overs.\n2. No LBW in tennis-ball matches; free hit applies on all no-balls.\n3. Maximum 2 overs per bowler in 10-over matches.\n4. Teams must report 30 minutes before scheduled floodlight start time.',
-                        })
-                      }
-                      className="text-indigo-700 font-bold hover:underline cursor-pointer"
+                      onClick={() => {
+                        const allIds = PRESET_RULES_CATALOG.map((r) => r.id);
+                        setSelectedRuleIds(allIds);
+                        syncChecklistToFormData(allIds, extraCustomRule);
+                      }}
+                      className="text-[#16A36A] hover:underline cursor-pointer"
                     >
-                      + Apply Night / Dew Rules Preset
+                      Select All
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const defIds = PRESET_RULES_CATALOG.filter((r) => r.defaultOn).map((r) => r.id);
+                        setSelectedRuleIds(defIds);
+                        syncChecklistToFormData(defIds, extraCustomRule);
+                      }}
+                      className="text-slate-500 hover:underline cursor-pointer"
+                    >
+                      Reset Default
                     </button>
                   </div>
                 </div>
-              )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-72 overflow-y-auto pr-1">
+                  {PRESET_RULES_CATALOG.map((rule) => {
+                    const checked = selectedRuleIds.includes(rule.id);
+                    return (
+                      <label
+                        key={rule.id}
+                        className={`flex items-start gap-2.5 p-2.5 rounded-xl border text-xs cursor-pointer transition-colors ${
+                          checked
+                            ? 'bg-emerald-50 border-emerald-300 text-[#102D24] font-semibold'
+                            : 'bg-white border-slate-200 text-slate-500'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => {
+                            const nextIds = checked
+                              ? selectedRuleIds.filter((id) => id !== rule.id)
+                              : [...selectedRuleIds, rule.id];
+                            setSelectedRuleIds(nextIds);
+                            syncChecklistToFormData(nextIds, extraCustomRule);
+                          }}
+                          className="mt-0.5 w-4 h-4 rounded text-[#16A36A] focus:ring-[#16A36A]"
+                        />
+                        <span className="leading-snug">
+                          {rulesLanguageTab === 'hi' ? rule.hi : rule.en}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+
+                <input
+                  type="text"
+                  value={extraCustomRule}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setExtraCustomRule(val);
+                    syncChecklistToFormData(selectedRuleIds, val);
+                  }}
+                  placeholder="Optional: Add 1 extra custom rule line (auto-included if filled)..."
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
+                />
+              </div>
             </div>
 
             {/* Special Governance Rules Enforced by System */}
