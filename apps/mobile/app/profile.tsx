@@ -13,6 +13,7 @@ import {
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import appVersion from '../version.json';
 import { navStore, ProfileAction } from '../lib/navStore';
 import { authStore, MobileUserProfile, UserRole, SAMPLE_USERS } from '../lib/authStore';
 import { offlineScoringDb } from '../lib/sqliteStore';
@@ -401,7 +402,9 @@ export default function MobileProfileScreen() {
       {/* App Info Footer */}
       <View style={[styles.sectionCard, { alignItems: 'center' }]}>
         <Text style={styles.appInfoTitle}>CricketMitra Mobile (Android)</Text>
-        <Text style={styles.appInfoSub}>Version 1.0.26 • Package: in.cricketmitra.app</Text>
+        <Text style={styles.appInfoSub}>
+          Version {appVersion.versionName} (Build {appVersion.versionCode}) • Package: in.cricketmitra.app
+        </Text>
         <Text style={[styles.appInfoSub, { color: '#102D24', fontWeight: '800', marginTop: 4 }]}>
           Developed &amp; Designed by Muzaffar Iqbal Ishaati
         </Text>

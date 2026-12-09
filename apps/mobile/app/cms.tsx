@@ -13,6 +13,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import appVersion from '../version.json';
 import { authStore, MobileUserProfile } from '../lib/authStore';
 import { navStore } from '../lib/navStore';
 import {
@@ -442,7 +443,7 @@ export default function MobileCmsScreen({
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>App Version &amp; Updates</Text>
           <Text style={{ fontSize: 12, color: '#64748B', fontWeight: '600' }}>
-            Installed: v1.0.72 (Build 73)
+            Installed: v{appVersion.versionName} (Build {appVersion.versionCode})
           </Text>
           <TouchableOpacity
             style={[styles.primaryBtn, { marginTop: 10, backgroundColor: '#102D24' }]}
