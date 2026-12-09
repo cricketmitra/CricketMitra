@@ -1,11 +1,11 @@
 {
-  "versionCode": 76,
-  "versionName": "1.0.75",
+  "versionCode": 77,
+  "versionName": "1.0.76",
   "apkUrl": "https://cricketmitra.vercel.app/download",
   "changelog": [
-    "Fixed Login OTP email subject/message (Login Verification OTP vs Password Reset OTP)",
-    "Standardized UI labels: Email & OTP and Tournament Organizer across Web & Android",
-    "Role parity: Admin, Organizer, Captain (manages full Player profiles), and Scorer (managed by Organizer)",
-    "Synced Android Drawer menus with Web Dashboard options"
+    "Android Captain Squad: Full Player Profile Editor (Name, Role, Batting/Bowling Style, Drive Photo)",
+    "Added optional Field Umpire(s) Name field in Match Scheduler without needing Umpire Login IDs",
+    "Fixed sticky header sidebar occlusion & horizontal overflow across Web & Android",
+    "100% consistent Organizer, Email & OTP, and 4-role (Admin/Organizer/Captain/Scorer) terminology"
   ]
 }

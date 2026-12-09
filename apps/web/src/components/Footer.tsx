@@ -177,7 +177,7 @@ export default function Footer() {
             <ul className="space-y-2.5 text-xs text-emerald-200/90">
               <li>
                 <Link href="/login?role=organizer" className="hover:text-amber-300 transition-colors">
-                  Tournament Host Portal
+                  Tournament Organizer Portal
                 </Link>
               </li>
               <li>
@@ -188,11 +188,6 @@ export default function Footer() {
               <li>
                 <Link href="/login?role=team_manager" className="hover:text-amber-300 transition-colors">
                   Team Captain & Squad Center
-                </Link>
-              </li>
-              <li>
-                <Link href="/login?role=player" className="hover:text-amber-300 transition-colors">
-                  Player Profile & ID Pass
                 </Link>
               </li>
               <li>
@@ -252,7 +247,7 @@ export default function Footer() {
               <Smartphone size={20} />
             </div>
             <div>
-              <div className="text-sm font-black text-white">CricketMitra Android App (v1.0.75)</div>
+              <div className="text-sm font-black text-white">CricketMitra Android App (v1.0.76)</div>
               <div className="text-xs text-emerald-300">
                 Offline ground scoring, live scorecards &amp; tournament leaderboards
               </div>

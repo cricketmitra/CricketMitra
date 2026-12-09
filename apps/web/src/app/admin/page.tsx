@@ -1194,7 +1194,7 @@ export default function AdminCMSPage() {
                     className="p-4 bg-blue-50 hover:bg-blue-100/70 rounded-2xl border border-blue-200 text-left transition-all cursor-pointer"
                   >
                     <Trophy size={20} className="text-blue-700 mb-2" />
-                    <div className="font-black text-sm text-[#102D24]">Host / Edit Tournament</div>
+                    <div className="font-black text-sm text-[#102D24]">Create / Edit Tournament</div>
                     <div className="text-[11px] text-slate-500 mt-0.5">Upload poster, adjust prize pool, ball type, & dates</div>
                   </button>
                 </div>
@@ -1647,7 +1647,7 @@ export default function AdminCMSPage() {
                             Decision Authority:
                           </span>
                           <span className="text-xs font-bold text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200 inline-block">
-                            Tournament Host Dashboard
+                            Tournament Organizer Dashboard
                           </span>
                         </div>
                       </div>
@@ -1759,7 +1759,7 @@ export default function AdminCMSPage() {
                   className="bg-[#16A36A] hover:bg-emerald-600 text-white font-bold px-4 py-2.5 rounded-xl text-xs flex items-center gap-1.5 transition-colors shadow self-start sm:self-auto cursor-pointer"
                 >
                   <PlusCircle size={16} />
-                  <span>+ Host New Tournament</span>
+                  <span>+ New Tournament</span>
                 </button>
               </div>
 
@@ -1921,7 +1921,7 @@ export default function AdminCMSPage() {
                     <thead className="bg-[#F4F7F5] text-slate-500 font-bold border-b border-slate-200">
                       <tr>
                         <th className="px-5 py-3.5">Tournament Name</th>
-                        <th className="px-5 py-3.5">Organizer / Host</th>
+                        <th className="px-5 py-3.5">Organizer</th>
                         <th className="px-5 py-3.5">Format & Prize</th>
                         <th className="px-5 py-3.5">Status</th>
                         <th className="px-5 py-3.5 text-right">Admin Governance Actions</th>
@@ -2407,7 +2407,7 @@ export default function AdminCMSPage() {
                 <div>
                   <h2 className="text-2xl font-black text-[#102D24]">Users &amp; Role Management</h2>
                   <p className="text-xs text-slate-500">
-                    Manage all official accounts (Admin, Tournament Host, Scorer, Team Captain) synced with Supabase.
+                    Manage all official accounts (Admin, Tournament Organizer, Scorer, Team Captain) synced with Supabase.
                   </p>
                 </div>
                 <button

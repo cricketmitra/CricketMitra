@@ -175,9 +175,9 @@ export default function ScorerDashboardPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F4F7F5] flex flex-col">
+    <div className="min-h-screen bg-[#F4F7F5] flex flex-col overflow-x-hidden">
       {/* Top Bar */}
-      <div className="bg-[#102D24] text-white px-4 py-3 flex items-center justify-between border-b border-[#16A36A]/30 sticky top-0 z-40">
+      <div className="bg-[#102D24] text-white px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-[#16A36A]/30 sticky top-0 z-40">
         <div className="flex items-center gap-3">
           <button
             onClick={() => setSidebarOpen(!sidebarOpen)}
@@ -207,27 +207,27 @@ export default function ScorerDashboardPage() {
           </Link>
         </div>
 
-        <div className="flex items-center gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs">
           <button
             onClick={() => setDlsOpen(true)}
-            className="flex items-center gap-1.5 bg-blue-900/80 hover:bg-blue-800 border border-blue-400/50 text-white font-bold px-3 py-1.5 rounded-xl transition-colors shadow"
+            className="flex items-center gap-1 bg-blue-900/80 hover:bg-blue-800 border border-blue-400/50 text-white font-bold px-2.5 py-1.5 rounded-xl transition-colors shadow"
           >
             <CloudRain size={13} />
             <span>Rain DLS</span>
           </button>
           <button
             onClick={() => setAiUmpireOpen(true)}
-            className="flex items-center gap-1.5 bg-blue-950 hover:bg-blue-900 border border-blue-500/40 text-blue-300 font-bold px-3 py-1.5 rounded-xl transition-colors"
+            className="flex items-center gap-1 bg-blue-950 hover:bg-blue-900 border border-blue-500/40 text-blue-300 font-bold px-2.5 py-1.5 rounded-xl transition-colors"
           >
             <BookOpen size={13} />
-            <span>Umpire Mitra AI</span>
+            <span>Rules AI</span>
           </button>
           <button
             onClick={() => setPosterModalOpen(true)}
-            className="flex items-center gap-1.5 bg-emerald-950 hover:bg-emerald-900 border border-emerald-500/40 text-emerald-300 font-bold px-3 py-1.5 rounded-xl transition-colors"
+            className="flex items-center gap-1 bg-emerald-950 hover:bg-emerald-900 border border-emerald-500/40 text-emerald-300 font-bold px-2.5 py-1.5 rounded-xl transition-colors"
           >
             <Share2 size={13} />
-            <span>Match Poster</span>
+            <span>Poster</span>
           </button>
           <Link
             href={liveAssignedMatches[0]?.id ? `/scorer/${liveAssignedMatches[0].id}` : '/matches'}
@@ -238,7 +238,7 @@ export default function ScorerDashboardPage() {
           </Link>
           <button
             onClick={handleLogout}
-            className="flex items-center gap-1.5 bg-red-600/80 hover:bg-red-700 text-white font-bold px-3 py-1.5 rounded-xl transition-colors"
+            className="flex items-center gap-1 bg-red-600/80 hover:bg-red-700 text-white font-bold px-2.5 py-1.5 rounded-xl transition-colors"
           >
             <LogOut size={13} />
             <span>Sign Out</span>
@@ -250,7 +250,7 @@ export default function ScorerDashboardPage() {
       <div className="flex-1 flex max-w-7xl w-full mx-auto">
         {/* LEFT SIDEBAR MENU */}
         <aside
-          className={`fixed inset-y-0 left-0 z-30 w-64 bg-[#102D24] text-white pt-20 lg:pt-16 transform transition-transform lg:translate-x-0 lg:static lg:block border-r border-[#16A36A]/30 shrink-0 ${
+          className={`fixed inset-y-0 left-0 z-50 w-64 bg-[#102D24] text-white pt-6 transform transition-transform lg:translate-x-0 lg:static lg:z-auto lg:block border-r border-[#16A36A]/30 shrink-0 ${
             sidebarOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
         >
@@ -309,7 +309,7 @@ export default function ScorerDashboardPage() {
         </aside>
 
         {/* RIGHT WORK AREA */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 space-y-6 overflow-y-auto">
+        <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 space-y-6 overflow-y-auto overflow-x-hidden">
           {syncStatus && (
             <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-center gap-2 text-xs font-bold text-emerald-900 animate-fadeIn">
               <CheckCircle size={18} className="text-[#16A36A]" />

@@ -541,7 +541,7 @@ export default function TeamCaptainDashboardPage() {
       <div className="flex-1 flex max-w-7xl w-full mx-auto">
         {/* LEFT SIDEBAR MENU */}
         <aside
-          className={`fixed inset-y-0 left-0 z-30 w-64 bg-[#102D24] text-white pt-20 lg:pt-16 transform transition-transform lg:translate-x-0 lg:static lg:block border-r border-[#16A36A]/30 shrink-0 ${
+          className={`fixed inset-y-0 left-0 z-50 w-64 bg-[#102D24] text-white pt-6 transform transition-transform lg:translate-x-0 lg:static lg:z-auto lg:block border-r border-[#16A36A]/30 shrink-0 ${
             sidebarOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
         >
@@ -600,7 +600,7 @@ export default function TeamCaptainDashboardPage() {
         </aside>
 
         {/* RIGHT WORK AREA */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 space-y-6 overflow-y-auto">
+        <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 space-y-6 overflow-y-auto overflow-x-hidden">
           {teamNotice && (
             <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-center gap-2 text-xs font-bold text-emerald-900 animate-fadeIn">
               <CheckCircle size={18} className="text-[#16A36A]" />
@@ -958,7 +958,7 @@ export default function TeamCaptainDashboardPage() {
                     }}
                     className="text-xs font-black px-3.5 py-1.5 rounded-xl bg-[#102D24] hover:bg-[#16A36A] disabled:opacity-50 text-white cursor-pointer transition-colors"
                   >
-                    Sync XI to Host &amp; Scorer
+                    Sync XI to Organizer &amp; Scorer
                   </button>
                 </div>
               </div>
@@ -1176,12 +1176,12 @@ export default function TeamCaptainDashboardPage() {
                 </div>
 
                 <ImageUpload
-                  label="Player ID / Aadhaar Verification Proof (Optional — Private Drive)"
+                  label="Player Aadhaar / Verification Proof (Optional — Private Drive)"
                   value={playerIdProofUrl}
                   onChange={setPlayerIdProofUrl}
                   folder="verifications"
                   placeholderText="Upload ID Proof to Google Drive"
-                  helperText="Stored securely in CricketMitra_Uploads/verifications for Host review"
+                  helperText="Stored securely in CricketMitra_Uploads/verifications for Organizer review"
                 />
 
                 <div className="pt-2">

@@ -924,14 +924,14 @@ export default function OrganizerDashboardPage() {
             className="hidden md:flex items-center gap-1.5 bg-emerald-950 hover:bg-emerald-900 border border-emerald-500/40 text-emerald-300 font-bold px-3 py-1.5 rounded-xl transition-colors"
           >
             <ShieldCheck size={13} />
-            <span>Verify Player ID</span>
+            <span>Verify Player Profile</span>
           </button>
           <Link
             href="/dashboard/tournaments/new"
             className="hidden sm:flex items-center gap-1.5 bg-[#16A36A] hover:bg-emerald-600 text-white font-bold px-3 py-1.5 rounded-xl shadow transition-colors"
           >
             <PlusCircle size={14} />
-            <span>Host Tournament</span>
+            <span>Create Tournament</span>
           </Link>
           <button
             onClick={handleLogout}
@@ -947,7 +947,7 @@ export default function OrganizerDashboardPage() {
       <div className="flex-1 flex max-w-7xl w-full mx-auto">
         {/* LEFT SIDEBAR MENU */}
         <aside
-          className={`fixed inset-y-0 left-0 z-30 w-64 bg-[#102D24] text-white pt-20 lg:pt-16 transform transition-transform lg:translate-x-0 lg:static lg:block border-r border-[#16A36A]/30 shrink-0 ${
+          className={`fixed inset-y-0 left-0 z-50 w-64 bg-[#102D24] text-white pt-6 transform transition-transform lg:translate-x-0 lg:static lg:z-auto lg:block border-r border-[#16A36A]/30 shrink-0 ${
             sidebarOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
         >
@@ -993,7 +993,7 @@ export default function OrganizerDashboardPage() {
           <div className="p-4 mt-6 border-t border-emerald-900/60 text-xs space-y-2">
             <div className="text-[10px] font-bold text-slate-400 uppercase">Organizer Status</div>
             <div className="text-emerald-300 font-semibold text-[11px]">
-              ✓ Verified Community Host<br />
+              ✓ Verified Community Organizer<br />
               4 Tournaments Organized
             </div>
             <Link
@@ -1006,7 +1006,7 @@ export default function OrganizerDashboardPage() {
         </aside>
 
         {/* RIGHT CONTENT PANEL */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 space-y-6 overflow-y-auto">
+        <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 space-y-6 overflow-y-auto overflow-x-hidden">
           {notificationStatus && (
             <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-emerald-900 animate-fadeIn">
               <div className="flex items-center gap-2">
@@ -1061,7 +1061,7 @@ export default function OrganizerDashboardPage() {
                   onClick={() => setActiveMenu('scorers')}
                   className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm text-left hover:border-emerald-400 transition-all cursor-pointer"
                 >
-                  <div className="text-xs font-bold text-slate-400 uppercase">Scorers & Umpires</div>
+                  <div className="text-xs font-bold text-slate-400 uppercase">Ground Scorers</div>
                   <div className="text-3xl font-black text-[#102D24] mt-1">
                     {managedAccounts.filter((a) => a.role === 'scorer' || a.role === 'umpire').length} Ready
                   </div>
@@ -1183,7 +1183,7 @@ export default function OrganizerDashboardPage() {
                   className="bg-[#16A36A] hover:bg-emerald-600 text-white font-bold px-4 py-2 rounded-xl text-xs flex items-center gap-1.5 shadow"
                 >
                   <PlusCircle size={14} />
-                  <span>+ Host Tournament</span>
+                  <span>+ New Tournament</span>
                 </Link>
               </div>
 
@@ -1193,7 +1193,7 @@ export default function OrganizerDashboardPage() {
                     <Trophy size={28} className="mx-auto text-[#16A36A]" />
                     <div className="text-base font-black text-[#102D24]">No Tournaments Hosted Yet</div>
                     <p className="text-xs text-slate-500">
-                      Click &quot;+ Host Tournament&quot; above to launch your first tournament with auto-applied rules.
+                      Click &quot;+ New Tournament&quot; above to launch your first tournament with auto-applied rules.
                     </p>
                   </div>
                 )}
@@ -1362,7 +1362,7 @@ export default function OrganizerDashboardPage() {
                     className="bg-[#102D24] hover:bg-[#16A36A] text-white font-bold px-3 py-1.5 rounded-xl flex items-center gap-1.5 transition-colors shadow-sm active:scale-95"
                   >
                     <Plus size={14} />
-                    <span>+ Register My Host Team</span>
+                    <span>+ Register My Team</span>
                   </button>
                 </div>
               </div>
@@ -1996,7 +1996,7 @@ export default function OrganizerDashboardPage() {
                     className="bg-[#16A36A] hover:bg-emerald-600 text-white font-black px-4 py-2.5 rounded-2xl text-xs flex items-center gap-2 shadow-md transition-all active:scale-95"
                   >
                     <UserPlus size={16} />
-                    <span>+ Create Scorer / Umpire Login</span>
+                    <span>+ Create Scorer Login</span>
                   </button>
                 </div>
               </div>
@@ -2382,7 +2382,7 @@ export default function OrganizerDashboardPage() {
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 text-xs pt-1">
                   <div className="bg-emerald-950/60 p-4 rounded-2xl border border-emerald-800/60 space-y-1">
-                    <div className="font-black text-amber-300">1. Host Generates ID</div>
+                    <div className="font-black text-amber-300">1. Organizer Generates ID</div>
                     <p className="text-emerald-200 text-[11px]">
                       The tournament host creates a unique Scorer or Umpire username and password above.
                     </p>
@@ -3001,10 +3001,10 @@ export default function OrganizerDashboardPage() {
           {/* 9. COMPREHENSIVE ORGANIZER SETTINGS */}
           {activeMenu === 'settings' && (
             <div className="space-y-6">
-              {/* Host Utility Tools Quick Shortcuts */}
+              {/* Organizer Utility Tools Quick Shortcuts */}
               <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-3">
                 <h3 className="text-sm font-black text-[#102D24] uppercase tracking-wider">
-                  Host Utility Tools (1-Click Launch)
+                  Organizer Utility Tools (1-Click Launch)
                 </h3>
                 <div className="flex flex-wrap gap-2 text-xs">
                   {[
@@ -3031,7 +3031,7 @@ export default function OrganizerDashboardPage() {
             <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
                 <div>
-                  <h2 className="text-2xl font-black text-[#102D24]">Tournament Host & Organizer Settings</h2>
+                  <h2 className="text-2xl font-black text-[#102D24]">Tournament Organizer Settings</h2>
                   <p className="text-xs text-slate-500">
                     Configure official club contacts, default match rules, payment settlement, and tournament governance policies.
                   </p>
@@ -3078,7 +3078,7 @@ export default function OrganizerDashboardPage() {
                       />
                     </div>
                     <div>
-                      <label className="block font-bold text-slate-700 mb-1">Host Official WhatsApp Mobile</label>
+                      <label className="block font-bold text-slate-700 mb-1">Organizer Official WhatsApp Mobile</label>
                       <input
                         type="tel"
                         value={organizerContactPhone}

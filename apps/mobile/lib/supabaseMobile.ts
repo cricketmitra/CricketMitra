@@ -1077,13 +1077,24 @@ export async function deleteMobileTournamentInSupabase(id: string): Promise<bool
 
 export async function updateMobilePlayerInSupabase(
   id: string,
-  patch: { full_name?: string; playing_role?: string; role?: string; city?: string }
+  patch: {
+    full_name?: string;
+    playing_role?: string;
+    role?: string;
+    city?: string;
+    batting_style?: string;
+    bowling_style?: string;
+    avatar_url?: string;
+  }
 ): Promise<boolean> {
   try {
     const body: Record<string, any> = {};
     if (patch.full_name) body.full_name = patch.full_name;
     if (patch.playing_role || patch.role) body.playing_role = patch.playing_role || patch.role;
     if (patch.city) body.city = patch.city;
+    if (patch.batting_style) body.batting_style = patch.batting_style;
+    if (patch.bowling_style) body.bowling_style = patch.bowling_style;
+    if (patch.avatar_url) body.avatar_url = patch.avatar_url;
     const res = await fetch(
       `${SUPABASE_URL}/rest/v1/players?id=eq.${encodeURIComponent(id)}`,
       {
@@ -1171,6 +1182,7 @@ export async function createMobileMatchInSupabase(payload: {
   venue: string;
   overs: number;
   matchType?: string;
+  umpires?: string;
 }): Promise<boolean> {
   try {
     const [teamAId, teamBId] = await Promise.all([
@@ -1186,13 +1198,15 @@ export async function createMobileMatchInSupabase(payload: {
       });
       return false;
     }
+    const cleanVenue = payload.venue.trim() || 'Local Cricket Ground';
+    const cleanUmpires = payload.umpires?.trim();
     const res = await fetch(`${SUPABASE_URL}/rest/v1/matches`, {
       method: 'POST',
       headers,
       body: JSON.stringify({
         team_a_id: teamAId,
         team_b_id: teamBId,
-        venue: payload.venue.trim() || 'Local Cricket Ground',
+        venue: cleanUmpires ? `${cleanVenue} • Umpires: ${cleanUmpires}` : cleanVenue,
         overs: payload.overs || 10,
         match_type: payload.matchType || `T${payload.overs || 10}`,
         ball_type: 'green_tennis',

@@ -13,6 +13,7 @@ import {
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
 import appVersion from '../version.json';
 import { navStore, ProfileAction } from '../lib/navStore';
 import { authStore, MobileUserProfile, UserRole, SAMPLE_USERS } from '../lib/authStore';
@@ -68,6 +69,7 @@ export default function MobileProfileScreen() {
   const [matchTeamA, setMatchTeamA] = useState('');
   const [matchTeamB, setMatchTeamB] = useState('');
   const [matchVenue, setMatchVenue] = useState('Gandhi Maidan, Sarotiya');
+  const [matchUmpires, setMatchUmpires] = useState('');
   const [matchOvers, setMatchOvers] = useState('10');
   const [creatingMatch, setCreatingMatch] = useState(false);
 
@@ -110,6 +112,12 @@ export default function MobileProfileScreen() {
   const [newAccPassword, setNewAccPassword] = useState('');
   const [squadPlayers, setSquadPlayers] = useState<any[]>([]);
   const [squadLockedLive, setSquadLockedLive] = useState(false);
+  const [editingPlayerId, setEditingPlayerId] = useState<string | null>(null);
+  const [editPlayerName, setEditPlayerName] = useState('');
+  const [editPlayerRole, setEditPlayerRole] = useState('Batsman');
+  const [editPlayerBatting, setEditPlayerBatting] = useState('Right Hand');
+  const [editPlayerBowling, setEditPlayerBowling] = useState('Right-arm Medium');
+  const [savingPlayerEdit, setSavingPlayerEdit] = useState(false);
 
   const loadCaptainSquad = async () => {
     const liveList = await fetchMobileLiveMatchesWithSnapshots();
@@ -806,29 +814,78 @@ export default function MobileProfileScreen() {
               </TouchableOpacity>
 
               <Text style={[styles.toolSub, { marginTop: 16, marginBottom: 8 }]}>
-                Manage Squad Players (Edit Role / Remove)
+                Manage Squad &amp; Complete Player Profiles
               </Text>
               {squadPlayers.map((p) => {
-                const rolesCycle = ['Batsman', 'Bowler', 'All-Rounder', 'Wicket-Keeper'];
+                const rolesList = ['Batsman', 'Bowler', 'All-Rounder', 'Wicket-Keeper'];
                 const currentRole = p.playing_role || p.role || 'Batsman';
-                const nextRole =
-                  rolesCycle[(rolesCycle.indexOf(currentRole) + 1) % rolesCycle.length];
+                const isEditingThis = editingPlayerId === p.id;
                 return (
                   <View key={p.id} style={[styles.roleOptionCard, { marginBottom: 8 }]}>
-                    <Text style={styles.roleOptionTitle}>{p.full_name || p.name}</Text>
-                    <Text style={styles.roleOptionSub}>
-                      {currentRole} • {p.city || currentUser.locality}
-                    </Text>
-                    <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.roleOptionTitle}>{p.full_name || p.name}</Text>
+                        <Text style={styles.roleOptionSub}>
+                          {currentRole} • {p.batting_style || 'Right Hand'} • {p.city || currentUser.locality}
+                        </Text>
+                      </View>
+                      {p.avatar_url ? (
+                        <Image source={{ uri: p.avatar_url }} style={{ width: 34, height: 34, borderRadius: 17, marginLeft: 8 }} />
+                      ) : null}
+                    </View>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
                       <TouchableOpacity
-                        style={{ backgroundColor: '#0369A1', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}
-                        onPress={async () => {
-                          await updateMobilePlayerInSupabase(p.id, { role: nextRole });
-                          loadCaptainSquad();
+                        style={{ backgroundColor: '#102D24', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}
+                        onPress={() => {
+                          if (isEditingThis) {
+                            setEditingPlayerId(null);
+                          } else {
+                            setEditingPlayerId(p.id);
+                            setEditPlayerName(p.full_name || p.name || '');
+                            setEditPlayerRole(currentRole);
+                            setEditPlayerBatting(p.batting_style || 'Right Hand');
+                            setEditPlayerBowling(p.bowling_style || 'Right-arm Medium');
+                          }
                         }}
                       >
                         <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>
-                          Set {nextRole}
+                          {isEditingThis ? 'Close Editor' : 'Edit Full Profile'}
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={{ backgroundColor: '#0369A1', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}
+                        onPress={async () => {
+                          const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+                          if (!perm.granted) {
+                            Alert.alert('Permission Needed', 'Please allow gallery access to upload player photo.');
+                            return;
+                          }
+                          const pick = await ImagePicker.launchImageLibraryAsync({
+                            mediaTypes: ['images'],
+                            allowsEditing: true,
+                            aspect: [1, 1],
+                            quality: 0.7,
+                            base64: true,
+                          });
+                          if (!pick.canceled && pick.assets?.[0]?.base64) {
+                            const up = await uploadMobileMediaToDrive({
+                              fileName: `player_${p.id}_${Date.now()}.jpg`,
+                              mimeType: pick.assets[0].mimeType || 'image/jpeg',
+                              base64Data: pick.assets[0].base64,
+                              folder: 'players',
+                            });
+                            if (up.success && up.url) {
+                              await updateMobilePlayerInSupabase(p.id, { avatar_url: up.url });
+                              loadCaptainSquad();
+                              Alert.alert('Photo Updated', 'Player photo saved to Google Drive & Supabase.');
+                            } else {
+                              Alert.alert('Upload Failed', up.error || 'Could not upload photo.');
+                            }
+                          }
+                        }}
+                      >
+                        <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>
+                          Photo
                         </Text>
                       </TouchableOpacity>
                       <TouchableOpacity
@@ -843,6 +900,88 @@ export default function MobileProfileScreen() {
                         </Text>
                       </TouchableOpacity>
                     </View>
+                    {isEditingThis && (
+                      <View style={{ marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: '#E2E8F0', gap: 6 }}>
+                        <Text style={{ fontSize: 11, fontWeight: '800', color: '#334155' }}>Full Name</Text>
+                        <TextInput
+                          style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 8, padding: 8, color: '#0F172A' }}
+                          value={editPlayerName}
+                          onChangeText={setEditPlayerName}
+                          placeholder="Player Full Name"
+                        />
+                        <Text style={{ fontSize: 11, fontWeight: '800', color: '#334155' }}>Playing Role</Text>
+                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                          {rolesList.map((r) => (
+                            <TouchableOpacity
+                              key={r}
+                              onPress={() => setEditPlayerRole(r)}
+                              style={{
+                                paddingHorizontal: 8,
+                                paddingVertical: 5,
+                                borderRadius: 6,
+                                backgroundColor: editPlayerRole === r ? '#16A36A' : '#E2E8F0',
+                              }}
+                            >
+                              <Text style={{ fontSize: 10, fontWeight: '800', color: editPlayerRole === r ? '#FFFFFF' : '#334155' }}>{r}</Text>
+                            </TouchableOpacity>
+                          ))}
+                        </View>
+                        <Text style={{ fontSize: 11, fontWeight: '800', color: '#334155' }}>Batting Style</Text>
+                        <View style={{ flexDirection: 'row', gap: 6 }}>
+                          {['Right Hand', 'Left Hand'].map((b) => (
+                            <TouchableOpacity
+                              key={b}
+                              onPress={() => setEditPlayerBatting(b)}
+                              style={{
+                                flex: 1,
+                                paddingVertical: 6,
+                                borderRadius: 6,
+                                alignItems: 'center',
+                                backgroundColor: editPlayerBatting === b ? '#102D24' : '#E2E8F0',
+                              }}
+                            >
+                              <Text style={{ fontSize: 10, fontWeight: '800', color: editPlayerBatting === b ? '#FFFFFF' : '#334155' }}>{b}</Text>
+                            </TouchableOpacity>
+                          ))}
+                        </View>
+                        <Text style={{ fontSize: 11, fontWeight: '800', color: '#334155' }}>Bowling Style</Text>
+                        <TextInput
+                          style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 8, padding: 8, color: '#0F172A' }}
+                          value={editPlayerBowling}
+                          onChangeText={setEditPlayerBowling}
+                          placeholder="e.g. Right-arm Fast / Spin / None"
+                        />
+                        <TouchableOpacity
+                          disabled={savingPlayerEdit}
+                          style={{ backgroundColor: '#16A36A', paddingVertical: 9, borderRadius: 8, alignItems: 'center', marginTop: 4 }}
+                          onPress={async () => {
+                            if (!editPlayerName.trim()) {
+                              Alert.alert('Required', 'Player name cannot be empty.');
+                              return;
+                            }
+                            setSavingPlayerEdit(true);
+                            const ok = await updateMobilePlayerInSupabase(p.id, {
+                              full_name: editPlayerName.trim(),
+                              playing_role: editPlayerRole,
+                              batting_style: editPlayerBatting,
+                              bowling_style: editPlayerBowling.trim() || 'None',
+                            });
+                            setSavingPlayerEdit(false);
+                            if (ok) {
+                              setEditingPlayerId(null);
+                              loadCaptainSquad();
+                              Alert.alert('Saved', 'Player profile updated in Supabase!');
+                            } else {
+                              Alert.alert('Error', 'Could not update player profile.');
+                            }
+                          }}
+                        >
+                          <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '900' }}>
+                            {savingPlayerEdit ? 'Saving...' : 'Save Player Profile'}
+                          </Text>
+                        </TouchableOpacity>
+                      </View>
+                    )}
                   </View>
                 );
               })}
@@ -1688,6 +1827,13 @@ export default function MobileProfileScreen() {
                 value={matchVenue}
                 onChangeText={setMatchVenue}
               />
+              <Text style={styles.toolSub}>Field Umpire(s) Name (Optional — No ID Needed)</Text>
+              <TextInput
+                style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, color: '#0F172A' }}
+                placeholder="e.g. Virendra Paswan & Rajesh Soren"
+                value={matchUmpires}
+                onChangeText={setMatchUmpires}
+              />
               <Text style={styles.toolSub}>Overs</Text>
               <TextInput
                 style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 12, color: '#0F172A' }}
@@ -1709,12 +1855,14 @@ export default function MobileProfileScreen() {
                     teamB: matchTeamB,
                     venue: matchVenue,
                     overs: parseInt(matchOvers, 10) || 10,
+                    umpires: matchUmpires,
                   });
                   setCreatingMatch(false);
                   if (ok) {
                     Alert.alert('Match Scheduled', `${matchTeamA.trim()} vs ${matchTeamB.trim()} added!`);
                     setMatchTeamA('');
                     setMatchTeamB('');
+                    setMatchUmpires('');
                     setShowMatchModal(false);
                   } else {
                     Alert.alert('Failed', 'Could not schedule match in Supabase.');
