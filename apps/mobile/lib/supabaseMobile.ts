@@ -1558,3 +1558,40 @@ export async function fetchMobileLockedXI(): Promise<{
     return null;
   }
 }
+
+export async function saveMobileLockedXI(payload: {
+  teamName: string;
+  players: string[];
+}): Promise<boolean> {
+  try {
+    const value = {
+      teamName: payload.teamName.trim(),
+      players: payload.players.slice(0, 11),
+      lockedAt: new Date().toISOString(),
+    };
+    const checkRes = await fetch(
+      `${SUPABASE_URL}/rest/v1/platform_settings?key=eq.latest_locked_xi&select=id&limit=1`,
+      { headers }
+    );
+    const existing = checkRes.ok ? await checkRes.json() : [];
+    if (Array.isArray(existing) && existing[0]?.id) {
+      const patchRes = await fetch(
+        `${SUPABASE_URL}/rest/v1/platform_settings?id=eq.${encodeURIComponent(existing[0].id)}`,
+        {
+          method: 'PATCH',
+          headers,
+          body: JSON.stringify({ value }),
+        }
+      );
+      return patchRes.ok;
+    }
+    const postRes = await fetch(`${SUPABASE_URL}/rest/v1/platform_settings`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ key: 'latest_locked_xi', value }),
+    });
+    return postRes.ok;
+  } catch {
+    return false;
+  }
+}

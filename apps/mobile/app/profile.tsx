@@ -53,6 +53,7 @@ import {
   fetchMobilePlatformSettings,
   saveMobilePlatformSettings,
   deleteMobileManagedAccount,
+  saveMobileLockedXI,
 } from '../lib/supabaseMobile';
 
 export default function MobileProfileScreen() {
@@ -120,6 +121,8 @@ export default function MobileProfileScreen() {
   const [editPlayerJersey, setEditPlayerJersey] = useState('');
   const [editPlayerPhone, setEditPlayerPhone] = useState('');
   const [savingPlayerEdit, setSavingPlayerEdit] = useState(false);
+  const [selectedXIIds, setSelectedXIIds] = useState<string[]>([]);
+  const [syncingXI, setSyncingXI] = useState(false);
 
   const loadCaptainSquad = async () => {
     const liveList = await fetchMobileLiveMatchesWithSnapshots();
@@ -816,14 +819,51 @@ export default function MobileProfileScreen() {
               </TouchableOpacity>
 
               <Text style={[styles.toolSub, { marginTop: 16, marginBottom: 8 }]}>
-                Manage Squad &amp; Complete Player Profiles
+                Manage Squad &amp; Complete Player Profiles (Playing XI: {selectedXIIds.length}/11)
               </Text>
+              <TouchableOpacity
+                disabled={syncingXI || squadLockedLive}
+                style={[
+                  styles.switchRoleBtn,
+                  {
+                    justifyContent: 'center',
+                    backgroundColor: squadLockedLive ? '#94A3B8' : '#102D24',
+                    marginBottom: 10,
+                  },
+                ]}
+                onPress={async () => {
+                  const chosen = squadPlayers
+                    .filter((p) => selectedXIIds.includes(p.id))
+                    .map((p) => p.full_name || p.name)
+                    .filter(Boolean);
+                  if (chosen.length === 0) {
+                    Alert.alert('Select Playing XI', 'Tap "+ Add to XI" on players before syncing.');
+                    return;
+                  }
+                  setSyncingXI(true);
+                  const ok = await saveMobileLockedXI({
+                    teamName: teamEditName || currentUser.teams[0] || 'My Team',
+                    players: chosen,
+                  });
+                  setSyncingXI(false);
+                  if (ok) {
+                    Alert.alert('Playing XI Synced', `${chosen.length} players synced to Ground Scorer Console!`);
+                  } else {
+                    Alert.alert('Sync Failed', 'Could not save Playing XI to Supabase.');
+                  }
+                }}
+              >
+                <Text style={[styles.switchRoleBtnText, { flex: 0, color: '#FFFFFF' }]}>
+                  {syncingXI ? 'Syncing XI...' : `Save & Sync Playing XI (${selectedXIIds.length}/11) to Scorer`}
+                </Text>
+              </TouchableOpacity>
               {squadPlayers.map((p) => {
                 const rolesList = ['Batsman', 'Bowler', 'All-Rounder', 'Wicket-Keeper'];
                 const currentRole = p.playing_role || p.role || 'Batsman';
                 const isEditingThis = editingPlayerId === p.id;
+                const isInXI = selectedXIIds.includes(p.id);
                 return (
-                  <View key={p.id} style={[styles.roleOptionCard, { marginBottom: 8 }]}>
+                  <View key={p.id} style={[styles.roleOptionCard, { marginBottom: 8, borderColor: isInXI ? '#16A36A' : '#E2E8F0', borderWidth: isInXI ? 1.5 : 1 }]}>
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                       <View style={{ flex: 1 }}>
                         <Text style={styles.roleOptionTitle}>{p.full_name || p.name}</Text>
@@ -836,6 +876,28 @@ export default function MobileProfileScreen() {
                       ) : null}
                     </View>
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
+                      <TouchableOpacity
+                        style={{ backgroundColor: isInXI ? '#16A36A' : '#E2E8F0', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}
+                        onPress={() => {
+                          if (squadLockedLive) {
+                            Alert.alert('Locked', 'Match is currently live; Playing XI cannot be modified.');
+                            return;
+                          }
+                          if (isInXI) {
+                            setSelectedXIIds((prev) => prev.filter((id) => id !== p.id));
+                          } else {
+                            if (selectedXIIds.length >= 11) {
+                              Alert.alert('Playing XI Full', 'Maximum 11 players allowed in Playing XI.');
+                              return;
+                            }
+                            setSelectedXIIds((prev) => [...prev, p.id]);
+                          }
+                        }}
+                      >
+                        <Text style={{ color: isInXI ? '#FFFFFF' : '#334155', fontSize: 11, fontWeight: '800' }}>
+                          {isInXI ? 'In XI ✓' : '+ Add to XI'}
+                        </Text>
+                      </TouchableOpacity>
                       <TouchableOpacity
                         style={{ backgroundColor: '#102D24', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}
                         onPress={() => {

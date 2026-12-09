@@ -1,10 +1,10 @@
 {
-  "versionCode": 78,
-  "versionName": "1.0.77",
+  "versionCode": 79,
+  "versionName": "1.0.78",
   "apkUrl": "https://cricketmitra.vercel.app/download",
   "changelog": [
-    "Added optional Field Umpire(s) Name input to Web StartMatchModal (no Umpire Login ID needed)",
-    "Added Jersey # and Phone/WhatsApp fields to Android Captain Player Profile Editor",
-    "Added Escape key & aria-label support on Scorer modals + dynamic team short-codes on Match Poster"
+    "Android Captain Squad: Interactive Playing XI (11-player cap) toggle & 1-tap sync to Ground Scorer Console",
+    "Added optional Field Umpire(s) Name input to Web StartMatchModal",
+    "Added Jersey # and Phone/WhatsApp fields to Android Captain Player Profile Editor"
   ]
 }
