@@ -114,12 +114,17 @@ export default function AdminCMSPage() {
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const hash = window.location.hash.replace('#tab=', '');
-    const saved = sessionStorage.getItem('cm_admin_tab');
-    const candidate = (hash || saved || '') as any;
-    if (candidate && ['overview', 'settings', 'registrations', 'tournaments', 'matches', 'users', 'teams', 'players', 'audit'].includes(candidate)) {
-      setActiveMenu(candidate);
-    }
+    const syncFromHash = () => {
+      const hash = window.location.hash.replace('#tab=', '');
+      const saved = sessionStorage.getItem('cm_admin_tab');
+      const candidate = (hash || saved || '') as any;
+      if (candidate && ['overview', 'settings', 'registrations', 'tournaments', 'matches', 'users', 'teams', 'players', 'audit'].includes(candidate)) {
+        setActiveMenu(candidate);
+      }
+    };
+    syncFromHash();
+    window.addEventListener('hashchange', syncFromHash);
+    return () => window.removeEventListener('hashchange', syncFromHash);
   }, []);
 
   useEffect(() => {

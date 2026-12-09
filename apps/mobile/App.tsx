@@ -568,10 +568,11 @@ export default function App() {
             >
               <Ionicons name="menu" size={24} color="#F4B942" />
             </TouchableOpacity>
-            {isSubRoute && (
+            {route !== 'index' && (
               <TouchableOpacity
-                onPress={() => navStore.navigate('index')}
+                onPress={() => navStore.goBack()}
                 style={styles.backBtn}
+                accessibilityLabel="Go Back"
               >
                 <Ionicons name="arrow-back" size={20} color="#F4B942" />
               </TouchableOpacity>

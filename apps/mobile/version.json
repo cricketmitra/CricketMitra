@@ -1,9 +1,9 @@
 {
-  "versionCode": 93,
-  "versionName": "1.0.92",
+  "versionCode": 94,
+  "versionName": "1.0.93",
   "apkUrl": "https://cricketmitra.vercel.app/download",
   "changelog": [
-    "Android Back Button Fix: Navigates back through screen history instead of exiting; double-back on Home exits cleanly",
-    "Refresh Persistence: Web Dashboards (#tab + sessionStorage) and Android App (SQLite last_route) stay on the exact same page/tab on refresh"
+    "Android Header Back Arrow now uses history stack (navStore.goBack) across all screens",
+    "Web Dashboards: Added browser Back/Forward hashchange sync alongside refresh tab persistence"
   ]
 }

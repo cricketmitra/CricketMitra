@@ -121,12 +121,17 @@ export default function OrganizerDashboardPage() {
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const hash = window.location.hash.replace('#tab=', '');
-    const saved = sessionStorage.getItem('cm_organizer_tab');
-    const candidate = (hash || saved || '') as any;
-    if (candidate && ['overview', 'tournaments', 'teams', 'fixtures', 'scorers', 'rules', 'budget', 'auction', 'sponsors', 'dls', 'ai_tools', 'whatsapp', 'settings', 'prize_kit', 'toss_room'].includes(candidate)) {
-      setActiveMenu(candidate);
-    }
+    const syncFromHash = () => {
+      const hash = window.location.hash.replace('#tab=', '');
+      const saved = sessionStorage.getItem('cm_organizer_tab');
+      const candidate = (hash || saved || '') as any;
+      if (candidate && ['overview', 'tournaments', 'teams', 'fixtures', 'scorers', 'rules', 'budget', 'auction', 'sponsors', 'dls', 'ai_tools', 'whatsapp', 'settings', 'prize_kit', 'toss_room'].includes(candidate)) {
+        setActiveMenu(candidate);
+      }
+    };
+    syncFromHash();
+    window.addEventListener('hashchange', syncFromHash);
+    return () => window.removeEventListener('hashchange', syncFromHash);
   }, []);
 
   useEffect(() => {
