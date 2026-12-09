@@ -22,6 +22,7 @@ import {
 export default function MobileTournamentsScreen() {
   const [filter, setFilter] = useState<'all' | 'ongoing' | 'registration_open'>('all');
   const [selectedTournament, setSelectedTournament] = useState<MobileTournament | null>(null);
+  const [rulesLangTab, setRulesLangTab] = useState<'en' | 'hi'>('en');
   const [showRegisterModal, setShowRegisterModal] = useState(false);
   const [rulesAccepted, setRulesAccepted] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -233,7 +234,7 @@ export default function MobileTournamentsScreen() {
       >
         <Text style={styles.heading}>Grassroots Cricket Tournaments</Text>
         <Text style={styles.subheading}>
-          Discover verified local tournaments, review host rules, and register your team.
+          Discover verified local tournaments, review organizer rules, and register your team.
         </Text>
 
         {filteredTournaments.length === 0 && (
@@ -285,7 +286,7 @@ export default function MobileTournamentsScreen() {
 
             {/* Host Rules Preview */}
             <View style={styles.rulesBox}>
-              <Text style={styles.rulesTitle}>Tournament Rules & Host Settings:</Text>
+              <Text style={styles.rulesTitle}>Tournament Rules &amp; Organizer Settings:</Text>
               <View style={styles.ruleItem}>
                 <Ionicons
                   name={t.rules.allowReEntry ? 'checkmark-circle' : 'close-circle'}
@@ -295,7 +296,7 @@ export default function MobileTournamentsScreen() {
                 <Text style={styles.ruleText}>
                   Re-entry after defeat:{' '}
                   <Text style={{ fontWeight: 'bold' }}>
-                    {t.rules.allowReEntry ? 'ALLOWED by Host' : 'NOT Allowed'}
+                    {t.rules.allowReEntry ? 'ALLOWED by Organizer' : 'NOT Allowed'}
                   </Text>
                 </Text>
               </View>
@@ -380,38 +381,66 @@ export default function MobileTournamentsScreen() {
                 </View>
 
                 <View style={styles.modalCard}>
-                  <Text style={styles.modalSectionTitle}>📋 Official Tournament Rules</Text>
-                  <View style={styles.modalRuleRow}>
-                    <Text style={styles.modalRuleKey}>Re-Entry Rule:</Text>
-                    <Text style={styles.modalRuleVal}>
-                      {selectedTournament.rules.allowReEntry
-                        ? 'Host allows eliminated teams to re-register.'
-                        : 'Single elimination: Re-entry is strictly prohibited by host.'}
-                    </Text>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                    <Text style={styles.modalSectionTitle}>📋 Official Tournament Rules</Text>
+                    <View style={{ flexDirection: 'row', backgroundColor: '#F1F5F9', borderRadius: 8, padding: 2 }}>
+                      <TouchableOpacity
+                        onPress={() => setRulesLangTab('en')}
+                        style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, backgroundColor: rulesLangTab === 'en' ? '#102D24' : 'transparent' }}
+                      >
+                        <Text style={{ fontSize: 10, fontWeight: '800', color: rulesLangTab === 'en' ? '#FFFFFF' : '#475569' }}>English</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={() => setRulesLangTab('hi')}
+                        style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, backgroundColor: rulesLangTab === 'hi' ? '#16A36A' : 'transparent' }}
+                      >
+                        <Text style={{ fontSize: 10, fontWeight: '800', color: rulesLangTab === 'hi' ? '#FFFFFF' : '#475569' }}>Hindi</Text>
+                      </TouchableOpacity>
+                    </View>
                   </View>
-                  <View style={styles.modalRuleRow}>
-                    <Text style={styles.modalRuleKey}>Player Multi-Team Rule:</Text>
-                    <Text style={styles.modalRuleVal}>
-                      {selectedTournament.rules.allowMultiTeamPlayer
-                        ? 'Players can play for multiple teams in this tournament.'
-                        : 'A player cannot represent multiple teams in this tournament.'}
-                    </Text>
-                  </View>
-                  <View style={styles.modalRuleRow}>
-                    <Text style={styles.modalRuleKey}>Entry Fee &amp; Advance Rule:</Text>
-                    <Text style={styles.modalRuleVal}>
-                      {selectedTournament.entryFee} •{' '}
-                      {(selectedTournament.advanceDeposit || 0) > 0
-                        ? `Mandatory Minimum Advance ₹${selectedTournament.advanceDeposit} (UPI)`
-                        : 'Optional / Pay on Ground Allowed'}
-                    </Text>
-                  </View>
-                  <View style={styles.modalRuleRow}>
-                    <Text style={styles.modalRuleKey}>Squad Limits:</Text>
-                    <Text style={styles.modalRuleVal}>
-                      Minimum {selectedTournament.rules.minSquadSize} – Maximum {selectedTournament.rules.maxSquadSize} players
-                    </Text>
-                  </View>
+                  {rulesLangTab === 'hi' ? (
+                    <View style={{ gap: 6, marginBottom: 8 }}>
+                      <Text style={styles.modalRuleVal}>1. टेनिस व टेप-बॉल मैचों में LBW आउट मान्य नहीं होगा।</Text>
+                      <Text style={styles.modalRuleVal}>2. सभी फ्रंट-फुट व हाइट नो-बॉल पर अगली गेंद फ्री हिट रहेगी।</Text>
+                      <Text style={styles.modalRuleVal}>3. प्रति गेंदबाज अधिकतम ओवर सीमा मैच के अनुसार लागू होगी।</Text>
+                      <Text style={styles.modalRuleVal}>4. मैदान पर अंपायरों का निर्णय अंतिम एवं सर्वमान्य होगा।</Text>
+                      <Text style={styles.modalRuleVal}>5. मैच बीच में छोड़ने वाली टीम को वॉकओवर माना जाएगा और एंट्री फीस जब्त होगी।</Text>
+                    </View>
+                  ) : (
+                    <>
+                      <View style={styles.modalRuleRow}>
+                        <Text style={styles.modalRuleKey}>Re-Entry Rule:</Text>
+                        <Text style={styles.modalRuleVal}>
+                          {selectedTournament.rules.allowReEntry
+                            ? 'Organizer allows eliminated teams to re-register.'
+                            : 'Single elimination: Re-entry is strictly prohibited by organizer.'}
+                        </Text>
+                      </View>
+                      <View style={styles.modalRuleRow}>
+                        <Text style={styles.modalRuleKey}>Player Multi-Team Rule:</Text>
+                        <Text style={styles.modalRuleVal}>
+                          {selectedTournament.rules.allowMultiTeamPlayer
+                            ? 'Players can play for multiple teams in this tournament.'
+                            : 'A player cannot represent multiple teams in this tournament.'}
+                        </Text>
+                      </View>
+                      <View style={styles.modalRuleRow}>
+                        <Text style={styles.modalRuleKey}>Entry Fee &amp; Advance Rule:</Text>
+                        <Text style={styles.modalRuleVal}>
+                          {selectedTournament.entryFee} •{' '}
+                          {(selectedTournament.advanceDeposit || 0) > 0
+                            ? `Mandatory Minimum Advance ₹${selectedTournament.advanceDeposit} (UPI)`
+                            : 'Optional / Pay on Ground Allowed'}
+                        </Text>
+                      </View>
+                      <View style={styles.modalRuleRow}>
+                        <Text style={styles.modalRuleKey}>Squad Limits:</Text>
+                        <Text style={styles.modalRuleVal}>
+                          Minimum {selectedTournament.rules.minSquadSize} – Maximum {selectedTournament.rules.maxSquadSize} players
+                        </Text>
+                      </View>
+                    </>
+                  )}
                 </View>
 
                 {/* Registered Teams */}

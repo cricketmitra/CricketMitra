@@ -36,6 +36,7 @@ export default function MobileScorerScreen() {
   const [partnershipRuns, setPartnershipRuns] = useState(0);
   const [partnershipBalls, setPartnershipBalls] = useState(0);
   const [fowList, setFowList] = useState<Array<{ wicket: number; score: number; over: string; batter: string }>>([]);
+  const [ruleOverrides, setRuleOverrides] = useState<string[]>([]);
   const [showDlsModal, setShowDlsModal] = useState(false);
   const [dlsFirstInnRuns, setDlsFirstInnRuns] = useState('120');
   const [dlsSchedOvers, setDlsSchedOvers] = useState('10');
@@ -171,7 +172,13 @@ export default function MobileScorerScreen() {
             {
               text: 'Break Rule (Override)',
               style: 'destructive',
-              onPress: () => showToast(`Rule overridden for ${bowlerName}`),
+              onPress: () => {
+                setRuleOverrides((prev) => [
+                  ...prev,
+                  `${new Date().toLocaleTimeString()}: Bowler ${bowlerName} allowed extra over`,
+                ]);
+                showToast(`Rule overridden for ${bowlerName}`);
+              },
             },
           ]
         );
@@ -598,6 +605,16 @@ export default function MobileScorerScreen() {
           <Text style={styles.equationText}>
             CRR: {balls > 0 ? ((runs * 6) / balls).toFixed(2) : '0.00'} • Partnership: {partnershipRuns} ({partnershipBalls}b) • Venue: {activeMatch?.venue || 'Main Ground'}
           </Text>
+          {Math.floor(balls / 6) < 3 && (
+            <Text style={[styles.equationText, { color: '#93C5FD', fontWeight: '900', marginTop: 2 }]}>
+              ⚡ POWERPLAY ACTIVE (Overs 1–3 • Max 2 Fielders Outside)
+            </Text>
+          )}
+          {ruleOverrides.length > 0 && (
+            <Text style={[styles.equationText, { color: '#FCA5A5', fontWeight: '900', marginTop: 2 }]} numberOfLines={1}>
+              ⚠️ Rule Overridden ({ruleOverrides.length}): {ruleOverrides[ruleOverrides.length - 1]}
+            </Text>
+          )}
           {targetRuns !== null && (
             <Text style={[styles.equationText, { color: '#FDE047', fontWeight: '900', marginTop: 3 }]}>
               {runs >= targetRuns
