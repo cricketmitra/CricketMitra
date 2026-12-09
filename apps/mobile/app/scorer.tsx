@@ -653,6 +653,39 @@ export default function MobileScorerScreen() {
               <Text style={[styles.swapStrikeText, { color: '#5B21B6' }]}>Super 1</Text>
             </TouchableOpacity>
             <TouchableOpacity
+              style={[styles.swapStrikeBtn, { backgroundColor: '#FEE2E2' }]}
+              onPress={() => {
+                const activeMatch = availableMatches.find((m) => m.id === selectedMatchId);
+                const teamA = activeMatch?.teamAName || 'Team A';
+                const teamB = activeMatch?.teamBName || 'Team B';
+                Alert.alert(
+                  '⚠️ Match Walkover / Dispute Abandon',
+                  'If a team walked off or abandoned play due to a dispute, select the team that walked off to award a Walkover to the opponent:',
+                  [
+                    { text: 'Cancel', style: 'cancel' },
+                    {
+                      text: `${teamA} Walked Off`,
+                      onPress: async () => {
+                        const margin = `Walkover — ${teamB} awarded win (${teamA} abandoned play)`;
+                        await completeMobileMatchInSupabase({ matchId: selectedMatchId, winMargin: margin });
+                        Alert.alert('Walkover Recorded', margin);
+                      },
+                    },
+                    {
+                      text: `${teamB} Walked Off`,
+                      onPress: async () => {
+                        const margin = `Walkover — ${teamA} awarded win (${teamB} abandoned play)`;
+                        await completeMobileMatchInSupabase({ matchId: selectedMatchId, winMargin: margin });
+                        Alert.alert('Walkover Recorded', margin);
+                      },
+                    },
+                  ]
+                );
+              }}
+            >
+              <Text style={[styles.swapStrikeText, { color: '#991B1B' }]}>Walkover</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
               style={[styles.swapStrikeBtn, { backgroundColor: '#16A36A' }]}
               onPress={async () => {
                 let winMargin = `Final Score: ${runs}/${wickets}`;
@@ -1503,22 +1536,23 @@ const styles = StyleSheet.create({
   },
   runBtn: {
     flex: 1,
-    minHeight: 48,
+    minHeight: 58,
     backgroundColor: '#F8FAFC',
-    borderRadius: 12,
-    paddingVertical: 14,
+    borderRadius: 14,
+    paddingVertical: 15,
     alignItems: 'center',
-    borderWidth: 1,
+    justifyContent: 'center',
+    borderWidth: 1.5,
     borderColor: '#CBD5E1',
-    elevation: 1,
+    elevation: 2,
   },
   fourBtn: {
-    backgroundColor: '#2563EB',
-    borderColor: '#1D4ED8',
+    backgroundColor: '#16A36A',
+    borderColor: '#15803D',
   },
   sixBtn: {
-    backgroundColor: '#7C3AED',
-    borderColor: '#6D28D9',
+    backgroundColor: '#D97706',
+    borderColor: '#B45309',
   },
   wicketBtn: {
     flex: 2,

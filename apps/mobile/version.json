@@ -1,11 +1,10 @@
 {
-  "versionCode": 84,
-  "versionName": "1.0.83",
+  "versionCode": 85,
+  "versionName": "1.0.84",
   "apkUrl": "https://cricketmitra.vercel.app/download",
   "changelog": [
-    "Published real tournament (Godda Premier League 2026) & Opening Match 1 in Supabase; fixed Android match_number & scheduled enum",
-    "Android Captain Squad: Jersey # conflict checker preventing duplicate squad numbers",
-    "Web Organizer: 1-click Print A4 Schedule + Post-Match Result Email Alert via Script.new",
-    "Added Supabase production performance indexes migration"
+    "Added Walkover / Dispute Abandon match resolution button in Android Scorer Console",
+    "Upgraded Android Scorer keypad ergonomics (58px tap targets, Emerald 4 / Gold 6 / Red W) & Team Shield Badges in Live tab",
+    "Added Organizer 3-Step Quick-Start Guide on Web Dashboard & removed legacy unused sample accounts"
   ]
 }

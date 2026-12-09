@@ -260,13 +260,25 @@ export default function MobileLiveScreen() {
 
         <View style={styles.teamScoreBlock}>
           <View style={styles.teamLine}>
-            <Text style={styles.teamName}>{matchData.team1.name}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: '#102D24', alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ color: '#F4B942', fontSize: 9, fontWeight: '900' }}>
+                  {matchData.team1.name.split(/\s+/).map((w) => w[0] || '').join('').slice(0, 3).toUpperCase()}
+                </Text>
+              </View>
+              <Text style={styles.teamName}>{matchData.team1.name}</Text>
+            </View>
             <Text style={styles.teamRuns}>
               {matchData.team1.score} ({matchData.team1.overs})
             </Text>
           </View>
           <View style={[styles.teamLine, styles.activeTeamLine]}>
             <View style={styles.activeTeamTitleRow}>
+              <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: '#16A36A', alignItems: 'center', justifyContent: 'center', marginRight: 6 }}>
+                <Text style={{ color: '#FFFFFF', fontSize: 9, fontWeight: '900' }}>
+                  {matchData.team2.name.split(/\s+/).map((w) => w[0] || '').join('').slice(0, 3).toUpperCase()}
+                </Text>
+              </View>
               <Text style={styles.activeTeamName}>{matchData.team2.name}</Text>
               <Text style={styles.battingIndicatorBadge}>🏏 Batting</Text>
             </View>

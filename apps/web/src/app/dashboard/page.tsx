@@ -1034,6 +1034,39 @@ export default function OrganizerDashboardPage() {
                 <p className="text-xs text-slate-500 mt-1">Manage tournaments, team applications, match fixtures, and ground officials.</p>
               </div>
 
+              {/* 3-Step Organizer Quick-Start Checklist */}
+              <div className="bg-gradient-to-r from-[#102D24] to-[#163D31] text-white rounded-3xl p-4 sm:p-5 border border-[#16A36A]/40 shadow-md">
+                <div className="text-[10px] font-black uppercase tracking-wider text-[#F4B942] mb-2">
+                  Organizer Quick-Start Guide
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setActiveMenu('tournaments')}
+                    className="text-left bg-white/10 hover:bg-white/15 rounded-2xl p-3 border border-white/10 transition-colors cursor-pointer"
+                  >
+                    <div className="font-black text-emerald-300">1. Publish Tournament</div>
+                    <div className="text-[11px] text-emerald-100/80 mt-0.5">{myTournaments.length} active • Set rules &amp; prizes</div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveMenu('teams')}
+                    className="text-left bg-white/10 hover:bg-white/15 rounded-2xl p-3 border border-white/10 transition-colors cursor-pointer"
+                  >
+                    <div className="font-black text-amber-300">2. Approve Teams</div>
+                    <div className="text-[11px] text-emerald-100/80 mt-0.5">{pendingAppsCount} pending squad reviews</div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveMenu('fixtures')}
+                    className="text-left bg-white/10 hover:bg-white/15 rounded-2xl p-3 border border-white/10 transition-colors cursor-pointer"
+                  >
+                    <div className="font-black text-white">3. Assign Scorer &amp; Start</div>
+                    <div className="text-[11px] text-emerald-100/80 mt-0.5">{fixtures.length} scheduled fixtures</div>
+                  </button>
+                </div>
+              </div>
+
               {/* KPI Cards */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                 <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm">
