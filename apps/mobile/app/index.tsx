@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -12,14 +12,22 @@ import { navStore } from '../lib/navStore';
 import { authStore } from '../lib/authStore';
 import { Ionicons } from '@expo/vector-icons';
 import { cricketStore, PlayerRecord, MobileTournament } from '../lib/cricketStore';
+import { fetchMobileLiveMatchesWithSnapshots, MobileLiveMatchItem } from '../lib/supabaseMobile';
 
 export default function MobileHomeScreen() {
   const [searchQuery, setSearchQuery] = useState('');
   const [showSearchResults, setShowSearchResults] = useState(false);
+  const [liveMatches, setLiveMatches] = useState<MobileLiveMatchItem[]>([]);
+
+  useEffect(() => {
+    fetchMobileLiveMatchesWithSnapshots().then(setLiveMatches).catch(() => {});
+  }, []);
 
   const topOrange = cricketStore.getTop10OrangeCap()[0];
   const topPurple = cricketStore.getTop10PurpleCap()[0];
   const tournaments = cricketStore.getAllTournaments();
+  const playersCount = cricketStore.getAllPlayers().length;
+  const primaryLive = liveMatches[0] || null;
   const currentUser = authStore.getCurrentUser();
 
   const searchResults = searchQuery.trim()
@@ -139,57 +147,75 @@ export default function MobileHomeScreen() {
       </View>
 
       {/* Live Match Spotlight Card */}
-      <View style={styles.liveCard}>
-        <View style={styles.liveHeader}>
-          <View style={styles.liveTagBox}>
-            <View style={styles.pulsingRedDot} />
-            <Text style={styles.liveTag}>LIVE MATCH</Text>
-          </View>
-          <Text style={styles.liveTournament}>SPL 2026 • Match 7</Text>
-        </View>
-
-        <View style={styles.teamsRow}>
-          <View>
-            <Text style={styles.teamName}>Sarotiya Super Kings</Text>
-            <Text style={styles.teamSub}>Target: 165 runs (2nd Innings)</Text>
-          </View>
-          <Text style={styles.scoreText}>118/3</Text>
-        </View>
-
-        <View style={styles.oversRow}>
-          <Text style={styles.oversText}>12.2 / 20.0 Overs</Text>
-          <Text style={styles.equationText}>Need 47 runs from 46 balls</Text>
-        </View>
-
-        <View style={styles.recentBallsRow}>
-          <Text style={styles.recentLabel}>This Over: </Text>
-          {['1', '4', '0', '6', '1', '1', '4'].map((b, i) => (
-            <View
-              key={i}
-              style={[
-                styles.ballCircle,
-                b === '4' ? styles.ballFour : b === '6' ? styles.ballSix : null,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.ballText,
-                  b === '4' || b === '6' ? styles.ballTextWhite : null,
-                ]}
-              >
-                {b}
-              </Text>
+      {primaryLive ? (
+        <View style={styles.liveCard}>
+          <View style={styles.liveHeader}>
+            <View style={styles.liveTagBox}>
+              <View style={styles.pulsingRedDot} />
+              <Text style={styles.liveTag}>LIVE MATCH</Text>
             </View>
-          ))}
-        </View>
+            <Text style={styles.liveTournament}>{primaryLive.tournamentName}</Text>
+          </View>
 
-        <TouchableOpacity
-          style={styles.viewFullLiveBtn}
-          onPress={() => navStore.navigate('/live')}
-        >
-          <Text style={styles.viewFullLiveText}>View Full Ball-by-Ball Scorecard →</Text>
-        </TouchableOpacity>
-      </View>
+          <View style={styles.teamsRow}>
+            <View>
+              <Text style={styles.teamName}>{primaryLive.teamAName} vs {primaryLive.teamBName}</Text>
+              <Text style={styles.teamSub}>{primaryLive.venue}</Text>
+            </View>
+            <Text style={styles.scoreText}>{primaryLive.runs}/{primaryLive.wickets}</Text>
+          </View>
+
+          <View style={styles.oversRow}>
+            <Text style={styles.oversText}>{primaryLive.oversFormatted} / {primaryLive.overs}.0 Overs</Text>
+            <Text style={styles.equationText}>CRR: {primaryLive.crr}</Text>
+          </View>
+
+          {primaryLive.recentBalls.length > 0 && (
+            <View style={styles.recentBallsRow}>
+              <Text style={styles.recentLabel}>This Over: </Text>
+              {primaryLive.recentBalls.map((b, i) => (
+                <View
+                  key={i}
+                  style={[
+                    styles.ballCircle,
+                    b === '4' ? styles.ballFour : b === '6' ? styles.ballSix : null,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.ballText,
+                      b === '4' || b === '6' ? styles.ballTextWhite : null,
+                    ]}
+                  >
+                    {b}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          )}
+
+          <TouchableOpacity
+            style={styles.viewFullLiveBtn}
+            onPress={() => navStore.navigate('/live')}
+          >
+            <Text style={styles.viewFullLiveText}>View Full Ball-by-Ball Scorecard →</Text>
+          </TouchableOpacity>
+        </View>
+      ) : (
+        <View style={[styles.liveCard, { alignItems: 'center', paddingVertical: 22 }]}>
+          <Ionicons name="radio-outline" size={28} color="#16A36A" />
+          <Text style={[styles.teamName, { marginTop: 8, textAlign: 'center' }]}>No Live Match Right Now</Text>
+          <Text style={[styles.teamSub, { textAlign: 'center', marginTop: 4, marginBottom: 14 }]}>
+            Matches will appear here live as soon as a scorer starts a fixture.
+          </Text>
+          <TouchableOpacity
+            style={[styles.viewFullLiveBtn, { width: '100%' }]}
+            onPress={() => navStore.navigate('/live')}
+          >
+            <Text style={styles.viewFullLiveText}>Open Match Center →</Text>
+          </TouchableOpacity>
+        </View>
+      )}
 
       {/* Top Performers Caps Widget */}
       <View style={styles.capsSection}>
@@ -236,22 +262,30 @@ export default function MobileHomeScreen() {
           </TouchableOpacity>
         </View>
 
-        {tournaments.slice(0, 2).map((t) => (
-          <View key={t.id} style={styles.tournamentItem}>
-            <View style={styles.tournTop}>
-              <Text style={styles.tournBadge}>
-                {t.status === 'ongoing' ? '● ONGOING' : 'OPEN FOR ENTRY'}
-              </Text>
-              <Text style={styles.tournPrize}>{t.prize}</Text>
-            </View>
-            <Text style={styles.tournTitle}>{t.name}</Text>
-            <Text style={styles.tournLoc}>📍 {t.locality}</Text>
-            <View style={styles.tournBottom}>
-              <Text style={styles.tournMeta}>{t.overs}</Text>
-              <Text style={styles.tournMeta}>Entry: {t.entryFee}</Text>
-            </View>
+        {tournaments.length === 0 ? (
+          <View style={{ paddingVertical: 14, alignItems: 'center' }}>
+            <Text style={{ fontSize: 12, fontWeight: '700', color: '#64748B' }}>
+              No active tournaments yet. Browse or host a tournament to begin.
+            </Text>
           </View>
-        ))}
+        ) : (
+          tournaments.slice(0, 2).map((t) => (
+            <View key={t.id} style={styles.tournamentItem}>
+              <View style={styles.tournTop}>
+                <Text style={styles.tournBadge}>
+                  {t.status === 'ongoing' ? '● ONGOING' : 'OPEN FOR ENTRY'}
+                </Text>
+                <Text style={styles.tournPrize}>{t.prize}</Text>
+              </View>
+              <Text style={styles.tournTitle}>{t.name}</Text>
+              <Text style={styles.tournLoc}>📍 {t.locality}</Text>
+              <View style={styles.tournBottom}>
+                <Text style={styles.tournMeta}>{t.overs}</Text>
+                <Text style={styles.tournMeta}>Entry: {t.entryFee}</Text>
+              </View>
+            </View>
+          ))
+        )}
       </View>
 
       {/* Community Impact Stats */}
@@ -263,53 +297,14 @@ export default function MobileHomeScreen() {
             <Text style={styles.statLabel}>Ball-by-Ball Verified</Text>
           </View>
           <View style={styles.statBox}>
-            <Text style={styles.statLarge}>16+</Text>
-            <Text style={styles.statLabel}>Local Teams</Text>
+            <Text style={styles.statLarge}>{tournaments.length}</Text>
+            <Text style={styles.statLabel}>Tournaments</Text>
           </View>
           <View style={styles.statBox}>
-            <Text style={styles.statLarge}>₹51,000</Text>
-            <Text style={styles.statLabel}>Top Prize Pool</Text>
+            <Text style={styles.statLarge}>{playersCount}</Text>
+            <Text style={styles.statLabel}>Players</Text>
           </View>
         </View>
-      </View>
-
-      {/* CricHeroes-Style "Looking For" Community Board */}
-      <View
-        style={{
-          marginHorizontal: 16,
-          marginTop: 14,
-          padding: 16,
-          borderRadius: 18,
-          backgroundColor: '#FFFFFF',
-          borderWidth: 1,
-          borderColor: '#E2E8F0',
-        }}
-      >
-        <Text style={{ fontSize: 15, fontWeight: '900', color: '#102D24' }}>
-          Looking For (Players • Teams • Grounds)
-        </Text>
-        <Text style={{ fontSize: 11, color: '#64748B', marginTop: 2, marginBottom: 10 }}>
-          Connect with local squads, weekend opponents, and official grounds.
-        </Text>
-        {[
-          { tag: 'PLAYER NEEDED', title: 'Sarotiya Super Kings needs 1 All-Rounder', meta: 'Sunday 7:00 AM • Gandhi Maidan' },
-          { tag: 'OPPONENT WANTED', title: 'Mahagama Royals looking for T20 friendly', meta: 'This Weekend • High School Ground' },
-          { tag: 'SCORER / UMPIRE', title: 'Godda Premier Trophy hiring 2 Official Scorers', meta: 'Paid ₹500/match • Contact Host' },
-        ].map((item) => (
-          <TouchableOpacity
-            key={item.title}
-            onPress={() => navStore.navigate('/tournaments')}
-            style={{
-              paddingVertical: 10,
-              borderTopWidth: 1,
-              borderTopColor: '#F1F5F9',
-            }}
-          >
-            <Text style={{ fontSize: 10, fontWeight: '900', color: '#16A36A' }}>{item.tag}</Text>
-            <Text style={{ fontSize: 13, fontWeight: '800', color: '#0F172A', marginTop: 2 }}>{item.title}</Text>
-            <Text style={{ fontSize: 11, color: '#64748B', marginTop: 1 }}>{item.meta}</Text>
-          </TouchableOpacity>
-        ))}
       </View>
 
       <View

@@ -70,25 +70,25 @@ export default function MobileLiveScreen() {
         currentPartnerShip: 'Live Supabase Sync Active',
       }
     : {
-    title: 'SPL 2026 • Match 7 (Super League)',
-    venue: 'Gandhi Maidan, Sarotiya',
+    title: 'No Live Match Right Now',
+    venue: 'CricketMitra Match Center',
     team1: {
-      name: 'Mahagama Royals',
-      score: '164/7',
-      overs: '20.0',
+      name: 'Team A',
+      score: '0/0',
+      overs: '0.0',
     },
     team2: {
-      name: 'Sarotiya Super Kings',
-      score: '118/3',
-      overs: '12.2',
-      isBatting: true,
+      name: 'Team B',
+      score: '0/0',
+      overs: '0.0',
+      isBatting: false,
     },
-    equation: 'Sarotiya Super Kings need 47 runs in 46 balls (Req RR: 6.13)',
-    striker: { name: 'Aman Kumar', runs: 54, balls: 32, fours: 5, sixes: 3, sr: '168.7' },
-    nonStriker: { name: 'Vicky Singh', runs: 28, balls: 19, fours: 3, sixes: 1, sr: '147.3' },
-    bowler: { name: 'Rahul Ansari', overs: '2.2', maidens: 0, runs: 26, wickets: 1, econ: '11.1' },
-    recentOver: ['1', '4', '0', 'W', '1', '1'],
-    currentPartnerShip: '48 runs off 31 balls',
+    equation: 'Live scores will appear here as soon as a match begins.',
+    striker: { name: 'Striker', runs: 0, balls: 0, fours: 0, sixes: 0, sr: '0.0' },
+    nonStriker: { name: 'Non-Striker', runs: 0, balls: 0, fours: 0, sixes: 0, sr: '0.0' },
+    bowler: { name: 'Bowler', overs: '0.0', maidens: 0, runs: 0, wickets: 0, econ: '0.0' },
+    recentOver: [] as string[],
+    currentPartnerShip: 'Waiting for match start',
   };
 
   return (
@@ -375,23 +375,7 @@ export default function MobileLiveScreen() {
         </View>
       </View>
 
-      {/* Match 2: Upcoming Match Today */}
-      <View style={[styles.matchCard, styles.upcomingCard]}>
-        <View style={styles.matchHeader}>
-          <Text style={styles.upcomingBadge}>UPCOMING TODAY • 02:30 PM</Text>
-          <Text style={styles.tournamentName}>SPL 2026 • Match 8</Text>
-        </View>
-        <Text style={styles.upcomingTeams}>
-          Urjanagar Blasters vs Godda Warriors
-        </Text>
-        <Text style={styles.upcomingVenue}>
-          📍 Gandhi Maidan Ground, Sarotiya
-        </Text>
-        <View style={styles.upcomingMetaRow}>
-          <Text style={styles.upcomingMeta}>Toss: 02:15 PM</Text>
-          <Text style={styles.upcomingMeta}>Leather Ball • 20 Overs</Text>
-        </View>
-      </View>
+      {/* Upcoming Matches Placeholder removed when 0 scheduled */}
 
       {/* Full Scorecard Modal */}
       <Modal

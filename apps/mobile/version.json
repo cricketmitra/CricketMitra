@@ -1,10 +1,10 @@
 {
-  "versionCode": 73,
-  "versionName": "1.0.72",
+  "versionCode": 74,
+  "versionName": "1.0.73",
   "apkUrl": "https://cricketmitra.vercel.app/download",
   "changelog": [
-    "Unified Settings module (General & Flags, Branding & CMS, Database & Health) across Web & App",
-    "Clean Hamburger Menu + 1-tap CMS Quick-Switcher Bar on Android",
-    "Direct drive.usercontent.google.com APK download without Google account prompt"
+    "Removed all dummy/hardcoded data from Mobile Home & Live screens",
+    "Dynamic app version display in Profile & CMS + server-side /api/auth/login",
+    "Full Umpire & Player role support across Web & Android"
   ]
 }
