@@ -63,6 +63,13 @@ export default function MobileScorerScreen() {
   const [recentOverBalls, setRecentOverBalls] = useState<string[]>(['1', '4', '0', 'W', '1', '1']);
   const [sunlightMode, setSunlightMode] = useState(false);
   const [hapticsEnabled, setHapticsEnabled] = useState(true);
+  const [disputeSeconds, setDisputeSeconds] = useState(0);
+
+  useEffect(() => {
+    if (disputeSeconds <= 0) return;
+    const t = setInterval(() => setDisputeSeconds((s) => Math.max(0, s - 1)), 1000);
+    return () => clearInterval(t);
+  }, [disputeSeconds]);
   const [qrCheckInOpen, setQrCheckInOpen] = useState(false);
   const [qrPassCode, setQrPassCode] = useState('');
   const [qrVerifiedMsg, setQrVerifiedMsg] = useState<string | null>(null);
@@ -651,6 +658,23 @@ export default function MobileScorerScreen() {
               }}
             >
               <Text style={[styles.swapStrikeText, { color: '#5B21B6' }]}>Super 1</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.swapStrikeBtn, { backgroundColor: '#FEF3C7' }]}
+              onPress={() => {
+                if (disputeSeconds > 0) {
+                  setDisputeSeconds(0);
+                } else {
+                  setDisputeSeconds(600);
+                  Alert.alert('⏱️ 10:00 Dispute Cool-Down', 'Play suspended for 10 minutes. Resume if team returns, or tap Walkover if abandoned.');
+                }
+              }}
+            >
+              <Text style={[styles.swapStrikeText, { color: '#92400E' }]}>
+                {disputeSeconds > 0
+                  ? `${Math.floor(disputeSeconds / 60)}:${String(disputeSeconds % 60).padStart(2, '0')}`
+                  : 'Pause 10m'}
+              </Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.swapStrikeBtn, { backgroundColor: '#FEE2E2' }]}

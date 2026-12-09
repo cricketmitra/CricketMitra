@@ -1,10 +1,9 @@
 {
-  "versionCode": 85,
-  "versionName": "1.0.84",
+  "versionCode": 86,
+  "versionName": "1.0.85",
   "apkUrl": "https://cricketmitra.vercel.app/download",
   "changelog": [
-    "Added Walkover / Dispute Abandon match resolution button in Android Scorer Console",
-    "Upgraded Android Scorer keypad ergonomics (58px tap targets, Emerald 4 / Gold 6 / Red W) & Team Shield Badges in Live tab",
-    "Added Organizer 3-Step Quick-Start Guide on Web Dashboard & removed legacy unused sample accounts"
+    "Added 10:00 Dispute Cool-Down Timer & Walkover/Abandon resolution across both Web & Android Scorer Consoles",
+    "Added Organizer 1-click Team Disqualify button & Tournament Registration Walkover/Fee-Forfeit policy notice"
   ]
 }

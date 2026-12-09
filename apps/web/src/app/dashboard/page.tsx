@@ -1538,9 +1538,26 @@ export default function OrganizerDashboardPage() {
                               </button>
                             </>
                           ) : (
-                            <span className="text-slate-400 text-xs font-medium">
-                              {app.status === 'approved' ? '✓ Receipt Issued' : 'Declined'}
-                            </span>
+                            <div className="flex items-center justify-end gap-2">
+                              <span className="text-slate-400 text-xs font-medium">
+                                {app.status === 'approved' ? '✓ Receipt Issued' : 'Declined'}
+                              </span>
+                              {app.status === 'approved' && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    rejectTeam(
+                                      app.id,
+                                      'Disqualified due to match walk-off / disciplinary violation'
+                                    )
+                                  }
+                                  className="bg-red-50 hover:bg-red-100 text-red-700 font-bold px-2 py-1 rounded-lg text-[10px] border border-red-200 cursor-pointer"
+                                  title="Suspend or Disqualify team for walking off or rule violation"
+                                >
+                                  Disqualify
+                                </button>
+                              )}
+                            </div>
                           )}
                         </td>
                       </tr>

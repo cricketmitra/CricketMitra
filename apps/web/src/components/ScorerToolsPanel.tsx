@@ -23,7 +23,9 @@ export default function ScorerToolsPanel({
   teamBName,
   tournamentRules,
 }: ScorerToolsPanelProps) {
-  const [openTool, setOpenTool] = useState<'none' | 'dls' | 'handoff' | 'xi' | 'undo_log' | 'qr_checkin' | 'timer' | 'backup' | 'toss' | 'stream'>('none');
+  const [openTool, setOpenTool] = useState<'none' | 'dls' | 'handoff' | 'xi' | 'undo_log' | 'qr_checkin' | 'timer' | 'backup' | 'toss' | 'stream' | 'walkover'>('none');
+  const [walkoverReason, setWalkoverReason] = useState('Team Walked Off Midway');
+  const [walkoverStatus, setWalkoverStatus] = useState<string | null>(null);
   const [youtubeUrl, setYoutubeUrl] = useState('');
   const [streamSaveMsg, setStreamSaveMsg] = useState<string | null>(null);
   const [tossWinner, setTossWinner] = useState<string | null>(null);
@@ -183,7 +185,84 @@ export default function ScorerToolsPanel({
           <Video size={14} className="text-red-600" />
           <span>YouTube Live Link</span>
         </button>
+        <button
+          type="button"
+          onClick={() => setOpenTool(openTool === 'walkover' ? 'none' : 'walkover')}
+          className="text-xs font-extrabold px-3 py-1.5 rounded-xl bg-red-50 border border-red-200 hover:bg-red-100 text-red-800 flex items-center gap-1.5 cursor-pointer"
+        >
+          <Clock size={14} className="text-red-600" />
+          <span>Walkover / Dispute</span>
+        </button>
       </div>
+      {openTool === 'walkover' && (
+        <div className="bg-white rounded-2xl border-2 border-red-200 p-4 space-y-3 shadow-xs text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="font-black text-red-900">Dispute Cool-Down &amp; Walkover Resolution</div>
+              <p className="text-[11px] text-slate-500">
+                Start a 10-minute cool-down timer if play stops due to a dispute. If the team abandons play, award a Walkover to the opponent.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setTimerSeconds(600)}
+              className="px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-black cursor-pointer"
+            >
+              {timerSeconds > 0
+                ? `Cool-Down: ${Math.floor(timerSeconds / 60)}:${String(timerSeconds % 60).padStart(2, '0')}`
+                : 'Start 10:00 Dispute Timer'}
+            </button>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={walkoverReason}
+              onChange={(e) => setWalkoverReason(e.target.value)}
+              className="px-3 py-2 rounded-xl border border-slate-300 font-bold text-slate-800"
+            >
+              <option value="Team Walked Off Midway">Reason: Team Walked Off Midway</option>
+              <option value="Umpire Decision Dispute">Reason: Umpire Decision Dispute</option>
+              <option value="Late Arrival / No-Show">Reason: Late Arrival / No-Show</option>
+            </select>
+            <button
+              type="button"
+              onClick={async () => {
+                const margin = `Walkover — ${teamBName} awarded win (${teamAName}: ${walkoverReason})`;
+                if (isSupabaseConfigured && supabase) {
+                  await supabase
+                    .from('matches')
+                    .update({ status: 'completed', win_margin: margin })
+                    .eq('id', matchId);
+                }
+                setWalkoverStatus(margin);
+              }}
+              className="px-3 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-black cursor-pointer"
+            >
+              {teamAName} Walked Off → Award {teamBName}
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                const margin = `Walkover — ${teamAName} awarded win (${teamBName}: ${walkoverReason})`;
+                if (isSupabaseConfigured && supabase) {
+                  await supabase
+                    .from('matches')
+                    .update({ status: 'completed', win_margin: margin })
+                    .eq('id', matchId);
+                }
+                setWalkoverStatus(margin);
+              }}
+              className="px-3 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-black cursor-pointer"
+            >
+              {teamBName} Walked Off → Award {teamAName}
+            </button>
+          </div>
+          {walkoverStatus && (
+            <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 font-bold">
+              ✓ Recorded: {walkoverStatus}
+            </div>
+          )}
+        </div>
+      )}
       {openTool === 'stream' && (
         <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-2.5 shadow-xs text-xs">
           <div className="font-black text-[#102D24]">

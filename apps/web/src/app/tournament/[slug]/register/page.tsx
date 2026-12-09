@@ -1049,7 +1049,7 @@ export default function TournamentTeamRegisterPage() {
                 Fair Play & Sportsmanship Commitment
               </p>
               <p className="text-slate-500">
-                I hereby declare that all players in my squad will adhere to the umpires and committee decisions, respect match timings, and uphold fair play throughout the tournament.
+                I hereby declare that all players in my squad will adhere to the umpires and committee decisions, respect match timings, and uphold fair play throughout the tournament. Any team abandoning a match midway or disputing official decisions forfeits the match (Walkover) and entry fee.
               </p>
             </div>
           </label>
