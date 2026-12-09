@@ -72,6 +72,7 @@ export default function MobileProfileScreen() {
   const [matchVenue, setMatchVenue] = useState('Gandhi Maidan, Sarotiya');
   const [matchUmpires, setMatchUmpires] = useState('');
   const [matchTimingMode, setMatchTimingMode] = useState<'Day' | 'Day-Night' | 'Night' | 'Multi-Day Daily'>('Day');
+  const [matchTimeSlot, setMatchTimeSlot] = useState('09:00 AM');
   const [matchOvers, setMatchOvers] = useState('10');
   const [creatingMatch, setCreatingMatch] = useState(false);
 
@@ -1994,6 +1995,25 @@ export default function MobileProfileScreen() {
                   </TouchableOpacity>
                 ))}
               </View>
+              <Text style={styles.toolSub}>Match Time Slot</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
+                {(['09:00 AM', '01:30 PM', '04:00 PM', '07:30 PM'] as const).map((slot) => (
+                  <TouchableOpacity
+                    key={slot}
+                    onPress={() => setMatchTimeSlot(slot)}
+                    style={{
+                      paddingHorizontal: 10,
+                      paddingVertical: 6,
+                      borderRadius: 8,
+                      backgroundColor: matchTimeSlot === slot ? '#16A36A' : '#E2E8F0',
+                    }}
+                  >
+                    <Text style={{ fontSize: 11, fontWeight: '800', color: matchTimeSlot === slot ? '#FFFFFF' : '#334155' }}>
+                      {slot}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
               <Text style={styles.toolSub}>Overs</Text>
               <TextInput
                 style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 12, color: '#0F172A' }}
@@ -2016,7 +2036,7 @@ export default function MobileProfileScreen() {
                     venue: matchVenue,
                     overs: parseInt(matchOvers, 10) || 10,
                     umpires: matchUmpires,
-                    scheduleMode: matchTimingMode,
+                    scheduleMode: `${matchTimingMode} • ${matchTimeSlot}`,
                   });
                   setCreatingMatch(false);
                   if (ok) {

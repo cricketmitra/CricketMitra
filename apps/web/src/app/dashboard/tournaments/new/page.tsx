@@ -1093,6 +1093,21 @@ export default function NewTournamentPage() {
                     className="w-full p-3 rounded-xl border border-slate-300 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#16A36A] leading-relaxed"
                     placeholder="Enter tournament rules in English (e.g. No LBW, Free hits on no balls, Umpire decision final)..."
                   />
+                  <div className="flex flex-wrap gap-2 pt-1.5 text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setFormData({
+                          ...formData,
+                          rules_english:
+                            '1. Night / Floodlight Rules: Wet ball towel wiping or replacement permitted after 5 overs.\n2. No LBW in tennis-ball matches; free hit applies on all no-balls.\n3. Maximum 2 overs per bowler in 10-over matches.\n4. Teams must report 30 minutes before scheduled floodlight start time.',
+                        })
+                      }
+                      className="text-indigo-700 font-bold hover:underline cursor-pointer"
+                    >
+                      + Apply Night / Dew Rules Preset
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
@@ -1102,10 +1117,10 @@ export default function NewTournamentPage() {
               <div className="border-b border-slate-200 pb-2">
                 <h4 className="text-xs font-black text-[#102D24] uppercase tracking-wider flex items-center gap-1.5">
                   <ShieldCheck size={15} className="text-[#16A36A]" />
-                  <span>Tournament Rule Enforcement (सिस्टम द्वारा लागू नियम)</span>
+                  <span>Tournament Rule Enforcement (System-Enforced)</span>
                 </h4>
                 <p className="text-[11px] text-slate-500">
-                  Yeh rules system mein automatically enforce honge aur violation hone par system action mana karega.
+                  These rules are automatically enforced by the platform during team registration and match play.
                 </p>
               </div>
 
@@ -1113,7 +1128,7 @@ export default function NewTournamentPage() {
                 {/* 1. Defeated Team Re-Entry */}
                 <div className="bg-white p-3.5 rounded-xl border border-slate-200 space-y-2">
                   <label className="block text-xs font-black text-slate-800">
-                    1. Defeated Team Re-Entry (हारने के बाद दोबारा टीम एंट्री)?
+                    1. Defeated Team Re-Entry Allowed?
                   </label>
                   <select
                     value={formData.allow_team_reentry ? 'yes' : 'no'}
@@ -1125,8 +1140,8 @@ export default function NewTournamentPage() {
                     }
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white"
                   >
-                    <option value="no">No (Strict Knockout - हारने वाली टीम बाहर होगी)</option>
-                    <option value="yes">Yes (Host / Organizer दोबारा Re-Entry की अनुमति देगा)</option>
+                    <option value="no">No (Strict Knockout — Eliminated teams cannot re-enter)</option>
+                    <option value="yes">Yes (Organizer permits defeated team re-entry)</option>
                   </select>
                   {formData.allow_team_reentry && (
                     <div className="pt-1">

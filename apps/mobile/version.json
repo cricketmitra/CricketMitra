@@ -1,10 +1,9 @@
 {
-  "versionCode": 87,
-  "versionName": "1.0.86",
+  "versionCode": 88,
+  "versionName": "1.0.87",
   "apkUrl": "https://cricketmitra.vercel.app/download",
   "changelog": [
-    "Added Tournament & Match Timing Modes: Day, Day-Night (D/N), Night / Floodlight & Multi-Day Daily League across Web & Android",
-    "Android Scorer: Added +5 Penalty Runs, Retired Hurt, Caught (Sub) & Run Out (Sub)",
-    "Added 5-attempt login brute-force rate limiter in /api/auth/login"
+    "Added Night / Dew Rules Preset in Web Tournament Creation + pure English-IN rule enforcement labels",
+    "Added 1-tap Match Time Slot selector (09:00 AM / 01:30 PM / 04:00 PM / 07:30 PM) in Android Match Scheduler"
   ]
 }
