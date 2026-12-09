@@ -1,10 +1,10 @@
 {
-  "versionCode": 79,
-  "versionName": "1.0.78",
+  "versionCode": 80,
+  "versionName": "1.0.79",
   "apkUrl": "https://cricketmitra.vercel.app/download",
   "changelog": [
-    "Android Captain Squad: Interactive Playing XI (11-player cap) toggle & 1-tap sync to Ground Scorer Console",
-    "Added optional Field Umpire(s) Name input to Web StartMatchModal",
-    "Added Jersey # and Phone/WhatsApp fields to Android Captain Player Profile Editor"
+    "Android Scorer: Live 2nd Innings Target Chase Banner (Need X in Y balls + RRR), Bowler Spell Limit Alert & Super Over launcher",
+    "Android Captain Squad: Player Availability Tag (Available / Injured / Rested) with Playing XI injury guard",
+    "Android AppState lifecycle optimization: pauses background sync and auto-refreshes on foreground resume"
   ]
 }

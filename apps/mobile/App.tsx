@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   Alert,
+  AppState,
   Image,
   Linking,
   Modal,
@@ -136,8 +137,16 @@ export default function App() {
     });
     cricketStore.syncFromSupabase();
     const syncTimer = setInterval(() => {
-      offlineScoringDb.flushSyncQueue().catch(() => {});
+      if (AppState.currentState === 'active') {
+        offlineScoringDb.flushSyncQueue().catch(() => {});
+      }
     }, 20000);
+    const appStateSub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        cricketStore.syncFromSupabase();
+        offlineScoringDb.flushSyncQueue().catch(() => {});
+      }
+    });
     const unsubNav = navStore.subscribe(setRoute);
     const unsubAuth = authStore.subscribe(setCurrentUser);
 
@@ -155,6 +164,7 @@ export default function App() {
 
     return () => {
       clearInterval(syncTimer);
+      appStateSub.remove();
       unsubNav();
       unsubAuth();
       linkSub.remove();

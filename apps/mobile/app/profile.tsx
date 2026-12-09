@@ -123,6 +123,7 @@ export default function MobileProfileScreen() {
   const [savingPlayerEdit, setSavingPlayerEdit] = useState(false);
   const [selectedXIIds, setSelectedXIIds] = useState<string[]>([]);
   const [syncingXI, setSyncingXI] = useState(false);
+  const [playerAvailability, setPlayerAvailability] = useState<Record<string, 'Available' | 'Injured' | 'Rested'>>({});
 
   const loadCaptainSquad = async () => {
     const liveList = await fetchMobileLiveMatchesWithSnapshots();
@@ -862,13 +863,14 @@ export default function MobileProfileScreen() {
                 const currentRole = p.playing_role || p.role || 'Batsman';
                 const isEditingThis = editingPlayerId === p.id;
                 const isInXI = selectedXIIds.includes(p.id);
+                const avail = playerAvailability[p.id] || 'Available';
                 return (
                   <View key={p.id} style={[styles.roleOptionCard, { marginBottom: 8, borderColor: isInXI ? '#16A36A' : '#E2E8F0', borderWidth: isInXI ? 1.5 : 1 }]}>
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                       <View style={{ flex: 1 }}>
                         <Text style={styles.roleOptionTitle}>{p.full_name || p.name}</Text>
                         <Text style={styles.roleOptionSub}>
-                          {currentRole} • {p.batting_style || 'Right Hand'} • {p.city || currentUser.locality}
+                          {currentRole} • {p.batting_style || 'Right Hand'} • {avail} • {p.city || currentUser.locality}
                         </Text>
                       </View>
                       {p.avatar_url ? (
@@ -877,10 +879,34 @@ export default function MobileProfileScreen() {
                     </View>
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
                       <TouchableOpacity
+                        style={{
+                          backgroundColor: avail === 'Available' ? '#ECFDF5' : avail === 'Injured' ? '#FEE2E2' : '#FEF3C7',
+                          paddingHorizontal: 10,
+                          paddingVertical: 6,
+                          borderRadius: 8,
+                        }}
+                        onPress={() => {
+                          const order: Array<'Available' | 'Injured' | 'Rested'> = ['Available', 'Injured', 'Rested'];
+                          const next = order[(order.indexOf(avail) + 1) % order.length];
+                          setPlayerAvailability((prev) => ({ ...prev, [p.id]: next }));
+                          if (next === 'Injured' && isInXI) {
+                            setSelectedXIIds((prev) => prev.filter((id) => id !== p.id));
+                          }
+                        }}
+                      >
+                        <Text style={{ color: avail === 'Available' ? '#065F46' : avail === 'Injured' ? '#991B1B' : '#92400E', fontSize: 11, fontWeight: '800' }}>
+                          {avail}
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
                         style={{ backgroundColor: isInXI ? '#16A36A' : '#E2E8F0', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}
                         onPress={() => {
                           if (squadLockedLive) {
                             Alert.alert('Locked', 'Match is currently live; Playing XI cannot be modified.');
+                            return;
+                          }
+                          if (!isInXI && avail === 'Injured') {
+                            Alert.alert('Player Injured', 'Mark player as Available before adding to Playing XI.');
                             return;
                           }
                           if (isInXI) {

@@ -31,6 +31,8 @@ export default function MobileScorerScreen() {
   const [runs, setRuns] = useState(0);
   const [wickets, setWickets] = useState(0);
   const [balls, setBalls] = useState(0);
+  const [targetRuns, setTargetRuns] = useState<number | null>(null);
+  const [bowlerBallsMap, setBowlerBallsMap] = useState<Record<string, number>>({});
   const [pendingSync, setPendingSync] = useState(0);
   const [extraType, setExtraType] = useState<'none' | 'wide' | 'no_ball' | 'bye' | 'leg_bye'>('none');
   const [showWicketModal, setShowWicketModal] = useState(false);
@@ -120,6 +122,19 @@ export default function MobileScorerScreen() {
     setRuns(newTotalRuns);
     setWickets(newWickets);
     setBalls(newBalls);
+    if (isLegal) {
+      const nextBowlerBalls = (bowlerBallsMap[bowlerName] || 0) + 1;
+      setBowlerBallsMap((prev) => ({ ...prev, [bowlerName]: nextBowlerBalls }));
+      const activeMatch = availableMatches.find((m) => m.id === selectedMatchId);
+      const matchOvers = activeMatch?.overs || 20;
+      const maxBowlerOvers = Math.max(2, Math.floor(matchOvers / 5));
+      if (nextBowlerBalls === maxBowlerOvers * 6) {
+        Alert.alert(
+          'Bowler Spell Complete',
+          `${bowlerName} has completed the maximum ${maxBowlerOvers} overs quota for this ${matchOvers}-over match.`
+        );
+      }
+    }
     if (extraType === 'no_ball') setFreeHitActive(true);
     else if (isLegal) setFreeHitActive(false);
 
@@ -501,6 +516,15 @@ export default function MobileScorerScreen() {
           <Text style={styles.equationText}>
             CRR: {balls > 0 ? ((runs * 6) / balls).toFixed(2) : '0.00'} • Venue: {activeMatch?.venue || 'Main Ground'}
           </Text>
+          {targetRuns !== null && (
+            <Text style={[styles.equationText, { color: '#FDE047', fontWeight: '900', marginTop: 3 }]}>
+              {runs >= targetRuns
+                ? `🎉 Target Chased! (${runs}/${wickets})`
+                : `Target ${targetRuns} • Need ${Math.max(0, targetRuns - runs)} runs in ${Math.max(0, maxOvers * 6 - balls)} balls (RRR: ${
+                    maxOvers * 6 - balls > 0 ? (((targetRuns - runs) * 6) / (maxOvers * 6 - balls)).toFixed(2) : '0.00'
+                  })`}
+            </Text>
+          )}
         </View>
       </View>
         );
@@ -536,6 +560,7 @@ export default function MobileScorerScreen() {
               style={[styles.swapStrikeBtn, { backgroundColor: '#FEF3C7' }]}
               onPress={() => {
                 const target = runs + 1;
+                setTargetRuns(target);
                 setRuns(0);
                 setWickets(0);
                 setBalls(0);
@@ -546,6 +571,20 @@ export default function MobileScorerScreen() {
               }}
             >
               <Text style={[styles.swapStrikeText, { color: '#92400E' }]}>2nd Inn</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.swapStrikeBtn, { backgroundColor: '#EDE9FE' }]}
+              onPress={() => {
+                setTargetRuns(null);
+                setRuns(0);
+                setWickets(0);
+                setBalls(0);
+                setRecentOverBalls([]);
+                setBowlerBallsMap({});
+                Alert.alert('⚡ Super Over Started', '1-over tie-breaker active! Score 6 legal deliveries.');
+              }}
+            >
+              <Text style={[styles.swapStrikeText, { color: '#5B21B6' }]}>Super 1</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.swapStrikeBtn, { backgroundColor: '#16A36A' }]}
