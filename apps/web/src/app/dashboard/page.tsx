@@ -1766,13 +1766,22 @@ export default function OrganizerDashboardPage() {
                     <h3 className="text-lg font-black text-[#102D24]">Assigned Match Scorers</h3>
                     <p className="text-xs text-slate-500">Ensure each fixture has a certified digital scorer at the ground.</p>
                   </div>
-                  <button
-                    onClick={triggerScheduleBroadcast}
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => window.print()}
+                      className="bg-slate-100 hover:bg-slate-200 text-[#102D24] text-xs font-bold px-4 py-2 rounded-xl border border-slate-300 transition-colors cursor-pointer"
+                    >
+                      Print A4 Schedule
+                    </button>
+                    <button
+                      onClick={triggerScheduleBroadcast}
                     className="bg-[#102D24] hover:bg-[#16A36A] text-white font-bold px-4 py-2 rounded-xl text-xs flex items-center gap-1.5"
                   >
                     <Mail size={14} />
                     <span>Broadcast Schedule via Email</span>
                   </button>
+                  </div>
                 </div>
 
                 <div className="space-y-3">

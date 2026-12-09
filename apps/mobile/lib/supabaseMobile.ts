@@ -418,6 +418,16 @@ export async function completeMobileMatchInSupabase(payload: {
       }
     );
     if (res.ok) {
+      fetch(`${WEB_API_BASE}/api/notifications/send-email`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          to: 'cricketmitraofficial@gmail.com',
+          subject: `CricketMitra Match Result: ${payload.winMargin}`,
+          title: 'Official Match Result Recorded',
+          message: `Match ID: ${payload.matchId}\nResult: ${payload.winMargin}\n\nRecorded from the Ground Scorer Console and synced to Supabase.`,
+        }),
+      }).catch(() => {});
       // Auto-sync matches_played & matches_won in Supabase teams table
       fetch(
         `${SUPABASE_URL}/rest/v1/matches?id=eq.${encodeURIComponent(payload.matchId)}&select=team_a_id,team_b_id&limit=1`,
@@ -1206,17 +1216,22 @@ export async function createMobileMatchInSupabase(payload: {
     }
     const cleanVenue = payload.venue.trim() || 'Local Cricket Ground';
     const cleanUmpires = payload.umpires?.trim();
+    const tListRes = await fetch(`${SUPABASE_URL}/rest/v1/tournaments?select=id&limit=1`, { headers });
+    const tList = tListRes.ok ? await tListRes.json() : [];
+    const fallbackTournamentId = Array.isArray(tList) && tList[0]?.id ? tList[0].id : undefined;
     const res = await fetch(`${SUPABASE_URL}/rest/v1/matches`, {
       method: 'POST',
       headers,
       body: JSON.stringify({
+        ...(fallbackTournamentId ? { tournament_id: fallbackTournamentId } : {}),
+        match_number: Math.floor(Date.now() / 1000) % 1000,
         team_a_id: teamAId,
         team_b_id: teamBId,
         venue: cleanUmpires ? `${cleanVenue} • Umpires: ${cleanUmpires}` : cleanVenue,
         overs: payload.overs || 10,
         match_type: payload.matchType || `T${payload.overs || 10}`,
         ball_type: 'green_tennis',
-        status: 'upcoming',
+        status: 'scheduled',
         match_date: new Date().toISOString(),
       }),
     });

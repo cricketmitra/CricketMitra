@@ -1084,8 +1084,20 @@ export default function MobileProfileScreen() {
                               Alert.alert('Required', 'Player name cannot be empty.');
                               return;
                             }
-                            setSavingPlayerEdit(true);
                             const parsedJersey = parseInt(editPlayerJersey, 10);
+                            if (Number.isFinite(parsedJersey)) {
+                              const conflict = squadPlayers.find(
+                                (sp) => sp.id !== p.id && Number(sp.jersey_number) === parsedJersey
+                              );
+                              if (conflict) {
+                                Alert.alert(
+                                  'Jersey # Conflict',
+                                  `Jersey #${parsedJersey} is already assigned to ${conflict.full_name || conflict.name}. Please choose a different number.`
+                                );
+                                return;
+                              }
+                            }
+                            setSavingPlayerEdit(true);
                             const ok = await updateMobilePlayerInSupabase(p.id, {
                               full_name: editPlayerName.trim(),
                               playing_role: editPlayerRole,

@@ -1,10 +1,11 @@
 {
-  "versionCode": 83,
-  "versionName": "1.0.82",
+  "versionCode": 84,
+  "versionName": "1.0.83",
   "apkUrl": "https://cricketmitra.vercel.app/download",
   "changelog": [
-    "Completed 100% English (India) UI standardization across all share & tournament creation flows",
-    "Android Captain Squad: Bulk Player Add via comma or line-separated names",
-    "Production-ready Web + Android release v1.0.82"
+    "Published real tournament (Godda Premier League 2026) & Opening Match 1 in Supabase; fixed Android match_number & scheduled enum",
+    "Android Captain Squad: Jersey # conflict checker preventing duplicate squad numbers",
+    "Web Organizer: 1-click Print A4 Schedule + Post-Match Result Email Alert via Script.new",
+    "Added Supabase production performance indexes migration"
   ]
 }
