@@ -1085,6 +1085,8 @@ export async function updateMobilePlayerInSupabase(
     batting_style?: string;
     bowling_style?: string;
     avatar_url?: string;
+    jersey_number?: number;
+    phone?: string;
   }
 ): Promise<boolean> {
   try {
@@ -1095,6 +1097,10 @@ export async function updateMobilePlayerInSupabase(
     if (patch.batting_style) body.batting_style = patch.batting_style;
     if (patch.bowling_style) body.bowling_style = patch.bowling_style;
     if (patch.avatar_url) body.avatar_url = patch.avatar_url;
+    if (typeof patch.jersey_number === 'number' && !Number.isNaN(patch.jersey_number)) {
+      body.jersey_number = patch.jersey_number;
+    }
+    if (patch.phone !== undefined) body.phone = patch.phone;
     const res = await fetch(
       `${SUPABASE_URL}/rest/v1/players?id=eq.${encodeURIComponent(id)}`,
       {

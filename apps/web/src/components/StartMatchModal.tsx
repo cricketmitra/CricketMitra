@@ -183,6 +183,7 @@ export function StartMatchModal({
   const [ballType, setBallType] = useState(fixture?.ballType || 'Green Heavy Tennis');
   const [venue, setVenue] = useState(fixture?.venue || 'Gandhi Maidan, Sarotiya');
   const [scorerName, setScorerName] = useState(fixture?.scorer || 'Rajesh Kumar');
+  const [umpireNames, setUmpireNames] = useState('');
 
   // Toss state
   const [tossMethod, setTossMethod] = useState<'3d_coin' | 'manual'>('3d_coin');
@@ -602,6 +603,19 @@ export function StartMatchModal({
                     <option value="Praveen Das">Praveen Das (Sarotiya Youth Club)</option>
                     <option value="Organizer Self">Organizer Self (You)</option>
                   </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Field Umpire(s) Name (Optional — No Login ID Needed)
+                  </label>
+                  <input
+                    type="text"
+                    value={umpireNames}
+                    onChange={(e) => setUmpireNames(e.target.value)}
+                    placeholder="e.g. Virendra Paswan & Rajesh Soren"
+                    className="w-full text-xs font-bold bg-white border border-slate-300 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-[#16A36A] outline-none"
+                  />
                 </div>
               </div>
 

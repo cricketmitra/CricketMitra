@@ -117,6 +117,8 @@ export default function MobileProfileScreen() {
   const [editPlayerRole, setEditPlayerRole] = useState('Batsman');
   const [editPlayerBatting, setEditPlayerBatting] = useState('Right Hand');
   const [editPlayerBowling, setEditPlayerBowling] = useState('Right-arm Medium');
+  const [editPlayerJersey, setEditPlayerJersey] = useState('');
+  const [editPlayerPhone, setEditPlayerPhone] = useState('');
   const [savingPlayerEdit, setSavingPlayerEdit] = useState(false);
 
   const loadCaptainSquad = async () => {
@@ -845,6 +847,8 @@ export default function MobileProfileScreen() {
                             setEditPlayerRole(currentRole);
                             setEditPlayerBatting(p.batting_style || 'Right Hand');
                             setEditPlayerBowling(p.bowling_style || 'Right-arm Medium');
+                            setEditPlayerJersey(p.jersey_number ? String(p.jersey_number) : '');
+                            setEditPlayerPhone(p.phone || '');
                           }
                         }}
                       >
@@ -951,6 +955,28 @@ export default function MobileProfileScreen() {
                           onChangeText={setEditPlayerBowling}
                           placeholder="e.g. Right-arm Fast / Spin / None"
                         />
+                        <View style={{ flexDirection: 'row', gap: 8 }}>
+                          <View style={{ flex: 1 }}>
+                            <Text style={{ fontSize: 11, fontWeight: '800', color: '#334155', marginBottom: 4 }}>Jersey #</Text>
+                            <TextInput
+                              style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 8, padding: 8, color: '#0F172A' }}
+                              value={editPlayerJersey}
+                              onChangeText={setEditPlayerJersey}
+                              keyboardType="number-pad"
+                              placeholder="e.g. 18"
+                            />
+                          </View>
+                          <View style={{ flex: 2 }}>
+                            <Text style={{ fontSize: 11, fontWeight: '800', color: '#334155', marginBottom: 4 }}>Phone / WhatsApp</Text>
+                            <TextInput
+                              style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 8, padding: 8, color: '#0F172A' }}
+                              value={editPlayerPhone}
+                              onChangeText={setEditPlayerPhone}
+                              keyboardType="phone-pad"
+                              placeholder="Optional mobile"
+                            />
+                          </View>
+                        </View>
                         <TouchableOpacity
                           disabled={savingPlayerEdit}
                           style={{ backgroundColor: '#16A36A', paddingVertical: 9, borderRadius: 8, alignItems: 'center', marginTop: 4 }}
@@ -960,11 +986,14 @@ export default function MobileProfileScreen() {
                               return;
                             }
                             setSavingPlayerEdit(true);
+                            const parsedJersey = parseInt(editPlayerJersey, 10);
                             const ok = await updateMobilePlayerInSupabase(p.id, {
                               full_name: editPlayerName.trim(),
                               playing_role: editPlayerRole,
                               batting_style: editPlayerBatting,
                               bowling_style: editPlayerBowling.trim() || 'None',
+                              ...(Number.isFinite(parsedJersey) ? { jersey_number: parsedJersey } : {}),
+                              ...(editPlayerPhone.trim() ? { phone: editPlayerPhone.trim() } : {}),
                             });
                             setSavingPlayerEdit(false);
                             if (ok) {

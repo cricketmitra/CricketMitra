@@ -15,6 +15,15 @@ export function AiUmpireBotModal({ isOpen, onClose }: AiUmpireBotModalProps) {
     resolveUmpireQuery('Bowler limits in 10-over tennis match')
   );
 
+  React.useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const quickQuestions = [
@@ -55,6 +64,8 @@ export function AiUmpireBotModal({ isOpen, onClose }: AiUmpireBotModalProps) {
             </div>
           </div>
           <button
+            type="button"
+            aria-label="Close modal"
             onClick={onClose}
             className="p-1.5 rounded-full hover:bg-slate-700 text-slate-400 hover:text-white transition-colors"
           >

@@ -63,7 +63,25 @@ export function MatchPosterModal({
   const [copied, setCopied] = useState(false);
   const [downloading, setDownloading] = useState(false);
 
+  React.useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
+
+  const getShortCode = (name: string) =>
+    name
+      .trim()
+      .split(/\s+/)
+      .map((w) => w[0] || '')
+      .join('')
+      .slice(0, 3)
+      .toUpperCase() || 'TM';
 
   const whatsappMessage = `🏏 *CRICKETMITRA MATCH RESULT* 🏏
 🏆 *${tournamentName}*
@@ -111,6 +129,8 @@ https://cricketmitra.in/live`;
             <h3 className="font-bold text-white text-sm sm:text-base">Match Day Social Graphic & WhatsApp Ticker</h3>
           </div>
           <button
+            type="button"
+            aria-label="Close modal"
             onClick={onClose}
             className="p-1.5 rounded-full hover:bg-slate-700 text-slate-400 hover:text-white transition-colors"
           >
@@ -152,7 +172,7 @@ https://cricketmitra.in/live`;
               {/* Team A */}
               <div className="text-center p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20">
                 <span className="inline-block w-8 h-8 rounded-full bg-gradient-to-tr from-amber-500 to-yellow-600 text-white font-bold text-xs leading-8 shadow mb-1">
-                  SSK
+                  {getShortCode(teamA.name)}
                 </span>
                 <h4 className="font-bold text-sm text-white line-clamp-1">{teamA.name}</h4>
                 <div className="text-2xl font-black text-emerald-300 mt-1">{teamA.score}</div>
@@ -162,7 +182,7 @@ https://cricketmitra.in/live`;
               {/* Team B */}
               <div className="text-center p-2 rounded-lg bg-blue-500/10 border border-blue-500/20">
                 <span className="inline-block w-8 h-8 rounded-full bg-gradient-to-tr from-blue-600 to-cyan-600 text-white font-bold text-xs leading-8 shadow mb-1">
-                  MS
+                  {getShortCode(teamB.name)}
                 </span>
                 <h4 className="font-bold text-sm text-white line-clamp-1">{teamB.name}</h4>
                 <div className="text-2xl font-black text-slate-200 mt-1">{teamB.score}</div>
