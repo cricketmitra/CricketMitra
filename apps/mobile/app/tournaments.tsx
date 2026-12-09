@@ -120,20 +120,23 @@ export default function MobileTournamentsScreen() {
     if ((selectedTournament.advanceDeposit || 0) > 0 && utrNumber.trim().length < 8) {
       Alert.alert(
         'Mandatory Advance UTR Required',
-        `Host requires minimum advance ₹${selectedTournament.advanceDeposit} via UPI (${selectedTournament.organizerUpiId || 'sarotiya.sports@upi'}). Please enter your 12-digit UTR reference.`
+        `Organizer requires minimum advance ₹${selectedTournament.advanceDeposit} via UPI (${selectedTournament.organizerUpiId || 'sarotiya.sports@upi'}). Please enter your 12-digit UTR reference.`
       );
       return;
     }
 
-    const result = cricketStore.registerTeamForTournament(
-      selectedTournament.id,
-      teamName.trim(),
-      captainName.trim(),
-      captainPhone.trim(),
-      isReEntry
-    );
-
-    if (result.success) {
+    const submitMobileReg = async () => {
+      const result = cricketStore.registerTeamForTournament(
+        selectedTournament.id,
+        teamName.trim(),
+        captainName.trim(),
+        captainPhone.trim(),
+        isReEntry
+      );
+      if (!result.success) {
+        Alert.alert('Registration Blocked', result.message || 'Unable to register team.');
+        return;
+      }
       const hasUtr = utrNumber.trim().length > 0;
       const numericEntryFee = Number(String(selectedTournament.entryFee).replace(/[^0-9.]/g, '')) || 0;
       const paidAmt = hasUtr
@@ -157,8 +160,7 @@ export default function MobileTournamentsScreen() {
       if (!savedRemote.ok) {
         Alert.alert(
           'Registration Error',
-          savedRemote.error ||
-            'Could not save team registration to live database. Please check your connection and try again.'
+          savedRemote.error || 'Could not submit registration.'
         );
         return;
       }
@@ -172,8 +174,8 @@ export default function MobileTournamentsScreen() {
           tournamentName: selectedTournament.name,
         });
       }
-      Alert.alert('Success', result.message);
       setShowRegisterModal(false);
+      setSelectedTournament(null);
       setTeamName('');
       setCaptainName('');
       setCaptainPhone('');
@@ -181,9 +183,22 @@ export default function MobileTournamentsScreen() {
       setCaptainPassword('');
       setUtrNumber('');
       setIsReEntry(false);
-    } else {
-      Alert.alert('Rule Restriction', result.message);
+      Alert.alert('Submitted', result.message || 'Team registration submitted for Organizer review!');
+    };
+
+    if (isReEntry && !selectedTournament.rules.allowReEntry) {
+      Alert.alert(
+        '⚠️ Tournament Rule Warning',
+        'Strict Knockout is active (Team Re-Entry is disabled). Do you want to break/override this rule (Organizer authorized)?',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Break Rule (Override)', style: 'destructive', onPress: submitMobileReg },
+        ]
+      );
+      return;
     }
+
+    await submitMobileReg();
   };
 
   return (

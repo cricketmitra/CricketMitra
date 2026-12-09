@@ -553,18 +553,36 @@ export default function AdminCMSPage() {
     enableStrictRateLimiting: true,
   });
 
-  // --- 12. AUDIT LOGS ---
-  const [auditLogs, setAuditLogs] = useState([
-    { id: 'l1', action: 'TOURNAMENT_FEATURED', target: 'SPL 2026', user: 'admin@cricketmitra.in', timestamp: '5 mins ago' },
-    { id: 'l2', action: 'SCORER_ASSIGNMENT', target: 'Md. Imran -> SPL Match 7', user: 'admin@cricketmitra.in', timestamp: '25 mins ago' },
-    { id: 'l3', action: 'ORGANIZER_VERIFIED', target: 'Sarotiya Youth Cricket Club', user: 'admin@cricketmitra.in', timestamp: '1 hour ago' },
-    { id: 'l4', action: 'LOCALITY_ENABLED', target: 'Banka Sadar (Bihar)', user: 'admin@cricketmitra.in', timestamp: '3 hours ago' },
-  ]);
+  // --- 12. ACTIVITY LOGS (LIVE SUPABASE AUDIT TRAIL) ---
+  const [auditLogs, setAuditLogs] = useState<
+    Array<{ id: string; action: string; target: string; user: string; timestamp: string }>
+  >([]);
 
   // Auth bootstrap + Live Supabase hydration
   useEffect(() => {
     setAdminUser(getAdminSession());
     setCheckedAuth(true);
+
+    if (isSupabaseConfigured && supabase) {
+      supabase
+        .from('audit_logs')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(60)
+        .then(({ data }) => {
+          if (Array.isArray(data)) {
+            setAuditLogs(
+              data.map((row: any) => ({
+                id: row.id,
+                action: row.action || 'ACTIVITY',
+                target: row.details?.target || row.entity_id || 'System',
+                user: `${row.details?.actor || 'user'}${row.details?.role ? ` (${row.details.role})` : ''}`,
+                timestamp: row.created_at ? new Date(row.created_at).toLocaleString('en-IN') : 'Recent',
+              }))
+            );
+          }
+        });
+    }
 
     if (isSupabaseConfigured) {
       Promise.all([getTournaments(), getTeams(), getPlayers(), getAllMatches()]).then(
@@ -656,10 +674,24 @@ export default function AdminCMSPage() {
   };
 
   const addAuditLog = (action: string, target: string) => {
+    const actor = adminUser?.loginId || 'admin';
     setAuditLogs((prev) => [
-      { id: `l-${Date.now()}`, action, target, user: adminUser?.loginId || 'admin', timestamp: 'Just now' },
+      { id: `l-${Date.now()}`, action, target, user: actor, timestamp: new Date().toLocaleString('en-IN') },
       ...prev,
     ]);
+    if (isSupabaseConfigured && supabase) {
+      supabase
+        .from('audit_logs')
+        .insert([
+          {
+            action: action.slice(0, 90),
+            entity_type: 'admin_cms',
+            entity_id: target.slice(0, 90),
+            details: { actor, role: 'admin', target, platform: 'web' },
+          },
+        ])
+        .then(() => {});
+    }
   };
 
   // Helper actions
@@ -980,7 +1012,7 @@ export default function AdminCMSPage() {
     { id: 'matches', label: 'Matches', icon: Calendar, count: matches.length },
     { id: 'registrations', label: 'Registrations', icon: CheckCircle2, count: pendingRegistrationsCount },
     { id: 'users', label: 'Users & Roles', icon: KeyRound, count: managedOfficials.length },
-    { id: 'audit', label: 'Audit Trail', icon: Layers, count: auditLogs.length },
+    { id: 'audit', label: 'Activity Logs', icon: Layers, count: auditLogs.length },
     { id: 'settings', label: 'Settings', icon: Settings },
   ];
 

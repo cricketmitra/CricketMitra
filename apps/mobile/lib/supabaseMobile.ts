@@ -418,6 +418,12 @@ export async function completeMobileMatchInSupabase(payload: {
       }
     );
     if (res.ok) {
+      logMobileAuditEvent({
+        action: payload.winMargin.toLowerCase().includes('walkover') ? 'MATCH_WALKOVER' : 'MATCH_COMPLETED',
+        entityType: 'match',
+        entityId: payload.matchId,
+        target: payload.winMargin,
+      });
       fetch(`${WEB_API_BASE}/api/notifications/send-email`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1549,6 +1555,50 @@ export async function fetchMobileTournaments(): Promise<any[]> {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/tournaments?select=*&order=created_at.desc`, {
       headers,
     });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return Array.isArray(data) ? data : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function logMobileAuditEvent(payload: {
+  action: string;
+  entityType: string;
+  entityId: string;
+  actor?: string;
+  role?: string;
+  target?: string;
+}): Promise<void> {
+  try {
+    await fetch(`${SUPABASE_URL}/rest/v1/audit_logs`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        action: payload.action.slice(0, 90),
+        entity_type: payload.entityType.slice(0, 45),
+        entity_id: payload.entityId.slice(0, 90),
+        details: {
+          actor: payload.actor || 'mobile_user',
+          role: payload.role || 'official',
+          target: payload.target || payload.entityId,
+          platform: 'android',
+          loggedAt: new Date().toISOString(),
+        },
+      }),
+    });
+  } catch {
+    // non-blocking audit log
+  }
+}
+
+export async function fetchMobileAuditLogs(): Promise<any[]> {
+  try {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/audit_logs?select=*&order=created_at.desc&limit=50`,
+      { headers }
+    );
     if (!res.ok) return [];
     const data = await res.json();
     return Array.isArray(data) ? data : [];

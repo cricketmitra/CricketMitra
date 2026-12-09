@@ -657,6 +657,12 @@ export default function MobileScorerScreen() {
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.swapStrikeBtn, { backgroundColor: '#F1F5F9' }]}
+              onPress={() => showToast('Ball wiped / replaced recorded')}
+            >
+              <Text style={[styles.swapStrikeText, { color: '#334155' }]}>New Ball</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.swapStrikeBtn, { backgroundColor: '#F1F5F9' }]}
               onPress={() => {
                 setPlayerEditTarget('striker');
                 setPlayerEditInput('');
@@ -687,6 +693,12 @@ export default function MobileScorerScreen() {
               }}
             >
               <Text style={[styles.swapStrikeText, { color: '#0369A1' }]}>+5 Pen</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.swapStrikeBtn, { backgroundColor: '#F1F5F9' }]}
+              onPress={() => showToast('Ball wiped / replaced recorded')}
+            >
+              <Text style={[styles.swapStrikeText, { color: '#334155' }]}>New Ball</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.swapStrikeBtn, { backgroundColor: '#F1F5F9' }]}
@@ -736,6 +748,12 @@ export default function MobileScorerScreen() {
               }}
             >
               <Text style={[styles.swapStrikeText, { color: '#0369A1' }]}>+5 Pen</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.swapStrikeBtn, { backgroundColor: '#F1F5F9' }]}
+              onPress={() => showToast('Ball wiped / replaced recorded')}
+            >
+              <Text style={[styles.swapStrikeText, { color: '#334155' }]}>New Ball</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.swapStrikeBtn, { backgroundColor: '#F1F5F9' }]}

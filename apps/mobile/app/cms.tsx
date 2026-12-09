@@ -39,6 +39,7 @@ import {
   updateMobileRegistrationStatus,
   updateMobileTournamentInSupabase,
   uploadMobileMediaToDrive,
+  fetchMobileAuditLogs,
 } from '../lib/supabaseMobile';
 
 export type CmsSection =
@@ -77,6 +78,7 @@ export default function MobileCmsScreen({
   const [teams, setTeams] = useState<any[]>([]);
   const [players, setPlayers] = useState<any[]>([]);
   const [accounts, setAccounts] = useState<any[]>([]);
+  const [auditLogs, setAuditLogs] = useState<any[]>([]);
 
   const [tournamentFilter, setTournamentFilter] = useState<'all' | 'published' | 'draft' | 'completed'>('all');
   const [regFilter, setRegFilter] = useState<'all' | 'pending' | 'approved' | 'rejected'>('all');
@@ -120,7 +122,7 @@ export default function MobileCmsScreen({
   const loadData = async () => {
     setLoading(true);
     try {
-      const [r, t, m, tm, p, a, settings] = await Promise.all([
+      const [r, t, m, tm, p, a, settings, logs] = await Promise.all([
         fetchMobileRegistrations(),
         fetchSupabaseTournaments(),
         fetchMobileMatches(),
@@ -128,6 +130,7 @@ export default function MobileCmsScreen({
         fetchSupabasePlayers(),
         fetchMobileManagedAccounts(),
         fetchMobilePlatformSettings(),
+        fetchMobileAuditLogs(),
       ]);
       const hostTourn = (currentUser.teams?.[0] || '').trim().toLowerCase();
       const isScopedHost =
@@ -165,6 +168,7 @@ export default function MobileCmsScreen({
       setTeams(Array.isArray(tm) ? tm : []);
       setPlayers(Array.isArray(p) ? p : []);
       setAccounts(Array.isArray(a) ? a : []);
+      setAuditLogs(Array.isArray(logs) ? logs : []);
       if (settings) {
         if (settings.site_name) setSiteNameSetting(settings.site_name);
         if (settings.contact_email || settings.support_email) {
@@ -1101,22 +1105,28 @@ export default function MobileCmsScreen({
         </View>
       )}
 
-      {/* AUDIT TRAIL */}
+      {/* ACTIVITY LOGS */}
       {section === 'audit' && (
         <View>
-          <Text style={styles.sectionTitle}>Recent Activity Audit Trail</Text>
-          {regs.slice(0, 8).map((r) => (
-            <View key={`aud-reg-${r.id}`} style={styles.card}>
-              <Text style={styles.itemTitle}>Registration: {r.team_name}</Text>
-              <Text style={styles.label}>Status: {r.status} • Captain: {r.captain_name}</Text>
+          <Text style={styles.sectionTitle}>User Activity Logs (Who Did What &amp; When)</Text>
+          {auditLogs.length === 0 ? (
+            <View style={styles.card}>
+              <Text style={styles.label}>No recorded activity logs yet. Actions across Web &amp; App will appear here.</Text>
             </View>
-          ))}
-          {matches.slice(0, 6).map((m) => (
-            <View key={`aud-mat-${m.id}`} style={styles.card}>
-              <Text style={styles.itemTitle}>Match Fixture: {m.round_name || m.match_type}</Text>
-              <Text style={styles.label}>Status: {m.status} • {m.venue}</Text>
-            </View>
-          ))}
+          ) : (
+            auditLogs.map((log) => (
+              <View key={log.id} style={styles.card}>
+                <Text style={styles.itemTitle}>{log.action}</Text>
+                <Text style={styles.label}>
+                  Actor: {log.details?.actor || 'user'} ({log.details?.role || 'official'}) • {log.details?.platform || 'web'}
+                </Text>
+                <Text style={styles.label}>Target: {log.details?.target || log.entity_id}</Text>
+                <Text style={styles.label}>
+                  Time: {log.created_at ? new Date(log.created_at).toLocaleString('en-IN') : 'Recent'}
+                </Text>
+              </View>
+            ))
+          )}
         </View>
       )}
     </ScrollView>

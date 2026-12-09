@@ -1,9 +1,10 @@
 {
-  "versionCode": 90,
-  "versionName": "1.0.89",
+  "versionCode": 91,
+  "versionName": "1.0.90",
   "apkUrl": "https://cricketmitra.vercel.app/download",
   "changelog": [
-    "Android Tournaments: Added separate English (Default) & Hindi Rules tabs in Rules & Details modal",
-    "Android Scorer: Added live Powerplay Active banner (Overs 1-3) & Rule-Override Audit Log indicator"
+    "Added persistent Supabase User Activity Logs (Who Did What & When) across Web Admin & Android CMS",
+    "Android Tournaments: Added Re-Entry Rule Violation Warning + Override/Break Confirmation",
+    "Android Scorer: Added New Ball / Ball Replaced marker button"
   ]
 }

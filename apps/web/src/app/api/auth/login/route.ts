@@ -50,19 +50,29 @@ export async function POST(req: Request) {
       );
     }
 
+    const headers = {
+      apikey: cfg.key,
+      Authorization: `Bearer ${cfg.key}`,
+    };
+
     const failState = failedLoginMap.get(safeId);
     if (failState && failState.blockedUntil > Date.now()) {
       const waitMin = Math.ceil((failState.blockedUntil - Date.now()) / 60000);
+      fetch(`${cfg.url}/rest/v1/audit_logs`, {
+        method: 'POST',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'LOGIN_LOCKED_BRUTE_FORCE',
+          entity_type: 'auth',
+          entity_id: safeId.slice(0, 90),
+          details: { actor: safeId, target: '5 failed password attempts', platform: 'web' },
+        }),
+      }).catch(() => {});
       return NextResponse.json(
         { success: false, message: `Too many failed attempts. Try again in ${waitMin} min(s) or use Email & OTP.` },
         { status: 429 }
       );
     }
-
-    const headers = {
-      apikey: cfg.key,
-      Authorization: `Bearer ${cfg.key}`,
-    };
 
     // 1. Check organizer_managed_accounts on server (never return password hash to client)
     const managedRes = await fetch(
@@ -91,6 +101,16 @@ export async function POST(req: Request) {
           );
         }
         failedLoginMap.delete(safeId);
+        fetch(`${cfg.url}/rest/v1/audit_logs`, {
+          method: 'POST',
+          headers: { ...headers, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'USER_LOGIN',
+            entity_type: 'auth',
+            entity_id: String(acc.username || safeId).slice(0, 90),
+            details: { actor: acc.username, role: acc.role, target: 'Signed In', platform: 'web' },
+          }),
+        }).catch(() => {});
         return NextResponse.json({
           success: true,
           user: {
