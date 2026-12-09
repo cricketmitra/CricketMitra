@@ -142,6 +142,7 @@ export async function POST(req: Request) {
     if (action === 'request') {
       const email = String(body?.email || '').trim();
       const accountName = String(body?.name || 'Account Holder').trim().slice(0, 80);
+      const purpose = body?.purpose === 'login' ? 'login' : 'reset';
 
       if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         return NextResponse.json({ success: false, error: 'A valid recipient email is required.' }, { status: 400 });
@@ -160,11 +161,16 @@ export async function POST(req: Request) {
       const otp = String(crypto.randomInt(100000, 1000000));
       const otpHash = hashOtp(key, otp);
 
+      const isLoginOtp = purpose === 'login';
       const dispatch = await sendEmailViaGoogleAppsScript({
         to: email,
-        subject: 'CricketMitra Password Reset OTP 🔐',
-        title: 'Security Verification Code',
-        message: `Hello ${accountName},\n\nYour 6-digit CricketMitra password reset OTP is: ${otp}\n\nThis code expires in 10 minutes and can only be used once. Do not share this code with anyone.`,
+        subject: isLoginOtp
+          ? 'CricketMitra Login Verification OTP 🔐'
+          : 'CricketMitra Password Reset OTP 🔐',
+        title: isLoginOtp ? 'Sign-In Verification Code' : 'Security Verification Code',
+        message: isLoginOtp
+          ? `Hello ${accountName},\n\nYour 6-digit CricketMitra login verification OTP is: ${otp}\n\nThis code expires in 10 minutes and can only be used once. If you did not try to sign in, you can safely ignore this email.`
+          : `Hello ${accountName},\n\nYour 6-digit CricketMitra password reset OTP is: ${otp}\n\nThis code expires in 10 minutes and can only be used once. Do not share this code with anyone.`,
       });
 
       if (!dispatch.success) {

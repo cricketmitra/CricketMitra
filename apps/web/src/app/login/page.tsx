@@ -90,6 +90,7 @@ function LoginFormContent() {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               action: 'request',
+              purpose: 'login',
               identifier: cleanEmail,
               email: cleanEmail,
               name: cleanEmail.split('@')[0],
@@ -99,19 +100,19 @@ function LoginFormContent() {
           setIsLoading(false);
           if (!otpRes.ok || !otpJson?.success) {
             if (otpJson?.retryAfterSeconds) setCooldownSec(Number(otpJson.retryAfterSeconds));
-            setErrorMessage(otpJson?.error || 'Failed to send Email OTP.');
+            setErrorMessage(otpJson?.error || 'Failed to send OTP.');
             return;
           }
           setOtpSent(true);
           setCooldownSec(Number(otpJson.cooldownSeconds || 60));
         } catch (err: any) {
           setIsLoading(false);
-          setErrorMessage(err?.message || 'Failed to send Email OTP.');
+          setErrorMessage(err?.message || 'Failed to send OTP.');
         }
       } else {
         if (!/^\d{6}$/.test(otpCode.trim())) {
           setIsLoading(false);
-          setErrorMessage('Please enter the 6-digit Email OTP code.');
+          setErrorMessage('Please enter the 6-digit OTP code.');
           return;
         }
         try {
@@ -127,7 +128,7 @@ function LoginFormContent() {
           const verifyJson = await verifyRes.json();
           if (!verifyRes.ok || !verifyJson?.success) {
             setIsLoading(false);
-            setErrorMessage(verifyJson?.error || 'Invalid or expired Email OTP.');
+            setErrorMessage(verifyJson?.error || 'Invalid or expired OTP.');
             return;
           }
           const res = await loginWithVerifiedEmailAsync(cleanEmail);
@@ -199,7 +200,7 @@ function LoginFormContent() {
                 : 'hover:text-[#102D24]'
             }`}
           >
-            Email & Email OTP
+            Email & OTP
           </button>
         </div>
 
@@ -289,7 +290,7 @@ function LoginFormContent() {
               ) : (
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <label className="block font-bold text-slate-700">Enter 6-Digit Email OTP</label>
+                    <label className="block font-bold text-slate-700">Enter 6-Digit OTP</label>
                     <button
                       type="button"
                       onClick={() => {

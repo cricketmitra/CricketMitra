@@ -879,7 +879,7 @@ export default function MobileProfileScreen() {
                   style={{ flex: 1, paddingVertical: 8, borderRadius: 8, backgroundColor: loginMethod === 'email_otp' ? '#FFFFFF' : 'transparent', alignItems: 'center' }}
                   onPress={() => setLoginMethod('email_otp')}
                 >
-                  <Text style={{ fontSize: 12, fontWeight: '700', color: loginMethod === 'email_otp' ? '#102D24' : '#64748B' }}>Email & Email OTP</Text>
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: loginMethod === 'email_otp' ? '#102D24' : '#64748B' }}>Email & OTP</Text>
                 </TouchableOpacity>
               </View>
 
@@ -973,7 +973,7 @@ export default function MobileProfileScreen() {
                   />
                   {loginOtpSent && (
                     <>
-                      <Text style={styles.toolSub}>6-Digit Email OTP</Text>
+                      <Text style={styles.toolSub}>6-Digit OTP</Text>
                       <TextInput
                         style={{
                           backgroundColor: '#F8FAFC',
@@ -984,7 +984,7 @@ export default function MobileProfileScreen() {
                           marginBottom: 8,
                           color: '#0F172A',
                         }}
-                        placeholder="Enter 6-digit Email OTP"
+                        placeholder="Enter 6-digit OTP"
                         value={loginOtp}
                         onChangeText={setLoginOtp}
                         keyboardType="number-pad"
@@ -1011,9 +1011,9 @@ export default function MobileProfileScreen() {
                         setLoginLoading(false);
                         if (reqRes.success) {
                           setLoginOtpSent(true);
-                          Alert.alert('Email OTP Sent', `A 6-digit OTP has been sent to ${loginEmail.trim()}.`);
+                          Alert.alert('OTP Sent', `A 6-digit OTP has been sent to ${loginEmail.trim()}.`);
                         } else {
-                          Alert.alert('OTP Error', reqRes.error || 'Failed to send Email OTP.');
+                          Alert.alert('OTP Error', reqRes.error || 'Failed to send OTP.');
                         }
                       } else {
                         const res = await loginMobileWithEmailOtp(loginEmail, loginOtp);
@@ -1044,7 +1044,7 @@ export default function MobileProfileScreen() {
                     }}
                   >
                     <Text style={[styles.switchRoleBtnText, { flex: 0, color: '#FFFFFF' }]}>
-                      {loginLoading ? 'Please wait...' : loginOtpSent ? 'Verify Email OTP & Sign In' : 'Send Email OTP'}
+                      {loginLoading ? 'Please wait...' : loginOtpSent ? 'Verify OTP & Sign In' : 'Send OTP'}
                     </Text>
                   </TouchableOpacity>
                 </>
@@ -1540,7 +1540,7 @@ export default function MobileProfileScreen() {
               {adminTab === 'accounts' && (
                 <View>
                   <View style={[styles.roleOptionCard, { marginBottom: 12, backgroundColor: '#F8FAFC' }]}>
-                    <Text style={styles.roleOptionTitle}>Create Host / Scorer / Captain ID</Text>
+                    <Text style={styles.roleOptionTitle}>Create Organizer / Scorer / Captain ID</Text>
                     <View style={{ flexDirection: 'row', gap: 6, marginVertical: 8 }}>
                       {(['organizer', 'scorer', 'team_manager'] as const).map((r) => (
                         <TouchableOpacity
@@ -1555,7 +1555,7 @@ export default function MobileProfileScreen() {
                           }}
                         >
                           <Text style={{ fontSize: 10, fontWeight: '800', color: newAccRole === r ? '#FFFFFF' : '#334155' }}>
-                            {r === 'organizer' ? 'HOST' : r === 'team_manager' ? 'CAPTAIN' : 'SCORER'}
+                            {r === 'organizer' ? 'ORGANIZER' : r === 'team_manager' ? 'CAPTAIN' : 'SCORER'}
                           </Text>
                         </TouchableOpacity>
                       ))}

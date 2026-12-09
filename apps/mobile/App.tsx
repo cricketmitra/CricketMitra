@@ -289,7 +289,7 @@ export default function App() {
                     }}
                   >
                     <Text style={{ fontSize: 12, fontWeight: '800', color: gateMethod === 'email_otp' ? '#102D24' : '#64748B' }}>
-                      Email & Email OTP
+                      Email & OTP
                     </Text>
                   </TouchableOpacity>
                 </View>
@@ -398,7 +398,7 @@ export default function App() {
                     {gateOtpSent && (
                       <>
                         <Text style={{ fontSize: 12, fontWeight: '800', color: '#334155' }}>
-                          6-DIGIT EMAIL OTP
+                          6-DIGIT OTP
                         </Text>
                         <TextInput
                           style={{
@@ -409,7 +409,7 @@ export default function App() {
                             padding: 12,
                             color: '#0F172A',
                           }}
-                          placeholder="Enter 6-digit Email OTP"
+                          placeholder="Enter 6-digit OTP"
                           value={gateOtp}
                           onChangeText={setGateOtp}
                           keyboardType="number-pad"
@@ -436,9 +436,9 @@ export default function App() {
                           setGateLoading(false);
                           if (reqRes.success) {
                             setGateOtpSent(true);
-                            Alert.alert('Email OTP Sent', `A 6-digit OTP has been sent to ${gateEmail.trim()}.`);
+                            Alert.alert('OTP Sent', `A 6-digit OTP has been sent to ${gateEmail.trim()}.`);
                           } else {
-                            Alert.alert('OTP Error', reqRes.error || 'Failed to send Email OTP.');
+                            Alert.alert('OTP Error', reqRes.error || 'Failed to send OTP.');
                           }
                         } else {
                           const res = await loginMobileWithEmailOtp(gateEmail, gateOtp);
@@ -462,7 +462,7 @@ export default function App() {
                             setGateOtpSent(false);
                             setGuestBypass(false);
                           } else {
-                            Alert.alert('Verification Failed', res.error || 'Invalid or expired Email OTP.');
+                            Alert.alert('Verification Failed', res.error || 'Invalid or expired OTP.');
                           }
                         }
                       }}
@@ -475,7 +475,7 @@ export default function App() {
                       }}
                     >
                       <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '900' }}>
-                        {gateLoading ? 'Please wait...' : gateOtpSent ? 'Verify Email OTP & Sign In' : 'Send Email OTP'}
+                        {gateLoading ? 'Please wait...' : gateOtpSent ? 'Verify OTP & Sign In' : 'Send OTP'}
                       </Text>
                     </TouchableOpacity>
                   </>
@@ -566,7 +566,7 @@ export default function App() {
                   color: currentUser.role === 'spectator' ? '#FFFFFF' : '#102D24',
                 }}
               >
-                {currentUser.role === 'spectator' ? 'SIGN IN' : currentUser.role.toUpperCase()}
+                {currentUser.role === 'spectator' ? 'SIGN IN' : currentUser.role === 'host' ? 'ORGANIZER' : currentUser.role.toUpperCase()}
               </Text>
             </TouchableOpacity>
           </View>
@@ -616,7 +616,7 @@ export default function App() {
                           {currentUser.name}
                         </Text>
                         <Text style={{ color: '#86EFAC', fontSize: 11, fontWeight: '800', marginTop: 2 }}>
-                          {currentUser.role === 'spectator' ? 'GUEST VIEWER' : currentUser.role.toUpperCase()}
+                          {currentUser.role === 'spectator' ? 'GUEST VIEWER' : currentUser.role === 'host' ? 'ORGANIZER' : currentUser.role.toUpperCase()}
                         </Text>
                       </View>
                     </View>
@@ -634,7 +634,7 @@ export default function App() {
                     >
                       <Ionicons name="log-in-outline" size={20} color="#FFFFFF" />
                       <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 13 }}>
-                        Sign In (Admin / Host / Scorer / Captain)
+                        Sign In (Admin / Organizer / Scorer / Captain)
                       </Text>
                     </TouchableOpacity>
                   ) : null}
@@ -685,14 +685,14 @@ export default function App() {
                   {currentUser.role === 'host' && (
                     <View style={{ marginBottom: 14 }}>
                       <Text style={{ fontSize: 11, fontWeight: '900', color: '#B45309', marginBottom: 6 }}>
-                        TOURNAMENT HOST
+                        TOURNAMENT ORGANIZER
                       </Text>
                       <TouchableOpacity
                         onPress={() => navigateFromDrawer('cms_dashboard')}
                         style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
                       >
                         <Ionicons name="grid-outline" size={18} color="#102D24" />
-                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Dashboard</Text>
+                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Overview</Text>
                       </TouchableOpacity>
                       <TouchableOpacity
                         onPress={() => navigateFromDrawer('cms_tournaments')}
@@ -708,25 +708,40 @@ export default function App() {
                         <Ionicons name="checkmark-done-outline" size={18} color="#102D24" />
                         <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Team Approvals</Text>
                       </TouchableOpacity>
-                      {[
-                        { label: 'Schedule Match', icon: 'calendar-outline' as const, action: 'host_schedule_match' as const },
-                        { label: 'Scorer Accounts', icon: 'person-add-outline' as const, action: 'host_create_scorer' as const },
-                      ].map((item) => (
-                        <TouchableOpacity
-                          key={item.action}
-                          onPress={() => openActionFromDrawer(item.action)}
-                          style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
-                        >
-                          <Ionicons name={item.icon} size={18} color="#102D24" />
-                          <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>{item.label}</Text>
-                        </TouchableOpacity>
-                      ))}
+                      <TouchableOpacity
+                        onPress={() => openActionFromDrawer('host_schedule_match')}
+                        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
+                      >
+                        <Ionicons name="calendar-outline" size={18} color="#102D24" />
+                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Match Schedule</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={() => openActionFromDrawer('host_create_scorer')}
+                        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
+                      >
+                        <Ionicons name="person-add-outline" size={18} color="#102D24" />
+                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Ground Scorers</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={() => openActionFromDrawer('host_dashboard')}
+                        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
+                      >
+                        <Ionicons name="options-outline" size={18} color="#102D24" />
+                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Tournament Rules &amp; Ledger</Text>
+                      </TouchableOpacity>
                       <TouchableOpacity
                         onPress={() => navigateFromDrawer('live')}
                         style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
                       >
                         <Ionicons name="radio-outline" size={18} color="#DC2626" />
                         <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Live Matches</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={() => navigateFromDrawer('cms_settings')}
+                        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
+                      >
+                        <Ionicons name="settings-outline" size={18} color="#102D24" />
+                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Tools &amp; Settings</Text>
                       </TouchableOpacity>
                     </View>
                   )}
@@ -750,6 +765,20 @@ export default function App() {
                         <Ionicons name="create-outline" size={18} color="#16A36A" />
                         <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Ground Scorer Console</Text>
                       </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={() => navigateFromDrawer('live')}
+                        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
+                      >
+                        <Ionicons name="radio-outline" size={18} color="#DC2626" />
+                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Live Matches</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={() => navigateFromDrawer('edit_profile')}
+                        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
+                      >
+                        <Ionicons name="settings-outline" size={18} color="#102D24" />
+                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Settings</Text>
+                      </TouchableOpacity>
                     </View>
                   )}
 
@@ -762,54 +791,44 @@ export default function App() {
                         onPress={() => openActionFromDrawer('captain_dashboard')}
                         style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
                       >
-                        <Ionicons name="shield-checkmark-outline" size={18} color="#102D24" />
-                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Team Profile &amp; Logo</Text>
+                        <Ionicons name="grid-outline" size={18} color="#102D24" />
+                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Team Overview</Text>
                       </TouchableOpacity>
                       <TouchableOpacity
                         onPress={() => openActionFromDrawer('captain_team')}
                         style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
                       >
                         <Ionicons name="people-outline" size={18} color="#16A36A" />
-                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Squad &amp; Duplicate Finder</Text>
+                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>My Squad &amp; Player Profiles</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={() => openActionFromDrawer('captain_team')}
+                        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
+                      >
+                        <Ionicons name="list-outline" size={18} color="#0369A1" />
+                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Playing XI &amp; Toss</Text>
                       </TouchableOpacity>
                       <TouchableOpacity
                         onPress={() => navigateFromDrawer('tournaments')}
                         style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
                       >
                         <Ionicons name="trophy-outline" size={18} color="#D97706" />
-                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Join Tournament &amp; Rules</Text>
+                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Joined Tournaments</Text>
                       </TouchableOpacity>
                       <TouchableOpacity
                         onPress={() => navigateFromDrawer('live')}
                         style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
                       >
                         <Ionicons name="radio-outline" size={18} color="#DC2626" />
-                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Live Matches</Text>
+                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Team Matches</Text>
                       </TouchableOpacity>
-                    </View>
-                  )}
-
-                  {(currentUser.role as string) === 'player' && (
-                    <View style={{ marginBottom: 14 }}>
-                      <Text style={{ fontSize: 11, fontWeight: '900', color: '#7C3AED', marginBottom: 6 }}>
-                        PLAYER CAREER &amp; ID
-                      </Text>
-                      {[
-                        { label: 'My Career Profile & Stats', icon: 'person-circle-outline' as const, route: 'profile' as const },
-                        { label: 'All Players & Archetypes', icon: 'people-outline' as const, route: 'players' as const },
-                        { label: 'Top 10 Leaderboards', icon: 'podium-outline' as const, route: 'rankings' as const },
-                        { label: 'Live Matches', icon: 'radio-outline' as const, route: 'live' as const },
-                        { label: 'Tournaments', icon: 'trophy-outline' as const, route: 'tournaments' as const },
-                      ].map((item) => (
-                        <TouchableOpacity
-                          key={item.route}
-                          onPress={() => navigateFromDrawer(item.route)}
-                          style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
-                        >
-                          <Ionicons name={item.icon} size={18} color="#7C3AED" />
-                          <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>{item.label}</Text>
-                        </TouchableOpacity>
-                      ))}
+                      <TouchableOpacity
+                        onPress={() => navigateFromDrawer('edit_profile')}
+                        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
+                      >
+                        <Ionicons name="shield-checkmark-outline" size={18} color="#102D24" />
+                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Team Profile &amp; Settings</Text>
+                      </TouchableOpacity>
                     </View>
                   )}
 

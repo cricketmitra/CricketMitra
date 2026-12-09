@@ -78,6 +78,7 @@ export default function ForgotPasswordPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'request',
+          purpose: 'reset',
           identifier: identifier.trim(),
           email: recipientEmail,
           name: res.name,
@@ -176,7 +177,7 @@ export default function ForgotPasswordPage() {
           Reset Your Password
         </h1>
         <p className="text-xs sm:text-sm text-slate-500 max-w-md mx-auto">
-          Verify your identity via Email OTP to reset your account password and restore access to your dashboard.
+          Verify your identity via OTP to reset your account password and restore access to your dashboard.
         </p>
       </div>
 
@@ -228,7 +229,7 @@ export default function ForgotPasswordPage() {
                 <span>Verifying Account & Sending Code...</span>
               ) : (
                 <>
-                  <span>Send Verification Code (Email OTP)</span>
+                  <span>Send Verification Code (OTP)</span>
                   <ArrowRight size={16} />
                 </>
               )}
@@ -246,7 +247,7 @@ export default function ForgotPasswordPage() {
 
             <div>
               <label className="block font-bold text-slate-700 uppercase mb-1">
-                Enter 6-Digit Email OTP *
+                Enter 6-Digit OTP *
               </label>
               <input
                 type="text"

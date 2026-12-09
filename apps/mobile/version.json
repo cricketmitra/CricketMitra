@@ -1,10 +1,11 @@
 {
-  "versionCode": 75,
-  "versionName": "1.0.74",
+  "versionCode": 76,
+  "versionName": "1.0.75",
   "apkUrl": "https://cricketmitra.vercel.app/download",
   "changelog": [
-    "Added Email & Email OTP login tab on initial Android Sign-In screen",
-    "Fixed Android keyboard auto-space on Email/Login ID input",
-    "100% Web & Android parity across all roles & zero dummy data"
+    "Fixed Login OTP email subject/message (Login Verification OTP vs Password Reset OTP)",
+    "Standardized UI labels: Email & OTP and Tournament Organizer across Web & Android",
+    "Role parity: Admin, Organizer, Captain (manages full Player profiles), and Scorer (managed by Organizer)",
+    "Synced Android Drawer menus with Web Dashboard options"
   ]
 }

@@ -827,7 +827,7 @@ export default function OrganizerDashboardPage() {
     { id: 'tournaments', label: 'My Tournaments', icon: Trophy, count: myTournaments.length },
     { id: 'teams', label: 'Team Approvals', icon: Users, count: pendingAppsCount, badgeColor: 'bg-amber-400 text-black' },
     { id: 'fixtures', label: 'Match Schedule', icon: Calendar, count: fixtures.length },
-    { id: 'scorers', label: 'Scorers & Umpires', icon: UserPlus, count: managedAccounts.filter((a) => a.role === 'scorer' || a.role === 'umpire').length },
+    { id: 'scorers', label: 'Ground Scorers', icon: UserPlus, count: managedAccounts.filter((a) => a.role === 'scorer').length },
     { id: 'rules', label: 'Tournament Rules', icon: SlidersHorizontal },
     { id: 'budget', label: 'Fees & Ledger', icon: Wallet },
     { id: 'settings', label: 'Tools & Settings', icon: Settings },
@@ -837,7 +837,7 @@ export default function OrganizerDashboardPage() {
     return (
       <RoleRestrictedNotice
         requiredRole="organizer"
-        roleTitle="Tournament Host & Organizer"
+        roleTitle="Tournament Organizer"
         currentSession={session}
       />
     );
@@ -2044,14 +2044,13 @@ export default function OrganizerDashboardPage() {
                       <div className="grid grid-cols-3 gap-2">
                         {[
                           { id: 'scorer', label: 'Ground Scorer', desc: 'Live Ball-by-Ball' },
-                          { id: 'umpire', label: 'Field Umpire', desc: 'Toss & Decision Review' },
-                          { id: 'organizer', label: 'Co-Host / Official', desc: 'Tournament Support' },
+                          { id: 'organizer', label: 'Co-Organizer', desc: 'Tournament Support' },
                         ].map((r) => (
                           <button
                             key={r.id}
                             type="button"
                             onClick={() => {
-                              const prefix = r.id === 'umpire' ? 'umpire_' : r.id === 'organizer' ? 'host_' : 'scorer_';
+                              const prefix = r.id === 'organizer' ? 'org_' : 'scorer_';
                               const clean = newOfficialForm.name.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 10);
                               setNewOfficialForm((prev) => ({
                                 ...prev,

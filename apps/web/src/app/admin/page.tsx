@@ -2501,11 +2501,9 @@ export default function AdminCMSPage() {
                       className="px-3 py-2 rounded-xl border border-slate-300 font-bold"
                     >
                       <option value="admin">Platform Admin</option>
-                      <option value="organizer">Tournament Host / Organizer</option>
-                      <option value="scorer">Official Scorer</option>
+                      <option value="organizer">Tournament Organizer</option>
+                      <option value="scorer">Ground Scorer</option>
                       <option value="team_manager">Team Captain</option>
-                      <option value="umpire">Ground Umpire</option>
-                      <option value="player">Cricket Player</option>
                     </select>
                     <input
                       type="text"
@@ -2575,11 +2573,9 @@ export default function AdminCMSPage() {
                               className="font-bold bg-slate-50 border border-slate-300 px-2.5 py-1 rounded-lg text-xs"
                             >
                               <option value="admin">Platform Admin</option>
-                              <option value="organizer">Tournament Host</option>
-                              <option value="scorer">Official Scorer</option>
+                              <option value="organizer">Tournament Organizer</option>
+                              <option value="scorer">Ground Scorer</option>
                               <option value="team_manager">Team Captain</option>
-                              <option value="umpire">Ground Umpire</option>
-                              <option value="player">Cricket Player</option>
                             </select>
                           </td>
                           <td className="px-5 py-4">
@@ -2701,12 +2697,12 @@ export default function AdminCMSPage() {
               <div className="space-y-3 pt-4 border-t border-slate-100">
                 <h3 className="font-black text-sm text-[#102D24] uppercase tracking-wider flex items-center gap-1.5">
                   <Users size={16} className="text-blue-600" />
-                  <span>User & Host Registration Gates</span>
+                  <span>User & Organizer Registration Gates</span>
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
                   <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 flex items-center justify-between">
                     <div>
-                      <div className="font-bold text-slate-800">Allow New Hosts</div>
+                      <div className="font-bold text-slate-800">Allow New Organizers</div>
                       <div className="text-[10px] text-slate-400">Organizers can register at /register</div>
                     </div>
                     <span className="text-[11px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded">Enabled</span>
@@ -2723,7 +2719,7 @@ export default function AdminCMSPage() {
                   <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 flex items-center justify-between">
                     <div>
                       <div className="font-bold text-slate-800">Scorer Account Creation</div>
-                      <div className="text-[10px] text-slate-400">Hosts can generate scorer credentials</div>
+                      <div className="text-[10px] text-slate-400">Organizers can generate scorer credentials</div>
                     </div>
                     <span className="text-[11px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded">Enabled</span>
                   </div>

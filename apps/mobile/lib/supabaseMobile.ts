@@ -802,6 +802,7 @@ export async function requestMobileEmailOtp(email: string): Promise<{
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         action: 'request',
+        purpose: 'login',
         identifier: cleanEmail,
         email: cleanEmail,
         name: cleanEmail.split('@')[0],
@@ -809,7 +810,7 @@ export async function requestMobileEmailOtp(email: string): Promise<{
     });
     const json = await res.json();
     if (!res.ok || !json?.success) {
-      return { success: false, error: json?.error || 'Failed to send Email OTP.' };
+      return { success: false, error: json?.error || 'Failed to send OTP.' };
     }
     return { success: true, cooldownSeconds: Number(json.cooldownSeconds || 60) };
   } catch (err: any) {
@@ -853,7 +854,7 @@ export async function loginMobileWithEmailOtp(
     });
     const verifyJson = await verifyRes.json();
     if (!verifyRes.ok || !verifyJson?.success) {
-      return { success: false, error: verifyJson?.error || 'Invalid or expired Email OTP.' };
+      return { success: false, error: verifyJson?.error || 'Invalid or expired OTP.' };
     }
   } catch (err: any) {
     return { success: false, error: err?.message || 'OTP verification failed.' };
