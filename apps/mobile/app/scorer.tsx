@@ -616,6 +616,25 @@ export default function MobileScorerScreen() {
           <Text style={styles.creaseCardTitle}>Batters & Bowler</Text>
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <TouchableOpacity
+              style={[styles.swapStrikeBtn, { backgroundColor: '#E0F2FE' }]}
+              onPress={() => {
+                setRuns((r) => r + 5);
+                showToast('+5 Penalty Runs awarded!');
+              }}
+            >
+              <Text style={[styles.swapStrikeText, { color: '#0369A1' }]}>+5 Pen</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.swapStrikeBtn, { backgroundColor: '#F1F5F9' }]}
+              onPress={() => {
+                setPlayerEditTarget('striker');
+                setPlayerEditInput('');
+                Alert.alert('Retired Hurt', `${strikerName} retired hurt (no wicket added). Enter incoming batter.`);
+              }}
+            >
+              <Text style={[styles.swapStrikeText, { color: '#334155' }]}>Retire</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
               style={[styles.swapStrikeBtn, { backgroundColor: '#FEF3C7' }]}
               onPress={() => {
                 const coin = Math.random() < 0.5 ? 'HEADS' : 'TAILS';
@@ -628,6 +647,25 @@ export default function MobileScorerScreen() {
             <TouchableOpacity style={styles.swapStrikeBtn} onPress={() => { swapStrike(); showToast('Strike swapped!'); }}>
               <Ionicons name="swap-horizontal" size={14} color="#102D24" />
               <Text style={styles.swapStrikeText}>Swap Strike</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.swapStrikeBtn, { backgroundColor: '#E0F2FE' }]}
+              onPress={() => {
+                setRuns((r) => r + 5);
+                showToast('+5 Penalty Runs awarded!');
+              }}
+            >
+              <Text style={[styles.swapStrikeText, { color: '#0369A1' }]}>+5 Pen</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.swapStrikeBtn, { backgroundColor: '#F1F5F9' }]}
+              onPress={() => {
+                setPlayerEditTarget('striker');
+                setPlayerEditInput('');
+                Alert.alert('Retired Hurt', `${strikerName} retired hurt (no wicket added). Enter incoming batter.`);
+              }}
+            >
+              <Text style={[styles.swapStrikeText, { color: '#334155' }]}>Retire</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.swapStrikeBtn, { backgroundColor: '#FEF3C7' }]}
@@ -658,6 +696,25 @@ export default function MobileScorerScreen() {
               }}
             >
               <Text style={[styles.swapStrikeText, { color: '#5B21B6' }]}>Super 1</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.swapStrikeBtn, { backgroundColor: '#E0F2FE' }]}
+              onPress={() => {
+                setRuns((r) => r + 5);
+                showToast('+5 Penalty Runs awarded!');
+              }}
+            >
+              <Text style={[styles.swapStrikeText, { color: '#0369A1' }]}>+5 Pen</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.swapStrikeBtn, { backgroundColor: '#F1F5F9' }]}
+              onPress={() => {
+                setPlayerEditTarget('striker');
+                setPlayerEditInput('');
+                Alert.alert('Retired Hurt', `${strikerName} retired hurt (no wicket added). Enter incoming batter.`);
+              }}
+            >
+              <Text style={[styles.swapStrikeText, { color: '#334155' }]}>Retire</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.swapStrikeBtn, { backgroundColor: '#FEF3C7' }]}
@@ -1130,7 +1187,9 @@ export default function MobileScorerScreen() {
               {[
                 'Bowled',
                 'Caught',
+                'Caught (Sub)',
                 'Run Out',
+                'Run Out (Sub)',
                 'LBW',
                 'Stumped',
                 'Hit Wicket',

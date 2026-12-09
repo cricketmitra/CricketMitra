@@ -1199,6 +1199,7 @@ export async function createMobileMatchInSupabase(payload: {
   overs: number;
   matchType?: string;
   umpires?: string;
+  scheduleMode?: string;
 }): Promise<boolean> {
   try {
     const [teamAId, teamBId] = await Promise.all([
@@ -1216,6 +1217,7 @@ export async function createMobileMatchInSupabase(payload: {
     }
     const cleanVenue = payload.venue.trim() || 'Local Cricket Ground';
     const cleanUmpires = payload.umpires?.trim();
+    const modePrefix = payload.scheduleMode ? `[${payload.scheduleMode}] ` : '';
     const tListRes = await fetch(`${SUPABASE_URL}/rest/v1/tournaments?select=id&limit=1`, { headers });
     const tList = tListRes.ok ? await tListRes.json() : [];
     const fallbackTournamentId = Array.isArray(tList) && tList[0]?.id ? tList[0].id : undefined;
@@ -1227,7 +1229,7 @@ export async function createMobileMatchInSupabase(payload: {
         match_number: Math.floor(Date.now() / 1000) % 1000,
         team_a_id: teamAId,
         team_b_id: teamBId,
-        venue: cleanUmpires ? `${cleanVenue} • Umpires: ${cleanUmpires}` : cleanVenue,
+        venue: `${modePrefix}${cleanUmpires ? `${cleanVenue} • Umpires: ${cleanUmpires}` : cleanVenue}`,
         overs: payload.overs || 10,
         match_type: payload.matchType || `T${payload.overs || 10}`,
         ball_type: 'green_tennis',

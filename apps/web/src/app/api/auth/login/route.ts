@@ -1,6 +1,19 @@
 import { NextResponse } from 'next/server';
 import { verifyPasswordHash } from '../../../../shared/validation/passwordHash';
 
+const failedLoginMap = new Map<string, { count: number; blockedUntil: number }>();
+const MAX_LOGIN_FAILS = 5;
+const BLOCK_DURATION_MS = 5 * 60 * 1000;
+
+function recordLoginFailure(id: string) {
+  const curr = failedLoginMap.get(id) || { count: 0, blockedUntil: 0 };
+  const nextCount = curr.count + 1;
+  failedLoginMap.set(id, {
+    count: nextCount,
+    blockedUntil: nextCount >= MAX_LOGIN_FAILS ? Date.now() + BLOCK_DURATION_MS : 0,
+  });
+}
+
 function getSupabaseConfig(): { url: string; key: string } | null {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -37,6 +50,15 @@ export async function POST(req: Request) {
       );
     }
 
+    const failState = failedLoginMap.get(safeId);
+    if (failState && failState.blockedUntil > Date.now()) {
+      const waitMin = Math.ceil((failState.blockedUntil - Date.now()) / 60000);
+      return NextResponse.json(
+        { success: false, message: `Too many failed attempts. Try again in ${waitMin} min(s) or use Email & OTP.` },
+        { status: 429 }
+      );
+    }
+
     const headers = {
       apikey: cfg.key,
       Authorization: `Bearer ${cfg.key}`,
@@ -62,11 +84,13 @@ export async function POST(req: Request) {
         }
         const passOk = await verifyPasswordHash(password, acc.password || '');
         if (!passOk) {
+          recordLoginFailure(safeId);
           return NextResponse.json(
             { success: false, message: 'Invalid credentials. Please check your Login ID and Password.' },
             { status: 401 }
           );
         }
+        failedLoginMap.delete(safeId);
         return NextResponse.json({
           success: true,
           user: {

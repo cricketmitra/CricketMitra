@@ -84,6 +84,7 @@ export default function NewTournamentPage() {
     match_type: 'T20',
     overs: 12,
     ball_type: 'green_tennis',
+    schedule_mode: 'day_only',
     entry_fee: 1500,
     advance_deposit_fee: 1000,
     organizer_upi_id: '',
@@ -868,6 +869,7 @@ export default function NewTournamentPage() {
                       match_type: 'T10',
                       overs: 10,
                       ball_type: 'green_tennis',
+    schedule_mode: 'day_only',
                       lbw_rule: 'No (Tennis Standard)',
                     },
                     {
@@ -916,6 +918,21 @@ export default function NewTournamentPage() {
                   <option value="green_tennis">Green Tennis Ball (Heavy)</option>
                   <option value="red_tennis">Red Tennis Ball</option>
                   <option value="leather">Leather Season Ball</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                  Tournament Timing &amp; Schedule Mode
+                </label>
+                <select
+                  value={(formData as any).schedule_mode || 'day_only'}
+                  onChange={(e) => setFormData({ ...formData, schedule_mode: e.target.value } as any)}
+                  className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm font-semibold bg-white"
+                >
+                  <option value="day_only">Day Matches (Morning / Afternoon)</option>
+                  <option value="day_night">Day-Night (D/N Under Lights)</option>
+                  <option value="night_floodlight">Night / Floodlight Tournament</option>
+                  <option value="multi_day_daily">Multi-Day Daily League (Consecutive Days)</option>
                 </select>
               </div>
             </div>

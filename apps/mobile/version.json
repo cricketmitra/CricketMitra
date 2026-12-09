@@ -1,9 +1,10 @@
 {
-  "versionCode": 86,
-  "versionName": "1.0.85",
+  "versionCode": 87,
+  "versionName": "1.0.86",
   "apkUrl": "https://cricketmitra.vercel.app/download",
   "changelog": [
-    "Added 10:00 Dispute Cool-Down Timer & Walkover/Abandon resolution across both Web & Android Scorer Consoles",
-    "Added Organizer 1-click Team Disqualify button & Tournament Registration Walkover/Fee-Forfeit policy notice"
+    "Added Tournament & Match Timing Modes: Day, Day-Night (D/N), Night / Floodlight & Multi-Day Daily League across Web & Android",
+    "Android Scorer: Added +5 Penalty Runs, Retired Hurt, Caught (Sub) & Run Out (Sub)",
+    "Added 5-attempt login brute-force rate limiter in /api/auth/login"
   ]
 }
