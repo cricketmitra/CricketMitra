@@ -285,6 +285,9 @@ export default function AdminCMSPage() {
           }),
         }).catch(() => {});
       }
+    } else {
+      setRegActionMessage(`Failed to approve "${reg.team_name}". Please check Supabase connection/permissions.`);
+      setTimeout(() => setRegActionMessage(null), 5000);
     }
   };
 
@@ -316,6 +319,9 @@ export default function AdminCMSPage() {
           }),
         }).catch(() => {});
       }
+    } else {
+      setRegActionMessage(`Failed to reject "${teamName}". Please check Supabase connection/permissions.`);
+      setTimeout(() => setRegActionMessage(null), 5000);
     }
   };
 

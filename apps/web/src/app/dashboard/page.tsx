@@ -574,7 +574,7 @@ export default function OrganizerDashboardPage() {
 
   const approveTeam = async (id: string) => {
     const target = teamApplications.find((t) => t.id === id);
-    if (isSupabaseConfigured && supabase) {
+    if (isSupabaseConfigured && supabase && /^[0-9a-f]{8}-/i.test(id)) {
       try {
         const { error } = await supabase
           .from('tournament_registrations')
@@ -639,7 +639,7 @@ export default function OrganizerDashboardPage() {
     if (customReason === null) return;
     const defaultReason = customReason.trim() || 'Incomplete Registration Details / Payment Verification Failed';
     const target = teamApplications.find((t) => t.id === id);
-    if (isSupabaseConfigured && supabase) {
+    if (isSupabaseConfigured && supabase && /^[0-9a-f]{8}-/i.test(id)) {
       try {
         const { error } = await supabase
           .from('tournament_registrations')
@@ -1008,7 +1008,7 @@ export default function OrganizerDashboardPage() {
         {/* RIGHT CONTENT PANEL */}
         <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 space-y-6 overflow-y-auto overflow-x-hidden">
           {notificationStatus && (
-            <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-emerald-900 animate-fadeIn">
+            <div className="sticky top-16 z-30 p-4 bg-emerald-50 border-2 border-emerald-300 rounded-2xl shadow-lg flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-emerald-900 animate-fadeIn">
               <div className="flex items-center gap-2">
                 <CheckCircle size={18} className="text-[#16A36A] shrink-0" />
                 <span>{notificationStatus}</span>

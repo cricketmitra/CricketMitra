@@ -82,21 +82,38 @@ jobs:
               }
               const version = JSON.parse(fs.readFileSync("apps/mobile/version.json", "utf8"));
               const apkBuffer = fs.readFileSync("apps/mobile/android/app/build/outputs/apk/release/Cricket Mitra.apk");
-              const res = await fetch(webhook, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  secret,
-                  action: "upload_drive_file",
-                  folder: "apk-releases",
-                  fileName: "Cricket Mitra.apk",
-                  mimeType: "application/vnd.android.package-archive",
-                  base64Data: apkBuffer.toString("base64"),
-                }),
+              const bodyPayload = JSON.stringify({
+                secret,
+                action: "upload_drive_file",
+                folder: "apk-releases",
+                fileName: "Cricket Mitra.apk",
+                mimeType: "application/vnd.android.package-archive",
+                base64Data: apkBuffer.toString("base64"),
               });
-              const data = await res.json();
-              if (!res.ok || data.status !== "success") {
-                throw new Error("Drive upload failed: " + JSON.stringify(data));
+              let data = null;
+              let lastErr = null;
+              for (let attempt = 1; attempt <= 3; attempt++) {
+                try {
+                  const res = await fetch(webhook, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: bodyPayload,
+                  });
+                  const text = await res.text();
+                  let parsed = null;
+                  try { parsed = JSON.parse(text); } catch {}
+                  if (res.ok && parsed && parsed.status === "success") {
+                    data = parsed;
+                    break;
+                  }
+                  lastErr = `Attempt ${attempt} HTTP ${res.status}: ${text.slice(0, 200)}`;
+                } catch (e) {
+                  lastErr = `Attempt ${attempt} error: ${e.message}`;
+                }
+                if (attempt < 3) await new Promise((r) => setTimeout(r, 10000));
+              }
+              if (!data) {
+                throw new Error("Drive upload failed after 3 attempts: " + lastErr);
               }
               const apkUrl = data.fileId
                 ? `https://drive.usercontent.google.com/download?id=${data.fileId}&export=download&confirm=t`

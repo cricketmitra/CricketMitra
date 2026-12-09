@@ -956,7 +956,7 @@ export async function updateRegistrationStatus(
   status: 'pending_approval' | 'approved' | 'rejected',
   payment_status?: 'pending' | 'verified' | 'pay_on_ground'
 ): Promise<boolean> {
-  if (isSupabaseConfigured && supabase) {
+  if (isSupabaseConfigured && supabase && /^[0-9a-f]{8}-/i.test(id)) {
     try {
       const payload: Record<string, any> = { status, updated_at: new Date().toISOString() };
       if (payment_status) payload.payment_status = payment_status;

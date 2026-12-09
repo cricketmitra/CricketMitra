@@ -1,10 +1,9 @@
 {
-  "versionCode": 91,
-  "versionName": "1.0.90",
+  "versionCode": 92,
+  "versionName": "1.0.91",
   "apkUrl": "https://cricketmitra.vercel.app/download",
   "changelog": [
-    "Added persistent Supabase User Activity Logs (Who Did What & When) across Web Admin & Android CMS",
-    "Android Tournaments: Added Re-Entry Rule Violation Warning + Override/Break Confirmation",
-    "Android Scorer: Added New Ball / Ball Replaced marker button"
+    "Fixed Organizer/Admin Verify UTR & Approve and Reject buttons (UUID guard + sticky feedback banner + error alerts)",
+    "Fixed GitHub Actions APK Drive upload workflow with 3-attempt retry & safe response parsing"
   ]
 }
