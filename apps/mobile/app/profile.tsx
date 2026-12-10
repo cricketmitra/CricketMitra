@@ -82,6 +82,7 @@ export default function MobileProfileScreen() {
   const [forgotOtpSent, setForgotOtpSent] = useState(false);
   const [forgotNewPass, setForgotNewPass] = useState('');
   const [forgotLoading, setForgotLoading] = useState(false);
+  const [showAuthPassword, setShowAuthPassword] = useState(false);
   const [regAccountRole, setRegAccountRole] = useState<'organizer' | 'team_manager' | 'both'>('organizer');
   const [regFullName, setRegFullName] = useState('');
   const [regClubName, setRegClubName] = useState('');
@@ -1302,21 +1303,29 @@ export default function MobileProfileScreen() {
                   />
 
                   <Text style={styles.toolSub}>Password (min 6 chars)</Text>
-                  <TextInput
-                    style={{
-                      backgroundColor: '#F8FAFC',
-                      borderWidth: 1,
-                      borderColor: '#CBD5E1',
-                      borderRadius: 10,
-                      padding: 10,
-                      marginBottom: 12,
-                      color: '#0F172A',
-                    }}
-                    placeholder="Create password"
-                    value={regPassword}
-                    onChangeText={setRegPassword}
-                    secureTextEntry
-                  />
+                  <View style={{ position: 'relative', marginBottom: 12 }}>
+                    <TextInput
+                      style={{
+                        backgroundColor: '#F8FAFC',
+                        borderWidth: 1,
+                        borderColor: '#CBD5E1',
+                        borderRadius: 10,
+                        padding: 10,
+                        paddingRight: 40,
+                        color: '#0F172A',
+                      }}
+                      placeholder="Create password"
+                      value={regPassword}
+                      onChangeText={setRegPassword}
+                      secureTextEntry={!showAuthPassword}
+                    />
+                    <TouchableOpacity
+                      onPress={() => setShowAuthPassword((p) => !p)}
+                      style={{ position: 'absolute', right: 12, top: 12 }}
+                    >
+                      <Ionicons name={showAuthPassword ? 'eye-off-outline' : 'eye-outline'} size={18} color="#64748B" />
+                    </TouchableOpacity>
+                  </View>
 
                   <TouchableOpacity
                     style={[styles.switchRoleBtn, { justifyContent: 'center', marginBottom: 12, backgroundColor: '#16A36A' }]}
@@ -1413,21 +1422,29 @@ export default function MobileProfileScreen() {
                         maxLength={6}
                       />
                       <Text style={styles.toolSub}>New Password (min 6 chars)</Text>
-                      <TextInput
-                        style={{
-                          backgroundColor: '#F8FAFC',
-                          borderWidth: 1,
-                          borderColor: '#CBD5E1',
-                          borderRadius: 10,
-                          padding: 10,
-                          marginBottom: 10,
-                          color: '#0F172A',
-                        }}
-                        placeholder="Enter new password"
-                        value={forgotNewPass}
-                        onChangeText={setForgotNewPass}
-                        secureTextEntry
-                      />
+                      <View style={{ position: 'relative', marginBottom: 10 }}>
+                        <TextInput
+                          style={{
+                            backgroundColor: '#F8FAFC',
+                            borderWidth: 1,
+                            borderColor: '#CBD5E1',
+                            borderRadius: 10,
+                            padding: 10,
+                            paddingRight: 40,
+                            color: '#0F172A',
+                          }}
+                          placeholder="Enter new password"
+                          value={forgotNewPass}
+                          onChangeText={setForgotNewPass}
+                          secureTextEntry={!showAuthPassword}
+                        />
+                        <TouchableOpacity
+                          onPress={() => setShowAuthPassword((p) => !p)}
+                          style={{ position: 'absolute', right: 12, top: 12 }}
+                        >
+                          <Ionicons name={showAuthPassword ? 'eye-off-outline' : 'eye-outline'} size={18} color="#64748B" />
+                        </TouchableOpacity>
+                      </View>
                     </>
                   )}
                   <TouchableOpacity
@@ -1532,21 +1549,29 @@ export default function MobileProfileScreen() {
                       <Text style={{ fontSize: 11, fontWeight: '700', color: '#16A36A', marginBottom: 4 }}>Forgot Password?</Text>
                     </TouchableOpacity>
                   </View>
-                  <TextInput
-                    style={{
-                      backgroundColor: '#F8FAFC',
-                      borderWidth: 1,
-                      borderColor: '#CBD5E1',
-                      borderRadius: 10,
-                      padding: 10,
-                      marginBottom: 12,
-                      color: '#0F172A',
-                    }}
-                    placeholder="Enter password"
-                    value={loginPass}
-                    onChangeText={setLoginPass}
-                    secureTextEntry
-                  />
+                  <View style={{ position: 'relative', marginBottom: 12 }}>
+                    <TextInput
+                      style={{
+                        backgroundColor: '#F8FAFC',
+                        borderWidth: 1,
+                        borderColor: '#CBD5E1',
+                        borderRadius: 10,
+                        padding: 10,
+                        paddingRight: 40,
+                        color: '#0F172A',
+                      }}
+                      placeholder="Enter password"
+                      value={loginPass}
+                      onChangeText={setLoginPass}
+                      secureTextEntry={!showAuthPassword}
+                    />
+                    <TouchableOpacity
+                      onPress={() => setShowAuthPassword((p) => !p)}
+                      style={{ position: 'absolute', right: 12, top: 12 }}
+                    >
+                      <Ionicons name={showAuthPassword ? 'eye-off-outline' : 'eye-outline'} size={18} color="#64748B" />
+                    </TouchableOpacity>
+                  </View>
                   <TouchableOpacity
                     style={[styles.switchRoleBtn, { justifyContent: 'center', marginBottom: 12, backgroundColor: '#102D24' }]}
                     disabled={loginLoading}

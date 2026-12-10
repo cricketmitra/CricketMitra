@@ -29,7 +29,7 @@ import {
   CreditCard,
   Search,
 } from 'lucide-react';
-import { getCurrentSession, clearSession, UserSession } from '../../../lib/authService';
+import { getCurrentSession, clearSession, resetPasswordAsync, UserSession } from '../../../lib/authService';
 import { PlayerIdCardModal } from '../../../components/PlayerIdCardModal';
 import { AuctionRoomModal } from '../../../components/AuctionRoomModal';
 import { TeamTournamentEntryModal } from '../../../components/TeamTournamentEntryModal';
@@ -95,6 +95,10 @@ export default function TeamCaptainDashboardPage() {
   const [activeMenu, setActiveMenu] = useState<
     'overview' | 'squad' | 'playing_xi' | 'enroll' | 'tournaments' | 'matches' | 'settings' | 'auction'
   >('overview');
+  const [newAccountPass, setNewAccountPass] = useState('');
+  const [confirmAccountPass, setConfirmAccountPass] = useState('');
+  const [passChangeMsg, setPassChangeMsg] = useState<string | null>(null);
+  const [passChanging, setPassChanging] = useState(false);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -1219,6 +1223,65 @@ export default function TeamCaptainDashboardPage() {
                   </button>
                 </div>
               </form>
+
+              {/* Account Security: Change Password */}
+              <div className="pt-6 border-t border-slate-200 space-y-4">
+                <div>
+                  <h3 className="text-base font-black text-[#102D24]">Account Security: Change Password</h3>
+                  <p className="text-xs text-slate-500">
+                    Update your login password for <span className="font-mono font-bold text-[#102D24]">{session?.email || session?.loginId}</span> without logging out.
+                  </p>
+                </div>
+                {passChangeMsg && (
+                  <div className={`p-3 rounded-xl text-xs font-bold ${passChangeMsg.startsWith('✅') ? 'bg-emerald-50 text-emerald-900 border border-emerald-200' : 'bg-red-50 text-red-800 border border-red-200'}`}>
+                    {passChangeMsg}
+                  </div>
+                )}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <input
+                    type="password"
+                    value={newAccountPass}
+                    onChange={(e) => setNewAccountPass(e.target.value)}
+                    placeholder="New Password (min 6 chars)"
+                    className="px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-[#16A36A]"
+                  />
+                  <input
+                    type="password"
+                    value={confirmAccountPass}
+                    onChange={(e) => setConfirmAccountPass(e.target.value)}
+                    placeholder="Confirm New Password"
+                    className="px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-[#16A36A]"
+                  />
+                </div>
+                <button
+                  type="button"
+                  disabled={passChanging}
+                  onClick={async () => {
+                    setPassChangeMsg(null);
+                    if (newAccountPass.trim().length < 6) {
+                      setPassChangeMsg('⚠️ Password must be at least 6 characters.');
+                      return;
+                    }
+                    if (newAccountPass !== confirmAccountPass) {
+                      setPassChangeMsg('⚠️ Passwords do not match.');
+                      return;
+                    }
+                    setPassChanging(true);
+                    const res = await resetPasswordAsync(session?.loginId || session?.email || '', newAccountPass.trim());
+                    setPassChanging(false);
+                    if (res.success) {
+                      setNewAccountPass('');
+                      setConfirmAccountPass('');
+                      setPassChangeMsg('✅ Password updated successfully!');
+                    } else {
+                      setPassChangeMsg(`⚠️ ${res.message || 'Could not update password.'}`);
+                    }
+                  }}
+                  className="bg-[#16A36A] hover:bg-emerald-700 disabled:opacity-50 text-white font-black px-5 py-2.5 rounded-xl text-xs shadow transition-all cursor-pointer"
+                >
+                  {passChanging ? 'Updating Password...' : 'Update Password'}
+                </button>
+              </div>
             </div>
           )}
 
@@ -1671,6 +1734,65 @@ export default function TeamCaptainDashboardPage() {
                   </button>
                 </div>
               </form>
+
+              {/* Account Security: Change Password */}
+              <div className="pt-6 border-t border-slate-200 space-y-4">
+                <div>
+                  <h3 className="text-base font-black text-[#102D24]">Account Security: Change Password</h3>
+                  <p className="text-xs text-slate-500">
+                    Update your login password for <span className="font-mono font-bold text-[#102D24]">{session?.email || session?.loginId}</span> without logging out.
+                  </p>
+                </div>
+                {passChangeMsg && (
+                  <div className={`p-3 rounded-xl text-xs font-bold ${passChangeMsg.startsWith('✅') ? 'bg-emerald-50 text-emerald-900 border border-emerald-200' : 'bg-red-50 text-red-800 border border-red-200'}`}>
+                    {passChangeMsg}
+                  </div>
+                )}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <input
+                    type="password"
+                    value={newAccountPass}
+                    onChange={(e) => setNewAccountPass(e.target.value)}
+                    placeholder="New Password (min 6 chars)"
+                    className="px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-[#16A36A]"
+                  />
+                  <input
+                    type="password"
+                    value={confirmAccountPass}
+                    onChange={(e) => setConfirmAccountPass(e.target.value)}
+                    placeholder="Confirm New Password"
+                    className="px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-[#16A36A]"
+                  />
+                </div>
+                <button
+                  type="button"
+                  disabled={passChanging}
+                  onClick={async () => {
+                    setPassChangeMsg(null);
+                    if (newAccountPass.trim().length < 6) {
+                      setPassChangeMsg('⚠️ Password must be at least 6 characters.');
+                      return;
+                    }
+                    if (newAccountPass !== confirmAccountPass) {
+                      setPassChangeMsg('⚠️ Passwords do not match.');
+                      return;
+                    }
+                    setPassChanging(true);
+                    const res = await resetPasswordAsync(session?.loginId || session?.email || '', newAccountPass.trim());
+                    setPassChanging(false);
+                    if (res.success) {
+                      setNewAccountPass('');
+                      setConfirmAccountPass('');
+                      setPassChangeMsg('✅ Password updated successfully!');
+                    } else {
+                      setPassChangeMsg(`⚠️ ${res.message || 'Could not update password.'}`);
+                    }
+                  }}
+                  className="bg-[#16A36A] hover:bg-emerald-700 disabled:opacity-50 text-white font-black px-5 py-2.5 rounded-xl text-xs shadow transition-all cursor-pointer"
+                >
+                  {passChanging ? 'Updating Password...' : 'Update Password'}
+                </button>
+              </div>
             </div>
           )}
         </main>

@@ -63,6 +63,7 @@ import {
   fetchRemoteManagedAccounts,
   saveManagedAccount,
   deleteManagedAccount,
+  resetPasswordAsync,
 } from '../../lib/authService';
 import { MatchPosterModal } from '../../components/MatchPosterModal';
 import { PlayerIdCardModal } from '../../components/PlayerIdCardModal';
@@ -335,6 +336,10 @@ export default function OrganizerDashboardPage() {
   });
 
   const [notificationStatus, setNotificationStatus] = useState<string | null>(null);
+  const [newAccountPass, setNewAccountPass] = useState('');
+  const [confirmAccountPass, setConfirmAccountPass] = useState('');
+  const [passChangeMsg, setPassChangeMsg] = useState<string | null>(null);
+  const [passChanging, setPassChanging] = useState(false);
 
   const generateStrongPassword = () => {
     const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -588,6 +593,46 @@ export default function OrganizerDashboardPage() {
     const encoded = encodeURIComponent(msg);
     const waUrl = phoneParam ? `https://wa.me/${phoneParam}?text=${encoded}` : `https://wa.me/?text=${encoded}`;
     window.open(waUrl, '_blank');
+  };
+
+  const handleEmailCredentials = async (acc: ManagedAccount) => {
+    const emailTarget = acc.username?.includes('@') ? acc.username.trim() : '';
+    if (!emailTarget) {
+      setNotificationStatus(`⚠️ "${acc.username}" is not an email address. Share via WhatsApp or Copy instead.`);
+      setTimeout(() => setNotificationStatus(null), 4000);
+      return;
+    }
+    setNotificationStatus(`Sending credentials email to ${emailTarget}...`);
+    try {
+      const res = await fetch('/api/notifications/send-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          to: emailTarget,
+          subject: `CricketMitra Scorer Access — ${acc.tournament_name || 'Tournament'}`,
+          html: `<div style="font-family:sans-serif;padding:20px;color:#0f172a">
+            <h2 style="color:#102D24">CricketMitra Official Scorer Credentials</h2>
+            <p>Hello <strong>${acc.name}</strong>,</p>
+            <p>You have been assigned as Official Scorer for <strong>${acc.tournament_name || 'CricketMitra Tournament'}</strong> (${acc.assigned_match || 'All Matches'}).</p>
+            <div style="background:#F4F7F5;padding:14px;border-radius:10px;border:1px solid #cbd5e1;margin:16px 0">
+              <p style="margin:4px 0"><strong>Login Portal:</strong> https://cricketmitra.vercel.app/login</p>
+              <p style="margin:4px 0"><strong>Email ID:</strong> ${emailTarget}</p>
+              <p style="margin:4px 0"><strong>Password:</strong> ${acc.password}</p>
+            </div>
+            <p style="font-size:12px;color:#64748b">Sign in via Password or Email OTP on Web or CricketMitra Android App.</p>
+          </div>`,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.success !== false) {
+        setNotificationStatus(`✅ Credentials emailed to ${emailTarget}!`);
+      } else {
+        setNotificationStatus(`⚠️ Email send failed: ${json.error || 'Check Script.new config.'}`);
+      }
+    } catch {
+      setNotificationStatus('⚠️ Network error while sending email.');
+    }
+    setTimeout(() => setNotificationStatus(null), 4000);
   };
 
   const handleLogout = () => {
@@ -2428,23 +2473,33 @@ export default function OrganizerDashboardPage() {
 
                         {/* Action Buttons */}
                         <div className="space-y-2 pt-2 border-t border-slate-100">
-                          <div className="grid grid-cols-2 gap-2">
+                          <div className="grid grid-cols-3 gap-2">
                             <button
                               type="button"
                               onClick={() => handleShareWhatsApp(acc)}
-                              className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-sm transition-colors"
+                              className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 px-2.5 rounded-xl text-xs flex items-center justify-center gap-1 shadow-sm transition-colors"
                               title="Send credentials to official via WhatsApp"
                             >
-                              <MessageCircle size={14} />
+                              <MessageCircle size={13} />
                               <span>WhatsApp</span>
                             </button>
 
                             <button
                               type="button"
-                              onClick={() => handleCopyCredentials(acc)}
-                              className="bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold py-2 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 transition-colors"
+                              onClick={() => handleEmailCredentials(acc)}
+                              className="bg-[#102D24] hover:bg-emerald-900 text-white font-bold py-2 px-2.5 rounded-xl text-xs flex items-center justify-center gap-1 shadow-sm transition-colors"
+                              title="Email credentials directly via Script.new"
                             >
-                              {isCopied ? <Check size={14} className="text-emerald-600" /> : <Copy size={14} />}
+                              <Mail size={13} />
+                              <span>Email</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => handleCopyCredentials(acc)}
+                              className="bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold py-2 px-2.5 rounded-xl text-xs flex items-center justify-center gap-1 transition-colors"
+                            >
+                              {isCopied ? <Check size={13} className="text-emerald-600" /> : <Copy size={13} />}
                               <span>{isCopied ? 'Copied!' : 'Copy'}</span>
                             </button>
                           </div>
@@ -3248,6 +3303,65 @@ export default function OrganizerDashboardPage() {
                   </button>
                 </div>
               </form>
+            </div>
+
+            {/* Account Security: Change Password */}
+            <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
+              <div>
+                <h3 className="text-base font-black text-[#102D24]">Account Security: Change Password</h3>
+                <p className="text-xs text-slate-500">
+                  Update your password for <span className="font-mono font-bold text-[#102D24]">{session?.email || session?.loginId}</span> without logging out.
+                </p>
+              </div>
+              {passChangeMsg && (
+                <div className={`p-3 rounded-xl text-xs font-bold ${passChangeMsg.startsWith('✅') ? 'bg-emerald-50 text-emerald-900 border border-emerald-200' : 'bg-red-50 text-red-800 border border-red-200'}`}>
+                  {passChangeMsg}
+                </div>
+              )}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <input
+                  type="password"
+                  value={newAccountPass}
+                  onChange={(e) => setNewAccountPass(e.target.value)}
+                  placeholder="New Password (min 6 chars)"
+                  className="px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-[#16A36A]"
+                />
+                <input
+                  type="password"
+                  value={confirmAccountPass}
+                  onChange={(e) => setConfirmAccountPass(e.target.value)}
+                  placeholder="Confirm New Password"
+                  className="px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-[#16A36A]"
+                />
+              </div>
+              <button
+                type="button"
+                disabled={passChanging}
+                onClick={async () => {
+                  setPassChangeMsg(null);
+                  if (newAccountPass.trim().length < 6) {
+                    setPassChangeMsg('⚠️ Password must be at least 6 characters.');
+                    return;
+                  }
+                  if (newAccountPass !== confirmAccountPass) {
+                    setPassChangeMsg('⚠️ Passwords do not match.');
+                    return;
+                  }
+                  setPassChanging(true);
+                  const res = await resetPasswordAsync(session?.loginId || session?.email || '', newAccountPass.trim());
+                  setPassChanging(false);
+                  if (res.success) {
+                    setNewAccountPass('');
+                    setConfirmAccountPass('');
+                    setPassChangeMsg('✅ Password updated successfully!');
+                  } else {
+                    setPassChangeMsg(`⚠️ ${res.message || 'Could not update password.'}`);
+                  }
+                }}
+                className="bg-[#16A36A] hover:bg-emerald-700 disabled:opacity-50 text-white font-black px-5 py-2.5 rounded-xl text-xs shadow transition-all cursor-pointer"
+              >
+                {passChanging ? 'Updating Password...' : 'Update Password'}
+              </button>
             </div>
             </div>
           )}

@@ -1424,13 +1424,38 @@ export async function createMobileManagedAccount(payload: {
   tournamentName: string;
 }): Promise<{ success: boolean; error?: string }> {
   try {
+    const cleanEmail = payload.username.trim().toLowerCase();
+    const digits = payload.phone.replace(/\D/g, '');
+    const dupFilters: string[] = [];
+    if (cleanEmail) {
+      dupFilters.push(`username.eq.${encodeURIComponent(cleanEmail)}`);
+    }
+    if (digits.length >= 10) {
+      dupFilters.push(`phone.ilike.*${encodeURIComponent(digits.slice(-10))}*`);
+    }
+    if (dupFilters.length > 0) {
+      const checkRes = await fetch(
+        `${SUPABASE_URL}/rest/v1/organizer_managed_accounts?or=(${dupFilters.join(',')})&select=id,username,phone&limit=1`,
+        { headers }
+      );
+      if (checkRes.ok) {
+        const existing = await checkRes.json();
+        if (Array.isArray(existing) && existing.length > 0) {
+          return {
+            success: false,
+            error: 'An account with this Email ID or Mobile Number already exists. Please sign in instead.',
+          };
+        }
+      }
+    }
+
     const res = await fetch(`${SUPABASE_URL}/rest/v1/organizer_managed_accounts`, {
       method: 'POST',
       headers: { ...headers, Prefer: 'return=representation' },
       body: JSON.stringify({
         role: payload.role,
         name: payload.name.trim(),
-        username: payload.username.trim().toLowerCase(),
+        username: cleanEmail,
         password: await hashPasswordSha256(payload.password.trim()),
         phone: payload.phone.trim(),
         tournament_name: payload.tournamentName.trim() || 'CricketMitra',

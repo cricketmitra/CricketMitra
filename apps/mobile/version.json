@@ -1,10 +1,10 @@
 {
-  "versionCode": 98,
-  "versionName": "1.0.97",
+  "versionCode": 99,
+  "versionName": "1.0.98",
   "apkUrl": "https://cricketmitra.vercel.app/download",
   "changelog": [
-    "Email ID & Mobile Number only authentication across Web & Android (removed Username fields)",
-    "1-tap Role Switcher between Organizer Console and Team Captain View on Web & Android",
-    "Live Email & Mobile availability check on /register + in-app Forgot Password via Email OTP on Android"
+    "Backend duplicate mobile number prevention on mobile & web account creation",
+    "In-app Change Password card in Web Organizer & Team Captain Settings",
+    "1-tap Email Credentials button for Scorers via Script.new + Password Show/Hide eye toggles on Web & Android"
   ]
 }

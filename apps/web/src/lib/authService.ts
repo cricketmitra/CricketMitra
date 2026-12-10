@@ -185,7 +185,7 @@ export async function saveManagedAccount(
 
   // 1. Check local unique username & phone
   if (current.some((a) => a.username.trim().toLowerCase() === cleanUsername)) {
-    return { success: false, message: 'This Login ID / Username is already taken. Please choose another or sign in.' };
+    return { success: false, message: 'This Email ID is already registered. Please sign in instead.' };
   }
   if (cleanPhone.length >= 10 && current.some((a) => a.phone?.replace(/\D/g, '').endsWith(cleanPhone.slice(-10)))) {
     return { success: false, message: 'An account with this mobile number is already registered. Please sign in instead.' };
@@ -201,7 +201,7 @@ export async function saveManagedAccount(
         .limit(1);
 
       if (userMatches && userMatches.length > 0) {
-        return { success: false, message: 'This Login ID / Username is already registered on CricketMitra. Please sign in.' };
+        return { success: false, message: 'This Email ID is already registered on CricketMitra. Please sign in.' };
       }
 
       if (cleanPhone.length >= 10) {
