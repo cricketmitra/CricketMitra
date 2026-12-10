@@ -8,6 +8,7 @@ import {
   Modal,
   Platform,
   ScrollView,
+  Share,
   StyleSheet,
   Text,
   TextInput,
@@ -48,32 +49,47 @@ import MobileCmsScreen from './app/cms';
 
 class MobileErrorBoundary extends React.Component<
   { children: React.ReactNode },
-  { hasError: boolean; message: string }
+  { hasError: boolean; message: string; stack: string }
 > {
   constructor(props: { children: React.ReactNode }) {
     super(props);
-    this.state = { hasError: false, message: '' };
+    this.state = { hasError: false, message: '', stack: '' };
   }
 
   static getDerivedStateFromError(error: Error) {
-    return { hasError: true, message: error?.message || 'Unexpected error' };
+    return {
+      hasError: true,
+      message: error?.message || 'Unexpected error',
+      stack: (error?.stack || '').split('\n').slice(0, 6).join('\n'),
+    };
   }
 
   render() {
     if (this.state.hasError) {
+      const reportText = `CricketMitra App Error (v1.2.0)\nMessage: ${this.state.message}\n${this.state.stack ? `Stack:\n${this.state.stack}` : ''}`;
       return (
         <View style={styles.errorContainer}>
           <Text style={styles.errorTitle}>CricketMitra</Text>
           <Text style={styles.errorMsg}>{this.state.message}</Text>
-          <TouchableOpacity
-            onPress={() => {
-              navStore.navigate('index');
-              this.setState({ hasError: false, message: '' });
-            }}
-            style={styles.reloadBtn}
-          >
-            <Text style={styles.reloadTxt}>Reload App</Text>
-          </TouchableOpacity>
+          <View style={styles.errorActionsRow}>
+            <TouchableOpacity
+              onPress={() => {
+                navStore.navigate('index');
+                this.setState({ hasError: false, message: '', stack: '' });
+              }}
+              style={styles.reloadBtn}
+            >
+              <Text style={styles.reloadTxt}>Reload App</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => {
+                Share.share({ message: reportText }).catch(() => {});
+              }}
+              style={styles.shareErrBtn}
+            >
+              <Text style={styles.reloadTxt}>Share Error</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       );
     }
@@ -1335,9 +1351,22 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginBottom: 20,
   },
+  errorActionsRow: {
+    flexDirection: 'row',
+    gap: 12,
+    alignItems: 'center',
+  },
   reloadBtn: {
     backgroundColor: '#16A36A',
     paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 12,
+  },
+  shareErrBtn: {
+    backgroundColor: '#1E293B',
+    borderWidth: 1,
+    borderColor: '#475569',
+    paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 12,
   },
