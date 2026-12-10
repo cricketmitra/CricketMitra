@@ -47,8 +47,8 @@ export function DreamTeamAndPrizeChequeModal({
 
   // Cheque state
   const [payee, setPayee] = useState('');
-  const [amountNumber, setAmountNumber] = useState('21,000');
-  const [amountWords, setAmountWords] = useState('Twenty-One Thousand Rupees Only');
+  const [amountNumber, setAmountNumber] = useState('');
+  const [amountWords, setAmountWords] = useState('');
   const [awardTitle, setAwardTitle] = useState('FIRST PRIZE & CHAMPIONSHIP TROPHY');
   const [chequeDate, setChequeDate] = useState(() => new Date().toLocaleDateString('en-IN'));
   const [copied, setCopied] = useState(false);

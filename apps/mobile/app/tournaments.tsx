@@ -88,10 +88,10 @@ export default function MobileTournamentsScreen() {
   const [hostMaxBowlerOvers, setHostMaxBowlerOvers] = useState('4');
   const [hostLastManBatting, setHostLastManBatting] = useState(false);
   const [hostSuperOver, setHostSuperOver] = useState(true);
-  const [hostTeamLimit, setHostTeamLimit] = useState('16');
-  const [hostEntryFee, setHostEntryFee] = useState('1500');
-  const [hostFirstPrize, setHostFirstPrize] = useState('25000');
-  const [hostSecondPrize, setHostSecondPrize] = useState('11000');
+  const [hostTeamLimit, setHostTeamLimit] = useState('');
+  const [hostEntryFee, setHostEntryFee] = useState('');
+  const [hostFirstPrize, setHostFirstPrize] = useState('');
+  const [hostSecondPrize, setHostSecondPrize] = useState('');
   const [hostContactPhone, setHostContactPhone] = useState(authStore.getCurrentUser().phone || '');
   const [hostUpiId, setHostUpiId] = useState('');
   const [hostStartDate, setHostStartDate] = useState(new Date().toISOString().split('T')[0]);
@@ -953,22 +953,22 @@ export default function MobileTournamentsScreen() {
               <View style={{ flexDirection: 'row', gap: 10 }}>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.inputLabel}>Entry Fee (₹)</Text>
-                  <TextInput style={styles.textInput} keyboardType="numeric" value={hostEntryFee} onChangeText={setHostEntryFee} />
+                  <TextInput style={styles.textInput} placeholder="Enter entry fee (₹)" keyboardType="numeric" value={hostEntryFee} onChangeText={setHostEntryFee} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.inputLabel}>Team Limit</Text>
-                  <TextInput style={styles.textInput} keyboardType="numeric" value={hostTeamLimit} onChangeText={setHostTeamLimit} />
+                  <TextInput style={styles.textInput} placeholder="e.g. 16" keyboardType="numeric" value={hostTeamLimit} onChangeText={setHostTeamLimit} />
                 </View>
               </View>
 
               <View style={{ flexDirection: 'row', gap: 10 }}>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.inputLabel}>1st Prize (₹)</Text>
-                  <TextInput style={styles.textInput} keyboardType="numeric" value={hostFirstPrize} onChangeText={setHostFirstPrize} />
+                  <TextInput style={styles.textInput} placeholder="Enter 1st prize (₹)" keyboardType="numeric" value={hostFirstPrize} onChangeText={setHostFirstPrize} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.inputLabel}>2nd Prize (₹)</Text>
-                  <TextInput style={styles.textInput} keyboardType="numeric" value={hostSecondPrize} onChangeText={setHostSecondPrize} />
+                  <TextInput style={styles.textInput} placeholder="Enter 2nd prize (₹)" keyboardType="numeric" value={hostSecondPrize} onChangeText={setHostSecondPrize} />
                 </View>
               </View>
 

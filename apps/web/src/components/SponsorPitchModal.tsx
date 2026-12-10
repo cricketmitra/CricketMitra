@@ -20,7 +20,7 @@ export function SponsorPitchModal({
   const [businessName, setBusinessName] = useState('');
   const [businessLocality, setBusinessLocality] = useState('');
   const [sponsorTier, setSponsorTier] = useState('Official Powered-By Partner');
-  const [sponsorAmount, setSponsorAmount] = useState(15000);
+  const [sponsorAmount, setSponsorAmount] = useState(0);
   const [copied, setCopied] = useState(false);
 
   if (!isOpen) return null;

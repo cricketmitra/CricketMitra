@@ -113,26 +113,28 @@ export default function NewTournamentPage() {
     }));
   };
 
+  const todayIso = new Date().toISOString().split('T')[0];
+
   // 2. Tournament Details States (NO locality restrictions)
   const [formData, setFormData] = useState({
     name: '',
     locality: '',
     venue_name: '',
-    start_date: '2026-11-20',
-    end_date: '2026-11-30',
-    registration_start_date: '2026-11-10',
-    registration_end_date: '2026-11-18',
+    start_date: todayIso,
+    end_date: todayIso,
+    registration_start_date: todayIso,
+    registration_end_date: todayIso,
     format: 'group_knockout',
     match_type: 'T20',
     overs: 12,
     ball_type: 'green_tennis',
     schedule_mode: 'day_only',
-    entry_fee: 1500,
-    advance_deposit_fee: 1000,
+    entry_fee: 0,
+    advance_deposit_fee: 0,
     organizer_upi_id: '',
     organizer_upi_name: '',
-    prize_first: 21000,
-    prize_second: 11000,
+    prize_first: 0,
+    prize_second: 0,
     team_limit: 16,
     contact_number: '',
     description: '',
@@ -144,7 +146,7 @@ export default function NewTournamentPage() {
     free_hit_rule: 'Yes (All No-Balls)',
     box_boundary_rule: 'No Obstruction (Open Ground)',
     allow_team_reentry: false,
-    team_reentry_fee: 1000,
+    team_reentry_fee: 0,
     allow_multi_team_player: false,
     max_overs_per_bowler: 2,
     max_squad_size: 15,
@@ -996,8 +998,10 @@ export default function NewTournamentPage() {
                 <input
                   type="number"
                   required
-                  value={formData.entry_fee}
-                  onChange={(e) => setFormData({ ...formData, entry_fee: Number(e.target.value) })}
+                  min={0}
+                  placeholder="Enter entry fee (₹)"
+                  value={formData.entry_fee || ''}
+                  onChange={(e) => setFormData({ ...formData, entry_fee: Number(e.target.value) || 0 })}
                   className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-bold text-[#102D24] focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
                 />
               </div>
@@ -1008,9 +1012,11 @@ export default function NewTournamentPage() {
                 <input
                   type="number"
                   required
-                  value={formData.prize_first}
-                  onChange={(e) => setFormData({ ...formData, prize_first: Number(e.target.value) })}
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-bold text-[#F4B942] bg-emerald-950 focus:outline-none"
+                  min={0}
+                  placeholder="Enter 1st prize (₹)"
+                  value={formData.prize_first || ''}
+                  onChange={(e) => setFormData({ ...formData, prize_first: Number(e.target.value) || 0 })}
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-bold text-[#F4B942] bg-emerald-950 focus:outline-none placeholder:text-emerald-200/50"
                 />
               </div>
               <div>
@@ -1020,8 +1026,10 @@ export default function NewTournamentPage() {
                 <input
                   type="number"
                   required
-                  value={formData.prize_second}
-                  onChange={(e) => setFormData({ ...formData, prize_second: Number(e.target.value) })}
+                  min={0}
+                  placeholder="Enter runner-up prize (₹)"
+                  value={formData.prize_second || ''}
+                  onChange={(e) => setFormData({ ...formData, prize_second: Number(e.target.value) || 0 })}
                   className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
                 />
               </div>
