@@ -33,6 +33,7 @@ import {
   saveMobilePlatformSettings,
   saveMobileUserAvatar,
   toggleMobileAccountStatus,
+  deleteMobileManagedAccount,
   updateMobileMatchInSupabase,
   updateMobilePlayerInSupabase,
   updateMobileProfileInSupabase,
@@ -865,11 +866,45 @@ export default function MobileCmsScreen({
                 <TouchableOpacity
                   style={[styles.actionBtn, { backgroundColor: acc.status === 'active' ? '#B45309' : '#16A36A' }]}
                   onPress={async () => {
-                    await toggleMobileAccountStatus(acc.id, acc.status === 'active' ? 'disabled' : 'active');
+                    const nextStatus = acc.status === 'active' ? 'disabled' : 'active';
+                    await toggleMobileAccountStatus(acc.id, nextStatus);
+                    Alert.alert(
+                      nextStatus === 'disabled' ? 'Account Deactivated' : 'Account Activated',
+                      nextStatus === 'disabled'
+                        ? `${acc.name} is deactivated and cannot sign in or re-register.`
+                        : `${acc.name} is now active.`
+                    );
                     loadData();
                   }}
                 >
-                  <Text style={styles.actionBtnText}>{acc.status === 'active' ? 'Disable' : 'Activate'}</Text>
+                  <Text style={styles.actionBtnText}>{acc.status === 'active' ? 'Deactivate' : 'Activate'}</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.actionBtn, { backgroundColor: '#DC2626' }]}
+                  onPress={() => {
+                    Alert.alert(
+                      'Delete User Permanently?',
+                      `Delete ${acc.name} (${acc.username})? They will be able to register again later.`,
+                      [
+                        { text: 'Cancel', style: 'cancel' },
+                        {
+                          text: 'Delete',
+                          style: 'destructive',
+                          onPress: async () => {
+                            const ok = await deleteMobileManagedAccount(acc.id);
+                            if (ok) {
+                              Alert.alert('User Deleted', `${acc.name} was deleted and can re-register if needed.`);
+                              loadData();
+                            } else {
+                              Alert.alert('Delete Failed', 'Database rejected account deletion.');
+                            }
+                          },
+                        },
+                      ]
+                    );
+                  }}
+                >
+                  <Text style={styles.actionBtnText}>Delete</Text>
                 </TouchableOpacity>
               </View>
             </View>

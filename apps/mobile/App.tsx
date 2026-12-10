@@ -22,6 +22,11 @@ import { MobileRoute, navStore, ProfileAction } from './lib/navStore';
 import { cricketStore } from './lib/cricketStore';
 import { offlineScoringDb } from './lib/sqliteStore';
 import { authStore, MobileUserProfile } from './lib/authStore';
+import { mobileToast, MobileToastMessage } from './lib/toastStore';
+import {
+  fetchRoleRelevantNotifications,
+  MobileAppNotification,
+} from './lib/notificationStore';
 import {
   fetchMobileUserAvatar,
   loginMobileAccount,
@@ -128,6 +133,13 @@ export default function App() {
   const [gateOtpSent, setGateOtpSent] = useState(false);
   const [gateLoading, setGateLoading] = useState(false);
   const [guestBypass, setGuestBypass] = useState(false);
+  const [toast, setToast] = useState<MobileToastMessage | null>(null);
+  const [notifications, setNotifications] = useState<MobileAppNotification[]>([]);
+  const [notifModalOpen, setNotifModalOpen] = useState(false);
+  const notifModalRef = useRef(false);
+  useEffect(() => {
+    notifModalRef.current = notifModalOpen;
+  }, [notifModalOpen]);
 
   useEffect(() => {
     navStore.hydrateRoute();
@@ -157,6 +169,28 @@ export default function App() {
     });
     const unsubNav = navStore.subscribe(setRoute);
     const unsubAuth = authStore.subscribe(setCurrentUser);
+    const unsubToast = mobileToast.subscribe(setToast);
+
+    const origAlert = Alert.alert;
+    Alert.alert = ((title: string, message?: string, buttons?: any, options?: any) => {
+      const lower = `${title} ${message || ''}`.toLowerCase();
+      const isErr =
+        lower.includes('fail') ||
+        lower.includes('error') ||
+        lower.includes('invalid') ||
+        lower.includes('missing') ||
+        lower.includes('locked') ||
+        lower.includes('deactivated') ||
+        lower.includes('cannot');
+      mobileToast.show(isErr ? 'error' : 'success', title, message);
+      if (Array.isArray(buttons) && buttons.length > 0) {
+        origAlert(title, message, buttons, options);
+      }
+    }) as typeof Alert.alert;
+
+    fetchRoleRelevantNotifications(authStore.getCurrentUser().role)
+      .then(setNotifications)
+      .catch(() => {});
 
     const handleDeepLink = (url: string | null) => {
       if (!url) return;
@@ -172,6 +206,10 @@ export default function App() {
 
     let lastBackPress = 0;
     const backSub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (notifModalRef.current) {
+        setNotifModalOpen(false);
+        return true;
+      }
       if (drawerOpenRef.current) {
         setDrawerOpen(false);
         return true;
@@ -196,6 +234,8 @@ export default function App() {
       backSub.remove();
       unsubNav();
       unsubAuth();
+      unsubToast();
+      Alert.alert = origAlert;
       linkSub.remove();
     };
   }, []);
@@ -547,6 +587,96 @@ export default function App() {
               </Text>
             </ScrollView>
             <InAppUpdaterModal />
+
+          {/* Role-Relevant Notifications Modal */}
+          <Modal
+            visible={notifModalOpen}
+            transparent
+            animationType="slide"
+            onRequestClose={() => setNotifModalOpen(false)}
+          >
+            <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' }}>
+              <View style={{ backgroundColor: '#FFFFFF', borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '75%', padding: 18 }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                  <View>
+                    <Text style={{ fontSize: 16, fontWeight: '900', color: '#102D24' }}>
+                      Notifications ({String(currentUser.role) === 'host' ? 'Organizer' : currentUser.role.toUpperCase()})
+                    </Text>
+                    <Text style={{ fontSize: 11, color: '#64748B' }}>Updates relevant to your account role</Text>
+                  </View>
+                  <TouchableOpacity onPress={() => setNotifModalOpen(false)}>
+                    <Ionicons name="close" size={24} color="#1E293B" />
+                  </TouchableOpacity>
+                </View>
+                <ScrollView>
+                  {notifications.length === 0 ? (
+                    <Text style={{ textAlign: 'center', color: '#64748B', fontSize: 12, paddingVertical: 24 }}>
+                      No new notifications right now.
+                    </Text>
+                  ) : (
+                    notifications.map((n) => (
+                      <View
+                        key={n.id}
+                        style={{
+                          padding: 12,
+                          borderRadius: 14,
+                          backgroundColor: '#F8FAFC',
+                          borderWidth: 1,
+                          borderColor: '#E2E8F0',
+                          marginBottom: 8,
+                        }}
+                      >
+                        <Text style={{ fontSize: 12, fontWeight: '900', color: '#102D24' }}>{n.title}</Text>
+                        <Text style={{ fontSize: 11, color: '#475569', marginTop: 2 }}>{n.body}</Text>
+                        <Text style={{ fontSize: 9, color: '#94A3B8', marginTop: 4 }}>
+                          {new Date(n.time).toLocaleString('en-IN')}
+                        </Text>
+                      </View>
+                    ))
+                  )}
+                </ScrollView>
+              </View>
+            </View>
+          </Modal>
+
+          {/* Global Floating Success/Error Toast */}
+          {toast && (
+            <TouchableOpacity
+              activeOpacity={0.9}
+              onPress={() => mobileToast.dismiss()}
+              style={{
+                position: 'absolute',
+                top: 56,
+                left: 14,
+                right: 14,
+                zIndex: 9999,
+                borderRadius: 16,
+                padding: 12,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 10,
+                backgroundColor: toast.type === 'error' ? '#7F1D1D' : toast.type === 'success' ? '#102D24' : '#0F172A',
+                borderWidth: 1.5,
+                borderColor: toast.type === 'error' ? '#EF4444' : '#16A36A',
+                shadowColor: '#000',
+                shadowOpacity: 0.25,
+                shadowRadius: 10,
+                elevation: 10,
+              }}
+            >
+              <Ionicons
+                name={toast.type === 'error' ? 'alert-circle' : 'checkmark-circle'}
+                size={20}
+                color={toast.type === 'error' ? '#FCA5A5' : '#4ADE80'}
+              />
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '900' }}>{toast.title}</Text>
+                {toast.reason ? (
+                  <Text style={{ color: '#E2E8F0', fontSize: 11, marginTop: 2 }}>{toast.reason}</Text>
+                ) : null}
+              </View>
+            </TouchableOpacity>
+          )}
           </SafeAreaView>
         </MobileErrorBoundary>
       </SafeAreaProvider>
@@ -568,15 +698,6 @@ export default function App() {
             >
               <Ionicons name="menu" size={24} color="#F4B942" />
             </TouchableOpacity>
-            {route !== 'index' && (
-              <TouchableOpacity
-                onPress={() => navStore.goBack()}
-                style={styles.backBtn}
-                accessibilityLabel="Go Back"
-              >
-                <Ionicons name="arrow-back" size={20} color="#F4B942" />
-              </TouchableOpacity>
-            )}
             <Image
               source={require('./assets/icon.png')}
               style={{ width: 32, height: 32, borderRadius: 8, marginRight: 8 }}
@@ -590,6 +711,44 @@ export default function App() {
                 {route === 'index' ? 'Your Cricket, Your Community' : ROUTE_TITLES[route]}
               </Text>
             </View>
+            <TouchableOpacity
+              onPress={() => {
+                fetchRoleRelevantNotifications(currentUser.role)
+                  .then(setNotifications)
+                  .catch(() => {});
+                setNotifModalOpen(true);
+              }}
+              style={{
+                marginRight: 8,
+                padding: 6,
+                borderRadius: 10,
+                backgroundColor: '#163D31',
+                position: 'relative',
+              }}
+              accessibilityLabel="Notifications"
+            >
+              <Ionicons name="notifications-outline" size={19} color="#F4B942" />
+              {notifications.length > 0 && (
+                <View
+                  style={{
+                    position: 'absolute',
+                    top: 2,
+                    right: 2,
+                    backgroundColor: '#EF4444',
+                    borderRadius: 99,
+                    minWidth: 14,
+                    height: 14,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    paddingHorizontal: 3,
+                  }}
+                >
+                  <Text style={{ color: '#FFFFFF', fontSize: 8, fontWeight: '900' }}>
+                    {notifications.length > 9 ? '9+' : notifications.length}
+                  </Text>
+                </View>
+              )}
+            </TouchableOpacity>
             <TouchableOpacity
               onPress={() => navStore.navigate('profile')}
               style={{
@@ -938,6 +1097,96 @@ export default function App() {
           <View style={styles.body}>{renderScreen()}</View>
 
           <InAppUpdaterModal />
+
+          {/* Role-Relevant Notifications Modal */}
+          <Modal
+            visible={notifModalOpen}
+            transparent
+            animationType="slide"
+            onRequestClose={() => setNotifModalOpen(false)}
+          >
+            <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' }}>
+              <View style={{ backgroundColor: '#FFFFFF', borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '75%', padding: 18 }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                  <View>
+                    <Text style={{ fontSize: 16, fontWeight: '900', color: '#102D24' }}>
+                      Notifications ({String(currentUser.role) === 'host' ? 'Organizer' : currentUser.role.toUpperCase()})
+                    </Text>
+                    <Text style={{ fontSize: 11, color: '#64748B' }}>Updates relevant to your account role</Text>
+                  </View>
+                  <TouchableOpacity onPress={() => setNotifModalOpen(false)}>
+                    <Ionicons name="close" size={24} color="#1E293B" />
+                  </TouchableOpacity>
+                </View>
+                <ScrollView>
+                  {notifications.length === 0 ? (
+                    <Text style={{ textAlign: 'center', color: '#64748B', fontSize: 12, paddingVertical: 24 }}>
+                      No new notifications right now.
+                    </Text>
+                  ) : (
+                    notifications.map((n) => (
+                      <View
+                        key={n.id}
+                        style={{
+                          padding: 12,
+                          borderRadius: 14,
+                          backgroundColor: '#F8FAFC',
+                          borderWidth: 1,
+                          borderColor: '#E2E8F0',
+                          marginBottom: 8,
+                        }}
+                      >
+                        <Text style={{ fontSize: 12, fontWeight: '900', color: '#102D24' }}>{n.title}</Text>
+                        <Text style={{ fontSize: 11, color: '#475569', marginTop: 2 }}>{n.body}</Text>
+                        <Text style={{ fontSize: 9, color: '#94A3B8', marginTop: 4 }}>
+                          {new Date(n.time).toLocaleString('en-IN')}
+                        </Text>
+                      </View>
+                    ))
+                  )}
+                </ScrollView>
+              </View>
+            </View>
+          </Modal>
+
+          {/* Global Floating Success/Error Toast */}
+          {toast && (
+            <TouchableOpacity
+              activeOpacity={0.9}
+              onPress={() => mobileToast.dismiss()}
+              style={{
+                position: 'absolute',
+                top: 56,
+                left: 14,
+                right: 14,
+                zIndex: 9999,
+                borderRadius: 16,
+                padding: 12,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 10,
+                backgroundColor: toast.type === 'error' ? '#7F1D1D' : toast.type === 'success' ? '#102D24' : '#0F172A',
+                borderWidth: 1.5,
+                borderColor: toast.type === 'error' ? '#EF4444' : '#16A36A',
+                shadowColor: '#000',
+                shadowOpacity: 0.25,
+                shadowRadius: 10,
+                elevation: 10,
+              }}
+            >
+              <Ionicons
+                name={toast.type === 'error' ? 'alert-circle' : 'checkmark-circle'}
+                size={20}
+                color={toast.type === 'error' ? '#FCA5A5' : '#4ADE80'}
+              />
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '900' }}>{toast.title}</Text>
+                {toast.reason ? (
+                  <Text style={{ color: '#E2E8F0', fontSize: 11, marginTop: 2 }}>{toast.reason}</Text>
+                ) : null}
+              </View>
+            </TouchableOpacity>
+          )}
 
           {/* Bottom Tab Bar */}
           <View style={styles.tabBar}>

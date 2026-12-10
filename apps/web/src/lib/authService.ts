@@ -184,11 +184,19 @@ export async function saveManagedAccount(
   const cleanPhone = account.phone ? account.phone.replace(/\D/g, '') : '';
 
   // 1. Check local unique username & phone
-  if (current.some((a) => a.username.trim().toLowerCase() === cleanUsername)) {
-    return { success: false, message: 'This Email ID is already registered. Please sign in instead.' };
-  }
-  if (cleanPhone.length >= 10 && current.some((a) => a.phone?.replace(/\D/g, '').endsWith(cleanPhone.slice(-10)))) {
-    return { success: false, message: 'An account with this mobile number is already registered. Please sign in instead.' };
+  const localMatch = current.find(
+    (a) =>
+      a.username.trim().toLowerCase() === cleanUsername ||
+      (cleanPhone.length >= 10 && a.phone?.replace(/\D/g, '').endsWith(cleanPhone.slice(-10)))
+  );
+  if (localMatch) {
+    if (localMatch.status === 'disabled' || localMatch.status === 'suspended') {
+      return {
+        success: false,
+        message: 'This account has been deactivated by the administrator and cannot be re-registered.',
+      };
+    }
+    return { success: false, message: 'This Email ID or Mobile Number is already registered. Please sign in instead.' };
   }
 
   // 2. Check remote Supabase PostgreSQL for duplicate user
@@ -196,22 +204,36 @@ export async function saveManagedAccount(
     try {
       const { data: userMatches } = await supabase
         .from('organizer_managed_accounts')
-        .select('id, username')
+        .select('id, username, status')
         .eq('username', cleanUsername)
         .limit(1);
 
       if (userMatches && userMatches.length > 0) {
+        const st = (userMatches[0] as { status?: string }).status;
+        if (st === 'disabled' || st === 'suspended') {
+          return {
+            success: false,
+            message: 'This account has been deactivated by the administrator and cannot be re-registered.',
+          };
+        }
         return { success: false, message: 'This Email ID is already registered on CricketMitra. Please sign in.' };
       }
 
       if (cleanPhone.length >= 10) {
         const { data: phoneMatches } = await supabase
           .from('organizer_managed_accounts')
-          .select('id, phone')
+          .select('id, phone, status')
           .ilike('phone', `%${cleanPhone.slice(-10)}%`)
           .limit(1);
 
         if (phoneMatches && phoneMatches.length > 0) {
+          const st = (phoneMatches[0] as { status?: string }).status;
+          if (st === 'disabled' || st === 'suspended') {
+            return {
+              success: false,
+              message: 'This account has been deactivated by the administrator and cannot be re-registered.',
+            };
+          }
           return { success: false, message: 'An account with this mobile number is already registered. Please sign in instead.' };
         }
       }

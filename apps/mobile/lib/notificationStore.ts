@@ -1,0 +1,104 @@
+import { UserRole } from './authStore';
+
+const SUPABASE_URL = 'https://lhecaldvnvlxaffjfcnh.supabase.co';
+const SUPABASE_ANON_KEY =
+  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxoZWNhbGR2bnZseGFmZmpmY25oIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQyMTM2OTIsImV4cCI6MjEwOTc4OTY5Mn0.7HrLpORdFABucWnFnXY99VXDTkgO9jmxPAR9nmfZhZ4';
+
+export interface MobileAppNotification {
+  id: string;
+  title: string;
+  body: string;
+  time: string;
+  category: 'match' | 'registration' | 'scorer' | 'system';
+}
+
+export async function fetchRoleRelevantNotifications(
+  role: UserRole
+): Promise<MobileAppNotification[]> {
+  const headers = {
+    apikey: SUPABASE_ANON_KEY,
+    Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+  };
+  const list: MobileAppNotification[] = [];
+
+  try {
+    const [matchesRes, regsRes, auditRes] = await Promise.all([
+      fetch(`${SUPABASE_URL}/rest/v1/matches?select=id,team_a_name,team_b_name,status,venue,updated_at&order=updated_at.desc&limit=5`, { headers }),
+      role === 'admin' || role === 'host' || role === 'captain'
+        ? fetch(`${SUPABASE_URL}/rest/v1/tournament_registrations?select=id,team_name,status,payment_status,created_at&order=created_at.desc&limit=6`, { headers })
+        : Promise.resolve(null),
+      role === 'admin' || role === 'host'
+        ? fetch(`${SUPABASE_URL}/rest/v1/audit_logs?select=id,action,entity_id,created_at&order=created_at.desc&limit=6`, { headers })
+        : Promise.resolve(null),
+    ]);
+
+    if (matchesRes?.ok) {
+      const matches = await matchesRes.json();
+      if (Array.isArray(matches)) {
+        for (const m of matches) {
+          if (m.status === 'in_progress') {
+            list.push({
+              id: `m-live-${m.id}`,
+              title: 'Live Match In Progress',
+              body: `${m.team_a_name || 'Team A'} vs ${m.team_b_name || 'Team B'} at ${m.venue || 'Ground'}`,
+              time: m.updated_at || new Date().toISOString(),
+              category: 'match',
+            });
+          } else if (role === 'scorer' || role === 'host' || role === 'captain') {
+            list.push({
+              id: `m-${m.id}`,
+              title: `Match ${String(m.status || 'scheduled').toUpperCase()}`,
+              body: `${m.team_a_name || 'Team A'} vs ${m.team_b_name || 'Team B'}`,
+              time: m.updated_at || new Date().toISOString(),
+              category: role === 'scorer' ? 'scorer' : 'match',
+            });
+          }
+        }
+      }
+    }
+
+    if (regsRes?.ok) {
+      const regs = await regsRes.json();
+      if (Array.isArray(regs)) {
+        for (const r of regs) {
+          if (role === 'captain') {
+            list.push({
+              id: `reg-c-${r.id}`,
+              title: `Team Entry: ${String(r.status || 'pending').toUpperCase()}`,
+              body: `${r.team_name} • Payment: ${r.payment_status || 'pending'}`,
+              time: r.created_at || new Date().toISOString(),
+              category: 'registration',
+            });
+          } else {
+            list.push({
+              id: `reg-o-${r.id}`,
+              title: `Team Registration (${r.status || 'pending'})`,
+              body: `${r.team_name} • UTR: ${r.payment_status || 'pending'}`,
+              time: r.created_at || new Date().toISOString(),
+              category: 'registration',
+            });
+          }
+        }
+      }
+    }
+
+    if (auditRes?.ok) {
+      const logs = await auditRes.json();
+      if (Array.isArray(logs)) {
+        for (const l of logs) {
+          list.push({
+            id: `aud-${l.id}`,
+            title: String(l.action || 'SYSTEM_EVENT').replace(/_/g, ' '),
+            body: `Target: ${l.entity_id || 'Platform'}`,
+            time: l.created_at || new Date().toISOString(),
+            category: 'system',
+          });
+        }
+      }
+    }
+  } catch {
+    // fallback silently
+  }
+
+  return list.slice(0, 15);
+}

@@ -5,6 +5,7 @@ import { BrandingProvider } from '../lib/brandingContext';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import { PWAInstallPrompt } from '../components/PWAInstallPrompt';
+import GlobalToastHost from '../components/GlobalToastHost';
 
 export const viewport: Viewport = {
   themeColor: '#091E16',
@@ -65,6 +66,7 @@ export default function RootLayout({
             <main className="flex-grow pb-20 md:pb-0">{children}</main>
             <Footer />
             <PWAInstallPrompt />
+            <GlobalToastHost />
           </LanguageProvider>
         </BrandingProvider>
       </body>

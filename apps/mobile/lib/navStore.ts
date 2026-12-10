@@ -86,8 +86,11 @@ class NavStore {
 
   public navigate(path: string) {
     const clean = (path.replace(/^\//, '') || 'index') as MobileRoute;
-    if (clean !== this.current) {
-      this.history = [...this.history.slice(-24), this.current];
+    const rootTabs: MobileRoute[] = ['index', 'tournaments', 'live', 'rankings', 'profile'];
+    if (rootTabs.includes(clean)) {
+      this.history = [];
+    } else if (clean !== this.current) {
+      this.history = [...this.history.slice(-4), this.current];
     }
     this.current = clean;
     this.persistRoute(clean);

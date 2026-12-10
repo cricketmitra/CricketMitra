@@ -1466,12 +1466,19 @@ export async function createMobileManagedAccount(payload: {
     }
     if (dupFilters.length > 0) {
       const checkRes = await fetch(
-        `${SUPABASE_URL}/rest/v1/organizer_managed_accounts?or=(${dupFilters.join(',')})&select=id,username,phone&limit=1`,
+        `${SUPABASE_URL}/rest/v1/organizer_managed_accounts?or=(${dupFilters.join(',')})&select=id,username,phone,status&limit=1`,
         { headers }
       );
       if (checkRes.ok) {
         const existing = await checkRes.json();
         if (Array.isArray(existing) && existing.length > 0) {
+          const st = existing[0]?.status;
+          if (st === 'disabled' || st === 'suspended') {
+            return {
+              success: false,
+              error: 'This account has been deactivated by the administrator and cannot be re-registered.',
+            };
+          }
           return {
             success: false,
             error: 'An account with this Email ID or Mobile Number already exists. Please sign in instead.',
