@@ -234,12 +234,14 @@ export async function createMobileTournamentInSupabase(payload: {
         overs: payload.overs,
         ball_type: payload.ball_type,
         team_limit: payload.team_limit ?? 16,
-        banner_url: payload.banner_url || undefined,
+        banner_url: payload.banner_url || '/favicon.svg',
+        logo_url: '/favicon.svg',
         rules: payload.rules || [],
         prize_details: payload.prize_details || {},
         description: payload.description || `${payload.name} at ${payload.venue_name}`,
         contact_number: payload.contact_number,
         status: 'registration_open',
+        registered_teams_count: 0,
       }),
     });
     return res.ok;

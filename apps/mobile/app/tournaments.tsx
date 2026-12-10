@@ -61,13 +61,33 @@ export default function MobileTournamentsScreen() {
   const [remoteTournaments, setRemoteTournaments] = useState<MobileTournament[]>([]);
 
   // Host Tournament Modal State (100% parity with Web /dashboard/tournaments/new)
+  const PRESET_RULES_CATALOG: Array<{ id: string; en: string; hi: string; defaultOn: boolean }> = [
+    { id: 'no_lbw', en: 'No LBW rule applicable for tennis/tape-ball matches.', hi: 'टेनिस व टेप-बॉल मैचों में LBW आउट मान्य नहीं होगा।', defaultOn: true },
+    { id: 'free_hit', en: 'Free hit applies on all front-foot and height no-balls.', hi: 'सभी फ्रंट-फुट व हाइट नो-बॉल पर अगली गेंद फ्री हिट रहेगी।', defaultOn: true },
+    { id: 'max_bowler_ov', en: 'Maximum overs per bowler applies according to match length.', hi: 'प्रति गेंदबाज अधिकतम ओवर सीमा मैच के अनुसार लागू होगी।', defaultOn: true },
+    { id: 'umpire_final', en: 'Field umpire decision is final and binding on all participating squads.', hi: 'मैदान पर अंपायरों का निर्णय अंतिम एवं सर्वमान्य होगा।', defaultOn: true },
+    { id: 'report_30m', en: 'Both teams must report 30 minutes before official match time.', hi: 'दोनों टीमों को निर्धारित समय से 30 मिनट पूर्व मैदान पर उपस्थित होना अनिवार्य है।', defaultOn: true },
+    { id: 'super_over', en: 'Tied matches will be decided via a 1-over Super Over.', hi: 'मैच टाई होने पर 1 ओवर का सुपर ओवर खेला जाएगा।', defaultOn: true },
+    { id: 'walkover_forfeit', en: 'Any team abandoning a match midway or disputing official decisions forfeits the match (Walkover) and entry fee.', hi: 'मैच बीच में छोड़ने या विवाद करने वाली टीम को वॉकओवर (हार) माना जाएगा और एंट्री फीस जब्त होगी।', defaultOn: true },
+    { id: 'single_team_player', en: 'A player cannot represent more than one team in this tournament.', hi: 'एक खिलाड़ी इस टूर्नामेंट में एक से अधिक टीमों से नहीं खेल सकता।', defaultOn: true },
+    { id: 'id_proof', en: 'Players must carry valid photo ID proof for ground verification if requested.', hi: 'आवश्यकता पड़ने पर खिलाड़ियों को ग्राउंड पर वैध फोटो पहचान पत्र दिखाना होगा।', defaultOn: true },
+    { id: 'toss_15m', en: 'Coin toss will be conducted 15 minutes prior to start; late teams may face overs deduction.', hi: 'मैच शुरू होने से 15 मिनट पहले टॉस होगा; देरी करने वाली टीम के ओवर काटे जा सकते हैं।', defaultOn: true },
+    { id: 'last_man', en: 'Last-man batting is allowed if only one batter remains.', hi: 'अंतिम एक बल्लेबाज शेष रहने पर भी बल्लेबाजी जारी रखने की अनुमति होगी।', defaultOn: false },
+    { id: 'night_dew', en: 'Wet ball towel wiping or replacement is permitted after 5 overs in night/dew matches.', hi: 'रात्रि/ओस वाले मैचों में 5 ओवर के बाद गीली गेंद पोंछने या बदलने की अनुमति होगी।', defaultOn: false },
+    { id: 'box_boundary', en: 'Local ground wall/tree boundary rules apply as briefed before toss.', hi: 'टॉस से पहले बताए गए स्थानीय ग्राउंड/दीवार बाउंड्री नियम लागू होंगे।', defaultOn: false },
+    { id: 'mankad', en: 'Non-striker run-out (backing up too far) is legal as per ICC laws.', hi: 'गेंद फेंकने से पहले क्रीज से बाहर निकलने पर नॉन-स्ट्राइकर रन-आउट मान्य होगा।', defaultOn: false },
+  ];
+
   const [showHostModal, setShowHostModal] = useState(false);
   const [hostSubmitting, setHostSubmitting] = useState(false);
   const [hostTitle, setHostTitle] = useState('');
   const [hostVenue, setHostVenue] = useState('');
   const [hostFormat, setHostFormat] = useState<'T10' | 'T15' | 'T20' | 'ODI'>('T20');
-  const [hostBallType, setHostBallType] = useState<'green_tennis' | 'red_tennis' | 'leather_ball'>('green_tennis');
+  const [hostBallType, setHostBallType] = useState<'green_tennis' | 'red_tennis' | 'leather'>('green_tennis');
   const [hostOvers, setHostOvers] = useState('20');
+  const [hostMaxBowlerOvers, setHostMaxBowlerOvers] = useState('4');
+  const [hostLastManBatting, setHostLastManBatting] = useState(false);
+  const [hostSuperOver, setHostSuperOver] = useState(true);
   const [hostTeamLimit, setHostTeamLimit] = useState('16');
   const [hostEntryFee, setHostEntryFee] = useState('1500');
   const [hostFirstPrize, setHostFirstPrize] = useState('25000');
@@ -79,7 +99,10 @@ export default function MobileTournamentsScreen() {
   const [hostBannerUrl, setHostBannerUrl] = useState('');
   const [hostAllowReEntry, setHostAllowReEntry] = useState(false);
   const [hostAllowMultiTeam, setHostAllowMultiTeam] = useState(false);
-  const [hostRulesEn, setHostRulesEn] = useState('1. No LBW rule for tennis ball matches.\n2. Free hit on all front-foot and height no-balls.\n3. Both teams must report 30 minutes before match time.');
+  const [selectedRuleIds, setSelectedRuleIds] = useState<string[]>(
+    PRESET_RULES_CATALOG.filter((r) => r.defaultOn).map((r) => r.id)
+  );
+  const [extraCustomRule, setExtraCustomRule] = useState('');
 
   const shareTournament = async (t: MobileTournament, viaWhatsApp = false) => {
     const slug = t.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -130,6 +153,13 @@ export default function MobileTournamentsScreen() {
       return;
     }
     setHostSubmitting(true);
+    const pickedRules = PRESET_RULES_CATALOG.filter((r) => selectedRuleIds.includes(r.id));
+    const enRules = pickedRules.map((r, i) => `${i + 1}. ${r.en}`);
+    const hiRules = pickedRules.map((r, i) => `${i + 1}. ${r.hi}`);
+    if (extraCustomRule.trim()) {
+      enRules.push(`${enRules.length + 1}. ${extraCustomRule.trim()}`);
+      hiRules.push(`${hiRules.length + 1}. ${extraCustomRule.trim()}`);
+    }
     const ok = await createMobileTournamentInSupabase({
       name: hostTitle.trim(),
       venue_name: hostVenue.trim(),
@@ -145,11 +175,19 @@ export default function MobileTournamentsScreen() {
       start_date: hostStartDate.trim(),
       end_date: hostEndDate.trim(),
       banner_url: hostBannerUrl || undefined,
-      rules: hostRulesEn.split('\n').map((r) => r.trim()).filter(Boolean),
+      rules: enRules,
       prize_details: {
-        organizer_upi: hostUpiId.trim() || undefined,
-        allow_reentry: hostAllowReEntry,
+        first_prize: Number(hostFirstPrize) || 0,
+        second_prize: Number(hostSecondPrize) || 0,
+        organizer_upi_id: hostUpiId.trim() || undefined,
+        allow_team_reentry: hostAllowReEntry,
         allow_multi_team_player: hostAllowMultiTeam,
+        max_overs_per_bowler: Number(hostMaxBowlerOvers) || 2,
+        last_man_batting: hostLastManBatting,
+        super_over_on_tie: hostSuperOver,
+        lbw_rule: selectedRuleIds.includes('no_lbw') ? 'no_lbw' : 'icc_lbw',
+        free_hit_rule: selectedRuleIds.includes('free_hit'),
+        rules_hindi: hiRules,
       },
       description: `${hostTitle.trim()} at ${hostVenue.trim()}`,
     });
@@ -190,15 +228,15 @@ export default function MobileTournamentsScreen() {
             prize: `₹${Number(t.prize_first || 0).toLocaleString('en-IN')}`,
             entryFee: `₹${Number(t.entry_fee || 0).toLocaleString('en-IN')}`,
             advanceDeposit: Number(pd.advance_deposit_fee || 0),
-            organizerUpiId: pd.organizer_upi_id || 'sarotiya.sports@upi',
+            organizerUpiId: pd.organizer_upi_id || '',
             teamLimit: Number(t.team_limit || 16),
             overs: `${t.overs || 12} Overs`,
             ballType: String(t.ball_type || '').toLowerCase().includes('leather') ? 'Leather' : 'Tennis',
             hostName: t.organizer_name || 'Tournament Host',
-            hostPhone: t.contact_number || '+91 98765 43210',
+            hostPhone: t.contact_number || '',
             rules: {
-              allowReEntry: Boolean(t.allow_team_reentry),
-              allowMultiTeamPlayer: Boolean(t.allow_multi_team_player_in_same_tournament),
+              allowReEntry: Boolean(pd.allow_team_reentry ?? t.allow_team_reentry),
+              allowMultiTeamPlayer: Boolean(pd.allow_multi_team_player ?? t.allow_multi_team_player_in_same_tournament),
               allowMultiTournamentPlayer: true,
               maxSquadSize: 16,
               minSquadSize: 11,
@@ -919,7 +957,7 @@ export default function MobileTournamentsScreen() {
                 {[
                   { id: 'green_tennis' as const, label: 'Green Tennis' },
                   { id: 'red_tennis' as const, label: 'Red Tennis' },
-                  { id: 'leather_ball' as const, label: 'Leather' },
+                  { id: 'leather' as const, label: 'Leather' },
                 ].map((bt) => (
                   <TouchableOpacity
                     key={bt.id}
@@ -988,28 +1026,145 @@ export default function MobileTournamentsScreen() {
                 </Text>
               </TouchableOpacity>
 
-              <TouchableOpacity
-                style={styles.checkboxRow}
-                onPress={() => setHostAllowReEntry(!hostAllowReEntry)}
-              >
-                <Ionicons name={hostAllowReEntry ? 'checkbox' : 'square-outline'} size={20} color="#16A36A" />
-                <Text style={styles.checkboxLabel}>Allow Team Re-Entry after defeat</Text>
-              </TouchableOpacity>
+              {/* Match Format Settings */}
+              <View style={{ flexDirection: 'row', gap: 10, marginBottom: 10 }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.inputLabel}>Max Overs / Bowler</Text>
+                  <TextInput style={styles.textInput} keyboardType="numeric" value={hostMaxBowlerOvers} onChangeText={setHostMaxBowlerOvers} />
+                </View>
+                <View style={{ flex: 1, justifyContent: 'center' }}>
+                  <TouchableOpacity
+                    style={[styles.checkboxRow, { marginBottom: 4 }]}
+                    onPress={() => setHostLastManBatting(!hostLastManBatting)}
+                  >
+                    <Ionicons name={hostLastManBatting ? 'checkbox' : 'square-outline'} size={18} color="#16A36A" />
+                    <Text style={[styles.checkboxLabel, { fontSize: 11 }]}>Last-Man Batting</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.checkboxRow}
+                    onPress={() => setHostSuperOver(!hostSuperOver)}
+                  >
+                    <Ionicons name={hostSuperOver ? 'checkbox' : 'square-outline'} size={18} color="#16A36A" />
+                    <Text style={[styles.checkboxLabel, { fontSize: 11 }]}>Super Over on Tie</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
 
-              <TouchableOpacity
-                style={styles.checkboxRow}
-                onPress={() => setHostAllowMultiTeam(!hostAllowMultiTeam)}
-              >
-                <Ionicons name={hostAllowMultiTeam ? 'checkbox' : 'square-outline'} size={20} color="#16A36A" />
-                <Text style={styles.checkboxLabel}>Allow player in multiple teams</Text>
-              </TouchableOpacity>
+              {/* System-Enforced Governance Rules (1 & 2) */}
+              <View style={{ backgroundColor: '#F4F7F5', borderRadius: 12, padding: 12, marginBottom: 12, borderWidth: 1, borderColor: '#E2E8F0', gap: 10 }}>
+                <Text style={{ fontSize: 12, fontWeight: '900', color: '#102D24' }}>
+                  Tournament Rule Enforcement (System-Enforced)
+                </Text>
 
-              <Text style={styles.inputLabel}>Ground Rules</Text>
+                <View style={{ backgroundColor: '#FFFFFF', borderRadius: 10, padding: 10, borderWidth: 1, borderColor: '#E2E8F0' }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#1E293B', marginBottom: 4 }}>
+                    1. Defeated Team Re-Entry Allowed?
+                  </Text>
+                  <View style={{ flexDirection: 'row', gap: 8, marginBottom: 4 }}>
+                    <TouchableOpacity
+                      onPress={() => setHostAllowReEntry(false)}
+                      style={[styles.filterChip, !hostAllowReEntry && styles.filterChipActive]}
+                    >
+                      <Text style={[styles.filterChipText, !hostAllowReEntry && styles.filterChipTextActive]}>No (Strict Knockout)</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() => setHostAllowReEntry(true)}
+                      style={[styles.filterChip, hostAllowReEntry && styles.filterChipActive]}
+                    >
+                      <Text style={[styles.filterChipText, hostAllowReEntry && styles.filterChipTextActive]}>Yes (Re-Entry)</Text>
+                    </TouchableOpacity>
+                  </View>
+                  <Text style={{ fontSize: 11, color: '#64748B' }}>
+                    Agar &apos;No&apos; hai to harne ke baad koi bhi team dobara register nahi kar payegi.
+                  </Text>
+                </View>
+
+                <View style={{ backgroundColor: '#FFFFFF', borderRadius: 10, padding: 10, borderWidth: 1, borderColor: '#E2E8F0' }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#1E293B', marginBottom: 4 }}>
+                    2. Multi-Team Player Rule (एक ही टूर्नामेंट में 2 टीम से खेलना)?
+                  </Text>
+                  <View style={{ flexDirection: 'row', gap: 8, marginBottom: 4 }}>
+                    <TouchableOpacity
+                      onPress={() => setHostAllowMultiTeam(false)}
+                      style={[styles.filterChip, !hostAllowMultiTeam && styles.filterChipActive]}
+                    >
+                      <Text style={[styles.filterChipText, !hostAllowMultiTeam && styles.filterChipTextActive]}>Disallow (1 Player = 1 Team)</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() => setHostAllowMultiTeam(true)}
+                      style={[styles.filterChip, hostAllowMultiTeam && styles.filterChipActive]}
+                    >
+                      <Text style={[styles.filterChipText, hostAllowMultiTeam && styles.filterChipTextActive]}>Allow</Text>
+                    </TouchableOpacity>
+                  </View>
+                  <Text style={{ fontSize: 11, color: '#64748B' }}>
+                    Disallow hone par ek player ek hi tournament mein 2 teams se nahi khel sakta.
+                  </Text>
+                </View>
+              </View>
+
+              {/* 14 Bilingual (English + Hindi) Tournament Rules Checklist */}
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                <Text style={styles.inputLabel}>
+                  Tick Rules to Apply ({selectedRuleIds.length} active)
+                </Text>
+                <View style={{ flexDirection: 'row', gap: 12 }}>
+                  <TouchableOpacity onPress={() => setSelectedRuleIds(PRESET_RULES_CATALOG.map((r) => r.id))}>
+                    <Text style={{ fontSize: 11, fontWeight: '800', color: '#16A36A' }}>Select All</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity onPress={() => setSelectedRuleIds(PRESET_RULES_CATALOG.filter((r) => r.defaultOn).map((r) => r.id))}>
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#64748B' }}>Reset Default</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              <View style={{ gap: 8, marginBottom: 10 }}>
+                {PRESET_RULES_CATALOG.map((rule, idx) => {
+                  const checked = selectedRuleIds.includes(rule.id);
+                  return (
+                    <TouchableOpacity
+                      key={rule.id}
+                      onPress={() =>
+                        setSelectedRuleIds((prev) =>
+                          checked ? prev.filter((id) => id !== rule.id) : [...prev, rule.id]
+                        )
+                      }
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'flex-start',
+                        gap: 8,
+                        padding: 10,
+                        borderRadius: 10,
+                        borderWidth: 1,
+                        borderColor: checked ? '#86EFAC' : '#E2E8F0',
+                        backgroundColor: checked ? '#ECFDF5' : '#FFFFFF',
+                      }}
+                    >
+                      <Ionicons name={checked ? 'checkbox' : 'square-outline'} size={18} color={checked ? '#16A36A' : '#94A3B8'} />
+                      <View style={{ flex: 1 }}>
+                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 6 }}>
+                          <Text style={{ flex: 1, fontSize: 12, fontWeight: '800', color: '#102D24' }}>
+                            {idx + 1}. {rule.en}
+                          </Text>
+                          <View style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 99, backgroundColor: checked ? '#16A36A' : '#E2E8F0' }}>
+                            <Text style={{ fontSize: 10, fontWeight: '800', color: checked ? '#FFFFFF' : '#475569' }}>
+                              {checked ? 'Yes' : 'No'}
+                            </Text>
+                          </View>
+                        </View>
+                        <Text style={{ fontSize: 11, color: '#475569', marginTop: 3 }}>{rule.hi}</Text>
+                      </View>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              <Text style={styles.inputLabel}>Optional Custom Rule</Text>
               <TextInput
-                style={[styles.textInput, { minHeight: 80 }]}
-                multiline
-                value={hostRulesEn}
-                onChangeText={setHostRulesEn}
+                style={styles.textInput}
+                placeholder="Optional: Add 1 extra custom rule line..."
+                value={extraCustomRule}
+                onChangeText={setExtraCustomRule}
               />
 
               <TouchableOpacity

@@ -832,7 +832,7 @@ export default function OrganizerDashboardPage() {
     { id: 'tournaments', label: 'My Tournaments', icon: Trophy, count: myTournaments.length },
     { id: 'teams', label: 'Team Approvals', icon: Users, count: pendingAppsCount, badgeColor: 'bg-amber-400 text-black' },
     { id: 'fixtures', label: 'Match Schedule', icon: Calendar, count: fixtures.length },
-    { id: 'scorers', label: 'Ground Scorers', icon: UserPlus, count: managedAccounts.filter((a) => a.role === 'scorer').length },
+    { id: 'scorers', label: 'Ground Scorers', icon: UserPlus, count: managedAccounts.filter((a) => a.role === 'scorer' && a.username?.toLowerCase() !== 'cricketmitraofficial@gmail.com').length },
     { id: 'rules', label: 'Tournament Rules', icon: SlidersHorizontal },
     { id: 'budget', label: 'Fees & Ledger', icon: Wallet },
     { id: 'settings', label: 'Tools & Settings', icon: Settings },
@@ -1088,7 +1088,7 @@ export default function OrganizerDashboardPage() {
                 >
                   <div className="text-xs font-bold text-slate-400 uppercase">Ground Scorers</div>
                   <div className="text-3xl font-black text-[#102D24] mt-1">
-                    {managedAccounts.filter((a) => a.role === 'scorer' || a.role === 'umpire').length} Ready
+                    {managedAccounts.filter((a) => (a.role === 'scorer' || a.role === 'umpire') && a.username?.toLowerCase() !== 'cricketmitraofficial@gmail.com').length} Ready
                   </div>
                   <div className="text-xs text-emerald-600 font-semibold mt-1">Manage Logins & Passes →</div>
                 </button>
@@ -2159,7 +2159,7 @@ export default function OrganizerDashboardPage() {
                   <button
                     type="button"
                     onClick={() => {
-                      const officials = managedAccounts.filter((a) => a.role === 'scorer' || a.role === 'umpire');
+                      const officials = managedAccounts.filter((a) => (a.role === 'scorer' || a.role === 'umpire') && a.username?.toLowerCase() !== 'cricketmitraofficial@gmail.com');
                       if (officials.length === 0) {
                         setNotificationStatus('⚠️ No Scorers or Umpires found yet. Create one first.');
                         setTimeout(() => setNotificationStatus(null), 3000);
@@ -2433,7 +2433,7 @@ export default function OrganizerDashboardPage() {
 
               {/* KPI Summary Bar */}
               {(() => {
-                const scorerOfficials = managedAccounts.filter((a) => a.role === 'scorer');
+                const scorerOfficials = managedAccounts.filter((a) => a.role === 'scorer' && a.username?.toLowerCase() !== 'cricketmitraofficial@gmail.com');
                 return (
                   <>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
