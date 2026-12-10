@@ -150,26 +150,11 @@ export default function OrganizerDashboardPage() {
   }, [activeMenu]);
 
   // Budget & Ledger State
-  const [entryFeeList, setEntryFeeList] = useState([
-    { id: 'ef1', team: 'Sarotiya Super Kings', fee: 2000, status: 'paid', date: '01 Nov 2026' },
-    { id: 'ef2', team: 'Mahagama Royals', fee: 2000, status: 'paid', date: '02 Nov 2026' },
-    { id: 'ef3', team: 'Urjanagar Blasters', fee: 2000, status: 'paid', date: '02 Nov 2026' },
-    { id: 'ef4', team: 'Kahalgaon Panthers', fee: 2000, status: 'pending', date: 'Pending' },
-    { id: 'ef5', team: 'Pirpainti Strikers', fee: 2000, status: 'pending', date: 'Pending' },
-  ]);
+  const [entryFeeList, setEntryFeeList] = useState<Array<{ id: string; team: string; fee: number; status: string; date: string }>>([]);
 
-  const [expensesList, setExpensesList] = useState([
-    { id: 'ex1', title: 'Tournament Tennis Balls (2 Boxes)', amount: 2400, category: 'Equipment' },
-    { id: 'ex2', title: 'Official Umpire Honorarium (4 Days)', amount: 4000, category: 'Officials' },
-    { id: 'ex3', title: 'Ground Preparation & Boundary Ropes', amount: 3000, category: 'Ground' },
-    { id: 'ex4', title: 'Sound Commentary System & Tent Rental', amount: 3500, category: 'Facilities' },
-    { id: 'ex5', title: 'Winner & Runner-up Trophies + Medals', amount: 6000, category: 'Awards' },
-  ]);
+  const [expensesList, setExpensesList] = useState<Array<{ id: string; title: string; amount: number; category: string }>>([]);
 
-  const [sponsorList, setSponsorList] = useState([
-    { id: 'sp1', sponsor: 'Sarotiya Agro & Fertilizer', amount: 15000, tier: 'Title Partner' },
-    { id: 'sp2', sponsor: 'Mahagama Power & Hardware', amount: 10000, tier: 'Co-Sponsor' },
-  ]);
+  const [sponsorList, setSponsorList] = useState<Array<{ id: string; sponsor: string; amount: number; tier: string }>>([]);
 
   // Tournament Rules Preset State
   const [rulesPreset, setRulesPreset] = useState({
@@ -186,12 +171,12 @@ export default function OrganizerDashboardPage() {
   });
 
   // Organizer Settings State
-  const [organizerClubName, setOrganizerClubName] = useState('Youth Cricket Club');
-  const [organizerGroundName, setOrganizerGroundName] = useState('Town Stadium Ground');
-  const [organizerContactPhone, setOrganizerContactPhone] = useState('+91 98765 43211');
-  const [organizerContactEmail, setOrganizerContactEmail] = useState('organizer@cricketmitra.in');
-  const [organizerUpiId, setOrganizerUpiId] = useState('cricketclub@upi');
-  const [organizerUpiName, setOrganizerUpiName] = useState('Sports Committee');
+  const [organizerClubName, setOrganizerClubName] = useState('');
+  const [organizerGroundName, setOrganizerGroundName] = useState('');
+  const [organizerContactPhone, setOrganizerContactPhone] = useState('');
+  const [organizerContactEmail, setOrganizerContactEmail] = useState('');
+  const [organizerUpiId, setOrganizerUpiId] = useState('');
+  const [organizerUpiName, setOrganizerUpiName] = useState('');
   const [autoApproveTeams, setAutoApproveTeams] = useState(false);
   const [allowReentrySetting, setAllowReentrySetting] = useState(false);
   const [allowMultiTeamPlayerSetting, setAllowMultiTeamPlayerSetting] = useState(false);
@@ -199,127 +184,50 @@ export default function OrganizerDashboardPage() {
   const [settingsSuccessNotice, setSettingsSuccessNotice] = useState(false);
 
   // Organizer Tournaments State
-  const [myTournaments, setMyTournaments] = useState([
-    {
-      id: 'tr1',
-      name: 'Sarotiya Premier League 2026 (Season 4)',
-      slug: 'sarotiya-premier-league-2026',
-      venue: 'Gandhi Maidan, Sarotiya',
-      status: 'ongoing',
-      format: 'T20',
-      ballType: 'Green Heavy Tennis',
-      registeredTeams: 12,
-      teamLimit: 16,
-      entryFee: 1500,
-      firstPrize: 51000,
-      dates: '01 Nov – 15 Nov 2026',
-    },
-    {
-      id: 'tr2',
-      name: 'Sarotiya Republic Cup 2027',
-      slug: 'sarotiya-republic-cup-2027',
-      venue: 'Gandhi Maidan, Sarotiya',
-      status: 'draft',
-      format: 'T10',
-      ballType: 'Red Tennis',
-      registeredTeams: 0,
-      teamLimit: 16,
-      entryFee: 1000,
-      firstPrize: 25000,
-      dates: '20 Jan – 26 Jan 2027',
-    },
-  ]);
+  const [myTournaments, setMyTournaments] = useState<Array<{
+    id: string;
+    name: string;
+    slug: string;
+    venue: string;
+    status: string;
+    format: string;
+    ballType: string;
+    registeredTeams: number;
+    teamLimit: number;
+    entryFee: number;
+    firstPrize: number;
+    dates: string;
+  }>>([]);
 
   // Team Registration Applications State
-  const [teamApplications, setTeamApplications] = useState([
-    {
-      id: 'app1',
-      teamName: 'Mahagama Royals',
-      manager: 'Rizwan Ahmad',
-      phone: '+91 98765 43211',
-      locality: 'Mahagama Bazar',
-      tournament: 'SPL 2026',
-      players: 15,
-      status: 'approved',
-      utrNumber: '408192837461',
-      amountPaid: 1000,
-      totalFee: 2000,
-      paymentStatus: 'verified',
-      localityDeclaration: 'Mahagama Block (Verified)',
-      lbwAccepted: true,
-    },
-    {
-      id: 'app2',
-      teamName: 'Sarotiya Super Kings',
-      manager: 'Aman Verma',
-      phone: '+91 98765 43213',
-      locality: 'Sarotiya (814165)',
-      tournament: 'SPL 2026',
-      players: 14,
-      status: 'approved',
-      utrNumber: '408273645192',
-      amountPaid: 1000,
-      totalFee: 2000,
-      paymentStatus: 'verified',
-      localityDeclaration: 'Sarotiya Panchayat (100% Local)',
-      lbwAccepted: true,
-    },
-    {
-      id: 'app3',
-      teamName: 'Urjanagar Blasters',
-      manager: 'Suresh Soren',
-      phone: '+91 98765 43222',
-      locality: 'Urjanagar',
-      tournament: 'SPL 2026',
-      players: 13,
-      status: 'approved',
-      utrNumber: '408918273645',
-      amountPaid: 1000,
-      totalFee: 2000,
-      paymentStatus: 'verified',
-      localityDeclaration: 'Urjanagar Township (Verified)',
-      lbwAccepted: true,
-    },
-    {
-      id: 'app4',
-      teamName: 'Kahalgaon Panthers',
-      manager: 'Prince Tiwari',
-      phone: '+91 98765 43233',
-      locality: 'Kahalgaon (Bihar)',
-      tournament: 'SPL 2026',
-      players: 14,
-      status: 'pending',
-      utrNumber: '409182736450',
-      amountPaid: 1000,
-      totalFee: 2000,
-      paymentStatus: 'pending_utr',
-      localityDeclaration: 'Kahalgaon (2 Guest Players Declared)',
-      lbwAccepted: true,
-    },
-    {
-      id: 'app5',
-      teamName: 'Pirpainti Strikers',
-      manager: 'Anuj Singh',
-      phone: '+91 98765 43244',
-      locality: 'Pirpainti',
-      tournament: 'SPL 2026',
-      players: 12,
-      status: 'pending',
-      utrNumber: '409283746501',
-      amountPaid: 1000,
-      totalFee: 2000,
-      paymentStatus: 'pending_utr',
-      localityDeclaration: 'Pirpainti (100% Local Players)',
-      lbwAccepted: true,
-    },
-  ]);
+  const [teamApplications, setTeamApplications] = useState<Array<{
+    id: string;
+    teamName: string;
+    manager: string;
+    phone: string;
+    locality: string;
+    tournament: string;
+    players: number;
+    status: string;
+    utrNumber: string;
+    amountPaid: number;
+    totalFee: number;
+    paymentStatus: string;
+    localityDeclaration: string;
+    lbwAccepted: boolean;
+  }>>([]);
 
   // Fixtures State
-  const [fixtures, setFixtures] = useState([
-    { id: 'fx1', matchNumber: 'Match 7 (Group A)', team1: 'Mahagama Royals', team2: 'Sarotiya Super Kings', date: 'Today, 10:00 AM', venue: 'Gandhi Maidan, Sarotiya', scorer: 'Md. Imran', status: 'live' },
-    { id: 'fx2', matchNumber: 'Match 8 (Group B)', team1: 'Urjanagar Blasters', team2: 'Godda Warriors', date: 'Today, 02:30 PM', venue: 'Gandhi Maidan, Sarotiya', scorer: 'Rajesh Kumar', status: 'scheduled' },
-    { id: 'fx3', matchNumber: 'Semi Final 1', team1: 'Group A Winner', team2: 'Group B Runner-up', date: '14 Nov 2026, 10:00 AM', venue: 'Gandhi Maidan, Sarotiya', scorer: 'Unassigned', status: 'scheduled' },
-  ]);
+  const [fixtures, setFixtures] = useState<Array<{
+    id: string;
+    matchNumber: string;
+    team1: string;
+    team2: string;
+    date: string;
+    venue: string;
+    scorer: string;
+    status: string;
+  }>>([]);
 
   // Managed Scorers & Officials State (Dynamic Host-Created & Supabase-synced)
   const [managedAccounts, setManagedAccounts] = useState<ManagedAccount[]>([]);

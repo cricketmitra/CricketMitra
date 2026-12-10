@@ -360,68 +360,21 @@ export default function AdminCMSPage() {
   };
 
   // --- 3. TOURNAMENTS CMS STATE ---
-  const [tournaments, setTournaments] = useState([
-    {
-      id: 'c1111111-1111-1111-1111-111111111111',
-      name: 'Sarotiya Premier League 2026 (Season 4)',
-      organizer: 'Sarotiya Youth Cricket Club',
-      locality: 'Sarotiya (814165)',
-      status: 'ongoing',
-      teamsCount: 16,
-      format: 'T20',
-      ballType: 'green_tennis',
-      featured: true,
-      entryFee: 1500,
-      firstPrize: 51000,
-      dates: '01 Nov – 15 Nov 2026',
-      banner_url: '',
-    },
-    {
-      id: 'c2222222-2222-2222-2222-222222222222',
-      name: 'Mahagama Champions Trophy 2026',
-      organizer: 'Mahagama Sports Association',
-      locality: 'High School Ground, Mahagama',
-      status: 'registration_open',
-      teamsCount: 8,
-      format: 'T10',
-      ballType: 'red_tennis',
-      featured: false,
-      entryFee: 1000,
-      firstPrize: 31000,
-      dates: '18 Nov – 26 Nov 2026',
-      banner_url: '',
-    },
-    {
-      id: 'c3333333-3333-3333-3333-333333333333',
-      name: 'Godda District Rural Cup 2026',
-      organizer: 'Sarotiya Youth Cricket Club',
-      locality: 'Godda Town Stadium',
-      status: 'published',
-      teamsCount: 24,
-      format: 'T20',
-      ballType: 'green_tennis',
-      featured: false,
-      entryFee: 2000,
-      firstPrize: 75000,
-      dates: '03 Dec – 14 Dec 2026',
-      banner_url: '',
-    },
-    {
-      id: 'c4444444-4444-4444-4444-444444444444',
-      name: 'Banka Monsoon T10 Bash 2026',
-      organizer: 'Banka Rural Cricket Committee',
-      locality: 'Banka Oval Ground',
-      status: 'pending_approval',
-      teamsCount: 12,
-      format: 'T10',
-      ballType: 'red_tennis',
-      featured: false,
-      entryFee: 1200,
-      firstPrize: 25000,
-      dates: '22 Nov – 28 Nov 2026',
-      banner_url: '',
-    },
-  ]);
+  const [tournaments, setTournaments] = useState<Array<{
+    id: string;
+    name: string;
+    organizer: string;
+    locality: string;
+    status: string;
+    teamsCount: number;
+    format: string;
+    ballType: string;
+    featured: boolean;
+    entryFee: number;
+    firstPrize: number;
+    dates: string;
+    banner_url: string;
+  }>>([]);
   const [tourneyFilter, setTourneyFilter] = useState<'all' | 'pending' | 'approved' | 'rejected'>('all');
   const [showAddTourneyModal, setShowAddTourneyModal] = useState(false);
   const [editingTourney, setEditingTourney] = useState<any | null>(null);
@@ -429,86 +382,67 @@ export default function AdminCMSPage() {
     name: '',
     format: 'T20',
     ballType: 'green_tennis',
-    locality: 'Sarotiya',
+    locality: '',
     firstPrize: 25000,
     entryFee: 1000,
-    dates: '20 Nov – 30 Nov 2026',
+    dates: '',
     banner_url: '',
   });
 
   // --- 4. MATCHES & FIXTURES STATE ---
-  const [matches, setMatches] = useState([
-    {
-      id: '0b111111-1111-1111-1111-111111111111',
-      matchNumber: 'Match 7 (Group A)',
-      tournament: 'Sarotiya Premier League 2026',
-      team1: 'Mahagama Royals',
-      team2: 'Sarotiya Super Kings',
-      score: '164/7 vs 118/3 (12.2 ov)',
-      venue: 'Gandhi Maidan, Sarotiya',
-      scorer: 'Md. Imran',
-      status: 'live',
-      date: 'Today, 10:00 AM',
-    },
-    {
-      id: '0b222222-2222-2222-2222-222222222222',
-      matchNumber: 'Match 8 (Group B)',
-      tournament: 'Sarotiya Premier League 2026',
-      team1: 'Urjanagar Blasters',
-      team2: 'Godda Warriors',
-      score: 'Scheduled',
-      venue: 'Gandhi Maidan, Sarotiya',
-      scorer: 'Rajesh Kumar',
-      status: 'scheduled',
-      date: 'Today, 02:30 PM',
-    },
-    {
-      id: '0b333333-3333-3333-3333-333333333333',
-      matchNumber: 'Match 6 (Group A)',
-      tournament: 'Sarotiya Premier League 2026',
-      team1: 'Sarotiya Super Kings',
-      team2: 'Urjanagar Blasters',
-      score: 'SSK won by 4 wickets',
-      venue: 'Gandhi Maidan, Sarotiya',
-      scorer: 'Md. Imran',
-      status: 'completed',
-      date: 'Yesterday',
-    },
-  ]);
+  const [matches, setMatches] = useState<Array<{
+    id: string;
+    matchNumber: string;
+    tournament: string;
+    team1: string;
+    team2: string;
+    score: string;
+    venue: string;
+    scorer: string;
+    status: string;
+    date: string;
+  }>>([]);
   const [showAddMatchModal, setShowAddMatchModal] = useState(false);
   const [newMatch, setNewMatch] = useState({
-    tournament: 'Sarotiya Premier League 2026',
+    tournament: '',
     team1: '',
     team2: '',
-    venue: 'Gandhi Maidan, Sarotiya',
-    date: 'Tomorrow, 10:00 AM',
-    scorer: 'Md. Imran',
+    venue: '',
+    date: '',
+    scorer: '',
   });
 
   // --- 5. USERS & ROLES STATE ---
-  const [users, setUsers] = useState([
-    { id: 'u1', name: 'Platform Administrator', email: 'admin@cricketmitra.in', phone: '+91 98765 43210', role: 'admin' as UserRole, status: 'active', locality: 'Godda' },
-    { id: 'u2', name: 'Sarotiya Youth Club Admin', email: 'organizer@sarotiya.com', phone: '+91 98765 43211', role: 'organizer' as UserRole, status: 'active', locality: 'Sarotiya' },
-    { id: 'u3', name: 'Md. Imran (Scorer)', email: 'scorer@cricketmitra.in', phone: '+91 98765 43212', role: 'scorer' as UserRole, status: 'active', locality: 'Mahagama' },
-    { id: 'u4', name: 'Aman Verma (SSK Captain)', email: 'manager@sarotiya.in', phone: '+91 98765 43213', role: 'team_manager' as UserRole, status: 'active', locality: 'Sarotiya' },
-    { id: 'u5', name: 'Vicky Singh (Top Batsman)', email: 'player@cricketmitra.in', phone: '+91 98765 43214', role: 'player' as UserRole, status: 'active', locality: 'Sarotiya' },
-    { id: 'u6', name: 'Rahul Ansari (Bowler)', email: 'rahul.ansari@gmail.com', phone: '+91 98765 43220', role: 'player' as UserRole, status: 'active', locality: 'Mahagama' },
-    { id: 'u7', name: 'Sachin Yadav (All-Rounder)', email: 'sachin.y@gmail.com', phone: '+91 98765 43221', role: 'player' as UserRole, status: 'active', locality: 'Urjanagar' },
-  ]);
+  const [users, setUsers] = useState<Array<{
+    id: string;
+    name: string;
+    email: string;
+    phone: string;
+    role: UserRole;
+    status: string;
+    locality: string;
+  }>>([]);
 
   // --- 6. ORGANIZERS DIRECTORY ---
-  const [organizers, setOrganizers] = useState([
-    { id: 'o1', name: 'Sarotiya Youth Cricket Club', contact: 'Sanjay Kumar (+91 98765 43211)', locality: 'Sarotiya (814165)', verified: true, tournamentsHosted: 4, status: 'active' },
-    { id: 'o2', name: 'Mahagama Sports Association', contact: 'Ramesh Yadav (+91 98765 43212)', locality: 'Mahagama Bazar', verified: true, tournamentsHosted: 2, status: 'active' },
-    { id: 'o3', name: 'Banka Rural Cricket Committee', contact: 'Vikram Jha (+91 98765 43299)', locality: 'Banka, Bihar', verified: false, tournamentsHosted: 0, status: 'pending_verification' },
-  ]);
+  const [organizers, setOrganizers] = useState<Array<{
+    id: string;
+    name: string;
+    contact: string;
+    locality: string;
+    verified: boolean;
+    tournamentsHosted: number;
+    status: string;
+  }>>([]);
 
   // --- 7. SCORERS DIRECTORY ---
-  const [scorers, setScorers] = useState([
-    { id: 'sc1', name: 'Md. Imran', phone: '+91 98765 43212', locality: 'Mahagama', assignedMatch: 'SPL Match 7 (Live)', state: 'active_scoring' },
-    { id: 'sc2', name: 'Rajesh Kumar', phone: '+91 98765 43215', locality: 'Sarotiya', assignedMatch: 'SPL Match 8 (Upcoming)', state: 'standby' },
-    { id: 'sc3', name: 'Praveen Das', phone: '+91 98765 43216', locality: 'Godda', assignedMatch: 'None (Available)', state: 'available' },
-  ]);
+  const [scorers, setScorers] = useState<Array<{
+    id: string;
+    name: string;
+    phone: string;
+    locality: string;
+    assignedMatch: string;
+    state: string;
+  }>>([]);
 
   // --- 7B. ORGANIZER-MANAGED OFFICIALS & SCORERS (SUPABASE SYNCED) ---
   const [managedOfficials, setManagedOfficials] = useState<ManagedAccount[]>([]);
@@ -529,35 +463,45 @@ export default function AdminCMSPage() {
   };
 
   // --- 8. TEAMS DIRECTORY & LOGO PHOTO UPLOAD ---
-  const [teams, setTeams] = useState([
-    { id: 'tm1', name: 'Sarotiya Super Kings', shortName: 'SSK', manager: 'Aman Verma', locality: 'Sarotiya (814165)', playersCount: 15, wins: 3, losses: 0, status: 'approved', logo_url: '/favicon.svg' },
-    { id: 'tm2', name: 'Mahagama Royals', shortName: 'MR', manager: 'Rizwan Ahmad', locality: 'Mahagama Bazar', playersCount: 14, wins: 2, losses: 1, status: 'approved', logo_url: '/icon-192.png' },
-    { id: 'tm3', name: 'Urjanagar Blasters', shortName: 'UB', manager: 'Suresh Soren', locality: 'Urjanagar Colony', playersCount: 13, wins: 1, losses: 2, status: 'approved', logo_url: '/favicon.svg' },
-    { id: 'tm4', name: 'Godda Warriors', shortName: 'GW', manager: 'Deepak Roy', locality: 'Godda Town', playersCount: 14, wins: 0, losses: 3, status: 'approved', logo_url: '/icon-192.png' },
-  ]);
+  const [teams, setTeams] = useState<Array<{
+    id: string;
+    name: string;
+    shortName: string;
+    manager: string;
+    locality: string;
+    playersCount: number;
+    wins: number;
+    losses: number;
+    status: string;
+    logo_url: string;
+  }>>([]);
   const [showAddTeamModal, setShowAddTeamModal] = useState(false);
   const [newTeam, setNewTeam] = useState({
     name: '',
     shortName: '',
     manager: '',
-    locality: 'Sarotiya',
+    locality: '',
     logo_url: '',
   });
 
   // --- 9. PLAYERS DATABASE & AVATAR PHOTO UPLOAD ---
-  const [players, setPlayers] = useState([
-    { id: 'pl1', name: 'Vicky Singh', team: 'Sarotiya Super Kings', role: 'Batsman', runs: 385, wickets: 0, avg: '42.7', verified: true, photo_url: '' },
-    { id: 'pl2', name: 'Aman Kumar', team: 'Sarotiya Super Kings', role: 'All-Rounder', runs: 342, wickets: 14, avg: '38.0', verified: true, photo_url: '' },
-    { id: 'pl3', name: 'Rahul Ansari', team: 'Mahagama Royals', role: 'Bowler', runs: 68, wickets: 22, avg: '12.4', verified: true, photo_url: '' },
-    { id: 'pl4', name: 'Sachin Yadav', team: 'Urjanagar Blasters', role: 'Bowler', runs: 94, wickets: 15, avg: '15.6', verified: true, photo_url: '' },
-    { id: 'pl5', name: 'Prince Tiwari', team: 'Kahalgaon Tigers', role: 'Batsman', runs: 310, wickets: 0, avg: '38.7', verified: true, photo_url: '' },
-  ]);
+  const [players, setPlayers] = useState<Array<{
+    id: string;
+    name: string;
+    team: string;
+    role: string;
+    runs: number;
+    wickets: number;
+    avg: string;
+    verified: boolean;
+    photo_url: string;
+  }>>([]);
   const [showAddPlayerModal, setShowAddPlayerModal] = useState(false);
   const [newPlayer, setNewPlayer] = useState({
     name: '',
-    team: 'Sarotiya Super Kings',
+    team: '',
     role: 'Batsman',
-    locality: 'Sarotiya',
+    locality: '',
     photo_url: '',
   });
 

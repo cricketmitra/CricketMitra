@@ -57,7 +57,7 @@ export default function PlayerDashboardPage() {
   >('overview');
 
   // Editable Player Characteristics
-  const [playerName, setPlayerName] = useState('Vicky Singh');
+  const [playerName, setPlayerName] = useState('');
   const [playingRole, setPlayingRole] = useState('Top-Order Batsman');
   const [jerseyNumber, setJerseyNumber] = useState('18');
   const [battingStyle, setBattingStyle] = useState('Right-Handed Bat');
@@ -68,7 +68,7 @@ export default function PlayerDashboardPage() {
   const [saveSuccess, setSaveSuccess] = useState(false);
 
   // Settings State
-  const [playerWhatsapp, setPlayerWhatsapp] = useState('+91 98765 43210');
+  const [playerWhatsapp, setPlayerWhatsapp] = useState('');
   const [matchAlertsWhatsapp, setMatchAlertsWhatsapp] = useState(true);
   const [milestoneAlerts, setMilestoneAlerts] = useState(true);
   const [scoutingPublic, setScoutingPublic] = useState(true);

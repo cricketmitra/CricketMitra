@@ -697,6 +697,8 @@ export default function TournamentTeamRegisterPage() {
               </label>
               <input
                 type="tel"
+                inputMode="numeric"
+                maxLength={10}
                 required
                 placeholder="Enter 10-digit mobile number"
                 value={captainPhone}

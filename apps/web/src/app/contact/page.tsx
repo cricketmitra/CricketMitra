@@ -1,8 +1,12 @@
+'use client';
+
 import React from 'react';
 import Link from 'next/link';
 import { ArrowLeft, MapPin, Mail, Phone, Send } from 'lucide-react';
+import { useSiteBranding } from '../../lib/brandingContext';
 
 export default function ContactPage() {
+  const { branding } = useSiteBranding();
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
       <Link
@@ -26,15 +30,15 @@ export default function ContactPage() {
           <div className="space-y-3 text-slate-600">
             <div className="flex items-start gap-2.5">
               <MapPin size={18} className="text-[#16A36A] shrink-0 mt-0.5" />
-              <span>Gandhi Maidan Road, Sarotiya, Block Mahagama, District Godda, Jharkhand – 814165</span>
+              <span>{branding.contact_address || 'District Cricket Ground Support'}</span>
             </div>
             <div className="flex items-center gap-2.5">
               <Mail size={18} className="text-[#16A36A] shrink-0" />
-              <span>support@cricketmitra.in</span>
+              <span>{branding.contact_email || 'cricketmitraofficial@gmail.com'}</span>
             </div>
             <div className="flex items-center gap-2.5">
               <Phone size={18} className="text-[#16A36A] shrink-0" />
-              <span>+91 98765 43210</span>
+              <span>{branding.contact_phone || 'Available via Official Email Support'}</span>
             </div>
           </div>
         </div>
@@ -46,7 +50,7 @@ export default function ContactPage() {
               <label className="block font-bold text-slate-600 mb-1">Your Name</label>
               <input
                 type="text"
-                placeholder="e.g. Amit Kumar"
+                placeholder="Enter your full name"
                 className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:border-[#16A36A]"
               />
             </div>

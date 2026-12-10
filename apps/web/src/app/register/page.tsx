@@ -310,6 +310,8 @@ export default function RegisterPage() {
               <div className="relative">
                 <input
                   type="tel"
+                  inputMode="numeric"
+                  maxLength={10}
                   required
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
