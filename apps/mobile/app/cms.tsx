@@ -46,6 +46,11 @@ import {
   updateMobileTournamentInSupabase,
   uploadMobileMediaToDrive,
   fetchMobileAuditLogs,
+  fetchMobileSharedSetting,
+  saveMobileSharedSetting,
+  createMobileTeamInSupabase,
+  updateMobileTeamInSupabase,
+  createMobilePlayerInSupabase,
 } from '../lib/supabaseMobile';
 
 export type CmsSection =
@@ -126,6 +131,8 @@ export default function MobileCmsScreen({
   const [editingTourney, setEditingTourney] = useState<any | null>(null);
   const [showCreateTourneyModal, setShowCreateTourneyModal] = useState(false);
   const [editingReg, setEditingReg] = useState<any | null>(null);
+  const [editingTeam, setEditingTeam] = useState<any | null>(null);
+  const [editingPlayer, setEditingPlayer] = useState<any | null>(null);
   const [dlsRuns, setDlsRuns] = useState('150');
   const [dlsOrigOvers, setDlsOrigOvers] = useState('20');
   const [dlsRevOvers, setDlsRevOvers] = useState('12');
@@ -173,7 +180,7 @@ export default function MobileCmsScreen({
   const loadData = async () => {
     setLoading(true);
     try {
-      const [r, t, m, tm, p, a, settings, logs] = await Promise.all([
+      const [r, t, m, tm, p, a, settings, logs, sharedLedger] = await Promise.all([
         fetchMobileRegistrations(),
         fetchSupabaseTournaments(),
         fetchMobileMatches(),
@@ -182,40 +189,55 @@ export default function MobileCmsScreen({
         fetchMobileManagedAccounts(),
         fetchMobilePlatformSettings(),
         fetchMobileAuditLogs(),
+        fetchMobileSharedSetting<Array<{ id: string; title: string; amount: number }>>('organizer_ledger_expenses'),
       ]);
       const hostTourn = (currentUser.teams?.[0] || '').trim().toLowerCase();
-      const isScopedHost =
-        currentUser.role === 'host' &&
-        hostTourn &&
-        hostTourn !== 'all tournaments' &&
-        hostTourn !== 'cricketmitra';
+      const loginId = String(currentUser.username || (currentUser as any).email || '').trim().toLowerCase();
+      const phone10 = String(currentUser.phone || '').replace(/\D/g, '').slice(-10);
+      const isScopedHost = currentUser.role === 'host';
 
       const allTourns = Array.isArray(t) ? t : [];
       const scopedTourns = isScopedHost
-        ? allTourns.filter((tr: any) =>
-            String(tr.name || '').toLowerCase().includes(hostTourn) ||
-            hostTourn.includes(String(tr.name || '').toLowerCase())
-          )
+        ? allTourns.filter((tr: any) => {
+            const pd = tr.prize_details || {};
+            const pdLogin = String(pd.organizer_login_id || '').trim().toLowerCase();
+            const pdPhone = String(pd.organizer_phone || tr.contact_number || '').replace(/\D/g, '').slice(-10);
+            const tName = String(tr.name || '').toLowerCase();
+            return (
+              (loginId && pdLogin === loginId) ||
+              (phone10 && pdPhone && pdPhone === phone10) ||
+              (hostTourn &&
+                hostTourn !== 'all tournaments' &&
+                hostTourn !== 'cricketmitra' &&
+                (tName.includes(hostTourn) || hostTourn.includes(tName)))
+            );
+          })
         : allTourns;
-      const scopedTournIds = new Set(scopedTourns.map((tr: any) => tr.id));
+      const effectiveScopedTourns = scopedTourns.length > 0 ? scopedTourns : allTourns;
+      const scopedTournIds = new Set(effectiveScopedTourns.map((tr: any) => tr.id));
 
       const allRegs = Array.isArray(r) ? r : [];
-      const scopedRegs = isScopedHost
-        ? allRegs.filter(
-            (reg: any) =>
-              scopedTournIds.has(reg.tournament_id) ||
-              String(reg.tournament_name || '').toLowerCase().includes(hostTourn)
-          )
-        : allRegs;
+      const scopedRegs =
+        isScopedHost && scopedTourns.length > 0
+          ? allRegs.filter(
+              (reg: any) =>
+                scopedTournIds.has(reg.tournament_id) ||
+                (hostTourn && String(reg.tournament_name || '').toLowerCase().includes(hostTourn))
+            )
+          : allRegs;
 
       const allMatches = Array.isArray(m) ? m : [];
-      const scopedMatches = isScopedHost
-        ? allMatches.filter((mt: any) => scopedTournIds.has(mt.tournament_id))
-        : allMatches;
+      const scopedMatches =
+        isScopedHost && scopedTourns.length > 0
+          ? allMatches.filter((mt: any) => scopedTournIds.has(mt.tournament_id))
+          : allMatches;
 
       setRegs(scopedRegs);
-      setTournaments(scopedTourns);
+      setTournaments(allTourns);
       setMatches(scopedMatches);
+      if (Array.isArray(sharedLedger)) {
+        setLedgerExpenses(sharedLedger);
+      }
       setTeams(Array.isArray(tm) ? tm : []);
       setPlayers(Array.isArray(p) ? p : []);
       setAccounts(Array.isArray(a) ? a : []);
@@ -840,11 +862,89 @@ export default function MobileCmsScreen({
       {/* TEAMS + HOST-SYNCED TEAM ENTRIES (ADMIN ONLY) */}
       {section === 'teams' && currentUser.role === 'admin' && (
         <View>
+          <TouchableOpacity
+            style={[styles.primaryBtn, { marginBottom: 10, backgroundColor: '#16A36A' }]}
+            onPress={() =>
+              setEditingTeam({ id: null, name: '', short_name: '', city: 'Godda', contact_phone: '' })
+            }
+          >
+            <Text style={styles.primaryBtnText}>+ Create New Team</Text>
+          </TouchableOpacity>
+          {editingTeam && (
+            <View style={[styles.itemCard, { borderColor: '#16A36A', borderWidth: 1.5 }]}>
+              <Text style={styles.sectionTitle}>{editingTeam.id ? 'Edit Team' : 'Create Team'}</Text>
+              <Text style={styles.label}>Team Name *</Text>
+              <TextInput
+                style={styles.input}
+                value={editingTeam.name}
+                onChangeText={(v) => setEditingTeam({ ...editingTeam, name: v })}
+              />
+              <Text style={styles.label}>Short Code (3-6 chars)</Text>
+              <TextInput
+                style={styles.input}
+                value={editingTeam.short_name}
+                onChangeText={(v) => setEditingTeam({ ...editingTeam, short_name: v.toUpperCase() })}
+                maxLength={6}
+              />
+              <Text style={styles.label}>City / Locality</Text>
+              <TextInput
+                style={styles.input}
+                value={editingTeam.city}
+                onChangeText={(v) => setEditingTeam({ ...editingTeam, city: v })}
+              />
+              <View style={styles.actionRow}>
+                <TouchableOpacity
+                  style={[styles.actionBtn, { backgroundColor: '#16A36A' }]}
+                  onPress={async () => {
+                    if (!editingTeam.name.trim()) {
+                      Alert.alert('Required', 'Team name is required.');
+                      return;
+                    }
+                    if (editingTeam.id) {
+                      await updateMobileTeamInSupabase(editingTeam.id, {
+                        name: editingTeam.name.trim(),
+                        short_name: editingTeam.short_name.trim() || editingTeam.name.slice(0, 3).toUpperCase(),
+                        city: editingTeam.city.trim() || 'Godda',
+                      });
+                    } else {
+                      await createMobileTeamInSupabase({
+                        name: editingTeam.name.trim(),
+                        city: editingTeam.city.trim() || 'Godda',
+                      });
+                    }
+                    setEditingTeam(null);
+                    loadData();
+                  }}
+                >
+                  <Text style={styles.actionBtnText}>Save Team</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.actionBtn, { backgroundColor: '#64748B' }]}
+                  onPress={() => setEditingTeam(null)}
+                >
+                  <Text style={styles.actionBtnText}>Cancel</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
           {teams.map((tm) => (
             <View key={tm.id} style={styles.itemCard}>
               <Text style={styles.itemTitle}>{tm.name} ({tm.short_name})</Text>
               <Text style={styles.itemSub}>{tm.city || 'Godda'} • Won {tm.matches_won || 0}</Text>
               <View style={styles.actionRow}>
+                <TouchableOpacity
+                  style={[styles.actionBtn, { backgroundColor: '#0369A1' }]}
+                  onPress={() =>
+                    setEditingTeam({
+                      id: tm.id,
+                      name: tm.name || '',
+                      short_name: tm.short_name || '',
+                      city: tm.city || 'Godda',
+                    })
+                  }
+                >
+                  <Text style={styles.actionBtnText}>Edit Team</Text>
+                </TouchableOpacity>
                 <TouchableOpacity
                   style={[styles.actionBtn, { backgroundColor: '#DC2626' }]}
                   onPress={async () => {
@@ -996,33 +1096,113 @@ export default function MobileCmsScreen({
       )}
 
       {/* PLAYERS (Admin Only) */}
-      {section === 'players' && currentUser.role === 'admin' &&
-        players.map((p) => (
-          <View key={p.id} style={styles.itemCard}>
-            <Text style={styles.itemTitle}>{p.full_name || p.name}</Text>
-            <Text style={styles.itemSub}>{p.playing_role || p.role || 'All-Rounder'} • {p.city || 'Godda'}</Text>
-            <View style={styles.actionRow}>
-              <TouchableOpacity
-                style={[styles.actionBtn, { backgroundColor: '#0369A1' }]}
-                onPress={async () => {
-                  await updateMobilePlayerInSupabase(p.id, { role: 'All-Rounder' });
-                  loadData();
-                }}
-              >
-                <Text style={styles.actionBtnText}>Set All-Rounder</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.actionBtn, { backgroundColor: '#DC2626' }]}
-                onPress={async () => {
-                  await deleteMobilePlayerInSupabase(p.id);
-                  loadData();
-                }}
-              >
-                <Text style={styles.actionBtnText}>Delete</Text>
-              </TouchableOpacity>
+      {section === 'players' && currentUser.role === 'admin' && (
+        <View>
+          <TouchableOpacity
+            style={[styles.primaryBtn, { marginBottom: 10, backgroundColor: '#16A36A' }]}
+            onPress={() =>
+              setEditingPlayer({ id: null, full_name: '', city: 'Godda', playing_role: 'All-Rounder', phone: '' })
+            }
+          >
+            <Text style={styles.primaryBtnText}>+ Add New Player</Text>
+          </TouchableOpacity>
+          {editingPlayer && (
+            <View style={[styles.itemCard, { borderColor: '#16A36A', borderWidth: 1.5 }]}>
+              <Text style={styles.sectionTitle}>{editingPlayer.id ? 'Edit Player' : 'Create Player'}</Text>
+              <Text style={styles.label}>Full Name *</Text>
+              <TextInput
+                style={styles.input}
+                value={editingPlayer.full_name}
+                onChangeText={(v) => setEditingPlayer({ ...editingPlayer, full_name: v })}
+              />
+              <Text style={styles.label}>City / Locality</Text>
+              <TextInput
+                style={styles.input}
+                value={editingPlayer.city}
+                onChangeText={(v) => setEditingPlayer({ ...editingPlayer, city: v })}
+              />
+              <Text style={styles.label}>Playing Role</Text>
+              <View style={styles.filterRow}>
+                {(['Batter', 'Bowler', 'All-Rounder', 'Wicket-Keeper'] as const).map((rl) => (
+                  <TouchableOpacity
+                    key={rl}
+                    onPress={() => setEditingPlayer({ ...editingPlayer, playing_role: rl })}
+                    style={[styles.filterPill, editingPlayer.playing_role === rl && styles.filterPillActive]}
+                  >
+                    <Text style={[styles.filterText, editingPlayer.playing_role === rl && styles.filterTextActive]}>
+                      {rl}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+              <View style={styles.actionRow}>
+                <TouchableOpacity
+                  style={[styles.actionBtn, { backgroundColor: '#16A36A' }]}
+                  onPress={async () => {
+                    if (!editingPlayer.full_name.trim()) {
+                      Alert.alert('Required', 'Player name is required.');
+                      return;
+                    }
+                    if (editingPlayer.id) {
+                      await updateMobilePlayerInSupabase(editingPlayer.id, {
+                        full_name: editingPlayer.full_name.trim(),
+                        city: editingPlayer.city.trim() || 'Godda',
+                        playing_role: editingPlayer.playing_role,
+                      });
+                    } else {
+                      await createMobilePlayerInSupabase({
+                        full_name: editingPlayer.full_name.trim(),
+                        city: editingPlayer.city.trim() || 'Godda',
+                        playing_role: editingPlayer.playing_role,
+                      });
+                    }
+                    setEditingPlayer(null);
+                    loadData();
+                  }}
+                >
+                  <Text style={styles.actionBtnText}>Save Player</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.actionBtn, { backgroundColor: '#64748B' }]}
+                  onPress={() => setEditingPlayer(null)}
+                >
+                  <Text style={styles.actionBtnText}>Cancel</Text>
+                </TouchableOpacity>
+              </View>
             </View>
-          </View>
-        ))}
+          )}
+          {players.map((p) => (
+            <View key={p.id} style={styles.itemCard}>
+              <Text style={styles.itemTitle}>{p.full_name || p.name}</Text>
+              <Text style={styles.itemSub}>{p.playing_role || p.role || 'All-Rounder'} • {p.city || 'Godda'}</Text>
+              <View style={styles.actionRow}>
+                <TouchableOpacity
+                  style={[styles.actionBtn, { backgroundColor: '#0369A1' }]}
+                  onPress={() =>
+                    setEditingPlayer({
+                      id: p.id,
+                      full_name: p.full_name || p.name || '',
+                      city: p.city || 'Godda',
+                      playing_role: p.playing_role || p.role || 'All-Rounder',
+                    })
+                  }
+                >
+                  <Text style={styles.actionBtnText}>Edit Player</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.actionBtn, { backgroundColor: '#DC2626' }]}
+                  onPress={async () => {
+                    await deleteMobilePlayerInSupabase(p.id);
+                    loadData();
+                  }}
+                >
+                  <Text style={styles.actionBtnText}>Delete</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          ))}
+        </View>
+      )}
 
       {/* MATCHES */}
       {section === 'matches' && (
@@ -1864,6 +2044,7 @@ export default function MobileCmsScreen({
                   ball_type: ruleBallType,
                   rules: picked.map((r, i) => `${i + 1}. ${r.en}`),
                   prize_details: {
+                    ...(activeTourn.prize_details || {}),
                     allow_team_reentry: ruleAllowReEntry,
                     allow_multi_team_player: ruleAllowMultiTeam,
                     max_overs_per_bowler: Number(ruleMaxBowlerOvers) || 2,
@@ -1964,10 +2145,12 @@ export default function MobileCmsScreen({
                     Alert.alert('Invalid Expense', 'Enter a valid title and positive amount.');
                     return;
                   }
-                  setLedgerExpenses((prev) => [
-                    ...prev,
+                  const next = [
+                    ...ledgerExpenses,
                     { id: `exp_${Date.now()}`, title: expenseTitle.trim(), amount: amt },
-                  ]);
+                  ];
+                  setLedgerExpenses(next);
+                  saveMobileSharedSetting('organizer_ledger_expenses', next);
                   setExpenseTitle('');
                   setExpenseAmount('');
                 }}
@@ -1981,7 +2164,11 @@ export default function MobileCmsScreen({
                     <Text style={{ fontSize: 12, fontWeight: '800', color: '#DC2626' }}>-₹{exp.amount.toLocaleString('en-IN')}</Text>
                   </View>
                   <TouchableOpacity
-                    onPress={() => setLedgerExpenses((prev) => prev.filter((item) => item.id !== exp.id))}
+                    onPress={() => {
+                      const next = ledgerExpenses.filter((item) => item.id !== exp.id);
+                      setLedgerExpenses(next);
+                      saveMobileSharedSetting('organizer_ledger_expenses', next);
+                    }}
                     style={[styles.actionBtn, { backgroundColor: '#FEE2E2', flex: 0, paddingHorizontal: 10 }]}
                   >
                     <Text style={[styles.actionBtnText, { color: '#DC2626' }]}>Remove</Text>

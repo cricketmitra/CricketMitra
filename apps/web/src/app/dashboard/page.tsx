@@ -509,6 +509,18 @@ export default function OrganizerDashboardPage() {
             if (Array.isArray(val.sponsorList)) setSponsorList(val.sponsorList);
           }
         });
+      fetch('/api/entities/manage', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ entity: 'platform_settings', action: 'get_setting', key: 'organizer_ledger_expenses' }),
+      })
+        .then((r) => r.json())
+        .then((res) => {
+          if (res?.success && Array.isArray(res.data) && res.data.length > 0) {
+            setExpensesList(res.data);
+          }
+        })
+        .catch(() => {});
     }
   }, []);
 
@@ -522,13 +534,26 @@ export default function OrganizerDashboardPage() {
     }
     if (isSupabaseConfigured && supabase && session?.loginId) {
       const ledgerKey = `host_ledger_${session.loginId.toLowerCase()}`;
-      supabase
-        .from('platform_settings')
-        .upsert(
-          { key: ledgerKey, value: { rulesPreset, expensesList, sponsorList } },
-          { onConflict: 'key' }
-        )
-        .then(() => {});
+      fetch('/api/entities/manage', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          entity: 'platform_settings',
+          action: 'save_setting',
+          key: ledgerKey,
+          value: { rulesPreset, expensesList, sponsorList },
+        }),
+      }).catch(() => {});
+      fetch('/api/entities/manage', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          entity: 'platform_settings',
+          action: 'save_setting',
+          key: 'organizer_ledger_expenses',
+          value: expensesList,
+        }),
+      }).catch(() => {});
     }
   }, [rulesPreset, expensesList, sponsorList, session?.loginId]);
 
