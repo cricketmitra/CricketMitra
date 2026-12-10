@@ -487,44 +487,6 @@ export default function MobileCmsScreen({
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <SectionBanner />
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={{ marginBottom: 12 }}
-        contentContainerStyle={{ gap: 6, paddingVertical: 2 }}
-      >
-        {[
-          { label: 'Dashboard', sec: 'dashboard', route: 'cms_dashboard' },
-          { label: 'Tournaments', sec: 'tournaments', route: 'cms_tournaments' },
-          { label: 'Teams', sec: 'teams', route: 'cms_teams' },
-          { label: 'Players', sec: 'players', route: 'cms_players' },
-          { label: 'Matches', sec: 'matches', route: 'cms_matches' },
-          ...(currentUser.role === 'host' ? [{ label: 'Team Approvals', sec: 'registrations', route: 'cms_registrations' }] : []),
-          { label: 'Users & Roles', sec: 'accounts', route: 'cms_accounts' },
-          { label: 'Audit Trail', sec: 'audit', route: 'cms_audit' },
-          { label: 'Settings', sec: 'settings', route: 'cms_settings' },
-        ].map((tab) => {
-          const active = section === tab.sec || (tab.sec === 'settings' && (section === 'branding' || section === 'database'));
-          return (
-            <TouchableOpacity
-              key={tab.route}
-              onPress={() => navStore.navigate(tab.route as any)}
-              style={{
-                paddingHorizontal: 12,
-                paddingVertical: 7,
-                borderRadius: 999,
-                backgroundColor: active ? '#102D24' : '#FFFFFF',
-                borderWidth: 1,
-                borderColor: active ? '#102D24' : '#E2E8F0',
-              }}
-            >
-              <Text style={{ fontSize: 11, fontWeight: '800', color: active ? '#F4B942' : '#334155' }}>
-                {tab.label}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </ScrollView>
       {loading && <Text style={styles.loadingText}>Loading live records...</Text>}
 
       {/* DASHBOARD: ONLY ANALYTICS (NO TABS) */}

@@ -27,6 +27,11 @@ import {
 } from '../lib/supabaseMobile';
 
 export default function MobileTournamentsScreen() {
+  const [currentUser, setCurrentUser] = useState(authStore.getCurrentUser());
+  useEffect(() => authStore.subscribe(setCurrentUser), []);
+  const canHostTournament = currentUser.role === 'host' || currentUser.role === 'admin';
+  const canJoinTournament = currentUser.role === 'captain' || currentUser.role === 'host' || currentUser.role === 'admin';
+
   const [filter, setFilter] = useState<'all' | 'ongoing' | 'registration_open'>('all');
   const [selectedTournament, setSelectedTournament] = useState<MobileTournament | null>(null);
   const [rulesLangTab, setRulesLangTab] = useState<'en' | 'hi'>('en');
@@ -356,13 +361,15 @@ export default function MobileTournamentsScreen() {
             Registration Open
           </Text>
         </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.filterChip, { backgroundColor: '#16A36A', marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 4 }]}
-          onPress={() => setShowHostModal(true)}
-        >
-          <Ionicons name="add-circle-outline" size={14} color="#FFFFFF" />
-          <Text style={{ fontSize: 12, fontWeight: '800', color: '#FFFFFF' }}>Host Tournament</Text>
-        </TouchableOpacity>
+        {canHostTournament && (
+          <TouchableOpacity
+            style={[styles.filterChip, { backgroundColor: '#16A36A', marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 4 }]}
+            onPress={() => setShowHostModal(true)}
+          >
+            <Ionicons name="add-circle-outline" size={14} color="#FFFFFF" />
+            <Text style={{ fontSize: 12, fontWeight: '800', color: '#FFFFFF' }}>Host Tournament</Text>
+          </TouchableOpacity>
+        )}
       </View>
 
       <ScrollView
@@ -488,17 +495,19 @@ export default function MobileTournamentsScreen() {
                 <Ionicons name="share-social-outline" size={16} color="#102D24" />
               </TouchableOpacity>
 
-              <TouchableOpacity
-                style={styles.registerBtn}
-                onPress={() => {
-                  setSelectedTournament(t);
-                  setRulesAccepted(false);
-                  setShowRegisterModal(true);
-                }}
-              >
-                <Ionicons name="add-circle-outline" size={16} color="#FFFFFF" />
-                <Text style={styles.registerBtnText}>Register Team</Text>
-              </TouchableOpacity>
+              {canJoinTournament && (
+                <TouchableOpacity
+                  style={styles.registerBtn}
+                  onPress={() => {
+                    setSelectedTournament(t);
+                    setRulesAccepted(false);
+                    setShowRegisterModal(true);
+                  }}
+                >
+                  <Ionicons name="add-circle-outline" size={16} color="#FFFFFF" />
+                  <Text style={styles.registerBtnText}>Register Team</Text>
+                </TouchableOpacity>
+              )}
             </View>
           </View>
         ))}

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -11,10 +11,14 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { cricketStore, PlayerRecord } from '../lib/cricketStore';
+import { authStore } from '../lib/authStore';
 import { addMobilePlayerToSupabase } from '../lib/supabaseMobile';
 import { classifyPlayerArchetypes, calculatePlayerMVPPoints } from '@cricketmitra/shared';
 
 export default function MobilePlayersScreen() {
+  const [currentUser, setCurrentUser] = useState(authStore.getCurrentUser());
+  useEffect(() => authStore.subscribe(setCurrentUser), []);
+  const canAddPlayer = currentUser.role === 'captain' || currentUser.role === 'host' || currentUser.role === 'admin';
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedRoleFilter, setSelectedRoleFilter] = useState<'All' | 'Batsman' | 'Bowler' | 'All-Rounder'>('All');
   const [selectedPlayer, setSelectedPlayer] = useState<PlayerRecord | null>(null);
@@ -125,13 +129,15 @@ export default function MobilePlayersScreen() {
           )}
         </View>
 
-        <TouchableOpacity
-          style={styles.addPlayerBtn}
-          onPress={() => setShowAddModal(true)}
-        >
-          <Ionicons name="person-add" size={16} color="#FFFFFF" />
-          <Text style={styles.addPlayerBtnText}>+ Add Player</Text>
-        </TouchableOpacity>
+        {canAddPlayer && (
+          <TouchableOpacity
+            style={styles.addPlayerBtn}
+            onPress={() => setShowAddModal(true)}
+          >
+            <Ionicons name="person-add" size={16} color="#FFFFFF" />
+            <Text style={styles.addPlayerBtnText}>+ Add Player</Text>
+          </TouchableOpacity>
+        )}
       </View>
 
       {/* Role Filter Chips */}

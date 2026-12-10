@@ -1,8 +1,9 @@
 {
-  "versionCode": 119,
-  "versionName": "1.2.8",
+  "versionCode": 120,
+  "versionName": "1.2.9",
   "apkUrl": "https://cricketmitra.vercel.app/download",
   "changelog": [
-    "Admin User Role Switcher (Organizer / Captain / Scorer) on Web Mobile Cards & Android App"
+    "Removed duplicate top tab bar in Mobile CMS (Hamburger menu controls navigation cleanly)",
+    "Strict role-based & logged-in visibility: guests only see public match/tournament views"
   ]
 }
