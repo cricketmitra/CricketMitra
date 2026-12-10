@@ -1035,17 +1035,55 @@ export async function createMobileScorerAccount(payload: {
   assignedMatch?: string;
 }): Promise<{ success: boolean; error?: string }> {
   try {
+    const cleanEmail = payload.username.trim().toLowerCase();
+    const cleanPhone = payload.phone.replace(/\D/g, '');
+
+    // Check if email already exists (e.g. Organizer, Captain, Admin, or another Scorer)
+    const existRes = await fetch(
+      `${SUPABASE_URL}/rest/v1/organizer_managed_accounts?username=ilike.${encodeURIComponent(cleanEmail)}&select=id,role,status&limit=1`,
+      { headers }
+    );
+    if (existRes.ok) {
+      const existing = await existRes.json();
+      if (Array.isArray(existing) && existing.length > 0) {
+        const st = existing[0]?.status;
+        if (st === 'disabled' || st === 'suspended') {
+          return { success: false, error: 'This account has been deactivated by the administrator.' };
+        }
+        return {
+          success: false,
+          error: 'Already Registered! This Email ID is already registered on CricketMitra (Organizer/Account). Please use a different email.',
+        };
+      }
+    }
+
+    if (cleanPhone.length >= 10) {
+      const phoneRes = await fetch(
+        `${SUPABASE_URL}/rest/v1/organizer_managed_accounts?phone=ilike.*${cleanPhone.slice(-10)}*&select=id,status&limit=1`,
+        { headers }
+      );
+      if (phoneRes.ok) {
+        const phoneMatches = await phoneRes.json();
+        if (Array.isArray(phoneMatches) && phoneMatches.length > 0) {
+          return {
+            success: false,
+            error: 'Already Registered! This mobile number is already registered on CricketMitra.',
+          };
+        }
+      }
+    }
+
     const res = await fetch(`${SUPABASE_URL}/rest/v1/organizer_managed_accounts`, {
       method: 'POST',
       headers: { ...headers, Prefer: 'return=representation' },
       body: JSON.stringify({
         role: 'scorer',
         name: payload.name.trim(),
-        username: payload.username.trim().toLowerCase(),
+        username: cleanEmail,
         password: await hashPasswordSha256(payload.password.trim()),
         phone: payload.phone.trim(),
         tournament_name: payload.tournamentName.trim() || 'Tournament Match',
-        assigned_match: payload.assignedMatch?.trim() || 'Live Scorer',
+        assigned_match: payload.assignedMatch?.trim() || 'All Tournament Matches',
         status: 'active',
       }),
     });

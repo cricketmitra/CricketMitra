@@ -188,8 +188,8 @@ export async function saveManagedAccount(
     try {
       const { data: userMatches } = await supabase
         .from('organizer_managed_accounts')
-        .select('id, username, status')
-        .eq('username', cleanUsername)
+        .select('id, username, role, status')
+        .ilike('username', cleanUsername)
         .limit(1);
 
       if (userMatches && userMatches.length > 0) {
@@ -200,7 +200,10 @@ export async function saveManagedAccount(
             message: 'This account has been deactivated by the administrator and cannot be re-registered.',
           };
         }
-        return { success: false, message: 'This Email ID is already registered on CricketMitra. Please sign in.' };
+        return {
+          success: false,
+          message: 'Already Registered! This Email ID is already registered on CricketMitra.',
+        };
       }
 
       if (cleanPhone.length >= 10) {
