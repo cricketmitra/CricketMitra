@@ -1,4 +1,56 @@
+import { Platform } from 'react-native';
+import * as Notifications from 'expo-notifications';
 import { UserRole } from './authStore';
+
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowAlert: true,
+    shouldPlaySound: true,
+    shouldSetBadge: true,
+  }),
+});
+
+let systemNotifsReady = false;
+const deliveredIds = new Set<string>();
+
+export async function initSystemNotifications(): Promise<void> {
+  if (systemNotifsReady) return;
+  try {
+    if (Platform.OS === 'android') {
+      await Notifications.setNotificationChannelAsync('cricketmitra-alerts', {
+        name: 'CricketMitra Match & Role Alerts',
+        importance: Notifications.AndroidImportance.HIGH,
+        vibrationPattern: [0, 200, 150, 200],
+        lightColor: '#16A36A',
+      });
+    }
+    const { status } = await Notifications.getPermissionsAsync();
+    if (status !== 'granted') {
+      await Notifications.requestPermissionsAsync();
+    }
+    systemNotifsReady = true;
+  } catch {
+    // ignore permission errors on unsupported devices
+  }
+}
+
+export async function pushToAndroidNotificationBar(id: string, title: string, body: string): Promise<void> {
+  if (deliveredIds.has(id)) return;
+  deliveredIds.add(id);
+  try {
+    await initSystemNotifications();
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title,
+        body,
+        sound: true,
+      },
+      trigger: null,
+    });
+  } catch {
+    // ignore if notification scheduling is unavailable
+  }
+}
 
 const SUPABASE_URL = 'https://lhecaldvnvlxaffjfcnh.supabase.co';
 const SUPABASE_ANON_KEY =

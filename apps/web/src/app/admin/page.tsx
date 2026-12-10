@@ -2969,6 +2969,20 @@ export default function AdminCMSPage() {
                 </div>
               )}
 
+              {/* Google Drive Storage & Optimization Card */}
+              <div className="p-4 rounded-2xl bg-[#F4F7F5] border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                <div>
+                  <div className="font-black text-[#102D24]">Google Drive Storage Saver &amp; Quota Policy</div>
+                  <div className="text-slate-600 mt-0.5">
+                    {(healthStatus?.googleDrive as any)?.optimizationPolicy ||
+                      'Active: 800px/0.72 WebP Avatars • 1200px/0.78 Banners • Auto-delete previous APK & replaced files'}
+                  </div>
+                </div>
+                <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 font-black text-[11px] self-start sm:self-auto">
+                  {healthStatus?.googleDrive?.ok ? 'Drive Connected & Optimized' : 'Ready (Script.new)'}
+                </span>
+              </div>
+
               {healthStatus && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                   <div className="p-3.5 rounded-2xl border border-slate-200 bg-slate-50">

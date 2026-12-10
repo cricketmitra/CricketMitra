@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { getPlayers } from '../../lib/supabaseClient';
 import { Player } from '@cricketmitra/shared';
 import PlayerHeadToHead from '../../components/PlayerHeadToHead';
+import SeasonHonorsCardButton from '../../components/SeasonHonorsCardButton';
 import { EmptyStateCard, SkeletonCardList } from '../../components/UiStates';
 import {
   Trophy,
@@ -183,11 +184,21 @@ export default function RankingsPage() {
             Filter top performers by village, block, or city across batting, bowling, and fielding.
           </p>
         </div>
-        <select
-          value={selectedLocality}
-          onChange={(e) => setSelectedLocality(e.target.value)}
-          className="px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-[#102D24] shadow-xs"
-        >
+        <div className="flex flex-wrap items-center gap-2">
+          <SeasonHonorsCardButton
+            orangeCapName={top10Runs[0]?.full_name || 'TBD'}
+            orangeCapRuns={top10Runs[0]?.runs || 0}
+            purpleCapName={top10Wickets[0]?.full_name || 'TBD'}
+            purpleCapWickets={top10Wickets[0]?.wickets || 0}
+            sixesLeaderName={[...filteredPlayers].sort((a, b) => b.sixes - a.sixes)[0]?.full_name || 'TBD'}
+            sixesCount={[...filteredPlayers].sort((a, b) => b.sixes - a.sixes)[0]?.sixes || 0}
+            localityLabel={selectedLocality === 'ALL' ? 'All Grassroots Regions' : selectedLocality}
+          />
+          <select
+            value={selectedLocality}
+            onChange={(e) => setSelectedLocality(e.target.value)}
+            className="px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-[#102D24] shadow-xs"
+          >
           <option value="ALL">All Localities ({players.length} Players)</option>
           {localities.map((loc) => (
             <option key={loc} value={loc}>
@@ -195,6 +206,7 @@ export default function RankingsPage() {
             </option>
           ))}
         </select>
+        </div>
       </div>
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-5">

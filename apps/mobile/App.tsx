@@ -25,6 +25,8 @@ import { authStore, MobileUserProfile } from './lib/authStore';
 import { mobileToast, MobileToastMessage } from './lib/toastStore';
 import {
   fetchRoleRelevantNotifications,
+  initSystemNotifications,
+  pushToAndroidNotificationBar,
   MobileAppNotification,
 } from './lib/notificationStore';
 import {
@@ -188,8 +190,14 @@ export default function App() {
       }
     }) as typeof Alert.alert;
 
+    initSystemNotifications().catch(() => {});
     fetchRoleRelevantNotifications(authStore.getCurrentUser().role)
-      .then(setNotifications)
+      .then((items) => {
+        setNotifications(items);
+        if (items.length > 0) {
+          pushToAndroidNotificationBar(items[0].id, items[0].title, items[0].body);
+        }
+      })
       .catch(() => {});
 
     const handleDeepLink = (url: string | null) => {

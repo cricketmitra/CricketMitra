@@ -1000,7 +1000,7 @@ export default function MobileProfileScreen() {
                             mediaTypes: ['images'],
                             allowsEditing: true,
                             aspect: [1, 1],
-                            quality: 0.7,
+                            quality: 0.65,
                             base64: true,
                           });
                           if (!pick.canceled && pick.assets?.[0]?.base64) {

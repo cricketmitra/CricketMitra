@@ -60,6 +60,7 @@ export async function GET() {
     googleDrive: {
       ok: appsScriptOnline && driveEnabled,
       error: appsScriptOnline && !driveEnabled ? 'Redeploy Apps Script with DriveApp' : appsScriptError,
+      optimizationPolicy: '800px/0.72 WebP Avatars • 1200px/0.78 Banners • CI APK Auto-Replace',
     },
     security: {
       webhookSecretConfigured: secretConfigured,

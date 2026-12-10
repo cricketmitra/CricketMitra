@@ -1,9 +1,10 @@
 {
-  "versionCode": 106,
-  "versionName": "1.1.5",
+  "versionCode": 107,
+  "versionName": "1.1.6",
   "apkUrl": "https://cricketmitra.vercel.app/download",
   "changelog": [
-    "Google Drive Storage Saver: Auto-deletes previous APK on CI release & records exact APK fileSize",
-    "Aggressive WebP/JPEG compression (800px/0.72 for player & team avatars, 1200px/0.78 for banners)"
+    "Android System Notification Bar: native expo-notifications + POST_NOTIFICATIONS support for role alerts",
+    "Mobile ImagePicker 0.65 compression + Admin Google Drive Storage Monitor Card",
+    "Rankings Season Honors PNG Card (Orange Cap, Purple Cap, Sixes King)"
   ]
 }
