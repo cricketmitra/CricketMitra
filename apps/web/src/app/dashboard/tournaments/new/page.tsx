@@ -362,7 +362,7 @@ export default function NewTournamentPage() {
       }
 
       if (!inserted && isSupabaseConfigured && supabase) {
-        const { data } = await supabase
+        const { data, error } = await supabase
           .from('tournaments')
           .insert([tournamentInsertPayload])
           .select('id')
@@ -370,10 +370,28 @@ export default function NewTournamentPage() {
 
         if (data?.id) {
           newTournamentId = data.id;
+          inserted = true;
+        } else if (error) {
+          setFormError(`Database Error: Could not save tournament (${error.message}). Please try again.`);
+          setIsSubmitting(false);
+          return;
         }
       }
-    } catch (err) {
+      if (isSupabaseConfigured && !inserted) {
+        setFormError('Database Error: Could not save tournament to Supabase. Please check connection and try again.');
+        setIsSubmitting(false);
+        return;
+      }
+      if (existingSession) {
+        saveSession({ ...existingSession, tournamentName: formData.name.trim() });
+      }
+    } catch (err: any) {
       console.warn('Supabase insert tournament error:', err);
+      if (isSupabaseConfigured) {
+        setFormError(err?.message || 'Could not save tournament. Please try again.');
+        setIsSubmitting(false);
+        return;
+      }
     }
 
     // Send email alert for tournament publication

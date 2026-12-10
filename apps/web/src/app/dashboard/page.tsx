@@ -114,6 +114,8 @@ export default function OrganizerDashboardPage() {
   const [editProfileOpen, setEditProfileOpen] = useState(false);
   const [editingTournament, setEditingTournament] = useState<any | null>(null);
   const [editingTeamApp, setEditingTeamApp] = useState<any | null>(null);
+  const [tourneyScope, setTourneyScope] = useState<'my' | 'all'>('my');
+  const [allPlatformTournaments, setAllPlatformTournaments] = useState<any[]>([]);
   const [hostTeamModalOpen, setHostTeamModalOpen] = useState(false);
   const [hostTeamForm, setHostTeamForm] = useState({
     teamName: '',
@@ -370,23 +372,24 @@ export default function OrganizerDashboardPage() {
               })
             : [];
           const displayList = owned.length > 0 ? owned : remoteTournaments;
-          setMyTournaments(
-            displayList.map((t) => ({
-              id: t.id,
-              name: t.name,
-              slug: t.slug,
-              venue: t.venue_name,
-              status: t.status,
-              format: t.match_type || t.format || 'T20',
-              ballType: t.ball_type || 'Tennis',
-              registeredTeams: t.registered_teams_count || 0,
-              teamLimit: t.team_limit || 16,
-              entryFee: t.entry_fee || 0,
-              firstPrize: t.prize_first || 0,
-              dates: `${t.start_date} – ${t.end_date}`,
-              raw: t,
-            }))
-          );
+          const mapTourney = (t: any) => ({
+            id: t.id,
+            name: t.name,
+            slug: t.slug,
+            venue: t.venue_name,
+            status: t.status,
+            format: t.match_type || t.format || 'T20',
+            ballType: t.ball_type || 'Tennis',
+            registeredTeams: t.registered_teams_count || 0,
+            teamLimit: t.team_limit || 16,
+            entryFee: t.entry_fee || 0,
+            firstPrize: t.prize_first || 0,
+            dates: `${t.start_date} – ${t.end_date}`,
+            raw: t,
+          });
+          setAllPlatformTournaments(remoteTournaments.map(mapTourney));
+          setMyTournaments(displayList.map(mapTourney));
+          if (owned.length === 0) setTourneyScope('all');
         }
         if (remoteMatches && remoteMatches.length > 0) {
           setFixtures(
@@ -1330,22 +1333,40 @@ export default function OrganizerDashboardPage() {
           {/* 2. TOURNAMENTS */}
           {activeMenu === 'tournaments' && (
             <div className="space-y-4">
-              <div className="flex justify-between items-center">
+              <div className="flex flex-wrap justify-between items-center gap-3">
                 <div>
                   <h2 className="text-2xl font-black text-[#102D24]">My Managed Tournaments</h2>
                   <p className="text-xs text-slate-500">Host, edit, and configure rules for local competitions.</p>
                 </div>
-                <Link
-                  href="/dashboard/tournaments/new"
-                  className="bg-[#16A36A] hover:bg-emerald-600 text-white font-bold px-4 py-2 rounded-xl text-xs flex items-center gap-1.5 shadow"
-                >
-                  <PlusCircle size={14} />
-                  <span>+ New Tournament</span>
-                </Link>
+                <div className="flex items-center gap-2">
+                  <div className="flex bg-slate-100 p-1 rounded-xl text-xs font-bold">
+                    <button
+                      type="button"
+                      onClick={() => setTourneyScope('my')}
+                      className={`px-3 py-1.5 rounded-lg ${tourneyScope === 'my' ? 'bg-[#102D24] text-white' : 'text-slate-600'}`}
+                    >
+                      My Hosted ({myTournaments.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTourneyScope('all')}
+                      className={`px-3 py-1.5 rounded-lg ${tourneyScope === 'all' ? 'bg-[#102D24] text-white' : 'text-slate-600'}`}
+                    >
+                      All ({allPlatformTournaments.length || myTournaments.length})
+                    </button>
+                  </div>
+                  <Link
+                    href="/dashboard/tournaments/new"
+                    className="bg-[#16A36A] hover:bg-emerald-600 text-white font-bold px-4 py-2 rounded-xl text-xs flex items-center gap-1.5 shadow"
+                  >
+                    <PlusCircle size={14} />
+                    <span>+ New Tournament</span>
+                  </Link>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {myTournaments.length === 0 && (
+                {(tourneyScope === 'all' && allPlatformTournaments.length > 0 ? allPlatformTournaments : myTournaments).length === 0 && (
                   <div className="col-span-full bg-white p-8 rounded-3xl border border-dashed border-slate-300 text-center space-y-2">
                     <Trophy size={28} className="mx-auto text-[#16A36A]" />
                     <div className="text-base font-black text-[#102D24]">No Tournaments Hosted Yet</div>
@@ -1354,7 +1375,7 @@ export default function OrganizerDashboardPage() {
                     </p>
                   </div>
                 )}
-                {myTournaments.map((t) => (
+                {(tourneyScope === 'all' && allPlatformTournaments.length > 0 ? allPlatformTournaments : myTournaments).map((t) => (
                   <div key={t.id} className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4">
                     <div className="flex items-center justify-between gap-2">
                       <select

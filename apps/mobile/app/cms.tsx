@@ -122,6 +122,7 @@ export default function MobileCmsScreen({
   const [expenseAmount, setExpenseAmount] = useState('');
 
   const [tournamentFilter, setTournamentFilter] = useState<'all' | 'published' | 'draft' | 'cancelled' | 'completed'>('all');
+  const [hostTourneyScope, setHostTourneyScope] = useState<'my' | 'all'>('my');
   const [editingTourney, setEditingTourney] = useState<any | null>(null);
   const [showCreateTourneyModal, setShowCreateTourneyModal] = useState(false);
   const [editingReg, setEditingReg] = useState<any | null>(null);
@@ -601,9 +602,15 @@ export default function MobileCmsScreen({
               route: 'cms_registrations',
             },
             {
-              label: 'Official IDs',
-              count: accounts.length,
-              sub: `${accounts.filter((a) => a.status === 'active').length} Active Accounts`,
+              label: currentUser.role === 'host' ? 'Ground Scorers' : 'Official IDs',
+              count:
+                currentUser.role === 'host'
+                  ? accounts.filter((a) => a.role === 'scorer').length
+                  : accounts.length,
+              sub:
+                currentUser.role === 'host'
+                  ? 'Assigned Scorers'
+                  : `${accounts.filter((a) => a.status === 'active').length} Active Accounts`,
               color: '#7C3AED',
               route: 'cms_accounts',
             },
@@ -612,7 +619,10 @@ export default function MobileCmsScreen({
               (c) =>
                 (currentUser.role === 'admin' && c.route !== 'cms_registrations') ||
                 (currentUser.role === 'host' &&
-                  (c.route === 'cms_tournaments' || c.route === 'cms_registrations' || c.route === 'cms_matches'))
+                  (c.route === 'cms_tournaments' ||
+                    c.route === 'cms_registrations' ||
+                    c.route === 'cms_matches' ||
+                    c.route === 'cms_accounts'))
             )
             .map((card) => (
               <TouchableOpacity
@@ -639,6 +649,26 @@ export default function MobileCmsScreen({
               <Ionicons name="add-circle-outline" size={18} color="#FFFFFF" />
               <Text style={styles.primaryBtnText}>+ Host New Tournament</Text>
             </TouchableOpacity>
+          )}
+          {currentUser.role === 'host' && (
+            <View style={[styles.filterRow, { marginBottom: 6 }]}>
+              <TouchableOpacity
+                onPress={() => setHostTourneyScope('my')}
+                style={[styles.filterPill, hostTourneyScope === 'my' && styles.filterPillActive]}
+              >
+                <Text style={[styles.filterText, hostTourneyScope === 'my' && styles.filterTextActive]}>
+                  MY HOSTED
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => setHostTourneyScope('all')}
+                style={[styles.filterPill, hostTourneyScope === 'all' && styles.filterPillActive]}
+              >
+                <Text style={[styles.filterText, hostTourneyScope === 'all' && styles.filterTextActive]}>
+                  ALL ({tournaments.length})
+                </Text>
+              </TouchableOpacity>
+            </View>
           )}
           <View style={styles.filterRow}>
             {(['all', 'published', 'draft', 'cancelled', 'completed'] as const).map((f) => (
@@ -671,7 +701,10 @@ export default function MobileCmsScreen({
                     );
                   })
                 : tournaments;
-            const baseList = currentUser.role === 'host' && ownedList.length > 0 ? ownedList : tournaments;
+            const baseList =
+              currentUser.role === 'host' && hostTourneyScope === 'my' && ownedList.length > 0
+                ? ownedList
+                : tournaments;
             return baseList
               .filter((t) => {
                 if (tournamentFilter === 'all') return true;
@@ -1094,24 +1127,28 @@ export default function MobileCmsScreen({
         </View>
       )}
 
-      {/* ACCOUNTS (Admin Only) */}
-      {section === 'accounts' && currentUser.role === 'admin' && (
+      {/* ACCOUNTS (Admin: All Officials | Host: Ground Scorers Only) */}
+      {section === 'accounts' && (currentUser.role === 'admin' || currentUser.role === 'host') && (
         <View>
           <View style={styles.card}>
-            <Text style={styles.sectionTitle}>Create Official Account</Text>
-            <View style={styles.filterRow}>
-              {(['organizer', 'scorer', 'team_manager'] as const).map((r) => (
-                <TouchableOpacity
-                  key={r}
-                  onPress={() => setNewAccRole(r)}
-                  style={[styles.filterPill, newAccRole === r && styles.filterPillActive]}
-                >
-                  <Text style={[styles.filterText, newAccRole === r && styles.filterTextActive]}>
-                    {r === 'organizer' ? 'ORGANIZER' : r === 'team_manager' ? 'CAPTAIN' : 'SCORER'}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
+            <Text style={styles.sectionTitle}>
+              {currentUser.role === 'host' ? 'Assign Ground Scorer' : 'Create Official Account'}
+            </Text>
+            {currentUser.role === 'admin' && (
+              <View style={styles.filterRow}>
+                {(['organizer', 'scorer', 'team_manager'] as const).map((r) => (
+                  <TouchableOpacity
+                    key={r}
+                    onPress={() => setNewAccRole(r)}
+                    style={[styles.filterPill, newAccRole === r && styles.filterPillActive]}
+                  >
+                    <Text style={[styles.filterText, newAccRole === r && styles.filterTextActive]}>
+                      {r === 'organizer' ? 'ORGANIZER' : r === 'team_manager' ? 'CAPTAIN' : 'SCORER'}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
             <TextInput style={styles.input} placeholder="Full Name" value={newAccName} onChangeText={setNewAccName} />
             <TextInput
               style={styles.input}
@@ -1157,7 +1194,7 @@ export default function MobileCmsScreen({
                 }
                 const assignedTourney = newAccTournament.trim() || tournaments[0]?.name || 'CricketMitra';
                 const res = await createMobileManagedAccount({
-                  role: newAccRole,
+                  role: currentUser.role === 'host' ? 'scorer' : newAccRole,
                   name: newAccName,
                   username: newAccUsername,
                   password: newAccPassword,
@@ -1179,10 +1216,19 @@ export default function MobileCmsScreen({
             </TouchableOpacity>
           </View>
 
-          {accounts.filter((a) => a.role !== 'admin' && a.username?.toLowerCase() !== 'cricketmitraofficial@gmail.com').map((acc) => (
+          {accounts
+            .filter((a) =>
+              currentUser.role === 'host'
+                ? a.role === 'scorer'
+                : a.role !== 'admin' && a.username?.toLowerCase() !== 'cricketmitraofficial@gmail.com'
+            )
+            .map((acc) => (
             <View key={acc.id} style={styles.itemCard}>
               <Text style={styles.itemTitle}>{acc.name} ({String(acc.role || '').toUpperCase()})</Text>
-              <Text style={styles.itemSub}>ID: {acc.username} • Status: {acc.status}</Text>
+              <Text style={styles.itemSub}>
+                ID: {acc.username} • {acc.tournament_name || 'Tournament'} • Status: {acc.status}
+              </Text>
+              {currentUser.role === 'admin' && (
               <View style={[styles.actionRow, { marginTop: 6, marginBottom: 4 }]}>
                 {(
                   [
@@ -1215,6 +1261,7 @@ export default function MobileCmsScreen({
                   );
                 })}
               </View>
+              )}
               <View style={styles.actionRow}>
                 <TouchableOpacity
                   style={[styles.actionBtn, { backgroundColor: acc.status === 'active' ? '#B45309' : '#16A36A' }]}

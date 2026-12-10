@@ -376,7 +376,7 @@ export default function App() {
       case 'cms_registrations':
         return isHostOrAdmin ? <MobileCmsScreen section="registrations" /> : <MobileHomeScreen />;
       case 'cms_accounts':
-        return isAdmin ? <MobileCmsScreen section="accounts" /> : <MobileHomeScreen />;
+        return isHostOrAdmin ? <MobileCmsScreen section="accounts" /> : <MobileHomeScreen />;
       case 'cms_settings':
         return isHostOrAdmin ? <MobileCmsScreen section="settings" /> : <MobileCmsScreen section="edit_profile" />;
       case 'cms_branding':
@@ -1033,7 +1033,7 @@ export default function App() {
                         <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Match Schedule</Text>
                       </TouchableOpacity>
                       <TouchableOpacity
-                        onPress={() => openActionFromDrawer('host_create_scorer')}
+                        onPress={() => navigateFromDrawer('cms_accounts')}
                         style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
                       >
                         <Ionicons name="person-add-outline" size={18} color="#102D24" />

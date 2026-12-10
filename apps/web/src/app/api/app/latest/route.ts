@@ -35,13 +35,13 @@ export async function GET() {
   }
 
   return NextResponse.json({
-    versionCode: 127,
-    versionName: '1.3.6',
+    versionCode: 128,
+    versionName: '1.3.7',
     apkUrl: '',
     changelog: [
-      'Strict role-based route & dashboard isolation across Admin, Organizer, Captain & Scorer',
-      'Organizer Tools & Settings: Digital Coin Toss & Rain DLS Calculator added on Android',
-      '2-way live Supabase sync across Web & Mobile for tournaments, team approvals, matches & scoring',
+      'Fixed Organizer My Tournaments scope toggle (My Hosted / All) on Web & Mobile',
+      'Organizer Ground Scorers & Tournament Picker unified inside Hamburger Menu',
+      'Real DB error check on tournament creation + full Web-Mobile role parity',
     ],
   });
 }
