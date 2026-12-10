@@ -20,6 +20,7 @@ export default function BroadcastOverlayTicker({
   const [customSponsorUrl, setCustomSponsorUrl] = useState<string | null>(null);
   const [customSponsorText, setCustomSponsorText] = useState<string | null>(null);
   const [isTransparentMode, setIsTransparentMode] = useState(false);
+  const [isBreakMode, setIsBreakMode] = useState(false);
   const [overlayTheme, setOverlayTheme] = useState<'green' | 'gold' | 'neon'>('green');
   const [celebrationVisible, setCelebrationVisible] = useState(false);
   const sponsors = [
@@ -41,6 +42,9 @@ export default function BroadcastOverlayTicker({
         setIsTransparentMode(true);
         document.documentElement.style.background = 'transparent';
         document.body.style.background = 'transparent';
+      }
+      if (params.get('mode') === 'break') {
+        setIsBreakMode(true);
       }
       const themeParam = params.get('theme');
       if (themeParam === 'green' || themeParam === 'gold' || themeParam === 'neon') {
@@ -123,6 +127,68 @@ export default function BroadcastOverlayTicker({
       : snapshot.current_bowler.wickets >= 3
       ? `3-WICKET HAUL! ${snapshot.current_bowler.player_name} (${snapshot.current_bowler.wickets}W)`
       : null;
+
+  if (isBreakMode) {
+    return (
+      <div className="fixed inset-0 pointer-events-none flex items-center justify-center p-6 bg-transparent">
+        <div className="w-full max-w-3xl rounded-3xl overflow-hidden shadow-2xl border-2 border-[#F4B942] bg-[#0b1f19]/95 text-white">
+          <div className="px-6 py-3 bg-[#102D24] border-b border-emerald-800 flex items-center justify-between">
+            <span className="text-xs font-black uppercase tracking-widest text-[#F4B942]">
+              Innings Break Summary • CricketMitra Live
+            </span>
+            <span className="text-xs font-bold text-emerald-200">{match.venue}</span>
+          </div>
+          <div className="p-6 space-y-5">
+            <div className="flex items-center justify-between">
+              <div>
+                <div className="text-xs uppercase font-bold text-emerald-300">{snapshot.batting_team_name}</div>
+                <div className="text-5xl font-black text-[#F4B942]">
+                  {snapshot.total_runs}/{snapshot.total_wickets}
+                </div>
+                <div className="text-sm font-bold text-emerald-100 mt-1">
+                  Overs: {snapshot.overs_formatted} / {match.overs} • CRR: {snapshot.current_run_rate}
+                </div>
+              </div>
+              {snapshot.target_runs ? (
+                <div className="bg-emerald-950 border border-emerald-700 rounded-2xl px-5 py-3 text-right">
+                  <div className="text-[11px] uppercase font-bold text-emerald-300">Target</div>
+                  <div className="text-3xl font-black text-white">{snapshot.target_runs}</div>
+                  {snapshot.runs_needed !== undefined && (
+                    <div className="text-xs font-bold text-[#F4B942]">
+                      Need {snapshot.runs_needed} in {snapshot.balls_remaining} balls
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="bg-emerald-950 border border-emerald-700 rounded-2xl px-5 py-3 text-right">
+                  <div className="text-[11px] uppercase font-bold text-emerald-300">1st Innings Target</div>
+                  <div className="text-3xl font-black text-white">{snapshot.total_runs + 1}</div>
+                </div>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-4 text-xs border-t border-emerald-800/80 pt-4">
+              <div className="bg-white/5 rounded-xl p-3">
+                <div className="text-[10px] uppercase font-bold text-emerald-300 mb-1">Batters at Crease</div>
+                <div className="font-bold">★ {snapshot.current_striker.player_name}: {snapshot.current_striker.runs} ({snapshot.current_striker.balls})</div>
+                <div className="text-emerald-200">{snapshot.current_non_striker.player_name}: {snapshot.current_non_striker.runs} ({snapshot.current_non_striker.balls})</div>
+              </div>
+              <div className="bg-white/5 rounded-xl p-3">
+                <div className="text-[10px] uppercase font-bold text-emerald-300 mb-1">Lead Bowler</div>
+                <div className="font-bold">🎳 {snapshot.current_bowler.player_name}</div>
+                <div className="text-emerald-200">
+                  {snapshot.current_bowler.wickets}-{snapshot.current_bowler.runs_conceded} ({snapshot.current_bowler.overs_formatted} ov)
+                </div>
+              </div>
+            </div>
+          </div>
+          <div className="px-6 py-2 bg-[#16A36A] text-white text-xs font-black flex items-center justify-between">
+            <span>SPONSOR: {(customSponsorText || sponsors[sponsorIndex]).toUpperCase()}</span>
+            <span>{match.team_a_name} vs {match.team_b_name}</span>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="fixed inset-0 pointer-events-none flex flex-col justify-end p-4 sm:p-6 bg-transparent">

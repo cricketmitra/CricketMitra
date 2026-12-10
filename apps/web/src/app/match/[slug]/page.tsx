@@ -11,6 +11,7 @@ import MatchPrintButton from '../../../components/MatchPrintButton';
 import AwardCertificateModal from '../../../components/AwardCertificateModal';
 import MatchCenterTabs from '../../../components/MatchCenterTabs';
 import MatchTossAndSponsorBar from '../../../components/MatchTossAndSponsorBar';
+import FanMatchPoll from '../../../components/FanMatchPoll';
 import {
   Trophy,
   Activity,
@@ -246,6 +247,9 @@ export default async function MatchDetailPage({
 
         {/* Digital Toss & Sponsor Banner */}
         <MatchTossAndSponsorBar match={match} />
+
+        {/* Fan Match Prediction Poll */}
+        <FanMatchPoll matchId={match.id} teamA={match.team_a_name} teamB={match.team_b_name} />
 
         {/* CricHeroes-Style Tabbed Match Center */}
         <MatchCenterTabs match={match} snapshot={snapshot} />

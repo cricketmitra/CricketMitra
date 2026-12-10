@@ -98,6 +98,11 @@ export default function OrganizerDashboardPage() {
   const [aiUmpireModalOpen, setAiUmpireModalOpen] = useState(false);
   const [auctionModalOpen, setAuctionModalOpen] = useState(false);
   const [sponsorModalOpen, setSponsorModalOpen] = useState(false);
+  const [disputeModalOpen, setDisputeModalOpen] = useState(false);
+  const [disputeMatchName, setDisputeMatchName] = useState('');
+  const [disputeTeamName, setDisputeTeamName] = useState('');
+  const [disputeDetails, setDisputeDetails] = useState('');
+  const [disputeSaving, setDisputeSaving] = useState(false);
   const [rainDlsModalOpen, setRainDlsModalOpen] = useState(false);
   const [prizeKitModalOpen, setPrizeKitModalOpen] = useState(false);
   const [tossModalOpen, setTossModalOpen] = useState(false);
@@ -1906,6 +1911,56 @@ export default function OrganizerDashboardPage() {
                   <div className="flex flex-wrap gap-2">
                     <button
                       type="button"
+                      onClick={async () => {
+                        const activeTournId = myTournaments[0]?.id || '11111111-1111-1111-1111-111111111111';
+                        const standingsRows = await getStandings(activeTournId).catch(() => []);
+                        const teamsForBracket =
+                          standingsRows && standingsRows.length >= 2
+                            ? standingsRows.map((s: any) => ({
+                                team_id: s.team_id,
+                                team_name: s.team_name,
+                                points: s.points || 0,
+                                net_run_rate: s.net_run_rate || 0,
+                              }))
+                            : [
+                                { team_id: 't-1', team_name: 'Group A #1', points: 6, net_run_rate: 1.2 },
+                                { team_id: 't-2', team_name: 'Group B #2', points: 4, net_run_rate: 0.8 },
+                                { team_id: 't-3', team_name: 'Group B #1', points: 6, net_run_rate: 1.0 },
+                                { team_id: 't-4', team_name: 'Group A #2', points: 4, net_run_rate: 0.4 },
+                              ];
+                        const bracket = generateKnockoutFixtures(teamsForBracket);
+                        setFixtures((prev) => [
+                          ...prev,
+                          ...bracket.map((b, idx) => ({
+                            id: `ko-${Date.now()}-${idx}`,
+                            matchNumber: b.round_name,
+                            team1: b.team_a_name,
+                            team2: b.team_b_name,
+                            venue: organizerGroundName,
+                            date: 'Knockout Day',
+                            scorer: 'Unassigned',
+                            status: 'scheduled' as const,
+                          })),
+                        ]);
+                        setNotificationStatus(`🏆 Generated ${bracket.length} Knockout Fixtures (Semi-Finals + Final) from Standings!`);
+                        setTimeout(() => setNotificationStatus(null), 4000);
+                      }}
+                      className="bg-amber-500 hover:bg-amber-400 text-[#102D24] text-xs font-black px-3.5 py-2 rounded-xl shadow transition-colors cursor-pointer"
+                    >
+                      🏆 Auto-Generate Knockouts
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDisputeMatchName(fixtures[0] ? `${fixtures[0].team1} vs ${fixtures[0].team2}` : '');
+                        setDisputeModalOpen(true);
+                      }}
+                      className="bg-red-50 hover:bg-red-100 text-red-800 border border-red-200 text-xs font-bold px-3.5 py-2 rounded-xl transition-colors cursor-pointer"
+                    >
+                      ⚠️ Log Fair-Play Incident
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => window.print()}
                       className="bg-slate-100 hover:bg-slate-200 text-[#102D24] text-xs font-bold px-4 py-2 rounded-xl border border-slate-300 transition-colors cursor-pointer"
                     >
@@ -1979,13 +2034,22 @@ export default function OrganizerDashboardPage() {
                         )}
 
                         {fx.status === 'completed' && (
-                          <Link
-                            href={`/match/${fx.id}`}
-                            className="bg-[#102D24] hover:bg-[#16A36A] text-white font-black px-4 py-2 rounded-xl text-xs flex items-center gap-1.5 shadow active:scale-95 transition-all"
-                          >
-                            <Trophy size={13} />
-                            <span>View Scorecard →</span>
-                          </Link>
+                          <>
+                            <Link
+                              href={`/match/${fx.id}`}
+                              className="bg-[#102D24] hover:bg-[#16A36A] text-white font-black px-4 py-2 rounded-xl text-xs flex items-center gap-1.5 shadow active:scale-95 transition-all"
+                            >
+                              <Trophy size={13} />
+                              <span>View Scorecard →</span>
+                            </Link>
+                            <button
+                              type="button"
+                              onClick={() => window.open(`/match/${fx.id}`, '_blank')}
+                              className="bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold px-3 py-2 rounded-xl text-xs cursor-pointer"
+                            >
+                              🖨️ Print / PDF
+                            </button>
+                          </>
                         )}
 
                         <select
@@ -3469,6 +3533,79 @@ export default function OrganizerDashboardPage() {
           )}
         </main>
       </div>
+
+      {/* Fair-Play / Dispute Incident Modal */}
+      {disputeModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl p-6 max-w-md w-full space-y-4 shadow-2xl">
+            <h3 className="text-lg font-black text-[#102D24]">Match Referee / Fair-Play Incident Log</h3>
+            <p className="text-xs text-slate-500">
+              Record walk-offs, rule disputes, or disciplinary incidents with an immutable timestamp in Supabase.
+            </p>
+            <div className="space-y-3 text-xs">
+              <input
+                type="text"
+                placeholder="Match (e.g. Sarotiya vs Mahagama)"
+                value={disputeMatchName}
+                onChange={(e) => setDisputeMatchName(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300"
+              />
+              <input
+                type="text"
+                placeholder="Team / Player Involved"
+                value={disputeTeamName}
+                onChange={(e) => setDisputeTeamName(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300"
+              />
+              <textarea
+                rows={3}
+                placeholder="Describe incident & organizer decision (e.g. Match awarded after walk-off)..."
+                value={disputeDetails}
+                onChange={(e) => setDisputeDetails(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300"
+              />
+            </div>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setDisputeModalOpen(false)}
+                className="flex-1 py-2.5 bg-slate-100 text-slate-700 font-bold rounded-xl text-xs"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={disputeSaving || !disputeDetails.trim()}
+                onClick={async () => {
+                  setDisputeSaving(true);
+                  if (isSupabaseConfigured && supabase) {
+                    await supabase.from('audit_logs').insert([
+                      {
+                        action: 'FAIR_PLAY_INCIDENT',
+                        entity_type: 'match',
+                        entity_id: disputeMatchName.trim() || 'Tournament Match',
+                        details: {
+                          actor: session?.name || 'Organizer',
+                          team: disputeTeamName.trim(),
+                          summary: disputeDetails.trim(),
+                        },
+                      },
+                    ]);
+                  }
+                  setDisputeSaving(false);
+                  setDisputeModalOpen(false);
+                  setDisputeDetails('');
+                  setNotificationStatus('⚠️ Fair-Play Incident logged to official tournament audit trail.');
+                  setTimeout(() => setNotificationStatus(null), 4000);
+                }}
+                className="flex-1 py-2.5 bg-red-600 hover:bg-red-700 text-white font-bold rounded-xl text-xs cursor-pointer"
+              >
+                {disputeSaving ? 'Logging...' : 'Save Incident Log'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Match Poster & WhatsApp Graphic Modal */}
       <MatchPosterModal

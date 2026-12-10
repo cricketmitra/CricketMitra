@@ -1,9 +1,10 @@
 {
-  "versionCode": 100,
-  "versionName": "1.0.99",
+  "versionCode": 101,
+  "versionName": "1.1.0",
   "apkUrl": "https://cricketmitra.vercel.app/download",
   "changelog": [
-    "YouTube Live Broadcast Overlay: ?transparent=1 mode, 3.5s 4/6/Wicket celebration banners, & ?sponsor= support",
-    "1-tap YouTube Overlay URL copy/share in Web Scorer Console, Organizer Fixtures, and Android Scorer"
+    "Broadcast Guide Modal, Innings Break Overlay (?mode=break), Quick YouTube Live Attach & Digital Toss Coin Flip",
+    "Scorer Auto-Prompt Next Batter, Undo Confirmation + Audit Log, Sync Now, DLS & Super Over Flow",
+    "Organizer Knockout Bracket Generator, Fair-Play Incident Log, Print Match Summary, Team Availability Poll, Smart Filters, Fan Poll & Admin Health Digest"
   ]
 }

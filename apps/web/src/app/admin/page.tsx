@@ -2901,6 +2901,32 @@ export default function AdminCMSPage() {
                   >
                     Send Test Email
                   </button>
+                  <button
+                    type="button"
+                    disabled={healthLoading}
+                    onClick={async () => {
+                      setHealthLoading(true);
+                      setHealthTestMsg(null);
+                      try {
+                        const res = await fetch('/api/admin/digest', { method: 'POST' });
+                        const data = await res.json();
+                        if (res.ok && data?.success) {
+                          setHealthTestMsg(
+                            `Health Digest sent! (${data.summary.tournaments} tournaments, ${data.summary.liveMatches} live matches, ${data.summary.pendingUtrs} pending UTRs)`
+                          );
+                        } else {
+                          setHealthTestMsg(`Digest failed: ${data?.error || 'Unknown error'}`);
+                        }
+                      } catch {
+                        setHealthTestMsg('Network error sending Health Digest.');
+                      } finally {
+                        setHealthLoading(false);
+                      }
+                    }}
+                    className="bg-[#102D24] hover:bg-[#16A36A] text-white text-xs font-bold px-3.5 py-2 rounded-xl cursor-pointer disabled:opacity-60"
+                  >
+                    Send Health Digest
+                  </button>
                 </div>
               </div>
 

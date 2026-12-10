@@ -710,6 +710,18 @@ export default function TeamCaptainDashboardPage() {
                     <span>Live Player Auction</span>
                   </button>
                   <button
+                    type="button"
+                    onClick={() => {
+                      const pollText = encodeURIComponent(
+                        `🏏 *${teamName} — Match-Day Availability Poll*\n\nPlayers, please reply with:\n✅ AVAILABLE\n❌ UNAVAILABLE\n\nSquad Count: ${squad.length} players • Powered by CricketMitra`
+                      );
+                      window.open(`https://wa.me/?text=${pollText}`, '_blank');
+                    }}
+                    className="bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 font-bold px-3.5 py-1.5 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <span>📲 Availability Poll</span>
+                  </button>
+                  <button
                     onClick={() => setActiveMenu('enroll')}
                     className="p-4 bg-blue-50 hover:bg-blue-100 rounded-2xl border border-blue-200 text-left transition-colors"
                   >
@@ -756,6 +768,18 @@ export default function TeamCaptainDashboardPage() {
                   >
                     <Gavel size={14} />
                     <span>Live Player Auction</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const pollText = encodeURIComponent(
+                        `🏏 *${teamName} — Match-Day Availability Poll*\n\nPlayers, please reply with:\n✅ AVAILABLE\n❌ UNAVAILABLE\n\nSquad Count: ${squad.length} players • Powered by CricketMitra`
+                      );
+                      window.open(`https://wa.me/?text=${pollText}`, '_blank');
+                    }}
+                    className="bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 font-bold px-3.5 py-1.5 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <span>📲 Availability Poll</span>
                   </button>
                   <button
                     onClick={() => setActiveMenu('enroll')}
@@ -881,6 +905,19 @@ export default function TeamCaptainDashboardPage() {
                             >
                               <ShieldCheck size={13} className="text-[#16A36A]" />
                               <span>View QR</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const msg = encodeURIComponent(
+                                  `🏏 *CricketMitra Verified Player Card*\nPlayer: *${p.name}*\nTeam: ${teamName}\nRole: ${p.role}\nRuns: ${p.runs} | Wickets: ${p.wickets}\nPowered by CricketMitra`
+                                );
+                                window.open(`https://wa.me/?text=${msg}`, '_blank');
+                              }}
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 text-[11px] font-bold border border-amber-200 transition-colors"
+                              title="Share player stats card on WhatsApp"
+                            >
+                              <span>Share</span>
                             </button>
                             <button
                               type="button"

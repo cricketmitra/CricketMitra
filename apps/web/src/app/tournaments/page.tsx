@@ -10,12 +10,14 @@ export const revalidate = 60;
 export default async function TournamentsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; q?: string; ball?: string; city?: string }>;
+  searchParams: Promise<{ status?: string; q?: string; ball?: string; city?: string; fee?: string; timing?: string }>;
 }) {
   const params = await searchParams;
   const statusFilter = params?.status || 'all';
   const ballFilter = params?.ball || 'all';
   const cityFilter = params?.city || 'all';
+  const feeFilter = params?.fee || 'all';
+  const timingFilter = params?.timing || 'all';
   const query = params?.q?.toLowerCase() || '';
 
   const allTournaments = await getTournaments();
@@ -33,11 +35,21 @@ export default async function TournamentsPage({
       cityFilter === 'all'
         ? true
         : t.venue_name.toLowerCase().includes(cityFilter.toLowerCase());
+    const entryFeeVal = Number((t as any).entry_fee || 0);
+    const matchesFee =
+      feeFilter === 'all'
+        ? true
+        : feeFilter === 'free'
+        ? entryFeeVal === 0
+        : entryFeeVal > 0;
+    const timingVal = String((t as any).timing_mode || (t as any).match_timing || 'Day');
+    const matchesTiming =
+      timingFilter === 'all' ? true : timingVal.toLowerCase() === timingFilter.toLowerCase();
     const matchesQuery = query
       ? t.name.toLowerCase().includes(query) ||
         t.venue_name.toLowerCase().includes(query)
       : true;
-    return matchesStatus && matchesBall && matchesCity && matchesQuery;
+    return matchesStatus && matchesBall && matchesCity && matchesFee && matchesTiming && matchesQuery;
   });
 
   return (
@@ -111,7 +123,7 @@ export default async function TournamentsPage({
         {['all', 'Sarotiya', 'Mahagama', 'Godda'].map((c) => (
           <Link
             key={c}
-            href={`/tournaments?status=${statusFilter}&ball=${ballFilter}&city=${c}`}
+            href={`/tournaments?status=${statusFilter}&ball=${ballFilter}&city=${c}&fee=${feeFilter}&timing=${timingFilter}`}
             className={`px-3 py-1.5 rounded-full font-bold transition-colors ${
               cityFilter === c
                 ? 'bg-[#F4B942] text-[#102D24]'
@@ -119,6 +131,40 @@ export default async function TournamentsPage({
             }`}
           >
             {c === 'all' ? 'All Cities' : c}
+          </Link>
+        ))}
+
+        <span className="font-bold text-slate-500 ml-2 mr-1">Entry Fee:</span>
+        {[
+          { label: 'All', value: 'all' },
+          { label: 'Free Entry', value: 'free' },
+          { label: 'Paid Entry', value: 'paid' },
+        ].map((f) => (
+          <Link
+            key={f.value}
+            href={`/tournaments?status=${statusFilter}&ball=${ballFilter}&city=${cityFilter}&fee=${f.value}&timing=${timingFilter}`}
+            className={`px-3 py-1.5 rounded-full font-bold transition-colors ${
+              feeFilter === f.value
+                ? 'bg-[#102D24] text-white'
+                : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+            }`}
+          >
+            {f.label}
+          </Link>
+        ))}
+
+        <span className="font-bold text-slate-500 ml-2 mr-1">Timing:</span>
+        {['all', 'Day', 'Day-Night', 'Night'].map((tm) => (
+          <Link
+            key={tm}
+            href={`/tournaments?status=${statusFilter}&ball=${ballFilter}&city=${cityFilter}&fee=${feeFilter}&timing=${tm}`}
+            className={`px-3 py-1.5 rounded-full font-bold transition-colors ${
+              timingFilter === tm
+                ? 'bg-emerald-700 text-white'
+                : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+            }`}
+          >
+            {tm === 'all' ? 'All Timings' : tm}
           </Link>
         ))}
       </div>

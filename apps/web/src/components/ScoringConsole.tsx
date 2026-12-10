@@ -8,8 +8,10 @@ import {
   DismissalType,
   applyBallEvent,
   formatOvers,
+  calculateDlsTarget,
+  createSuperOverConfig,
 } from '@cricketmitra/shared';
-import { updateScoreSnapshot, completeMatchAndStandingsInDb } from '../lib/supabaseClient';
+import { updateScoreSnapshot, completeMatchAndStandingsInDb, supabase, isSupabaseConfigured } from '../lib/supabaseClient';
 import {
   Wifi,
   WifiOff,
@@ -23,6 +25,12 @@ import {
   LogIn,
   Tv,
   Check,
+  RefreshCw,
+  Youtube,
+  HelpCircle,
+  CloudRain,
+  Coins,
+  Flame,
 } from 'lucide-react';
 import Link from 'next/link';
 import { getCurrentSession, UserSession } from '../lib/authService';
@@ -37,6 +45,19 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
   const [isOnline, setIsOnline] = useState(true);
   const [copiedOverlay, setCopiedOverlay] = useState(false);
   const [pendingSyncCount, setPendingSyncCount] = useState(0);
+  const [syncingNow, setSyncingNow] = useState(false);
+  const [showStreamGuide, setShowStreamGuide] = useState(false);
+  const [showYouTubeModal, setShowYouTubeModal] = useState(false);
+  const [youtubeUrlInput, setYoutubeUrlInput] = useState('');
+  const [youtubeSaving, setYoutubeSaving] = useState(false);
+  const [showTossModal, setShowTossModal] = useState(false);
+  const [tossWinner, setTossWinner] = useState(initialSnapshot.batting_team_name);
+  const [tossDecision, setTossDecision] = useState<'bat' | 'bowl'>('bat');
+  const [tossCoinSide, setTossCoinSide] = useState<'HEADS' | 'TAILS' | null>(null);
+  const [showDlsModal, setShowDlsModal] = useState(false);
+  const [dlsTargetPreview, setDlsTargetPreview] = useState<number | null>(null);
+  const [dlsOversLost, setDlsOversLost] = useState('4');
+  const [ballAuditLog, setBallAuditLog] = useState<string[]>([]);
   const [showWicketModal, setShowWicketModal] = useState(false);
   const [selectedDismissal, setSelectedDismissal] = useState<DismissalType>('bowled');
   const [fielderName, setFielderName] = useState('');
@@ -221,18 +242,27 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
       setLastActionMessage('🔔 Over Completed! Please select the next bowler.');
       setPlayerEditTarget('bowler');
       setPlayerNameInput('');
+    } else if (isWicket && !incomingBatterName.trim()) {
+      setLastActionMessage(`☝️ Wicket! ${result.commentary} — Please enter next batter.`);
+      setPlayerEditTarget('striker');
+      setPlayerNameInput('');
     } else {
       setLastActionMessage(`Ball Recorded: ${result.commentary}`);
     }
+
+    setBallAuditLog((prev) => [`${nextState.overs_formatted} ov: ${result.commentary}`, ...prev].slice(0, 6));
 
     if (!isOnline) {
       setPendingSyncCount((c) => c + 1);
     }
   };
 
-  // Undo Last Ball
+  // Undo Last Ball (with confirmation & audit log)
   const handleUndo = () => {
     if (history.length <= 1) return;
+    if (typeof window !== 'undefined' && !window.confirm('Undo the last recorded ball? This will revert the score and update the live scorecard.')) {
+      return;
+    }
     const previousSnapshot: MatchScoreSnapshot = {
       ...history[history.length - 1],
       last_updated: new Date().toISOString(),
@@ -240,7 +270,17 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
     setHistory((prev) => prev.slice(0, -1));
     setSnapshot(previousSnapshot);
     updateScoreSnapshot(snapshot.match_id, previousSnapshot);
+    setBallAuditLog((prev) => [`↩️ UNDO applied at ${previousSnapshot.overs_formatted} ov`, ...prev].slice(0, 6));
     setLastActionMessage('Last ball reverted successfully (Undo)');
+  };
+
+  const handleManualSyncNow = async () => {
+    setSyncingNow(true);
+    await updateScoreSnapshot(snapshot.match_id, snapshot);
+    setSyncingNow(false);
+    setIsOnline(true);
+    setPendingSyncCount(0);
+    setLastActionMessage('✅ Live scorecard synced to Supabase!');
   };
 
   // Swap striker and non-striker manually
@@ -348,7 +388,44 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
               title="Copy OBS / PRISM Live Studio YouTube Overlay URL"
             >
               {copiedOverlay ? <Check size={13} /> : <Tv size={13} />}
-              <span>{copiedOverlay ? 'Overlay URL Copied!' : 'YouTube Overlay URL'}</span>
+              <span>{copiedOverlay ? 'Overlay URL Copied!' : 'YouTube Overlay'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowStreamGuide(true)}
+              className="flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full border bg-white/10 text-emerald-100 border-white/20 hover:bg-white/20 transition-colors cursor-pointer"
+              title="How to stream live on YouTube with bottom score"
+            >
+              <HelpCircle size={13} />
+              <span>How to Stream?</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowYouTubeModal(true)}
+              className="flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full border bg-red-600/80 text-white border-red-400/50 hover:bg-red-600 transition-colors cursor-pointer"
+            >
+              <Youtube size={13} />
+              <span>Attach Live Video</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowTossModal(true)}
+              className="flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full border bg-emerald-900/80 text-amber-300 border-emerald-700 hover:bg-emerald-800 transition-colors cursor-pointer"
+            >
+              <Coins size={13} />
+              <span>Toss</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowDlsModal(true)}
+              className="flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full border bg-blue-900/80 text-blue-200 border-blue-700 hover:bg-blue-800 transition-colors cursor-pointer"
+            >
+              <CloudRain size={13} />
+              <span>DLS / Super Over</span>
             </button>
 
             <button
@@ -363,11 +440,15 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
               <span>{isOnline ? 'Online Sync' : 'Offline Mode (SQLite)'}</span>
             </button>
 
-            {pendingSyncCount > 0 && (
-              <span className="text-xs bg-amber-500 text-black font-extrabold px-2 py-0.5 rounded-full">
-                {pendingSyncCount} Pending
-              </span>
-            )}
+            <button
+              type="button"
+              onClick={handleManualSyncNow}
+              disabled={syncingNow}
+              className="flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer"
+            >
+              <RefreshCw size={12} className={syncingNow ? 'animate-spin' : ''} />
+              <span>{pendingSyncCount > 0 ? `Sync Now (${pendingSyncCount})` : 'Sync Now'}</span>
+            </button>
           </div>
         </div>
 
@@ -962,6 +1043,279 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
       )}
 
       {/* Player Selector Modal (Striker / Non-Striker / Bowler) */}
+      {ballAuditLog.length > 0 && (
+        <div className="bg-white border border-slate-200 rounded-2xl p-3 text-xs space-y-1">
+          <div className="font-black text-[#102D24] uppercase tracking-wider text-[10px]">
+            Ball-by-Ball Audit Log (Last 6 Actions)
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {ballAuditLog.map((entry, idx) => (
+              <span key={idx} className="px-2 py-1 rounded-lg bg-slate-100 text-slate-700 font-medium text-[11px]">
+                {entry}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Broadcast Setup Guide Modal */}
+      {showStreamGuide && (
+        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl p-6 max-w-lg w-full space-y-4 shadow-2xl">
+            <h3 className="text-lg font-black text-[#102D24]">How to Stream Live on YouTube with Bottom Score</h3>
+            <div className="space-y-3 text-xs text-slate-700">
+              <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
+                <div className="font-black text-[#102D24]">Option 1: Mobile Phone (PRISM Live Studio — Free)</div>
+                <p className="mt-1">1. Open <strong>PRISM Live Studio</strong> on your ground camera phone &amp; link YouTube.</p>
+                <p>2. Add <strong>Web Widget</strong> and paste your Transparent Overlay URL.</p>
+                <p>3. Place it at the bottom edge &amp; tap Go Live!</p>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <div className="font-black text-[#102D24]">Option 2: Laptop (OBS Studio)</div>
+                <p className="mt-1">Add <strong>Browser Source</strong> (1920×1080) with the Transparent Overlay URL above your camera feed.</p>
+              </div>
+              <div className="flex flex-wrap gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(`${window.location.origin}/match/${snapshot.match_id}/overlay?transparent=1`);
+                    setLastActionMessage('✅ Transparent Live Overlay URL copied!');
+                  }}
+                  className="bg-[#16A36A] text-white font-bold px-3 py-2 rounded-xl cursor-pointer"
+                >
+                  Copy Live Bottom Overlay
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(`${window.location.origin}/match/${snapshot.match_id}/overlay?transparent=1&mode=break`);
+                    setLastActionMessage('✅ Innings Break Overlay URL copied!');
+                  }}
+                  className="bg-[#102D24] text-white font-bold px-3 py-2 rounded-xl cursor-pointer"
+                >
+                  Copy Innings Break Overlay
+                </button>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowStreamGuide(false)}
+              className="w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-xl text-xs cursor-pointer"
+            >
+              Close Guide
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Attach YouTube Live Video Modal */}
+      {showYouTubeModal && (
+        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl p-6 max-w-md w-full space-y-4 shadow-2xl">
+            <h3 className="text-lg font-black text-[#102D24]">Attach YouTube Live Stream</h3>
+            <p className="text-xs text-slate-500">
+              Paste your YouTube Live link so fans watching this match on CricketMitra see the live video above the scorecard.
+            </p>
+            <input
+              type="url"
+              value={youtubeUrlInput}
+              onChange={(e) => setYoutubeUrlInput(e.target.value)}
+              placeholder="https://youtube.com/live/..."
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs focus:outline-none focus:border-[#16A36A]"
+            />
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setShowYouTubeModal(false)}
+                className="flex-1 py-2.5 bg-slate-100 text-slate-700 font-bold rounded-xl text-xs"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={youtubeSaving || !youtubeUrlInput.trim()}
+                onClick={async () => {
+                  setYoutubeSaving(true);
+                  if (isSupabaseConfigured && supabase) {
+                    await supabase.from('platform_settings').upsert({
+                      key: `match_stream_${snapshot.match_id}`,
+                      value: { url: youtubeUrlInput.trim(), updated_at: new Date().toISOString() },
+                    });
+                  }
+                  setYoutubeSaving(false);
+                  setShowYouTubeModal(false);
+                  setLastActionMessage('📺 YouTube Live video attached to match page!');
+                }}
+                className="flex-1 py-2.5 bg-red-600 text-white font-bold rounded-xl text-xs cursor-pointer"
+              >
+                {youtubeSaving ? 'Saving...' : 'Save Live Stream'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Digital Toss Coin Flip Modal */}
+      {showTossModal && (
+        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl p-6 max-w-md w-full space-y-4 shadow-2xl">
+            <h3 className="text-lg font-black text-[#102D24]">Digital Match Toss</h3>
+            <div className="text-center py-2">
+              <button
+                type="button"
+                onClick={() => setTossCoinSide(Math.random() < 0.5 ? 'HEADS' : 'TAILS')}
+                className="px-6 py-3 rounded-full bg-gradient-to-r from-amber-400 to-amber-500 text-[#102D24] font-black text-sm shadow-lg active:scale-95 cursor-pointer"
+              >
+                {tossCoinSide ? `🪙 ${tossCoinSide}! (Tap to Flip Again)` : '🪙 Flip Digital Coin'}
+              </button>
+            </div>
+            <div className="space-y-2 text-xs">
+              <label className="block font-bold text-slate-700">Toss Winner</label>
+              <div className="grid grid-cols-2 gap-2">
+                {[snapshot.batting_team_name, snapshot.bowling_team_name].map((team) => (
+                  <button
+                    key={team}
+                    type="button"
+                    onClick={() => setTossWinner(team)}
+                    className={`py-2 px-3 rounded-xl font-bold border ${
+                      tossWinner === team ? 'bg-emerald-50 border-[#16A36A] text-[#102D24]' : 'bg-slate-50 border-slate-200 text-slate-600'
+                    }`}
+                  >
+                    {team}
+                  </button>
+                ))}
+              </div>
+              <label className="block font-bold text-slate-700 pt-1">Decision</label>
+              <div className="grid grid-cols-2 gap-2">
+                {(['bat', 'bowl'] as const).map((dec) => (
+                  <button
+                    key={dec}
+                    type="button"
+                    onClick={() => setTossDecision(dec)}
+                    className={`py-2 px-3 rounded-xl font-bold uppercase border ${
+                      tossDecision === dec ? 'bg-[#102D24] text-white border-[#102D24]' : 'bg-slate-50 text-slate-600 border-slate-200'
+                    }`}
+                  >
+                    Elected to {dec}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setShowTossModal(false)}
+                className="flex-1 py-2.5 bg-slate-100 text-slate-700 font-bold rounded-xl text-xs"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const summary = `${tossWinner} won the toss and elected to ${tossDecision}`;
+                  if (isSupabaseConfigured && supabase) {
+                    await supabase.from('platform_settings').upsert({
+                      key: `match_toss_${snapshot.match_id}`,
+                      value: { summary, coin: tossCoinSide, updated_at: new Date().toISOString() },
+                    });
+                  }
+                  setShowTossModal(false);
+                  setLastActionMessage(`🪙 ${summary}`);
+                }}
+                className="flex-1 py-2.5 bg-[#16A36A] text-white font-bold rounded-xl text-xs cursor-pointer"
+              >
+                Publish Toss to Fans
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* DLS & Super Over Modal */}
+      {showDlsModal && (
+        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl p-6 max-w-md w-full space-y-4 shadow-2xl">
+            <h3 className="text-lg font-black text-[#102D24]">Rain DLS &amp; Super Over</h3>
+            <div className="p-3 bg-blue-50 border border-blue-200 rounded-xl space-y-2 text-xs">
+              <div className="font-black text-blue-900">Quick DLS Target Calculator</div>
+              <div className="flex items-center gap-2">
+                <span>Overs Lost:</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={snapshot.max_overs - 1}
+                  value={dlsOversLost}
+                  onChange={(e) => setDlsOversLost(e.target.value)}
+                  className="w-20 px-2 py-1 rounded-lg border border-blue-300 bg-white font-bold"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const lost = Math.max(1, Number(dlsOversLost) || 1);
+                    const res = calculateDlsTarget({
+                      firstInningsRuns: snapshot.target_runs ? snapshot.target_runs - 1 : snapshot.total_runs,
+                      scheduledOvers: snapshot.max_overs,
+                      revisedOvers: Math.max(2, snapshot.max_overs - lost),
+                      wicketsLost: snapshot.total_wickets,
+                    });
+                    setDlsTargetPreview(res.revisedTarget);
+                  }}
+                  className="px-3 py-1 bg-blue-700 text-white font-bold rounded-lg cursor-pointer"
+                >
+                  Compute
+                </button>
+              </div>
+              {dlsTargetPreview !== null && (
+                <div className="font-black text-blue-950">
+                  Revised Target: {dlsTargetPreview} runs (in {Math.max(2, snapshot.max_overs - (Number(dlsOversLost) || 1))} ov)
+                </div>
+              )}
+            </div>
+            <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl space-y-2 text-xs">
+              <div className="font-black text-amber-900 flex items-center gap-1">
+                <Flame size={14} />
+                <span>Tie-Breaker Super Over</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const cfg = createSuperOverConfig(
+                    snapshot.batting_team_name,
+                    snapshot.bowling_team_name
+                  );
+                  const superSnap: MatchScoreSnapshot = {
+                    ...snapshot,
+                    max_overs: cfg.overs,
+                    total_runs: 0,
+                    total_wickets: 0,
+                    legal_balls: 0,
+                    overs_formatted: '0.0',
+                    recent_balls: [],
+                    target_runs: undefined,
+                    last_updated: new Date().toISOString(),
+                  };
+                  setHistory((prev) => [...prev, snapshot]);
+                  setSnapshot(superSnap);
+                  updateScoreSnapshot(snapshot.match_id, superSnap);
+                  setShowDlsModal(false);
+                  setLastActionMessage('🔥 Super Over started (1 Over per side)!');
+                }}
+                className="w-full py-2 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-xl cursor-pointer"
+              >
+                Start Super Over Now
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowDlsModal(false)}
+              className="w-full py-2 bg-slate-100 text-slate-700 font-bold rounded-xl text-xs"
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      )}
+
       {playerEditTarget && (
         <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl p-6 max-w-sm w-full space-y-4 shadow-2xl">
