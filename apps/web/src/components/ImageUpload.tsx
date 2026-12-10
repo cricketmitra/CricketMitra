@@ -42,7 +42,7 @@ export default function ImageUpload({
       file.type === 'image/png' ||
       file.type === 'image/webp';
     // Skip compression for SVGs, non-images, or already-small files (< 250 KB)
-    if (!isRaster || file.size <= 250 * 1024) {
+    if (!isRaster || file.size <= 120 * 1024) {
       return Promise.resolve({
         dataUrl,
         mimeType: file.type || 'image/png',
@@ -53,7 +53,8 @@ export default function ImageUpload({
     return new Promise((resolve) => {
       const img = new window.Image();
       img.onload = () => {
-        const MAX_DIM = 1280;
+        const isAvatarOrLogo = folder === 'players' || folder === 'teams';
+        const MAX_DIM = isAvatarOrLogo ? 800 : 1200;
         let { width, height } = img;
         if (width > MAX_DIM || height > MAX_DIM) {
           const ratio = Math.min(MAX_DIM / width, MAX_DIM / height);
@@ -70,7 +71,7 @@ export default function ImageUpload({
         }
         ctx.drawImage(img, 0, 0, width, height);
         const targetMime = file.type === 'image/png' ? 'image/webp' : 'image/jpeg';
-        const compressed = canvas.toDataURL(targetMime, 0.82);
+        const compressed = canvas.toDataURL(targetMime, isAvatarOrLogo ? 0.72 : 0.78);
         // Keep whichever is smaller
         if (compressed.length < dataUrl.length) {
           const ext = targetMime === 'image/webp' ? 'webp' : 'jpg';

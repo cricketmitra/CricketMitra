@@ -1,10 +1,9 @@
 {
-  "versionCode": 105,
-  "versionName": "1.1.4",
+  "versionCode": 106,
+  "versionName": "1.1.5",
   "apkUrl": "https://cricketmitra.vercel.app/download",
   "changelog": [
-    "Android Hardware Back Fix: clean tab navigation + removed on-screen back button",
-    "Global Success & Error Toast Popups (with exact error reason) on Web & Android",
-    "Role-Relevant In-App Notifications Center + Delete vs Deactivate User Enforcement"
+    "Google Drive Storage Saver: Auto-deletes previous APK on CI release & records exact APK fileSize",
+    "Aggressive WebP/JPEG compression (800px/0.72 for player & team avatars, 1200px/0.78 for banners)"
   ]
 }

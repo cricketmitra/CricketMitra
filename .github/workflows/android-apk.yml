@@ -80,6 +80,20 @@ jobs:
                 console.log("Skipping Google Drive APK upload: Script.new secrets not configured.");
                 return;
               }
+              const sbUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+              const sbKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+              let prevFileId = null;
+              if (sbUrl && sbKey) {
+                try {
+                  const prevRes = await fetch(`${sbUrl}/rest/v1/platform_settings?key=eq.mobile_app_latest&select=value&limit=1`, {
+                    headers: { apikey: sbKey, Authorization: `Bearer ${sbKey}` },
+                  });
+                  if (prevRes.ok) {
+                    const prevRows = await prevRes.json();
+                    prevFileId = prevRows?.[0]?.value?.fileId || null;
+                  }
+                } catch {}
+              }
               const version = JSON.parse(fs.readFileSync("apps/mobile/version.json", "utf8"));
               const apkBuffer = fs.readFileSync("apps/mobile/android/app/build/outputs/apk/release/Cricket Mitra.apk");
               const bodyPayload = JSON.stringify({
@@ -120,14 +134,25 @@ jobs:
                 : data.url;
               console.log("Uploaded APK to Google Drive:", apkUrl);
 
-              const sbUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-              const sbKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+              if (prevFileId && data.fileId && prevFileId !== data.fileId) {
+                fetch(webhook, {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    secret,
+                    action: "delete_drive_file",
+                    url: `https://drive.google.com/uc?id=${prevFileId}`,
+                  }),
+                }).catch(() => {});
+              }
+
               if (sbUrl && sbKey) {
                 const payload = {
                   ...version,
                   apkUrl,
                   driveUrl: data.webViewUrl || data.url || apkUrl,
                   fileId: data.fileId || null,
+                  fileSize: `${(apkBuffer.length / (1024 * 1024)).toFixed(1)} MB`,
                   updatedAt: new Date().toISOString(),
                 };
                 const sbRes = await fetch(`${sbUrl}/rest/v1/platform_settings?on_conflict=key`, {
