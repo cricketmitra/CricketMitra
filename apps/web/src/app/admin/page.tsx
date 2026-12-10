@@ -563,7 +563,7 @@ export default function AdminCMSPage() {
     }
 
     if (isSupabaseConfigured) {
-      Promise.all([getTournaments(), getTeams(), getPlayers(), getAllMatches()]).then(
+      Promise.all([getTournaments({ includeDrafts: true }), getTeams(), getPlayers(), getAllMatches()]).then(
         ([dbTournaments, dbTeams, dbPlayers, dbMatches]) => {
           setTournaments(
             dbTournaments.map((t) => ({

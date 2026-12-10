@@ -35,13 +35,13 @@ export async function GET() {
   }
 
   return NextResponse.json({
-    versionCode: 124,
-    versionName: '1.3.3',
+    versionCode: 125,
+    versionName: '1.3.4',
     apkUrl: '',
     changelog: [
-      'Winner Trophy & Man of the Series options added in Host & Edit forms',
-      'Organizer Published Tournament Edit + Full-Field Admin Approval & Edit',
-      '100% Web & Mobile Tournament Form & Governance Parity',
+      'Organizer My Tournaments & Scorer Assignment tournament list fixed',
+      'Role-relevant bottom navigation bar & settings across Web & Android',
+      'Full Web & Mobile parity for tournament hosting, editing & admin approval',
     ],
   });
 }

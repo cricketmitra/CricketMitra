@@ -18,6 +18,7 @@ import {
   updateMobileTournamentInSupabase,
   uploadMobileMediaToDrive,
 } from '../lib/supabaseMobile';
+import { authStore } from '../lib/authStore';
 
 export interface TournamentFormModalProps {
   visible: boolean;
@@ -218,6 +219,7 @@ export default function TournamentFormModal({
     const approvalState =
       status === 'draft' ? 'pending_approval' : status === 'cancelled' ? 'rejected' : 'approved';
 
+    const currentAuthUser = authStore.getCurrentUser();
     const prizeDetails = {
       ...(initialTournament?.prize_details || {}),
       first_prize: Number(prizeFirst) || 0,
@@ -228,6 +230,20 @@ export default function TournamentFormModal({
       advance_deposit_fee: Number(advanceDepositFee) || 0,
       organizer_upi_id: organizerUpiId.trim(),
       organizer_upi_name: organizerUpiName.trim(),
+      organizer_login_id:
+        initialTournament?.prize_details?.organizer_login_id ||
+        currentAuthUser.username ||
+        (currentAuthUser as any).email ||
+        '',
+      organizer_name:
+        initialTournament?.prize_details?.organizer_name ||
+        currentAuthUser.name ||
+        'Organizer',
+      organizer_phone:
+        initialTournament?.prize_details?.organizer_phone ||
+        contactNumber.trim() ||
+        currentAuthUser.phone ||
+        '',
       schedule_mode: scheduleMode,
       max_overs_per_bowler: Number(maxBowlerOvers) || 2,
       max_squad_size: Number(maxSquadSize) || 15,

@@ -121,18 +121,58 @@ const ROUTE_TITLES: Record<MobileRoute, string> = {
   edit_profile: 'Edit Profile & Password',
 };
 
-const TABS: Array<{
+type TabItem = {
   route: MobileRoute;
   label: string;
   icon: keyof typeof Ionicons.glyphMap;
   activeIcon: keyof typeof Ionicons.glyphMap;
-}> = [
-  { route: 'index', label: 'Home', icon: 'home-outline', activeIcon: 'home' },
-  { route: 'tournaments', label: 'Tournaments', icon: 'trophy-outline', activeIcon: 'trophy' },
-  { route: 'live', label: 'Live', icon: 'radio-outline', activeIcon: 'radio' },
-  { route: 'rankings', label: 'Top 10', icon: 'podium-outline', activeIcon: 'podium' },
-  { route: 'profile', label: 'Profile', icon: 'person-circle-outline', activeIcon: 'person-circle' },
-];
+};
+
+function getTabsForRole(role: string): TabItem[] {
+  if (role === 'admin') {
+    return [
+      { route: 'index', label: 'Home', icon: 'home-outline', activeIcon: 'home' },
+      { route: 'cms_dashboard', label: 'Admin', icon: 'grid-outline', activeIcon: 'grid' },
+      { route: 'cms_tournaments', label: 'Tourneys', icon: 'trophy-outline', activeIcon: 'trophy' },
+      { route: 'live', label: 'Live', icon: 'radio-outline', activeIcon: 'radio' },
+      { route: 'cms_settings', label: 'Settings', icon: 'settings-outline', activeIcon: 'settings' },
+    ];
+  }
+  if (role === 'host') {
+    return [
+      { route: 'index', label: 'Home', icon: 'home-outline', activeIcon: 'home' },
+      { route: 'cms_tournaments', label: 'My Tourneys', icon: 'trophy-outline', activeIcon: 'trophy' },
+      { route: 'cms_matches', label: 'Matches', icon: 'calendar-outline', activeIcon: 'calendar' },
+      { route: 'live', label: 'Live', icon: 'radio-outline', activeIcon: 'radio' },
+      { route: 'profile', label: 'Settings', icon: 'person-circle-outline', activeIcon: 'person-circle' },
+    ];
+  }
+  if (role === 'scorer') {
+    return [
+      { route: 'index', label: 'Home', icon: 'home-outline', activeIcon: 'home' },
+      { route: 'scorer', label: 'Scorer', icon: 'create-outline', activeIcon: 'create' },
+      { route: 'live', label: 'Live', icon: 'radio-outline', activeIcon: 'radio' },
+      { route: 'rankings', label: 'Top 10', icon: 'podium-outline', activeIcon: 'podium' },
+      { route: 'profile', label: 'Settings', icon: 'person-circle-outline', activeIcon: 'person-circle' },
+    ];
+  }
+  if (role === 'captain') {
+    return [
+      { route: 'index', label: 'Home', icon: 'home-outline', activeIcon: 'home' },
+      { route: 'tournaments', label: 'Tourneys', icon: 'trophy-outline', activeIcon: 'trophy' },
+      { route: 'live', label: 'Live', icon: 'radio-outline', activeIcon: 'radio' },
+      { route: 'players', label: 'Players', icon: 'people-outline', activeIcon: 'people' },
+      { route: 'profile', label: 'Settings', icon: 'person-circle-outline', activeIcon: 'person-circle' },
+    ];
+  }
+  return [
+    { route: 'index', label: 'Home', icon: 'home-outline', activeIcon: 'home' },
+    { route: 'tournaments', label: 'Tournaments', icon: 'trophy-outline', activeIcon: 'trophy' },
+    { route: 'live', label: 'Live', icon: 'radio-outline', activeIcon: 'radio' },
+    { route: 'rankings', label: 'Top 10', icon: 'podium-outline', activeIcon: 'podium' },
+    { route: 'profile', label: 'Profile', icon: 'person-circle-outline', activeIcon: 'person-circle' },
+  ];
+}
 
 export default function App() {
   const [route, setRoute] = useState<MobileRoute>(navStore.getCurrent());
@@ -302,7 +342,7 @@ export default function App() {
     navStore.navigate(target);
   };
 
-  const isSubRoute = !TABS.some((t) => t.route === route);
+  const isSubRoute = !getTabsForRole(currentUser.role).some((t) => t.route === route);
 
   const renderScreen = () => {
     switch (route) {
@@ -1268,9 +1308,9 @@ export default function App() {
             </TouchableOpacity>
           )}
 
-          {/* Bottom Tab Bar */}
+          {/* Bottom Tab Bar (Role-Relevant) */}
           <View style={styles.tabBar}>
-            {TABS.map((tab) => {
+            {getTabsForRole(currentUser.role).map((tab) => {
               const active = route === tab.route;
               return (
                 <TouchableOpacity

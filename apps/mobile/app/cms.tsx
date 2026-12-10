@@ -120,6 +120,7 @@ export default function MobileCmsScreen({
 
   const [tournamentFilter, setTournamentFilter] = useState<'all' | 'published' | 'draft' | 'cancelled' | 'completed'>('all');
   const [editingTourney, setEditingTourney] = useState<any | null>(null);
+  const [showCreateTourneyModal, setShowCreateTourneyModal] = useState(false);
   const [regFilter, setRegFilter] = useState<'all' | 'pending' | 'approved' | 'rejected'>('all');
   const [matchFilter, setMatchFilter] = useState<'all' | 'in_progress' | 'upcoming' | 'completed'>('all');
 
@@ -128,6 +129,7 @@ export default function MobileCmsScreen({
   const [newAccName, setNewAccName] = useState('');
   const [newAccUsername, setNewAccUsername] = useState('');
   const [newAccPassword, setNewAccPassword] = useState('');
+  const [newAccTournament, setNewAccTournament] = useState('');
 
   // Platform Settings State
   const [siteNameSetting, setSiteNameSetting] = useState('CricketMitra');
@@ -623,9 +625,7 @@ export default function MobileCmsScreen({
           {(currentUser.role === 'host' || currentUser.role === 'admin') && (
             <TouchableOpacity
               style={[styles.primaryBtn, { marginBottom: 10, backgroundColor: '#16A36A' }]}
-              onPress={() => {
-                navStore.openRouteAction('tournaments', 'host_create_tournament');
-              }}
+              onPress={() => setShowCreateTourneyModal(true)}
             >
               <Ionicons name="add-circle-outline" size={18} color="#FFFFFF" />
               <Text style={styles.primaryBtnText}>+ Host New Tournament</Text>
@@ -644,17 +644,36 @@ export default function MobileCmsScreen({
               </TouchableOpacity>
             ))}
           </View>
-          {tournaments
-            .filter((t) => {
-              if (tournamentFilter === 'all') return true;
-              if (tournamentFilter === 'draft') return t.status === 'draft' || t.status === 'pending_approval';
-              if (tournamentFilter === 'cancelled') return t.status === 'cancelled' || t.status === 'rejected';
-              if (tournamentFilter === 'published') {
-                return ['published', 'registration_open', 'ongoing'].includes(t.status);
-              }
-              return t.status === tournamentFilter;
-            })
-            .map((t) => (
+          {(() => {
+            const loginId = String(currentUser.username || (currentUser as any).email || '').trim().toLowerCase();
+            const phone10 = String(currentUser.phone || '').replace(/\D/g, '').slice(-10);
+            const tourneyName = String((currentUser as any).tournamentName || '').trim().toLowerCase();
+            const ownedList =
+              currentUser.role === 'host'
+                ? tournaments.filter((t) => {
+                    const pd = t.prize_details || {};
+                    const pdLogin = String(pd.organizer_login_id || '').trim().toLowerCase();
+                    const pdPhone = String(pd.organizer_phone || t.contact_number || '').replace(/\D/g, '').slice(-10);
+                    const tName = String(t.name || '').trim().toLowerCase();
+                    return (
+                      (loginId && pdLogin === loginId) ||
+                      (phone10 && pdPhone && pdPhone === phone10) ||
+                      (tourneyName && tName === tourneyName)
+                    );
+                  })
+                : tournaments;
+            const baseList = currentUser.role === 'host' && ownedList.length > 0 ? ownedList : tournaments;
+            return baseList
+              .filter((t) => {
+                if (tournamentFilter === 'all') return true;
+                if (tournamentFilter === 'draft') return t.status === 'draft' || t.status === 'pending_approval';
+                if (tournamentFilter === 'cancelled') return t.status === 'cancelled' || t.status === 'rejected';
+                if (tournamentFilter === 'published') {
+                  return ['published', 'registration_open', 'ongoing'].includes(t.status);
+                }
+                return t.status === tournamentFilter;
+              })
+              .map((t) => (
               <View key={t.id} style={styles.itemCard}>
                 <Text style={styles.itemTitle}>{t.name}</Text>
                 <Text style={styles.itemSub}>
@@ -762,14 +781,20 @@ export default function MobileCmsScreen({
                   )}
                 </View>
               </View>
-            ))}
+            ));
+          })()}
           <TournamentFormModal
-            visible={Boolean(editingTourney)}
-            mode="edit"
+            visible={showCreateTourneyModal || Boolean(editingTourney)}
+            mode={editingTourney ? 'edit' : 'create'}
             initialTournament={editingTourney}
             isAdmin={currentUser.role === 'admin'}
-            onClose={() => setEditingTourney(null)}
+            defaultContactPhone={currentUser.phone || ''}
+            onClose={() => {
+              setShowCreateTourneyModal(false);
+              setEditingTourney(null);
+            }}
             onSuccess={() => {
+              setShowCreateTourneyModal(false);
               setEditingTourney(null);
               loadData();
             }}
@@ -1013,6 +1038,27 @@ export default function MobileCmsScreen({
               onChangeText={setNewAccPassword}
               secureTextEntry
             />
+            {tournaments.length > 0 && (
+              <View style={{ marginBottom: 8 }}>
+                <Text style={styles.label}>Assign Tournament</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginVertical: 4 }}>
+                  <View style={{ flexDirection: 'row', gap: 6 }}>
+                    {tournaments.slice(0, 10).map((t) => {
+                      const active = (newAccTournament || tournaments[0]?.name) === t.name;
+                      return (
+                        <TouchableOpacity
+                          key={t.id}
+                          onPress={() => setNewAccTournament(t.name)}
+                          style={[styles.filterPill, active && styles.filterPillActive]}
+                        >
+                          <Text style={[styles.filterText, active && styles.filterTextActive]}>{t.name}</Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </ScrollView>
+              </View>
+            )}
             <TouchableOpacity
               style={styles.primaryBtn}
               onPress={async () => {
@@ -1020,13 +1066,14 @@ export default function MobileCmsScreen({
                   Alert.alert('Invalid Input', 'Enter name, username, and min 6-char password.');
                   return;
                 }
+                const assignedTourney = newAccTournament.trim() || tournaments[0]?.name || 'CricketMitra';
                 const res = await createMobileManagedAccount({
                   role: newAccRole,
                   name: newAccName,
                   username: newAccUsername,
                   password: newAccPassword,
                   phone: currentUser.phone || '',
-                  tournamentName: 'CricketMitra',
+                  tournamentName: assignedTourney,
                 });
                 if (res.success) {
                   setNewAccName('');
@@ -1129,8 +1176,71 @@ export default function MobileCmsScreen({
         </View>
       )}
 
-      {/* CONSOLIDATED SETTINGS (General & Flags | Branding & CMS | Database & Health) */}
-      {(section === 'settings' || section === 'branding' || section === 'database') && (
+      {/* ROLE-RELEVANT SETTINGS (Non-Admin Users) */}
+      {(section === 'settings' || section === 'branding' || section === 'database') && currentUser.role !== 'admin' && (
+        <View style={styles.card}>
+          <Text style={styles.sectionTitle}>
+            {currentUser.role === 'host' ? 'Organizer Account & Tools' : 'Account & Settings'}
+          </Text>
+          <Text style={styles.label}>
+            Signed in as {currentUser.name} ({currentUser.role === 'host' ? 'Organizer' : currentUser.role.toUpperCase()})
+          </Text>
+          <TouchableOpacity
+            style={[styles.primaryBtn, { marginTop: 10, backgroundColor: '#102D24' }]}
+            onPress={() => navStore.navigate('edit_profile')}
+          >
+            <Ionicons name="person-outline" size={16} color="#F4B942" />
+            <Text style={styles.primaryBtnText}>Edit Profile &amp; Password</Text>
+          </TouchableOpacity>
+          {currentUser.role === 'host' && (
+            <>
+              <TouchableOpacity
+                style={[styles.primaryBtn, { marginTop: 8, backgroundColor: '#16A36A' }]}
+                onPress={() => navStore.navigate('cms_tournaments')}
+              >
+                <Ionicons name="trophy-outline" size={16} color="#FFFFFF" />
+                <Text style={styles.primaryBtnText}>My Tournaments</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.primaryBtn, { marginTop: 8, backgroundColor: '#0369A1' }]}
+                onPress={() => navStore.navigate('cms_rules')}
+              >
+                <Ionicons name="options-outline" size={16} color="#FFFFFF" />
+                <Text style={styles.primaryBtnText}>Tournament Rules</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.primaryBtn, { marginTop: 8, backgroundColor: '#B45309' }]}
+                onPress={() => navStore.navigate('cms_ledger')}
+              >
+                <Ionicons name="wallet-outline" size={16} color="#FFFFFF" />
+                <Text style={styles.primaryBtnText}>Fees &amp; Ledger</Text>
+              </TouchableOpacity>
+            </>
+          )}
+          {currentUser.role === 'scorer' && (
+            <TouchableOpacity
+              style={[styles.primaryBtn, { marginTop: 8, backgroundColor: '#16A36A' }]}
+              onPress={() => navStore.navigate('scorer')}
+            >
+              <Ionicons name="create-outline" size={16} color="#FFFFFF" />
+              <Text style={styles.primaryBtnText}>Open Ground Scorer Console</Text>
+            </TouchableOpacity>
+          )}
+          <TouchableOpacity
+            style={[styles.primaryBtn, { marginTop: 10, backgroundColor: '#DC2626' }]}
+            onPress={() => {
+              authStore.logout();
+              navStore.navigate('index');
+            }}
+          >
+            <Ionicons name="log-out-outline" size={16} color="#FFFFFF" />
+            <Text style={styles.primaryBtnText}>Logout</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {/* CONSOLIDATED SETTINGS (Admin Only: General & Flags | Branding & CMS | Database & Health) */}
+      {(section === 'settings' || section === 'branding' || section === 'database') && currentUser.role === 'admin' && (
         <>
           <View style={{ flexDirection: 'row', backgroundColor: '#E2E8F0', borderRadius: 10, padding: 4, marginBottom: 12 }}>
             {[

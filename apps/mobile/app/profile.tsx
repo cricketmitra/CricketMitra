@@ -261,6 +261,7 @@ export default function MobileProfileScreen() {
         navStore.navigate('cms_settings');
         break;
       case 'host_create_scorer':
+        loadAdminData();
         setShowScorerModal(true);
         break;
       case 'host_schedule_match':
@@ -381,10 +382,37 @@ export default function MobileProfileScreen() {
             onChangeText={setScorerPhone}
             keyboardType="phone-pad"
           />
-          <Text style={styles.toolSub}>Tournament Name</Text>
+          <Text style={styles.toolSub}>Assign Tournament *</Text>
+          {adminTournaments.length > 0 && (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 8 }}>
+              <View style={{ flexDirection: 'row', gap: 6 }}>
+                {adminTournaments.slice(0, 12).map((t) => {
+                  const active = scorerTournament === t.name;
+                  return (
+                    <TouchableOpacity
+                      key={t.id}
+                      onPress={() => setScorerTournament(t.name)}
+                      style={{
+                        paddingHorizontal: 10,
+                        paddingVertical: 6,
+                        borderRadius: 999,
+                        borderWidth: 1,
+                        borderColor: active ? '#102D24' : '#CBD5E1',
+                        backgroundColor: active ? '#102D24' : '#F8FAFC',
+                      }}
+                    >
+                      <Text style={{ fontSize: 11, fontWeight: '700', color: active ? '#FFFFFF' : '#334155' }}>
+                        {t.name}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </ScrollView>
+          )}
           <TextInput
             style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 12, color: '#0F172A' }}
-            placeholder="Enter tournament name"
+            placeholder="Select above or enter tournament name"
             value={scorerTournament}
             onChangeText={setScorerTournament}
           />
@@ -713,6 +741,83 @@ export default function MobileProfileScreen() {
           </View>
         )}
       </View>
+
+      {/* Role-Relevant Workspace & Settings Options (Matching Web) */}
+      {currentUser.role !== 'spectator' && (
+        <View style={styles.sectionCard}>
+          <Text style={{ fontSize: 13, fontWeight: '900', color: '#102D24', marginBottom: 8 }}>
+            {currentUser.role === 'admin'
+              ? 'Admin Controls'
+              : currentUser.role === 'host'
+              ? 'Organizer Workspace'
+              : currentUser.role === 'scorer'
+              ? 'Scorer Workspace'
+              : currentUser.role === 'captain'
+              ? 'Captain Workspace'
+              : 'Player Tools'}
+          </Text>
+          <View style={{ gap: 8 }}>
+            {currentUser.role === 'admin' && (
+              <>
+                <TouchableOpacity style={styles.switchRoleBtn} onPress={() => navStore.navigate('cms_tournaments')}>
+                  <Ionicons name="trophy-outline" size={18} color="#102D24" />
+                  <Text style={styles.switchRoleBtnText}>Tournament Approvals &amp; Edit</Text>
+                  <Ionicons name="chevron-forward" size={18} color="#64748B" />
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.switchRoleBtn} onPress={() => navStore.navigate('cms_settings')}>
+                  <Ionicons name="settings-outline" size={18} color="#102D24" />
+                  <Text style={styles.switchRoleBtnText}>Platform Settings &amp; Branding</Text>
+                  <Ionicons name="chevron-forward" size={18} color="#64748B" />
+                </TouchableOpacity>
+              </>
+            )}
+            {currentUser.role === 'host' && (
+              <>
+                <TouchableOpacity style={styles.switchRoleBtn} onPress={() => navStore.navigate('cms_tournaments')}>
+                  <Ionicons name="trophy-outline" size={18} color="#102D24" />
+                  <Text style={styles.switchRoleBtnText}>My Tournaments (Host &amp; Edit)</Text>
+                  <Ionicons name="chevron-forward" size={18} color="#64748B" />
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.switchRoleBtn}
+                  onPress={() => {
+                    loadAdminData();
+                    setShowScorerModal(true);
+                  }}
+                >
+                  <Ionicons name="person-add-outline" size={18} color="#102D24" />
+                  <Text style={styles.switchRoleBtnText}>Assign Ground Scorers</Text>
+                  <Ionicons name="chevron-forward" size={18} color="#64748B" />
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.switchRoleBtn} onPress={() => navStore.navigate('cms_rules')}>
+                  <Ionicons name="options-outline" size={18} color="#102D24" />
+                  <Text style={styles.switchRoleBtnText}>Tournament Rules</Text>
+                  <Ionicons name="chevron-forward" size={18} color="#64748B" />
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.switchRoleBtn} onPress={() => navStore.navigate('cms_ledger')}>
+                  <Ionicons name="wallet-outline" size={18} color="#16A36A" />
+                  <Text style={styles.switchRoleBtnText}>Fees &amp; Ledger</Text>
+                  <Ionicons name="chevron-forward" size={18} color="#64748B" />
+                </TouchableOpacity>
+              </>
+            )}
+            {currentUser.role === 'scorer' && (
+              <TouchableOpacity style={styles.switchRoleBtn} onPress={() => navStore.navigate('scorer')}>
+                <Ionicons name="create-outline" size={18} color="#16A36A" />
+                <Text style={styles.switchRoleBtnText}>Open Ground Scorer Console</Text>
+                <Ionicons name="chevron-forward" size={18} color="#64748B" />
+              </TouchableOpacity>
+            )}
+            {currentUser.role === 'captain' && (
+              <TouchableOpacity style={styles.switchRoleBtn} onPress={() => navStore.navigate('tournaments')}>
+                <Ionicons name="trophy-outline" size={18} color="#16A36A" />
+                <Text style={styles.switchRoleBtnText}>Browse &amp; Register in Tournaments</Text>
+                <Ionicons name="chevron-forward" size={18} color="#64748B" />
+              </TouchableOpacity>
+            )}
+          </View>
+        </View>
+      )}
 
       {/* App Info Footer */}
       <View style={[styles.sectionCard, { alignItems: 'center' }]}>
@@ -1241,10 +1346,37 @@ export default function MobileProfileScreen() {
             onChangeText={setScorerPhone}
             keyboardType="phone-pad"
           />
-          <Text style={styles.toolSub}>Tournament Name</Text>
+          <Text style={styles.toolSub}>Assign Tournament *</Text>
+          {adminTournaments.length > 0 && (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 8 }}>
+              <View style={{ flexDirection: 'row', gap: 6 }}>
+                {adminTournaments.slice(0, 12).map((t) => {
+                  const active = scorerTournament === t.name;
+                  return (
+                    <TouchableOpacity
+                      key={t.id}
+                      onPress={() => setScorerTournament(t.name)}
+                      style={{
+                        paddingHorizontal: 10,
+                        paddingVertical: 6,
+                        borderRadius: 999,
+                        borderWidth: 1,
+                        borderColor: active ? '#102D24' : '#CBD5E1',
+                        backgroundColor: active ? '#102D24' : '#F8FAFC',
+                      }}
+                    >
+                      <Text style={{ fontSize: 11, fontWeight: '700', color: active ? '#FFFFFF' : '#334155' }}>
+                        {t.name}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </ScrollView>
+          )}
           <TextInput
             style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 12, color: '#0F172A' }}
-            placeholder="Enter tournament name"
+            placeholder="Select above or enter tournament name"
             value={scorerTournament}
             onChangeText={setScorerTournament}
           />
@@ -1800,10 +1932,37 @@ export default function MobileProfileScreen() {
             onChangeText={setScorerPhone}
             keyboardType="phone-pad"
           />
-          <Text style={styles.toolSub}>Tournament Name</Text>
+          <Text style={styles.toolSub}>Assign Tournament *</Text>
+          {adminTournaments.length > 0 && (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 8 }}>
+              <View style={{ flexDirection: 'row', gap: 6 }}>
+                {adminTournaments.slice(0, 12).map((t) => {
+                  const active = scorerTournament === t.name;
+                  return (
+                    <TouchableOpacity
+                      key={t.id}
+                      onPress={() => setScorerTournament(t.name)}
+                      style={{
+                        paddingHorizontal: 10,
+                        paddingVertical: 6,
+                        borderRadius: 999,
+                        borderWidth: 1,
+                        borderColor: active ? '#102D24' : '#CBD5E1',
+                        backgroundColor: active ? '#102D24' : '#F8FAFC',
+                      }}
+                    >
+                      <Text style={{ fontSize: 11, fontWeight: '700', color: active ? '#FFFFFF' : '#334155' }}>
+                        {t.name}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </ScrollView>
+          )}
           <TextInput
             style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 12, color: '#0F172A' }}
-            placeholder="Enter tournament name"
+            placeholder="Select above or enter tournament name"
             value={scorerTournament}
             onChangeText={setScorerTournament}
           />
@@ -2580,7 +2739,7 @@ export default function MobileProfileScreen() {
               <View style={{ flexDirection: 'row', gap: 6 }}>
                 {(currentUser.role === 'admin'
                   ? (['dashboard', 'tournaments', 'teams', 'players', 'matches', 'registrations', 'accounts', 'settings'] as const)
-                  : (['dashboard', 'registrations', 'matches'] as const)
+                  : (['dashboard', 'tournaments', 'registrations', 'matches', 'accounts'] as const)
                 ).map((tab) => (
                   <TouchableOpacity
                     key={tab}
@@ -2651,7 +2810,7 @@ export default function MobileProfileScreen() {
                         tab: 'accounts' as const,
                       },
                     ]
-                      .filter((c) => currentUser.role === 'admin' || c.tab === 'registrations' || c.tab === 'matches')
+                      .filter((c) => currentUser.role === 'admin' || c.tab === 'tournaments' || c.tab === 'registrations' || c.tab === 'matches' || c.tab === 'accounts')
                       .map((card) => (
                         <TouchableOpacity
                           key={card.label}
@@ -3072,10 +3231,37 @@ export default function MobileProfileScreen() {
             onChangeText={setScorerPhone}
             keyboardType="phone-pad"
           />
-          <Text style={styles.toolSub}>Tournament Name</Text>
+          <Text style={styles.toolSub}>Assign Tournament *</Text>
+          {adminTournaments.length > 0 && (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 8 }}>
+              <View style={{ flexDirection: 'row', gap: 6 }}>
+                {adminTournaments.slice(0, 12).map((t) => {
+                  const active = scorerTournament === t.name;
+                  return (
+                    <TouchableOpacity
+                      key={t.id}
+                      onPress={() => setScorerTournament(t.name)}
+                      style={{
+                        paddingHorizontal: 10,
+                        paddingVertical: 6,
+                        borderRadius: 999,
+                        borderWidth: 1,
+                        borderColor: active ? '#102D24' : '#CBD5E1',
+                        backgroundColor: active ? '#102D24' : '#F8FAFC',
+                      }}
+                    >
+                      <Text style={{ fontSize: 11, fontWeight: '700', color: active ? '#FFFFFF' : '#334155' }}>
+                        {t.name}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </ScrollView>
+          )}
           <TextInput
             style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 12, color: '#0F172A' }}
-            placeholder="Enter tournament name"
+            placeholder="Select above or enter tournament name"
             value={scorerTournament}
             onChangeText={setScorerTournament}
           />

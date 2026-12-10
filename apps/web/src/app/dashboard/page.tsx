@@ -348,11 +348,29 @@ export default function OrganizerDashboardPage() {
     }
 
     // Load live Tournaments & Matches from Supabase
-    Promise.all([getTournaments(), getAllMatches()])
+    Promise.all([getTournaments({ includeDrafts: true }), getAllMatches()])
       .then(([remoteTournaments, remoteMatches]) => {
         if (remoteTournaments && remoteTournaments.length > 0) {
+          const sess = getCurrentSession();
+          const sessLogin = String(sess?.loginId || (sess as any)?.email || '').trim().toLowerCase();
+          const sessPhone = String(sess?.phone || '').replace(/\D/g, '').slice(-10);
+          const sessTourney = String(sess?.tournamentName || '').trim().toLowerCase();
+          const owned = sess
+            ? remoteTournaments.filter((t) => {
+                const pd: any = t.prize_details || {};
+                const pdLogin = String(pd.organizer_login_id || '').trim().toLowerCase();
+                const pdPhone = String(pd.organizer_phone || t.contact_number || '').replace(/\D/g, '').slice(-10);
+                const tName = String(t.name || '').trim().toLowerCase();
+                return (
+                  (sessLogin && pdLogin === sessLogin) ||
+                  (sessPhone && pdPhone && pdPhone === sessPhone) ||
+                  (sessTourney && tName === sessTourney)
+                );
+              })
+            : [];
+          const displayList = owned.length > 0 ? owned : remoteTournaments;
           setMyTournaments(
-            remoteTournaments.map((t) => ({
+            displayList.map((t) => ({
               id: t.id,
               name: t.name,
               slug: t.slug,
@@ -1360,10 +1378,12 @@ export default function OrganizerDashboardPage() {
                         }`}
                       >
                         <option value="registration_open">REGISTRATION OPEN</option>
+                        <option value="published">PUBLISHED</option>
                         <option value="ongoing">ONGOING</option>
                         <option value="registration_closed">REGISTRATION CLOSED</option>
                         <option value="completed">COMPLETED</option>
-                        <option value="draft">DRAFT</option>
+                        <option value="draft">PENDING APPROVAL</option>
+                        <option value="cancelled">REJECTED</option>
                       </select>
                       <span className="text-xs text-slate-400 font-semibold">{t.dates}</span>
                     </div>
