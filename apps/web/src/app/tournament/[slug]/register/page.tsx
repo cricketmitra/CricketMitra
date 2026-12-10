@@ -546,7 +546,7 @@ export default function TournamentTeamRegisterPage() {
                 Tournament Rules &amp; Eligibility (Read Before Joining)
               </h2>
               <p className="text-xs text-slate-500">
-                Team joining form kholne se pehle tournament ke niyam padhein aur accept karein.
+                Read and accept the tournament rules before opening the team entry form.
               </p>
             </div>
           </div>

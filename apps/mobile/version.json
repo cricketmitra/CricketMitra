@@ -1,10 +1,9 @@
 {
-  "versionCode": 96,
-  "versionName": "1.0.95",
+  "versionCode": 97,
+  "versionName": "1.0.96",
   "apkUrl": "https://cricketmitra.vercel.app/download",
   "changelog": [
-    "Modern Sports-Tech UI & Button System across Web & Android",
-    "Android: Clean elevated white Bottom Tab Bar with Emerald active pill + 3D tactile Emerald Scorer Keypad",
-    "Web Organizer Dashboard: Welcome greeting header + gradient primary CTA pills"
+    "Unified Registration for Tournament Organizers, Team Captains, and Both (Web /register + Android Profile)",
+    "100% English (India) UI cleanup across Download, Access Notices, Scorer Console, Admin, and Team Registration"
   ]
 }

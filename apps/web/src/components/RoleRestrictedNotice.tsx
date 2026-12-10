@@ -46,13 +46,13 @@ export default function RoleRestrictedNotice({
             {roleTitle} Access Required
           </h2>
           <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">
-            Yeh section sirf verified <strong>{roleTitle}</strong> ID ke liye reserved hai. Doosre users ya public visitors ke liye yeh dashboard accessible nahi hai.
+            This section is reserved exclusively for verified <strong>{roleTitle}</strong> accounts. It is not accessible to other roles or public visitors.
           </p>
         </div>
 
         {currentSession ? (
           <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200 text-xs text-slate-600 space-y-1">
-            <div className="font-semibold text-slate-400 text-[11px]">Aapka Current Login:</div>
+            <div className="font-semibold text-slate-400 text-[11px]">Your Current Login:</div>
             <div className="font-bold text-[#102D24]">{currentSession.name}</div>
             <div className="text-[11px] font-mono text-emerald-700 font-bold uppercase">
               Role: {currentSession.role}
@@ -60,7 +60,7 @@ export default function RoleRestrictedNotice({
           </div>
         ) : (
           <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200 text-xs text-slate-500">
-            Aap abhi kisi bhi official ID se signed in nahi hain.
+            You are not currently signed in with any official account.
           </div>
         )}
 

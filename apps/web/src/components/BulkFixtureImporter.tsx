@@ -38,7 +38,7 @@ export default function BulkFixtureImporter({ onImport }: BulkFixtureImporterPro
       }
     }
     if (parsed.length === 0) {
-      setStatusMsg('⚠️ Valid CSV rows paste karein (Format: Team A, Team B, Venue, Date)');
+      setStatusMsg('⚠️ Please paste valid CSV rows (Format: Team A, Team B, Venue, Date)');
       return;
     }
     onImport(parsed);

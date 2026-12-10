@@ -284,7 +284,7 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
             Match Scorer ID Required
           </h2>
           <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">
-            Ball-by-ball score update aur match control console sirf designated ground scorer ya admin ke liye reserved hai.
+            Ball-by-ball live scoring and match control are reserved exclusively for the designated ground scorer or platform admin.
           </p>
         </div>
 

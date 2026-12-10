@@ -21,9 +21,10 @@ import {
 } from 'lucide-react';
 import { saveManagedAccount, saveSession, UserSession } from '../../lib/authService';
 
-export default function OrganizerRegisterPage() {
+export default function RegisterPage() {
   const router = useRouter();
 
+  const [accountRole, setAccountRole] = useState<'organizer' | 'team_manager' | 'both'>('organizer');
   const [fullName, setFullName] = useState('');
   const [organizationName, setOrganizationName] = useState('');
   const [phone, setPhone] = useState('');
@@ -76,14 +77,22 @@ export default function OrganizerRegisterPage() {
     const cleanUsername = emailOrUsername.trim().toLowerCase();
 
     try {
+      const targetRole = accountRole === 'team_manager' ? 'team_manager' : 'organizer';
+      const roleTag =
+        accountRole === 'both'
+          ? 'Organizer & Team Captain'
+          : accountRole === 'team_manager'
+          ? 'Team Captain'
+          : 'Tournament Director';
+
       const res = await saveManagedAccount({
-        role: 'organizer',
+        role: targetRole,
         name: `${fullName.trim()} (${organizationName.trim()})`,
         username: cleanUsername,
         password: password.trim(),
         phone: phone.trim(),
         tournament_name: organizationName.trim(),
-        assigned_match: 'Tournament Director',
+        assigned_match: roleTag,
         status: 'active',
       });
 
@@ -107,9 +116,17 @@ export default function OrganizerRegisterPage() {
       };
       saveSession(session);
 
-      setSuccessMessage('🎉 Organizer account created successfully! Redirecting to your Host Dashboard...');
+      const destination = accountRole === 'team_manager' ? '/dashboard/team' : '/dashboard';
+      const roleSuccessLabel =
+        accountRole === 'both'
+          ? 'Organizer & Team Captain'
+          : accountRole === 'team_manager'
+          ? 'Team Captain'
+          : 'Tournament Organizer';
+
+      setSuccessMessage(`🎉 ${roleSuccessLabel} account created successfully! Redirecting to your Dashboard...`);
       setTimeout(() => {
-        router.push('/dashboard');
+        router.push(destination);
       }, 1200);
     } catch (err: any) {
       setErrorMessage(err?.message || 'Failed to create account. Please try again.');
@@ -123,13 +140,13 @@ export default function OrganizerRegisterPage() {
       <div className="text-center space-y-2">
         <div className="inline-flex items-center gap-2 bg-[#102D24] text-[#F4B942] font-black text-xs px-3 py-1.5 rounded-full uppercase tracking-wider shadow">
           <Trophy size={14} />
-          <span>Tournament Host & Organizer Registration</span>
+          <span>Official Account Registration</span>
         </div>
         <h1 className="text-3xl font-black text-[#102D24] tracking-tight">
-          Host Your Cricket Tournament
+          Register on CricketMitra
         </h1>
         <p className="text-xs sm:text-sm text-slate-500 max-w-lg mx-auto">
-          Register your club or sports committee on CricketMitra to launch tournaments, manage team applications, schedule matches, and assign ground scorers.
+          Create your official account as a Tournament Organizer, Team Captain, or both. Manage tournaments, squads, fixtures, and live ground scoring from one place.
         </p>
       </div>
 
@@ -137,15 +154,17 @@ export default function OrganizerRegisterPage() {
       <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-xs space-y-2 text-amber-900">
         <div className="flex items-center gap-2 font-black text-amber-900">
           <Info size={16} className="text-amber-600 shrink-0" />
-          <span>Strict Role Guidance: Who can register here?</span>
+          <span>Who can register here?</span>
         </div>
         <p className="text-[11px] text-amber-800 leading-relaxed">
-          • <strong>Tournament Organizers & Hosts:</strong> Use this form to create your organizer dashboard account.<br />
-          • <strong>Team Captains & Squads:</strong> Do not register here. Your team account will be created automatically when you join a tournament via the{' '}
+          • <strong>Tournament Organizers:</strong> Launch tournaments, approve team entries, schedule matches, and assign ground scorers.<br />
+          • <strong>Team Captains / Managers:</strong> Register directly here or during team entry in the{' '}
           <Link href="/tournaments" className="font-bold underline text-amber-950">
             Tournaments Directory
-          </Link>.<br />
-          • <strong>Match Scorers:</strong> Ground scorers receive their login credentials directly from their tournament host.
+          </Link>
+          {' '}to manage your squad &amp; Playing XI.<br />
+          • <strong>Both (Organizer + Captain):</strong> Organize tournaments and also manage your own club team from a single ID.<br />
+          • <strong>Ground Scorers:</strong> Receive login credentials directly from your Tournament Organizer.
         </p>
       </div>
 
@@ -154,17 +173,17 @@ export default function OrganizerRegisterPage() {
         <div>
           <div className="font-bold text-white text-sm flex items-center gap-1.5">
             <Trophy size={16} className="text-[#F4B942]" />
-            <span>Ready to publish tournament and register your home team?</span>
+            <span>Ready to publish a tournament and enter your home team?</span>
           </div>
           <p className="text-emerald-200 text-[11px] mt-0.5">
-            You can create your account, configure tournament rules, and enter host team details all in one step.
+            You can create your organizer account, configure tournament rules, and enter your team details in one flow.
           </p>
         </div>
         <Link
           href="/dashboard/tournaments/new"
           className="bg-[#16A36A] hover:bg-emerald-600 text-white font-black px-4 py-2.5 rounded-xl text-xs flex items-center gap-1.5 shrink-0 shadow self-start sm:self-auto"
         >
-          <span>Host Tournament with Team →</span>
+          <span>Create Tournament →</span>
         </Link>
       </div>
 
@@ -185,11 +204,44 @@ export default function OrganizerRegisterPage() {
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+          {/* Role Selection */}
+          <div className="space-y-2">
+            <label className="block font-bold text-slate-700">
+              How are you registering? <span className="text-red-500">*</span>
+            </label>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              {[
+                { id: 'organizer' as const, title: 'Tournament Organizer', sub: 'Launch & manage tournaments' },
+                { id: 'team_manager' as const, title: 'Team Captain / Manager', sub: 'Join tournaments & manage squad' },
+                { id: 'both' as const, title: 'Both (Organizer + Captain)', sub: 'Organize & lead a team' },
+              ].map((opt) => {
+                const active = accountRole === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setAccountRole(opt.id)}
+                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                      active
+                        ? 'bg-emerald-50 border-[#16A36A] ring-2 ring-[#16A36A]/20'
+                        : 'bg-slate-50 border-slate-200 hover:border-slate-300'
+                    }`}
+                  >
+                    <div className={`font-black text-xs ${active ? 'text-[#102D24]' : 'text-slate-700'}`}>
+                      {opt.title}
+                    </div>
+                    <div className="text-[10px] text-slate-500 mt-0.5">{opt.sub}</div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {/* Full Name */}
             <div>
               <label className="block font-bold text-slate-700 mb-1">
-                Organizer Full Name <span className="text-red-500">*</span>
+                {accountRole === 'team_manager' ? 'Captain / Manager Full Name' : 'Full Name'} <span className="text-red-500">*</span>
               </label>
               <div className="relative">
                 <input
@@ -206,7 +258,7 @@ export default function OrganizerRegisterPage() {
             {/* Organization / Club Name */}
             <div>
               <label className="block font-bold text-slate-700 mb-1">
-                Cricket Club / Committee <span className="text-red-500">*</span>
+                {accountRole === 'team_manager' ? 'Team / Squad Name' : 'Cricket Club / Committee Name'} <span className="text-red-500">*</span>
               </label>
               <div className="relative">
                 <input
@@ -338,7 +390,7 @@ export default function OrganizerRegisterPage() {
                 className="mt-1 w-4 h-4 text-[#16A36A] border-slate-300 rounded focus:ring-[#16A36A]"
               />
               <span className="text-[11px] text-slate-600 leading-tight">
-                I confirm that I am an authorized representative of this tournament committee and agree to adhere to CricketMitra fair-play, transparency, and dispute-resolution rules.
+                I confirm that the details provided are accurate and I agree to adhere to CricketMitra fair-play, transparency, and dispute-resolution rules.
               </span>
             </label>
           </div>
@@ -350,10 +402,16 @@ export default function OrganizerRegisterPage() {
             className="w-full bg-[#102D24] hover:bg-[#16A36A] disabled:opacity-50 text-white font-black py-3.5 px-4 rounded-xl text-xs sm:text-sm shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-95"
           >
             {isSubmitting ? (
-              <span>Registering Organizer Account...</span>
+              <span>Creating Account...</span>
             ) : (
               <>
-                <span>Create Organizer Account & Open Dashboard</span>
+                <span>
+                  {accountRole === 'team_manager'
+                    ? 'Create Team Captain Account & Open Dashboard'
+                    : accountRole === 'both'
+                    ? 'Create Organizer + Captain Account'
+                    : 'Create Organizer Account & Open Dashboard'}
+                </span>
                 <ArrowRight size={16} />
               </>
             )}

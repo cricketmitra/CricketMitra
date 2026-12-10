@@ -76,7 +76,14 @@ export default function MobileProfileScreen() {
   const [matchOvers, setMatchOvers] = useState('10');
   const [creatingMatch, setCreatingMatch] = useState(false);
 
-  const [loginMethod, setLoginMethod] = useState<'password' | 'email_otp'>('password');
+  const [loginMethod, setLoginMethod] = useState<'password' | 'email_otp' | 'register'>('password');
+  const [regAccountRole, setRegAccountRole] = useState<'organizer' | 'team_manager' | 'both'>('organizer');
+  const [regFullName, setRegFullName] = useState('');
+  const [regClubName, setRegClubName] = useState('');
+  const [regPhone, setRegPhone] = useState('');
+  const [regUsername, setRegUsername] = useState('');
+  const [regPassword, setRegPassword] = useState('');
+  const [regLoading, setRegLoading] = useState(false);
   const [loginId, setLoginId] = useState('');
   const [loginPass, setLoginPass] = useState('');
   const [loginEmail, setLoginEmail] = useState('');
@@ -389,7 +396,7 @@ export default function MobileProfileScreen() {
             onPress={() => setShowRoleModal(true)}
           >
             <Ionicons name="log-in-outline" size={18} color="#102D24" />
-            <Text style={styles.switchRoleBtnText}>Sign In (Host / Scorer / Captain / Admin)</Text>
+            <Text style={styles.switchRoleBtnText}>Sign In / Register (Organizer / Captain / Scorer / Admin)</Text>
             <Ionicons name="chevron-forward" size={18} color="#64748B" />
           </TouchableOpacity>
         ) : (
@@ -1142,7 +1149,7 @@ export default function MobileProfileScreen() {
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Official Account Sign In</Text>
+              <Text style={styles.modalTitle}>Official Account Access</Text>
               <TouchableOpacity onPress={() => setShowRoleModal(false)}>
                 <Ionicons name="close" size={24} color="#1E293B" />
               </TouchableOpacity>
@@ -1154,17 +1161,195 @@ export default function MobileProfileScreen() {
                   style={{ flex: 1, paddingVertical: 8, borderRadius: 8, backgroundColor: loginMethod === 'password' ? '#FFFFFF' : 'transparent', alignItems: 'center' }}
                   onPress={() => setLoginMethod('password')}
                 >
-                  <Text style={{ fontSize: 12, fontWeight: '700', color: loginMethod === 'password' ? '#102D24' : '#64748B' }}>Email/Mobile & Pass</Text>
+                  <Text style={{ fontSize: 11, fontWeight: '700', color: loginMethod === 'password' ? '#102D24' : '#64748B' }}>Password</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={{ flex: 1, paddingVertical: 8, borderRadius: 8, backgroundColor: loginMethod === 'email_otp' ? '#FFFFFF' : 'transparent', alignItems: 'center' }}
                   onPress={() => setLoginMethod('email_otp')}
                 >
-                  <Text style={{ fontSize: 12, fontWeight: '700', color: loginMethod === 'email_otp' ? '#102D24' : '#64748B' }}>Email & OTP</Text>
+                  <Text style={{ fontSize: 11, fontWeight: '700', color: loginMethod === 'email_otp' ? '#102D24' : '#64748B' }}>Email & OTP</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={{ flex: 1, paddingVertical: 8, borderRadius: 8, backgroundColor: loginMethod === 'register' ? '#FFFFFF' : 'transparent', alignItems: 'center' }}
+                  onPress={() => setLoginMethod('register')}
+                >
+                  <Text style={{ fontSize: 11, fontWeight: '700', color: loginMethod === 'register' ? '#16A36A' : '#64748B' }}>Register</Text>
                 </TouchableOpacity>
               </View>
 
-              {loginMethod === 'password' ? (
+              {loginMethod === 'register' ? (
+                <>
+                  <Text style={styles.toolSub}>How are you registering?</Text>
+                  <View style={{ flexDirection: 'row', gap: 6, marginBottom: 10 }}>
+                    {[
+                      { id: 'organizer' as const, label: 'Organizer' },
+                      { id: 'team_manager' as const, label: 'Captain' },
+                      { id: 'both' as const, label: 'Both' },
+                    ].map((opt) => {
+                      const active = regAccountRole === opt.id;
+                      return (
+                        <TouchableOpacity
+                          key={opt.id}
+                          style={{
+                            flex: 1,
+                            paddingVertical: 8,
+                            borderRadius: 8,
+                            borderWidth: 1,
+                            borderColor: active ? '#16A36A' : '#CBD5E1',
+                            backgroundColor: active ? '#ECFDF5' : '#F8FAFC',
+                            alignItems: 'center',
+                          }}
+                          onPress={() => setRegAccountRole(opt.id)}
+                        >
+                          <Text style={{ fontSize: 11, fontWeight: '800', color: active ? '#102D24' : '#475569' }}>
+                            {opt.label}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+
+                  <Text style={styles.toolSub}>Full Name</Text>
+                  <TextInput
+                    style={{
+                      backgroundColor: '#F8FAFC',
+                      borderWidth: 1,
+                      borderColor: '#CBD5E1',
+                      borderRadius: 10,
+                      padding: 10,
+                      marginBottom: 8,
+                      color: '#0F172A',
+                    }}
+                    placeholder="e.g. Sanjay Kumar"
+                    value={regFullName}
+                    onChangeText={setRegFullName}
+                  />
+
+                  <Text style={styles.toolSub}>
+                    {regAccountRole === 'team_manager' ? 'Team / Squad Name' : 'Cricket Club / Committee Name'}
+                  </Text>
+                  <TextInput
+                    style={{
+                      backgroundColor: '#F8FAFC',
+                      borderWidth: 1,
+                      borderColor: '#CBD5E1',
+                      borderRadius: 10,
+                      padding: 10,
+                      marginBottom: 8,
+                      color: '#0F172A',
+                    }}
+                    placeholder={regAccountRole === 'team_manager' ? 'e.g. Sarotiya Strikers' : 'e.g. Royal Youth Cricket Club'}
+                    value={regClubName}
+                    onChangeText={setRegClubName}
+                  />
+
+                  <Text style={styles.toolSub}>WhatsApp Mobile Number</Text>
+                  <TextInput
+                    style={{
+                      backgroundColor: '#F8FAFC',
+                      borderWidth: 1,
+                      borderColor: '#CBD5E1',
+                      borderRadius: 10,
+                      padding: 10,
+                      marginBottom: 8,
+                      color: '#0F172A',
+                    }}
+                    placeholder="e.g. 9876543211"
+                    value={regPhone}
+                    onChangeText={setRegPhone}
+                    keyboardType="phone-pad"
+                  />
+
+                  <Text style={styles.toolSub}>Email / Login ID</Text>
+                  <TextInput
+                    style={{
+                      backgroundColor: '#F8FAFC',
+                      borderWidth: 1,
+                      borderColor: '#CBD5E1',
+                      borderRadius: 10,
+                      padding: 10,
+                      marginBottom: 8,
+                      color: '#0F172A',
+                    }}
+                    placeholder="e.g. organizer@sarotiya.com"
+                    value={regUsername}
+                    onChangeText={setRegUsername}
+                    autoCapitalize="none"
+                  />
+
+                  <Text style={styles.toolSub}>Password (min 6 chars)</Text>
+                  <TextInput
+                    style={{
+                      backgroundColor: '#F8FAFC',
+                      borderWidth: 1,
+                      borderColor: '#CBD5E1',
+                      borderRadius: 10,
+                      padding: 10,
+                      marginBottom: 12,
+                      color: '#0F172A',
+                    }}
+                    placeholder="Create password"
+                    value={regPassword}
+                    onChangeText={setRegPassword}
+                    secureTextEntry
+                  />
+
+                  <TouchableOpacity
+                    style={[styles.switchRoleBtn, { justifyContent: 'center', marginBottom: 12, backgroundColor: '#16A36A' }]}
+                    disabled={regLoading}
+                    onPress={async () => {
+                      if (!regFullName.trim() || !regClubName.trim() || !regPhone.trim() || !regUsername.trim() || regPassword.trim().length < 6) {
+                        Alert.alert('Missing Details', 'Please fill all fields and use at least a 6-character password.');
+                        return;
+                      }
+                      setRegLoading(true);
+                      const cleanUser = regUsername.trim().toLowerCase();
+                      const targetRole = regAccountRole === 'team_manager' ? 'team_manager' : 'organizer';
+                      const createRes = await createMobileManagedAccount({
+                        role: targetRole,
+                        name: `${regFullName.trim()} (${regClubName.trim()})`,
+                        username: cleanUser,
+                        password: regPassword.trim(),
+                        phone: regPhone.trim(),
+                        tournamentName: regClubName.trim(),
+                      });
+                      if (!createRes.success) {
+                        setRegLoading(false);
+                        Alert.alert('Registration Failed', createRes.error || 'Could not create account.');
+                        return;
+                      }
+                      const signRes = await loginMobileAccount(cleanUser, regPassword.trim());
+                      setRegLoading(false);
+                      if (signRes.success && signRes.user) {
+                        authStore.setUserProfile({
+                          id: signRes.user.id,
+                          username: signRes.user.username,
+                          name: signRes.user.name,
+                          phone: signRes.user.phone,
+                          role: signRes.user.role,
+                          locality: signRes.user.locality || 'Godda, Jharkhand',
+                          baseGround: 'CricketMitra Ground',
+                          digitalId: signRes.user.digitalId,
+                          inaamTokens: 0,
+                          teams: signRes.user.teams,
+                          avatarUrl: signRes.user.avatarUrl,
+                        });
+                        setRegPassword('');
+                        setShowRoleModal(false);
+                        Alert.alert('Account Created', `Welcome ${signRes.user.name}!`);
+                      } else {
+                        Alert.alert('Account Created', 'Your account is ready. Please sign in.');
+                        setLoginMethod('password');
+                        setLoginId(cleanUser);
+                      }
+                    }}
+                  >
+                    <Text style={[styles.switchRoleBtnText, { flex: 0, color: '#FFFFFF' }]}>
+                      {regLoading ? 'Creating Account...' : 'Create Account & Sign In'}
+                    </Text>
+                  </TouchableOpacity>
+                </>
+              ) : loginMethod === 'password' ? (
                 <>
                   <Text style={styles.toolSub}>Email ID, Mobile Number, or Login ID</Text>
                   <TextInput

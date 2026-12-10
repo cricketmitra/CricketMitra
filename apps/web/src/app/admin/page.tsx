@@ -745,7 +745,7 @@ export default function AdminCMSPage() {
         setTournaments((prev) => prev.filter((t) => t.id !== id));
         addAuditLog('TOURNAMENT_DELETED', `Deleted tournament: ${name}`);
       } else {
-        alert('Database se delete karne me error aaya. Dobara try karein.');
+        alert('Error deleting from database. Please try again.');
       }
     }
   };

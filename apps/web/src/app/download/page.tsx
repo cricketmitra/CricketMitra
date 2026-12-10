@@ -86,11 +86,11 @@ export default async function DownloadAppPage() {
           </div>
 
           <h1 className="text-3xl sm:text-4xl font-black tracking-tight">
-            CricketMitra Android App Download Karein
+            Download CricketMitra Android App
           </h1>
 
           <p className="text-emerald-200 text-sm leading-relaxed">
-            Ground par bina internet ke bhi ball-by-ball scoring karein (SQLite Offline Sync), live scorecard dekhein, aur tournaments manage karein — 100% Free, bina kisi PRO paywall ke.
+            Score ball-by-ball offline on the ground with SQLite sync, follow live scorecards, and manage tournaments — 100% free with zero paywalls.
           </p>
 
           <div className="flex flex-wrap items-center gap-3 pt-2">
@@ -152,23 +152,23 @@ export default async function DownloadAppPage() {
       {/* Installation Guide */}
       <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 sm:p-8 space-y-5">
         <h2 className="text-xl font-black text-[#102D24]">
-          APK Install Karne Ka Aasan Tarika
+          How to Install the Android APK
         </h2>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs sm:text-sm">
           <div className="p-4 rounded-2xl bg-[#F4F7F5] border border-slate-200 space-y-1.5">
             <div className="font-black text-[#16A36A]">Step 1</div>
-            <div className="font-bold text-[#102D24]">APK Download Karein</div>
+            <div className="font-bold text-[#102D24]">Download the APK</div>
             <p className="text-slate-600 text-xs">
-              Upar diye gaye &ldquo;Download Android APK&rdquo; button par tap karke `Cricket Mitra.apk` download karein.
+              Tap the &ldquo;Download Android APK&rdquo; button above to download `Cricket Mitra.apk`.
             </p>
           </div>
 
           <div className="p-4 rounded-2xl bg-[#F4F7F5] border border-slate-200 space-y-1.5">
             <div className="font-black text-[#16A36A]">Step 2</div>
-            <div className="font-bold text-[#102D24]">Unknown Apps Allow Karein</div>
+            <div className="font-bold text-[#102D24]">Allow Unknown Apps</div>
             <p className="text-slate-600 text-xs">
-              Phone prompt aane par Settings me &ldquo;Allow from this source&rdquo; ON karein.
+              When prompted by Android, open Settings and enable &ldquo;Allow from this source&rdquo;.
             </p>
           </div>
 
@@ -176,7 +176,7 @@ export default async function DownloadAppPage() {
             <div className="font-black text-[#16A36A]">Step 3</div>
             <div className="font-bold text-[#102D24]">Install &amp; Score Live</div>
             <p className="text-slate-600 text-xs">
-              App open karein aur turant matches, tournaments aur offline scoring shuru karein.
+              Open the app and immediately start managing matches, tournaments, and offline scoring.
             </p>
           </div>
         </div>
