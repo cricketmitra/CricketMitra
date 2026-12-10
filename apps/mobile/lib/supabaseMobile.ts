@@ -350,22 +350,66 @@ export async function searchGlobalPlayersInSupabase(query: string) {
   }
 }
 
+export async function syncMobileProfileFromSupabase(username: string): Promise<{
+  name?: string;
+  phone?: string;
+  avatar_url?: string;
+  status?: string;
+} | null> {
+  try {
+    const cleanUser = username.trim().toLowerCase();
+    if (!cleanUser) return null;
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/organizer_managed_accounts?username=ilike.${encodeURIComponent(cleanUser)}&select=name,phone,avatar_url,status&limit=1`,
+      { headers }
+    );
+    if (!res.ok) return null;
+    const rows = await res.json().catch(() => null);
+    if (Array.isArray(rows) && rows.length > 0) return rows[0];
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export async function updateMobileProfileInSupabase(payload: {
   username: string;
   name: string;
   phone: string;
   role?: string;
+  avatar_url?: string;
 }): Promise<{ ok: boolean; error?: string }> {
   try {
     const cleanUser = payload.username.trim().toLowerCase();
+    const patchBody: Record<string, any> = {
+      name: payload.name,
+      phone: payload.phone,
+      updated_at: new Date().toISOString(),
+    };
+    if (payload.avatar_url) patchBody.avatar_url = payload.avatar_url;
+
     const res = await fetch(
       `${SUPABASE_URL}/rest/v1/organizer_managed_accounts?username=ilike.${encodeURIComponent(cleanUser)}`,
       {
         method: 'PATCH',
         headers: { ...headers, Prefer: 'return=representation' },
-        body: JSON.stringify({ name: payload.name, phone: payload.phone }),
+        body: JSON.stringify(patchBody),
       }
     );
+    if (!res.ok && payload.avatar_url) {
+      const retry = await fetch(
+        `${SUPABASE_URL}/rest/v1/organizer_managed_accounts?username=ilike.${encodeURIComponent(cleanUser)}`,
+        {
+          method: 'PATCH',
+          headers: { ...headers, Prefer: 'return=representation' },
+          body: JSON.stringify({ name: payload.name, phone: payload.phone, updated_at: new Date().toISOString() }),
+        }
+      );
+      if (retry.ok) {
+        const retryRows = await retry.json().catch(() => null);
+        if (Array.isArray(retryRows) && retryRows.length > 0) return { ok: true };
+      }
+    }
     if (!res.ok) {
       const errText = await res.text().catch(() => '');
       return { ok: false, error: `HTTP ${res.status}: ${errText || 'Database rejected update'}` };

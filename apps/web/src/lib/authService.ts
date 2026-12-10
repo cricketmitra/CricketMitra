@@ -771,6 +771,37 @@ export function getCurrentSession(): UserSession | null {
   }
 }
 
+export async function syncSessionFromDb(): Promise<UserSession | null> {
+  const session = getCurrentSession();
+  if (!session || !isSupabaseConfigured || !supabase) return session;
+  try {
+    const cleanId = session.loginId.trim().toLowerCase();
+    const { data, error } = await supabase
+      .from('organizer_managed_accounts')
+      .select('name, phone, role, tournament_name, assigned_match, avatar_url, status')
+      .ilike('username', cleanId)
+      .limit(1);
+    if (error || !data || data.length === 0) return session;
+    const row = data[0] as any;
+    if (row.status === 'disabled' || row.status === 'suspended') {
+      clearSession();
+      return null;
+    }
+    const updated: UserSession = {
+      ...session,
+      name: row.name || session.name,
+      phone: row.phone ?? session.phone,
+      avatarUrl: row.avatar_url || session.avatarUrl,
+      tournamentName: row.tournament_name || session.tournamentName,
+      assignedMatch: row.assigned_match || session.assignedMatch,
+    };
+    saveSession(updated);
+    return updated;
+  } catch {
+    return session;
+  }
+}
+
 export function clearSession(): void {
   if (typeof window !== 'undefined') {
     localStorage.removeItem(SESSION_STORAGE_KEY);

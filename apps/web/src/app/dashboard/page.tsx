@@ -57,6 +57,7 @@ import {
 } from 'lucide-react';
 import {
   getCurrentSession,
+  syncSessionFromDb,
   clearSession,
   UserSession,
   ManagedAccount,
@@ -288,6 +289,9 @@ export default function OrganizerDashboardPage() {
 
   useEffect(() => {
     const currentSession = getCurrentSession();
+    syncSessionFromDb().then((fresh) => {
+      if (fresh) setSession(fresh);
+    });
     setSession(currentSession);
     setAuthChecked(true);
 

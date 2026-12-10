@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import {
   getCurrentSession,
+  syncSessionFromDb,
   clearSession,
   UserSession,
   getRoleDashboardUrl,
@@ -44,6 +45,9 @@ export default function Navbar() {
 
   useEffect(() => {
     setCurrentSession(getCurrentSession());
+    syncSessionFromDb().then((fresh) => {
+      if (fresh) setCurrentSession(fresh);
+    });
   }, [pathname]);
 
   if (

@@ -290,7 +290,7 @@ export default function TournamentTeamRegisterPage() {
     try {
       await saveManagedAccount({
         role: 'team_manager',
-        name: `${captainName.trim()} (${teamName.trim()} Captain)`,
+        name: captainName.trim(),
         username: cleanTeamLoginId.toLowerCase(),
         password: teamPassword.trim(),
         phone: captainPhone.trim(),
@@ -304,7 +304,7 @@ export default function TournamentTeamRegisterPage() {
       const session: UserSession = {
         id: `usr-tm-${Date.now()}`,
         loginId: cleanTeamLoginId.toLowerCase(),
-        name: `${captainName.trim()} (${teamName.trim()})`,
+        name: captainName.trim(),
         role: 'team_manager',
         phone: captainPhone.trim(),
         locality: villageLocality.trim(),

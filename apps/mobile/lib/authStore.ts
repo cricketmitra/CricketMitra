@@ -5,6 +5,7 @@
  */
 
 import * as SQLite from 'expo-sqlite';
+import { syncMobileProfileFromSupabase } from './supabaseMobile';
 
 export type UserRole =
   | 'spectator'
@@ -192,6 +193,24 @@ class AuthStore {
           }
           this.currentUser = parsed;
           this.notify();
+          if (parsed.username && parsed.role !== 'spectator') {
+            syncMobileProfileFromSupabase(parsed.username)
+              .then((remote) => {
+                if (!remote || remote.status === 'disabled' || remote.status === 'suspended') return;
+                const nextName = remote.name || parsed.name;
+                const nextPhone = remote.phone ?? parsed.phone;
+                const nextAvatar = remote.avatar_url || parsed.avatarUrl;
+                if (nextName !== parsed.name || nextPhone !== parsed.phone || nextAvatar !== parsed.avatarUrl) {
+                  this.setUserProfile({
+                    ...parsed,
+                    name: nextName,
+                    phone: nextPhone,
+                    avatarUrl: nextAvatar,
+                  });
+                }
+              })
+              .catch(() => {});
+          }
         }
       }
     } catch {
