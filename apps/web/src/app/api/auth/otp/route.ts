@@ -131,7 +131,7 @@ export async function POST(req: Request) {
   try {
     const body = await req.json();
     const action = body?.action;
-    const identifier = String(body?.identifier || '').trim();
+    const identifier = String(body?.identifier || body?.email || '').trim();
 
     if (!identifier) {
       return NextResponse.json({ success: false, error: 'Identifier is required.' }, { status: 400 });

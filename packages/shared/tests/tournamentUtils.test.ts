@@ -44,6 +44,7 @@ describe('Tournament Utils & Password Security', () => {
   it('hashes and verifies passwords with SHA-256 while preserving legacy check', async () => {
     const hashed = await hashPasswordSha256('Secret@2026');
     assert.ok(hashed.startsWith('sha256:'));
+    assert.equal(hashed.length, 71);
     assert.equal(await verifyPasswordHash('Secret@2026', hashed), true);
     assert.equal(await verifyPasswordHash('WrongPass', hashed), false);
     assert.equal(await verifyPasswordHash('LegacyPass', 'LegacyPass'), true);

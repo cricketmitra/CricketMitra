@@ -1,10 +1,9 @@
 {
-  "versionCode": 116,
-  "versionName": "1.2.5",
+  "versionCode": 117,
+  "versionName": "1.2.6",
   "apkUrl": "https://cricketmitra.vercel.app/download",
   "changelog": [
-    "Mobile Host Tournament modal (full Web parity + poster upload) & enhanced Join Team with Logo/Squad",
-    "1-Click Share & WhatsApp buttons on Tournaments + Manual Check for App Updates button in Profile",
-    "Mobile Registration form parity (Locality, Confirm Password, Fair-Play agreement)"
+    "Fixed cross-platform SHA-256 password hashing (Web & Mobile now produce identical 64-char hashes + legacy mobile hash compatibility)",
+    "OTP endpoint now accepts email or identifier cleanly"
   ]
 }
