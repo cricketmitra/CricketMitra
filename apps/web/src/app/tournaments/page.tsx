@@ -32,6 +32,14 @@ export default async function TournamentsPage({
     ballFilter !== 'all' || cityFilter !== 'all' || feeFilter !== 'all' || timingFilter !== 'all' || Boolean(query);
 
   const filteredTournaments = allTournaments.filter((t) => {
+    const isHiddenFromPublic =
+      t.status === 'draft' ||
+      (t.status as string) === 'pending_approval' ||
+      t.status === 'cancelled' ||
+      (t.status as string) === 'rejected' ||
+      t.status === 'hidden' ||
+      t.status === 'suspended';
+    if (isHiddenFromPublic) return false;
     const matchesStatus =
       statusFilter === 'all'
         ? true

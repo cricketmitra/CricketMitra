@@ -527,8 +527,29 @@ export async function createTournamentInDb(input: {
 
 export async function updateTournamentStatusInDb(
   id: string,
-  status: string
+  status: string,
+  prizeDetailsPatch?: Record<string, any>
 ): Promise<boolean> {
+  if (typeof window !== 'undefined') {
+    try {
+      const res = await fetch('/api/tournaments/manage', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'status',
+          id,
+          status,
+          prize_details_patch: prizeDetailsPatch,
+        }),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        if (json?.success) return true;
+      }
+    } catch {
+      // Fallback to direct Supabase client below
+    }
+  }
   if (!isSupabaseConfigured || !supabase) return false;
   const { error } = await supabase
     .from('tournaments')
@@ -537,7 +558,66 @@ export async function updateTournamentStatusInDb(
   return !error;
 }
 
+export async function updateTournamentInDb(
+  id: string,
+  patch: Record<string, any>
+): Promise<{ success: boolean; error?: string; data?: Tournament }> {
+  if (typeof window !== 'undefined') {
+    try {
+      const res = await fetch('/api/tournaments/manage', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'update',
+          id,
+          patch,
+        }),
+      });
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.success) {
+        return { success: true, data: json.data as Tournament };
+      }
+      if (json?.error) {
+        // Still try direct Supabase client if API returned error (e.g. missing service key locally)
+        if (!isSupabaseConfigured || !supabase) {
+          return { success: false, error: json.error };
+        }
+      }
+    } catch {
+      // Fallback to direct Supabase client below
+    }
+  }
+  if (!isSupabaseConfigured || !supabase) {
+    return { success: false, error: 'Supabase not configured' };
+  }
+  const { data, error } = await supabase
+    .from('tournaments')
+    .update({ ...patch, updated_at: new Date().toISOString() })
+    .eq('id', id)
+    .select()
+    .single();
+  if (error) {
+    return { success: false, error: error.message };
+  }
+  return { success: true, data: data as Tournament };
+}
+
 export async function deleteTournamentInDb(id: string): Promise<boolean> {
+  if (typeof window !== 'undefined') {
+    try {
+      const res = await fetch('/api/tournaments/manage', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'delete', id }),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        if (json?.success) return true;
+      }
+    } catch {
+      // Fallback to direct Supabase client below
+    }
+  }
   if (!isSupabaseConfigured || !supabase) return false;
   const { error } = await supabase.from('tournaments').delete().eq('id', id);
   return !error;

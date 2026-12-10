@@ -137,7 +137,9 @@ export default async function TournamentDetailPage({
               <div className="text-3xl font-black text-[#F4B942]">
                 ₹{tournament.prize_first.toLocaleString('en-IN')}
               </div>
-              <div className="text-xs text-emerald-200">First Prize + Grand Trophy</div>
+              <div className="text-xs text-emerald-200">
+                {tournament.prize_details?.winner_trophy || 'First Prize + Grand Trophy'}
+              </div>
             </div>
 
             <div className="border-l border-emerald-800 md:pl-6 space-y-1">
@@ -151,7 +153,7 @@ export default async function TournamentDetailPage({
             <div className="border-l border-emerald-800 md:pl-6 space-y-1">
               <div className="text-xs text-slate-300 font-bold uppercase">Man of the Series &amp; Trophies</div>
               <div className="text-base font-black text-amber-300">
-                {tournament.prize_details.man_of_the_series || 'Motorcycle + Award Trophy'}
+                {tournament.prize_details?.man_of_the_series || 'Motorcycle + Award Trophy'}
               </div>
               <div className="text-[11px] text-emerald-200">
                 Best Batter &amp; Bowler Trophies • Official Kit Included

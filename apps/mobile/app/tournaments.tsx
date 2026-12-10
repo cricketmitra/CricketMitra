@@ -18,6 +18,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { cricketStore, MobileTournament } from '../lib/cricketStore';
 import { authStore } from '../lib/authStore';
 import { navStore } from '../lib/navStore';
+import TournamentFormModal from '../components/TournamentFormModal';
 import {
   insertSupabaseRegistration,
   createMobileManagedAccount,
@@ -41,7 +42,8 @@ export default function MobileTournamentsScreen() {
   const canJoinTournament = currentUser.role === 'captain' || currentUser.role === 'host' || currentUser.role === 'admin';
 
   const [filter, setFilter] = useState<'all' | 'ongoing' | 'registration_open'>('all');
-  const [selectedTournament, setSelectedTournament] = useState<MobileTournament | null>(null);
+  const [selectedTournament, setSelectedTournament] = useState<(MobileTournament & { raw?: any; winnerTrophy?: string; manOfTheSeries?: string }) | null>(null);
+  const [editingTournament, setEditingTournament] = useState<any | null>(null);
   const [rulesLangTab, setRulesLangTab] = useState<'en' | 'hi'>('en');
   const [showRegisterModal, setShowRegisterModal] = useState(false);
   const [rulesAccepted, setRulesAccepted] = useState(false);
@@ -211,7 +213,17 @@ export default function MobileTournamentsScreen() {
         fetchMobileRegistrations(),
       ]);
       if (rows && rows.length > 0) {
-        const mapped: MobileTournament[] = rows.map((t: any) => {
+        const visibleRows = canHostTournament
+          ? rows
+          : rows.filter(
+              (t: any) =>
+                t.status !== 'draft' &&
+                t.status !== 'pending_approval' &&
+                t.status !== 'cancelled' &&
+                t.status !== 'rejected' &&
+                t.status !== 'hidden'
+            );
+        const mapped = visibleRows.map((t: any) => {
           const tRegs = (regs || []).filter((r: any) => r.tournament_id === t.id);
           const pd = t.prize_details || {};
           return {
@@ -220,20 +232,23 @@ export default function MobileTournamentsScreen() {
             locality: t.venue_name || 'Local Ground',
             dates: `${t.start_date || ''} – ${t.end_date || ''}`,
             status:
-              t.status === 'in_progress'
-                ? 'ongoing'
+              t.status === 'in_progress' || t.status === 'ongoing'
+                ? ('ongoing' as const)
                 : t.status === 'completed'
-                ? 'completed'
-                : 'registration_open',
+                ? ('completed' as const)
+                : ('registration_open' as const),
             prize: `₹${Number(t.prize_first || 0).toLocaleString('en-IN')}`,
             entryFee: `₹${Number(t.entry_fee || 0).toLocaleString('en-IN')}`,
             advanceDeposit: Number(pd.advance_deposit_fee || 0),
             organizerUpiId: pd.organizer_upi_id || '',
             teamLimit: Number(t.team_limit || 16),
             overs: `${t.overs || 12} Overs`,
-            ballType: String(t.ball_type || '').toLowerCase().includes('leather') ? 'Leather' : 'Tennis',
+            ballType: String(t.ball_type || '').toLowerCase().includes('leather') ? ('Leather' as const) : ('Tennis' as const),
             hostName: t.organizer_name || 'Tournament Host',
             hostPhone: t.contact_number || '',
+            winnerTrophy: pd.winner_trophy || 'Champion Trophy',
+            manOfTheSeries: pd.man_of_the_series || 'Trophy + Cash Award',
+            raw: t,
             rules: {
               allowReEntry: Boolean(pd.allow_team_reentry ?? t.allow_team_reentry),
               allowMultiTeamPlayer: Boolean(pd.allow_multi_team_player ?? t.allow_multi_team_player_in_same_tournament),
@@ -385,7 +400,7 @@ export default function MobileTournamentsScreen() {
 
   return (
     <View style={styles.container}>
-      {!showHostModal && !selectedTournament ? (
+      {!selectedTournament ? (
         <>
       {/* Filter Tabs */}
       <View style={styles.filterRow}>
@@ -538,6 +553,15 @@ export default function MobileTournamentsScreen() {
                 <Ionicons name="share-social-outline" size={16} color="#102D24" />
               </TouchableOpacity>
 
+              {canHostTournament && (t as any).raw && (
+                <TouchableOpacity
+                  style={[styles.detailsBtn, { flex: 0, paddingHorizontal: 10, backgroundColor: '#EFF6FF', borderColor: '#3B82F6', borderWidth: 1 }]}
+                  onPress={() => setEditingTournament((t as any).raw)}
+                >
+                  <Ionicons name="create-outline" size={16} color="#1D4ED8" />
+                </TouchableOpacity>
+              )}
+
               {canJoinTournament && (
                 <TouchableOpacity
                   style={styles.registerBtn}
@@ -583,7 +607,10 @@ export default function MobileTournamentsScreen() {
                     🏆 Prize Pool &amp; Trophy Breakdown
                   </Text>
                   <Text style={[styles.modalRuleVal, { color: '#FFFFFF', fontWeight: '800', fontSize: 15 }]}>
-                    1st Prize: {selectedTournament.prize} + Grand Trophy
+                    1st Prize: {selectedTournament.prize} • {(selectedTournament as any).winnerTrophy || 'Grand Trophy'}
+                  </Text>
+                  <Text style={[styles.modalRuleVal, { color: '#FDE68A', fontWeight: '700', marginTop: 3 }]}>
+                    🏅 Man of the Series: {(selectedTournament as any).manOfTheSeries || 'Trophy + Cash Award'}
                   </Text>
                   <Text style={[styles.modalRuleVal, { color: '#A7F3D0', marginTop: 4 }]}>
                     • Entry Fee: {selectedTournament.entryFee} • Format: {selectedTournament.overs} ({selectedTournament.ballType} Ball)
@@ -878,288 +905,24 @@ export default function MobileTournamentsScreen() {
                 )}
               </ScrollView>
         </>
-      ) : (
-        <>
-          <View style={[styles.filterRow, { justifyContent: 'space-between', alignItems: 'center' }]}>
-            <TouchableOpacity
-              onPress={() => setShowHostModal(false)}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4, paddingHorizontal: 8, borderRadius: 8, backgroundColor: '#F1F5F9' }}
-            >
-              <Ionicons name="arrow-back" size={16} color="#102D24" />
-              <Text style={{ fontSize: 12, fontWeight: '800', color: '#102D24' }}>Back</Text>
-            </TouchableOpacity>
-            <Text style={{ fontSize: 15, fontWeight: '900', color: '#102D24' }}>Host New Tournament</Text>
-            <View style={{ width: 56 }} />
-          </View>
-          <ScrollView style={{ flex: 1, paddingHorizontal: 16, paddingTop: 12 }} contentContainerStyle={{ paddingBottom: 32 }} showsVerticalScrollIndicator={false}>
-              <Text style={styles.inputLabel}>Tournament Title *</Text>
-              <TextInput
-                style={styles.textInput}
-                placeholder="Enter official tournament title"
-                value={hostTitle}
-                onChangeText={setHostTitle}
-              />
+      ) : null}
 
-              <Text style={styles.inputLabel}>Stadium / Ground Name *</Text>
-              <TextInput
-                style={styles.textInput}
-                placeholder="Enter ground and city name"
-                value={hostVenue}
-                onChangeText={setHostVenue}
-              />
-
-              <Text style={styles.inputLabel}>Organizer Contact Mobile *</Text>
-              <TextInput
-                style={styles.textInput}
-                placeholder="Enter 10-digit mobile number"
-                keyboardType="phone-pad"
-                value={hostContactPhone}
-                onChangeText={setHostContactPhone}
-              />
-
-              <Text style={styles.inputLabel}>Format &amp; Overs</Text>
-              <View style={{ flexDirection: 'row', gap: 6, marginBottom: 10 }}>
-                {(['T10', 'T15', 'T20', 'ODI'] as const).map((fmt) => (
-                  <TouchableOpacity
-                    key={fmt}
-                    onPress={() => {
-                      setHostFormat(fmt);
-                      setHostOvers(fmt === 'T10' ? '10' : fmt === 'T15' ? '15' : fmt === 'ODI' ? '50' : '20');
-                    }}
-                    style={[styles.filterChip, hostFormat === fmt && styles.filterChipActive]}
-                  >
-                    <Text style={[styles.filterChipText, hostFormat === fmt && styles.filterChipTextActive]}>{fmt}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-
-              <Text style={styles.inputLabel}>Ball Type</Text>
-              <View style={{ flexDirection: 'row', gap: 6, marginBottom: 10 }}>
-                {[
-                  { id: 'green_tennis' as const, label: 'Green Tennis' },
-                  { id: 'red_tennis' as const, label: 'Red Tennis' },
-                  { id: 'leather' as const, label: 'Leather' },
-                ].map((bt) => (
-                  <TouchableOpacity
-                    key={bt.id}
-                    onPress={() => setHostBallType(bt.id)}
-                    style={[styles.filterChip, hostBallType === bt.id && styles.filterChipActive]}
-                  >
-                    <Text style={[styles.filterChipText, hostBallType === bt.id && styles.filterChipTextActive]}>{bt.label}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-
-              <View style={{ flexDirection: 'row', gap: 10 }}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.inputLabel}>Entry Fee (₹)</Text>
-                  <TextInput style={styles.textInput} placeholder="Enter entry fee (₹)" keyboardType="numeric" value={hostEntryFee} onChangeText={setHostEntryFee} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.inputLabel}>Team Limit</Text>
-                  <TextInput style={styles.textInput} placeholder="e.g. 16" keyboardType="numeric" value={hostTeamLimit} onChangeText={setHostTeamLimit} />
-                </View>
-              </View>
-
-              <View style={{ flexDirection: 'row', gap: 10 }}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.inputLabel}>1st Prize (₹)</Text>
-                  <TextInput style={styles.textInput} placeholder="Enter 1st prize (₹)" keyboardType="numeric" value={hostFirstPrize} onChangeText={setHostFirstPrize} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.inputLabel}>2nd Prize (₹)</Text>
-                  <TextInput style={styles.textInput} placeholder="Enter 2nd prize (₹)" keyboardType="numeric" value={hostSecondPrize} onChangeText={setHostSecondPrize} />
-                </View>
-              </View>
-
-              <View style={{ flexDirection: 'row', gap: 10 }}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.inputLabel}>Start Date (YYYY-MM-DD)</Text>
-                  <TextInput style={styles.textInput} value={hostStartDate} onChangeText={setHostStartDate} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.inputLabel}>End Date (YYYY-MM-DD)</Text>
-                  <TextInput style={styles.textInput} value={hostEndDate} onChangeText={setHostEndDate} />
-                </View>
-              </View>
-
-              <Text style={styles.inputLabel}>Host UPI ID (For Entry Fees)</Text>
-              <TextInput
-                style={styles.textInput}
-                placeholder="Enter your UPI ID"
-                autoCapitalize="none"
-                value={hostUpiId}
-                onChangeText={setHostUpiId}
-              />
-
-              <Text style={styles.inputLabel}>Tournament Poster / Banner</Text>
-              <TouchableOpacity
-                onPress={() => pickPosterImage('tournament')}
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 10, borderWidth: 1, borderColor: '#CBD5E1', backgroundColor: '#F8FAFC', marginBottom: 10 }}
-              >
-                {hostBannerUrl ? (
-                  <Image source={{ uri: hostBannerUrl }} style={{ width: 48, height: 28, borderRadius: 6 }} />
-                ) : (
-                  <Ionicons name="image-outline" size={20} color="#16A36A" />
-                )}
-                <Text style={{ fontSize: 12, fontWeight: '700', color: '#102D24' }}>
-                  {hostBannerUrl ? 'Poster Uploaded (Tap to change)' : 'Upload Tournament Poster'}
-                </Text>
-              </TouchableOpacity>
-
-              {/* Match Format Settings */}
-              <View style={{ flexDirection: 'row', gap: 10, marginBottom: 10 }}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.inputLabel}>Max Overs / Bowler</Text>
-                  <TextInput style={styles.textInput} keyboardType="numeric" value={hostMaxBowlerOvers} onChangeText={setHostMaxBowlerOvers} />
-                </View>
-                <View style={{ flex: 1, justifyContent: 'center' }}>
-                  <TouchableOpacity
-                    style={[styles.checkboxRow, { marginBottom: 4 }]}
-                    onPress={() => setHostLastManBatting(!hostLastManBatting)}
-                  >
-                    <Ionicons name={hostLastManBatting ? 'checkbox' : 'square-outline'} size={18} color="#16A36A" />
-                    <Text style={[styles.checkboxLabel, { fontSize: 11 }]}>Last-Man Batting</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={styles.checkboxRow}
-                    onPress={() => setHostSuperOver(!hostSuperOver)}
-                  >
-                    <Ionicons name={hostSuperOver ? 'checkbox' : 'square-outline'} size={18} color="#16A36A" />
-                    <Text style={[styles.checkboxLabel, { fontSize: 11 }]}>Super Over on Tie</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-
-              {/* System-Enforced Governance Rules (1 & 2) */}
-              <View style={{ backgroundColor: '#F4F7F5', borderRadius: 12, padding: 12, marginBottom: 12, borderWidth: 1, borderColor: '#E2E8F0', gap: 10 }}>
-                <Text style={{ fontSize: 12, fontWeight: '900', color: '#102D24' }}>
-                  Tournament Rule Enforcement (System-Enforced)
-                </Text>
-
-                <View style={{ backgroundColor: '#FFFFFF', borderRadius: 10, padding: 10, borderWidth: 1, borderColor: '#E2E8F0' }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#1E293B', marginBottom: 4 }}>
-                    1. Defeated Team Re-Entry Allowed?
-                  </Text>
-                  <View style={{ flexDirection: 'row', gap: 8, marginBottom: 4 }}>
-                    <TouchableOpacity
-                      onPress={() => setHostAllowReEntry(false)}
-                      style={[styles.filterChip, !hostAllowReEntry && styles.filterChipActive]}
-                    >
-                      <Text style={[styles.filterChipText, !hostAllowReEntry && styles.filterChipTextActive]}>No (Strict Knockout)</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      onPress={() => setHostAllowReEntry(true)}
-                      style={[styles.filterChip, hostAllowReEntry && styles.filterChipActive]}
-                    >
-                      <Text style={[styles.filterChipText, hostAllowReEntry && styles.filterChipTextActive]}>Yes (Re-Entry)</Text>
-                    </TouchableOpacity>
-                  </View>
-                  <Text style={{ fontSize: 11, color: '#64748B' }}>
-                    Agar &apos;No&apos; hai to harne ke baad koi bhi team dobara register nahi kar payegi.
-                  </Text>
-                </View>
-
-                <View style={{ backgroundColor: '#FFFFFF', borderRadius: 10, padding: 10, borderWidth: 1, borderColor: '#E2E8F0' }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#1E293B', marginBottom: 4 }}>
-                    2. Multi-Team Player Rule (एक ही टूर्नामेंट में 2 टीम से खेलना)?
-                  </Text>
-                  <View style={{ flexDirection: 'row', gap: 8, marginBottom: 4 }}>
-                    <TouchableOpacity
-                      onPress={() => setHostAllowMultiTeam(false)}
-                      style={[styles.filterChip, !hostAllowMultiTeam && styles.filterChipActive]}
-                    >
-                      <Text style={[styles.filterChipText, !hostAllowMultiTeam && styles.filterChipTextActive]}>Disallow (1 Player = 1 Team)</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      onPress={() => setHostAllowMultiTeam(true)}
-                      style={[styles.filterChip, hostAllowMultiTeam && styles.filterChipActive]}
-                    >
-                      <Text style={[styles.filterChipText, hostAllowMultiTeam && styles.filterChipTextActive]}>Allow</Text>
-                    </TouchableOpacity>
-                  </View>
-                  <Text style={{ fontSize: 11, color: '#64748B' }}>
-                    Disallow hone par ek player ek hi tournament mein 2 teams se nahi khel sakta.
-                  </Text>
-                </View>
-              </View>
-
-              {/* 14 Bilingual (English + Hindi) Tournament Rules Checklist */}
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                <Text style={styles.inputLabel}>
-                  Tick Rules to Apply ({selectedRuleIds.length} active)
-                </Text>
-                <View style={{ flexDirection: 'row', gap: 12 }}>
-                  <TouchableOpacity onPress={() => setSelectedRuleIds(PRESET_RULES_CATALOG.map((r) => r.id))}>
-                    <Text style={{ fontSize: 11, fontWeight: '800', color: '#16A36A' }}>Select All</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity onPress={() => setSelectedRuleIds(PRESET_RULES_CATALOG.filter((r) => r.defaultOn).map((r) => r.id))}>
-                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#64748B' }}>Reset Default</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-
-              <View style={{ gap: 8, marginBottom: 10 }}>
-                {PRESET_RULES_CATALOG.map((rule, idx) => {
-                  const checked = selectedRuleIds.includes(rule.id);
-                  return (
-                    <TouchableOpacity
-                      key={rule.id}
-                      onPress={() =>
-                        setSelectedRuleIds((prev) =>
-                          checked ? prev.filter((id) => id !== rule.id) : [...prev, rule.id]
-                        )
-                      }
-                      style={{
-                        flexDirection: 'row',
-                        alignItems: 'flex-start',
-                        gap: 8,
-                        padding: 10,
-                        borderRadius: 10,
-                        borderWidth: 1,
-                        borderColor: checked ? '#86EFAC' : '#E2E8F0',
-                        backgroundColor: checked ? '#ECFDF5' : '#FFFFFF',
-                      }}
-                    >
-                      <Ionicons name={checked ? 'checkbox' : 'square-outline'} size={18} color={checked ? '#16A36A' : '#94A3B8'} />
-                      <View style={{ flex: 1 }}>
-                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 6 }}>
-                          <Text style={{ flex: 1, fontSize: 12, fontWeight: '800', color: '#102D24' }}>
-                            {idx + 1}. {rule.en}
-                          </Text>
-                          <View style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 99, backgroundColor: checked ? '#16A36A' : '#E2E8F0' }}>
-                            <Text style={{ fontSize: 10, fontWeight: '800', color: checked ? '#FFFFFF' : '#475569' }}>
-                              {checked ? 'Yes' : 'No'}
-                            </Text>
-                          </View>
-                        </View>
-                        <Text style={{ fontSize: 11, color: '#475569', marginTop: 3 }}>{rule.hi}</Text>
-                      </View>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-
-              <Text style={styles.inputLabel}>Optional Custom Rule</Text>
-              <TextInput
-                style={styles.textInput}
-                placeholder="Optional: Add 1 extra custom rule line..."
-                value={extraCustomRule}
-                onChangeText={setExtraCustomRule}
-              />
-
-              <TouchableOpacity
-                style={styles.submitRegistrationBtn}
-                disabled={hostSubmitting}
-                onPress={handleHostTournament}
-              >
-                <Text style={styles.submitRegistrationText}>
-                  {hostSubmitting ? 'Publishing...' : 'Publish Tournament'}
-                </Text>
-              </TouchableOpacity>
-            </ScrollView>
-          </>
-        )}
+      <TournamentFormModal
+        visible={showHostModal || Boolean(editingTournament)}
+        mode={editingTournament ? 'edit' : 'create'}
+        initialTournament={editingTournament}
+        isAdmin={currentUser.role === 'admin'}
+        defaultContactPhone={currentUser.phone || ''}
+        onClose={() => {
+          setShowHostModal(false);
+          setEditingTournament(null);
+        }}
+        onSuccess={() => {
+          setShowHostModal(false);
+          setEditingTournament(null);
+          loadRemoteTournaments();
+        }}
+      />
     </View>
   );
 }

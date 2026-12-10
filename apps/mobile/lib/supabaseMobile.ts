@@ -202,10 +202,14 @@ export async function createMobileTournamentInSupabase(payload: {
   team_limit?: number;
   start_date?: string;
   end_date?: string;
+  registration_start_date?: string;
+  registration_end_date?: string;
   banner_url?: string;
+  logo_url?: string;
   rules?: string[];
   prize_details?: Record<string, any>;
   description?: string;
+  status?: string;
 }): Promise<{ success: boolean; error?: string }> {
   try {
     const slug = `${payload.name
@@ -213,36 +217,52 @@ export async function createMobileTournamentInSupabase(payload: {
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-|-$/g, '')}-${Date.now().toString().slice(-4)}`;
     const today = new Date().toISOString().split('T')[0];
+    const bodyPayload = {
+      name: payload.name,
+      slug,
+      organizer_id: '0c111111-1111-1111-1111-111111111111',
+      locality_id: 'c1111111-1111-1111-1111-111111111111',
+      venue_name: payload.venue_name,
+      start_date: payload.start_date || today,
+      end_date: payload.end_date || payload.start_date || today,
+      registration_start_date: payload.registration_start_date || today,
+      registration_end_date: payload.registration_end_date || payload.start_date || today,
+      entry_fee: payload.entry_fee,
+      prize_first: payload.prize_first,
+      prize_second: payload.prize_second ?? 0,
+      format: payload.format || 'knockout',
+      match_type: payload.match_type || 'T20',
+      overs: payload.overs,
+      ball_type: payload.ball_type,
+      team_limit: payload.team_limit ?? 16,
+      banner_url: payload.banner_url || '/favicon.svg',
+      logo_url: payload.logo_url || '/favicon.svg',
+      rules: payload.rules || [],
+      prize_details: payload.prize_details || {},
+      description: payload.description || `${payload.name} at ${payload.venue_name}`,
+      contact_number: payload.contact_number,
+      status: payload.status || 'draft',
+      registered_teams_count: 0,
+    };
+
+    try {
+      const apiRes = await fetch(`${MOBILE_API_BASE}/api/tournaments/manage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'create', payload: bodyPayload }),
+      });
+      if (apiRes.ok) {
+        const apiJson = await apiRes.json().catch(() => null);
+        if (apiJson?.success) return { success: true };
+      }
+    } catch {
+      // Fallback to direct Supabase REST below
+    }
+
     const res = await fetch(`${SUPABASE_URL}/rest/v1/tournaments`, {
       method: 'POST',
       headers: { ...headers, Prefer: 'return=representation' },
-      body: JSON.stringify({
-        name: payload.name,
-        slug,
-        organizer_id: '0c111111-1111-1111-1111-111111111111',
-        locality_id: 'c1111111-1111-1111-1111-111111111111',
-        venue_name: payload.venue_name,
-        start_date: payload.start_date || today,
-        end_date: payload.end_date || payload.start_date || today,
-        registration_start_date: today,
-        registration_end_date: payload.start_date || today,
-        entry_fee: payload.entry_fee,
-        prize_first: payload.prize_first,
-        prize_second: payload.prize_second ?? 0,
-        format: payload.format || 'knockout',
-        match_type: payload.match_type || 'T20',
-        overs: payload.overs,
-        ball_type: payload.ball_type,
-        team_limit: payload.team_limit ?? 16,
-        banner_url: payload.banner_url || '/favicon.svg',
-        logo_url: '/favicon.svg',
-        rules: payload.rules || [],
-        prize_details: payload.prize_details || {},
-        description: payload.description || `${payload.name} at ${payload.venue_name}`,
-        contact_number: payload.contact_number,
-        status: 'registration_open',
-        registered_teams_count: 0,
-      }),
+      body: JSON.stringify(bodyPayload),
     });
     if (!res.ok) {
       const errText = await res.text().catch(() => '');
@@ -1197,15 +1217,30 @@ export async function updateMobileTournamentInSupabase(
   patch: Record<string, any>
 ): Promise<boolean> {
   try {
+    try {
+      const apiRes = await fetch(`${MOBILE_API_BASE}/api/tournaments/manage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'update', id, patch }),
+      });
+      if (apiRes.ok) {
+        const apiJson = await apiRes.json().catch(() => null);
+        if (apiJson?.success) return true;
+      }
+    } catch {
+      // Fallback to direct Supabase REST below
+    }
     const res = await fetch(
       `${SUPABASE_URL}/rest/v1/tournaments?id=eq.${encodeURIComponent(id)}`,
       {
         method: 'PATCH',
-        headers,
-        body: JSON.stringify(patch),
+        headers: { ...headers, Prefer: 'return=representation' },
+        body: JSON.stringify({ ...patch, updated_at: new Date().toISOString() }),
       }
     );
-    return res.ok;
+    if (!res.ok) return false;
+    const rows = await res.json().catch(() => null);
+    return Array.isArray(rows) ? rows.length > 0 : true;
   } catch {
     return false;
   }
@@ -1213,6 +1248,19 @@ export async function updateMobileTournamentInSupabase(
 
 export async function deleteMobileTournamentInSupabase(id: string): Promise<boolean> {
   try {
+    try {
+      const apiRes = await fetch(`${MOBILE_API_BASE}/api/tournaments/manage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'delete', id }),
+      });
+      if (apiRes.ok) {
+        const apiJson = await apiRes.json().catch(() => null);
+        if (apiJson?.success) return true;
+      }
+    } catch {
+      // Fallback to direct Supabase REST below
+    }
     const res = await fetch(
       `${SUPABASE_URL}/rest/v1/tournaments?id=eq.${encodeURIComponent(id)}`,
       {

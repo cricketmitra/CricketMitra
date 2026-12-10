@@ -87,8 +87,13 @@ export interface Tournament {
     second_prize?: number;
     third_prize?: number;
     man_of_the_series?: string;
+    winner_trophy?: string;
     best_batsman?: string;
     best_bowler?: string;
+    organizer_upi_id?: string;
+    organizer_upi_name?: string;
+    advance_deposit_fee?: number;
+    approval_state?: 'pending_approval' | 'approved' | 'rejected';
     other_awards?: string[];
   };
   format: TournamentFormat;

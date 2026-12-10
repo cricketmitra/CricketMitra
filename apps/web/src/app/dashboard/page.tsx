@@ -80,7 +80,8 @@ import { DreamTeamAndPrizeChequeModal } from '../../components/DreamTeamAndPrize
 import { StartMatchModal, MatchFixtureData } from '../../components/StartMatchModal';
 import { TournamentShareModal, TournamentShareData } from '../../components/TournamentShareModal';
 import { HostWhatsAppManager } from '../../components/HostWhatsAppManager';
-import { supabase, isSupabaseConfigured, getTournaments, getAllMatches, getStandings, updateTournamentStatusInDb, createFixturesInDb } from '../../lib/supabaseClient';
+import { supabase, isSupabaseConfigured, getTournaments, getAllMatches, getStandings, updateTournamentStatusInDb, deleteTournamentInDb, createFixturesInDb } from '../../lib/supabaseClient';
+import TournamentEditModal from '../../components/TournamentEditModal';
 import { generateKnockoutFixtures } from '@cricketmitra/shared';
 import { sendTeamStatusUpdateToCaptain } from '../../lib/emailAlerts';
 import { useSiteBranding } from '../../lib/brandingContext';
@@ -111,6 +112,7 @@ export default function OrganizerDashboardPage() {
   const [tossModalOpen, setTossModalOpen] = useState(false);
   const [startMatchModalOpen, setStartMatchModalOpen] = useState(false);
   const [editProfileOpen, setEditProfileOpen] = useState(false);
+  const [editingTournament, setEditingTournament] = useState<any | null>(null);
   const [hostTeamModalOpen, setHostTeamModalOpen] = useState(false);
   const [hostTeamForm, setHostTeamForm] = useState({
     teamName: '',
@@ -220,6 +222,7 @@ export default function OrganizerDashboardPage() {
     entryFee: number;
     firstPrize: number;
     dates: string;
+    raw?: any;
   }>>([]);
 
   // Team Registration Applications State
@@ -362,6 +365,7 @@ export default function OrganizerDashboardPage() {
               entryFee: t.entry_fee || 0,
               firstPrize: t.prize_first || 0,
               dates: `${t.start_date} – ${t.end_date}`,
+              raw: t,
             }))
           );
         }
@@ -405,6 +409,7 @@ export default function OrganizerDashboardPage() {
                   entryFee: Number(t.entry_fee || 0),
                   firstPrize: Number(t.prize_first || 0),
                   dates: `${t.start_date || ''} – ${t.end_date || ''}`,
+                  raw: t,
                 }))
               );
             }
@@ -1446,6 +1451,29 @@ export default function OrganizerDashboardPage() {
                       </div>
                       <div className="flex items-center gap-2">
                         <button
+                          type="button"
+                          onClick={() =>
+                            setEditingTournament(
+                              t.raw || {
+                                id: t.id,
+                                name: t.name,
+                                slug: t.slug,
+                                venue_name: t.venue,
+                                status: t.status,
+                                match_type: t.format,
+                                ball_type: t.ballType,
+                                team_limit: t.teamLimit,
+                                entry_fee: t.entryFee,
+                                prize_first: t.firstPrize,
+                              }
+                            )
+                          }
+                          className="bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 font-bold px-3 py-1.5 rounded-xl transition-colors flex items-center gap-1"
+                        >
+                          <Edit size={12} />
+                          <span>Edit</span>
+                        </button>
+                        <button
                           onClick={() => setActiveMenu('teams')}
                           className="bg-[#102D24] text-white font-bold px-3 py-1.5 rounded-xl hover:bg-[#16A36A] transition-colors"
                         >
@@ -1455,11 +1483,13 @@ export default function OrganizerDashboardPage() {
                           type="button"
                           onClick={async () => {
                             if (!window.confirm(`Archive / Delete tournament "${t.name}"?`)) return;
-                            setMyTournaments((prev) => prev.filter((item) => item.id !== t.id));
-                            if (isSupabaseConfigured && supabase && /^[0-9a-f]{8}-/i.test(t.id)) {
-                              await supabase.from('tournaments').delete().eq('id', t.id);
+                            const ok = await deleteTournamentInDb(t.id);
+                            if (ok || !isSupabaseConfigured) {
+                              setMyTournaments((prev) => prev.filter((item) => item.id !== t.id));
+                              setNotificationStatus(`🗑️ Tournament "${t.name}" archived/deleted.`);
+                            } else {
+                              setNotificationStatus(`❌ Could not delete "${t.name}" from database.`);
                             }
-                            setNotificationStatus(`🗑️ Tournament "${t.name}" archived/deleted.`);
                             setTimeout(() => setNotificationStatus(null), 3500);
                           }}
                           className="bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-bold px-2.5 py-1.5 rounded-xl transition-colors"
@@ -4247,6 +4277,37 @@ export default function OrganizerDashboardPage() {
           session={session}
           onClose={() => setEditProfileOpen(false)}
           onUpdated={(updated) => setSession(updated)}
+        />
+      )}
+      {editingTournament && (
+        <TournamentEditModal
+          tournament={editingTournament}
+          isAdmin={false}
+          onClose={() => setEditingTournament(null)}
+          onSaved={(updated) => {
+            setMyTournaments((prev) =>
+              prev.map((item) =>
+                item.id === editingTournament.id
+                  ? {
+                      ...item,
+                      name: updated.name || item.name,
+                      venue: updated.venue_name || item.venue,
+                      status: updated.status || item.status,
+                      format: updated.match_type || updated.format || item.format,
+                      ballType: updated.ball_type || item.ballType,
+                      teamLimit: updated.team_limit ?? item.teamLimit,
+                      entryFee: Number(updated.entry_fee ?? item.entryFee),
+                      firstPrize: Number(updated.prize_first ?? item.firstPrize),
+                      dates: `${updated.start_date || ''} – ${updated.end_date || ''}`,
+                      raw: updated,
+                    }
+                  : item
+              )
+            );
+            setEditingTournament(null);
+            setNotificationStatus(`✅ Tournament "${updated.name}" updated successfully!`);
+            setTimeout(() => setNotificationStatus(null), 3500);
+          }}
         />
       )}
     </div>
