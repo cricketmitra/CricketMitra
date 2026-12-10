@@ -300,7 +300,7 @@ export default function MobileProfileScreen() {
     const pending = navStore.consumePendingAction();
     if (pending) handleProfileAction(pending);
     const unsubAction = navStore.subscribeAction(handleProfileAction);
-    return () => {
+  return () => {
       unsubscribe();
       unsubAction();
     };
@@ -333,6 +333,262 @@ export default function MobileProfileScreen() {
       ]
     );
   };
+
+  if (showScorerModal) {
+    return (
+      <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 32 }} showsVerticalScrollIndicator={false}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
+          <TouchableOpacity
+            onPress={() => setShowScorerModal(false)}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 8, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#CBD5E1' }}
+          >
+            <Ionicons name="arrow-back" size={16} color="#102D24" />
+            <Text style={{ fontSize: 12, fontWeight: '800', color: '#102D24' }}>Back</Text>
+          </TouchableOpacity>
+          <Text style={{ fontSize: 16, fontWeight: '900', color: '#102D24' }}>Create Scorer Account</Text>
+          <View style={{ width: 60 }} />
+        </View>
+        <View style={{ backgroundColor: '#FFFFFF', borderRadius: 16, padding: 16, borderWidth: 1, borderColor: '#E2E8F0' }}>
+          <Text style={styles.toolSub}>Scorer Full Name *</Text>
+          <TextInput
+            style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, color: '#0F172A' }}
+            placeholder="Enter scorer full name"
+            value={scorerName}
+            onChangeText={setScorerName}
+          />
+          <Text style={styles.toolSub}>Scorer Email ID *</Text>
+          <TextInput
+            style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, color: '#0F172A' }}
+            placeholder="Enter scorer email address"
+            value={scorerUsername}
+            onChangeText={setScorerUsername}
+            autoCapitalize="none"
+            keyboardType="email-address"
+          />
+          <Text style={styles.toolSub}>Password *</Text>
+          <TextInput
+            style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, color: '#0F172A' }}
+            placeholder="Min 6 characters"
+            value={scorerPassword}
+            onChangeText={setScorerPassword}
+            secureTextEntry
+          />
+          <Text style={styles.toolSub}>WhatsApp / Mobile</Text>
+          <TextInput
+            style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, color: '#0F172A' }}
+            placeholder="Enter 10-digit mobile number"
+            value={scorerPhone}
+            onChangeText={setScorerPhone}
+            keyboardType="phone-pad"
+          />
+          <Text style={styles.toolSub}>Tournament Name</Text>
+          <TextInput
+            style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 12, color: '#0F172A' }}
+            placeholder="Enter tournament name"
+            value={scorerTournament}
+            onChangeText={setScorerTournament}
+          />
+          <TouchableOpacity
+            style={[styles.switchRoleBtn, { justifyContent: 'center', backgroundColor: '#16A36A' }]}
+            disabled={creatingScorer}
+            onPress={async () => {
+              if (!scorerName.trim() || !scorerUsername.trim() || scorerPassword.trim().length < 6) {
+                Alert.alert('Invalid Input', 'Enter scorer name, email ID, and min 6-char password.');
+                return;
+              }
+              setCreatingScorer(true);
+              const res = await createMobileScorerAccount({
+                name: scorerName,
+                username: scorerUsername,
+                password: scorerPassword,
+                phone: scorerPhone,
+                tournamentName: scorerTournament,
+              });
+              setCreatingScorer(false);
+              if (res.success) {
+                Alert.alert('Scorer Created', `Login ID "${scorerUsername.trim().toLowerCase()}" created successfully!`);
+                setScorerName('');
+                setScorerUsername('');
+                setScorerPassword('');
+                setScorerPhone('');
+                setShowScorerModal(false);
+              } else {
+                Alert.alert('Failed', res.error || 'Could not create scorer account.');
+              }
+            }}
+          >
+            <Text style={[styles.switchRoleBtnText, { flex: 0, color: '#FFFFFF' }]}>
+              {creatingScorer ? 'Creating...' : 'Create Scorer Account'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
+    );
+  }
+
+  if (showMatchModal) {
+    return (
+      <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 32 }} showsVerticalScrollIndicator={false}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
+          <TouchableOpacity
+            onPress={() => setShowMatchModal(false)}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 8, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#CBD5E1' }}
+          >
+            <Ionicons name="arrow-back" size={16} color="#102D24" />
+            <Text style={{ fontSize: 12, fontWeight: '800', color: '#102D24' }}>Back</Text>
+          </TouchableOpacity>
+          <Text style={{ fontSize: 16, fontWeight: '900', color: '#102D24' }}>Schedule New Match</Text>
+          <View style={{ width: 60 }} />
+        </View>
+        <View style={{ backgroundColor: '#FFFFFF', borderRadius: 16, padding: 16, borderWidth: 1, borderColor: '#E2E8F0' }}>
+          {adminRegs.filter((r) => r.status === 'approved').length > 0 && (
+            <View style={{ marginBottom: 10 }}>
+              <Text style={styles.toolSub}>Tap Approved Teams (Quick Select)</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingVertical: 4 }}>
+                {adminRegs
+                  .filter((r) => r.status === 'approved')
+                  .map((r) => (
+                    <TouchableOpacity
+                      key={r.id}
+                      onPress={() => {
+                        if (!matchTeamA) setMatchTeamA(r.team_name);
+                        else if (!matchTeamB && r.team_name !== matchTeamA) setMatchTeamB(r.team_name);
+                        else setMatchTeamA(r.team_name);
+                      }}
+                      style={{
+                        paddingHorizontal: 10,
+                        paddingVertical: 6,
+                        borderRadius: 8,
+                        backgroundColor:
+                          matchTeamA === r.team_name || matchTeamB === r.team_name ? '#16A36A' : '#ECFDF5',
+                        borderWidth: 1,
+                        borderColor: '#16A36A',
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 11,
+                          fontWeight: '800',
+                          color: matchTeamA === r.team_name || matchTeamB === r.team_name ? '#FFFFFF' : '#102D24',
+                        }}
+                      >
+                        {r.team_name}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+              </ScrollView>
+            </View>
+          )}
+          <Text style={styles.toolSub}>Team A Name *</Text>
+          <TextInput
+            style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, color: '#0F172A' }}
+            placeholder="Enter Team A name"
+            value={matchTeamA}
+            onChangeText={setMatchTeamA}
+          />
+          <Text style={styles.toolSub}>Team B Name *</Text>
+          <TextInput
+            style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, color: '#0F172A' }}
+            placeholder="Enter Team B name"
+            value={matchTeamB}
+            onChangeText={setMatchTeamB}
+          />
+          <Text style={styles.toolSub}>Ground / Venue</Text>
+          <TextInput
+            style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, color: '#0F172A' }}
+            placeholder="Enter ground / venue"
+            value={matchVenue}
+            onChangeText={setMatchVenue}
+          />
+          <Text style={styles.toolSub}>Field Umpire(s) Name (Optional — No ID Needed)</Text>
+          <TextInput
+            style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, color: '#0F172A' }}
+            placeholder="Enter umpire names"
+            value={matchUmpires}
+            onChangeText={setMatchUmpires}
+          />
+          <Text style={styles.toolSub}>Match Timing &amp; Lighting Mode</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
+            {(['Day', 'Day-Night', 'Night', 'Multi-Day Daily'] as const).map((mode) => (
+              <TouchableOpacity
+                key={mode}
+                onPress={() => setMatchTimingMode(mode)}
+                style={{
+                  paddingHorizontal: 10,
+                  paddingVertical: 6,
+                  borderRadius: 8,
+                  backgroundColor: matchTimingMode === mode ? '#102D24' : '#E2E8F0',
+                }}
+              >
+                <Text style={{ fontSize: 11, fontWeight: '800', color: matchTimingMode === mode ? '#FFFFFF' : '#334155' }}>
+                  {mode}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <Text style={styles.toolSub}>Match Time Slot</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
+            {(['09:00 AM', '01:30 PM', '04:00 PM', '07:30 PM'] as const).map((slot) => (
+              <TouchableOpacity
+                key={slot}
+                onPress={() => setMatchTimeSlot(slot)}
+                style={{
+                  paddingHorizontal: 10,
+                  paddingVertical: 6,
+                  borderRadius: 8,
+                  backgroundColor: matchTimeSlot === slot ? '#16A36A' : '#E2E8F0',
+                }}
+              >
+                <Text style={{ fontSize: 11, fontWeight: '800', color: matchTimeSlot === slot ? '#FFFFFF' : '#334155' }}>
+                  {slot}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <Text style={styles.toolSub}>Overs</Text>
+          <TextInput
+            style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 12, color: '#0F172A' }}
+            value={matchOvers}
+            onChangeText={setMatchOvers}
+            keyboardType="number-pad"
+          />
+          <TouchableOpacity
+            style={[styles.switchRoleBtn, { justifyContent: 'center', backgroundColor: '#16A36A' }]}
+            disabled={creatingMatch}
+            onPress={async () => {
+              if (!matchTeamA.trim() || !matchTeamB.trim()) {
+                Alert.alert('Missing Teams', 'Please enter both Team A and Team B names.');
+                return;
+              }
+              setCreatingMatch(true);
+              const ok = await createMobileMatchInSupabase({
+                teamA: matchTeamA,
+                teamB: matchTeamB,
+                venue: matchVenue,
+                overs: parseInt(matchOvers, 10) || 10,
+                umpires: matchUmpires,
+                scheduleMode: `${matchTimingMode} • ${matchTimeSlot}`,
+              });
+              setCreatingMatch(false);
+              if (ok) {
+                Alert.alert('Match Scheduled', `${matchTeamA.trim()} vs ${matchTeamB.trim()} added!`);
+                setMatchTeamA('');
+                setMatchTeamB('');
+                setMatchUmpires('');
+                setShowMatchModal(false);
+              } else {
+                Alert.alert('Failed', 'Could not schedule match. Please try again.');
+              }
+            }}
+          >
+            <Text style={[styles.switchRoleBtnText, { flex: 0, color: '#FFFFFF' }]}>
+              {creatingMatch ? 'Scheduling...' : 'Create Match Fixture'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
+    );
+  }
 
   return (
     <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
@@ -938,7 +1194,263 @@ export default function MobileProfileScreen() {
                 const isEditingThis = editingPlayerId === p.id;
                 const isInXI = selectedXIIds.includes(p.id);
                 const avail = playerAvailability[p.id] || 'Available';
-                return (
+                if (showScorerModal) {
+    return (
+      <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 32 }} showsVerticalScrollIndicator={false}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
+          <TouchableOpacity
+            onPress={() => setShowScorerModal(false)}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 8, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#CBD5E1' }}
+          >
+            <Ionicons name="arrow-back" size={16} color="#102D24" />
+            <Text style={{ fontSize: 12, fontWeight: '800', color: '#102D24' }}>Back</Text>
+          </TouchableOpacity>
+          <Text style={{ fontSize: 16, fontWeight: '900', color: '#102D24' }}>Create Scorer Account</Text>
+          <View style={{ width: 60 }} />
+        </View>
+        <View style={{ backgroundColor: '#FFFFFF', borderRadius: 16, padding: 16, borderWidth: 1, borderColor: '#E2E8F0' }}>
+          <Text style={styles.toolSub}>Scorer Full Name *</Text>
+          <TextInput
+            style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, color: '#0F172A' }}
+            placeholder="Enter scorer full name"
+            value={scorerName}
+            onChangeText={setScorerName}
+          />
+          <Text style={styles.toolSub}>Scorer Email ID *</Text>
+          <TextInput
+            style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, color: '#0F172A' }}
+            placeholder="Enter scorer email address"
+            value={scorerUsername}
+            onChangeText={setScorerUsername}
+            autoCapitalize="none"
+            keyboardType="email-address"
+          />
+          <Text style={styles.toolSub}>Password *</Text>
+          <TextInput
+            style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, color: '#0F172A' }}
+            placeholder="Min 6 characters"
+            value={scorerPassword}
+            onChangeText={setScorerPassword}
+            secureTextEntry
+          />
+          <Text style={styles.toolSub}>WhatsApp / Mobile</Text>
+          <TextInput
+            style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, color: '#0F172A' }}
+            placeholder="Enter 10-digit mobile number"
+            value={scorerPhone}
+            onChangeText={setScorerPhone}
+            keyboardType="phone-pad"
+          />
+          <Text style={styles.toolSub}>Tournament Name</Text>
+          <TextInput
+            style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 12, color: '#0F172A' }}
+            placeholder="Enter tournament name"
+            value={scorerTournament}
+            onChangeText={setScorerTournament}
+          />
+          <TouchableOpacity
+            style={[styles.switchRoleBtn, { justifyContent: 'center', backgroundColor: '#16A36A' }]}
+            disabled={creatingScorer}
+            onPress={async () => {
+              if (!scorerName.trim() || !scorerUsername.trim() || scorerPassword.trim().length < 6) {
+                Alert.alert('Invalid Input', 'Enter scorer name, email ID, and min 6-char password.');
+                return;
+              }
+              setCreatingScorer(true);
+              const res = await createMobileScorerAccount({
+                name: scorerName,
+                username: scorerUsername,
+                password: scorerPassword,
+                phone: scorerPhone,
+                tournamentName: scorerTournament,
+              });
+              setCreatingScorer(false);
+              if (res.success) {
+                Alert.alert('Scorer Created', `Login ID "${scorerUsername.trim().toLowerCase()}" created successfully!`);
+                setScorerName('');
+                setScorerUsername('');
+                setScorerPassword('');
+                setScorerPhone('');
+                setShowScorerModal(false);
+              } else {
+                Alert.alert('Failed', res.error || 'Could not create scorer account.');
+              }
+            }}
+          >
+            <Text style={[styles.switchRoleBtnText, { flex: 0, color: '#FFFFFF' }]}>
+              {creatingScorer ? 'Creating...' : 'Create Scorer Account'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
+    );
+  }
+
+  if (showMatchModal) {
+    return (
+      <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 32 }} showsVerticalScrollIndicator={false}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
+          <TouchableOpacity
+            onPress={() => setShowMatchModal(false)}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 8, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#CBD5E1' }}
+          >
+            <Ionicons name="arrow-back" size={16} color="#102D24" />
+            <Text style={{ fontSize: 12, fontWeight: '800', color: '#102D24' }}>Back</Text>
+          </TouchableOpacity>
+          <Text style={{ fontSize: 16, fontWeight: '900', color: '#102D24' }}>Schedule New Match</Text>
+          <View style={{ width: 60 }} />
+        </View>
+        <View style={{ backgroundColor: '#FFFFFF', borderRadius: 16, padding: 16, borderWidth: 1, borderColor: '#E2E8F0' }}>
+          {adminRegs.filter((r) => r.status === 'approved').length > 0 && (
+            <View style={{ marginBottom: 10 }}>
+              <Text style={styles.toolSub}>Tap Approved Teams (Quick Select)</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingVertical: 4 }}>
+                {adminRegs
+                  .filter((r) => r.status === 'approved')
+                  .map((r) => (
+                    <TouchableOpacity
+                      key={r.id}
+                      onPress={() => {
+                        if (!matchTeamA) setMatchTeamA(r.team_name);
+                        else if (!matchTeamB && r.team_name !== matchTeamA) setMatchTeamB(r.team_name);
+                        else setMatchTeamA(r.team_name);
+                      }}
+                      style={{
+                        paddingHorizontal: 10,
+                        paddingVertical: 6,
+                        borderRadius: 8,
+                        backgroundColor:
+                          matchTeamA === r.team_name || matchTeamB === r.team_name ? '#16A36A' : '#ECFDF5',
+                        borderWidth: 1,
+                        borderColor: '#16A36A',
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 11,
+                          fontWeight: '800',
+                          color: matchTeamA === r.team_name || matchTeamB === r.team_name ? '#FFFFFF' : '#102D24',
+                        }}
+                      >
+                        {r.team_name}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+              </ScrollView>
+            </View>
+          )}
+          <Text style={styles.toolSub}>Team A Name *</Text>
+          <TextInput
+            style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, color: '#0F172A' }}
+            placeholder="Enter Team A name"
+            value={matchTeamA}
+            onChangeText={setMatchTeamA}
+          />
+          <Text style={styles.toolSub}>Team B Name *</Text>
+          <TextInput
+            style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, color: '#0F172A' }}
+            placeholder="Enter Team B name"
+            value={matchTeamB}
+            onChangeText={setMatchTeamB}
+          />
+          <Text style={styles.toolSub}>Ground / Venue</Text>
+          <TextInput
+            style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, color: '#0F172A' }}
+            placeholder="Enter ground / venue"
+            value={matchVenue}
+            onChangeText={setMatchVenue}
+          />
+          <Text style={styles.toolSub}>Field Umpire(s) Name (Optional — No ID Needed)</Text>
+          <TextInput
+            style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, color: '#0F172A' }}
+            placeholder="Enter umpire names"
+            value={matchUmpires}
+            onChangeText={setMatchUmpires}
+          />
+          <Text style={styles.toolSub}>Match Timing &amp; Lighting Mode</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
+            {(['Day', 'Day-Night', 'Night', 'Multi-Day Daily'] as const).map((mode) => (
+              <TouchableOpacity
+                key={mode}
+                onPress={() => setMatchTimingMode(mode)}
+                style={{
+                  paddingHorizontal: 10,
+                  paddingVertical: 6,
+                  borderRadius: 8,
+                  backgroundColor: matchTimingMode === mode ? '#102D24' : '#E2E8F0',
+                }}
+              >
+                <Text style={{ fontSize: 11, fontWeight: '800', color: matchTimingMode === mode ? '#FFFFFF' : '#334155' }}>
+                  {mode}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <Text style={styles.toolSub}>Match Time Slot</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
+            {(['09:00 AM', '01:30 PM', '04:00 PM', '07:30 PM'] as const).map((slot) => (
+              <TouchableOpacity
+                key={slot}
+                onPress={() => setMatchTimeSlot(slot)}
+                style={{
+                  paddingHorizontal: 10,
+                  paddingVertical: 6,
+                  borderRadius: 8,
+                  backgroundColor: matchTimeSlot === slot ? '#16A36A' : '#E2E8F0',
+                }}
+              >
+                <Text style={{ fontSize: 11, fontWeight: '800', color: matchTimeSlot === slot ? '#FFFFFF' : '#334155' }}>
+                  {slot}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <Text style={styles.toolSub}>Overs</Text>
+          <TextInput
+            style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 12, color: '#0F172A' }}
+            value={matchOvers}
+            onChangeText={setMatchOvers}
+            keyboardType="number-pad"
+          />
+          <TouchableOpacity
+            style={[styles.switchRoleBtn, { justifyContent: 'center', backgroundColor: '#16A36A' }]}
+            disabled={creatingMatch}
+            onPress={async () => {
+              if (!matchTeamA.trim() || !matchTeamB.trim()) {
+                Alert.alert('Missing Teams', 'Please enter both Team A and Team B names.');
+                return;
+              }
+              setCreatingMatch(true);
+              const ok = await createMobileMatchInSupabase({
+                teamA: matchTeamA,
+                teamB: matchTeamB,
+                venue: matchVenue,
+                overs: parseInt(matchOvers, 10) || 10,
+                umpires: matchUmpires,
+                scheduleMode: `${matchTimingMode} • ${matchTimeSlot}`,
+              });
+              setCreatingMatch(false);
+              if (ok) {
+                Alert.alert('Match Scheduled', `${matchTeamA.trim()} vs ${matchTeamB.trim()} added!`);
+                setMatchTeamA('');
+                setMatchTeamB('');
+                setMatchUmpires('');
+                setShowMatchModal(false);
+              } else {
+                Alert.alert('Failed', 'Could not schedule match. Please try again.');
+              }
+            }}
+          >
+            <Text style={[styles.switchRoleBtnText, { flex: 0, color: '#FFFFFF' }]}>
+              {creatingMatch ? 'Scheduling...' : 'Create Match Fixture'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
+    );
+  }
+
+  return (
                   <View key={p.id} style={[styles.roleOptionCard, { marginBottom: 8, borderColor: isInXI ? '#16A36A' : '#E2E8F0', borderWidth: isInXI ? 1.5 : 1 }]}>
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                       <View style={{ flex: 1 }}>
@@ -1241,7 +1753,263 @@ export default function MobileProfileScreen() {
                       { id: 'both' as const, label: 'Both' },
                     ].map((opt) => {
                       const active = regAccountRole === opt.id;
-                      return (
+                      if (showScorerModal) {
+    return (
+      <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 32 }} showsVerticalScrollIndicator={false}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
+          <TouchableOpacity
+            onPress={() => setShowScorerModal(false)}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 8, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#CBD5E1' }}
+          >
+            <Ionicons name="arrow-back" size={16} color="#102D24" />
+            <Text style={{ fontSize: 12, fontWeight: '800', color: '#102D24' }}>Back</Text>
+          </TouchableOpacity>
+          <Text style={{ fontSize: 16, fontWeight: '900', color: '#102D24' }}>Create Scorer Account</Text>
+          <View style={{ width: 60 }} />
+        </View>
+        <View style={{ backgroundColor: '#FFFFFF', borderRadius: 16, padding: 16, borderWidth: 1, borderColor: '#E2E8F0' }}>
+          <Text style={styles.toolSub}>Scorer Full Name *</Text>
+          <TextInput
+            style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, color: '#0F172A' }}
+            placeholder="Enter scorer full name"
+            value={scorerName}
+            onChangeText={setScorerName}
+          />
+          <Text style={styles.toolSub}>Scorer Email ID *</Text>
+          <TextInput
+            style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, color: '#0F172A' }}
+            placeholder="Enter scorer email address"
+            value={scorerUsername}
+            onChangeText={setScorerUsername}
+            autoCapitalize="none"
+            keyboardType="email-address"
+          />
+          <Text style={styles.toolSub}>Password *</Text>
+          <TextInput
+            style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, color: '#0F172A' }}
+            placeholder="Min 6 characters"
+            value={scorerPassword}
+            onChangeText={setScorerPassword}
+            secureTextEntry
+          />
+          <Text style={styles.toolSub}>WhatsApp / Mobile</Text>
+          <TextInput
+            style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, color: '#0F172A' }}
+            placeholder="Enter 10-digit mobile number"
+            value={scorerPhone}
+            onChangeText={setScorerPhone}
+            keyboardType="phone-pad"
+          />
+          <Text style={styles.toolSub}>Tournament Name</Text>
+          <TextInput
+            style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 12, color: '#0F172A' }}
+            placeholder="Enter tournament name"
+            value={scorerTournament}
+            onChangeText={setScorerTournament}
+          />
+          <TouchableOpacity
+            style={[styles.switchRoleBtn, { justifyContent: 'center', backgroundColor: '#16A36A' }]}
+            disabled={creatingScorer}
+            onPress={async () => {
+              if (!scorerName.trim() || !scorerUsername.trim() || scorerPassword.trim().length < 6) {
+                Alert.alert('Invalid Input', 'Enter scorer name, email ID, and min 6-char password.');
+                return;
+              }
+              setCreatingScorer(true);
+              const res = await createMobileScorerAccount({
+                name: scorerName,
+                username: scorerUsername,
+                password: scorerPassword,
+                phone: scorerPhone,
+                tournamentName: scorerTournament,
+              });
+              setCreatingScorer(false);
+              if (res.success) {
+                Alert.alert('Scorer Created', `Login ID "${scorerUsername.trim().toLowerCase()}" created successfully!`);
+                setScorerName('');
+                setScorerUsername('');
+                setScorerPassword('');
+                setScorerPhone('');
+                setShowScorerModal(false);
+              } else {
+                Alert.alert('Failed', res.error || 'Could not create scorer account.');
+              }
+            }}
+          >
+            <Text style={[styles.switchRoleBtnText, { flex: 0, color: '#FFFFFF' }]}>
+              {creatingScorer ? 'Creating...' : 'Create Scorer Account'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
+    );
+  }
+
+  if (showMatchModal) {
+    return (
+      <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 32 }} showsVerticalScrollIndicator={false}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
+          <TouchableOpacity
+            onPress={() => setShowMatchModal(false)}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 8, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#CBD5E1' }}
+          >
+            <Ionicons name="arrow-back" size={16} color="#102D24" />
+            <Text style={{ fontSize: 12, fontWeight: '800', color: '#102D24' }}>Back</Text>
+          </TouchableOpacity>
+          <Text style={{ fontSize: 16, fontWeight: '900', color: '#102D24' }}>Schedule New Match</Text>
+          <View style={{ width: 60 }} />
+        </View>
+        <View style={{ backgroundColor: '#FFFFFF', borderRadius: 16, padding: 16, borderWidth: 1, borderColor: '#E2E8F0' }}>
+          {adminRegs.filter((r) => r.status === 'approved').length > 0 && (
+            <View style={{ marginBottom: 10 }}>
+              <Text style={styles.toolSub}>Tap Approved Teams (Quick Select)</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingVertical: 4 }}>
+                {adminRegs
+                  .filter((r) => r.status === 'approved')
+                  .map((r) => (
+                    <TouchableOpacity
+                      key={r.id}
+                      onPress={() => {
+                        if (!matchTeamA) setMatchTeamA(r.team_name);
+                        else if (!matchTeamB && r.team_name !== matchTeamA) setMatchTeamB(r.team_name);
+                        else setMatchTeamA(r.team_name);
+                      }}
+                      style={{
+                        paddingHorizontal: 10,
+                        paddingVertical: 6,
+                        borderRadius: 8,
+                        backgroundColor:
+                          matchTeamA === r.team_name || matchTeamB === r.team_name ? '#16A36A' : '#ECFDF5',
+                        borderWidth: 1,
+                        borderColor: '#16A36A',
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 11,
+                          fontWeight: '800',
+                          color: matchTeamA === r.team_name || matchTeamB === r.team_name ? '#FFFFFF' : '#102D24',
+                        }}
+                      >
+                        {r.team_name}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+              </ScrollView>
+            </View>
+          )}
+          <Text style={styles.toolSub}>Team A Name *</Text>
+          <TextInput
+            style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, color: '#0F172A' }}
+            placeholder="Enter Team A name"
+            value={matchTeamA}
+            onChangeText={setMatchTeamA}
+          />
+          <Text style={styles.toolSub}>Team B Name *</Text>
+          <TextInput
+            style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, color: '#0F172A' }}
+            placeholder="Enter Team B name"
+            value={matchTeamB}
+            onChangeText={setMatchTeamB}
+          />
+          <Text style={styles.toolSub}>Ground / Venue</Text>
+          <TextInput
+            style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, color: '#0F172A' }}
+            placeholder="Enter ground / venue"
+            value={matchVenue}
+            onChangeText={setMatchVenue}
+          />
+          <Text style={styles.toolSub}>Field Umpire(s) Name (Optional — No ID Needed)</Text>
+          <TextInput
+            style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, color: '#0F172A' }}
+            placeholder="Enter umpire names"
+            value={matchUmpires}
+            onChangeText={setMatchUmpires}
+          />
+          <Text style={styles.toolSub}>Match Timing &amp; Lighting Mode</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
+            {(['Day', 'Day-Night', 'Night', 'Multi-Day Daily'] as const).map((mode) => (
+              <TouchableOpacity
+                key={mode}
+                onPress={() => setMatchTimingMode(mode)}
+                style={{
+                  paddingHorizontal: 10,
+                  paddingVertical: 6,
+                  borderRadius: 8,
+                  backgroundColor: matchTimingMode === mode ? '#102D24' : '#E2E8F0',
+                }}
+              >
+                <Text style={{ fontSize: 11, fontWeight: '800', color: matchTimingMode === mode ? '#FFFFFF' : '#334155' }}>
+                  {mode}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <Text style={styles.toolSub}>Match Time Slot</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
+            {(['09:00 AM', '01:30 PM', '04:00 PM', '07:30 PM'] as const).map((slot) => (
+              <TouchableOpacity
+                key={slot}
+                onPress={() => setMatchTimeSlot(slot)}
+                style={{
+                  paddingHorizontal: 10,
+                  paddingVertical: 6,
+                  borderRadius: 8,
+                  backgroundColor: matchTimeSlot === slot ? '#16A36A' : '#E2E8F0',
+                }}
+              >
+                <Text style={{ fontSize: 11, fontWeight: '800', color: matchTimeSlot === slot ? '#FFFFFF' : '#334155' }}>
+                  {slot}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <Text style={styles.toolSub}>Overs</Text>
+          <TextInput
+            style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 12, color: '#0F172A' }}
+            value={matchOvers}
+            onChangeText={setMatchOvers}
+            keyboardType="number-pad"
+          />
+          <TouchableOpacity
+            style={[styles.switchRoleBtn, { justifyContent: 'center', backgroundColor: '#16A36A' }]}
+            disabled={creatingMatch}
+            onPress={async () => {
+              if (!matchTeamA.trim() || !matchTeamB.trim()) {
+                Alert.alert('Missing Teams', 'Please enter both Team A and Team B names.');
+                return;
+              }
+              setCreatingMatch(true);
+              const ok = await createMobileMatchInSupabase({
+                teamA: matchTeamA,
+                teamB: matchTeamB,
+                venue: matchVenue,
+                overs: parseInt(matchOvers, 10) || 10,
+                umpires: matchUmpires,
+                scheduleMode: `${matchTimingMode} • ${matchTimeSlot}`,
+              });
+              setCreatingMatch(false);
+              if (ok) {
+                Alert.alert('Match Scheduled', `${matchTeamA.trim()} vs ${matchTeamB.trim()} added!`);
+                setMatchTeamA('');
+                setMatchTeamB('');
+                setMatchUmpires('');
+                setShowMatchModal(false);
+              } else {
+                Alert.alert('Failed', 'Could not schedule match. Please try again.');
+              }
+            }}
+          >
+            <Text style={[styles.switchRoleBtnText, { flex: 0, color: '#FFFFFF' }]}>
+              {creatingMatch ? 'Scheduling...' : 'Create Match Fixture'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
+    );
+  }
+
+  return (
                         <TouchableOpacity
                           key={opt.id}
                           style={{
@@ -1790,99 +2558,6 @@ export default function MobileProfileScreen() {
         </View>
       </Modal>
 
-      {/* Tournament Host / Admin: Create Scorer Login ID Modal */}
-      <Modal
-        visible={showScorerModal}
-        animationType="slide"
-        transparent={true}
-        onRequestClose={() => setShowScorerModal(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Create Scorer Account</Text>
-              <TouchableOpacity onPress={() => setShowScorerModal(false)}>
-                <Ionicons name="close" size={24} color="#1E293B" />
-              </TouchableOpacity>
-            </View>
-            <ScrollView style={styles.modalScroll}>
-              <Text style={styles.toolSub}>Scorer Full Name *</Text>
-              <TextInput
-                style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, color: '#0F172A' }}
-                placeholder="Enter scorer full name"
-                value={scorerName}
-                onChangeText={setScorerName}
-              />
-              <Text style={styles.toolSub}>Scorer Email ID *</Text>
-              <TextInput
-                style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, color: '#0F172A' }}
-                placeholder="Enter scorer email address"
-                value={scorerUsername}
-                onChangeText={setScorerUsername}
-                autoCapitalize="none"
-                keyboardType="email-address"
-              />
-              <Text style={styles.toolSub}>Password *</Text>
-              <TextInput
-                style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, color: '#0F172A' }}
-                placeholder="Min 6 characters"
-                value={scorerPassword}
-                onChangeText={setScorerPassword}
-                secureTextEntry
-              />
-              <Text style={styles.toolSub}>WhatsApp / Mobile</Text>
-              <TextInput
-                style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, color: '#0F172A' }}
-                placeholder="Enter 10-digit mobile number"
-                value={scorerPhone}
-                onChangeText={setScorerPhone}
-                keyboardType="phone-pad"
-              />
-              <Text style={styles.toolSub}>Tournament Name</Text>
-              <TextInput
-                style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 12, color: '#0F172A' }}
-                placeholder="Enter tournament name"
-                value={scorerTournament}
-                onChangeText={setScorerTournament}
-              />
-              <TouchableOpacity
-                style={[styles.switchRoleBtn, { justifyContent: 'center', backgroundColor: '#16A36A' }]}
-                disabled={creatingScorer}
-                onPress={async () => {
-                  if (!scorerName.trim() || !scorerUsername.trim() || scorerPassword.trim().length < 6) {
-                    Alert.alert('Invalid Input', 'Enter scorer name, email ID, and min 6-char password.');
-                    return;
-                  }
-                  setCreatingScorer(true);
-                  const res = await createMobileScorerAccount({
-                    name: scorerName,
-                    username: scorerUsername,
-                    password: scorerPassword,
-                    phone: scorerPhone,
-                    tournamentName: scorerTournament,
-                  });
-                  setCreatingScorer(false);
-                  if (res.success) {
-                    Alert.alert('Scorer Created', `Login ID "${scorerUsername.trim().toLowerCase()}" created successfully!`);
-                    setScorerName('');
-                    setScorerUsername('');
-                    setScorerPassword('');
-                    setScorerPhone('');
-                    setShowScorerModal(false);
-                  } else {
-                    Alert.alert('Failed', res.error || 'Could not create scorer account.');
-                  }
-                }}
-              >
-                <Text style={[styles.switchRoleBtnText, { flex: 0, color: '#FFFFFF' }]}>
-                  {creatingScorer ? 'Creating...' : 'Create Scorer Account'}
-                </Text>
-              </TouchableOpacity>
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
-
       {/* Admin Control Center Modal (Approve / Reject / Edit / Delete) */}
       <Modal
         visible={showAdminModal}
@@ -2350,7 +3025,263 @@ export default function MobileProfileScreen() {
                           ] as const
                         ).map((r) => {
                           const active = acc.role === r.id;
-                          return (
+                          if (showScorerModal) {
+    return (
+      <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 32 }} showsVerticalScrollIndicator={false}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
+          <TouchableOpacity
+            onPress={() => setShowScorerModal(false)}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 8, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#CBD5E1' }}
+          >
+            <Ionicons name="arrow-back" size={16} color="#102D24" />
+            <Text style={{ fontSize: 12, fontWeight: '800', color: '#102D24' }}>Back</Text>
+          </TouchableOpacity>
+          <Text style={{ fontSize: 16, fontWeight: '900', color: '#102D24' }}>Create Scorer Account</Text>
+          <View style={{ width: 60 }} />
+        </View>
+        <View style={{ backgroundColor: '#FFFFFF', borderRadius: 16, padding: 16, borderWidth: 1, borderColor: '#E2E8F0' }}>
+          <Text style={styles.toolSub}>Scorer Full Name *</Text>
+          <TextInput
+            style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, color: '#0F172A' }}
+            placeholder="Enter scorer full name"
+            value={scorerName}
+            onChangeText={setScorerName}
+          />
+          <Text style={styles.toolSub}>Scorer Email ID *</Text>
+          <TextInput
+            style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, color: '#0F172A' }}
+            placeholder="Enter scorer email address"
+            value={scorerUsername}
+            onChangeText={setScorerUsername}
+            autoCapitalize="none"
+            keyboardType="email-address"
+          />
+          <Text style={styles.toolSub}>Password *</Text>
+          <TextInput
+            style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, color: '#0F172A' }}
+            placeholder="Min 6 characters"
+            value={scorerPassword}
+            onChangeText={setScorerPassword}
+            secureTextEntry
+          />
+          <Text style={styles.toolSub}>WhatsApp / Mobile</Text>
+          <TextInput
+            style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, color: '#0F172A' }}
+            placeholder="Enter 10-digit mobile number"
+            value={scorerPhone}
+            onChangeText={setScorerPhone}
+            keyboardType="phone-pad"
+          />
+          <Text style={styles.toolSub}>Tournament Name</Text>
+          <TextInput
+            style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 12, color: '#0F172A' }}
+            placeholder="Enter tournament name"
+            value={scorerTournament}
+            onChangeText={setScorerTournament}
+          />
+          <TouchableOpacity
+            style={[styles.switchRoleBtn, { justifyContent: 'center', backgroundColor: '#16A36A' }]}
+            disabled={creatingScorer}
+            onPress={async () => {
+              if (!scorerName.trim() || !scorerUsername.trim() || scorerPassword.trim().length < 6) {
+                Alert.alert('Invalid Input', 'Enter scorer name, email ID, and min 6-char password.');
+                return;
+              }
+              setCreatingScorer(true);
+              const res = await createMobileScorerAccount({
+                name: scorerName,
+                username: scorerUsername,
+                password: scorerPassword,
+                phone: scorerPhone,
+                tournamentName: scorerTournament,
+              });
+              setCreatingScorer(false);
+              if (res.success) {
+                Alert.alert('Scorer Created', `Login ID "${scorerUsername.trim().toLowerCase()}" created successfully!`);
+                setScorerName('');
+                setScorerUsername('');
+                setScorerPassword('');
+                setScorerPhone('');
+                setShowScorerModal(false);
+              } else {
+                Alert.alert('Failed', res.error || 'Could not create scorer account.');
+              }
+            }}
+          >
+            <Text style={[styles.switchRoleBtnText, { flex: 0, color: '#FFFFFF' }]}>
+              {creatingScorer ? 'Creating...' : 'Create Scorer Account'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
+    );
+  }
+
+  if (showMatchModal) {
+    return (
+      <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 32 }} showsVerticalScrollIndicator={false}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
+          <TouchableOpacity
+            onPress={() => setShowMatchModal(false)}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 8, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#CBD5E1' }}
+          >
+            <Ionicons name="arrow-back" size={16} color="#102D24" />
+            <Text style={{ fontSize: 12, fontWeight: '800', color: '#102D24' }}>Back</Text>
+          </TouchableOpacity>
+          <Text style={{ fontSize: 16, fontWeight: '900', color: '#102D24' }}>Schedule New Match</Text>
+          <View style={{ width: 60 }} />
+        </View>
+        <View style={{ backgroundColor: '#FFFFFF', borderRadius: 16, padding: 16, borderWidth: 1, borderColor: '#E2E8F0' }}>
+          {adminRegs.filter((r) => r.status === 'approved').length > 0 && (
+            <View style={{ marginBottom: 10 }}>
+              <Text style={styles.toolSub}>Tap Approved Teams (Quick Select)</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingVertical: 4 }}>
+                {adminRegs
+                  .filter((r) => r.status === 'approved')
+                  .map((r) => (
+                    <TouchableOpacity
+                      key={r.id}
+                      onPress={() => {
+                        if (!matchTeamA) setMatchTeamA(r.team_name);
+                        else if (!matchTeamB && r.team_name !== matchTeamA) setMatchTeamB(r.team_name);
+                        else setMatchTeamA(r.team_name);
+                      }}
+                      style={{
+                        paddingHorizontal: 10,
+                        paddingVertical: 6,
+                        borderRadius: 8,
+                        backgroundColor:
+                          matchTeamA === r.team_name || matchTeamB === r.team_name ? '#16A36A' : '#ECFDF5',
+                        borderWidth: 1,
+                        borderColor: '#16A36A',
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 11,
+                          fontWeight: '800',
+                          color: matchTeamA === r.team_name || matchTeamB === r.team_name ? '#FFFFFF' : '#102D24',
+                        }}
+                      >
+                        {r.team_name}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+              </ScrollView>
+            </View>
+          )}
+          <Text style={styles.toolSub}>Team A Name *</Text>
+          <TextInput
+            style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, color: '#0F172A' }}
+            placeholder="Enter Team A name"
+            value={matchTeamA}
+            onChangeText={setMatchTeamA}
+          />
+          <Text style={styles.toolSub}>Team B Name *</Text>
+          <TextInput
+            style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, color: '#0F172A' }}
+            placeholder="Enter Team B name"
+            value={matchTeamB}
+            onChangeText={setMatchTeamB}
+          />
+          <Text style={styles.toolSub}>Ground / Venue</Text>
+          <TextInput
+            style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, color: '#0F172A' }}
+            placeholder="Enter ground / venue"
+            value={matchVenue}
+            onChangeText={setMatchVenue}
+          />
+          <Text style={styles.toolSub}>Field Umpire(s) Name (Optional — No ID Needed)</Text>
+          <TextInput
+            style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, color: '#0F172A' }}
+            placeholder="Enter umpire names"
+            value={matchUmpires}
+            onChangeText={setMatchUmpires}
+          />
+          <Text style={styles.toolSub}>Match Timing &amp; Lighting Mode</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
+            {(['Day', 'Day-Night', 'Night', 'Multi-Day Daily'] as const).map((mode) => (
+              <TouchableOpacity
+                key={mode}
+                onPress={() => setMatchTimingMode(mode)}
+                style={{
+                  paddingHorizontal: 10,
+                  paddingVertical: 6,
+                  borderRadius: 8,
+                  backgroundColor: matchTimingMode === mode ? '#102D24' : '#E2E8F0',
+                }}
+              >
+                <Text style={{ fontSize: 11, fontWeight: '800', color: matchTimingMode === mode ? '#FFFFFF' : '#334155' }}>
+                  {mode}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <Text style={styles.toolSub}>Match Time Slot</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
+            {(['09:00 AM', '01:30 PM', '04:00 PM', '07:30 PM'] as const).map((slot) => (
+              <TouchableOpacity
+                key={slot}
+                onPress={() => setMatchTimeSlot(slot)}
+                style={{
+                  paddingHorizontal: 10,
+                  paddingVertical: 6,
+                  borderRadius: 8,
+                  backgroundColor: matchTimeSlot === slot ? '#16A36A' : '#E2E8F0',
+                }}
+              >
+                <Text style={{ fontSize: 11, fontWeight: '800', color: matchTimeSlot === slot ? '#FFFFFF' : '#334155' }}>
+                  {slot}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <Text style={styles.toolSub}>Overs</Text>
+          <TextInput
+            style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 12, color: '#0F172A' }}
+            value={matchOvers}
+            onChangeText={setMatchOvers}
+            keyboardType="number-pad"
+          />
+          <TouchableOpacity
+            style={[styles.switchRoleBtn, { justifyContent: 'center', backgroundColor: '#16A36A' }]}
+            disabled={creatingMatch}
+            onPress={async () => {
+              if (!matchTeamA.trim() || !matchTeamB.trim()) {
+                Alert.alert('Missing Teams', 'Please enter both Team A and Team B names.');
+                return;
+              }
+              setCreatingMatch(true);
+              const ok = await createMobileMatchInSupabase({
+                teamA: matchTeamA,
+                teamB: matchTeamB,
+                venue: matchVenue,
+                overs: parseInt(matchOvers, 10) || 10,
+                umpires: matchUmpires,
+                scheduleMode: `${matchTimingMode} • ${matchTimeSlot}`,
+              });
+              setCreatingMatch(false);
+              if (ok) {
+                Alert.alert('Match Scheduled', `${matchTeamA.trim()} vs ${matchTeamB.trim()} added!`);
+                setMatchTeamA('');
+                setMatchTeamB('');
+                setMatchUmpires('');
+                setShowMatchModal(false);
+              } else {
+                Alert.alert('Failed', 'Could not schedule match. Please try again.');
+              }
+            }}
+          >
+            <Text style={[styles.switchRoleBtnText, { flex: 0, color: '#FFFFFF' }]}>
+              {creatingMatch ? 'Scheduling...' : 'Create Match Fixture'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
+    );
+  }
+
+  return (
                             <TouchableOpacity
                               key={r.id}
                               style={{
@@ -2409,169 +3340,6 @@ export default function MobileProfileScreen() {
         </View>
       </Modal>
 
-      {/* Host / Admin: Schedule New Match Modal */}
-      <Modal
-        visible={showMatchModal}
-        animationType="slide"
-        transparent={true}
-        onRequestClose={() => setShowMatchModal(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Schedule New Match</Text>
-              <TouchableOpacity onPress={() => setShowMatchModal(false)}>
-                <Ionicons name="close" size={24} color="#1E293B" />
-              </TouchableOpacity>
-            </View>
-            <ScrollView style={styles.modalScroll}>
-              {adminRegs.filter((r) => r.status === 'approved').length > 0 && (
-                <View style={{ marginBottom: 10 }}>
-                  <Text style={styles.toolSub}>Tap Approved Teams (Quick Select)</Text>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingVertical: 4 }}>
-                    {adminRegs
-                      .filter((r) => r.status === 'approved')
-                      .map((r) => (
-                        <TouchableOpacity
-                          key={r.id}
-                          onPress={() => {
-                            if (!matchTeamA) setMatchTeamA(r.team_name);
-                            else if (!matchTeamB && r.team_name !== matchTeamA) setMatchTeamB(r.team_name);
-                            else setMatchTeamA(r.team_name);
-                          }}
-                          style={{
-                            paddingHorizontal: 10,
-                            paddingVertical: 6,
-                            borderRadius: 8,
-                            backgroundColor:
-                              matchTeamA === r.team_name || matchTeamB === r.team_name ? '#16A36A' : '#ECFDF5',
-                            borderWidth: 1,
-                            borderColor: '#16A36A',
-                          }}
-                        >
-                          <Text
-                            style={{
-                              fontSize: 11,
-                              fontWeight: '800',
-                              color: matchTeamA === r.team_name || matchTeamB === r.team_name ? '#FFFFFF' : '#102D24',
-                            }}
-                          >
-                            {r.team_name}
-                          </Text>
-                        </TouchableOpacity>
-                      ))}
-                  </ScrollView>
-                </View>
-              )}
-              <Text style={styles.toolSub}>Team A Name *</Text>
-              <TextInput
-                style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, color: '#0F172A' }}
-                placeholder="Enter Team A name"
-                value={matchTeamA}
-                onChangeText={setMatchTeamA}
-              />
-              <Text style={styles.toolSub}>Team B Name *</Text>
-              <TextInput
-                style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, color: '#0F172A' }}
-                placeholder="Enter Team B name"
-                value={matchTeamB}
-                onChangeText={setMatchTeamB}
-              />
-              <Text style={styles.toolSub}>Ground / Venue</Text>
-              <TextInput
-                style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, color: '#0F172A' }}
-                value={matchVenue}
-                onChangeText={setMatchVenue}
-              />
-              <Text style={styles.toolSub}>Field Umpire(s) Name (Optional — No ID Needed)</Text>
-              <TextInput
-                style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, color: '#0F172A' }}
-                placeholder="Enter umpire names"
-                value={matchUmpires}
-                onChangeText={setMatchUmpires}
-              />
-              <Text style={styles.toolSub}>Match Timing &amp; Lighting Mode</Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
-                {(['Day', 'Day-Night', 'Night', 'Multi-Day Daily'] as const).map((mode) => (
-                  <TouchableOpacity
-                    key={mode}
-                    onPress={() => setMatchTimingMode(mode)}
-                    style={{
-                      paddingHorizontal: 10,
-                      paddingVertical: 6,
-                      borderRadius: 8,
-                      backgroundColor: matchTimingMode === mode ? '#102D24' : '#E2E8F0',
-                    }}
-                  >
-                    <Text style={{ fontSize: 11, fontWeight: '800', color: matchTimingMode === mode ? '#FFFFFF' : '#334155' }}>
-                      {mode}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-              <Text style={styles.toolSub}>Match Time Slot</Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
-                {(['09:00 AM', '01:30 PM', '04:00 PM', '07:30 PM'] as const).map((slot) => (
-                  <TouchableOpacity
-                    key={slot}
-                    onPress={() => setMatchTimeSlot(slot)}
-                    style={{
-                      paddingHorizontal: 10,
-                      paddingVertical: 6,
-                      borderRadius: 8,
-                      backgroundColor: matchTimeSlot === slot ? '#16A36A' : '#E2E8F0',
-                    }}
-                  >
-                    <Text style={{ fontSize: 11, fontWeight: '800', color: matchTimeSlot === slot ? '#FFFFFF' : '#334155' }}>
-                      {slot}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-              <Text style={styles.toolSub}>Overs</Text>
-              <TextInput
-                style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 12, color: '#0F172A' }}
-                value={matchOvers}
-                onChangeText={setMatchOvers}
-                keyboardType="number-pad"
-              />
-              <TouchableOpacity
-                style={[styles.switchRoleBtn, { justifyContent: 'center', backgroundColor: '#16A36A' }]}
-                disabled={creatingMatch}
-                onPress={async () => {
-                  if (!matchTeamA.trim() || !matchTeamB.trim()) {
-                    Alert.alert('Missing Teams', 'Please enter both Team A and Team B names.');
-                    return;
-                  }
-                  setCreatingMatch(true);
-                  const ok = await createMobileMatchInSupabase({
-                    teamA: matchTeamA,
-                    teamB: matchTeamB,
-                    venue: matchVenue,
-                    overs: parseInt(matchOvers, 10) || 10,
-                    umpires: matchUmpires,
-                    scheduleMode: `${matchTimingMode} • ${matchTimeSlot}`,
-                  });
-                  setCreatingMatch(false);
-                  if (ok) {
-                    Alert.alert('Match Scheduled', `${matchTeamA.trim()} vs ${matchTeamB.trim()} added!`);
-                    setMatchTeamA('');
-                    setMatchTeamB('');
-                    setMatchUmpires('');
-                    setShowMatchModal(false);
-                  } else {
-                    Alert.alert('Failed', 'Could not schedule match. Please try again.');
-                  }
-                }}
-              >
-                <Text style={[styles.switchRoleBtnText, { flex: 0, color: '#FFFFFF' }]}>
-                  {creatingMatch ? 'Scheduling...' : 'Create Match Fixture'}
-                </Text>
-              </TouchableOpacity>
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
     </ScrollView>
   );
 }

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import AccountSettingsModal from '../../../components/AccountSettingsModal';
 import {
   Activity,
   LayoutDashboard,
@@ -46,6 +47,7 @@ import RoleRestrictedNotice from '../../../components/RoleRestrictedNotice';
 export default function ScorerDashboardPage() {
   const { branding } = useSiteBranding();
   const [session, setSession] = useState<UserSession | null>(null);
+  const [editProfileOpen, setEditProfileOpen] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [posterModalOpen, setPosterModalOpen] = useState(false);
@@ -250,6 +252,13 @@ export default function ScorerDashboardPage() {
             <Activity size={14} />
             <span>{liveAssignedMatches[0]?.id ? 'Open Live Console' : 'View Matches'}</span>
           </Link>
+          <button
+            type="button"
+            onClick={() => setEditProfileOpen(true)}
+            className="flex items-center gap-1 bg-emerald-800 hover:bg-emerald-700 text-white font-bold px-2.5 py-1.5 rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <span>Edit Profile</span>
+          </button>
           <button
             onClick={handleLogout}
             className="flex items-center gap-1 bg-red-600/80 hover:bg-red-700 text-white font-bold px-2.5 py-1.5 rounded-xl transition-colors whitespace-nowrap shrink-0"
@@ -865,15 +874,23 @@ export default function ScorerDashboardPage() {
       <DigitalTossModal
         isOpen={digitalTossOpen}
         onClose={() => setDigitalTossOpen(false)}
-        team1Name="Mahagama Royals"
-        team2Name="Sarotiya Super Kings"
-        matchTitle="SPL 2026 • Match 7"
+        team1Name={liveAssignedMatches[0]?.team1 || 'Team A'}
+        team2Name={liveAssignedMatches[0]?.team2 || 'Team B'}
+        matchTitle={session?.tournamentName || 'Tournament Coin Toss'}
         onTossComplete={({ winnerTeam, decision }) => {
           setTossWinner(winnerTeam);
           setTossDecision(decision);
           setSyncStatus(`Toss recorded: ${winnerTeam} chose to ${decision} first.`);
         }}
       />
+
+      {editProfileOpen && session && (
+        <AccountSettingsModal
+          session={session}
+          onClose={() => setEditProfileOpen(false)}
+          onUpdated={(updated) => setSession(updated)}
+        />
+      )}
     </div>
   );
 }

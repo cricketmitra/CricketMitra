@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import AccountSettingsModal from '../../../components/AccountSettingsModal';
 import {
   UserCheck,
   LayoutDashboard,
@@ -47,6 +48,7 @@ import { supabase, isSupabaseConfigured, saveWebUserAvatar } from '../../../lib/
 export default function PlayerDashboardPage() {
   const { branding } = useSiteBranding();
   const [session, setSession] = useState<UserSession | null>(null);
+  const [editProfileOpen, setEditProfileOpen] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [idModalOpen, setIdModalOpen] = useState(false);
@@ -209,6 +211,13 @@ export default function PlayerDashboardPage() {
           >
             <ShieldCheck size={14} />
             <span>Digital ID Pass</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setEditProfileOpen(true)}
+            className="flex items-center gap-1.5 bg-emerald-800 hover:bg-emerald-700 text-white font-bold px-3 py-1.5 rounded-xl transition-colors cursor-pointer"
+          >
+            <span>Edit Profile</span>
           </button>
           <button
             onClick={handleLogout}
@@ -1011,6 +1020,13 @@ export default function PlayerDashboardPage() {
           );
         })}
       </nav>
+      {editProfileOpen && session && (
+        <AccountSettingsModal
+          session={session}
+          onClose={() => setEditProfileOpen(false)}
+          onUpdated={(updated) => setSession(updated)}
+        />
+      )}
     </div>
   );
 }

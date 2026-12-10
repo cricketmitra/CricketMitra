@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import AccountSettingsModal from '../../../components/AccountSettingsModal';
 import {
   Users,
   LayoutDashboard,
@@ -54,6 +55,7 @@ import RoleRestrictedNotice from '../../../components/RoleRestrictedNotice';
 export default function TeamCaptainDashboardPage() {
   const { branding } = useSiteBranding();
   const [session, setSession] = useState<UserSession | null>(null);
+  const [editProfileOpen, setEditProfileOpen] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [cardModalOpen, setCardModalOpen] = useState(false);
@@ -559,6 +561,13 @@ export default function TeamCaptainDashboardPage() {
           >
             <UserPlus size={14} />
             <span>Enroll Player</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setEditProfileOpen(true)}
+            className="flex items-center gap-1.5 bg-emerald-800 hover:bg-emerald-700 text-white font-bold px-3 py-1.5 rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <span>Edit Profile</span>
           </button>
           <button
             onClick={handleLogout}
@@ -2066,6 +2075,13 @@ export default function TeamCaptainDashboardPage() {
           );
         })}
       </nav>
+      {editProfileOpen && session && (
+        <AccountSettingsModal
+          session={session}
+          onClose={() => setEditProfileOpen(false)}
+          onUpdated={(updated) => setSession(updated)}
+        />
+      )}
     </div>
   );
 }
