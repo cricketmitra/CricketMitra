@@ -170,6 +170,26 @@ export default function OrganizerDashboardPage() {
     superOver: true,
   });
 
+  const DASHBOARD_RULES_CATALOG = [
+    { id: 'no_lbw', en: 'No LBW rule applicable for tennis/tape-ball matches.', hi: 'टेनिस व टेप-बॉल मैचों में LBW आउट मान्य नहीं होगा।', defaultOn: true },
+    { id: 'free_hit', en: 'Free hit applies on all front-foot and height no-balls.', hi: 'सभी फ्रंट-फुट व हाइट नो-बॉल पर अगली गेंद फ्री हिट रहेगी।', defaultOn: true },
+    { id: 'max_bowler_ov', en: 'Maximum overs per bowler applies according to match length.', hi: 'प्रति गेंदबाज अधिकतम ओवर सीमा मैच के अनुसार लागू होगी।', defaultOn: true },
+    { id: 'umpire_final', en: 'Field umpire decision is final and binding on all participating squads.', hi: 'मैदान पर अंपायरों का निर्णय अंतिम एवं सर्वमान्य होगा।', defaultOn: true },
+    { id: 'report_30m', en: 'Both teams must report 30 minutes before official match time.', hi: 'दोनों टीमों को निर्धारित समय से 30 मिनट पूर्व मैदान पर उपस्थित होना अनिवार्य है।', defaultOn: true },
+    { id: 'super_over', en: 'Tied matches will be decided via a 1-over Super Over.', hi: 'मैच टाई होने पर 1 ओवर का सुपर ओवर खेला जाएगा।', defaultOn: true },
+    { id: 'walkover_forfeit', en: 'Any team abandoning a match midway or disputing official decisions forfeits the match (Walkover) and entry fee.', hi: 'मैच बीच में छोड़ने या विवाद करने वाली टीम को वॉकओवर (हार) माना जाएगा और एंट्री फीस जब्त होगी।', defaultOn: true },
+    { id: 'single_team_player', en: 'A player cannot represent more than one team in this tournament.', hi: 'एक खिलाड़ी इस टूर्नामेंट में एक से अधिक टीमों से नहीं खेल सकता।', defaultOn: true },
+    { id: 'id_proof', en: 'Players must carry valid photo ID proof for ground verification if requested.', hi: 'आवश्यकता पड़ने पर खिलाड़ियों को ग्राउंड पर वैध फोटो पहचान पत्र दिखाना होगा।', defaultOn: true },
+    { id: 'toss_15m', en: 'Coin toss will be conducted 15 minutes prior to start; late teams may face overs deduction.', hi: 'मैच शुरू होने से 15 मिनट पहले टॉस होगा; देरी करने वाली टीम के ओवर काटे जा सकते हैं।', defaultOn: true },
+    { id: 'last_man', en: 'Last-man batting is allowed if only one batter remains.', hi: 'अंतिम एक बल्लेबाज शेष रहने पर भी बल्लेबाजी जारी रखने की अनुमति होगी।', defaultOn: false },
+    { id: 'night_dew', en: 'Wet ball towel wiping or replacement is permitted after 5 overs in night/dew matches.', hi: 'रात्रि/ओस वाले मैचों में 5 ओवर के बाद गीली गेंद पोंछने या बदलने की अनुमति होगी।', defaultOn: false },
+    { id: 'box_boundary', en: 'Local ground wall/tree boundary rules apply as briefed before toss.', hi: 'टॉस से पहले बताए गए स्थानीय ग्राउंड/दीवार बाउंड्री नियम लागू होंगे।', defaultOn: false },
+    { id: 'mankad', en: 'Non-striker run-out (backing up too far) is legal as per ICC laws.', hi: 'गेंद फेंकने से पहले क्रीज से बाहर निकलने पर नॉन-स्ट्राइकर रन-आउट मान्य होगा।', defaultOn: false },
+  ];
+  const [selectedDashboardRuleIds, setSelectedDashboardRuleIds] = useState<string[]>(
+    DASHBOARD_RULES_CATALOG.filter((r) => r.defaultOn).map((r) => r.id)
+  );
+
   // Organizer Settings State
   const [organizerClubName, setOrganizerClubName] = useState('');
   const [organizerGroundName, setOrganizerGroundName] = useState('');
@@ -2838,63 +2858,198 @@ export default function OrganizerDashboardPage() {
                 </div>
               </div>
 
-              {/* Full Tournament Ground Rules Checklist */}
+              {/* System-Enforced Governance & Entry Rules (All in One Place) */}
+              <div className="p-5 rounded-2xl bg-[#F4F7F5] border border-slate-200 space-y-4">
+                <div>
+                  <h3 className="text-sm font-black text-[#102D24]">System-Enforced Governance &amp; Registration Rules</h3>
+                  <p className="text-[11px] text-slate-500">
+                    Manage all tournament entry, re-entry, fair-play, and approval rules from one place.
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <div className="bg-white p-3.5 rounded-xl border border-slate-200 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-black text-[#102D24]">1. Defeated Team Re-Entry Allowed?</span>
+                      <select
+                        value={allowReentrySetting ? 'yes' : 'no'}
+                        onChange={(e) => setAllowReentrySetting(e.target.value === 'yes')}
+                        className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white font-bold text-xs"
+                      >
+                        <option value="no">No (Strict Knockout)</option>
+                        <option value="yes">Yes (Re-Entry Allowed)</option>
+                      </select>
+                    </div>
+                    <p className="text-[11px] text-slate-500">
+                      अगर &apos;No&apos; है तो हारने के बाद कोई भी टीम दोबारा रजिस्टर नहीं कर पाएगी।
+                    </p>
+                  </div>
+
+                  <div className="bg-white p-3.5 rounded-xl border border-slate-200 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-black text-[#102D24]">2. Multi-Team Player Rule</span>
+                      <select
+                        value={allowMultiTeamPlayerSetting ? 'yes' : 'no'}
+                        onChange={(e) => setAllowMultiTeamPlayerSetting(e.target.value === 'yes')}
+                        className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white font-bold text-xs"
+                      >
+                        <option value="no">Disallow (1 Player = 1 Team)</option>
+                        <option value="yes">Allow Multiple Teams</option>
+                      </select>
+                    </div>
+                    <p className="text-[11px] text-slate-500">
+                      Disallow होने पर एक खिलाड़ी एक ही टूर्नामेंट में 2 टीमों से नहीं खेल सकता।
+                    </p>
+                  </div>
+
+                  <label className="bg-white p-3.5 rounded-xl border border-slate-200 flex items-center justify-between gap-2 cursor-pointer">
+                    <div>
+                      <div className="font-black text-[#102D24]">Auto-Approve Team Registrations</div>
+                      <div className="text-[11px] text-slate-500">Skip manual UTR approval if enabled</div>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={autoApproveTeams}
+                      onChange={(e) => setAutoApproveTeams(e.target.checked)}
+                      className="w-4 h-4 text-[#16A36A] rounded"
+                    />
+                  </label>
+
+                  <label className="bg-white p-3.5 rounded-xl border border-slate-200 flex items-center justify-between gap-2 cursor-pointer">
+                    <div>
+                      <div className="font-black text-[#102D24]">Allow Ground Cash Payment</div>
+                      <div className="text-[11px] text-slate-500">Teams can pay remaining balance at toss</div>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={allowGroundCash}
+                      onChange={(e) => setAllowGroundCash(e.target.checked)}
+                      className="w-4 h-4 text-[#16A36A] rounded"
+                    />
+                  </label>
+                </div>
+              </div>
+
+              {/* Full Tournament Ground Rules Checklist (All 14 Bilingual Rules) */}
               <div className="p-5 rounded-2xl bg-emerald-50/60 border border-emerald-200 space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
-                    <h3 className="text-sm font-black text-[#102D24]">Standard Tournament &amp; Ground Rules</h3>
+                    <h3 className="text-sm font-black text-[#102D24]">
+                      All Ground &amp; Match Rules ({selectedDashboardRuleIds.length} active)
+                    </h3>
                     <p className="text-[11px] text-slate-500">
-                      All active ground rules shown on tournament pages and team registration forms.
+                      Tick or untick any rule (English + Hindi) and click Save All Rules to apply immediately.
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      const activeTourn = myTournaments[0];
-                      if (activeTourn && isSupabaseConfigured && supabase) {
-                        await supabase
-                          .from('tournaments')
-                          .update({
-                            overs: rulesPreset.oversPerInnings,
-                            ball_type: rulesPreset.ballType,
-                            updated_at: new Date().toISOString(),
-                          })
-                          .eq('id', activeTourn.id);
-                      }
-                      setNotificationStatus('Tournament rules & match format saved!');
-                      setTimeout(() => setNotificationStatus(null), 3000);
-                    }}
-                    className="px-4 py-2 rounded-xl bg-[#16A36A] text-white text-xs font-black cursor-pointer self-start sm:self-auto"
-                  >
-                    Save Rules
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedDashboardRuleIds(DASHBOARD_RULES_CATALOG.map((r) => r.id))}
+                      className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-emerald-700 text-xs font-bold cursor-pointer"
+                    >
+                      Select All
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedDashboardRuleIds(DASHBOARD_RULES_CATALOG.filter((r) => r.defaultOn).map((r) => r.id))}
+                      className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 text-xs font-bold cursor-pointer"
+                    >
+                      Reset Default
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const picked = DASHBOARD_RULES_CATALOG.filter((r) => selectedDashboardRuleIds.includes(r.id));
+                        const enRules = picked.map((r, i) => `${i + 1}. ${r.en}`);
+                        const hiRules = picked.map((r, i) => `${i + 1}. ${r.hi}`);
+                        const activeTourn = myTournaments[0];
+                        if (activeTourn && isSupabaseConfigured && supabase) {
+                          await supabase
+                            .from('tournaments')
+                            .update({
+                              overs: rulesPreset.oversPerInnings,
+                              ball_type: rulesPreset.ballType,
+                              rules: enRules,
+                              prize_details: {
+                                allow_team_reentry: allowReentrySetting,
+                                allow_multi_team_player: allowMultiTeamPlayerSetting,
+                                max_overs_per_bowler: rulesPreset.maxOversPerBowler,
+                                last_man_batting: rulesPreset.lastManBatting,
+                                super_over_on_tie: rulesPreset.superOver,
+                                free_hit_rule: rulesPreset.freeHitOnNoBall,
+                                rules_hindi: hiRules,
+                              },
+                              updated_at: new Date().toISOString(),
+                            })
+                            .eq('id', activeTourn.id);
+                        }
+                        if (typeof window !== 'undefined') {
+                          localStorage.setItem(
+                            'cricketmitra_organizer_settings',
+                            JSON.stringify({
+                              clubName: organizerClubName,
+                              groundName: organizerGroundName,
+                              contactPhone: organizerContactPhone,
+                              contactEmail: organizerContactEmail,
+                              upiId: organizerUpiId,
+                              upiName: organizerUpiName,
+                              autoApproveTeams,
+                              allowReentrySetting,
+                              allowMultiTeamPlayerSetting,
+                              allowGroundCash,
+                              selectedDashboardRuleIds,
+                            })
+                          );
+                        }
+                        setNotificationStatus('All tournament rules & governance settings saved!');
+                        setTimeout(() => setNotificationStatus(null), 3000);
+                      }}
+                      className="px-4 py-2 rounded-xl bg-[#16A36A] text-white text-xs font-black cursor-pointer"
+                    >
+                      Save All Rules
+                    </button>
+                  </div>
                 </div>
-                <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-slate-700">
-                  <li className="bg-white p-3.5 rounded-xl border border-slate-200 space-y-1">
-                    <div className="font-black text-[#102D24]">1. No LBW rule applicable for tennis/tape-ball matches.</div>
-                    <div className="text-[11px] text-slate-500">टेनिस व टेप-बॉल मैचों में LBW आउट मान्य नहीं होगा।</div>
-                  </li>
-                  <li className="bg-white p-3.5 rounded-xl border border-slate-200 space-y-1">
-                    <div className="font-black text-[#102D24]">2. Free hit applies on all front-foot and height no-balls.</div>
-                    <div className="text-[11px] text-slate-500">सभी फ्रंट-फुट व हाइट नो-बॉल पर अगली गेंद फ्री हिट रहेगी।</div>
-                  </li>
-                  <li className="bg-white p-3.5 rounded-xl border border-slate-200 space-y-1">
-                    <div className="font-black text-[#102D24]">3. Max {rulesPreset.maxOversPerBowler} overs per bowler in {rulesPreset.oversPerInnings}-over innings.</div>
-                    <div className="text-[11px] text-slate-500">{rulesPreset.oversPerInnings} ओवर के मैच में एक गेंदबाज अधिकतम {rulesPreset.maxOversPerBowler} ओवर फेंक सकेगा।</div>
-                  </li>
-                  <li className="bg-white p-3.5 rounded-xl border border-slate-200 space-y-1">
-                    <div className="font-black text-[#102D24]">4. Field umpire decision is final and binding on all squads.</div>
-                    <div className="text-[11px] text-slate-500">मैदान पर अंपायरों का निर्णय अंतिम एवं सर्वमान्य होगा।</div>
-                  </li>
-                  <li className="bg-white p-3.5 rounded-xl border border-slate-200 space-y-1">
-                    <div className="font-black text-[#102D24]">5. Both teams must report 30 minutes before official match time.</div>
-                    <div className="text-[11px] text-slate-500">दोनों टीमों को निर्धारित समय से 30 मिनट पूर्व मैदान पर उपस्थित होना अनिवार्य है।</div>
-                  </li>
-                  <li className="bg-white p-3.5 rounded-xl border border-slate-200 space-y-1">
-                    <div className="font-black text-[#102D24]">6. {rulesPreset.superOver ? 'Tied matches will be decided via Super Over.' : 'Points shared on tied matches.'}</div>
-                    <div className="text-[11px] text-slate-500">{rulesPreset.superOver ? 'मैच टाई होने पर सुपर ओवर खेला जाएगा।' : 'मैच टाई होने पर दोनों टीमों को बराबर अंक मिलेंगे।'}</div>
-                  </li>
-                </ul>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                  {DASHBOARD_RULES_CATALOG.map((rule, idx) => {
+                    const checked = selectedDashboardRuleIds.includes(rule.id);
+                    return (
+                      <label
+                        key={rule.id}
+                        className={`flex items-start gap-2.5 p-3.5 rounded-xl border cursor-pointer transition-colors ${
+                          checked
+                            ? 'bg-white border-emerald-300 text-[#102D24]'
+                            : 'bg-slate-50 border-slate-200 text-slate-500'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() =>
+                            setSelectedDashboardRuleIds((prev) =>
+                              checked ? prev.filter((id) => id !== rule.id) : [...prev, rule.id]
+                            )
+                          }
+                          className="mt-0.5 w-4 h-4 rounded text-[#16A36A] focus:ring-[#16A36A]"
+                        />
+                        <div className="flex-1 space-y-1">
+                          <div className="flex items-start justify-between gap-2">
+                            <span className="font-black leading-snug">
+                              {idx + 1}. {rule.en}
+                            </span>
+                            <span
+                              className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-black ${
+                                checked ? 'bg-[#16A36A] text-white' : 'bg-slate-200 text-slate-600'
+                              }`}
+                            >
+                              {checked ? 'Yes' : 'No'}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-500 leading-snug">{rule.hi}</p>
+                        </div>
+                      </label>
+                    );
+                  })}
+                </div>
               </div>
             </div>
           )}

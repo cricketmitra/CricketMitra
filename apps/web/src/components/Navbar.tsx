@@ -46,7 +46,11 @@ export default function Navbar() {
     setCurrentSession(getCurrentSession());
   }, [pathname]);
 
-  if (pathname?.startsWith('/admin') || pathname?.startsWith('/dashboard') || pathname?.includes('/overlay')) {
+  if (
+    pathname?.startsWith('/admin') ||
+    (pathname?.startsWith('/dashboard') && !pathname?.startsWith('/dashboard/tournaments/new')) ||
+    pathname?.includes('/overlay')
+  ) {
     return null;
   }
 

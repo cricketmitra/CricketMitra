@@ -381,6 +381,8 @@ export default function MobileTournamentsScreen() {
 
   return (
     <View style={styles.container}>
+      {!showHostModal ? (
+        <>
       {/* Filter Tabs */}
       <View style={styles.filterRow}>
         <TouchableOpacity
@@ -894,23 +896,21 @@ export default function MobileTournamentsScreen() {
           </View>
         </Modal>
       )}
-
-      {/* HOST TOURNAMENT MODAL */}
-      <Modal
-        visible={showHostModal}
-        animationType="slide"
-        transparent={true}
-        onRequestClose={() => setShowHostModal(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Host New Tournament</Text>
-              <TouchableOpacity onPress={() => setShowHostModal(false)}>
-                <Ionicons name="close" size={24} color="#1E293B" />
-              </TouchableOpacity>
-            </View>
-            <ScrollView style={{ paddingHorizontal: 16 }} contentContainerStyle={{ paddingBottom: 24 }} showsVerticalScrollIndicator={false}>
+        </>
+      ) : (
+        <>
+          <View style={[styles.filterRow, { justifyContent: 'space-between', alignItems: 'center' }]}>
+            <TouchableOpacity
+              onPress={() => setShowHostModal(false)}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4, paddingHorizontal: 8, borderRadius: 8, backgroundColor: '#F1F5F9' }}
+            >
+              <Ionicons name="arrow-back" size={16} color="#102D24" />
+              <Text style={{ fontSize: 12, fontWeight: '800', color: '#102D24' }}>Back</Text>
+            </TouchableOpacity>
+            <Text style={{ fontSize: 15, fontWeight: '900', color: '#102D24' }}>Host New Tournament</Text>
+            <View style={{ width: 56 }} />
+          </View>
+          <ScrollView style={{ flex: 1, paddingHorizontal: 16, paddingTop: 12 }} contentContainerStyle={{ paddingBottom: 32 }} showsVerticalScrollIndicator={false}>
               <Text style={styles.inputLabel}>Tournament Title *</Text>
               <TextInput
                 style={styles.textInput}
@@ -1177,9 +1177,8 @@ export default function MobileTournamentsScreen() {
                 </Text>
               </TouchableOpacity>
             </ScrollView>
-          </View>
-        </View>
-      </Modal>
+          </>
+        )}
     </View>
   );
 }
