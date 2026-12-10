@@ -989,7 +989,7 @@ export default function AdminCMSPage() {
           <form onSubmit={handleAdminLogin} className="space-y-4">
             <div>
               <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                Admin Login ID / Username
+                Admin Email ID or Mobile Number
               </label>
               <input
                 type="text"
@@ -2536,7 +2536,7 @@ export default function AdminCMSPage() {
                     <input
                       type="text"
                       required
-                      placeholder="Login ID / Email *"
+                      placeholder="Email ID *"
                       value={newAdminUser.username}
                       onChange={(e) => setNewAdminUser({ ...newAdminUser, username: e.target.value })}
                       className="px-3 py-2 rounded-xl border border-slate-300"
@@ -2599,7 +2599,7 @@ export default function AdminCMSPage() {
                     <thead className="bg-[#F4F7F5] text-slate-500 font-bold border-b border-slate-200">
                       <tr>
                         <th className="px-5 py-3.5">User Details</th>
-                        <th className="px-5 py-3.5">Login ID</th>
+                        <th className="px-5 py-3.5">Email / Mobile</th>
                         <th className="px-5 py-3.5">Phone</th>
                         <th className="px-5 py-3.5">Role Permission</th>
                         <th className="px-5 py-3.5">Status</th>

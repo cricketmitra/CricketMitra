@@ -52,7 +52,7 @@ export default function ForgotPasswordPage() {
     setLoading(true);
 
     if (!identifier.trim()) {
-      setErrorMessage('Please enter your Login ID, registered Email, or Mobile Number.');
+      setErrorMessage('Please enter your registered Email ID or Mobile Number.');
       setLoading(false);
       return;
     }
@@ -60,7 +60,7 @@ export default function ForgotPasswordPage() {
     try {
       const res = await findAccountByIdentifier(identifier.trim());
       if (!res.exists) {
-        setErrorMessage('No CricketMitra account was found matching this Login ID or Mobile Number. Please verify your details.');
+        setErrorMessage('No CricketMitra account was found matching this Email ID or Mobile Number. Please verify your details.');
         setLoading(false);
         return;
       }
@@ -202,13 +202,13 @@ export default function ForgotPasswordPage() {
           <form onSubmit={handleRequestOtp} className="space-y-4 text-xs">
             <div>
               <label className="block font-bold text-slate-700 uppercase mb-1">
-                Login ID, Registered Email, or WhatsApp Mobile *
+                Registered Email ID or Mobile Number *
               </label>
               <div className="relative">
                 <input
                   type="text"
                   required
-                  placeholder="e.g. spl_organizer, user@domain.com, or +91 98765 43210"
+                  placeholder="e.g. user@domain.com or 9876543210"
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
                   className="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
@@ -216,7 +216,7 @@ export default function ForgotPasswordPage() {
                 <Mail size={18} className="absolute right-3.5 top-3.5 text-slate-400" />
               </div>
               <p className="text-[11px] text-slate-400 mt-1">
-                Enter your organizer username, team captain login ID, or mobile number.
+                Enter your registered Email ID or 10-digit WhatsApp mobile number.
               </p>
             </div>
 

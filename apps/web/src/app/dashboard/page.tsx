@@ -512,7 +512,7 @@ export default function OrganizerDashboardPage() {
       return;
     }
     if (!newOfficialForm.username.trim()) {
-      setOfficialCreateError('Please specify a unique Login ID / Username.');
+      setOfficialCreateError('Please specify an Email ID for this scorer.');
       return;
     }
     if (!newOfficialForm.password.trim() || newOfficialForm.password.length < 5) {
@@ -900,6 +900,14 @@ export default function OrganizerDashboardPage() {
         </div>
 
         <div className="flex items-center gap-2 text-xs">
+          {(session?.role === 'organizer' || session?.role === 'admin') && (
+            <Link
+              href="/dashboard/team"
+              className="hidden sm:flex items-center gap-1.5 bg-emerald-950 hover:bg-emerald-900 border border-[#16A36A]/50 text-emerald-200 font-bold px-3 py-1.5 rounded-xl transition-colors"
+            >
+              <span>Team Captain View →</span>
+            </Link>
+          )}
           <button
             onClick={() => setAuctionModalOpen(true)}
             className="flex items-center gap-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black px-3 py-1.5 rounded-xl transition-all shadow active:scale-95"
@@ -2197,18 +2205,18 @@ export default function OrganizerDashboardPage() {
                         />
                       </div>
 
-                      {/* Login ID / Username */}
+                      {/* Email ID */}
                       <div>
                         <label className="block text-xs font-bold text-slate-700 mb-1">
-                          Login ID / Username <span className="text-red-500">*</span>
+                          Email ID <span className="text-red-500">*</span>
                         </label>
                         <div className="relative">
                           <input
-                            type="text"
+                            type="email"
                             required
                             value={newOfficialForm.username}
                             onChange={(e) => setNewOfficialForm((prev) => ({ ...prev, username: e.target.value.toLowerCase().trim() }))}
-                            placeholder="e.g. scorer_tariq"
+                            placeholder="e.g. scorer.tariq@gmail.com"
                             className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#16A36A] bg-white font-mono font-bold"
                           />
                         </div>

@@ -55,7 +55,7 @@ function LoginFormContent() {
     if (loginMethod === 'password') {
       if (!loginId || !password) {
         setIsLoading(false);
-        setErrorMessage('Please provide both your Login ID and Password.');
+        setErrorMessage('Please provide both your Email ID / Mobile Number and Password.');
         return;
       }
 
@@ -73,7 +73,7 @@ function LoginFormContent() {
           router.push(redirectUrl);
         }, 800);
       } else {
-        setErrorMessage(res.message || 'Invalid credentials. Please verify your Login ID and Password.');
+        setErrorMessage(res.message || 'Invalid credentials. Please verify your Email ID / Mobile Number and Password.');
       }
     } else {
       // Email + Email OTP Flow
@@ -229,7 +229,7 @@ function LoginFormContent() {
             <>
               <div>
                 <label className="block font-bold text-slate-700 mb-1">
-                  Login ID (Email, Username, or Phone)
+                  Email ID or Mobile Number
                 </label>
                 <div className="relative">
                   <input
@@ -237,11 +237,11 @@ function LoginFormContent() {
                     required
                     value={loginId}
                     onChange={(e) => setLoginId(e.target.value)}
-                    placeholder="e.g. scorer, organizer@sarotiya.com, or admin"
+                    placeholder="e.g. name@domain.com or 9876543210"
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:border-[#16A36A] focus:ring-1 focus:ring-[#16A36A]"
                   />
                   <p className="text-[11px] text-slate-400 mt-1">
-                    Enter your Email, Phone number, or Organizer-created Login ID (e.g. <span className="font-mono text-emerald-700 font-bold">scorer</span>, <span className="font-mono text-emerald-700 font-bold">organizer</span>).
+                    Enter your registered Email ID or 10-digit Mobile Number.
                   </p>
                 </div>
               </div>

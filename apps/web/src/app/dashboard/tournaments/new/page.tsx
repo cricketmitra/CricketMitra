@@ -211,7 +211,7 @@ export default function NewTournamentPage() {
         return;
       }
       if (!organizerLoginId.trim()) {
-        setFormError('Please create a Login ID / Email for your Organizer Account.');
+        setFormError('Please enter an Email ID for your Organizer Account.');
         return;
       }
       if (!organizerPassword.trim() || organizerPassword.length < 6) {
@@ -686,7 +686,7 @@ export default function NewTournamentPage() {
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                      Organizer Login ID / Email *
+                      Organizer Email ID *
                     </label>
                     <input
                       type="text"
@@ -745,11 +745,11 @@ export default function NewTournamentPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                      Organizer Login ID / Email *
+                      Organizer Email ID *
                     </label>
                     <input
                       type="text"
-                      placeholder="Enter registered Login ID"
+                      placeholder="Enter registered Email ID or Mobile"
                       value={loginInputId}
                       onChange={(e) => setLoginInputId(e.target.value)}
                       className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-[#16A36A]"

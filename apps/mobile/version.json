@@ -1,9 +1,10 @@
 {
-  "versionCode": 97,
-  "versionName": "1.0.96",
+  "versionCode": 98,
+  "versionName": "1.0.97",
   "apkUrl": "https://cricketmitra.vercel.app/download",
   "changelog": [
-    "Unified Registration for Tournament Organizers, Team Captains, and Both (Web /register + Android Profile)",
-    "100% English (India) UI cleanup across Download, Access Notices, Scorer Console, Admin, and Team Registration"
+    "Email ID & Mobile Number only authentication across Web & Android (removed Username fields)",
+    "1-tap Role Switcher between Organizer Console and Team Captain View on Web & Android",
+    "Live Email & Mobile availability check on /register + in-app Forgot Password via Email OTP on Android"
   ]
 }

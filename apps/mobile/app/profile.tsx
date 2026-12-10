@@ -76,7 +76,12 @@ export default function MobileProfileScreen() {
   const [matchOvers, setMatchOvers] = useState('10');
   const [creatingMatch, setCreatingMatch] = useState(false);
 
-  const [loginMethod, setLoginMethod] = useState<'password' | 'email_otp' | 'register'>('password');
+  const [loginMethod, setLoginMethod] = useState<'password' | 'email_otp' | 'register' | 'forgot'>('password');
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [forgotOtp, setForgotOtp] = useState('');
+  const [forgotOtpSent, setForgotOtpSent] = useState(false);
+  const [forgotNewPass, setForgotNewPass] = useState('');
+  const [forgotLoading, setForgotLoading] = useState(false);
   const [regAccountRole, setRegAccountRole] = useState<'organizer' | 'team_manager' | 'both'>('organizer');
   const [regFullName, setRegFullName] = useState('');
   const [regClubName, setRegClubName] = useState('');
@@ -417,6 +422,24 @@ export default function MobileProfileScreen() {
             >
               <Ionicons name="log-out-outline" size={16} color="#DC2626" />
               <Text style={[styles.switchRoleBtnText, { color: '#DC2626', fontSize: 12 }]}>Logout</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+        {(currentUser.role === 'host' || currentUser.role === 'admin') && (
+          <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+            <TouchableOpacity
+              style={[styles.switchRoleBtn, { flex: 1, backgroundColor: '#ECFDF5', borderColor: '#16A36A' }]}
+              onPress={() => handleProfileAction('host_dashboard')}
+            >
+              <Ionicons name="trophy-outline" size={16} color="#102D24" />
+              <Text style={[styles.switchRoleBtnText, { color: '#102D24', fontSize: 11 }]}>Organizer Console</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.switchRoleBtn, { flex: 1, backgroundColor: '#FEF3C7', borderColor: '#F59E0B' }]}
+              onPress={() => handleProfileAction('captain_dashboard')}
+            >
+              <Ionicons name="people-outline" size={16} color="#92400E" />
+              <Text style={[styles.switchRoleBtnText, { color: '#92400E', fontSize: 11 }]}>Team Captain View</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -1260,7 +1283,7 @@ export default function MobileProfileScreen() {
                     keyboardType="phone-pad"
                   />
 
-                  <Text style={styles.toolSub}>Email / Login ID</Text>
+                  <Text style={styles.toolSub}>Email ID</Text>
                   <TextInput
                     style={{
                       backgroundColor: '#F8FAFC',
@@ -1275,6 +1298,7 @@ export default function MobileProfileScreen() {
                     value={regUsername}
                     onChangeText={setRegUsername}
                     autoCapitalize="none"
+                    keyboardType="email-address"
                   />
 
                   <Text style={styles.toolSub}>Password (min 6 chars)</Text>
@@ -1298,8 +1322,8 @@ export default function MobileProfileScreen() {
                     style={[styles.switchRoleBtn, { justifyContent: 'center', marginBottom: 12, backgroundColor: '#16A36A' }]}
                     disabled={regLoading}
                     onPress={async () => {
-                      if (!regFullName.trim() || !regClubName.trim() || !regPhone.trim() || !regUsername.trim() || regPassword.trim().length < 6) {
-                        Alert.alert('Missing Details', 'Please fill all fields and use at least a 6-character password.');
+                      if (!regFullName.trim() || !regClubName.trim() || !regPhone.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(regUsername.trim()) || regPassword.trim().length < 6) {
+                        Alert.alert('Missing Details', 'Please fill all fields, enter a valid Email ID, and use at least a 6-character password.');
                         return;
                       }
                       setRegLoading(true);
@@ -1349,9 +1373,9 @@ export default function MobileProfileScreen() {
                     </Text>
                   </TouchableOpacity>
                 </>
-              ) : loginMethod === 'password' ? (
+              ) : loginMethod === 'forgot' ? (
                 <>
-                  <Text style={styles.toolSub}>Email ID, Mobile Number, or Login ID</Text>
+                  <Text style={styles.toolSub}>Registered Email ID</Text>
                   <TextInput
                     style={{
                       backgroundColor: '#F8FAFC',
@@ -1362,12 +1386,152 @@ export default function MobileProfileScreen() {
                       marginBottom: 8,
                       color: '#0F172A',
                     }}
-                    placeholder="e.g. organizer@sarotiya.com or +919876543210"
+                    placeholder="e.g. organizer@sarotiya.com"
+                    value={forgotEmail}
+                    onChangeText={setForgotEmail}
+                    autoCapitalize="none"
+                    keyboardType="email-address"
+                    editable={!forgotOtpSent}
+                  />
+                  {forgotOtpSent && (
+                    <>
+                      <Text style={styles.toolSub}>6-Digit Email OTP</Text>
+                      <TextInput
+                        style={{
+                          backgroundColor: '#F8FAFC',
+                          borderWidth: 1,
+                          borderColor: '#CBD5E1',
+                          borderRadius: 10,
+                          padding: 10,
+                          marginBottom: 8,
+                          color: '#0F172A',
+                        }}
+                        placeholder="Enter 6-digit OTP"
+                        value={forgotOtp}
+                        onChangeText={setForgotOtp}
+                        keyboardType="number-pad"
+                        maxLength={6}
+                      />
+                      <Text style={styles.toolSub}>New Password (min 6 chars)</Text>
+                      <TextInput
+                        style={{
+                          backgroundColor: '#F8FAFC',
+                          borderWidth: 1,
+                          borderColor: '#CBD5E1',
+                          borderRadius: 10,
+                          padding: 10,
+                          marginBottom: 10,
+                          color: '#0F172A',
+                        }}
+                        placeholder="Enter new password"
+                        value={forgotNewPass}
+                        onChangeText={setForgotNewPass}
+                        secureTextEntry
+                      />
+                    </>
+                  )}
+                  <TouchableOpacity
+                    style={[styles.switchRoleBtn, { justifyContent: 'center', marginBottom: 10, backgroundColor: '#102D24' }]}
+                    disabled={forgotLoading}
+                    onPress={async () => {
+                      const cleanEmail = forgotEmail.trim().toLowerCase();
+                      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+                        Alert.alert('Invalid Email', 'Please enter your registered Email ID.');
+                        return;
+                      }
+                      setForgotLoading(true);
+                      if (!forgotOtpSent) {
+                        const reqRes = await requestMobileEmailOtp(cleanEmail);
+                        setForgotLoading(false);
+                        if (reqRes.success) {
+                          setForgotOtpSent(true);
+                          Alert.alert('OTP Sent', `A 6-digit OTP has been sent to ${cleanEmail}.`);
+                        } else {
+                          Alert.alert('OTP Error', reqRes.error || 'Could not send OTP.');
+                        }
+                      } else {
+                        if (forgotNewPass.trim().length < 6) {
+                          setForgotLoading(false);
+                          Alert.alert('Invalid Password', 'New password must be at least 6 characters.');
+                          return;
+                        }
+                        const verifyRes = await loginMobileWithEmailOtp(cleanEmail, forgotOtp);
+                        if (!verifyRes.success || !verifyRes.user) {
+                          setForgotLoading(false);
+                          Alert.alert('OTP Failed', verifyRes.error || 'Invalid or expired OTP.');
+                          return;
+                        }
+                        const passRes = await changeMobilePasswordInSupabase({
+                          username: verifyRes.user.username,
+                          newPassword: forgotNewPass.trim(),
+                        });
+                        setForgotLoading(false);
+                        if (passRes.ok) {
+                          authStore.setUserProfile({
+                            id: verifyRes.user.id,
+                            username: verifyRes.user.username,
+                            name: verifyRes.user.name,
+                            phone: verifyRes.user.phone,
+                            role: verifyRes.user.role,
+                            locality: verifyRes.user.locality || 'Godda, Jharkhand',
+                            baseGround: 'CricketMitra Ground',
+                            digitalId: verifyRes.user.digitalId,
+                            inaamTokens: 0,
+                            teams: verifyRes.user.teams,
+                            avatarUrl: verifyRes.user.avatarUrl,
+                          });
+                          setForgotEmail('');
+                          setForgotOtp('');
+                          setForgotNewPass('');
+                          setForgotOtpSent(false);
+                          setLoginMethod('password');
+                          setShowRoleModal(false);
+                          Alert.alert('Password Updated', 'Your password has been reset and you are now signed in.');
+                        } else {
+                          Alert.alert('Reset Failed', passRes.error || 'Could not update password.');
+                        }
+                      }
+                    }}
+                  >
+                    <Text style={[styles.switchRoleBtnText, { flex: 0, color: '#FFFFFF' }]}>
+                      {forgotLoading ? 'Please wait...' : forgotOtpSent ? 'Verify OTP & Reset Password' : 'Send Reset OTP'}
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => {
+                      setForgotOtpSent(false);
+                      setForgotOtp('');
+                      setLoginMethod('password');
+                    }}
+                    style={{ alignItems: 'center', marginBottom: 12 }}
+                  >
+                    <Text style={{ color: '#16A36A', fontSize: 12, fontWeight: '700' }}>← Back to Password Sign In</Text>
+                  </TouchableOpacity>
+                </>
+              ) : loginMethod === 'password' ? (
+                <>
+                  <Text style={styles.toolSub}>Email ID or Mobile Number</Text>
+                  <TextInput
+                    style={{
+                      backgroundColor: '#F8FAFC',
+                      borderWidth: 1,
+                      borderColor: '#CBD5E1',
+                      borderRadius: 10,
+                      padding: 10,
+                      marginBottom: 8,
+                      color: '#0F172A',
+                    }}
+                    placeholder="e.g. organizer@sarotiya.com or 9876543210"
                     value={loginId}
                     onChangeText={setLoginId}
                     autoCapitalize="none"
                   />
-                  <Text style={styles.toolSub}>Password</Text>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <Text style={styles.toolSub}>Password</Text>
+                    <TouchableOpacity onPress={() => setLoginMethod('forgot')}>
+                      <Text style={{ fontSize: 11, fontWeight: '700', color: '#16A36A', marginBottom: 4 }}>Forgot Password?</Text>
+                    </TouchableOpacity>
+                  </View>
                   <TextInput
                     style={{
                       backgroundColor: '#F8FAFC',
@@ -1545,7 +1709,7 @@ export default function MobileProfileScreen() {
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Create Scorer Login ID</Text>
+              <Text style={styles.modalTitle}>Create Scorer Account</Text>
               <TouchableOpacity onPress={() => setShowScorerModal(false)}>
                 <Ionicons name="close" size={24} color="#1E293B" />
               </TouchableOpacity>
@@ -1558,13 +1722,14 @@ export default function MobileProfileScreen() {
                 value={scorerName}
                 onChangeText={setScorerName}
               />
-              <Text style={styles.toolSub}>Scorer Login ID / Username *</Text>
+              <Text style={styles.toolSub}>Scorer Email ID *</Text>
               <TextInput
                 style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, color: '#0F172A' }}
-                placeholder="e.g. scorer_rahul"
+                placeholder="e.g. scorer.rahul@gmail.com"
                 value={scorerUsername}
                 onChangeText={setScorerUsername}
                 autoCapitalize="none"
+                keyboardType="email-address"
               />
               <Text style={styles.toolSub}>Password *</Text>
               <TextInput
@@ -1594,7 +1759,7 @@ export default function MobileProfileScreen() {
                 disabled={creatingScorer}
                 onPress={async () => {
                   if (!scorerName.trim() || !scorerUsername.trim() || scorerPassword.trim().length < 6) {
-                    Alert.alert('Invalid Input', 'Enter scorer name, username, and min 6-char password.');
+                    Alert.alert('Invalid Input', 'Enter scorer name, email ID, and min 6-char password.');
                     return;
                   }
                   setCreatingScorer(true);
@@ -2034,10 +2199,11 @@ export default function MobileProfileScreen() {
                     />
                     <TextInput
                       style={{ backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 8, padding: 8, marginBottom: 6, color: '#0F172A' }}
-                      placeholder="Login ID / Username"
+                      placeholder="Email ID"
                       value={newAccUsername}
                       onChangeText={setNewAccUsername}
                       autoCapitalize="none"
+                      keyboardType="email-address"
                     />
                     <TextInput
                       style={{ backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 8, padding: 8, marginBottom: 8, color: '#0F172A' }}
@@ -2050,7 +2216,7 @@ export default function MobileProfileScreen() {
                       style={{ backgroundColor: '#102D24', paddingVertical: 8, borderRadius: 8, alignItems: 'center' }}
                       onPress={async () => {
                         if (!newAccName.trim() || !newAccUsername.trim() || newAccPassword.trim().length < 6) {
-                          Alert.alert('Invalid Input', 'Enter name, username, and min 6-char password.');
+                          Alert.alert('Invalid Input', 'Enter name, email ID, and min 6-char password.');
                           return;
                         }
                         const res = await createMobileManagedAccount({

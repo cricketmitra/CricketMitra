@@ -772,12 +772,12 @@ export default function TournamentTeamRegisterPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="sm:col-span-2">
               <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                Team Login ID / Username (Optional - defaults to Captain Mobile)
+                Captain Email ID (Optional - defaults to Captain Mobile)
               </label>
               <div className="relative">
                 <input
-                  type="text"
-                  placeholder={captainPhone ? captainPhone.replace(/\D/g, '') : "e.g. ssk_captain or leave blank to use phone"}
+                  type="email"
+                  placeholder={captainPhone ? captainPhone.replace(/\D/g, '') : "e.g. captain@domain.com or leave blank to use mobile"}
                   value={teamLoginId}
                   onChange={(e) => setTeamLoginId(e.target.value)}
                   className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
@@ -785,7 +785,7 @@ export default function TournamentTeamRegisterPage() {
                 <UserCheck size={18} className="absolute right-3.5 top-3 text-slate-400" />
               </div>
               <p className="text-[11px] text-slate-400 mt-1">
-                If left empty, your Captain Mobile number ({captainPhone || 'provided above'}) will be your login ID.
+                If left empty, your Captain Mobile number ({captainPhone || 'provided above'}) will be used to sign in.
               </p>
             </div>
 

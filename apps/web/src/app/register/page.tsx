@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -19,7 +19,7 @@ import {
   Building,
   Info,
 } from 'lucide-react';
-import { saveManagedAccount, saveSession, UserSession } from '../../lib/authService';
+import { findAccountByIdentifier, saveManagedAccount, saveSession, UserSession } from '../../lib/authService';
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -39,6 +39,36 @@ export default function RegisterPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [emailStatus, setEmailStatus] = useState<'idle' | 'checking' | 'available' | 'taken'>('idle');
+  const [phoneStatus, setPhoneStatus] = useState<'idle' | 'checking' | 'available' | 'taken'>('idle');
+
+  useEffect(() => {
+    const clean = emailOrUsername.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
+      setEmailStatus('idle');
+      return;
+    }
+    setEmailStatus('checking');
+    const timer = setTimeout(async () => {
+      const res = await findAccountByIdentifier(clean);
+      setEmailStatus(res.exists ? 'taken' : 'available');
+    }, 450);
+    return () => clearTimeout(timer);
+  }, [emailOrUsername]);
+
+  useEffect(() => {
+    const digits = phone.replace(/\D/g, '');
+    if (digits.length < 10) {
+      setPhoneStatus('idle');
+      return;
+    }
+    setPhoneStatus('checking');
+    const timer = setTimeout(async () => {
+      const res = await findAccountByIdentifier(digits.slice(-10));
+      setPhoneStatus(res.exists ? 'taken' : 'available');
+    }, 450);
+    return () => clearTimeout(timer);
+  }, [phone]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -56,8 +86,8 @@ export default function RegisterPage() {
       setErrorMessage('Please enter a valid 10-digit WhatsApp mobile number.');
       return;
     }
-    if (!emailOrUsername.trim()) {
-      setErrorMessage('Please provide an Email or Login ID for your organizer account.');
+    if (!emailOrUsername.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailOrUsername.trim())) {
+      setErrorMessage('Please enter a valid Email ID for your account.');
       return;
     }
     if (password.length < 6) {
@@ -97,7 +127,7 @@ export default function RegisterPage() {
       });
 
       if (!res.success) {
-        setErrorMessage(res.message || 'This Login ID / Username is already registered.');
+        setErrorMessage(res.message || 'This Email ID or Mobile Number is already registered.');
         setIsSubmitting(false);
         return;
       }
@@ -287,17 +317,31 @@ export default function RegisterPage() {
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:border-[#16A36A] focus:ring-1 focus:ring-[#16A36A] bg-white font-medium"
                 />
               </div>
-              <p className="text-[10px] text-slate-400 mt-1">Used for match notices and captain communication.</p>
+              <p className="text-[10px] text-slate-400 mt-1">Used for match notices and passwordless sign-in.</p>
+              {phoneStatus === 'checking' && (
+                <p className="text-[10px] text-slate-500 font-semibold mt-1">Checking mobile number...</p>
+              )}
+              {phoneStatus === 'available' && (
+                <p className="text-[10px] text-emerald-700 font-bold mt-1">✓ Mobile number available</p>
+              )}
+              {phoneStatus === 'taken' && (
+                <p className="text-[10px] text-amber-700 font-bold mt-1">
+                  ⚠️ This mobile number is already registered —{' '}
+                  <Link href="/login" className="underline text-[#102D24]">
+                    Sign in instead
+                  </Link>
+                </p>
+              )}
             </div>
 
-            {/* Email / Login ID */}
+            {/* Email ID */}
             <div>
               <label className="block font-bold text-slate-700 mb-1">
-                Email / Login Username <span className="text-red-500">*</span>
+                Email ID <span className="text-red-500">*</span>
               </label>
               <div className="relative">
                 <input
-                  type="text"
+                  type="email"
                   required
                   value={emailOrUsername}
                   onChange={(e) => setEmailOrUsername(e.target.value)}
@@ -305,7 +349,21 @@ export default function RegisterPage() {
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:border-[#16A36A] focus:ring-1 focus:ring-[#16A36A] bg-white font-mono font-bold"
                 />
               </div>
-              <p className="text-[10px] text-slate-400 mt-1">You will use this ID to sign in at /login.</p>
+              <p className="text-[10px] text-slate-400 mt-1">Sign in using this Email ID or your Mobile Number.</p>
+              {emailStatus === 'checking' && (
+                <p className="text-[10px] text-slate-500 font-semibold mt-1">Checking email availability...</p>
+              )}
+              {emailStatus === 'available' && (
+                <p className="text-[10px] text-emerald-700 font-bold mt-1">✓ Email ID available</p>
+              )}
+              {emailStatus === 'taken' && (
+                <p className="text-[10px] text-amber-700 font-bold mt-1">
+                  ⚠️ Email ID already registered —{' '}
+                  <Link href="/login" className="underline text-[#102D24]">
+                    Sign in instead
+                  </Link>
+                </p>
+              )}
             </div>
 
             {/* Password */}

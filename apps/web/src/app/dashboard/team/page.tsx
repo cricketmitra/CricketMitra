@@ -487,7 +487,7 @@ export default function TeamCaptainDashboardPage() {
     { id: 'settings', label: 'Team Profile', icon: Settings },
   ];
 
-  if (authChecked && (!session || (session.role !== 'team_manager' && session.role !== 'admin'))) {
+  if (authChecked && (!session || (session.role !== 'team_manager' && session.role !== 'organizer' && session.role !== 'admin'))) {
     return (
       <RoleRestrictedNotice
         requiredRole="team_manager"
@@ -531,6 +531,14 @@ export default function TeamCaptainDashboardPage() {
         </div>
 
         <div className="flex items-center gap-2 text-xs">
+          {(session?.role === 'organizer' || session?.role === 'admin') && (
+            <Link
+              href="/dashboard"
+              className="hidden sm:flex items-center gap-1.5 bg-emerald-950 hover:bg-emerald-900 border border-[#16A36A]/50 text-emerald-200 font-bold px-3 py-1.5 rounded-xl transition-colors"
+            >
+              <span>← Organizer View</span>
+            </Link>
+          )}
           <button
             onClick={() => setAuctionOpen(true)}
             className="flex items-center gap-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black px-3 py-1.5 rounded-xl transition-all shadow active:scale-95"

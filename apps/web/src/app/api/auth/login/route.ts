@@ -29,7 +29,7 @@ export async function POST(req: Request) {
 
     if (!identifier || !password) {
       return NextResponse.json(
-        { success: false, message: 'Please provide both Login ID and Password.' },
+        { success: false, message: 'Please provide both Email ID / Mobile Number and Password.' },
         { status: 400 }
       );
     }
@@ -45,7 +45,7 @@ export async function POST(req: Request) {
     const safeId = identifier.replace(/[,()*%]/g, '');
     if (!safeId) {
       return NextResponse.json(
-        { success: false, message: 'Invalid Login ID format.' },
+        { success: false, message: 'Invalid Email ID or Mobile Number format.' },
         { status: 400 }
       );
     }
@@ -75,10 +75,12 @@ export async function POST(req: Request) {
     }
 
     // 1. Check organizer_managed_accounts on server (never return password hash to client)
+    const digits = identifier.replace(/\D/g, '');
+    const phoneFilter = digits.length >= 10 ? digits.slice(-10) : safeId;
     const managedRes = await fetch(
       `${cfg.url}/rest/v1/organizer_managed_accounts?or=(username.ilike.${encodeURIComponent(
         safeId
-      )},phone.ilike.*${encodeURIComponent(safeId)}*)&select=id,organizer_name,tournament_name,role,name,username,password,phone,assigned_match,status&limit=1`,
+      )},phone.ilike.*${encodeURIComponent(phoneFilter)}*)&select=id,organizer_name,tournament_name,role,name,username,password,phone,assigned_match,status&limit=1`,
       { headers, cache: 'no-store' }
     );
 
@@ -96,7 +98,7 @@ export async function POST(req: Request) {
         if (!passOk) {
           recordLoginFailure(safeId);
           return NextResponse.json(
-            { success: false, message: 'Invalid credentials. Please check your Login ID and Password.' },
+            { success: false, message: 'Invalid credentials. Please check your Email ID / Mobile Number and Password.' },
             { status: 401 }
           );
         }
@@ -143,7 +145,7 @@ export async function POST(req: Request) {
         const passOk = await verifyPasswordHash(password, u.password_hash);
         if (!passOk) {
           return NextResponse.json(
-            { success: false, message: 'Invalid credentials. Please check your Login ID and Password.' },
+            { success: false, message: 'Invalid credentials. Please check your Email ID / Mobile Number and Password.' },
             { status: 401 }
           );
         }
