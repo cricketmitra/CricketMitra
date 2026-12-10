@@ -1,8 +1,8 @@
 {
-  "versionCode": 118,
-  "versionName": "1.2.7",
+  "versionCode": 119,
+  "versionName": "1.2.8",
   "apkUrl": "https://cricketmitra.vercel.app/download",
   "changelog": [
-    "Admin Tournament Controls: Approve, Reject, Undo, Edit & Delete working on both Web & Mobile Admin"
+    "Admin User Role Switcher (Organizer / Captain / Scorer) on Web Mobile Cards & Android App"
   ]
 }

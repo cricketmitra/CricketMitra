@@ -8,6 +8,7 @@ import {
   NotificationChannel,
   NotificationStatus,
 } from '@cricketmitra/shared';
+import { buildCricketMitraEmailHtml } from './emailTemplate';
 
 export interface AppNotificationPayload {
   eventType:
@@ -189,6 +190,18 @@ export async function sendEmailViaGoogleAppsScript(params: {
   }
 
   try {
+    const targetUrl = params.matchUrl || 'https://cricketmitra.vercel.app';
+    const htmlBody = buildCricketMitraEmailHtml({
+      title: params.title,
+      message: params.message,
+      actionUrl: targetUrl,
+      actionLabel: targetUrl.includes('/login')
+        ? 'Sign In to CricketMitra'
+        : targetUrl.includes('/dashboard')
+        ? 'Open Dashboard'
+        : 'Open CricketMitra',
+    });
+
     const res = await fetch(webhookUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -198,7 +211,8 @@ export async function sendEmailViaGoogleAppsScript(params: {
         subject: params.subject,
         title: params.title,
         message: params.message,
-        matchUrl: params.matchUrl || 'https://cricketmitra.live',
+        htmlBody,
+        matchUrl: targetUrl,
       }),
     });
     if (!res.ok) {

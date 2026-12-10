@@ -26,7 +26,7 @@ export default function MatchShareButton({
     const url =
       typeof window !== 'undefined'
         ? `${window.location.origin}/match/${matchId}`
-        : `https://cricketmitra.live/match/${matchId}`;
+        : `https://cricketmitra.vercel.app/match/${matchId}`;
 
     const lines = [
       `🏏 *${teamA} vs ${teamB}*`,

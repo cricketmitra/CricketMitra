@@ -2855,6 +2855,30 @@ export default function AdminCMSPage() {
                           {acc.status}
                         </span>
                       </div>
+                      <div className="flex items-center justify-between gap-2 pt-1">
+                        <span className="text-[11px] font-bold text-slate-500">Role:</span>
+                        <select
+                          value={acc.role}
+                          onChange={async (e) => {
+                            const nextRole = e.target.value as UserRole;
+                            setManagedOfficials((prev) =>
+                              prev.map((item) => (item.id === acc.id ? { ...item, role: nextRole } : item))
+                            );
+                            if (isSupabaseConfigured && supabase) {
+                              await supabase
+                                .from('organizer_managed_accounts')
+                                .update({ role: nextRole })
+                                .eq('id', acc.id);
+                            }
+                            addAuditLog('USER_ROLE_UPDATED', `${acc.username} -> ${nextRole}`);
+                          }}
+                          className="font-bold bg-white border border-slate-300 px-2.5 py-1 rounded-lg text-xs"
+                        >
+                          <option value="organizer">Tournament Organizer</option>
+                          <option value="team_manager">Team Captain</option>
+                          <option value="scorer">Ground Scorer</option>
+                        </select>
+                      </div>
                       <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-200/70">
                         <button
                           type="button"
@@ -2933,10 +2957,9 @@ export default function AdminCMSPage() {
                               }}
                               className="font-bold bg-slate-50 border border-slate-300 px-2.5 py-1 rounded-lg text-xs"
                             >
-                              <option value="admin">Platform Admin</option>
                               <option value="organizer">Tournament Organizer</option>
-                              <option value="scorer">Ground Scorer</option>
                               <option value="team_manager">Team Captain</option>
+                              <option value="scorer">Ground Scorer</option>
                             </select>
                           </td>
                           <td className="px-5 py-4">

@@ -21,7 +21,7 @@ export async function sendEmailAlert(params: {
         subject: params.subject,
         title: params.title,
         message: params.message,
-        matchUrl: params.matchUrl || 'https://cricketmitra.live',
+        matchUrl: params.matchUrl || 'https://cricketmitra.vercel.app',
       }),
     });
     const data = await res.json().catch(() => ({}));

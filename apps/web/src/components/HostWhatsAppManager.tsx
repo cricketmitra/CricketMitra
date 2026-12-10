@@ -116,10 +116,10 @@ export function HostWhatsAppManager({
 आयोजक: *${organizerClub}*
 
 👉 *अपनी टीम का ऑनलाइन रजिस्ट्रेशन यहाँ करें:*
-https://cricketmitra.live/tournament/${slug}/register
+https://cricketmitra.vercel.app/tournament/${slug}/register
 
 📊 *टूर्नामेंट विवरण और नियम:*
-https://cricketmitra.live/tournament/${slug}
+https://cricketmitra.vercel.app/tournament/${slug}
 
 📞 आयोजक संपर्क: ${hostName} (${hostPhone})`
     : `🏏 *REGISTRATION OPEN: ${tournamentName.toUpperCase()}* 🏏
@@ -127,10 +127,10 @@ https://cricketmitra.live/tournament/${slug}
 Join the exciting cricket championship organized by *${organizerClub}*!
 
 👉 *Register your Team Online:*
-https://cricketmitra.live/tournament/${slug}/register
+https://cricketmitra.vercel.app/tournament/${slug}/register
 
 📊 *Tournament Hub & Rules:*
-https://cricketmitra.live/tournament/${slug}
+https://cricketmitra.vercel.app/tournament/${slug}
 
 📞 Contact Host: ${hostName} (${hostPhone})`;
 
@@ -142,7 +142,7 @@ https://cricketmitra.live/tournament/${slug}
 
 📍 मैदान: स्टेडियम ग्राउंड
 🔴 लाइव बॉल-बाय-बॉल स्कोरकार्ड यहाँ देखें:
-https://cricketmitra.live/dashboard`
+https://cricketmitra.vercel.app/dashboard`
     : `📅 *${tournamentName.toUpperCase()} • TODAY'S MATCH SCHEDULE* 📅
 
 Match 1 (09:30 AM): SSK vs Godda Warriors
@@ -150,7 +150,7 @@ Match 2 (02:00 PM): Mahagama Royals vs Urjanagar Blasters
 
 📍 Venue: Ground Stadium
 🔴 Follow live ball-by-ball score on CricketMitra:
-https://cricketmitra.live/dashboard`;
+https://cricketmitra.vercel.app/dashboard`;
 
   const liveTossText = shareLang === 'hi'
     ? `🪙 *टॉस और प्लेइंग XI अपडेट: ${tournamentName}* 🪙
@@ -160,7 +160,7 @@ https://cricketmitra.live/dashboard`;
 पहले गेंदबाजी: Godda Warriors
 
 लाइव डिजिटल स्कोरकार्ड यहाँ देखें:
-https://cricketmitra.live/live`
+https://cricketmitra.vercel.app/live`
     : `🪙 *TOSS & PLAYING XI UPDATE: ${tournamentName}* 🪙
 
 Match 7 is underway!
@@ -168,7 +168,7 @@ Batting first: Sarotiya Super Kings
 Bowling first: Godda Warriors
 
 Watch live digital scorecard here:
-https://cricketmitra.live/live`;
+https://cricketmitra.vercel.app/live`;
 
   const openWhatsAppUrl = (text: string, phone?: string) => {
     const cleanPhone = phone ? phone.replace(/\D/g, '') : '';
@@ -179,7 +179,7 @@ https://cricketmitra.live/live`;
   };
 
   const openFacebookUrl = (text: string) => {
-    const shareUrl = `https://cricketmitra.live/tournament/${slug}/register`;
+    const shareUrl = `https://cricketmitra.vercel.app/tournament/${slug}/register`;
     const fbUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}&quote=${encodeURIComponent(text)}`;
     window.open(fbUrl, '_blank', 'noopener,noreferrer');
   };

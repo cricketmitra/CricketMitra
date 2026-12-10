@@ -777,7 +777,7 @@ export default function OrganizerDashboardPage() {
           subject: 'SPL 2026 Official Fixture & Schedule Announcement',
           title: 'Sarotiya Premier League 2026 - Official Schedule Broadcast',
           message: 'Match schedule announced for all group and playoff matches at Gandhi Maidan, Sarotiya. Please ensure your team arrives 45 minutes before match time.',
-          matchUrl: 'https://cricketmitra.live/dashboard',
+          matchUrl: 'https://cricketmitra.vercel.app/dashboard',
         }),
       });
     } catch (e) {}
@@ -1306,7 +1306,7 @@ export default function OrganizerDashboardPage() {
                         <button
                           type="button"
                           onClick={() => {
-                            const origin = typeof window !== 'undefined' ? window.location.origin : 'https://cricketmitra.live';
+                            const origin = typeof window !== 'undefined' ? window.location.origin : 'https://cricketmitra.vercel.app';
                             const flyer = [
                               `🏆 *${t.name}*`,
                               `📍 Venue: ${t.venue}`,
@@ -2165,7 +2165,7 @@ export default function OrganizerDashboardPage() {
                         setTimeout(() => setNotificationStatus(null), 3000);
                         return;
                       }
-                      const origin = typeof window !== 'undefined' ? window.location.origin : 'https://cricketmitra.live';
+                      const origin = typeof window !== 'undefined' ? window.location.origin : 'https://cricketmitra.vercel.app';
                       const passText = [
                         '==============================================',
                         `   CRICKETMITRA OFFICIAL GROUND PASSES (${session?.tournamentName || 'Tournament'})`,

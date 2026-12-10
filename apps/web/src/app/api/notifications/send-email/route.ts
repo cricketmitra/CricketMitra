@@ -23,7 +23,7 @@ export async function POST(request: Request) {
     const safeUrl =
       typeof matchUrl === 'string' && /^https?:\/\//i.test(matchUrl.trim())
         ? matchUrl.trim()
-        : 'https://cricketmitra.live';
+        : 'https://cricketmitra.vercel.app';
 
     const result = await sendEmailViaGoogleAppsScript({
       to: to.trim(),

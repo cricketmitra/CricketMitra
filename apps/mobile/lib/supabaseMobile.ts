@@ -1543,6 +1543,25 @@ export async function toggleMobileAccountStatus(
   }
 }
 
+export async function updateMobileAccountRole(
+  id: string,
+  role: 'organizer' | 'team_manager' | 'scorer'
+): Promise<boolean> {
+  try {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/organizer_managed_accounts?id=eq.${encodeURIComponent(id)}`,
+      {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify({ role, updated_at: new Date().toISOString() }),
+      }
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 export async function deleteMobileManagedAccount(id: string): Promise<boolean> {
   try {
     const res = await fetch(

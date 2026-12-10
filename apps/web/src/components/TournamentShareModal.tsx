@@ -49,7 +49,7 @@ export function TournamentShareModal({
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedPost, setCopiedPost] = useState(false);
   const [customCaptainPhone, setCustomCaptainPhone] = useState('');
-  const [baseUrl, setBaseUrl] = useState('https://cricketmitra.live');
+  const [baseUrl, setBaseUrl] = useState('https://cricketmitra.vercel.app');
 
   useEffect(() => {
     if (typeof window !== 'undefined') {

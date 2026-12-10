@@ -51,6 +51,7 @@ import {
   fetchMobileManagedAccounts,
   createMobileManagedAccount,
   toggleMobileAccountStatus,
+  updateMobileAccountRole,
   fetchMobilePlatformSettings,
   saveMobilePlatformSettings,
   deleteMobileManagedAccount,
@@ -2337,6 +2338,40 @@ export default function MobileProfileScreen() {
                       <Text style={styles.roleOptionSub}>
                         ID: {acc.username} • Status: {acc.status}
                       </Text>
+                      <View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}>
+                        {(
+                          [
+                            { id: 'organizer', label: 'Organizer' },
+                            { id: 'team_manager', label: 'Captain' },
+                            { id: 'scorer', label: 'Scorer' },
+                          ] as const
+                        ).map((r) => {
+                          const active = acc.role === r.id;
+                          return (
+                            <TouchableOpacity
+                              key={r.id}
+                              style={{
+                                paddingHorizontal: 8,
+                                paddingVertical: 4,
+                                borderRadius: 6,
+                                backgroundColor: active ? '#102D24' : '#E2E8F0',
+                              }}
+                              onPress={async () => {
+                                if (active) return;
+                                const ok = await updateMobileAccountRole(acc.id, r.id);
+                                if (ok) {
+                                  Alert.alert('Role Updated', `${acc.name} is now ${r.label}.`);
+                                  loadAdminData();
+                                }
+                              }}
+                            >
+                              <Text style={{ fontSize: 10, fontWeight: '800', color: active ? '#F4B942' : '#334155' }}>
+                                {r.label}
+                              </Text>
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </View>
                       <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
                         <TouchableOpacity
                           style={{ backgroundColor: '#0369A1', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}

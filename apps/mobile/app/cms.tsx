@@ -33,6 +33,7 @@ import {
   saveMobilePlatformSettings,
   saveMobileUserAvatar,
   toggleMobileAccountStatus,
+  updateMobileAccountRole,
   deleteMobileManagedAccount,
   updateMobileMatchInSupabase,
   updateMobilePlayerInSupabase,
@@ -1000,6 +1001,38 @@ export default function MobileCmsScreen({
             <View key={acc.id} style={styles.itemCard}>
               <Text style={styles.itemTitle}>{acc.name} ({String(acc.role || '').toUpperCase()})</Text>
               <Text style={styles.itemSub}>ID: {acc.username} • Status: {acc.status}</Text>
+              <View style={[styles.actionRow, { marginTop: 6, marginBottom: 4 }]}>
+                {(
+                  [
+                    { id: 'organizer', label: 'Organizer' },
+                    { id: 'team_manager', label: 'Captain' },
+                    { id: 'scorer', label: 'Scorer' },
+                  ] as const
+                ).map((r) => {
+                  const active = acc.role === r.id;
+                  return (
+                    <TouchableOpacity
+                      key={r.id}
+                      style={[
+                        styles.actionBtn,
+                        { backgroundColor: active ? '#102D24' : '#E2E8F0' },
+                      ]}
+                      onPress={async () => {
+                        if (active) return;
+                        const ok = await updateMobileAccountRole(acc.id, r.id);
+                        if (ok) {
+                          Alert.alert('Role Updated', `${acc.name} is now ${r.label}.`);
+                          loadData();
+                        }
+                      }}
+                    >
+                      <Text style={[styles.actionBtnText, { color: active ? '#F4B942' : '#334155' }]}>
+                        {r.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
               <View style={styles.actionRow}>
                 <TouchableOpacity
                   style={[styles.actionBtn, { backgroundColor: acc.status === 'active' ? '#B45309' : '#16A36A' }]}
