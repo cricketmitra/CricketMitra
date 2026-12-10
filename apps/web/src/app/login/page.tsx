@@ -16,7 +16,9 @@ import {
   loginWithCredentialsAsync,
   loginWithVerifiedEmailAsync,
   getRoleDashboardUrl,
+  saveSession,
   UserRole,
+  UserSession,
 } from '../../lib/authService';
 
 export default function LoginPage() {
@@ -134,7 +136,17 @@ function LoginFormContent() {
             setErrorMessage(verifyJson?.error || 'Invalid or expired OTP.');
             return;
           }
-          const res = await loginWithVerifiedEmailAsync(cleanEmail);
+          let res: { success: boolean; session?: UserSession; message?: string };
+          if (verifyJson?.user) {
+            const srvSession: UserSession = {
+              ...verifyJson.user,
+              authenticatedAt: new Date().toISOString(),
+            };
+            saveSession(srvSession);
+            res = { success: true, session: srvSession };
+          } else {
+            res = await loginWithVerifiedEmailAsync(cleanEmail);
+          }
           setIsLoading(false);
           if (res.success && res.session) {
             const redirectUrl = getRoleDashboardUrl(res.session.role);

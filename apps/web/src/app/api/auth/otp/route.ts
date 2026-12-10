@@ -239,7 +239,52 @@ export async function POST(req: Request) {
 
       record.used = true;
       await deleteOtpRecord(key);
-      return NextResponse.json({ success: true, verified: true });
+
+      // Also resolve the user's account server-side so OTP login never fails client-side lookup
+      let resolvedUser: Record<string, any> | undefined;
+      const cfg = getSupabaseConfig();
+      if (cfg) {
+        try {
+          const safeKey = key.replace(/[,()*%]/g, '');
+          const accRes = await fetch(
+            `${cfg.url}/rest/v1/organizer_managed_accounts?username=ilike.${encodeURIComponent(safeKey)}&select=id,organizer_name,tournament_name,role,name,username,phone,assigned_match,status&limit=1`,
+            {
+              headers: {
+                apikey: cfg.key,
+                Authorization: `Bearer ${cfg.key}`,
+              },
+              cache: 'no-store',
+            }
+          );
+          if (accRes.ok) {
+            const rows = await accRes.json();
+            if (Array.isArray(rows) && rows[0]) {
+              const acc = rows[0];
+              if (acc.status === 'suspended' || acc.status === 'disabled') {
+                return NextResponse.json(
+                  { success: false, error: 'This account is currently disabled.' },
+                  { status: 403 }
+                );
+              }
+              resolvedUser = {
+                id: acc.id,
+                loginId: acc.username,
+                name: acc.name,
+                role: acc.role,
+                phone: acc.phone,
+                email: acc.username,
+                locality: acc.tournament_name || 'Ground Location',
+                assignedMatch: acc.assigned_match,
+                tournamentName: acc.tournament_name,
+              };
+            }
+          }
+        } catch {
+          // fallback to client lookup
+        }
+      }
+
+      return NextResponse.json({ success: true, verified: true, user: resolvedUser });
     }
 
     return NextResponse.json({ success: false, error: 'Unsupported OTP action.' }, { status: 400 });
