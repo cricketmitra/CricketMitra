@@ -23,6 +23,8 @@ export default function TournamentEnhancements({
   const [abandonedNotice, setAbandonedNotice] = useState<string | null>(null);
   const [winnerSelfieUrl, setWinnerSelfieUrl] = useState<string>('');
   const [sponsorBannerUrl, setSponsorBannerUrl] = useState<string>('');
+  const [sponsorTier, setSponsorTier] = useState<'Title Sponsor' | 'Co-Sponsor' | 'Prize Sponsor'>('Title Sponsor');
+  const [sponsorBrandName, setSponsorBrandName] = useState('');
   const [awards, setAwards] = useState({
     mos: '',
     bestBat: '',
@@ -360,6 +362,24 @@ export default function TournamentEnhancements({
             placeholderText="Upload Winner Selfie to Google Drive"
             helperText="Saved directly to CricketMitra_Uploads/tournaments"
           />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs pt-2">
+            <select
+              value={sponsorTier}
+              onChange={(e) => setSponsorTier(e.target.value as any)}
+              className="px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold text-[#102D24]"
+            >
+              <option value="Title Sponsor">🏆 Title Sponsor</option>
+              <option value="Co-Sponsor">🤝 Co-Sponsor</option>
+              <option value="Prize Sponsor">🎁 Prize Sponsor</option>
+            </select>
+            <input
+              type="text"
+              value={sponsorBrandName}
+              onChange={(e) => setSponsorBrandName(e.target.value)}
+              placeholder="Sponsor Brand Name (e.g. Godda Motors)"
+              className="px-3 py-2 rounded-xl border border-slate-300 bg-white font-medium text-[#102D24]"
+            />
+          </div>
           <ImageUpload
             label="Ground Sponsor Banner (Live Broadcast Overlay)"
             value={sponsorBannerUrl}
@@ -371,7 +391,12 @@ export default function TournamentEnhancements({
                   if (isSupabaseConfigured && supabase) {
                     void supabase.from('platform_settings').upsert({
                       key: 'broadcast_sponsor_default',
-                      value: { logoUrl: url, name: tournamentName, updated_at: new Date().toISOString() },
+                      value: {
+                        logoUrl: url,
+                        name: sponsorBrandName.trim() || tournamentName,
+                        tier: sponsorTier,
+                        updated_at: new Date().toISOString(),
+                      },
                     });
                   }
                 }

@@ -24,6 +24,8 @@ interface LatestAppInfo {
   versionCode: number;
   apkUrl: string;
   driveUrl?: string;
+  updatedAt?: string;
+  fileSize?: string;
 }
 
 async function getLatestAppInfo(): Promise<LatestAppInfo> {
@@ -62,6 +64,8 @@ async function getLatestAppInfo(): Promise<LatestAppInfo> {
         versionCode: Number(val.versionCode || fallback.versionCode),
         apkUrl: directApkUrl,
         driveUrl: String(val.driveUrl || ''),
+        updatedAt: val.updatedAt ? String(val.updatedAt) : undefined,
+        fileSize: val.fileSize ? String(val.fileSize) : undefined,
       };
     }
   } catch {
@@ -82,8 +86,26 @@ export default async function DownloadAppPage() {
         <div className="space-y-4 max-w-xl">
           <div className="inline-flex items-center gap-2 bg-[#16A36A] text-white text-xs font-black px-3 py-1 rounded-full uppercase">
             <Smartphone size={14} />
-            <span>Official Android App • v{latest.versionName} (Google Drive Direct)</span>
+            <span>Official Android App • v{latest.versionName} (Build #{latest.versionCode})</span>
           </div>
+          {(latest.updatedAt || latest.fileSize || hasApkUrl) && (
+            <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold text-emerald-200">
+              <span className="inline-flex items-center gap-1 bg-emerald-950/90 border border-emerald-700 px-2.5 py-0.5 rounded-full">
+                <CheckCircle2 size={12} className="text-[#F4B942]" />
+                <span>{hasApkUrl ? 'GitHub Actions APK Synced' : 'CI Sync Pending'}</span>
+              </span>
+              {latest.fileSize && (
+                <span className="bg-emerald-950/90 border border-emerald-700 px-2.5 py-0.5 rounded-full">
+                  Size: {latest.fileSize}
+                </span>
+              )}
+              {latest.updatedAt && (
+                <span className="bg-emerald-950/90 border border-emerald-700 px-2.5 py-0.5 rounded-full">
+                  Updated: {new Date(latest.updatedAt).toLocaleDateString('en-IN')}
+                </span>
+              )}
+            </div>
+          )}
 
           <h1 className="text-3xl sm:text-4xl font-black tracking-tight">
             Download CricketMitra Android App

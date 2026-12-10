@@ -99,6 +99,8 @@ export default function TeamCaptainDashboardPage() {
   const [confirmAccountPass, setConfirmAccountPass] = useState('');
   const [passChangeMsg, setPassChangeMsg] = useState<string | null>(null);
   const [passChanging, setPassChanging] = useState(false);
+  const [bulkSquadOpen, setBulkSquadOpen] = useState(false);
+  const [bulkSquadText, setBulkSquadText] = useState('');
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -788,8 +790,70 @@ export default function TeamCaptainDashboardPage() {
                     <UserPlus size={14} />
                     <span>Enroll Player</span>
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => setBulkSquadOpen((v) => !v)}
+                    className="bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-200 font-bold px-3.5 py-1.5 rounded-xl text-xs cursor-pointer"
+                  >
+                    📋 Bulk CSV Import
+                  </button>
                 </div>
               </div>
+
+              {bulkSquadOpen && (
+                <div className="mx-5 p-4 bg-blue-50/70 border border-blue-200 rounded-2xl space-y-2.5 text-xs">
+                  <div className="font-black text-[#102D24]">
+                    Bulk Paste Squad Players (One per line: Name, Role, Batting Style, Jersey)
+                  </div>
+                  <textarea
+                    rows={4}
+                    value={bulkSquadText}
+                    onChange={(e) => setBulkSquadText(e.target.value)}
+                    placeholder={'Aman Kumar, Batsman, Right-Hand, 7\nRahul Singh, Bowler, Right-Hand, 18\nImran Khan, All-Rounder, Left-Hand, 45'}
+                    className="w-full p-3 rounded-xl border border-blue-200 bg-white font-mono text-xs"
+                  />
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const lines = bulkSquadText.split('\n').map((l) => l.trim()).filter(Boolean);
+                        if (lines.length === 0) return;
+                        const imported = lines.map((line, i) => {
+                          const [nameRaw, roleRaw, batRaw, jerseyRaw] = line.split(',').map((s) => s.trim());
+                          return {
+                            id: `sq-bulk-${Date.now()}-${i}`,
+                            name: nameRaw || `Player ${squad.length + i + 1}`,
+                            role: roleRaw || 'Batsman',
+                            batting: batRaw || 'Right-Hand',
+                            bowling: 'Right-Arm Medium',
+                            jersey: Number(jerseyRaw) || squad.length + i + 1,
+                            runs: 0,
+                            wickets: 0,
+                            inPlayingXI: false,
+                          };
+                        });
+                        const nextSquad = [...squad, ...imported];
+                        setSquad(nextSquad);
+                        persistSquad(nextSquad);
+                        setBulkSquadText('');
+                        setBulkSquadOpen(false);
+                        setTeamNotice(`✅ Imported ${imported.length} players into squad!`);
+                        setTimeout(() => setTeamNotice(null), 3500);
+                      }}
+                      className="bg-[#16A36A] hover:bg-emerald-700 text-white font-bold px-4 py-2 rounded-xl cursor-pointer"
+                    >
+                      Import Players
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setBulkSquadOpen(false)}
+                      className="bg-white text-slate-700 border border-slate-200 font-bold px-4 py-2 rounded-xl"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
 
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">

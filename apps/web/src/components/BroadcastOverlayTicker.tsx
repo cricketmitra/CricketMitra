@@ -19,6 +19,7 @@ export default function BroadcastOverlayTicker({
   const [sponsorIndex, setSponsorIndex] = useState(0);
   const [customSponsorUrl, setCustomSponsorUrl] = useState<string | null>(null);
   const [customSponsorText, setCustomSponsorText] = useState<string | null>(null);
+  const [customSponsorTier, setCustomSponsorTier] = useState<string>('SPONSOR');
   const [isTransparentMode, setIsTransparentMode] = useState(false);
   const [isBreakMode, setIsBreakMode] = useState(false);
   const [overlayTheme, setOverlayTheme] = useState<'green' | 'gold' | 'neon'>('green');
@@ -65,9 +66,10 @@ export default function BroadcastOverlayTicker({
           if (!Array.isArray(data)) return;
           const matchRow = data.find((r: any) => r.key === `match_sponsor_${match.id}`);
           const defaultRow = data.find((r: any) => r.key === 'broadcast_sponsor_default');
-          const picked = (matchRow?.value || defaultRow?.value) as { logoUrl?: string; name?: string } | undefined;
+          const picked = (matchRow?.value || defaultRow?.value) as { logoUrl?: string; name?: string; tier?: string } | undefined;
           if (picked?.logoUrl) setCustomSponsorUrl(picked.logoUrl);
           if (picked?.name) setCustomSponsorText(picked.name);
+          if (picked?.tier) setCustomSponsorTier(picked.tier.toUpperCase());
         });
     }
     const sponsorTimer = setInterval(() => {
@@ -197,7 +199,7 @@ export default function BroadcastOverlayTicker({
             </div>
           </div>
           <div className="px-6 py-2 bg-[#16A36A] text-white text-xs font-black flex items-center justify-between">
-            <span>SPONSOR: {(customSponsorText || sponsors[sponsorIndex]).toUpperCase()}</span>
+            <span>{customSponsorTier}: {(customSponsorText || sponsors[sponsorIndex]).toUpperCase()}</span>
             <span>{match.team_a_name} vs {match.team_b_name}</span>
           </div>
         </div>
@@ -317,7 +319,7 @@ export default function BroadcastOverlayTicker({
             {customSponsorUrl && (
               <img src={customSponsorUrl} alt="Sponsor" className="h-4 w-auto rounded-xs object-contain bg-white px-0.5" />
             )}
-            <span>SPONSOR: {(customSponsorText || sponsors[sponsorIndex]).toUpperCase()}</span>
+            <span>{customSponsorTier}: {(customSponsorText || sponsors[sponsorIndex]).toUpperCase()}</span>
           </div>
           <div className="flex items-center gap-2">
             {!isTransparentMode && (['green', 'gold', 'neon'] as const).map((t) => (

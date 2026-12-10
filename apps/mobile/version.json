@@ -1,10 +1,10 @@
 {
-  "versionCode": 103,
-  "versionName": "1.1.2",
+  "versionCode": 104,
+  "versionName": "1.1.3",
   "apkUrl": "https://cricketmitra.vercel.app/download",
   "changelog": [
-    "Admin DB Schema & Migrations Auto-Check (/api/admin/schema-check)",
-    "Web & Android Scorer 1-Tap Match JSON Backup Export",
-    "Organizer WhatsApp All Captains Broadcast & Printable Spectator QR Poster"
+    "Download Page: Live GitHub Actions CI APK Build Status, Version & File Size Badges",
+    "Sponsor Tiers (Title / Co-Sponsor / Prize Sponsor) on YouTube Live Broadcast Overlay",
+    "Captain Squad Bulk CSV/Text Import & 1080x1920 WhatsApp Status Story PNG Download"
   ]
 }
