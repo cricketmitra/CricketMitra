@@ -26,6 +26,7 @@ export interface MobileUserProfile {
   inaamTokens: number;
   teams: string[];
   avatarUrl?: string;
+  hasDualRole?: boolean;
 }
 
 export const SAMPLE_USERS: Record<UserRole, MobileUserProfile> = {

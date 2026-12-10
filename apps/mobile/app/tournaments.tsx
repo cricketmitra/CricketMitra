@@ -17,6 +17,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { cricketStore, MobileTournament } from '../lib/cricketStore';
 import { authStore } from '../lib/authStore';
+import { navStore } from '../lib/navStore';
 import {
   insertSupabaseRegistration,
   createMobileManagedAccount,
@@ -29,6 +30,13 @@ import {
 export default function MobileTournamentsScreen() {
   const [currentUser, setCurrentUser] = useState(authStore.getCurrentUser());
   useEffect(() => authStore.subscribe(setCurrentUser), []);
+  useEffect(() => {
+    const pending = navStore.consumePendingAction();
+    if (pending === 'host_create_tournament') setShowHostModal(true);
+    return navStore.subscribeAction((act) => {
+      if (act === 'host_create_tournament') setShowHostModal(true);
+    });
+  }, []);
   const canHostTournament = currentUser.role === 'host' || currentUser.role === 'admin';
   const canJoinTournament = currentUser.role === 'captain' || currentUser.role === 'host' || currentUser.role === 'admin';
 

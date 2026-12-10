@@ -436,21 +436,23 @@ export default function MobileProfileScreen() {
             </TouchableOpacity>
           </View>
         )}
-        {(currentUser.role === 'host' || currentUser.role === 'admin') && (
+        {currentUser.hasDualRole && (currentUser.role === 'host' || currentUser.role === 'captain') && (
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
             <TouchableOpacity
-              style={[styles.switchRoleBtn, { flex: 1, backgroundColor: '#ECFDF5', borderColor: '#16A36A' }]}
-              onPress={() => handleProfileAction('host_dashboard')}
+              style={[styles.switchRoleBtn, { flex: 1, backgroundColor: '#ECFDF5', borderColor: '#16A36A', justifyContent: 'center' }]}
+              onPress={() => {
+                const nextRole = currentUser.role === 'host' ? 'captain' : 'host';
+                authStore.setUserProfile({ ...currentUser, role: nextRole, hasDualRole: true });
+                Alert.alert(
+                  'Role Switched',
+                  `Switched to ${nextRole === 'host' ? 'Tournament Organizer' : 'Team Captain'} mode.`
+                );
+              }}
             >
-              <Ionicons name="trophy-outline" size={16} color="#102D24" />
-              <Text style={[styles.switchRoleBtnText, { color: '#102D24', fontSize: 11 }]}>Organizer Console</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.switchRoleBtn, { flex: 1, backgroundColor: '#FEF3C7', borderColor: '#F59E0B' }]}
-              onPress={() => handleProfileAction('captain_dashboard')}
-            >
-              <Ionicons name="people-outline" size={16} color="#92400E" />
-              <Text style={[styles.switchRoleBtnText, { color: '#92400E', fontSize: 11 }]}>Team Captain View</Text>
+              <Ionicons name="swap-horizontal" size={16} color="#102D24" />
+              <Text style={[styles.switchRoleBtnText, { color: '#102D24', fontSize: 12 }]}>
+                {currentUser.role === 'host' ? 'Switch to Team Captain' : 'Switch to Organizer'}
+              </Text>
             </TouchableOpacity>
           </View>
         )}
@@ -1429,6 +1431,7 @@ export default function MobileProfileScreen() {
                           inaamTokens: 0,
                           teams: signRes.user.teams,
                           avatarUrl: signRes.user.avatarUrl,
+                          hasDualRole: regAccountRole === 'both',
                         });
                         setRegPassword('');
                         setShowRoleModal(false);

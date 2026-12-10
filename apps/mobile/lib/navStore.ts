@@ -29,6 +29,7 @@ export type ProfileAction =
   | 'captain_team'
   | 'scorer_dashboard'
   | 'host_dashboard'
+  | 'host_create_tournament'
   | 'host_create_scorer'
   | 'host_schedule_match'
   | 'host_registrations'

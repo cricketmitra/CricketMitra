@@ -484,6 +484,25 @@ export default function MobileCmsScreen({
     );
   }
 
+  const isAdminOnlySection = ['accounts', 'audit', 'branding', 'database', 'players', 'teams'].includes(section);
+  if (isAdminOnlySection && currentUser.role !== 'admin') {
+    return (
+      <View style={[styles.container, { justifyContent: 'center', alignItems: 'center', padding: 24 }]}>
+        <Ionicons name="shield-outline" size={40} color="#DC2626" />
+        <Text style={[styles.sectionTitle, { marginTop: 10 }]}>Admin Access Only</Text>
+        <Text style={[styles.itemSub, { textAlign: 'center', marginBottom: 14 }]}>
+          This management section is restricted to Platform Administrators.
+        </Text>
+        <TouchableOpacity
+          style={[styles.primaryBtn, { paddingHorizontal: 20 }]}
+          onPress={() => navStore.navigate('cms_dashboard')}
+        >
+          <Text style={styles.primaryBtnText}>Back to Dashboard</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <SectionBanner />
@@ -536,7 +555,12 @@ export default function MobileCmsScreen({
               route: 'cms_accounts',
             },
           ]
-            .filter((c) => (currentUser.role === 'admin' && c.route !== 'cms_registrations') || (currentUser.role === 'host' && (c.route === 'cms_registrations' || c.route === 'cms_matches')))
+            .filter(
+              (c) =>
+                (currentUser.role === 'admin' && c.route !== 'cms_registrations') ||
+                (currentUser.role === 'host' &&
+                  (c.route === 'cms_tournaments' || c.route === 'cms_registrations' || c.route === 'cms_matches'))
+            )
             .map((card) => (
               <TouchableOpacity
                 key={card.label}
@@ -554,6 +578,18 @@ export default function MobileCmsScreen({
       {/* TOURNAMENTS */}
       {section === 'tournaments' && (
         <View>
+          {(currentUser.role === 'host' || currentUser.role === 'admin') && (
+            <TouchableOpacity
+              style={[styles.primaryBtn, { marginBottom: 10, backgroundColor: '#16A36A' }]}
+              onPress={() => {
+                navStore.navigate('tournaments');
+                navStore.openProfileAction('host_create_tournament');
+              }}
+            >
+              <Ionicons name="add-circle-outline" size={18} color="#FFFFFF" />
+              <Text style={styles.primaryBtnText}>+ Host New Tournament</Text>
+            </TouchableOpacity>
+          )}
           <View style={styles.filterRow}>
             {(['all', 'published', 'draft', 'completed'] as const).map((f) => (
               <TouchableOpacity
@@ -574,33 +610,58 @@ export default function MobileCmsScreen({
                 <Text style={styles.itemTitle}>{t.name}</Text>
                 <Text style={styles.itemSub}>Status: {t.status} • {t.overs || 10} Overs</Text>
                 <View style={styles.actionRow}>
-                  <TouchableOpacity
-                    style={[styles.actionBtn, { backgroundColor: '#16A36A' }]}
-                    onPress={async () => {
-                      await updateMobileTournamentInSupabase(t.id, { status: 'published' });
-                      loadData();
-                    }}
-                  >
-                    <Text style={styles.actionBtnText}>Approve</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.actionBtn, { backgroundColor: '#B45309' }]}
-                    onPress={async () => {
-                      await updateMobileTournamentInSupabase(t.id, { status: 'cancelled' });
-                      loadData();
-                    }}
-                  >
-                    <Text style={styles.actionBtnText}>Reject</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.actionBtn, { backgroundColor: '#475569' }]}
-                    onPress={async () => {
-                      await updateMobileTournamentInSupabase(t.id, { status: 'pending_approval' });
-                      loadData();
-                    }}
-                  >
-                    <Text style={styles.actionBtnText}>Undo</Text>
-                  </TouchableOpacity>
+                  {currentUser.role === 'admin' ? (
+                    <>
+                      <TouchableOpacity
+                        style={[styles.actionBtn, { backgroundColor: '#16A36A' }]}
+                        onPress={async () => {
+                          await updateMobileTournamentInSupabase(t.id, { status: 'published' });
+                          loadData();
+                        }}
+                      >
+                        <Text style={styles.actionBtnText}>Approve</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={[styles.actionBtn, { backgroundColor: '#B45309' }]}
+                        onPress={async () => {
+                          await updateMobileTournamentInSupabase(t.id, { status: 'cancelled' });
+                          loadData();
+                        }}
+                      >
+                        <Text style={styles.actionBtnText}>Reject</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={[styles.actionBtn, { backgroundColor: '#475569' }]}
+                        onPress={async () => {
+                          await updateMobileTournamentInSupabase(t.id, { status: 'pending_approval' });
+                          loadData();
+                        }}
+                      >
+                        <Text style={styles.actionBtnText}>Undo</Text>
+                      </TouchableOpacity>
+                    </>
+                  ) : (
+                    <>
+                      <TouchableOpacity
+                        style={[styles.actionBtn, { backgroundColor: '#16A36A' }]}
+                        onPress={async () => {
+                          await updateMobileTournamentInSupabase(t.id, { status: 'ongoing' });
+                          loadData();
+                        }}
+                      >
+                        <Text style={styles.actionBtnText}>Set Live</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={[styles.actionBtn, { backgroundColor: '#0F172A' }]}
+                        onPress={async () => {
+                          await updateMobileTournamentInSupabase(t.id, { status: 'completed' });
+                          loadData();
+                        }}
+                      >
+                        <Text style={styles.actionBtnText}>Complete</Text>
+                      </TouchableOpacity>
+                    </>
+                  )}
                   <TouchableOpacity
                     style={[styles.actionBtn, { backgroundColor: '#0369A1' }]}
                     onPress={() =>
@@ -616,15 +677,17 @@ export default function MobileCmsScreen({
                   >
                     <Text style={styles.actionBtnText}>Edit</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.actionBtn, { backgroundColor: '#DC2626' }]}
-                    onPress={async () => {
-                      await deleteMobileTournamentInSupabase(t.id);
-                      loadData();
-                    }}
-                  >
-                    <Text style={styles.actionBtnText}>Delete</Text>
-                  </TouchableOpacity>
+                  {currentUser.role === 'admin' && (
+                    <TouchableOpacity
+                      style={[styles.actionBtn, { backgroundColor: '#DC2626' }]}
+                      onPress={async () => {
+                        await deleteMobileTournamentInSupabase(t.id);
+                        loadData();
+                      }}
+                    >
+                      <Text style={styles.actionBtnText}>Delete</Text>
+                    </TouchableOpacity>
+                  )}
                 </View>
               </View>
             ))}

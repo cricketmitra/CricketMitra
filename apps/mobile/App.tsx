@@ -961,6 +961,16 @@ export default function App() {
                         <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Overview</Text>
                       </TouchableOpacity>
                       <TouchableOpacity
+                        onPress={() => {
+                          navigateFromDrawer('tournaments');
+                          navStore.openProfileAction('host_create_tournament');
+                        }}
+                        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
+                      >
+                        <Ionicons name="add-circle-outline" size={18} color="#16A36A" />
+                        <Text style={{ fontSize: 13, fontWeight: '900', color: '#16A36A' }}>+ Host Tournament</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
                         onPress={() => navigateFromDrawer('cms_tournaments')}
                         style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
                       >
