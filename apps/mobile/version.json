@@ -1,9 +1,8 @@
 {
-  "versionCode": 113,
-  "versionName": "1.2.2",
+  "versionCode": 114,
+  "versionName": "1.2.3",
   "apkUrl": "https://cricketmitra.vercel.app/download",
   "changelog": [
-    "Firebase google-services.json configured for in.cricketmitra.app with safe lazy expo-notifications",
-    "Android notification bar alerts & FCM readiness"
+    "Fixed Android startup crash (added missing expo-application native module required by expo-notifications)"
   ]
 }
