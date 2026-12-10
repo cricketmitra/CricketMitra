@@ -1329,22 +1329,6 @@ export default function MobileProfileScreen() {
                     keyboardType="email-address"
                   />
 
-                  <Text style={styles.toolSub}>Ground / City Locality</Text>
-                  <TextInput
-                    style={{
-                      backgroundColor: '#F8FAFC',
-                      borderWidth: 1,
-                      borderColor: '#CBD5E1',
-                      borderRadius: 10,
-                      padding: 10,
-                      marginBottom: 8,
-                      color: '#0F172A',
-                    }}
-                    placeholder="Enter city, village, or ground"
-                    value={regLocality}
-                    onChangeText={setRegLocality}
-                  />
-
                   <Text style={styles.toolSub}>Password (min 6 chars)</Text>
                   <View style={{ position: 'relative', marginBottom: 8 }}>
                     <TextInput

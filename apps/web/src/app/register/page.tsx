@@ -408,35 +408,6 @@ export default function RegisterPage() {
                 />
               </div>
             </div>
-
-            {/* Locality */}
-            <div>
-              <label className="block font-bold text-slate-700 mb-1">
-                Ground Locality / Village <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="text"
-                required
-                value={locality}
-                onChange={(e) => setLocality(e.target.value)}
-                placeholder="Enter your ground or city locality"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:border-[#16A36A] focus:ring-1 focus:ring-[#16A36A] bg-white font-medium"
-              />
-            </div>
-
-            {/* Tournament Type */}
-            <div>
-              <label className="block font-bold text-slate-700 mb-1">Primary Match Format</label>
-              <select
-                value={tournamentType}
-                onChange={(e) => setTournamentType(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:border-[#16A36A] focus:ring-1 focus:ring-[#16A36A] bg-white font-medium"
-              >
-                <option value="tennis">Heavy Tennis Ball (Green/Red)</option>
-                <option value="tape">Tape Ball (Night/Short Boundary)</option>
-                <option value="leather">Leather Ball Standard T20</option>
-              </select>
-            </div>
           </div>
 
           {/* Agreement Checkbox */}
