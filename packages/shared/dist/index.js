@@ -28,4 +28,6 @@ __exportStar(require("./scoring/tournamentUtils"), exports);
 __exportStar(require("./validation/index"), exports);
 __exportStar(require("./validation/passwordHash"), exports);
 __exportStar(require("./i18n/index"), exports);
+__exportStar(require("./design-system/tokens"), exports);
+__exportStar(require("./permissions/index"), exports);
 //# sourceMappingURL=index.js.map

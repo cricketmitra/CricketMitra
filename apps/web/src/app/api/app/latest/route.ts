@@ -35,13 +35,13 @@ export async function GET() {
   }
 
   return NextResponse.json({
-    versionCode: 128,
-    versionName: '1.3.7',
+    versionCode: 130,
+    versionName: '1.3.9',
     apkUrl: '',
     changelog: [
-      'Fixed Organizer My Tournaments scope toggle (My Hosted / All) on Web & Mobile',
-      'Organizer Ground Scorers & Tournament Picker unified inside Hamburger Menu',
-      'Real DB error check on tournament creation + full Web-Mobile role parity',
+      'Strict 4-role login enforcement (Admin, Organizer, Team Captain, Scorer only)',
+      'Mobile Match Schedule/Edit CRUD, Sponsor Deck & WhatsApp Tournament Invite added',
+      'Full Web & Android Admin/Organizer/Captain/Scorer parity with 2-way Supabase sync',
     ],
   });
 }
