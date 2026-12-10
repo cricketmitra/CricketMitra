@@ -2329,7 +2329,7 @@ export default function MobileProfileScreen() {
                     </TouchableOpacity>
                   </View>
 
-                  {adminAccounts.map((acc) => (
+                  {adminAccounts.filter((a) => a.role !== 'admin' && a.username?.toLowerCase() !== 'cricketmitraofficial@gmail.com').map((acc) => (
                     <View key={acc.id} style={[styles.roleOptionCard, { marginBottom: 8 }]}>
                       <Text style={styles.roleOptionTitle}>
                         {acc.name} ({String(acc.role || '').toUpperCase()})

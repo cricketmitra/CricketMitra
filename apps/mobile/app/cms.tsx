@@ -82,6 +82,7 @@ export default function MobileCmsScreen({
   const [auditLogs, setAuditLogs] = useState<any[]>([]);
 
   const [tournamentFilter, setTournamentFilter] = useState<'all' | 'published' | 'draft' | 'completed'>('all');
+  const [editingTourney, setEditingTourney] = useState<any | null>(null);
   const [regFilter, setRegFilter] = useState<'all' | 'pending' | 'approved' | 'rejected'>('all');
   const [matchFilter, setMatchFilter] = useState<'all' | 'in_progress' | 'upcoming' | 'completed'>('all');
 
@@ -613,20 +614,44 @@ export default function MobileCmsScreen({
                   <TouchableOpacity
                     style={[styles.actionBtn, { backgroundColor: '#16A36A' }]}
                     onPress={async () => {
-                      await updateMobileTournamentInSupabase(t.id, { status: 'ongoing' });
+                      await updateMobileTournamentInSupabase(t.id, { status: 'published' });
                       loadData();
                     }}
                   >
-                    <Text style={styles.actionBtnText}>Set Live</Text>
+                    <Text style={styles.actionBtnText}>Approve</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
-                    style={[styles.actionBtn, { backgroundColor: '#0F172A' }]}
+                    style={[styles.actionBtn, { backgroundColor: '#B45309' }]}
                     onPress={async () => {
-                      await updateMobileTournamentInSupabase(t.id, { status: 'completed' });
+                      await updateMobileTournamentInSupabase(t.id, { status: 'cancelled' });
                       loadData();
                     }}
                   >
-                    <Text style={styles.actionBtnText}>Complete</Text>
+                    <Text style={styles.actionBtnText}>Reject</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.actionBtn, { backgroundColor: '#475569' }]}
+                    onPress={async () => {
+                      await updateMobileTournamentInSupabase(t.id, { status: 'pending_approval' });
+                      loadData();
+                    }}
+                  >
+                    <Text style={styles.actionBtnText}>Undo</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.actionBtn, { backgroundColor: '#0369A1' }]}
+                    onPress={() =>
+                      setEditingTourney({
+                        id: t.id,
+                        name: t.name || '',
+                        venue_name: t.venue_name || '',
+                        entry_fee: String(t.entry_fee ?? 0),
+                        prize_first: String(t.prize_first ?? 0),
+                        overs: String(t.overs ?? 20),
+                      })
+                    }
+                  >
+                    <Text style={styles.actionBtnText}>Edit</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={[styles.actionBtn, { backgroundColor: '#DC2626' }]}
@@ -640,6 +665,68 @@ export default function MobileCmsScreen({
                 </View>
               </View>
             ))}
+          {editingTourney && (
+            <View style={[styles.itemCard, { borderColor: '#16A36A', borderWidth: 1.5 }]}>
+              <Text style={styles.sectionTitle}>Edit Tournament</Text>
+              <Text style={styles.label}>Title</Text>
+              <TextInput
+                style={styles.input}
+                value={editingTourney.name}
+                onChangeText={(v) => setEditingTourney({ ...editingTourney, name: v })}
+              />
+              <Text style={styles.label}>Venue / Ground</Text>
+              <TextInput
+                style={styles.input}
+                value={editingTourney.venue_name}
+                onChangeText={(v) => setEditingTourney({ ...editingTourney, venue_name: v })}
+              />
+              <Text style={styles.label}>Entry Fee (₹)</Text>
+              <TextInput
+                style={styles.input}
+                keyboardType="numeric"
+                value={editingTourney.entry_fee}
+                onChangeText={(v) => setEditingTourney({ ...editingTourney, entry_fee: v })}
+              />
+              <Text style={styles.label}>1st Prize (₹)</Text>
+              <TextInput
+                style={styles.input}
+                keyboardType="numeric"
+                value={editingTourney.prize_first}
+                onChangeText={(v) => setEditingTourney({ ...editingTourney, prize_first: v })}
+              />
+              <Text style={styles.label}>Overs</Text>
+              <TextInput
+                style={styles.input}
+                keyboardType="numeric"
+                value={editingTourney.overs}
+                onChangeText={(v) => setEditingTourney({ ...editingTourney, overs: v })}
+              />
+              <View style={styles.actionRow}>
+                <TouchableOpacity
+                  style={[styles.actionBtn, { backgroundColor: '#16A36A' }]}
+                  onPress={async () => {
+                    await updateMobileTournamentInSupabase(editingTourney.id, {
+                      name: editingTourney.name.trim(),
+                      venue_name: editingTourney.venue_name.trim(),
+                      entry_fee: Number(editingTourney.entry_fee) || 0,
+                      prize_first: Number(editingTourney.prize_first) || 0,
+                      overs: Number(editingTourney.overs) || 20,
+                    });
+                    setEditingTourney(null);
+                    loadData();
+                  }}
+                >
+                  <Text style={styles.actionBtnText}>Save</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.actionBtn, { backgroundColor: '#64748B' }]}
+                  onPress={() => setEditingTourney(null)}
+                >
+                  <Text style={styles.actionBtnText}>Cancel</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
         </View>
       )}
 
@@ -909,7 +996,7 @@ export default function MobileCmsScreen({
             </TouchableOpacity>
           </View>
 
-          {accounts.map((acc) => (
+          {accounts.filter((a) => a.role !== 'admin' && a.username?.toLowerCase() !== 'cricketmitraofficial@gmail.com').map((acc) => (
             <View key={acc.id} style={styles.itemCard}>
               <Text style={styles.itemTitle}>{acc.name} ({String(acc.role || '').toUpperCase()})</Text>
               <Text style={styles.itemSub}>ID: {acc.username} • Status: {acc.status}</Text>

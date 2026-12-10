@@ -1,9 +1,8 @@
 {
-  "versionCode": 117,
-  "versionName": "1.2.6",
+  "versionCode": 118,
+  "versionName": "1.2.7",
   "apkUrl": "https://cricketmitra.vercel.app/download",
   "changelog": [
-    "Fixed cross-platform SHA-256 password hashing (Web & Mobile now produce identical 64-char hashes + legacy mobile hash compatibility)",
-    "OTP endpoint now accepts email or identifier cleanly"
+    "Admin Tournament Controls: Approve, Reject, Undo, Edit & Delete working on both Web & Mobile Admin"
   ]
 }

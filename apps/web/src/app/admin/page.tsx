@@ -710,6 +710,43 @@ export default function AdminCMSPage() {
     addAuditLog('TOURNAMENT_REJECTED', `Admin rejected tournament: ${name}`);
   };
 
+  const handleSaveEditedTournament = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingTourney) return;
+    const patch = {
+      name: String(editingTourney.name || '').trim(),
+      venue_name: String(editingTourney.locality || '').trim(),
+      entry_fee: Number(editingTourney.entryFee) || 0,
+      prize_first: Number(editingTourney.firstPrize) || 0,
+      match_type: editingTourney.format || 'T20',
+      ball_type: editingTourney.ballType || 'green_tennis',
+      updated_at: new Date().toISOString(),
+    };
+    if (!patch.name) return;
+    if (isSupabaseConfigured && supabase) {
+      await supabase.from('tournaments').update(patch).eq('id', editingTourney.id);
+    }
+    setTournaments((prev) =>
+      prev.map((t) =>
+        t.id === editingTourney.id
+          ? {
+              ...t,
+              name: patch.name,
+              locality: patch.venue_name,
+              entryFee: patch.entry_fee,
+              firstPrize: patch.prize_first,
+              format: patch.match_type,
+              ballType: patch.ball_type,
+            }
+          : t
+      )
+    );
+    addAuditLog('TOURNAMENT_EDITED', `Admin edited tournament: ${patch.name}`);
+    setRegActionMessage(`Tournament "${patch.name}" updated successfully!`);
+    setTimeout(() => setRegActionMessage(null), 3000);
+    setEditingTourney(null);
+  };
+
   const handleUndoTournamentStatus = async (id: string, name: string) => {
     setTournaments((prev) =>
       prev.map((t) => (t.id === id ? { ...t, status: 'pending_approval' } : t))
@@ -1014,7 +1051,7 @@ export default function AdminCMSPage() {
     { id: 'teams', label: 'Teams', icon: Shield, count: teams.length + registrations.length },
     { id: 'players', label: 'Players', icon: Users, count: players.length },
     { id: 'matches', label: 'Matches', icon: Calendar, count: matches.length },
-    { id: 'users', label: 'Users & Roles', icon: KeyRound, count: managedOfficials.length },
+    { id: 'users', label: 'Users & Roles', icon: KeyRound, count: managedOfficials.filter((a) => a.role !== 'admin' && a.username?.toLowerCase() !== 'cricketmitraofficial@gmail.com').length },
     { id: 'audit', label: 'Activity Logs', icon: Layers, count: auditLogs.length },
     { id: 'settings', label: 'Settings', icon: Settings },
   ];
@@ -1860,9 +1897,68 @@ export default function AdminCMSPage() {
                 </div>
 
                 <div className="text-[11px] font-bold text-slate-500">
-                  Admin Authority: Approve, Reject, or Delete Tournaments
+                  Admin Authority: Approve, Reject, Edit, Undo, or Delete Tournaments
                 </div>
               </div>
+
+              {/* Edit Tournament Modal */}
+              {editingTourney && (
+                <form onSubmit={handleSaveEditedTournament} className="bg-white p-6 rounded-3xl border border-emerald-200 shadow-lg space-y-4">
+                  <div className="flex justify-between items-center border-b border-slate-100 pb-2">
+                    <h3 className="font-black text-sm text-[#102D24]">Edit Tournament Details</h3>
+                    <button type="button" onClick={() => setEditingTourney(null)} className="text-slate-400 hover:text-black cursor-pointer">
+                      <X size={18} />
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">Tournament Title *</label>
+                      <input
+                        type="text"
+                        required
+                        value={editingTourney.name || ''}
+                        onChange={(e) => setEditingTourney({ ...editingTourney, name: e.target.value })}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">Ground / Locality</label>
+                      <input
+                        type="text"
+                        value={editingTourney.locality || ''}
+                        onChange={(e) => setEditingTourney({ ...editingTourney, locality: e.target.value })}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">Entry Fee (₹)</label>
+                      <input
+                        type="number"
+                        value={editingTourney.entryFee ?? 0}
+                        onChange={(e) => setEditingTourney({ ...editingTourney, entryFee: Number(e.target.value) })}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">1st Prize (₹)</label>
+                      <input
+                        type="number"
+                        value={editingTourney.firstPrize ?? 0}
+                        onChange={(e) => setEditingTourney({ ...editingTourney, firstPrize: Number(e.target.value) })}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex justify-end gap-2">
+                    <button type="button" onClick={() => setEditingTourney(null)} className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer">
+                      Cancel
+                    </button>
+                    <button type="submit" className="px-4 py-2 rounded-xl bg-[#16A36A] text-white text-xs font-black cursor-pointer">
+                      Save Changes
+                    </button>
+                  </div>
+                </form>
+              )}
 
               {/* Mobile Card View for Tournaments (Zero Horizontal Scroll) */}
               <div className="md:hidden space-y-3">
@@ -1870,7 +1966,7 @@ export default function AdminCMSPage() {
                   .filter((t) => {
                     if (tourneyFilter === 'pending') return t.status === 'pending_approval' || t.status === 'draft';
                     if (tourneyFilter === 'approved') return t.status === 'approved' || t.status === 'ongoing' || t.status === 'registration_open' || t.status === 'published';
-                    if (tourneyFilter === 'rejected') return t.status === 'rejected';
+                    if (tourneyFilter === 'rejected') return t.status === 'rejected' || t.status === 'cancelled';
                     return true;
                   })
                   .map((t) => (
@@ -1882,18 +1978,39 @@ export default function AdminCMSPage() {
                         </span>
                       </div>
                       <div className="text-slate-600">{t.organizer} • {t.format} ({String(t.ballType || '').replace(/_/g, ' ')})</div>
-                      <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100">
+                      <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-100">
                         <button
                           type="button"
                           onClick={() => handleApproveTournament(t.id, t.name)}
-                          className="py-2 px-3 rounded-xl bg-[#16A36A] text-white font-bold whitespace-nowrap"
+                          className="flex-1 py-2 px-3 rounded-xl bg-[#16A36A] text-white font-bold whitespace-nowrap"
                         >
                           Approve
                         </button>
                         <button
                           type="button"
+                          onClick={() => handleRejectTournament(t.id, t.name)}
+                          className="flex-1 py-2 px-3 rounded-xl bg-amber-100 text-amber-900 border border-amber-300 font-bold whitespace-nowrap"
+                        >
+                          Reject
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingTourney({ ...t })}
+                          className="flex-1 py-2 px-3 rounded-xl bg-slate-100 text-slate-800 border border-slate-300 font-bold whitespace-nowrap"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleUndoTournamentStatus(t.id, t.name)}
+                          className="flex-1 py-2 px-3 rounded-xl bg-slate-50 text-slate-700 border border-slate-200 font-bold whitespace-nowrap"
+                        >
+                          Undo
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => deleteTournament(t.id, t.name)}
-                          className="py-2 px-3 rounded-xl bg-red-50 text-red-700 border border-red-200 font-bold whitespace-nowrap"
+                          className="flex-1 py-2 px-3 rounded-xl bg-red-50 text-red-700 border border-red-200 font-bold whitespace-nowrap"
                         >
                           Delete
                         </button>
@@ -1992,6 +2109,15 @@ export default function AdminCMSPage() {
                                     Undo
                                   </button>
                                 )}
+
+                                {/* Edit Button */}
+                                <button
+                                  onClick={() => setEditingTourney({ ...t })}
+                                  className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 transition-colors cursor-pointer"
+                                  title="Edit Tournament Details"
+                                >
+                                  Edit
+                                </button>
 
                                 {/* Delete Button */}
                                 <button
@@ -2713,7 +2839,7 @@ export default function AdminCMSPage() {
                 </div>
                 {/* Mobile Card View for Users & Roles (Zero Horizontal Scroll) */}
                 <div className="md:hidden p-4 space-y-3">
-                  {managedOfficials.map((acc) => (
+                  {managedOfficials.filter((a) => a.role !== 'admin' && a.username?.toLowerCase() !== 'cricketmitraofficial@gmail.com').map((acc) => (
                     <div key={acc.id} className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-2.5 text-xs">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
@@ -2781,7 +2907,7 @@ export default function AdminCMSPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {managedOfficials.map((acc) => (
+                      {managedOfficials.filter((a) => a.role !== 'admin' && a.username?.toLowerCase() !== 'cricketmitraofficial@gmail.com').map((acc) => (
                         <tr key={acc.id} className="hover:bg-slate-50 transition-colors">
                           <td className="px-5 py-4">
                             <div className="font-bold text-[#102D24]">{acc.name}</div>
