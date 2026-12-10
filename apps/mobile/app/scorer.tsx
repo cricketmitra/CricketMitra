@@ -448,6 +448,29 @@ export default function MobileScorerScreen() {
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
+          onPress={() => {
+            const url = `https://cricketmitra.vercel.app/match/${selectedMatchId}/overlay?transparent=1`;
+            Share.share({
+              message: `CricketMitra Live YouTube Broadcast Score Overlay (PRISM Live / OBS Browser Source):\n${url}`,
+            });
+          }}
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 5,
+            paddingHorizontal: 10,
+            paddingVertical: 6,
+            borderRadius: 999,
+            backgroundColor: '#FEF3C7',
+            borderWidth: 1.5,
+            borderColor: '#F59E0B',
+            marginRight: 6,
+          }}
+        >
+          <Ionicons name="tv-outline" size={14} color="#92400E" />
+          <Text style={{ fontSize: 11, fontWeight: '900', color: '#92400E' }}>Overlay</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
           onPress={() => setSunlightMode((prev) => !prev)}
           style={{
             flexDirection: 'row',

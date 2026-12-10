@@ -1,10 +1,9 @@
 {
-  "versionCode": 99,
-  "versionName": "1.0.98",
+  "versionCode": 100,
+  "versionName": "1.0.99",
   "apkUrl": "https://cricketmitra.vercel.app/download",
   "changelog": [
-    "Backend duplicate mobile number prevention on mobile & web account creation",
-    "In-app Change Password card in Web Organizer & Team Captain Settings",
-    "1-tap Email Credentials button for Scorers via Script.new + Password Show/Hide eye toggles on Web & Android"
+    "YouTube Live Broadcast Overlay: ?transparent=1 mode, 3.5s 4/6/Wicket celebration banners, & ?sponsor= support",
+    "1-tap YouTube Overlay URL copy/share in Web Scorer Console, Organizer Fixtures, and Android Scorer"
   ]
 }

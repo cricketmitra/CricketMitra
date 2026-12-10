@@ -18,7 +18,10 @@ export default function BroadcastOverlayTicker({
   const [snapshot, setSnapshot] = useState<MatchScoreSnapshot>(initialSnapshot);
   const [sponsorIndex, setSponsorIndex] = useState(0);
   const [customSponsorUrl, setCustomSponsorUrl] = useState<string | null>(null);
+  const [customSponsorText, setCustomSponsorText] = useState<string | null>(null);
+  const [isTransparentMode, setIsTransparentMode] = useState(false);
   const [overlayTheme, setOverlayTheme] = useState<'green' | 'gold' | 'neon'>('green');
+  const [celebrationVisible, setCelebrationVisible] = useState(false);
   const sponsors = [
     'Local Sports Emporium • Godda',
     'Mahagama Cricket Academy • Official Partner',
@@ -33,6 +36,18 @@ export default function BroadcastOverlayTicker({
     try {
       const saved = localStorage.getItem('cricketmitra_sponsor_banner');
       if (saved) setCustomSponsorUrl(saved);
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('transparent') === '1') {
+        setIsTransparentMode(true);
+        document.documentElement.style.background = 'transparent';
+        document.body.style.background = 'transparent';
+      }
+      const themeParam = params.get('theme');
+      if (themeParam === 'green' || themeParam === 'gold' || themeParam === 'neon') {
+        setOverlayTheme(themeParam);
+      }
+      const sponsorParam = params.get('sponsor');
+      if (sponsorParam) setCustomSponsorText(sponsorParam);
     } catch {
       // ignore storage errors
     }
@@ -78,12 +93,24 @@ export default function BroadcastOverlayTicker({
   }, [router, match.id]);
 
   const lastBall = snapshot.recent_balls[snapshot.recent_balls.length - 1] || '';
-  const eventBanner = lastBall.includes('W')
-    ? { label: 'WICKET!', bg: 'bg-red-600' }
-    : lastBall === '6'
-    ? { label: 'MAXIMUM SIX!', bg: 'bg-purple-600' }
-    : lastBall === '4'
-    ? { label: 'CRACKING FOUR!', bg: 'bg-blue-600' }
+
+  useEffect(() => {
+    if (!lastBall || (!lastBall.includes('W') && lastBall !== '6' && lastBall !== '4')) {
+      return;
+    }
+    setCelebrationVisible(true);
+    const t = setTimeout(() => setCelebrationVisible(false), 3500);
+    return () => clearTimeout(t);
+  }, [lastBall, snapshot.total_runs, snapshot.total_wickets, snapshot.overs_formatted]);
+
+  const eventBanner = celebrationVisible
+    ? lastBall.includes('W')
+      ? { label: 'WICKET!', bg: 'bg-red-600' }
+      : lastBall === '6'
+      ? { label: 'MAXIMUM SIX!', bg: 'bg-purple-600' }
+      : lastBall === '4'
+      ? { label: 'CRACKING FOUR!', bg: 'bg-blue-600' }
+      : null
     : null;
 
   const milestoneBanner =
@@ -209,15 +236,15 @@ export default function BroadcastOverlayTicker({
             {customSponsorUrl && (
               <img src={customSponsorUrl} alt="Sponsor" className="h-4 w-auto rounded-xs object-contain bg-white px-0.5" />
             )}
-            <span>SPONSOR: {sponsors[sponsorIndex].toUpperCase()}</span>
+            <span>SPONSOR: {(customSponsorText || sponsors[sponsorIndex]).toUpperCase()}</span>
           </div>
           <div className="flex items-center gap-2">
-            {(['green', 'gold', 'neon'] as const).map((t) => (
+            {!isTransparentMode && (['green', 'gold', 'neon'] as const).map((t) => (
               <button
                 key={t}
                 type="button"
                 onClick={() => setOverlayTheme(t)}
-                className={`px-1.5 py-0.5 rounded text-[9px] uppercase cursor-pointer ${
+                className={`pointer-events-auto px-1.5 py-0.5 rounded text-[9px] uppercase cursor-pointer ${
                   overlayTheme === t ? 'bg-black/40 text-amber-300' : 'bg-black/15 text-white/80'
                 }`}
               >

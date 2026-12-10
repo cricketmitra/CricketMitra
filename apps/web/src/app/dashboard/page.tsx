@@ -1955,13 +1955,27 @@ export default function OrganizerDashboardPage() {
                         )}
 
                         {fx.status === 'live' && (
-                          <Link
-                            href={`/scorer/${fx.id}`}
-                            className="bg-red-600 hover:bg-red-700 text-white font-black px-4 py-2 rounded-xl text-xs flex items-center gap-1.5 shadow active:scale-95 transition-all"
-                          >
-                            <Activity size={13} />
-                            <span>Scorer Console →</span>
-                          </Link>
+                          <>
+                            <Link
+                              href={`/scorer/${fx.id}`}
+                              className="bg-red-600 hover:bg-red-700 text-white font-black px-4 py-2 rounded-xl text-xs flex items-center gap-1.5 shadow active:scale-95 transition-all"
+                            >
+                              <Activity size={13} />
+                              <span>Scorer Console →</span>
+                            </Link>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const overlayUrl = `https://cricketmitra.vercel.app/match/${fx.id}/overlay?transparent=1`;
+                                navigator.clipboard?.writeText(overlayUrl);
+                                setNotificationStatus('📺 YouTube Live Overlay URL copied! Paste into PRISM Live Studio or OBS Browser Source.');
+                                setTimeout(() => setNotificationStatus(null), 4000);
+                              }}
+                              className="bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold px-3 py-2 rounded-xl text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+                            >
+                              <span>📺 YouTube Overlay</span>
+                            </button>
+                          </>
                         )}
 
                         {fx.status === 'completed' && (

@@ -21,6 +21,8 @@ import {
   ShieldAlert,
   ArrowLeft,
   LogIn,
+  Tv,
+  Check,
 } from 'lucide-react';
 import Link from 'next/link';
 import { getCurrentSession, UserSession } from '../lib/authService';
@@ -33,6 +35,7 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
   const [snapshot, setSnapshot] = useState<MatchScoreSnapshot>(initialSnapshot);
   const [history, setHistory] = useState<MatchScoreSnapshot[]>([initialSnapshot]);
   const [isOnline, setIsOnline] = useState(true);
+  const [copiedOverlay, setCopiedOverlay] = useState(false);
   const [pendingSyncCount, setPendingSyncCount] = useState(0);
   const [showWicketModal, setShowWicketModal] = useState(false);
   const [selectedDismissal, setSelectedDismissal] = useState<DismissalType>('bowled');
@@ -332,7 +335,22 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
             <span className="text-xs text-emerald-300">vs {snapshot.bowling_team_name}</span>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={() => {
+                const url = `${window.location.origin}/match/${snapshot.match_id}/overlay?transparent=1`;
+                navigator.clipboard?.writeText(url);
+                setCopiedOverlay(true);
+                setTimeout(() => setCopiedOverlay(false), 2500);
+              }}
+              className="flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-full border bg-amber-500/20 text-amber-300 border-amber-500/40 hover:bg-amber-500/30 transition-colors cursor-pointer"
+              title="Copy OBS / PRISM Live Studio YouTube Overlay URL"
+            >
+              {copiedOverlay ? <Check size={13} /> : <Tv size={13} />}
+              <span>{copiedOverlay ? 'Overlay URL Copied!' : 'YouTube Overlay URL'}</span>
+            </button>
+
             <button
               onClick={() => setIsOnline(!isOnline)}
               className={`flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-full border ${
