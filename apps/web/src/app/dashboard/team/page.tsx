@@ -488,6 +488,7 @@ export default function TeamCaptainDashboardPage() {
     { id: 'overview', label: 'Team Overview', icon: LayoutDashboard },
     { id: 'squad', label: 'My Squad', icon: Users, count: squad.length },
     { id: 'playing_xi', label: 'Playing XI & Toss', icon: Shirt, count: `${playingXICount}/11`, badgeColor: playingXICount === 11 ? 'bg-emerald-400 text-black' : 'bg-amber-400 text-black' },
+    { id: 'enroll', label: 'Enroll Player', icon: UserPlus },
     { id: 'tournaments', label: 'Joined Tournaments', icon: Trophy, count: tournaments.length },
     { id: 'matches', label: 'Team Matches', icon: Calendar },
     { id: 'settings', label: 'Team Profile', icon: Settings },
@@ -522,14 +523,14 @@ export default function TeamCaptainDashboardPage() {
               height={36}
               className="w-9 h-9 rounded-xl shadow group-hover:scale-105 transition-transform object-contain"
             />
-            <div>
+            <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <span className="text-base font-black text-white">{session?.teamName || 'Team Manager'}</span>
-                <span className="text-[10px] bg-[#F4B942] text-[#102D24] font-black px-1.5 py-0.2 rounded uppercase">
+                <span className="text-sm sm:text-base font-black text-white truncate max-w-[130px] sm:max-w-none">{session?.teamName || 'Team Manager'}</span>
+                <span className="text-[10px] bg-[#F4B942] text-[#102D24] font-black px-1.5 py-0.2 rounded uppercase shrink-0">
                   Team
                 </span>
               </div>
-              <p className="text-[11px] text-emerald-300">
+              <p className="text-[11px] text-emerald-300 truncate max-w-[160px] sm:max-w-none">
                 Captain: {session?.name || 'Team Captain'}
               </p>
             </div>
@@ -547,21 +548,21 @@ export default function TeamCaptainDashboardPage() {
           )}
           <button
             onClick={() => setAuctionOpen(true)}
-            className="flex items-center gap-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black px-3 py-1.5 rounded-xl transition-all shadow active:scale-95"
+            className="hidden sm:flex items-center gap-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black px-3 py-1.5 rounded-xl transition-all shadow active:scale-95"
           >
             <Gavel size={14} />
             <span>Join Auction</span>
           </button>
           <button
             onClick={() => setActiveMenu('enroll')}
-            className="hidden sm:flex items-center gap-1.5 bg-[#16A36A] hover:bg-emerald-600 text-white font-bold px-3 py-1.5 rounded-xl shadow transition-colors"
+            className="hidden md:flex items-center gap-1.5 bg-[#16A36A] hover:bg-emerald-600 text-white font-bold px-3 py-1.5 rounded-xl shadow transition-colors"
           >
             <UserPlus size={14} />
-            <span>+ Enroll Player</span>
+            <span>Enroll Player</span>
           </button>
           <button
             onClick={handleLogout}
-            className="flex items-center gap-1.5 bg-red-600/80 hover:bg-red-700 text-white font-bold px-3 py-1.5 rounded-xl transition-colors"
+            className="flex items-center gap-1.5 bg-red-600/80 hover:bg-red-700 text-white font-bold px-3 py-1.5 rounded-xl transition-colors whitespace-nowrap shrink-0"
           >
             <LogOut size={13} />
             <span>Sign Out</span>
@@ -570,16 +571,33 @@ export default function TeamCaptainDashboardPage() {
       </div>
 
       {/* Main Layout: Left Sidebar + Right Work Area */}
-      <div className="flex-1 flex max-w-7xl w-full mx-auto">
+      <div className="flex-1 flex max-w-7xl w-full mx-auto relative">
+        {sidebarOpen && (
+          <div
+            onClick={() => setSidebarOpen(false)}
+            className="fixed inset-0 z-40 bg-black/60 backdrop-blur-xs lg:hidden"
+            aria-hidden="true"
+          />
+        )}
         {/* LEFT SIDEBAR MENU */}
         <aside
-          className={`fixed inset-y-0 left-0 z-50 w-64 bg-[#102D24] text-white pt-6 transform transition-transform lg:translate-x-0 lg:static lg:z-auto lg:block border-r border-[#16A36A]/30 shrink-0 ${
+          className={`fixed inset-y-0 left-0 z-50 w-64 bg-[#102D24] text-white pt-4 pb-24 lg:pb-6 overflow-y-auto transform transition-transform lg:translate-x-0 lg:static lg:z-auto lg:block border-r border-[#16A36A]/30 shrink-0 ${
             sidebarOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
         >
           <div className="p-4 space-y-1">
-            <div className="text-[10px] font-black text-emerald-400 uppercase tracking-wider px-3 mb-2">
-              Team Menu
+            <div className="flex items-center justify-between px-3 mb-2">
+              <div className="text-[10px] font-black text-emerald-400 uppercase tracking-wider">
+                Team Menu
+              </div>
+              <button
+                type="button"
+                onClick={() => setSidebarOpen(false)}
+                className="lg:hidden p-1 rounded-lg bg-emerald-900/80 text-emerald-200 hover:text-white"
+                aria-label="Close Menu"
+              >
+                <X size={16} />
+              </button>
             </div>
 
             {menuItems.map((item) => {
@@ -961,7 +979,7 @@ export default function TeamCaptainDashboardPage() {
                             );
                           })()}
                         </td>
-                        <td className="px-5 py-3.5 text-center">
+                        <td className="px-4 py-3.5 text-center whitespace-nowrap">
                           <div className="inline-flex items-center gap-1.5">
                             <button
                               onClick={() => handleOpenPlayerCard(p)}

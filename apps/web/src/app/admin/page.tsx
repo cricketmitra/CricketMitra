@@ -1096,16 +1096,33 @@ export default function AdminCMSPage() {
       </header>
 
       {/* Main CMS Layout (Sidebar + Content Body) */}
-      <div className="flex-1 flex max-w-7xl w-full mx-auto">
+      <div className="flex-1 flex max-w-7xl w-full mx-auto relative">
+        {sidebarOpen && (
+          <div
+            onClick={() => setSidebarOpen(false)}
+            className="fixed inset-0 z-40 bg-black/60 backdrop-blur-xs lg:hidden"
+            aria-hidden="true"
+          />
+        )}
         {/* LEFT CMS SIDEBAR */}
         <aside
-          className={`fixed inset-y-0 left-0 z-30 w-64 bg-[#102D24] text-white pt-16 lg:pt-0 transform transition-transform lg:translate-x-0 lg:static lg:block border-r border-[#16A36A]/30 shrink-0 ${
+          className={`fixed inset-y-0 left-0 z-50 w-64 bg-[#102D24] text-white pt-4 pb-24 lg:pb-6 lg:pt-0 overflow-y-auto transform transition-transform lg:translate-x-0 lg:static lg:block border-r border-[#16A36A]/30 shrink-0 ${
             sidebarOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
         >
           <div className="p-4 space-y-1">
-            <div className="text-[10px] font-black text-emerald-400 uppercase tracking-wider px-3 mb-2">
-              Management Modules
+            <div className="flex items-center justify-between px-3 mb-2">
+              <div className="text-[10px] font-black text-emerald-400 uppercase tracking-wider">
+                Management Modules
+              </div>
+              <button
+                type="button"
+                onClick={() => setSidebarOpen(false)}
+                className="lg:hidden p-1 rounded-lg bg-emerald-900/80 text-emerald-200 hover:text-white"
+                aria-label="Close Menu"
+              >
+                <X size={16} />
+              </button>
             </div>
 
             {menuItems.map((item) => {
@@ -1723,9 +1740,9 @@ export default function AdminCMSPage() {
                           <span className="text-slate-400 block font-bold text-[10px] uppercase">Village / Locality</span>
                           <span className="font-bold text-slate-800">{reg.city_village || 'Sarotiya'}</span>
                         </div>
-                        <div>
+                        <div className="min-w-0">
                           <span className="text-slate-400 block font-bold text-[10px] uppercase">UTR / Payment Ref</span>
-                          <span className="font-mono font-bold text-slate-800">{reg.utr_number || 'Cash on Ground'}</span>
+                          <span className="font-mono font-bold text-slate-800 break-all block text-[11px]">{reg.utr_number || 'Cash on Ground'}</span>
                           <span className="text-emerald-700 block font-bold text-[11px]">Fee: ₹{reg.amount_paid || 0}</span>
                         </div>
                         <div>
@@ -2614,7 +2631,7 @@ export default function AdminCMSPage() {
                             <div className="text-[11px] text-slate-400">{acc.tournament_name || 'CricketMitra'}</div>
                           </td>
                           <td className="px-5 py-4 font-mono font-bold text-slate-800">{acc.username}</td>
-                          <td className="px-5 py-4 text-slate-600 font-mono">{acc.phone || 'N/A'}</td>
+                          <td className="px-5 py-4 text-slate-600 font-mono whitespace-nowrap">{acc.phone || 'N/A'}</td>
                           <td className="px-5 py-4">
                             <select
                               value={acc.role}
@@ -3034,7 +3051,7 @@ export default function AdminCMSPage() {
 
                 <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
                   <div className="font-bold text-xs text-slate-400 uppercase">Schema Integrity</div>
-                  <div className="text-2xl font-black text-[#16A36A]">42 / 42 Tables</div>
+                  <div className="text-2xl font-black text-[#16A36A]">43 / 43 Tables</div>
                   <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
                     <div className="bg-[#16A36A] h-full w-full"></div>
                   </div>

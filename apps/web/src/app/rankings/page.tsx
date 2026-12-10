@@ -30,10 +30,16 @@ export default function RankingsPage() {
   >('runs');
 
   useEffect(() => {
-    getPlayers().then((data) => {
-      setPlayers(data);
-      setLoading(false);
-    });
+    getPlayers()
+      .then((data) => {
+        setPlayers(Array.isArray(data) ? data : []);
+      })
+      .catch(() => {
+        setPlayers([]);
+      })
+      .finally(() => {
+        setLoading(false);
+      });
   }, []);
 
   const localities = Array.from(new Set(players.map((p) => p.city).filter(Boolean))).sort();
@@ -233,7 +239,7 @@ export default function RankingsPage() {
       </div>
 
       {/* Category Pills Strip */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-2 no-scrollbar">
+      <div className="flex items-center gap-2 overflow-x-auto sm:flex-wrap sm:overflow-visible pb-2 no-scrollbar">
         {categories.map((cat) => {
           const Icon = cat.icon;
           const isActive = activeCategory === cat.id;

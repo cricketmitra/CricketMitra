@@ -59,6 +59,11 @@ export default async function MatchesPage() {
           <Trophy size={20} className="text-amber-500" />
           <span>Recent Match Results</span>
         </h2>
+        {pastMatches.length === 0 ? (
+          <div className="bg-white rounded-2xl p-8 text-center border border-slate-200 text-xs text-slate-500">
+            No completed match results yet. Completed scorecards will appear here automatically.
+          </div>
+        ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {pastMatches.map((m) => (
             <div
@@ -96,6 +101,7 @@ export default async function MatchesPage() {
             </div>
           ))}
         </div>
+        )}
       </section>
     </div>
   );

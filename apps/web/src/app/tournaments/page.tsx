@@ -97,76 +97,84 @@ export default async function TournamentsPage({
         })}
       </div>
 
-      {/* Ball Type & Near-Me City Filters (CricHeroes-style) */}
-      <div className="flex flex-wrap items-center gap-2 text-xs">
-        <span className="font-bold text-slate-500 mr-1">Ball Type:</span>
-        {[
-          { label: 'All Balls', value: 'all' },
-          { label: 'Green Tennis', value: 'green_tennis' },
-          { label: 'Red Tennis', value: 'red_tennis' },
-          { label: 'Leather', value: 'leather' },
-        ].map((b) => (
-          <Link
-            key={b.value}
-            href={`/tournaments?status=${statusFilter}&ball=${b.value}&city=${cityFilter}`}
-            className={`px-3 py-1.5 rounded-full font-bold transition-colors ${
-              ballFilter === b.value
-                ? 'bg-[#16A36A] text-white'
-                : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
-            }`}
-          >
-            {b.label}
-          </Link>
-        ))}
+      {/* Ball Type, City, Fee & Timing Filters */}
+      <div className="space-y-2.5 text-xs">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-bold text-slate-500 min-w-[68px]">Ball Type:</span>
+          {[
+            { label: 'All Balls', value: 'all' },
+            { label: 'Green Tennis', value: 'green_tennis' },
+            { label: 'Red Tennis', value: 'red_tennis' },
+            { label: 'Leather', value: 'leather' },
+          ].map((b) => (
+            <Link
+              key={b.value}
+              href={`/tournaments?status=${statusFilter}&ball=${b.value}&city=${cityFilter}&fee=${feeFilter}&timing=${timingFilter}`}
+              className={`px-3 py-1.5 rounded-full font-bold transition-colors ${
+                ballFilter === b.value
+                  ? 'bg-[#16A36A] text-white'
+                  : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+              }`}
+            >
+              {b.label}
+            </Link>
+          ))}
+        </div>
 
-        <span className="font-bold text-slate-500 ml-2 mr-1">Near Me:</span>
-        {['all', 'Sarotiya', 'Mahagama', 'Godda'].map((c) => (
-          <Link
-            key={c}
-            href={`/tournaments?status=${statusFilter}&ball=${ballFilter}&city=${c}&fee=${feeFilter}&timing=${timingFilter}`}
-            className={`px-3 py-1.5 rounded-full font-bold transition-colors ${
-              cityFilter === c
-                ? 'bg-[#F4B942] text-[#102D24]'
-                : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
-            }`}
-          >
-            {c === 'all' ? 'All Cities' : c}
-          </Link>
-        ))}
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-bold text-slate-500 min-w-[68px]">Near Me:</span>
+          {['all', 'Sarotiya', 'Mahagama', 'Godda'].map((c) => (
+            <Link
+              key={c}
+              href={`/tournaments?status=${statusFilter}&ball=${ballFilter}&city=${c}&fee=${feeFilter}&timing=${timingFilter}`}
+              className={`px-3 py-1.5 rounded-full font-bold transition-colors ${
+                cityFilter === c
+                  ? 'bg-[#F4B942] text-[#102D24]'
+                  : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+              }`}
+            >
+              {c === 'all' ? 'All Cities' : c}
+            </Link>
+          ))}
+        </div>
 
-        <span className="font-bold text-slate-500 ml-2 mr-1">Entry Fee:</span>
-        {[
-          { label: 'All', value: 'all' },
-          { label: 'Free Entry', value: 'free' },
-          { label: 'Paid Entry', value: 'paid' },
-        ].map((f) => (
-          <Link
-            key={f.value}
-            href={`/tournaments?status=${statusFilter}&ball=${ballFilter}&city=${cityFilter}&fee=${f.value}&timing=${timingFilter}`}
-            className={`px-3 py-1.5 rounded-full font-bold transition-colors ${
-              feeFilter === f.value
-                ? 'bg-[#102D24] text-white'
-                : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
-            }`}
-          >
-            {f.label}
-          </Link>
-        ))}
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-bold text-slate-500 min-w-[68px]">Entry Fee:</span>
+          {[
+            { label: 'All', value: 'all' },
+            { label: 'Free Entry', value: 'free' },
+            { label: 'Paid Entry', value: 'paid' },
+          ].map((f) => (
+            <Link
+              key={f.value}
+              href={`/tournaments?status=${statusFilter}&ball=${ballFilter}&city=${cityFilter}&fee=${f.value}&timing=${timingFilter}`}
+              className={`px-3 py-1.5 rounded-full font-bold transition-colors ${
+                feeFilter === f.value
+                  ? 'bg-[#102D24] text-white'
+                  : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+              }`}
+            >
+              {f.label}
+            </Link>
+          ))}
+        </div>
 
-        <span className="font-bold text-slate-500 ml-2 mr-1">Timing:</span>
-        {['all', 'Day', 'Day-Night', 'Night'].map((tm) => (
-          <Link
-            key={tm}
-            href={`/tournaments?status=${statusFilter}&ball=${ballFilter}&city=${cityFilter}&fee=${feeFilter}&timing=${tm}`}
-            className={`px-3 py-1.5 rounded-full font-bold transition-colors ${
-              timingFilter === tm
-                ? 'bg-emerald-700 text-white'
-                : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
-            }`}
-          >
-            {tm === 'all' ? 'All Timings' : tm}
-          </Link>
-        ))}
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-bold text-slate-500 min-w-[68px]">Timing:</span>
+          {['all', 'Day', 'Day-Night', 'Night'].map((tm) => (
+            <Link
+              key={tm}
+              href={`/tournaments?status=${statusFilter}&ball=${ballFilter}&city=${cityFilter}&fee=${feeFilter}&timing=${tm}`}
+              className={`px-3 py-1.5 rounded-full font-bold transition-colors ${
+                timingFilter === tm
+                  ? 'bg-emerald-700 text-white'
+                  : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+              }`}
+            >
+              {tm === 'all' ? 'All Timings' : tm}
+            </Link>
+          ))}
+        </div>
       </div>
 
       {/* Grid of Tournaments */}

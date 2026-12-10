@@ -937,14 +937,14 @@ export default function OrganizerDashboardPage() {
               className="w-9 h-9 rounded-xl shadow group-hover:scale-105 transition-transform object-contain"
             />
             <div>
-              <div className="flex items-center gap-1.5">
-                <span className="text-base font-black text-white">{branding.site_name}</span>
-                <span className="text-[10px] bg-[#16A36A] text-white font-bold px-1.5 py-0.2 rounded uppercase">
+              <div className="flex items-center gap-1.5 whitespace-nowrap">
+                <span className="text-sm sm:text-base font-black text-white whitespace-nowrap">{branding.site_name}</span>
+                <span className="text-[10px] bg-[#16A36A] text-white font-bold px-1.5 py-0.2 rounded uppercase shrink-0">
                   Organizer
                 </span>
               </div>
-              <p className="text-[11px] text-emerald-300 font-medium truncate max-w-[200px]">
-                {session?.tournamentName || session?.name || 'Tournament Organizer Dashboard'}
+              <p className="text-[11px] text-emerald-300 font-medium truncate max-w-[140px] sm:max-w-[200px]">
+                {session?.tournamentName || session?.name || 'Tournament Organizer'}
               </p>
             </div>
           </Link>
@@ -968,7 +968,7 @@ export default function OrganizerDashboardPage() {
           </Link>
           <button
             onClick={handleLogout}
-            className="flex items-center gap-1.5 bg-red-600/80 hover:bg-red-700 text-white font-bold px-3 py-1.5 rounded-xl transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 bg-red-600/80 hover:bg-red-700 text-white font-bold px-3 py-1.5 rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             <LogOut size={13} />
             <span>Sign Out</span>
@@ -977,16 +977,33 @@ export default function OrganizerDashboardPage() {
       </div>
 
       {/* Main Layout: Left Sidebar + Right Content Area */}
-      <div className="flex-1 flex max-w-7xl w-full mx-auto">
+      <div className="flex-1 flex max-w-7xl w-full mx-auto relative">
+        {sidebarOpen && (
+          <div
+            onClick={() => setSidebarOpen(false)}
+            className="fixed inset-0 z-40 bg-black/60 backdrop-blur-xs lg:hidden"
+            aria-hidden="true"
+          />
+        )}
         {/* LEFT SIDEBAR MENU */}
         <aside
-          className={`fixed inset-y-0 left-0 z-50 w-64 bg-[#102D24] text-white pt-6 transform transition-transform lg:translate-x-0 lg:static lg:z-auto lg:block border-r border-[#16A36A]/30 shrink-0 ${
+          className={`fixed inset-y-0 left-0 z-50 w-64 bg-[#102D24] text-white pt-4 pb-24 lg:pb-6 overflow-y-auto transform transition-transform lg:translate-x-0 lg:static lg:z-auto lg:block border-r border-[#16A36A]/30 shrink-0 ${
             sidebarOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
         >
           <div className="p-4 space-y-1">
-            <div className="text-[10px] font-black text-emerald-400 uppercase tracking-wider px-3 mb-2">
-              Organizer Menu
+            <div className="flex items-center justify-between px-3 mb-2">
+              <div className="text-[10px] font-black text-emerald-400 uppercase tracking-wider">
+                Organizer Menu
+              </div>
+              <button
+                type="button"
+                onClick={() => setSidebarOpen(false)}
+                className="lg:hidden p-1 rounded-lg bg-emerald-900/80 text-emerald-200 hover:text-white"
+                aria-label="Close Menu"
+              >
+                <X size={16} />
+              </button>
             </div>
 
             {sidebarItems.map((item) => {
@@ -1171,7 +1188,7 @@ export default function OrganizerDashboardPage() {
                     className="bg-amber-400 hover:bg-amber-300 text-slate-950 font-black px-6 py-3 rounded-2xl text-xs sm:text-sm flex items-center gap-2 shadow-lg transition-transform active:scale-95 shrink-0"
                   >
                     <Play size={16} className="fill-slate-950" />
-                    <span>▶ Start Match</span>
+                    <span>Start Match</span>
                   </button>
                 </div>
               )}
@@ -1510,17 +1527,17 @@ export default function OrganizerDashboardPage() {
                         </td>
 
                         <td className="px-4 py-4 space-y-1">
-                          <div className="flex items-center gap-1.5">
-                            <span className="font-mono font-bold text-slate-900 bg-slate-100 px-2 py-0.5 rounded text-[11px]">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-mono font-bold text-slate-900 bg-slate-100 px-2 py-0.5 rounded text-[11px] break-all max-w-[180px]">
                               UTR #{app.utrNumber}
                             </span>
                             {app.paymentStatus === 'verified' ? (
-                              <span className="text-[10px] bg-emerald-100 text-emerald-800 font-bold px-1.5 py-0.5 rounded">
+                              <span className="text-[10px] bg-emerald-100 text-emerald-800 font-bold px-1.5 py-0.5 rounded whitespace-nowrap">
                                 Paid ₹{app.amountPaid} ✓
                               </span>
                             ) : (
-                              <span className="text-[10px] bg-amber-100 text-amber-800 font-bold px-1.5 py-0.5 rounded">
-                                ₹{app.amountPaid} Pending Check ⏳
+                              <span className="text-[10px] bg-amber-100 text-amber-800 font-bold px-1.5 py-0.5 rounded whitespace-nowrap">
+                                ₹{app.amountPaid} Pending ⏳
                               </span>
                             )}
                           </div>

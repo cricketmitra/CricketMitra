@@ -1,10 +1,9 @@
 {
-  "versionCode": 108,
-  "versionName": "1.1.7",
+  "versionCode": 109,
+  "versionName": "1.1.8",
   "apkUrl": "https://cricketmitra.vercel.app/download",
   "changelog": [
-    "Clean Web UI: Removed double header on Dashboards, removed crowded utility buttons from Organizer top bar, fixed duplicate Navbar CTA",
-    "Android 60s foreground notification polling to Android Notification Bar",
-    "Player Career Milestone Badges (500+ / 1000+ Runs, 25+ / 50+ Wickets) on Digital ID Card"
+    "Mobile Drawer UX Fixes across Organizer, Team Captain, Scorer & Admin (backdrop close + X button)",
+    "Fixed mobile header overlaps, UTR column text overlap, /rankings empty state, /tournaments filter rows, and /live empty state"
   ]
 }

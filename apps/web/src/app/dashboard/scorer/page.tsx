@@ -225,24 +225,24 @@ export default function ScorerDashboardPage() {
           </Link>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs">
+        <div className="flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs">
           <button
             onClick={() => setDlsOpen(true)}
-            className="flex items-center gap-1 bg-blue-900/80 hover:bg-blue-800 border border-blue-400/50 text-white font-bold px-2.5 py-1.5 rounded-xl transition-colors shadow"
+            className="hidden sm:flex items-center gap-1 bg-blue-900/80 hover:bg-blue-800 border border-blue-400/50 text-white font-bold px-2.5 py-1.5 rounded-xl transition-colors shadow"
           >
             <CloudRain size={13} />
             <span>Rain DLS</span>
           </button>
           <button
             onClick={() => setAiUmpireOpen(true)}
-            className="flex items-center gap-1 bg-blue-950 hover:bg-blue-900 border border-blue-500/40 text-blue-300 font-bold px-2.5 py-1.5 rounded-xl transition-colors"
+            className="hidden md:flex items-center gap-1 bg-blue-950 hover:bg-blue-900 border border-blue-500/40 text-blue-300 font-bold px-2.5 py-1.5 rounded-xl transition-colors"
           >
             <BookOpen size={13} />
             <span>Rules AI</span>
           </button>
           <button
             onClick={() => setPosterModalOpen(true)}
-            className="flex items-center gap-1 bg-emerald-950 hover:bg-emerald-900 border border-emerald-500/40 text-emerald-300 font-bold px-2.5 py-1.5 rounded-xl transition-colors"
+            className="hidden md:flex items-center gap-1 bg-emerald-950 hover:bg-emerald-900 border border-emerald-500/40 text-emerald-300 font-bold px-2.5 py-1.5 rounded-xl transition-colors"
           >
             <Share2 size={13} />
             <span>Poster</span>
@@ -256,7 +256,7 @@ export default function ScorerDashboardPage() {
           </Link>
           <button
             onClick={handleLogout}
-            className="flex items-center gap-1 bg-red-600/80 hover:bg-red-700 text-white font-bold px-2.5 py-1.5 rounded-xl transition-colors"
+            className="flex items-center gap-1 bg-red-600/80 hover:bg-red-700 text-white font-bold px-2.5 py-1.5 rounded-xl transition-colors whitespace-nowrap shrink-0"
           >
             <LogOut size={13} />
             <span>Sign Out</span>
@@ -265,16 +265,33 @@ export default function ScorerDashboardPage() {
       </div>
 
       {/* Main Layout: Left Sidebar + Right Work Area */}
-      <div className="flex-1 flex max-w-7xl w-full mx-auto">
+      <div className="flex-1 flex max-w-7xl w-full mx-auto relative">
+        {sidebarOpen && (
+          <div
+            onClick={() => setSidebarOpen(false)}
+            className="fixed inset-0 z-40 bg-black/60 backdrop-blur-xs lg:hidden"
+            aria-hidden="true"
+          />
+        )}
         {/* LEFT SIDEBAR MENU */}
         <aside
-          className={`fixed inset-y-0 left-0 z-50 w-64 bg-[#102D24] text-white pt-6 transform transition-transform lg:translate-x-0 lg:static lg:z-auto lg:block border-r border-[#16A36A]/30 shrink-0 ${
+          className={`fixed inset-y-0 left-0 z-50 w-64 bg-[#102D24] text-white pt-4 pb-24 lg:pb-6 overflow-y-auto transform transition-transform lg:translate-x-0 lg:static lg:z-auto lg:block border-r border-[#16A36A]/30 shrink-0 ${
             sidebarOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
         >
           <div className="p-4 space-y-1">
-            <div className="text-[10px] font-black text-emerald-400 uppercase tracking-wider px-3 mb-2">
-              Scorer Menu
+            <div className="flex items-center justify-between px-3 mb-2">
+              <div className="text-[10px] font-black text-emerald-400 uppercase tracking-wider">
+                Scorer Menu
+              </div>
+              <button
+                type="button"
+                onClick={() => setSidebarOpen(false)}
+                className="lg:hidden p-1 rounded-lg bg-emerald-900/80 text-emerald-200 hover:text-white"
+                aria-label="Close Menu"
+              >
+                <X size={16} />
+              </button>
             </div>
 
             {menuItems.map((item) => {
@@ -456,6 +473,21 @@ export default function ScorerDashboardPage() {
                 <p className="text-xs text-slate-500">Fixtures designated to you by the tournament organizer.</p>
               </div>
 
+              {assignedMatches.length === 0 ? (
+                <div className="bg-white rounded-3xl p-8 border border-slate-200 text-center space-y-3">
+                  <Activity size={36} className="mx-auto text-slate-300" />
+                  <h3 className="text-base font-black text-[#102D24]">No Match Assigned Yet</h3>
+                  <p className="text-xs text-slate-500 max-w-md mx-auto">
+                    Your Tournament Organizer has not assigned a match to your scorer account yet.
+                  </p>
+                  <Link
+                    href="/matches"
+                    className="inline-flex items-center gap-1.5 bg-[#102D24] hover:bg-[#16A36A] text-white text-xs font-bold px-4 py-2 rounded-xl"
+                  >
+                    <span>Browse Live Matches</span>
+                  </Link>
+                </div>
+              ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {assignedMatches.map((m) => (
                   <div
@@ -512,6 +544,7 @@ export default function ScorerDashboardPage() {
                   </div>
                 ))}
               </div>
+              )}
             </div>
           )}
 
