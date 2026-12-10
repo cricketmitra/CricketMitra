@@ -1087,8 +1087,8 @@ export default function MobileScorerScreen() {
             style={[styles.runBtn, styles.undoBtn]}
             onPress={handleUndo}
           >
-            <Ionicons name="arrow-undo" size={20} color="#334155" />
-            <Text style={styles.runSubText}>Undo Ball</Text>
+            <Ionicons name="arrow-undo" size={20} color="#1E293B" />
+            <Text style={[styles.runSubText, { color: '#334155' }]}>Undo Ball</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -1668,19 +1668,20 @@ const styles = StyleSheet.create({
   },
   runBtn: {
     flex: 1,
-    minHeight: 58,
-    backgroundColor: '#F8FAFC',
-    borderRadius: 14,
-    paddingVertical: 15,
+    minHeight: 60,
+    backgroundColor: '#16A36A',
+    borderRadius: 16,
+    paddingVertical: 14,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1.5,
-    borderColor: '#CBD5E1',
-    elevation: 2,
+    borderWidth: 1,
+    borderBottomWidth: 4,
+    borderColor: '#15803D',
+    elevation: 3,
   },
   fourBtn: {
-    backgroundColor: '#16A36A',
-    borderColor: '#15803D',
+    backgroundColor: '#0D9488',
+    borderColor: '#0F766E',
   },
   sixBtn: {
     backgroundColor: '#D97706',
@@ -1689,22 +1690,22 @@ const styles = StyleSheet.create({
   wicketBtn: {
     flex: 2,
     backgroundColor: '#DC2626',
-    borderColor: '#B91C1C',
+    borderColor: '#991B1B',
   },
   undoBtn: {
     flex: 1,
-    backgroundColor: '#E2E8F0',
+    backgroundColor: '#F1F5F9',
     borderColor: '#CBD5E1',
   },
   runBtnText: {
     fontSize: 22,
     fontWeight: '900',
-    color: '#102D24',
+    color: '#FFFFFF',
   },
   runSubText: {
     fontSize: 10,
-    fontWeight: 'bold',
-    color: '#64748B',
+    fontWeight: '800',
+    color: '#D1FAE5',
     marginTop: 2,
   },
   whiteText: {

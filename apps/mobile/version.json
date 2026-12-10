@@ -1,9 +1,10 @@
 {
-  "versionCode": 95,
-  "versionName": "1.0.94",
+  "versionCode": 96,
+  "versionName": "1.0.95",
   "apkUrl": "https://cricketmitra.vercel.app/download",
   "changelog": [
-    "Organizer Tournament Creation: Replaced manual rules typing with 14-Rule 1-Tap Toggle Checklist (English Default / Hindi Tabs)",
-    "Auto-syncs checked rules to tournament rules_english, rules_hindi, and system-enforced governance flags"
+    "Modern Sports-Tech UI & Button System across Web & Android",
+    "Android: Clean elevated white Bottom Tab Bar with Emerald active pill + 3D tactile Emerald Scorer Keypad",
+    "Web Organizer Dashboard: Welcome greeting header + gradient primary CTA pills"
   ]
 }

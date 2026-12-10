@@ -1052,9 +1052,20 @@ export default function OrganizerDashboardPage() {
           {/* 1. OVERVIEW */}
           {activeMenu === 'overview' && (
             <div className="space-y-6">
-              <div>
-                <h2 className="text-2xl font-black text-[#102D24]">Dashboard</h2>
-                <p className="text-xs text-slate-500 mt-1">Manage tournaments, team applications, match fixtures, and ground officials.</p>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-2xl font-black text-[#102D24] tracking-tight">Organizer Dashboard</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Welcome back, <span className="font-bold text-[#102D24]">{session?.name || 'Organizer'}</span>! Manage tournaments, team squads, fixtures &amp; ground scorers.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveMenu('tournaments')}
+                  className="self-start sm:self-auto bg-gradient-to-r from-[#16A36A] to-[#0D8A56] hover:brightness-110 text-white font-black px-4 py-2.5 rounded-2xl text-xs shadow-md shadow-emerald-600/20 active:scale-[0.98] transition-all cursor-pointer"
+                >
+                  + Manage Tournaments
+                </button>
               </div>
 
               {/* 3-Step Organizer Quick-Start Checklist */}

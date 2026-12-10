@@ -949,15 +949,25 @@ export default function App() {
                   style={styles.tabItem}
                   onPress={() => navStore.navigate(tab.route)}
                 >
-                  <Ionicons
-                    name={active ? tab.activeIcon : tab.icon}
-                    size={22}
-                    color={active ? '#F4B942' : '#A7D4C3'}
-                  />
+                  <View
+                    style={{
+                      paddingHorizontal: 14,
+                      paddingVertical: 4,
+                      borderRadius: 16,
+                      backgroundColor: active ? '#ECFDF5' : 'transparent',
+                      alignItems: 'center',
+                    }}
+                  >
+                    <Ionicons
+                      name={active ? tab.activeIcon : tab.icon}
+                      size={21}
+                      color={active ? '#16A36A' : '#64748B'}
+                    />
+                  </View>
                   <Text
                     style={[
                       styles.tabLabel,
-                      { color: active ? '#F4B942' : '#A7D4C3' },
+                      { color: active ? '#16A36A' : '#64748B', fontWeight: active ? '900' : '700' },
                     ]}
                   >
                     {tab.label}
@@ -1001,12 +1011,17 @@ const styles = StyleSheet.create({
   },
   tabBar: {
     flexDirection: 'row',
-    backgroundColor: '#102D24',
+    backgroundColor: '#FFFFFF',
     borderTopWidth: 1,
-    borderTopColor: '#16A36A',
-    height: 62,
+    borderTopColor: '#E2E8F0',
+    height: 66,
     paddingBottom: 6,
     paddingTop: 6,
+    elevation: 12,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: -3 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
   },
   tabItem: {
     flex: 1,
