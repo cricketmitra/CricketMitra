@@ -873,7 +873,56 @@ export default function TeamCaptainDashboardPage() {
                 </div>
               )}
 
-              <div className="overflow-x-auto">
+              {/* Mobile Card View (Zero Horizontal Scroll) */}
+              <div className="md:hidden p-4 space-y-3">
+                {squad.map((p) => (
+                  <div key={p.id} className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2.5 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="font-black text-[#102D24] text-sm truncate">#{p.jersey} {p.name}</div>
+                        <div className="text-[11px] text-slate-500">{p.role} • {p.batting}</div>
+                      </div>
+                      <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px] whitespace-nowrap shrink-0">
+                        {p.runs}R • {p.wickets}W
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-200/70">
+                      <button
+                        onClick={() => handleOpenPlayerCard(p)}
+                        className="py-2 px-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold border border-emerald-200 text-center whitespace-nowrap active:scale-95 transition-all"
+                      >
+                        View QR
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const msg = encodeURIComponent(
+                            `🏏 *CricketMitra Verified Player Card*\nPlayer: *${p.name}*\nTeam: ${teamName}\nRole: ${p.role}\nRuns: ${p.runs} | Wickets: ${p.wickets}`
+                          );
+                          window.open(`https://wa.me/?text=${msg}`, '_blank');
+                        }}
+                        className="py-2 px-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold border border-amber-200 text-center whitespace-nowrap active:scale-95 transition-all"
+                      >
+                        Share
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!window.confirm(`Remove ${p.name} from squad?`)) return;
+                          const nextSquad = squad.filter((sp) => sp.id !== p.id);
+                          setSquad(nextSquad);
+                          persistSquad(nextSquad);
+                        }}
+                        className="py-2 px-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 font-bold border border-red-200 text-center whitespace-nowrap active:scale-95 transition-all"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead className="bg-[#F4F7F5] text-slate-500 font-bold border-b border-slate-200">
                     <tr>
@@ -1157,7 +1206,38 @@ export default function TeamCaptainDashboardPage() {
                 </label>
               </div>
 
-              <div className="overflow-x-auto">
+              {/* Mobile Card View for Playing XI (Zero Horizontal Scroll) */}
+              <div className="md:hidden p-4 space-y-2.5">
+                {squad.map((p) => (
+                  <div
+                    key={p.id}
+                    onClick={() => handleTogglePlayingXI(p.id)}
+                    className={`rounded-2xl border p-3.5 flex items-center justify-between gap-2 text-xs cursor-pointer ${
+                      p.inPlayingXI ? 'bg-emerald-50 border-[#16A36A]' : 'bg-white border-slate-200'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <input
+                        type="checkbox"
+                        checked={p.inPlayingXI}
+                        onChange={() => {}}
+                        className="w-4 h-4 rounded text-[#16A36A] shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <div className="font-black text-[#102D24] truncate">#{p.jersey} {p.name}</div>
+                        <div className="text-[11px] text-slate-500">{p.role} • {p.batting}</div>
+                      </div>
+                    </div>
+                    {p.inPlayingXI && (
+                      <span className="text-[10px] bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full font-extrabold uppercase whitespace-nowrap shrink-0">
+                        Playing XI
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead className="bg-[#F4F7F5] text-slate-500 font-bold border-b border-slate-200">
                     <tr>
@@ -1189,7 +1269,7 @@ export default function TeamCaptainDashboardPage() {
                         <td className="px-5 py-3.5 font-bold text-[#102D24]">
                           {p.name}
                           {p.inPlayingXI && (
-                            <span className="ml-2 text-[10px] bg-emerald-100 text-emerald-800 px-1.5 py-0.2 rounded font-extrabold uppercase">
+                            <span className="ml-2 text-[10px] bg-emerald-100 text-emerald-800 px-1.5 py-0.2 rounded font-extrabold uppercase whitespace-nowrap">
                               Playing XI
                             </span>
                           )}

@@ -1992,8 +1992,46 @@ export default function AdminCMSPage() {
                 </div>
               </div>
 
+              {/* Mobile Card View for Tournaments (Zero Horizontal Scroll) */}
+              <div className="md:hidden space-y-3">
+                {tournaments
+                  .filter((t) => {
+                    if (tourneyFilter === 'pending') return t.status === 'pending_approval' || t.status === 'draft';
+                    if (tourneyFilter === 'approved') return t.status === 'approved' || t.status === 'ongoing' || t.status === 'registration_open' || t.status === 'published';
+                    if (tourneyFilter === 'rejected') return t.status === 'rejected';
+                    return true;
+                  })
+                  .map((t) => (
+                    <div key={t.id} className="rounded-2xl border border-slate-200 bg-white p-4 space-y-2 text-xs shadow-sm">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="font-black text-[#102D24] text-sm">{t.name}</div>
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px] uppercase whitespace-nowrap">
+                          {String(t.status || '').replace(/_/g, ' ')}
+                        </span>
+                      </div>
+                      <div className="text-slate-600">{t.organizer} • {t.format} ({String(t.ballType || '').replace(/_/g, ' ')})</div>
+                      <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100">
+                        <button
+                          type="button"
+                          onClick={() => handleApproveTournament(t.id, t.name)}
+                          className="py-2 px-3 rounded-xl bg-[#16A36A] text-white font-bold whitespace-nowrap"
+                        >
+                          Approve
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => deleteTournament(t.id, t.name)}
+                          className="py-2 px-3 rounded-xl bg-red-50 text-red-700 border border-red-200 font-bold whitespace-nowrap"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+              </div>
+
               {/* Tournament Table */}
-              <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+              <div className="hidden md:block bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead className="bg-[#F4F7F5] text-slate-500 font-bold border-b border-slate-200">
@@ -2437,7 +2475,28 @@ export default function AdminCMSPage() {
                 </form>
               )}
 
-              <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+              {/* Mobile Card View for Players (Zero Horizontal Scroll) */}
+              <div className="md:hidden space-y-2.5">
+                {players.length === 0 ? (
+                  <div className="bg-white rounded-2xl p-6 text-center border border-slate-200 text-xs text-slate-500">
+                    No player records yet.
+                  </div>
+                ) : (
+                  players.map((pl) => (
+                    <div key={pl.id} className="bg-white rounded-2xl border border-slate-200 p-3.5 flex items-center justify-between gap-2 text-xs">
+                      <div className="min-w-0">
+                        <div className="font-black text-[#102D24] truncate">{pl.name}</div>
+                        <div className="text-[11px] text-slate-500">{pl.team} • {pl.role}</div>
+                      </div>
+                      <span className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-800 font-bold text-[10px] whitespace-nowrap">
+                        {pl.runs}R • {pl.wickets}W
+                      </span>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <div className="hidden md:block bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
                 <table className="w-full text-left text-xs">
                   <thead className="bg-[#F4F7F5] text-slate-500 font-bold border-b">
                     <tr>
@@ -2611,7 +2670,64 @@ export default function AdminCMSPage() {
                     Supabase Live
                   </span>
                 </div>
-                <div className="overflow-x-auto">
+                {/* Mobile Card View for Users & Roles (Zero Horizontal Scroll) */}
+                <div className="md:hidden p-4 space-y-3">
+                  {managedOfficials.map((acc) => (
+                    <div key={acc.id} className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-2.5 text-xs">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="font-black text-[#102D24] text-sm truncate">{acc.name}</div>
+                          <div className="font-mono text-[11px] text-slate-700 break-all">{acc.username}</div>
+                          <div className="text-[11px] text-slate-500">{acc.phone || 'N/A'}</div>
+                        </div>
+                        <span
+                          className={`px-2 py-0.5 rounded-full font-bold text-[10px] uppercase whitespace-nowrap ${
+                            acc.status === 'active' ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-700'
+                          }`}
+                        >
+                          {acc.status}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-200/70">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const nextStatus = acc.status === 'active' ? 'suspended' : 'active';
+                            setManagedOfficials((prev) =>
+                              prev.map((item) => (item.id === acc.id ? { ...item, status: nextStatus } : item))
+                            );
+                            if (isSupabaseConfigured && supabase) {
+                              await supabase
+                                .from('organizer_managed_accounts')
+                                .update({ status: nextStatus })
+                                .eq('id', acc.id);
+                            }
+                            addAuditLog('USER_STATUS_CHANGED', `${acc.username} -> ${nextStatus}`);
+                          }}
+                          className={`py-2 px-3 rounded-xl font-bold text-white whitespace-nowrap ${
+                            acc.status === 'active' ? 'bg-amber-600' : 'bg-[#16A36A]'
+                          }`}
+                        >
+                          {acc.status === 'active' ? 'Deactivate' : 'Activate'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (!confirm(`Delete user ${acc.name} permanently? They will be able to register again later.`)) return;
+                            await deleteManagedAccount(acc.id);
+                            setManagedOfficials((prev) => prev.filter((item) => item.id !== acc.id));
+                            addAuditLog('USER_DELETED', `Deleted user: ${acc.username}`);
+                          }}
+                          className="py-2 px-3 rounded-xl font-bold bg-red-50 text-red-700 border border-red-200 whitespace-nowrap"
+                        >
+                          Delete User
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="hidden md:block overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead className="bg-[#F4F7F5] text-slate-500 font-bold border-b border-slate-200">
                       <tr>

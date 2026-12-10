@@ -239,7 +239,7 @@ export default function RankingsPage() {
       </div>
 
       {/* Category Pills Strip */}
-      <div className="flex items-center gap-2 overflow-x-auto sm:flex-wrap sm:overflow-visible pb-2 no-scrollbar">
+      <div className="flex flex-wrap items-center gap-2 pb-2">
         {categories.map((cat) => {
           const Icon = cat.icon;
           const isActive = activeCategory === cat.id;

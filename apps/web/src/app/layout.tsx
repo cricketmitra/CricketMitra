@@ -59,7 +59,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className="h-full" suppressHydrationWarning>
-      <body className="bg-[#F4F7F5] text-[#0F1F17] flex flex-col min-h-screen selection:bg-emerald-200 selection:text-emerald-950">
+      <body className="bg-[#F4F7F5] text-[#0F1F17] flex flex-col min-h-screen overflow-x-hidden selection:bg-emerald-200 selection:text-emerald-950">
         <BrandingProvider>
           <LanguageProvider>
             <Navbar />

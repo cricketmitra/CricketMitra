@@ -583,8 +583,30 @@ export default function OrganizerDashboardPage() {
     setTimeout(() => setNotificationStatus(null), 3000);
   };
 
+  const getReadablePass = (acc: ManagedAccount) =>
+    acc.password?.startsWith('sha256:')
+      ? 'Encrypted (Tap Reset Pass or use Email OTP)'
+      : acc.password || 'Not Set';
+
+  const handleResetOfficialPassword = async (acc: ManagedAccount) => {
+    const tempPass = generateStrongPassword();
+    const res = await resetPasswordAsync(acc.username, tempPass);
+    if (res.success) {
+      setManagedAccounts((prev) =>
+        prev.map((a) => (a.id === acc.id ? { ...a, password: tempPass } : a))
+      );
+      setShowPasswordMap((prev) => ({ ...prev, [acc.id]: true }));
+      setNotificationStatus(`🔑 Temporary password reset for ${acc.name}: ${tempPass}`);
+      setTimeout(() => setNotificationStatus(null), 5000);
+    } else {
+      setNotificationStatus(`⚠️ Could not reset password: ${res.message || 'Database error'}`);
+      setTimeout(() => setNotificationStatus(null), 4000);
+    }
+  };
+
   const handleCopyCredentials = (acc: ManagedAccount) => {
-    const text = `🏏 CricketMitra Official ${acc.role === 'umpire' ? 'Umpire' : 'Scorer'} Login Credentials\n\nOfficial Name: ${acc.name}\nRole: ${acc.role.toUpperCase()}\nTournament: ${acc.tournament_name || 'Sarotiya Premier League 2026'}\nAssigned Fixture: ${acc.assigned_match || 'All Matches'}\n\n🔗 Login URL: https://cricketmitra.vercel.app/login\n👤 Login ID: ${acc.username}\n🔑 Password: ${acc.password}\n\nPlease keep your phone charged for ground scoring operations.`;
+    const passText = getReadablePass(acc);
+    const text = `🏏 CricketMitra Official ${acc.role === 'umpire' ? 'Umpire' : 'Scorer'} Login Credentials\n\nOfficial Name: ${acc.name}\nRole: ${acc.role.toUpperCase()}\nTournament: ${acc.tournament_name || 'Sarotiya Premier League 2026'}\nAssigned Fixture: ${acc.assigned_match || 'All Matches'}\n\n🔗 Login URL: https://cricketmitra.vercel.app/login\n👤 Email / Mobile: ${acc.username}\n🔑 Password: ${passText}\n\nPlease keep your phone charged for ground scoring operations.`;
     navigator.clipboard.writeText(text);
     setCopiedAccountId(acc.id);
     setTimeout(() => setCopiedAccountId(null), 2500);
@@ -595,7 +617,8 @@ export default function OrganizerDashboardPage() {
   const handleShareWhatsApp = (acc: ManagedAccount) => {
     const rawPhone = acc.phone ? acc.phone.replace(/[^0-9]/g, '') : '';
     const phoneParam = rawPhone.length === 10 ? `91${rawPhone}` : rawPhone;
-    const msg = `🏏 *CricketMitra - Official ${acc.role === 'umpire' ? 'Umpire' : 'Scorer'} Login Credentials*\n\nHello *${acc.name}*,\nYou have been appointed as Official ${acc.role === 'umpire' ? 'Umpire' : 'Scorer'} for *${acc.tournament_name || 'Sarotiya Premier League 2026'}*.\n\n🔗 *Login Portal:* https://cricketmitra.vercel.app/login\n👤 *Login ID / Username:* ${acc.username}\n🔑 *Password:* ${acc.password}\n📌 *Assigned Match:* ${acc.assigned_match || 'All Tournament Matches'}\n\nPlease log in from your mobile and keep it ready for match scoring.\nPowered by CricketMitra.`;
+    const passText = getReadablePass(acc);
+    const msg = `🏏 *CricketMitra - Official ${acc.role === 'umpire' ? 'Umpire' : 'Scorer'} Login Credentials*\n\nHello *${acc.name}*,\nYou have been appointed as Official ${acc.role === 'umpire' ? 'Umpire' : 'Scorer'} for *${acc.tournament_name || 'Sarotiya Premier League 2026'}*.\n\n🔗 *Login Portal:* https://cricketmitra.vercel.app/login\n👤 *Email / Mobile:* ${acc.username}\n🔑 *Password:* ${passText}\n📌 *Assigned Match:* ${acc.assigned_match || 'All Tournament Matches'}\n\nPlease log in from your mobile and keep it ready for match scoring.\nPowered by CricketMitra.`;
     const encoded = encodeURIComponent(msg);
     const waUrl = phoneParam ? `https://wa.me/${phoneParam}?text=${encoded}` : `https://wa.me/?text=${encoded}`;
     window.open(waUrl, '_blank');
@@ -623,7 +646,7 @@ export default function OrganizerDashboardPage() {
             <div style="background:#F4F7F5;padding:14px;border-radius:10px;border:1px solid #cbd5e1;margin:16px 0">
               <p style="margin:4px 0"><strong>Login Portal:</strong> https://cricketmitra.vercel.app/login</p>
               <p style="margin:4px 0"><strong>Email ID:</strong> ${emailTarget}</p>
-              <p style="margin:4px 0"><strong>Password:</strong> ${acc.password}</p>
+              <p style="margin:4px 0"><strong>Password:</strong> ${getReadablePass(acc)}</p>
             </div>
             <p style="font-size:12px;color:#64748b">Sign in via Password or Email OTP on Web or CricketMitra Android App.</p>
           </div>`,
@@ -1491,7 +1514,68 @@ export default function OrganizerDashboardPage() {
                 />
               </div>
 
-              <div className="overflow-x-auto">
+              {/* Mobile Card View for Team Approvals (Zero Horizontal Scroll) */}
+              <div className="md:hidden p-4 space-y-3">
+                {teamApplications
+                  .filter((app) => (teamStatusFilter === 'all' ? true : app.status === teamStatusFilter))
+                  .filter((app) => {
+                    const q = teamSearchQuery.trim().toLowerCase();
+                    if (!q) return true;
+                    return (
+                      app.teamName.toLowerCase().includes(q) ||
+                      app.manager.toLowerCase().includes(q) ||
+                      (app.utrNumber || '').toLowerCase().includes(q)
+                    );
+                  })
+                  .map((app) => (
+                    <div key={app.id} className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-2.5 text-xs">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="font-black text-[#102D24] text-sm truncate">{app.teamName}</div>
+                          <div className="text-[11px] text-slate-500">Captain: {app.manager} ({app.phone})</div>
+                        </div>
+                        <span
+                          className={`text-[10px] font-bold px-2.5 py-1 rounded-full uppercase whitespace-nowrap shrink-0 ${
+                            app.status === 'approved'
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : app.status === 'rejected'
+                              ? 'bg-red-100 text-red-800'
+                              : 'bg-amber-100 text-amber-800'
+                          }`}
+                        >
+                          {app.status === 'approved' ? 'Confirmed' : app.status === 'rejected' ? 'Rejected' : 'Pending'}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                        <span className="font-mono font-bold text-slate-900 bg-white border border-slate-200 px-2 py-0.5 rounded break-all">
+                          UTR #{app.utrNumber}
+                        </span>
+                        <span className="text-emerald-700 font-bold">Paid ₹{app.amountPaid} / ₹{app.totalFee}</span>
+                      </div>
+                      <div className="text-[11px] text-slate-600">
+                        📍 {app.localityDeclaration} • {app.players} Players
+                      </div>
+                      {app.status === 'pending' && (
+                        <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-200/70">
+                          <button
+                            onClick={() => approveTeam(app.id)}
+                            className="bg-[#16A36A] hover:bg-emerald-600 text-white font-bold py-2 px-3 rounded-xl text-xs whitespace-nowrap active:scale-95 transition-all"
+                          >
+                            Verify &amp; Approve
+                          </button>
+                          <button
+                            onClick={() => rejectTeam(app.id, 'Invalid UTR / Incomplete Details')}
+                            className="bg-red-50 hover:bg-red-100 text-red-700 font-bold py-2 px-3 rounded-xl text-xs border border-red-200 whitespace-nowrap active:scale-95 transition-all"
+                          >
+                            Reject
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+              </div>
+
+              <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead className="bg-[#F4F7F5] text-slate-600 font-bold border-b border-slate-200">
                     <tr>
@@ -2531,26 +2615,39 @@ export default function OrganizerDashboardPage() {
                               <strong className="text-white select-all">{acc.username}</strong>
                             </div>
 
-                            <div className="flex items-center justify-between font-mono bg-emerald-900/60 px-2.5 py-1.5 rounded-xl text-[11px]">
-                              <span className="text-emerald-200">Pass:</span>
-                              <div className="flex items-center gap-2">
-                                <strong className="text-amber-300 select-all">
-                                  {isVisible ? acc.password : '••••••••'}
-                                </strong>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setShowPasswordMap((prev) => ({
-                                      ...prev,
-                                      [acc.id]: !prev[acc.id],
-                                    }))
-                                  }
-                                  className="text-emerald-400 hover:text-white p-0.5"
-                                  title={isVisible ? 'Hide Password' : 'Show Password'}
-                                >
-                                  {isVisible ? <EyeOff size={13} /> : <Eye size={13} />}
-                                </button>
-                              </div>
+                            <div className="flex items-center justify-between font-mono bg-emerald-900/60 px-2.5 py-1.5 rounded-xl text-[11px] gap-2">
+                              <span className="text-emerald-200 shrink-0">Pass:</span>
+                              {acc.password?.startsWith('sha256:') ? (
+                                <div className="flex items-center gap-2">
+                                  <span className="text-emerald-300 text-[10px] font-sans font-bold">Encrypted</span>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleResetOfficialPassword(acc)}
+                                    className="bg-amber-400 hover:bg-amber-300 text-[#102D24] font-sans font-black px-2 py-0.5 rounded text-[10px] cursor-pointer whitespace-nowrap"
+                                  >
+                                    Reset Pass
+                                  </button>
+                                </div>
+                              ) : (
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <strong className="text-amber-300 select-all truncate">
+                                    {isVisible ? acc.password : '••••••••'}
+                                  </strong>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setShowPasswordMap((prev) => ({
+                                        ...prev,
+                                        [acc.id]: !prev[acc.id],
+                                      }))
+                                    }
+                                    className="text-emerald-400 hover:text-white p-0.5 shrink-0"
+                                    title={isVisible ? 'Hide Password' : 'Show Password'}
+                                  >
+                                    {isVisible ? <EyeOff size={13} /> : <Eye size={13} />}
+                                  </button>
+                                </div>
+                              )}
                             </div>
                           </div>
                         </div>
