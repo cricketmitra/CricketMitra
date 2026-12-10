@@ -2025,43 +2025,44 @@ export default function AdminCMSPage() {
                     if (tourneyFilter === 'rejected') return t.status === 'rejected' || t.status === 'cancelled';
                     return true;
                   })
-                  .map((t) => (
+                  .map((t) => {
+                    const isPending = t.status === 'pending_approval' || t.status === 'draft';
+                    const isRejected = t.status === 'rejected' || t.status === 'cancelled';
+                    const isApproved = !isPending && !isRejected;
+                    return (
                     <div key={t.id} className="rounded-2xl border border-slate-200 bg-white p-4 space-y-2 text-xs shadow-sm">
                       <div className="flex items-start justify-between gap-2">
                         <div className="font-black text-[#102D24] text-sm">{t.name}</div>
                         <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px] uppercase whitespace-nowrap">
-                          {String(t.status || '').replace(/_/g, ' ')}
+                          {t.status === 'draft' ? 'PENDING APPROVAL' : t.status === 'cancelled' ? 'REJECTED' : String(t.status || '').replace(/_/g, ' ')}
                         </span>
                       </div>
                       <div className="text-slate-600">{t.organizer} • {t.format} ({String(t.ballType || '').replace(/_/g, ' ')})</div>
                       <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-100">
-                        <button
-                          type="button"
-                          onClick={() => handleApproveTournament(t.id, t.name)}
-                          className="flex-1 py-2 px-3 rounded-xl bg-[#16A36A] text-white font-bold whitespace-nowrap"
-                        >
-                          Approve
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleRejectTournament(t.id, t.name)}
-                          className="flex-1 py-2 px-3 rounded-xl bg-amber-100 text-amber-900 border border-amber-300 font-bold whitespace-nowrap"
-                        >
-                          Reject
-                        </button>
+                        {!isApproved && (
+                          <button
+                            type="button"
+                            onClick={() => handleApproveTournament(t.id, t.name)}
+                            className="flex-1 py-2 px-3 rounded-xl bg-[#16A36A] text-white font-bold whitespace-nowrap"
+                          >
+                            Approve
+                          </button>
+                        )}
+                        {!isApproved && !isRejected && (
+                          <button
+                            type="button"
+                            onClick={() => handleRejectTournament(t.id, t.name)}
+                            className="flex-1 py-2 px-3 rounded-xl bg-amber-100 text-amber-900 border border-amber-300 font-bold whitespace-nowrap"
+                          >
+                            Reject
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => setEditingTourney({ ...t })}
-                          className="flex-1 py-2 px-3 rounded-xl bg-slate-100 text-slate-800 border border-slate-300 font-bold whitespace-nowrap"
+                          className="flex-1 py-2 px-3 rounded-xl bg-blue-50 text-blue-800 border border-blue-200 font-bold whitespace-nowrap"
                         >
                           Edit
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleUndoTournamentStatus(t.id, t.name)}
-                          className="flex-1 py-2 px-3 rounded-xl bg-slate-50 text-slate-700 border border-slate-200 font-bold whitespace-nowrap"
-                        >
-                          Undo
                         </button>
                         <button
                           type="button"
@@ -2072,7 +2073,8 @@ export default function AdminCMSPage() {
                         </button>
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
               </div>
 
               {/* Tournament Table */}
@@ -2135,7 +2137,7 @@ export default function AdminCMSPage() {
                                 )}
                               </td>
                               <td className="px-5 py-4 text-right space-x-1.5">
-                                {/* Approve Button */}
+                                {/* Approve Button (hidden once approved) */}
                                 {!isApproved && (
                                   <button
                                     onClick={() => handleApproveTournament(t.id, t.name)}
@@ -2145,24 +2147,13 @@ export default function AdminCMSPage() {
                                   </button>
                                 )}
 
-                                {/* Reject Button */}
-                                {!isRejected && (
+                                {/* Reject Button (hidden once approved or rejected) */}
+                                {!isApproved && !isRejected && (
                                   <button
                                     onClick={() => handleRejectTournament(t.id, t.name)}
                                     className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 transition-colors cursor-pointer"
                                   >
                                     Reject
-                                  </button>
-                                )}
-
-                                {/* Undo to Pending Button */}
-                                {!isPending && (
-                                  <button
-                                    onClick={() => handleUndoTournamentStatus(t.id, t.name)}
-                                    className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 transition-colors cursor-pointer"
-                                    title="Undo Approval / Rejection"
-                                  >
-                                    Undo
                                   </button>
                                 )}
 

@@ -1178,6 +1178,40 @@ export async function fetchMobileRegistrations() {
   }
 }
 
+export async function updateMobileRegistrationInSupabase(
+  id: string,
+  patch: Record<string, any>
+): Promise<boolean> {
+  try {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/tournament_registrations?id=eq.${encodeURIComponent(id)}`,
+      {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify(patch),
+      }
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function deleteMobileRegistrationInSupabase(id: string): Promise<boolean> {
+  try {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/tournament_registrations?id=eq.${encodeURIComponent(id)}`,
+      {
+        method: 'DELETE',
+        headers,
+      }
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 export async function updateMobileRegistrationStatus(
   id: string,
   status: 'approved' | 'rejected' | 'pending_approval',

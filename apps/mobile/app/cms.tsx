@@ -39,6 +39,8 @@ import {
   updateMobileMatchInSupabase,
   updateMobilePlayerInSupabase,
   updateMobileProfileInSupabase,
+  updateMobileRegistrationInSupabase,
+  deleteMobileRegistrationInSupabase,
   updateMobileRegistrationStatus,
   updateMobileTournamentInSupabase,
   uploadMobileMediaToDrive,
@@ -121,6 +123,7 @@ export default function MobileCmsScreen({
   const [tournamentFilter, setTournamentFilter] = useState<'all' | 'published' | 'draft' | 'cancelled' | 'completed'>('all');
   const [editingTourney, setEditingTourney] = useState<any | null>(null);
   const [showCreateTourneyModal, setShowCreateTourneyModal] = useState(false);
+  const [editingReg, setEditingReg] = useState<any | null>(null);
   const [regFilter, setRegFilter] = useState<'all' | 'pending' | 'approved' | 'rejected'>('all');
   const [matchFilter, setMatchFilter] = useState<'all' | 'in_progress' | 'upcoming' | 'completed'>('all');
 
@@ -681,59 +684,52 @@ export default function MobileCmsScreen({
                 </Text>
                 <View style={styles.actionRow}>
                   {currentUser.role === 'admin' ? (
-                    <>
-                      <TouchableOpacity
-                        style={[styles.actionBtn, { backgroundColor: '#16A36A' }]}
-                        onPress={async () => {
-                          const ok = await updateMobileTournamentInSupabase(t.id, {
-                            status: 'registration_open',
-                            prize_details: { ...(t.prize_details || {}), approval_state: 'approved' },
-                          });
-                          if (!ok) {
-                            Alert.alert('Approve Failed', 'Could not approve tournament in database.');
-                            return;
-                          }
-                          Alert.alert('Approved', `${t.name} is now live!`);
-                          loadData();
-                        }}
-                      >
-                        <Text style={styles.actionBtnText}>Approve</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        style={[styles.actionBtn, { backgroundColor: '#B45309' }]}
-                        onPress={async () => {
-                          const ok = await updateMobileTournamentInSupabase(t.id, {
-                            status: 'cancelled',
-                            prize_details: { ...(t.prize_details || {}), approval_state: 'rejected' },
-                          });
-                          if (!ok) {
-                            Alert.alert('Reject Failed', 'Could not reject tournament in database.');
-                            return;
-                          }
-                          Alert.alert('Rejected', `${t.name} has been rejected.`);
-                          loadData();
-                        }}
-                      >
-                        <Text style={styles.actionBtnText}>Reject</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        style={[styles.actionBtn, { backgroundColor: '#475569' }]}
-                        onPress={async () => {
-                          const ok = await updateMobileTournamentInSupabase(t.id, {
-                            status: 'draft',
-                            prize_details: { ...(t.prize_details || {}), approval_state: 'pending_approval' },
-                          });
-                          if (!ok) {
-                            Alert.alert('Undo Failed', 'Could not revert tournament status.');
-                            return;
-                          }
-                          Alert.alert('Reverted', `${t.name} moved back to Pending Approval.`);
-                          loadData();
-                        }}
-                      >
-                        <Text style={styles.actionBtnText}>Undo</Text>
-                      </TouchableOpacity>
-                    </>
+                    (() => {
+                      const isPendingOrDraft = t.status === 'draft' || t.status === 'pending_approval';
+                      const isRejected = t.status === 'cancelled' || t.status === 'rejected';
+                      const isApproved = !isPendingOrDraft && !isRejected;
+                      if (isApproved) return null;
+                      return (
+                        <>
+                          <TouchableOpacity
+                            style={[styles.actionBtn, { backgroundColor: '#16A36A' }]}
+                            onPress={async () => {
+                              const ok = await updateMobileTournamentInSupabase(t.id, {
+                                status: 'registration_open',
+                                prize_details: { ...(t.prize_details || {}), approval_state: 'approved' },
+                              });
+                              if (!ok) {
+                                Alert.alert('Approve Failed', 'Could not approve tournament in database.');
+                                return;
+                              }
+                              Alert.alert('Approved', `${t.name} is now live!`);
+                              loadData();
+                            }}
+                          >
+                            <Text style={styles.actionBtnText}>Approve</Text>
+                          </TouchableOpacity>
+                          {!isRejected && (
+                            <TouchableOpacity
+                              style={[styles.actionBtn, { backgroundColor: '#B45309' }]}
+                              onPress={async () => {
+                                const ok = await updateMobileTournamentInSupabase(t.id, {
+                                  status: 'cancelled',
+                                  prize_details: { ...(t.prize_details || {}), approval_state: 'rejected' },
+                                });
+                                if (!ok) {
+                                  Alert.alert('Reject Failed', 'Could not reject tournament in database.');
+                                  return;
+                                }
+                                Alert.alert('Rejected', `${t.name} has been rejected.`);
+                                loadData();
+                              }}
+                            >
+                              <Text style={styles.actionBtnText}>Reject</Text>
+                            </TouchableOpacity>
+                          )}
+                        </>
+                      );
+                    })()
                   ) : (
                     <>
                       <TouchableOpacity
@@ -836,38 +832,125 @@ export default function MobileCmsScreen({
                       <TouchableOpacity
                         style={[styles.actionBtn, { backgroundColor: '#16A36A' }]}
                         onPress={async () => {
-                          await updateMobileRegistrationStatus(r.id, 'approved');
+                          const ok = await updateMobileRegistrationStatus(r.id, 'approved', 'verified');
+                          if (!ok) Alert.alert('Error', 'Could not approve team.');
                           loadData();
                         }}
                       >
                         <Text style={styles.actionBtnText}>Approve</Text>
                       </TouchableOpacity>
                     )}
-                    {r.status !== 'rejected' && (
+                    {r.status !== 'rejected' && r.status !== 'approved' && (
                       <TouchableOpacity
                         style={[styles.actionBtn, { backgroundColor: '#B45309' }]}
                         onPress={async () => {
-                          await updateMobileRegistrationStatus(r.id, 'rejected');
+                          const ok = await updateMobileRegistrationStatus(r.id, 'rejected');
+                          if (!ok) Alert.alert('Error', 'Could not reject team.');
                           loadData();
                         }}
                       >
                         <Text style={styles.actionBtnText}>Reject</Text>
                       </TouchableOpacity>
                     )}
-                    {r.status !== 'pending_approval' && r.status !== 'pending' && (
-                      <TouchableOpacity
-                        style={[styles.actionBtn, { backgroundColor: '#475569' }]}
-                        onPress={async () => {
-                          await updateMobileRegistrationStatus(r.id, 'pending_approval');
-                          loadData();
-                        }}
-                      >
-                        <Text style={styles.actionBtnText}>Undo</Text>
-                      </TouchableOpacity>
-                    )}
+                    <TouchableOpacity
+                      style={[styles.actionBtn, { backgroundColor: '#0369A1' }]}
+                      onPress={() =>
+                        setEditingReg({
+                          id: r.id,
+                          team_name: r.team_name || '',
+                          captain_name: r.captain_name || '',
+                          captain_phone: r.captain_phone || '',
+                          utr_number: r.utr_number || '',
+                          status: r.status || 'pending_approval',
+                        })
+                      }
+                    >
+                      <Text style={styles.actionBtnText}>Edit</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.actionBtn, { backgroundColor: '#DC2626' }]}
+                      onPress={async () => {
+                        const ok = await deleteMobileRegistrationInSupabase(r.id);
+                        if (!ok) Alert.alert('Error', 'Could not delete team registration.');
+                        loadData();
+                      }}
+                    >
+                      <Text style={styles.actionBtnText}>Delete</Text>
+                    </TouchableOpacity>
                   </View>
                 </View>
               ))}
+              {editingReg && (
+                <View style={[styles.itemCard, { borderColor: '#16A36A', borderWidth: 1.5 }]}>
+                  <Text style={styles.sectionTitle}>Edit Team Registration</Text>
+                  <Text style={styles.label}>Team Name</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={editingReg.team_name}
+                    onChangeText={(v) => setEditingReg({ ...editingReg, team_name: v })}
+                  />
+                  <Text style={styles.label}>Captain Name</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={editingReg.captain_name}
+                    onChangeText={(v) => setEditingReg({ ...editingReg, captain_name: v })}
+                  />
+                  <Text style={styles.label}>Captain Phone</Text>
+                  <TextInput
+                    style={styles.input}
+                    keyboardType="phone-pad"
+                    value={editingReg.captain_phone}
+                    onChangeText={(v) => setEditingReg({ ...editingReg, captain_phone: v })}
+                  />
+                  <Text style={styles.label}>UTR Number</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={editingReg.utr_number}
+                    onChangeText={(v) => setEditingReg({ ...editingReg, utr_number: v })}
+                  />
+                  <View style={styles.filterRow}>
+                    {(['pending_approval', 'approved', 'rejected'] as const).map((st) => (
+                      <TouchableOpacity
+                        key={st}
+                        onPress={() => setEditingReg({ ...editingReg, status: st })}
+                        style={[styles.filterPill, editingReg.status === st && styles.filterPillActive]}
+                      >
+                        <Text style={[styles.filterText, editingReg.status === st && styles.filterTextActive]}>
+                          {st === 'pending_approval' ? 'PENDING' : st.toUpperCase()}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                  <View style={styles.actionRow}>
+                    <TouchableOpacity
+                      style={[styles.actionBtn, { backgroundColor: '#16A36A' }]}
+                      onPress={async () => {
+                        const ok = await updateMobileRegistrationInSupabase(editingReg.id, {
+                          team_name: editingReg.team_name.trim(),
+                          captain_name: editingReg.captain_name.trim(),
+                          captain_phone: editingReg.captain_phone.trim(),
+                          utr_number: editingReg.utr_number.trim(),
+                          status: editingReg.status,
+                        });
+                        if (!ok) {
+                          Alert.alert('Save Failed', 'Could not update team registration.');
+                          return;
+                        }
+                        setEditingReg(null);
+                        loadData();
+                      }}
+                    >
+                      <Text style={styles.actionBtnText}>Save Team</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.actionBtn, { backgroundColor: '#64748B' }]}
+                      onPress={() => setEditingReg(null)}
+                    >
+                      <Text style={styles.actionBtnText}>Cancel</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              )}
             </View>
           )}
         </View>

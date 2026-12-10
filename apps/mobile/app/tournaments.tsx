@@ -224,7 +224,9 @@ export default function MobileTournamentsScreen() {
                 t.status !== 'hidden'
             );
         const mapped = visibleRows.map((t: any) => {
-          const tRegs = (regs || []).filter((r: any) => r.tournament_id === t.id);
+          const tRegs = (regs || []).filter(
+            (r: any) => r.tournament_id === t.id && r.status === 'approved'
+          );
           const pd = t.prize_details || {};
           return {
             id: t.id,

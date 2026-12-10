@@ -113,6 +113,7 @@ export default function OrganizerDashboardPage() {
   const [startMatchModalOpen, setStartMatchModalOpen] = useState(false);
   const [editProfileOpen, setEditProfileOpen] = useState(false);
   const [editingTournament, setEditingTournament] = useState<any | null>(null);
+  const [editingTeamApp, setEditingTeamApp] = useState<any | null>(null);
   const [hostTeamModalOpen, setHostTeamModalOpen] = useState(false);
   const [hostTeamForm, setHostTeamForm] = useState({
     teamName: '',
@@ -1621,22 +1622,46 @@ export default function OrganizerDashboardPage() {
                       <div className="text-[11px] text-slate-600">
                         📍 {app.localityDeclaration} • {app.players} Players
                       </div>
-                      {app.status === 'pending' && (
-                        <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-200/70">
-                          <button
-                            onClick={() => approveTeam(app.id)}
-                            className="bg-[#16A36A] hover:bg-emerald-600 text-white font-bold py-2 px-3 rounded-xl text-xs whitespace-nowrap active:scale-95 transition-all"
-                          >
-                            Verify &amp; Approve
-                          </button>
-                          <button
-                            onClick={() => rejectTeam(app.id, 'Invalid UTR / Incomplete Details')}
-                            className="bg-red-50 hover:bg-red-100 text-red-700 font-bold py-2 px-3 rounded-xl text-xs border border-red-200 whitespace-nowrap active:scale-95 transition-all"
-                          >
-                            Reject
-                          </button>
-                        </div>
-                      )}
+                      <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-200/70">
+                        {app.status === 'pending' && (
+                          <>
+                            <button
+                              onClick={() => approveTeam(app.id)}
+                              className="flex-1 bg-[#16A36A] hover:bg-emerald-600 text-white font-bold py-2 px-3 rounded-xl text-xs whitespace-nowrap active:scale-95 transition-all"
+                            >
+                              Verify &amp; Approve
+                            </button>
+                            <button
+                              onClick={() => rejectTeam(app.id, 'Invalid UTR / Incomplete Details')}
+                              className="flex-1 bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold py-2 px-3 rounded-xl text-xs border border-amber-200 whitespace-nowrap active:scale-95 transition-all"
+                            >
+                              Reject
+                            </button>
+                          </>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setEditingTeamApp({ ...app })}
+                          className="flex-1 bg-blue-50 hover:bg-blue-100 text-blue-800 font-bold py-2 px-3 rounded-xl text-xs border border-blue-200 whitespace-nowrap"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (!window.confirm(`Delete registration for "${app.teamName}"?`)) return;
+                            if (isSupabaseConfigured && supabase && /^[0-9a-f]{8}-/i.test(app.id)) {
+                              await supabase.from('tournament_registrations').delete().eq('id', app.id);
+                            }
+                            setTeamApplications((prev) => prev.filter((item) => item.id !== app.id));
+                            setNotificationStatus(`🗑️ Team "${app.teamName}" deleted.`);
+                            setTimeout(() => setNotificationStatus(null), 3500);
+                          }}
+                          className="flex-1 bg-red-50 hover:bg-red-100 text-red-700 font-bold py-2 px-3 rounded-xl text-xs border border-red-200 whitespace-nowrap"
+                        >
+                          Delete
+                        </button>
+                      </div>
                     </div>
                   ))}
               </div>
@@ -1727,7 +1752,7 @@ export default function OrganizerDashboardPage() {
                         </td>
 
                         <td className="px-4 py-4 text-right space-x-1.5 whitespace-nowrap">
-                          {app.status === 'pending' ? (
+                          {app.status === 'pending' && (
                             <>
                               <button
                                 onClick={() => approveTeam(app.id)}
@@ -1743,33 +1768,34 @@ export default function OrganizerDashboardPage() {
                                     'Invalid UTR / Payment Not Received or Incomplete Details'
                                   )
                                 }
-                                className="bg-red-50 hover:bg-red-100 text-red-700 font-bold px-2.5 py-1.5 rounded-lg text-xs border border-red-200 active:scale-95 transition-all"
+                                className="bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold px-2.5 py-1.5 rounded-lg text-xs border border-amber-200 active:scale-95 transition-all"
                               >
                                 Reject
                               </button>
                             </>
-                          ) : (
-                            <div className="flex items-center justify-end gap-2">
-                              <span className="text-slate-400 text-xs font-medium">
-                                {app.status === 'approved' ? '✓ Receipt Issued' : 'Declined'}
-                              </span>
-                              {app.status === 'approved' && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    rejectTeam(
-                                      app.id,
-                                      'Disqualified due to match walk-off / disciplinary violation'
-                                    )
-                                  }
-                                  className="bg-red-50 hover:bg-red-100 text-red-700 font-bold px-2 py-1 rounded-lg text-[10px] border border-red-200 cursor-pointer"
-                                  title="Suspend or Disqualify team for walking off or rule violation"
-                                >
-                                  Disqualify
-                                </button>
-                              )}
-                            </div>
                           )}
+                          <button
+                            type="button"
+                            onClick={() => setEditingTeamApp({ ...app })}
+                            className="bg-blue-50 hover:bg-blue-100 text-blue-800 font-bold px-2.5 py-1.5 rounded-lg text-xs border border-blue-200 cursor-pointer"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              if (!window.confirm(`Delete registration for "${app.teamName}"?`)) return;
+                              if (isSupabaseConfigured && supabase && /^[0-9a-f]{8}-/i.test(app.id)) {
+                                await supabase.from('tournament_registrations').delete().eq('id', app.id);
+                              }
+                              setTeamApplications((prev) => prev.filter((item) => item.id !== app.id));
+                              setNotificationStatus(`🗑️ Team "${app.teamName}" deleted.`);
+                              setTimeout(() => setNotificationStatus(null), 3500);
+                            }}
+                            className="bg-red-50 hover:bg-red-100 text-red-700 font-bold px-2.5 py-1.5 rounded-lg text-xs border border-red-200 cursor-pointer"
+                          >
+                            Delete
+                          </button>
                         </td>
                       </tr>
                     ))}
@@ -4298,6 +4324,107 @@ export default function OrganizerDashboardPage() {
           onClose={() => setEditProfileOpen(false)}
           onUpdated={(updated) => setSession(updated)}
         />
+      )}
+      {editingTeamApp && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!editingTeamApp.teamName?.trim()) return;
+              if (isSupabaseConfigured && supabase && /^[0-9a-f]{8}-/i.test(editingTeamApp.id)) {
+                await supabase
+                  .from('tournament_registrations')
+                  .update({
+                    team_name: editingTeamApp.teamName.trim(),
+                    captain_name: editingTeamApp.manager?.trim() || '',
+                    captain_phone: editingTeamApp.phone?.trim() || '',
+                    utr_number: editingTeamApp.utrNumber?.trim() || '',
+                    amount_paid: Number(editingTeamApp.amountPaid) || 0,
+                    status: editingTeamApp.status === 'pending' ? 'pending_approval' : editingTeamApp.status,
+                  })
+                  .eq('id', editingTeamApp.id);
+              }
+              setTeamApplications((prev) =>
+                prev.map((item) => (item.id === editingTeamApp.id ? { ...item, ...editingTeamApp } : item))
+              );
+              setNotificationStatus(`✅ Team "${editingTeamApp.teamName}" updated!`);
+              setTimeout(() => setNotificationStatus(null), 3500);
+              setEditingTeamApp(null);
+            }}
+            className="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-md p-6 space-y-4 text-xs"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+              <h3 className="text-base font-black text-[#102D24]">Edit Team Registration</h3>
+              <button type="button" onClick={() => setEditingTeamApp(null)} className="text-slate-500 font-bold">✕</button>
+            </div>
+            <div>
+              <label className="block font-bold text-slate-600 mb-1">Team Name *</label>
+              <input
+                type="text"
+                required
+                value={editingTeamApp.teamName || ''}
+                onChange={(e) => setEditingTeamApp({ ...editingTeamApp, teamName: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block font-bold text-slate-600 mb-1">Captain Name</label>
+                <input
+                  type="text"
+                  value={editingTeamApp.manager || ''}
+                  onChange={(e) => setEditingTeamApp({ ...editingTeamApp, manager: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-600 mb-1">Phone</label>
+                <input
+                  type="text"
+                  value={editingTeamApp.phone || ''}
+                  onChange={(e) => setEditingTeamApp({ ...editingTeamApp, phone: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300"
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block font-bold text-slate-600 mb-1">UTR Number</label>
+                <input
+                  type="text"
+                  value={editingTeamApp.utrNumber || ''}
+                  onChange={(e) => setEditingTeamApp({ ...editingTeamApp, utrNumber: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-600 mb-1">Amount Paid (₹)</label>
+                <input
+                  type="number"
+                  value={editingTeamApp.amountPaid ?? 0}
+                  onChange={(e) => setEditingTeamApp({ ...editingTeamApp, amountPaid: Number(e.target.value) })}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="block font-bold text-slate-600 mb-1">Approval Status</label>
+              <select
+                value={editingTeamApp.status || 'pending'}
+                onChange={(e) => setEditingTeamApp({ ...editingTeamApp, status: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300"
+              >
+                <option value="pending">Pending</option>
+                <option value="approved">Approved</option>
+                <option value="rejected">Rejected</option>
+              </select>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setEditingTeamApp(null)} className="px-4 py-2 rounded-xl bg-slate-100 font-bold">Cancel</button>
+              <button type="submit" className="px-4 py-2 rounded-xl bg-[#16A36A] text-white font-black">Save Team</button>
+            </div>
+          </form>
+        </div>
       )}
       {editingTournament && (
         <TournamentEditModal
