@@ -5,7 +5,7 @@ import TournamentsHeaderHostButton from '../../components/TournamentsHeaderHostB
 import { getTournaments } from '../../lib/supabaseClient';
 import { Trophy, Filter, Search, PlusCircle } from 'lucide-react';
 
-export const revalidate = 60;
+export const revalidate = 0;
 
 export default async function TournamentsPage({
   searchParams,

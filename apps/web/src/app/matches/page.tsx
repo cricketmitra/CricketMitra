@@ -5,7 +5,7 @@ import { LiveMatchAutoRefresh } from '../../components/LiveMatchAutoRefresh';
 import { getAllMatches, getScoreSnapshot } from '../../lib/supabaseClient';
 import { Activity, Calendar, Trophy, ArrowRight } from 'lucide-react';
 
-export const revalidate = 30;
+export const revalidate = 0;
 
 export default async function MatchesPage() {
   const [matches, liveSnapshot] = await Promise.all([

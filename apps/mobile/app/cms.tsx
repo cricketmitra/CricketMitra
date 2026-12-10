@@ -228,6 +228,10 @@ export default function MobileCmsScreen({
   useEffect(() => {
     if (section !== 'edit_profile') {
       loadData();
+      const timer = setInterval(() => {
+        loadData();
+      }, 20000);
+      return () => clearInterval(timer);
     }
   }, [section]);
 

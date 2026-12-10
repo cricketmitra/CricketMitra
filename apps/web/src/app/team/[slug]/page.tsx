@@ -5,7 +5,7 @@ import { getTeams, getPlayers, getAllMatches } from '../../../lib/supabaseClient
 import { classifyPlayerArchetypes } from '../../../shared/scoring/analyticsEngine';
 import { Users, MapPin, Trophy, Shield, ArrowLeft } from 'lucide-react';
 
-export const revalidate = 60;
+export const revalidate = 0;
 
 export default async function TeamDetailPage({
   params,

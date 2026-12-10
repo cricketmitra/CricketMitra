@@ -268,6 +268,10 @@ export default function MobileTournamentsScreen() {
 
   useEffect(() => {
     loadRemoteTournaments();
+    const timer = setInterval(() => {
+      loadRemoteTournaments();
+    }, 15000);
+    return () => clearInterval(timer);
   }, [loadRemoteTournaments]);
 
   const tournaments =

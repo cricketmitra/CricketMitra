@@ -381,6 +381,76 @@ export default function OrganizerDashboardPage() {
         }
       })
       .catch(() => {});
+
+    // Live 2-way Supabase Realtime subscription (Mobile <-> Web instant sync)
+    let rtChannel: any = null;
+    if (isSupabaseConfigured && supabase) {
+      const sb = supabase;
+      rtChannel = sb
+        .channel('organizer-dashboard-live')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'tournaments' }, () => {
+          sb.from('tournaments').select('*').order('created_at', { ascending: false }).then(({ data }) => {
+            if (data) {
+              setMyTournaments(
+                data.map((t: any) => ({
+                  id: t.id,
+                  name: t.name,
+                  slug: t.slug,
+                  venue: t.venue_name || 'Local Ground',
+                  status: t.status || 'registration_open',
+                  format: t.match_type || 'T20',
+                  ballType: t.ball_type || 'green_tennis',
+                  registeredTeams: t.registered_teams_count || 0,
+                  teamLimit: t.team_limit || 16,
+                  entryFee: Number(t.entry_fee || 0),
+                  firstPrize: Number(t.prize_first || 0),
+                  dates: `${t.start_date || ''} – ${t.end_date || ''}`,
+                }))
+              );
+            }
+          });
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'tournament_registrations' }, () => {
+          sb.from('tournament_registrations').select('*').order('created_at', { ascending: false }).then(({ data }) => {
+            if (data) {
+              setTeamApplications(
+                data.map((r: any) => ({
+                  id: r.id,
+                  teamName: r.team_name,
+                  manager: r.captain_name,
+                  phone: r.captain_phone,
+                  locality: r.city_village,
+                  tournament: currentSession?.tournamentName || 'Tournament',
+                  players: r.squad?.length || 11,
+                  status: r.status === 'pending_approval' ? 'pending' : (r.status || 'pending'),
+                  utrNumber: r.utr_number || 'Cash on Ground',
+                  amountPaid: r.amount_paid ?? 0,
+                  totalFee: 2000,
+                  paymentStatus: r.payment_status || 'pending',
+                  localityDeclaration: r.city_village || 'Local Panchayat',
+                  lbwAccepted: true,
+                  captainEmail: ((r.notes || '').match(/Email:\s*([^\s;]+@[^\s;]+)/i) || [])[1] || '',
+                }))
+              );
+            }
+          });
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'organizer_managed_accounts' }, () => {
+          fetchRemoteManagedAccounts().then((remote) => {
+            if (remote && remote.length > 0) setManagedAccounts(remote);
+          });
+          syncSessionFromDb().then((fresh) => {
+            if (fresh) setSession(fresh);
+          });
+        })
+        .subscribe();
+    }
+
+    return () => {
+      if (rtChannel && supabase) {
+        supabase.removeChannel(rtChannel);
+      }
+    };
   }, []);
 
   useEffect(() => {

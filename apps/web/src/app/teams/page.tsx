@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { getTeams } from '../../lib/supabaseClient';
 import { Users, MapPin, ArrowRight, Search } from 'lucide-react';
 
-export const revalidate = 60;
+export const revalidate = 0;
 
 export default async function TeamsPage({
   searchParams,

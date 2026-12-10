@@ -24,7 +24,7 @@ import {
   Shield,
 } from 'lucide-react';
 
-export const revalidate = 10; // Rapid revalidation for live match updates
+export const revalidate = 0; // Always fresh live match updates
 
 export async function generateMetadata({
   params,

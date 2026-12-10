@@ -28,7 +28,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 
-export const revalidate = 60; // ISR cache revalidation (Cost-optimized for Vercel/Supabase)
+export const revalidate = 0; // Always fetch latest live tournaments, matches & stats
 
 export default async function HomePage() {
   const [tournaments, liveMatches, players, teams] = await Promise.all([

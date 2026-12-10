@@ -29,7 +29,7 @@ import {
   ArrowRight,
 } from 'lucide-react';
 
-export const revalidate = 60;
+export const revalidate = 0;
 
 export async function generateMetadata({
   params,

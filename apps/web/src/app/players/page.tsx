@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { getPlayers } from '../../lib/supabaseClient';
 import { User, Award, ArrowRight } from 'lucide-react';
 
-export const revalidate = 60;
+export const revalidate = 0;
 
 export default async function PlayersPage() {
   const players = await getPlayers();

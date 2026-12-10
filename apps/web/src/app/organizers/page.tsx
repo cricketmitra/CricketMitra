@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { Shield, MapPin, Phone, ArrowRight } from 'lucide-react';
 import { getTournaments } from '../../lib/supabaseClient';
 
-export const revalidate = 60;
+export const revalidate = 0;
 
 export default async function OrganizersPage() {
   const tournaments = await getTournaments().catch(() => []);
