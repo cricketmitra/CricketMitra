@@ -1,22 +1,73 @@
-import { Platform, ToastAndroid } from 'react-native';
+import { Platform } from 'react-native';
 import { UserRole } from './authStore';
 
+let notificationHandlerConfigured = false;
 let systemNotifsReady = false;
 const deliveredIds = new Set<string>();
 
+function getNotificationsModule(): typeof import('expo-notifications') | null {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const mod = require('expo-notifications');
+    if (mod && !notificationHandlerConfigured && typeof mod.setNotificationHandler === 'function') {
+      notificationHandlerConfigured = true;
+      mod.setNotificationHandler({
+        handleNotification: async () => ({
+          shouldShowAlert: true,
+          shouldPlaySound: true,
+          shouldSetBadge: true,
+        }),
+      });
+    }
+    return mod || null;
+  } catch {
+    return null;
+  }
+}
+
 export async function initSystemNotifications(): Promise<void> {
-  systemNotifsReady = true;
+  if (systemNotifsReady) return;
+  try {
+    const Notifications = getNotificationsModule();
+    if (!Notifications) return;
+    if (Platform.OS === 'android' && typeof Notifications.setNotificationChannelAsync === 'function') {
+      await Notifications.setNotificationChannelAsync('cricketmitra-alerts', {
+        name: 'CricketMitra Match & Role Alerts',
+        importance: Notifications.AndroidImportance?.HIGH ?? 4,
+        vibrationPattern: [0, 200, 150, 200],
+        lightColor: '#16A36A',
+      });
+    }
+    if (typeof Notifications.getPermissionsAsync === 'function') {
+      const { status } = await Notifications.getPermissionsAsync();
+      if (status !== 'granted' && typeof Notifications.requestPermissionsAsync === 'function') {
+        await Notifications.requestPermissionsAsync();
+      }
+    }
+    systemNotifsReady = true;
+  } catch {
+    // ignore permission or native notification errors
+  }
 }
 
 export async function pushToAndroidNotificationBar(id: string, title: string, body: string): Promise<void> {
   if (deliveredIds.has(id)) return;
   deliveredIds.add(id);
   try {
-    if (Platform.OS === 'android' && systemNotifsReady) {
-      ToastAndroid.show(`${title}: ${body}`, ToastAndroid.SHORT);
-    }
+    const Notifications = getNotificationsModule();
+    if (!Notifications || typeof Notifications.scheduleNotificationAsync !== 'function') return;
+    await initSystemNotifications();
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title,
+        body,
+        sound: true,
+        ...(Platform.OS === 'android' ? { channelId: 'cricketmitra-alerts' } : {}),
+      },
+      trigger: null,
+    });
   } catch {
-    // ignore if toast is unavailable
+    // ignore notification scheduling errors
   }
 }
 

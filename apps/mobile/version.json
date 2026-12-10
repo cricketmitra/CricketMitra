@@ -1,10 +1,9 @@
 {
-  "versionCode": 112,
-  "versionName": "1.2.1",
+  "versionCode": 113,
+  "versionName": "1.2.2",
   "apkUrl": "https://cricketmitra.vercel.app/download",
   "changelog": [
-    "Fixed Android APK startup crash by removing incompatible expo-notifications native module",
-    "Admin: Tournament-only approvals + Undo/Override controls inside Teams & Tournaments, removed Registrations tab",
-    "Clean UI: Removed internal Supabase/Google Drive/SQLite technical labels across Web & Mobile"
+    "Firebase google-services.json configured for in.cricketmitra.app with safe lazy expo-notifications",
+    "Android notification bar alerts & FCM readiness"
   ]
 }
