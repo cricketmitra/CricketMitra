@@ -1,9 +1,9 @@
 {
-  "versionCode": 110,
-  "versionName": "1.1.9",
+  "versionCode": 111,
+  "versionName": "1.2.0",
   "apkUrl": "https://cricketmitra.vercel.app/download",
   "changelog": [
-    "Zero Horizontal Scroll on Mobile: Responsive Mobile Cards for Organizer, Team Captain & Admin tables",
-    "Modern evenly-sized action buttons + masked sha256 password hash with 1-tap Reset Pass button"
+    "Fixed Android APK startup white-screen crash (lazy expo-notifications & safe Hermes Alert wrapper)",
+    "Scoped Captain Joined Tournaments, clean Scorer Offline Sync & Audit empty states, CMS logo preview & clean Print/PDF"
   ]
 }

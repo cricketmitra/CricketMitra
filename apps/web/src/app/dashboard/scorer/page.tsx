@@ -74,7 +74,7 @@ export default function ScorerDashboardPage() {
     }
   }, [activeMenu]);
 
-  const [offlineCount, setOfflineCount] = useState(3);
+  const [offlineCount, setOfflineCount] = useState(0);
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncStatus, setSyncStatus] = useState<string | null>(null);
 
@@ -167,11 +167,7 @@ export default function ScorerDashboardPage() {
 
   const assignedMatches = liveAssignedMatches;
 
-  const correctionLogs = [
-    { id: 'c1', over: 'Over 11.4', change: 'Extra converted from Bye to Leg Bye', time: '12 mins ago', match: 'SPL Match 7' },
-    { id: 'c2', over: 'Over 9.2', change: 'Striker swap adjusted after run-out review', time: '35 mins ago', match: 'SPL Match 7' },
-    { id: 'c3', over: 'Over 4.1', change: 'Wide ball marked (1 extra run added)', time: '1 hour ago', match: 'SPL Match 7' },
-  ];
+  const correctionLogs: Array<{ id: string; over: string; change: string; time: string; match: string }> = [];
 
   const menuItems = [
     { id: 'overview', label: 'Dashboard', icon: LayoutDashboard },
@@ -195,7 +191,7 @@ export default function ScorerDashboardPage() {
   return (
     <div className="min-h-screen bg-[#F4F7F5] flex flex-col overflow-x-hidden">
       {/* Top Bar */}
-      <div className="bg-[#102D24] text-white px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-[#16A36A]/30 sticky top-0 z-40">
+      <div className="bg-[#102D24] text-white px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-[#16A36A]/30 sticky top-0 z-40 print:hidden">
         <div className="flex items-center gap-3">
           <button
             onClick={() => setSidebarOpen(!sidebarOpen)}
@@ -275,7 +271,7 @@ export default function ScorerDashboardPage() {
         )}
         {/* LEFT SIDEBAR MENU */}
         <aside
-          className={`fixed inset-y-0 left-0 z-50 w-64 bg-[#102D24] text-white pt-4 pb-24 lg:pb-6 overflow-y-auto transform transition-transform lg:translate-x-0 lg:static lg:z-auto lg:block border-r border-[#16A36A]/30 shrink-0 ${
+          className={`fixed inset-y-0 left-0 z-50 w-64 bg-[#102D24] text-white pt-4 pb-24 lg:pb-6 overflow-y-auto transform transition-transform lg:translate-x-0 lg:static lg:z-auto lg:block border-r border-[#16A36A]/30 shrink-0 print:hidden ${
             sidebarOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
         >
@@ -640,19 +636,25 @@ export default function ScorerDashboardPage() {
               <p className="text-xs text-slate-500">Audit trail of scoring edits made during the match.</p>
 
               <div className="space-y-2.5">
-                {correctionLogs.map((log) => (
-                  <div key={log.id} className="p-3.5 bg-slate-50 rounded-2xl flex items-center justify-between text-xs border border-slate-100">
-                    <div>
-                      <span className="font-mono font-bold text-[10px] bg-slate-200 px-2 py-0.5 rounded text-slate-800">
-                        {log.over}
-                      </span>
-                      <span className="font-bold text-[#102D24] ml-2">{log.change}</span>
-                    </div>
-                    <div className="text-[11px] text-slate-400">
-                      {log.time} • {log.match}
-                    </div>
+                {correctionLogs.length === 0 ? (
+                  <div className="p-6 bg-slate-50 rounded-2xl border border-slate-200 text-center text-xs text-slate-500">
+                    No scoring corrections recorded yet. Undo and adjustment entries from live matches will appear here.
                   </div>
-                ))}
+                ) : (
+                  correctionLogs.map((log) => (
+                    <div key={log.id} className="p-3.5 bg-slate-50 rounded-2xl flex items-center justify-between text-xs border border-slate-100">
+                      <div>
+                        <span className="font-mono font-bold text-[10px] bg-slate-200 px-2 py-0.5 rounded text-slate-800">
+                          {log.over}
+                        </span>
+                        <span className="font-bold text-[#102D24] ml-2">{log.change}</span>
+                      </div>
+                      <div className="text-[11px] text-slate-400">
+                        {log.time} • {log.match}
+                      </div>
+                    </div>
+                  ))
+                )}
               </div>
             </div>
           )}

@@ -507,7 +507,7 @@ export default function TeamCaptainDashboardPage() {
   return (
     <div className="min-h-screen bg-[#F4F7F5] flex flex-col">
       {/* Top Bar */}
-      <div className="bg-[#102D24] text-white px-4 py-3 flex items-center justify-between border-b border-[#16A36A]/30 sticky top-0 z-40">
+      <div className="bg-[#102D24] text-white px-4 py-3 flex items-center justify-between border-b border-[#16A36A]/30 sticky top-0 z-40 print:hidden">
         <div className="flex items-center gap-3">
           <button
             onClick={() => setSidebarOpen(!sidebarOpen)}
@@ -581,7 +581,7 @@ export default function TeamCaptainDashboardPage() {
         )}
         {/* LEFT SIDEBAR MENU */}
         <aside
-          className={`fixed inset-y-0 left-0 z-50 w-64 bg-[#102D24] text-white pt-4 pb-24 lg:pb-6 overflow-y-auto transform transition-transform lg:translate-x-0 lg:static lg:z-auto lg:block border-r border-[#16A36A]/30 shrink-0 ${
+          className={`fixed inset-y-0 left-0 z-50 w-64 bg-[#102D24] text-white pt-4 pb-24 lg:pb-6 overflow-y-auto transform transition-transform lg:translate-x-0 lg:static lg:z-auto lg:block border-r border-[#16A36A]/30 shrink-0 print:hidden ${
             sidebarOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
         >
@@ -1485,10 +1485,17 @@ export default function TeamCaptainDashboardPage() {
           )}
 
           {/* 5. TOURNAMENTS */}
-          {activeMenu === 'tournaments' && (
+          {activeMenu === 'tournaments' && (() => {
+            const scopedRegistrations = liveRegistrations.filter(
+              (r) =>
+                session?.role === 'admin' ||
+                (teamName && r.team_name.toLowerCase() === teamName.toLowerCase()) ||
+                (session?.phone && r.captain_phone === session.phone)
+            );
+            return (
             <div className="space-y-6">
               {/* Live Registration & Receipt Status Tracker */}
-              {liveRegistrations.length > 0 && (
+              {scopedRegistrations.length > 0 && (
                 <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
                     <div>
@@ -1500,12 +1507,12 @@ export default function TeamCaptainDashboardPage() {
                       </p>
                     </div>
                     <span className="text-[11px] font-bold bg-emerald-50 text-emerald-800 px-3 py-1 rounded-full">
-                      {liveRegistrations.length} Live Records
+                      {scopedRegistrations.length} Live Records
                     </span>
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    {liveRegistrations.slice(0, 6).map((reg) => (
+                    {scopedRegistrations.slice(0, 6).map((reg) => (
                       <div
                         key={reg.id}
                         className="p-4 rounded-2xl border border-slate-200 bg-slate-50 space-y-2.5"
@@ -1681,7 +1688,8 @@ export default function TeamCaptainDashboardPage() {
               ))}
             </div>
             </div>
-          )}
+          );
+          })()}
 
           {/* 6. MATCHES */}
           {activeMenu === 'matches' && (

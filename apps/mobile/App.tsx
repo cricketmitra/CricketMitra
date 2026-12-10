@@ -185,22 +185,31 @@ export default function App() {
     const unsubAuth = authStore.subscribe(setCurrentUser);
     const unsubToast = mobileToast.subscribe(setToast);
 
-    const origAlert = Alert.alert;
-    Alert.alert = ((title: string, message?: string, buttons?: any, options?: any) => {
-      const lower = `${title} ${message || ''}`.toLowerCase();
-      const isErr =
-        lower.includes('fail') ||
-        lower.includes('error') ||
-        lower.includes('invalid') ||
-        lower.includes('missing') ||
-        lower.includes('locked') ||
-        lower.includes('deactivated') ||
-        lower.includes('cannot');
-      mobileToast.show(isErr ? 'error' : 'success', title, message);
-      if (Array.isArray(buttons) && buttons.length > 0) {
-        origAlert(title, message, buttons, options);
+    let origAlert: typeof Alert.alert | null = null;
+    try {
+      const desc = Object.getOwnPropertyDescriptor(Alert, 'alert');
+      if (!desc || desc.writable) {
+        origAlert = Alert.alert;
+        const baseAlert = origAlert;
+        Alert.alert = ((title: string, message?: string, buttons?: any, options?: any) => {
+          const lower = `${title} ${message || ''}`.toLowerCase();
+          const isErr =
+            lower.includes('fail') ||
+            lower.includes('error') ||
+            lower.includes('invalid') ||
+            lower.includes('missing') ||
+            lower.includes('locked') ||
+            lower.includes('deactivated') ||
+            lower.includes('cannot');
+          mobileToast.show(isErr ? 'error' : 'success', title, message);
+          if (Array.isArray(buttons) && buttons.length > 0) {
+            baseAlert(title, message, buttons, options);
+          }
+        }) as typeof Alert.alert;
       }
-    }) as typeof Alert.alert;
+    } catch {
+      // Ignore if Alert.alert is non-writable on strict Hermes builds
+    }
 
     initSystemNotifications().catch(() => {});
     fetchRoleRelevantNotifications(authStore.getCurrentUser().role)
@@ -256,7 +265,11 @@ export default function App() {
       unsubNav();
       unsubAuth();
       unsubToast();
-      Alert.alert = origAlert;
+      if (origAlert) {
+        try {
+          Alert.alert = origAlert;
+        } catch {}
+      }
       linkSub.remove();
     };
   }, []);

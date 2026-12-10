@@ -1445,7 +1445,7 @@ export default function AdminCMSPage() {
                     <div>
                       <ImageUpload
                         label="Official Platform Logo (SVG / PNG)"
-                        value={cmsBranding.logo_url}
+                        value={cmsBranding.logo_url || '/favicon.svg'}
                         onChange={(url) => setCmsBranding({ ...cmsBranding, logo_url: url })}
                         aspectRatio="square"
                         placeholderText="Upload Brand Logo"
@@ -1461,7 +1461,7 @@ export default function AdminCMSPage() {
                     <div>
                       <ImageUpload
                         label="Browser Favicon (.ico / .svg / .png)"
-                        value={cmsBranding.favicon_url}
+                        value={cmsBranding.favicon_url || '/favicon.ico'}
                         onChange={(url) => setCmsBranding({ ...cmsBranding, favicon_url: url })}
                         aspectRatio="square"
                         placeholderText="Upload Browser Favicon"

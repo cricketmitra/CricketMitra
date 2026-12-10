@@ -1,36 +1,52 @@
 import { Platform } from 'react-native';
-import * as Notifications from 'expo-notifications';
 import { UserRole } from './authStore';
 
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowAlert: true,
-    shouldPlaySound: true,
-    shouldSetBadge: true,
-  }),
-});
-
+let notificationHandlerConfigured = false;
 let systemNotifsReady = false;
 const deliveredIds = new Set<string>();
+
+function getNotificationsModule(): typeof import('expo-notifications') | null {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const mod = require('expo-notifications');
+    if (mod && !notificationHandlerConfigured && typeof mod.setNotificationHandler === 'function') {
+      notificationHandlerConfigured = true;
+      mod.setNotificationHandler({
+        handleNotification: async () => ({
+          shouldShowAlert: true,
+          shouldPlaySound: true,
+          shouldSetBadge: true,
+        }),
+      });
+    }
+    return mod || null;
+  } catch {
+    return null;
+  }
+}
 
 export async function initSystemNotifications(): Promise<void> {
   if (systemNotifsReady) return;
   try {
-    if (Platform.OS === 'android') {
+    const Notifications = getNotificationsModule();
+    if (!Notifications) return;
+    if (Platform.OS === 'android' && typeof Notifications.setNotificationChannelAsync === 'function') {
       await Notifications.setNotificationChannelAsync('cricketmitra-alerts', {
         name: 'CricketMitra Match & Role Alerts',
-        importance: Notifications.AndroidImportance.HIGH,
+        importance: Notifications.AndroidImportance?.HIGH ?? 4,
         vibrationPattern: [0, 200, 150, 200],
         lightColor: '#16A36A',
       });
     }
-    const { status } = await Notifications.getPermissionsAsync();
-    if (status !== 'granted') {
-      await Notifications.requestPermissionsAsync();
+    if (typeof Notifications.getPermissionsAsync === 'function') {
+      const { status } = await Notifications.getPermissionsAsync();
+      if (status !== 'granted' && typeof Notifications.requestPermissionsAsync === 'function') {
+        await Notifications.requestPermissionsAsync();
+      }
     }
     systemNotifsReady = true;
   } catch {
-    // ignore permission errors on unsupported devices
+    // ignore permission or native notification module errors on unsupported devices
   }
 }
 
@@ -38,12 +54,15 @@ export async function pushToAndroidNotificationBar(id: string, title: string, bo
   if (deliveredIds.has(id)) return;
   deliveredIds.add(id);
   try {
+    const Notifications = getNotificationsModule();
+    if (!Notifications || typeof Notifications.scheduleNotificationAsync !== 'function') return;
     await initSystemNotifications();
     await Notifications.scheduleNotificationAsync({
       content: {
         title,
         body,
         sound: true,
+        ...(Platform.OS === 'android' ? { channelId: 'cricketmitra-alerts' } : {}),
       },
       trigger: null,
     });
