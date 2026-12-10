@@ -3,71 +3,53 @@
 import React, { useState } from 'react';
 import { Gavel, X, DollarSign, Users, Award, CheckCircle2, ChevronRight, Trophy, Sparkles } from 'lucide-react';
 
+export interface AuctionTeam {
+  id: string;
+  name: string;
+  purseRemaining: number;
+  totalPurse: number;
+  playersBought: number;
+}
+
+export interface AuctionPlayer {
+  id: string;
+  name: string;
+  role: string;
+  locality: string;
+  basePrice: number;
+  matches: number;
+  runs: number;
+  strikeRate?: number;
+  wickets?: number;
+  economy?: number;
+  highestScore: number;
+}
+
 export interface AuctionRoomModalProps {
   isOpen: boolean;
   onClose: () => void;
   tournamentName?: string;
+  initialTeams?: AuctionTeam[];
+  initialPlayers?: AuctionPlayer[];
 }
 
 export function AuctionRoomModal({
   isOpen,
   onClose,
-  tournamentName = 'Sarotiya Premier League 2026',
+  tournamentName = 'CricketMitra Tournament',
+  initialTeams = [],
+  initialPlayers = [],
 }: AuctionRoomModalProps) {
   // Auction Teams State
-  const [teams, setTeams] = useState([
-    { id: 't1', name: 'Sarotiya Super Kings', purseRemaining: 34500, totalPurse: 50000, playersBought: 8 },
-    { id: 't2', name: 'Mahagama Royals', purseRemaining: 38000, totalPurse: 50000, playersBought: 7 },
-    { id: 't3', name: 'Urjanagar Blasters', purseRemaining: 41000, totalPurse: 50000, playersBought: 6 },
-    { id: 't4', name: 'Kahalgaon Panthers', purseRemaining: 45000, totalPurse: 50000, playersBought: 5 },
-  ]);
+  const [teams, setTeams] = useState<AuctionTeam[]>(initialTeams);
 
   // Auction Player Queue State
-  const [playerQueue, setPlayerQueue] = useState([
-    {
-      id: 'ap1',
-      name: 'Vicky Singh',
-      role: 'Top-Order Batsman',
-      locality: 'Sarotiya, Mahagama',
-      basePrice: 1000,
-      matches: 24,
-      runs: 684,
-      strikeRate: 158.4,
-      highestScore: 84,
-    },
-    {
-      id: 'ap2',
-      name: 'Alok Kumar',
-      role: 'Right-Arm Fast Bowler',
-      locality: 'Mahagama Bazar',
-      basePrice: 1000,
-      matches: 22,
-      runs: 142,
-      wickets: 28,
-      economy: 6.2,
-      highestScore: 32,
-    },
-    {
-      id: 'ap3',
-      name: 'Praveen Das',
-      role: 'All-Rounder',
-      locality: 'Godda Town',
-      basePrice: 1500,
-      matches: 18,
-      runs: 412,
-      wickets: 15,
-      strikeRate: 144.2,
-      highestScore: 65,
-    },
-  ]);
+  const [playerQueue] = useState<AuctionPlayer[]>(initialPlayers);
 
   const [currentPlayerIndex, setCurrentPlayerIndex] = useState(0);
-  const [currentBid, setCurrentBid] = useState(2500);
-  const [leadingTeam, setLeadingTeam] = useState('Sarotiya Super Kings');
-  const [soldHistory, setSoldHistory] = useState([
-    { playerName: 'Md. Faisal', teamName: 'Sarotiya Super Kings', amount: 5500, role: 'All-Rounder' },
-    { playerName: 'Rizwan Ahmad', teamName: 'Mahagama Royals', amount: 4000, role: 'Wicketkeeper Batsman' },
-  ]);
+  const [currentBid, setCurrentBid] = useState(initialPlayers[0]?.basePrice || 1000);
+  const [leadingTeam, setLeadingTeam] = useState(initialTeams[0]?.name || '');
+  const [soldHistory, setSoldHistory] = useState<Array<{ playerName: string; teamName: string; amount: number; role: string }>>([]);
 
   const [announcement, setAnnouncement] = useState<string | null>(null);
 
@@ -114,7 +96,7 @@ export function AuctionRoomModal({
     if (currentPlayerIndex < playerQueue.length - 1) {
       setCurrentPlayerIndex(prev => prev + 1);
       setCurrentBid(playerQueue[currentPlayerIndex + 1].basePrice);
-      setLeadingTeam('Sarotiya Super Kings');
+      setLeadingTeam(teams[0]?.name || '');
     } else {
       setCurrentPlayerIndex(playerQueue.length);
     }

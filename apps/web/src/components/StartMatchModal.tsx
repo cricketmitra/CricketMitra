@@ -45,6 +45,7 @@ interface StartMatchModalProps {
   isOpen: boolean;
   onClose: () => void;
   fixture: MatchFixtureData | null;
+  approvedTeams?: string[];
   onMatchStarted?: (startedData: {
     fixtureId: string;
     battingTeam: string;
@@ -171,18 +172,19 @@ export function StartMatchModal({
   isOpen,
   onClose,
   fixture,
+  approvedTeams = [],
   onMatchStarted,
 }: StartMatchModalProps) {
   // Wizard Steps: 1: Match Settings -> 2: Toss -> 3: Openers -> 4: Launched & Handover
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
 
   // Match parameters
-  const [team1, setTeam1] = useState(fixture?.team1 || 'Urjanagar Blasters');
-  const [team2, setTeam2] = useState(fixture?.team2 || 'Godda Warriors');
+  const [team1, setTeam1] = useState(fixture?.team1 || approvedTeams[0] || '');
+  const [team2, setTeam2] = useState(fixture?.team2 || approvedTeams[1] || '');
   const [overs, setOvers] = useState<number>(fixture?.overs || 12);
   const [ballType, setBallType] = useState(fixture?.ballType || 'Green Heavy Tennis');
-  const [venue, setVenue] = useState(fixture?.venue || 'Gandhi Maidan, Sarotiya');
-  const [scorerName, setScorerName] = useState(fixture?.scorer || 'Rajesh Kumar');
+  const [venue, setVenue] = useState(fixture?.venue || 'Main Ground');
+  const [scorerName, setScorerName] = useState(fixture?.scorer || '');
   const [umpireNames, setUmpireNames] = useState('');
 
   // Toss state
@@ -547,6 +549,38 @@ export function StartMatchModal({
                   Ready to Start
                 </span>
               </div>
+
+              {/* Approved Teams Selector */}
+              {approvedTeams.length > 0 && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Team A (Approved)</label>
+                    <select
+                      value={team1}
+                      onChange={(e) => setTeam1(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white text-[#102D24]"
+                    >
+                      <option value="">Select Approved Team A</option>
+                      {approvedTeams.map((tm) => (
+                        <option key={`t1-${tm}`} value={tm}>{tm}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Team B (Approved)</label>
+                    <select
+                      value={team2}
+                      onChange={(e) => setTeam2(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white text-[#102D24]"
+                    >
+                      <option value="">Select Approved Team B</option>
+                      {approvedTeams.map((tm) => (
+                        <option key={`t2-${tm}`} value={tm}>{tm}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              )}
 
               {/* Overs Selector */}
               <div>

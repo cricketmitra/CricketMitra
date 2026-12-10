@@ -1,10 +1,10 @@
 {
-  "versionCode": 121,
-  "versionName": "1.3.0",
+  "versionCode": 122,
+  "versionName": "1.3.1",
   "apkUrl": "https://cricketmitra.vercel.app/download",
   "changelog": [
-    "Added + Host Tournament directly in Organizer Hamburger Drawer & My Tournaments",
-    "Strict Admin vs Organizer isolation in Mobile CMS (Organizers no longer see Admin Users & Roles)",
-    "Role Switch button now appears ONLY for dual-role (Organizer + Captain) accounts"
+    "Approved Teams quick-select in Web & Mobile Match Scheduler",
+    "Removed club name suffix from personal profile names & filtered Admin out of Web Ground Scorers list",
+    "Full Tournament Ground Rules checklist & Save button in Web Organizer Dashboard"
   ]
 }

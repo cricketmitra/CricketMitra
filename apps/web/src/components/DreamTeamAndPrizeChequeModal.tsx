@@ -15,75 +15,69 @@ import {
   Edit2,
 } from 'lucide-react';
 
+export interface DreamXIPlayer {
+  num: number;
+  name: string;
+  team: string;
+  role: string;
+  badge?: string;
+  runs: number;
+  wickets: number;
+  mvp: number;
+}
+
 interface DreamTeamAndPrizeChequeModalProps {
   isOpen: boolean;
   onClose: () => void;
   tournamentName?: string;
   organizerName?: string;
   venue?: string;
+  players?: DreamXIPlayer[];
 }
 
 export function DreamTeamAndPrizeChequeModal({
   isOpen,
   onClose,
-  tournamentName = 'Sarotiya Premier League 2026',
-  organizerName = 'Sarotiya Youth Cricket Club, Mahagama (Godda)',
-  venue = 'Sarotiya High School Ground, Mahagama (PIN: 814165)',
+  tournamentName = 'CricketMitra Tournament',
+  organizerName = 'Tournament Organizer',
+  venue = 'Tournament Ground',
+  players = [],
 }: DreamTeamAndPrizeChequeModalProps) {
   const [activeTab, setActiveTab] = useState<'dream_xi' | 'prize_cheque'>('dream_xi');
 
   // Cheque state
-  const [payee, setPayee] = useState('Sarotiya Super Kings');
+  const [payee, setPayee] = useState('');
   const [amountNumber, setAmountNumber] = useState('21,000');
   const [amountWords, setAmountWords] = useState('Twenty-One Thousand Rupees Only');
   const [awardTitle, setAwardTitle] = useState('FIRST PRIZE & CHAMPIONSHIP TROPHY');
-  const [chequeDate, setChequeDate] = useState('17-02-2026');
+  const [chequeDate, setChequeDate] = useState(() => new Date().toLocaleDateString('en-IN'));
   const [copied, setCopied] = useState(false);
 
   if (!isOpen) return null;
 
   // Preset awards
-  const applyPreset = (title: string, num: string, words: string, team: string) => {
+  const applyPreset = (title: string, num: string, words: string) => {
     setAwardTitle(title);
     setAmountNumber(num);
     setAmountWords(words);
-    setPayee(team);
   };
 
-  const dreamXISquad = [
-    { num: 1, name: 'Vicky Singh', team: 'Sarotiya Super Kings', role: 'Top-Order Batsman', badge: 'Captain (C)', runs: 385, wickets: 0, mvp: 482 },
-    { num: 2, name: 'Prince Tiwari', team: 'Kahalgaon Panthers', role: 'Top-Order Batsman', runs: 310, wickets: 0, mvp: 395 },
-    { num: 3, name: 'Md. Faisal', team: 'Mahagama Royals', role: 'Middle-Order Batsman', runs: 280, wickets: 0, mvp: 360 },
-    { num: 4, name: 'Suraj Soren', team: 'Sarotiya Super Kings', role: 'Middle-Order Batsman', runs: 245, wickets: 0, mvp: 310 },
-    { num: 5, name: 'Aman Kumar', team: 'Sarotiya Super Kings', role: 'All-Rounder', badge: 'Vice-Captain (VC)', runs: 342, wickets: 14, mvp: 560 },
-    { num: 6, name: 'Pankaj Kumar', team: 'Mahagama Royals', role: 'All-Rounder', runs: 198, wickets: 11, mvp: 390 },
-    { num: 7, name: 'Rohit Mandal', team: 'Sarotiya Super Kings', role: 'Wicketkeeper Batsman', badge: 'WK', runs: 184, wickets: 0, dismissals: 8, mvp: 315 },
-    { num: 8, name: 'Rahul Ansari', team: 'Mahagama Royals', role: 'Bowler', badge: 'Purple Cap', runs: 68, wickets: 22, eco: '4.9', mvp: 520 },
-    { num: 9, name: 'Md. Imran', team: 'Sarotiya Super Kings', role: 'Bowler', runs: 42, wickets: 16, eco: '5.4', mvp: 410 },
-    { num: 10, name: 'Sachin Yadav', team: 'Urjanagar Blasters', role: 'Bowler', runs: 94, wickets: 15, eco: '5.8', mvp: 340 },
-    { num: 11, name: 'Deepak Murmu', team: 'Godda Warriors', role: 'Bowler', runs: 28, wickets: 12, eco: '6.1', mvp: 290 },
-  ];
+  const dreamXISquad = players;
 
   const getWhatsAppDreamXIText = () => {
+    const lines = dreamXISquad.map(
+      (pl) =>
+        `${pl.num}. ${pl.name} (${pl.team})${pl.badge ? ` - ${pl.badge}` : ''} [${pl.runs} Runs${pl.wickets ? `, ${pl.wickets} Wkts` : ''}]`
+    );
     return (
       `🌟 *OFFICIAL DREAM PLAYING XI OF THE TOURNAMENT* 🌟\n` +
       `🏆 Tournament: *${tournamentName}*\n` +
       `📍 ${venue}\n` +
       `-----------------------------------------\n` +
-      `1. Vicky Singh (SSK) - Captain (C) [385 Runs]\n` +
-      `2. Prince Tiwari (Kahalgaon) [310 Runs]\n` +
-      `3. Md. Faisal (Mahagama) [280 Runs]\n` +
-      `4. Suraj Soren (SSK) [245 Runs]\n` +
-      `5. Aman Kumar (SSK) - Vice-Captain (VC) [342 Runs, 14 Wkts]\n` +
-      `6. Pankaj Kumar (Mahagama) [198 Runs, 11 Wkts]\n` +
-      `7. Rohit Mandal (SSK) - WK [184 Runs, 8 Dismissals]\n` +
-      `8. Rahul Ansari (Mahagama) - Purple Cap [22 Wickets]\n` +
-      `9. Md. Imran (SSK) [16 Wickets]\n` +
-      `10. Sachin Yadav (Urjanagar) [15 Wickets]\n` +
-      `11. Deepak Murmu (Godda) [12 Wickets]\n` +
+      `${lines.join('\n')}\n` +
       `-----------------------------------------\n` +
       `📊 Selected mathematically using CricketMitra MVP Index points.\n` +
-      `📲 Full Scorecards & Honors: http://cricketmitra.in/live`
+      `📲 Full Scorecards & Honors: https://cricketmitra.vercel.app/live`
     );
   };
 
@@ -181,6 +175,15 @@ export function DreamTeamAndPrizeChequeModal({
               </div>
 
               {/* Roster Table */}
+              {dreamXISquad.length === 0 ? (
+                <div className="bg-slate-50 border border-dashed border-slate-300 rounded-2xl p-8 text-center space-y-2">
+                  <Trophy size={32} className="mx-auto text-slate-300" />
+                  <h5 className="text-sm font-black text-slate-700">No Player Match Stats Recorded Yet</h5>
+                  <p className="text-xs text-slate-500 max-w-md mx-auto">
+                    Once tournament matches are scored live, the Official Dream Playing XI will be generated automatically from verified player MVP points.
+                  </p>
+                </div>
+              ) : (
               <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
                 <table className="w-full text-left text-xs">
                   <thead className="bg-[#102D24] text-white font-bold uppercase text-[11px]">
@@ -233,6 +236,7 @@ export function DreamTeamAndPrizeChequeModal({
                   </tbody>
                 </table>
               </div>
+              )}
             </div>
           )}
 
@@ -251,8 +255,7 @@ export function DreamTeamAndPrizeChequeModal({
                       applyPreset(
                         'FIRST PRIZE & CHAMPIONSHIP TROPHY',
                         '21,000',
-                        'Twenty-One Thousand Rupees Only',
-                        'Sarotiya Super Kings'
+                        'Twenty-One Thousand Rupees Only'
                       )
                     }
                     className="px-3 py-1.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 font-black text-xs"
@@ -266,8 +269,7 @@ export function DreamTeamAndPrizeChequeModal({
                       applyPreset(
                         'RUNNER-UP TROPHY & CASH PRIZE',
                         '11,000',
-                        'Eleven Thousand Rupees Only',
-                        'Mahagama Royals'
+                        'Eleven Thousand Rupees Only'
                       )
                     }
                     className="px-3 py-1.5 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-800 font-black text-xs"
@@ -281,8 +283,7 @@ export function DreamTeamAndPrizeChequeModal({
                       applyPreset(
                         'PLAYER OF THE TOURNAMENT AWARD',
                         '3,100',
-                        'Three Thousand One Hundred Rupees Only',
-                        'Aman Kumar (SSK)'
+                        'Three Thousand One Hundred Rupees Only'
                       )
                     }
                     className="px-3 py-1.5 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 font-black text-xs"
@@ -296,8 +297,7 @@ export function DreamTeamAndPrizeChequeModal({
                       applyPreset(
                         'MAXIMUM SIXES IN TOURNAMENT (SIXER KING)',
                         '1,100',
-                        'One Thousand One Hundred Rupees Only',
-                        'Vicky Singh (SSK - 18 Sixes)'
+                        'One Thousand One Hundred Rupees Only'
                       )
                     }
                     className="px-3 py-1.5 rounded-xl border border-purple-300 bg-purple-50 hover:bg-purple-100 text-purple-900 font-black text-xs"
@@ -313,6 +313,7 @@ export function DreamTeamAndPrizeChequeModal({
                   <label className="block font-bold text-slate-700 mb-1">Payee</label>
                   <input
                     type="text"
+                    placeholder="Enter Winning Team / Player Name"
                     value={payee}
                     onChange={(e) => setPayee(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold"
@@ -360,7 +361,7 @@ export function DreamTeamAndPrizeChequeModal({
                       BANK OF CRICKETMITRA
                     </h3>
                     <p className="text-[11px] text-slate-600 font-semibold">
-                      Branch: Sarotiya Ground, Mahagama (Godda, 814165)
+                      Branch: {venue}
                     </p>
                   </div>
 

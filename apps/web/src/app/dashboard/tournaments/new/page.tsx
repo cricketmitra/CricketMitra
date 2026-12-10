@@ -1233,15 +1233,15 @@ export default function NewTournamentPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-72 overflow-y-auto pr-1">
-                  {PRESET_RULES_CATALOG.map((rule) => {
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-96 overflow-y-auto pr-1">
+                  {PRESET_RULES_CATALOG.map((rule, idx) => {
                     const checked = selectedRuleIds.includes(rule.id);
                     return (
                       <label
                         key={rule.id}
-                        className={`flex items-start gap-2.5 p-2.5 rounded-xl border text-xs cursor-pointer transition-colors ${
+                        className={`flex items-start gap-2.5 p-3 rounded-xl border text-xs cursor-pointer transition-colors ${
                           checked
-                            ? 'bg-emerald-50 border-emerald-300 text-[#102D24] font-semibold'
+                            ? 'bg-emerald-50/90 border-emerald-300 text-[#102D24]'
                             : 'bg-white border-slate-200 text-slate-500'
                         }`}
                       >
@@ -1257,9 +1257,23 @@ export default function NewTournamentPage() {
                           }}
                           className="mt-0.5 w-4 h-4 rounded text-[#16A36A] focus:ring-[#16A36A]"
                         />
-                        <span className="leading-snug">
-                          {rulesLanguageTab === 'hi' ? rule.hi : rule.en}
-                        </span>
+                        <div className="flex-1 space-y-1">
+                          <div className="flex items-start justify-between gap-2">
+                            <span className="font-black leading-snug">
+                              {idx + 1}. {rule.en}
+                            </span>
+                            <span
+                              className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-black ${
+                                checked ? 'bg-[#16A36A] text-white' : 'bg-slate-200 text-slate-600'
+                              }`}
+                            >
+                              {checked ? 'Yes' : 'No'}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-600 leading-snug font-medium">
+                            {rule.hi}
+                          </p>
+                        </div>
                       </label>
                     );
                   })}

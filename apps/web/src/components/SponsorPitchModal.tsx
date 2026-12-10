@@ -13,43 +13,45 @@ export interface SponsorPitchModalProps {
 export function SponsorPitchModal({
   isOpen,
   onClose,
-  tournamentName = 'Sarotiya Premier League 2026',
-  organizerName = 'Sarotiya Youth Cricket Club',
+  tournamentName = 'CricketMitra Tournament',
+  organizerName = 'Tournament Organizing Committee',
 }: SponsorPitchModalProps) {
   const [activeTab, setActiveTab] = useState<'proposal' | 'certificate'>('proposal');
-  const [businessName, setBusinessName] = useState('Maa Durga Electronics & Hardware');
-  const [businessLocality, setBusinessLocality] = useState('Mahagama Main Bazar, Godda');
+  const [businessName, setBusinessName] = useState('');
+  const [businessLocality, setBusinessLocality] = useState('');
   const [sponsorTier, setSponsorTier] = useState('Official Powered-By Partner');
   const [sponsorAmount, setSponsorAmount] = useState(15000);
   const [copied, setCopied] = useState(false);
 
   if (!isOpen) return null;
 
+  const displayBusiness = businessName.trim() || 'Sponsor Partner';
+  const displayLocality = businessLocality.trim() || 'Local Market';
+
   const proposalLetterText = `SPONSORSHIP PROPOSAL LETTER
 To: The Proprietor / Management
-${businessName}
-${businessLocality}
+${displayBusiness}
+${displayLocality}
 
 Subject: Partnership & Official Sponsorship for ${tournamentName}
 
 Respected Sir/Madam,
-On behalf of the ${organizerName}, we take immense pleasure in inviting ${businessName} to become an Official Sponsor for the upcoming ${tournamentName}, scheduled to be held at Gandhi Maidan, Sarotiya, Mahagama.
+On behalf of the ${organizerName}, we take immense pleasure in inviting ${displayBusiness} to become an Official Sponsor for the upcoming ${tournamentName}.
 
-This tournament is the premier sports extravaganza of the Mahagama-Godda region, attracting over 16 reputed cricket clubs and 3,000+ daily on-ground spectators, alongside digital audience coverage through the CricketMitra live scoring application across Bihar and Jharkhand.
+This tournament attracts reputed local cricket clubs and on-ground spectators, alongside live digital audience coverage through the CricketMitra live scoring application.
 
-SPONSORSHIP BENEFITS FOR ${businessName.toUpperCase()}:
+SPONSORSHIP BENEFITS FOR ${displayBusiness.toUpperCase()}:
 1. Prominent Ground Branding: Prime 20ft boundary banner placement visible to all spectators and photo media.
 2. Digital Scorecard Logo: Featured partner badge on CricketMitra live digital scorecard and match result posters.
 3. Live Mic Announcements: Acknowledgement by ground commentators after every boundary and match presentation.
-4. Man of the Match Sponsorship: Official presentation of the "${businessName} Player of the Match" trophy with stage photos.
+4. Man of the Match Sponsorship: Official presentation of the "${displayBusiness} Player of the Match" trophy with stage photos.
 5. Framed Certificate of Honor: Official tournament patronship certificate presented at the grand finale.
 
-We propose a partnership contribution of ₹${sponsorAmount.toLocaleString()} under the '${sponsorTier}' package. Your patronage will directly empower our local youth athletes.
+We propose a partnership contribution of ₹${sponsorAmount.toLocaleString('en-IN')} under the '${sponsorTier}' package. Your patronage will directly empower our local youth athletes.
 
 Sincerely,
 Tournament Organizing Committee
-${organizerName}
-Gandhi Maidan, Sarotiya, Mahagama (Godda - 814165)`;
+${organizerName}`;
 
   const handleCopyProposal = async () => {
     try {

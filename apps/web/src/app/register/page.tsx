@@ -117,7 +117,8 @@ export default function RegisterPage() {
 
       const res = await saveManagedAccount({
         role: targetRole,
-        name: `${fullName.trim()} (${organizationName.trim()})`,
+        name: fullName.trim(),
+        organizer_name: organizationName.trim(),
         username: cleanUsername,
         password: password.trim(),
         phone: phone.trim(),

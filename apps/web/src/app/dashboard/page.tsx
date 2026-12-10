@@ -245,8 +245,8 @@ export default function OrganizerDashboardPage() {
     username: '',
     password: 'Scorer@2026',
     phone: '',
-    assignedMatch: 'SPL Match 7 (Group A)',
-    tournamentName: 'Sarotiya Premier League 2026',
+    assignedMatch: 'All Tournament Matches',
+    tournamentName: '',
   });
 
   const [notificationStatus, setNotificationStatus] = useState<string | null>(null);
@@ -444,7 +444,7 @@ export default function OrganizerDashboardPage() {
       const res = await saveManagedAccount({
         organizer_id: session?.id,
         organizer_name: session?.name || 'Tournament Organizer',
-        tournament_name: newOfficialForm.tournamentName || session?.tournamentName || 'Sarotiya Premier League 2026',
+        tournament_name: newOfficialForm.tournamentName || myTournaments[0]?.name || session?.tournamentName || 'CricketMitra Tournament',
         role: newOfficialForm.role,
         name: newOfficialForm.name.trim(),
         username: newOfficialForm.username.trim().toLowerCase(),
@@ -472,8 +472,8 @@ export default function OrganizerDashboardPage() {
         username: '',
         password: generateStrongPassword(),
         phone: '',
-        assignedMatch: 'SPL Match 7 (Group A)',
-        tournamentName: session?.tournamentName || 'Sarotiya Premier League 2026',
+        assignedMatch: 'All Tournament Matches',
+        tournamentName: myTournaments[0]?.name || session?.tournamentName || '',
       });
       setIsCreatingScorer(false);
     } catch (err: any) {
@@ -2208,8 +2208,8 @@ export default function OrganizerDashboardPage() {
                         username: '',
                         password: generateStrongPassword(),
                         phone: '',
-                        assignedMatch: 'SPL Match 7 (Group A)',
-                        tournamentName: session?.tournamentName || 'Sarotiya Premier League 2026',
+                        assignedMatch: 'All Tournament Matches',
+                        tournamentName: myTournaments[0]?.name || session?.tournamentName || '',
                       });
                       setOfficialCreateError(null);
                       setOfficialCreateSuccess(null);
@@ -2260,38 +2260,14 @@ export default function OrganizerDashboardPage() {
                   </div>
 
                   <form onSubmit={handleCreateOfficial} className="space-y-4">
-                    {/* Role Selection */}
+                    {/* Role Selection (Ground Scorer only) */}
                     <div>
                       <label className="block text-xs font-black text-[#102D24] mb-1.5">Official Role</label>
-                      <div className="grid grid-cols-3 gap-2">
-                        {[
-                          { id: 'scorer', label: 'Ground Scorer', desc: 'Live Ball-by-Ball' },
-                          { id: 'organizer', label: 'Co-Organizer', desc: 'Tournament Support' },
-                        ].map((r) => (
-                          <button
-                            key={r.id}
-                            type="button"
-                            onClick={() => {
-                              const prefix = r.id === 'organizer' ? 'org_' : 'scorer_';
-                              const clean = newOfficialForm.name.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 10);
-                              setNewOfficialForm((prev) => ({
-                                ...prev,
-                                role: r.id as any,
-                                username: clean ? `${prefix}${clean}` : prev.username,
-                              }));
-                            }}
-                            className={`p-3 rounded-2xl border text-left transition-all ${
-                              newOfficialForm.role === r.id
-                                ? 'bg-[#102D24] text-white border-[#102D24] shadow-sm'
-                                : 'bg-white text-slate-700 border-slate-200 hover:border-emerald-300'
-                            }`}
-                          >
-                            <div className="text-xs font-black">{r.label}</div>
-                            <div className={`text-[10px] mt-0.5 ${newOfficialForm.role === r.id ? 'text-emerald-300' : 'text-slate-400'}`}>
-                              {r.desc}
-                            </div>
-                          </button>
-                        ))}
+                      <div className="p-3 rounded-2xl border bg-[#102D24] text-white border-[#102D24] shadow-sm">
+                        <div className="text-xs font-black">Ground Scorer</div>
+                        <div className="text-[10px] mt-0.5 text-emerald-300">
+                          Live Ball-by-Ball Ground Scoring Official
+                        </div>
                       </div>
                     </div>
 
@@ -2371,7 +2347,7 @@ export default function OrganizerDashboardPage() {
                         </div>
                       </div>
 
-                      {/* Assigned Match */}
+                      {/* Assigned Match (Live Fixtures & Approved Teams only) */}
                       <div>
                         <label className="block text-xs font-bold text-slate-700 mb-1">Assigned Fixture</label>
                         <select
@@ -2379,22 +2355,54 @@ export default function OrganizerDashboardPage() {
                           onChange={(e) => setNewOfficialForm((prev) => ({ ...prev, assignedMatch: e.target.value }))}
                           className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#16A36A] bg-white font-medium"
                         >
-                          <option value="SPL Match 7 (Group A)">SPL Match 7 (Mahagama vs Sarotiya)</option>
-                          <option value="SPL Match 8 (Group B)">SPL Match 8 (Urjanagar vs Godda)</option>
-                          <option value="Semi Final 1">Semi Final 1</option>
                           <option value="All Tournament Matches">All Tournament Matches</option>
+                          {fixtures.map((f) => {
+                            const label = `${f.matchNumber ? `${f.matchNumber}: ` : ''}${f.team1} vs ${f.team2}`;
+                            return (
+                              <option key={f.id} value={label}>
+                                {label}
+                              </option>
+                            );
+                          })}
+                          {teamApplications
+                            .filter((a) => a.status === 'approved')
+                            .map((a) => (
+                              <option key={`approved-${a.id}`} value={`Team: ${a.teamName}`}>
+                                Approved Team: {a.teamName}
+                              </option>
+                            ))}
                         </select>
+                        {fixtures.length === 0 && (
+                          <p className="text-[10px] text-slate-400 mt-1">
+                            Tip: Schedule fixtures in Match Schedule to assign specific matches.
+                          </p>
+                        )}
                       </div>
 
                       {/* Tournament Name */}
                       <div>
                         <label className="block text-xs font-bold text-slate-700 mb-1">Tournament</label>
-                        <input
-                          type="text"
-                          value={newOfficialForm.tournamentName}
-                          onChange={(e) => setNewOfficialForm((prev) => ({ ...prev, tournamentName: e.target.value }))}
-                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#16A36A] bg-white font-medium"
-                        />
+                        {myTournaments.length > 0 ? (
+                          <select
+                            value={newOfficialForm.tournamentName || myTournaments[0]?.name || ''}
+                            onChange={(e) => setNewOfficialForm((prev) => ({ ...prev, tournamentName: e.target.value }))}
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#16A36A] bg-white font-medium"
+                          >
+                            {myTournaments.map((t) => (
+                              <option key={t.id} value={t.name}>
+                                {t.name}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <input
+                            type="text"
+                            placeholder="Enter tournament name"
+                            value={newOfficialForm.tournamentName}
+                            onChange={(e) => setNewOfficialForm((prev) => ({ ...prev, tournamentName: e.target.value }))}
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#16A36A] bg-white font-medium"
+                          />
+                        )}
                       </div>
                     </div>
 
@@ -2424,28 +2432,32 @@ export default function OrganizerDashboardPage() {
               )}
 
               {/* KPI Summary Bar */}
+              {(() => {
+                const scorerOfficials = managedAccounts.filter((a) => a.role === 'scorer');
+                return (
+                  <>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div className="bg-white p-4 rounded-2xl border border-slate-200">
-                  <div className="text-[10px] font-bold text-slate-400 uppercase">Total Officials</div>
-                  <div className="text-2xl font-black text-[#102D24] mt-0.5">{managedAccounts.length}</div>
-                </div>
-                <div className="bg-white p-4 rounded-2xl border border-slate-200">
                   <div className="text-[10px] font-bold text-slate-400 uppercase">Ground Scorers</div>
-                  <div className="text-2xl font-black text-emerald-700 mt-0.5">
-                    {managedAccounts.filter((a) => a.role === 'scorer').length}
+                  <div className="text-2xl font-black text-emerald-700 mt-0.5">{scorerOfficials.length}</div>
+                </div>
+                <div className="bg-white p-4 rounded-2xl border border-slate-200">
+                  <div className="text-[10px] font-bold text-slate-400 uppercase">Active Passes</div>
+                  <div className="text-2xl font-black text-[#102D24] mt-0.5">
+                    {scorerOfficials.filter((a) => a.status === 'active').length}
                   </div>
                 </div>
                 <div className="bg-white p-4 rounded-2xl border border-slate-200">
-                  <div className="text-[10px] font-bold text-slate-400 uppercase">Match Umpires</div>
+                  <div className="text-[10px] font-bold text-slate-400 uppercase">Assigned Matches</div>
                   <div className="text-2xl font-black text-blue-700 mt-0.5">
-                    {managedAccounts.filter((a) => a.role === 'umpire').length}
+                    {scorerOfficials.filter((a) => a.assigned_match && a.assigned_match !== 'Live Scorer').length}
                   </div>
                 </div>
                 <div className="bg-white p-4 rounded-2xl border border-slate-200">
-                  <div className="text-[10px] font-bold text-slate-400 uppercase">Database Status</div>
+                  <div className="text-[10px] font-bold text-slate-400 uppercase">Live Sync</div>
                   <div className="text-xs font-black text-emerald-600 mt-2 flex items-center gap-1">
                     <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                    <span>PostgreSQL Synced</span>
+                    <span>Cloud Connected</span>
                   </div>
                 </div>
               </div>
@@ -2453,11 +2465,11 @@ export default function OrganizerDashboardPage() {
               {/* Officials Cards Grid */}
               <div className="space-y-3">
                 <h3 className="text-sm font-black text-[#102D24] uppercase tracking-wider">
-                  Active Tournament Officials ({managedAccounts.length})
+                  Active Ground Scorers ({scorerOfficials.length})
                 </h3>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {managedAccounts.map((acc) => {
+                  {scorerOfficials.map((acc) => {
                     const isVisible = showPasswordMap[acc.id];
                     const isCopied = copiedAccountId === acc.id;
                     const roleBadgeColor =
@@ -2652,6 +2664,9 @@ export default function OrganizerDashboardPage() {
                   </div>
                 </div>
               </div>
+              </>
+              );
+              })()}
             </div>
           )}
 
@@ -2822,6 +2837,65 @@ export default function OrganizerDashboardPage() {
                   <p className="text-[11px] text-slate-500">Direct hit to wall counts as 1 or 2 runs based on agreement.</p>
                 </div>
               </div>
+
+              {/* Full Tournament Ground Rules Checklist */}
+              <div className="p-5 rounded-2xl bg-emerald-50/60 border border-emerald-200 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-black text-[#102D24]">Standard Tournament &amp; Ground Rules</h3>
+                    <p className="text-[11px] text-slate-500">
+                      All active ground rules shown on tournament pages and team registration forms.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const activeTourn = myTournaments[0];
+                      if (activeTourn && isSupabaseConfigured && supabase) {
+                        await supabase
+                          .from('tournaments')
+                          .update({
+                            overs: rulesPreset.oversPerInnings,
+                            ball_type: rulesPreset.ballType,
+                            updated_at: new Date().toISOString(),
+                          })
+                          .eq('id', activeTourn.id);
+                      }
+                      setNotificationStatus('Tournament rules & match format saved!');
+                      setTimeout(() => setNotificationStatus(null), 3000);
+                    }}
+                    className="px-4 py-2 rounded-xl bg-[#16A36A] text-white text-xs font-black cursor-pointer self-start sm:self-auto"
+                  >
+                    Save Rules
+                  </button>
+                </div>
+                <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-slate-700">
+                  <li className="bg-white p-3.5 rounded-xl border border-slate-200 space-y-1">
+                    <div className="font-black text-[#102D24]">1. No LBW rule applicable for tennis/tape-ball matches.</div>
+                    <div className="text-[11px] text-slate-500">टेनिस व टेप-बॉल मैचों में LBW आउट मान्य नहीं होगा।</div>
+                  </li>
+                  <li className="bg-white p-3.5 rounded-xl border border-slate-200 space-y-1">
+                    <div className="font-black text-[#102D24]">2. Free hit applies on all front-foot and height no-balls.</div>
+                    <div className="text-[11px] text-slate-500">सभी फ्रंट-फुट व हाइट नो-बॉल पर अगली गेंद फ्री हिट रहेगी।</div>
+                  </li>
+                  <li className="bg-white p-3.5 rounded-xl border border-slate-200 space-y-1">
+                    <div className="font-black text-[#102D24]">3. Max {rulesPreset.maxOversPerBowler} overs per bowler in {rulesPreset.oversPerInnings}-over innings.</div>
+                    <div className="text-[11px] text-slate-500">{rulesPreset.oversPerInnings} ओवर के मैच में एक गेंदबाज अधिकतम {rulesPreset.maxOversPerBowler} ओवर फेंक सकेगा।</div>
+                  </li>
+                  <li className="bg-white p-3.5 rounded-xl border border-slate-200 space-y-1">
+                    <div className="font-black text-[#102D24]">4. Field umpire decision is final and binding on all squads.</div>
+                    <div className="text-[11px] text-slate-500">मैदान पर अंपायरों का निर्णय अंतिम एवं सर्वमान्य होगा।</div>
+                  </li>
+                  <li className="bg-white p-3.5 rounded-xl border border-slate-200 space-y-1">
+                    <div className="font-black text-[#102D24]">5. Both teams must report 30 minutes before official match time.</div>
+                    <div className="text-[11px] text-slate-500">दोनों टीमों को निर्धारित समय से 30 मिनट पूर्व मैदान पर उपस्थित होना अनिवार्य है।</div>
+                  </li>
+                  <li className="bg-white p-3.5 rounded-xl border border-slate-200 space-y-1">
+                    <div className="font-black text-[#102D24]">6. {rulesPreset.superOver ? 'Tied matches will be decided via Super Over.' : 'Points shared on tied matches.'}</div>
+                    <div className="text-[11px] text-slate-500">{rulesPreset.superOver ? 'मैच टाई होने पर सुपर ओवर खेला जाएगा।' : 'मैच टाई होने पर दोनों टीमों को बराबर अंक मिलेंगे।'}</div>
+                  </li>
+                </ul>
+              </div>
             </div>
           )}
 
@@ -2837,13 +2911,33 @@ export default function OrganizerDashboardPage() {
                 </div>
                 <div className="flex items-center gap-2">
                   <button
+                    type="button"
                     onClick={() => {
-                      setNotificationStatus('Ledger export generated in CSV!');
+                      const rows = [
+                        ['Type', 'Title / Team', 'Category / Status', 'Amount (INR)'],
+                        ...teamApplications.map((a) => [
+                          'Team Entry',
+                          a.teamName,
+                          a.status.toUpperCase(),
+                          String(a.amountPaid || 0),
+                        ]),
+                        ...sponsorList.map((s) => ['Sponsor', s.sponsor, s.tier || 'Confirmed', String(s.amount || 0)]),
+                        ...expensesList.map((e) => ['Expense', e.title, e.category, `-${e.amount || 0}`]),
+                      ];
+                      const csv = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
+                      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                      const url = URL.createObjectURL(blob);
+                      const link = document.createElement('a');
+                      link.href = url;
+                      link.download = `cricket-mitra-ledger-${new Date().toISOString().slice(0, 10)}.csv`;
+                      link.click();
+                      URL.revokeObjectURL(url);
+                      setNotificationStatus('Ledger CSV downloaded!');
                       setTimeout(() => setNotificationStatus(null), 3000);
                     }}
-                    className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition-colors"
+                    className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition-colors cursor-pointer"
                   >
-                    Export Statement
+                    Export CSV Statement
                   </button>
                 </div>
               </div>
@@ -2890,17 +2984,17 @@ export default function OrganizerDashboardPage() {
                 <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-950">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 block">Entry Fees Collected</span>
                   <div className="text-2xl font-black text-[#16A36A] mt-1">
-                    ₹{entryFeeList.filter(e => e.status === 'paid').reduce((a, c) => a + c.fee, 0).toLocaleString()}
+                    ₹{teamApplications.filter(a => a.status === 'approved').reduce((a, c) => a + (c.amountPaid || 0), 0).toLocaleString('en-IN')}
                   </div>
                   <span className="text-[11px] text-emerald-700 font-semibold">
-                    {entryFeeList.filter(e => e.status === 'paid').length} of {entryFeeList.length} teams paid
+                    {teamApplications.filter(a => a.status === 'approved').length} of {teamApplications.length} teams approved
                   </span>
                 </div>
 
                 <div className="p-4 rounded-2xl bg-blue-50 border border-blue-200 text-blue-950">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-blue-700 block">Sponsor Inflows</span>
                   <div className="text-2xl font-black text-blue-700 mt-1">
-                    ₹{sponsorList.reduce((a, c) => a + c.amount, 0).toLocaleString()}
+                    ₹{sponsorList.reduce((a, c) => a + c.amount, 0).toLocaleString('en-IN')}
                   </div>
                   <span className="text-[11px] text-blue-700 font-semibold">{sponsorList.length} local sponsors</span>
                 </div>
@@ -2908,7 +3002,7 @@ export default function OrganizerDashboardPage() {
                 <div className="p-4 rounded-2xl bg-red-50 border border-red-200 text-red-950">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-red-700 block">Total Expenses</span>
                   <div className="text-2xl font-black text-red-600 mt-1">
-                    ₹{expensesList.reduce((a, c) => a + c.amount, 0).toLocaleString()}
+                    ₹{expensesList.reduce((a, c) => a + c.amount, 0).toLocaleString('en-IN')}
                   </div>
                   <span className="text-[11px] text-red-700 font-semibold">{expensesList.length} expense line items</span>
                 </div>
@@ -2917,10 +3011,10 @@ export default function OrganizerDashboardPage() {
                   <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-400 block">Net Surplus in Hand</span>
                   <div className="text-2xl font-black text-emerald-300 mt-1">
                     ₹{(
-                      entryFeeList.filter(e => e.status === 'paid').reduce((a, c) => a + c.fee, 0) +
+                      teamApplications.filter(a => a.status === 'approved').reduce((a, c) => a + (c.amountPaid || 0), 0) +
                       sponsorList.reduce((a, c) => a + c.amount, 0) -
                       expensesList.reduce((a, c) => a + c.amount, 0)
-                    ).toLocaleString()}
+                    ).toLocaleString('en-IN')}
                   </div>
                   <span className="text-[11px] text-slate-300 font-semibold">Allocated for Champion Prizes</span>
                 </div>
@@ -2931,39 +3025,42 @@ export default function OrganizerDashboardPage() {
                 {/* Team Entry Fee Ledger */}
                 <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
                   <h3 className="font-bold text-slate-800 text-sm flex items-center justify-between">
-                    <span>Team Entry Fee Ledger (₹2,000 / team)</span>
+                    <span>Team Entry Fee Ledger (Live)</span>
                     <span className="text-xs text-amber-600 font-semibold">
-                      ₹{entryFeeList.filter(e => e.status === 'pending').reduce((a, c) => a + c.fee, 0).toLocaleString()} Pending
+                      ₹{teamApplications.filter(a => a.status === 'pending').reduce((a, c) => a + (c.amountPaid || 0), 0).toLocaleString('en-IN')} Pending
                     </span>
                   </h3>
                   <div className="space-y-2">
-                    {entryFeeList.map((entry) => (
-                      <div key={entry.id} className="p-2.5 rounded-xl bg-white border border-slate-200 flex items-center justify-between">
-                        <div>
-                          <span className="font-bold text-slate-900 block">{entry.team}</span>
-                          <span className="text-[11px] text-slate-500">Status: {entry.date}</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono font-bold text-slate-800">₹{entry.fee}</span>
-                          {entry.status === 'paid' ? (
-                            <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
-                              Paid
-                            </span>
-                          ) : (
-                            <button
-                              onClick={() => {
-                                setEntryFeeList(entryFeeList.map(item => item.id === entry.id ? { ...item, status: 'paid', date: 'Just Now' } : item));
-                                setNotificationStatus(`Marked ${entry.team} entry fee as Paid!`);
-                                setTimeout(() => setNotificationStatus(null), 3000);
-                              }}
-                              className="px-2 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-[10px] transition-colors"
-                            >
-                              Collect ₹2,000
-                            </button>
-                          )}
-                        </div>
+                    {teamApplications.length === 0 ? (
+                      <div className="p-4 rounded-xl bg-white border border-dashed border-slate-300 text-center text-slate-500">
+                        No team registrations recorded yet.
                       </div>
-                    ))}
+                    ) : (
+                      teamApplications.map((app) => (
+                        <div key={app.id} className="p-2.5 rounded-xl bg-white border border-slate-200 flex items-center justify-between gap-2">
+                          <div>
+                            <span className="font-bold text-slate-900 block">{app.teamName}</span>
+                            <span className="text-[11px] text-slate-500">
+                              Captain: {app.manager} • UTR: {app.utrNumber || 'N/A'}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono font-bold text-slate-800">
+                              ₹{(app.amountPaid || 0).toLocaleString('en-IN')}/₹{(app.totalFee || 0).toLocaleString('en-IN')}
+                            </span>
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                              app.status === 'approved'
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : app.status === 'rejected'
+                                  ? 'bg-red-100 text-red-700'
+                                  : 'bg-amber-100 text-amber-800'
+                            }`}>
+                              {app.status}
+                            </span>
+                          </div>
+                        </div>
+                      ))
+                    )}
                   </div>
                 </div>
 
@@ -2971,18 +3068,51 @@ export default function OrganizerDashboardPage() {
                 <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
                   <h3 className="font-bold text-slate-800 text-sm flex items-center justify-between">
                     <span>Tournament Expenses Breakdown</span>
-                    <span className="text-xs text-slate-500">Verified Vouchers</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const title = window.prompt('Expense description (e.g., Tennis Balls, Umpire Fee):');
+                        if (!title || !title.trim()) return;
+                        const amountStr = window.prompt('Amount in INR (numbers only):');
+                        const amount = Number(amountStr);
+                        if (!amount || isNaN(amount) || amount <= 0) return;
+                        setExpensesList((prev) => [
+                          ...prev,
+                          { id: `exp_${Date.now()}`, title: title.trim(), amount, category: 'Ground Expense' },
+                        ]);
+                        setNotificationStatus(`Added expense: ${title.trim()} (₹${amount})`);
+                        setTimeout(() => setNotificationStatus(null), 3000);
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-[#102D24] text-white text-[11px] font-bold cursor-pointer"
+                    >
+                      + Add Expense
+                    </button>
                   </h3>
                   <div className="space-y-2">
-                    {expensesList.map((expense) => (
-                      <div key={expense.id} className="p-2.5 rounded-xl bg-white border border-slate-200 flex items-center justify-between">
-                        <div>
-                          <span className="font-bold text-slate-900 block">{expense.title}</span>
-                          <span className="text-[10px] text-slate-500 uppercase">{expense.category}</span>
-                        </div>
-                        <span className="font-mono font-bold text-red-600">-₹{expense.amount.toLocaleString()}</span>
+                    {expensesList.length === 0 ? (
+                      <div className="p-4 rounded-xl bg-white border border-dashed border-slate-300 text-center text-slate-500">
+                        No expenses added yet. Click &ldquo;+ Add Expense&rdquo; to log ground costs.
                       </div>
-                    ))}
+                    ) : (
+                      expensesList.map((expense) => (
+                        <div key={expense.id} className="p-2.5 rounded-xl bg-white border border-slate-200 flex items-center justify-between gap-2">
+                          <div>
+                            <span className="font-bold text-slate-900 block">{expense.title}</span>
+                            <span className="text-[10px] text-slate-500 uppercase">{expense.category}</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono font-bold text-red-600">-₹{expense.amount.toLocaleString('en-IN')}</span>
+                            <button
+                              type="button"
+                              onClick={() => setExpensesList((prev) => prev.filter((item) => item.id !== expense.id))}
+                              className="text-[10px] text-slate-400 hover:text-red-600 font-bold cursor-pointer"
+                            >
+                              Remove
+                            </button>
+                          </div>
+                        </div>
+                      ))
+                    )}
                   </div>
                 </div>
               </div>
@@ -3665,9 +3795,9 @@ export default function OrganizerDashboardPage() {
       <MatchPosterModal
         isOpen={posterModalOpen}
         onClose={() => setPosterModalOpen(false)}
-        tournamentName="Sarotiya Premier League 2026"
-        matchTitle="Match 7 • Group A"
-        locality="Gandhi Maidan, Sarotiya (Godda 814165)"
+        tournamentName={myTournaments[0]?.name || session?.tournamentName || 'CricketMitra Tournament'}
+        matchTitle={fixtures[0] ? `${fixtures[0].team1} vs ${fixtures[0].team2}` : 'Upcoming Match'}
+        locality={myTournaments[0]?.venue || organizerGroundName || 'Tournament Ground'}
       />
 
       {/* Official Digital Player ID Pass Modal */}
@@ -3692,23 +3822,23 @@ export default function OrganizerDashboardPage() {
       <AuctionRoomModal
         isOpen={auctionModalOpen}
         onClose={() => setAuctionModalOpen(false)}
-        tournamentName="Sarotiya Premier League 2026"
+        tournamentName={myTournaments[0]?.name || session?.tournamentName || 'CricketMitra Tournament'}
       />
 
       {/* Local Sponsor Proposal & Certificate Modal */}
       <SponsorPitchModal
         isOpen={sponsorModalOpen}
         onClose={() => setSponsorModalOpen(false)}
-        tournamentName="Sarotiya Premier League 2026"
-        organizerName="Sarotiya Youth Cricket Club"
+        tournamentName={myTournaments[0]?.name || session?.tournamentName || 'CricketMitra Tournament'}
+        organizerName={organizerClubName || session?.name || 'Tournament Organizer'}
       />
 
       {/* Rain DLS Revised Target Modal */}
       <RainDlsModal
         isOpen={rainDlsModalOpen}
         onClose={() => setRainDlsModalOpen(false)}
-        initialOriginalOvers={16}
-        initialTeam1Score={168}
+        initialOriginalOvers={rulesPreset.oversPerInnings || 10}
+        initialTeam1Score={120}
         initialTeam1Wickets={4}
       />
 
@@ -3716,17 +3846,17 @@ export default function OrganizerDashboardPage() {
       <DreamTeamAndPrizeChequeModal
         isOpen={prizeKitModalOpen}
         onClose={() => setPrizeKitModalOpen(false)}
-        tournamentName="Sarotiya Premier League 2026"
-        organizerName="Sarotiya Youth Cricket Club"
+        tournamentName={myTournaments[0]?.name || session?.tournamentName || 'CricketMitra Tournament'}
+        organizerName={organizerClubName || session?.name || 'Tournament Organizer'}
       />
 
       {/* Ground 3D Digital Coin Toss Modal */}
       <DigitalTossModal
         isOpen={tossModalOpen}
         onClose={() => setTossModalOpen(false)}
-        team1Name="Sarotiya Super Kings"
-        team2Name="Godda Warriors"
-        matchTitle="Sarotiya Premier League 2026 • Match 7"
+        team1Name={fixtures[0]?.team1 || teamApplications.filter((a) => a.status === 'approved')[0]?.teamName || 'Team A'}
+        team2Name={fixtures[0]?.team2 || teamApplications.filter((a) => a.status === 'approved')[1]?.teamName || 'Team B'}
+        matchTitle={myTournaments[0]?.name || session?.tournamentName || 'Tournament Coin Toss'}
       />
 
       {/* Official Ground Match Launch Wizard Modal */}
@@ -3734,6 +3864,7 @@ export default function OrganizerDashboardPage() {
         isOpen={startMatchModalOpen}
         onClose={() => setStartMatchModalOpen(false)}
         fixture={selectedFixtureToStart}
+        approvedTeams={teamApplications.filter((a) => a.status === 'approved').map((a) => a.teamName)}
         onMatchStarted={handleMatchLaunched}
       />
 

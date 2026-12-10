@@ -21,6 +21,15 @@ export default async function TournamentsPage({
   const query = params?.q?.toLowerCase() || '';
 
   const allTournaments = await getTournaments();
+  const availableCities = Array.from(
+    new Set(
+      allTournaments
+        .map((t) => String((t as any).city || t.venue_name?.split(',').pop() || '').trim())
+        .filter(Boolean)
+    )
+  ).slice(0, 6);
+  const hasActiveFilters =
+    ballFilter !== 'all' || cityFilter !== 'all' || feeFilter !== 'all' || timingFilter !== 'all' || Boolean(query);
 
   const filteredTournaments = allTournaments.filter((t) => {
     const matchesStatus =
@@ -97,83 +106,112 @@ export default async function TournamentsPage({
         })}
       </div>
 
-      {/* Ball Type, City, Fee & Timing Filters */}
-      <div className="space-y-2.5 text-xs">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-bold text-slate-500 min-w-[68px]">Ball Type:</span>
-          {[
-            { label: 'All Balls', value: 'all' },
-            { label: 'Green Tennis', value: 'green_tennis' },
-            { label: 'Red Tennis', value: 'red_tennis' },
-            { label: 'Leather', value: 'leather' },
-          ].map((b) => (
+      {/* Organized Filter Bar */}
+      <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3 text-xs">
+        <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+          <div className="flex items-center gap-1.5 font-black text-[#102D24] uppercase tracking-wider text-[11px]">
+            <Filter size={13} className="text-[#16A36A]" />
+            <span>Filter Tournaments</span>
+          </div>
+          {hasActiveFilters && (
             <Link
-              key={b.value}
-              href={`/tournaments?status=${statusFilter}&ball=${b.value}&city=${cityFilter}&fee=${feeFilter}&timing=${timingFilter}`}
-              className={`px-3 py-1.5 rounded-full font-bold transition-colors ${
-                ballFilter === b.value
-                  ? 'bg-[#16A36A] text-white'
-                  : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
-              }`}
+              href={statusFilter === 'all' ? '/tournaments' : `/tournaments?status=${statusFilter}`}
+              className="text-[11px] font-bold text-red-600 hover:underline"
             >
-              {b.label}
+              Reset Filters
             </Link>
-          ))}
+          )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-bold text-slate-500 min-w-[68px]">Near Me:</span>
-          {['all', 'Sarotiya', 'Mahagama', 'Godda'].map((c) => (
-            <Link
-              key={c}
-              href={`/tournaments?status=${statusFilter}&ball=${ballFilter}&city=${c}&fee=${feeFilter}&timing=${timingFilter}`}
-              className={`px-3 py-1.5 rounded-full font-bold transition-colors ${
-                cityFilter === c
-                  ? 'bg-[#F4B942] text-[#102D24]'
-                  : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
-              }`}
-            >
-              {c === 'all' ? 'All Cities' : c}
-            </Link>
-          ))}
-        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {/* Ball Type */}
+          <div className="space-y-1.5">
+            <span className="font-bold text-slate-500 text-[11px] block">Ball Type</span>
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                { label: 'All', value: 'all' },
+                { label: 'Green Tennis', value: 'green_tennis' },
+                { label: 'Red Tennis', value: 'red_tennis' },
+                { label: 'Leather', value: 'leather' },
+              ].map((b) => (
+                <Link
+                  key={b.value}
+                  href={`/tournaments?status=${statusFilter}&ball=${b.value}&city=${cityFilter}&fee=${feeFilter}&timing=${timingFilter}`}
+                  className={`px-2.5 py-1 rounded-lg font-bold transition-colors ${
+                    ballFilter === b.value
+                      ? 'bg-[#16A36A] text-white'
+                      : 'bg-slate-50 text-slate-600 border border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  {b.label}
+                </Link>
+              ))}
+            </div>
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-bold text-slate-500 min-w-[68px]">Entry Fee:</span>
-          {[
-            { label: 'All', value: 'all' },
-            { label: 'Free Entry', value: 'free' },
-            { label: 'Paid Entry', value: 'paid' },
-          ].map((f) => (
-            <Link
-              key={f.value}
-              href={`/tournaments?status=${statusFilter}&ball=${ballFilter}&city=${cityFilter}&fee=${f.value}&timing=${timingFilter}`}
-              className={`px-3 py-1.5 rounded-full font-bold transition-colors ${
-                feeFilter === f.value
-                  ? 'bg-[#102D24] text-white'
-                  : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
-              }`}
-            >
-              {f.label}
-            </Link>
-          ))}
-        </div>
+          {/* Entry Fee */}
+          <div className="space-y-1.5">
+            <span className="font-bold text-slate-500 text-[11px] block">Entry Fee</span>
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                { label: 'All', value: 'all' },
+                { label: 'Free', value: 'free' },
+                { label: 'Paid', value: 'paid' },
+              ].map((f) => (
+                <Link
+                  key={f.value}
+                  href={`/tournaments?status=${statusFilter}&ball=${ballFilter}&city=${cityFilter}&fee=${f.value}&timing=${timingFilter}`}
+                  className={`px-2.5 py-1 rounded-lg font-bold transition-colors ${
+                    feeFilter === f.value
+                      ? 'bg-[#102D24] text-white'
+                      : 'bg-slate-50 text-slate-600 border border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  {f.label}
+                </Link>
+              ))}
+            </div>
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-bold text-slate-500 min-w-[68px]">Timing:</span>
-          {['all', 'Day', 'Day-Night', 'Night'].map((tm) => (
-            <Link
-              key={tm}
-              href={`/tournaments?status=${statusFilter}&ball=${ballFilter}&city=${cityFilter}&fee=${feeFilter}&timing=${tm}`}
-              className={`px-3 py-1.5 rounded-full font-bold transition-colors ${
-                timingFilter === tm
-                  ? 'bg-emerald-700 text-white'
-                  : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
-              }`}
-            >
-              {tm === 'all' ? 'All Timings' : tm}
-            </Link>
-          ))}
+          {/* Timing */}
+          <div className="space-y-1.5">
+            <span className="font-bold text-slate-500 text-[11px] block">Match Timing</span>
+            <div className="flex flex-wrap gap-1.5">
+              {['all', 'Day', 'Day-Night', 'Night'].map((tm) => (
+                <Link
+                  key={tm}
+                  href={`/tournaments?status=${statusFilter}&ball=${ballFilter}&city=${cityFilter}&fee=${feeFilter}&timing=${tm}`}
+                  className={`px-2.5 py-1 rounded-lg font-bold transition-colors ${
+                    timingFilter === tm
+                      ? 'bg-emerald-700 text-white'
+                      : 'bg-slate-50 text-slate-600 border border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  {tm === 'all' ? 'All' : tm}
+                </Link>
+              ))}
+            </div>
+          </div>
+
+          {/* Dynamic Cities from Real Tournaments */}
+          <div className="space-y-1.5">
+            <span className="font-bold text-slate-500 text-[11px] block">City / Location</span>
+            <div className="flex flex-wrap gap-1.5">
+              {['all', ...availableCities].map((c) => (
+                <Link
+                  key={c}
+                  href={`/tournaments?status=${statusFilter}&ball=${ballFilter}&city=${encodeURIComponent(c)}&fee=${feeFilter}&timing=${timingFilter}`}
+                  className={`px-2.5 py-1 rounded-lg font-bold transition-colors ${
+                    cityFilter === c
+                      ? 'bg-[#F4B942] text-[#102D24]'
+                      : 'bg-slate-50 text-slate-600 border border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  {c === 'all' ? 'All Cities' : c}
+                </Link>
+              ))}
+            </div>
+          </div>
         </div>
       </div>
 

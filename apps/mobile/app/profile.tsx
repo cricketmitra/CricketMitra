@@ -71,7 +71,7 @@ export default function MobileProfileScreen() {
 
   const [matchTeamA, setMatchTeamA] = useState('');
   const [matchTeamB, setMatchTeamB] = useState('');
-  const [matchVenue, setMatchVenue] = useState('Gandhi Maidan, Sarotiya');
+  const [matchVenue, setMatchVenue] = useState('');
   const [matchUmpires, setMatchUmpires] = useState('');
   const [matchTimingMode, setMatchTimingMode] = useState<'Day' | 'Day-Night' | 'Night' | 'Multi-Day Daily'>('Day');
   const [matchTimeSlot, setMatchTimeSlot] = useState('09:00 AM');
@@ -1405,7 +1405,7 @@ export default function MobileProfileScreen() {
                       const targetRole = regAccountRole === 'team_manager' ? 'team_manager' : 'organizer';
                       const createRes = await createMobileManagedAccount({
                         role: targetRole,
-                        name: `${regFullName.trim()} (${regClubName.trim()})`,
+                        name: regFullName.trim(),
                         username: cleanUser,
                         password: regPassword.trim(),
                         phone: regPhone.trim(),
@@ -2425,6 +2425,44 @@ export default function MobileProfileScreen() {
               </TouchableOpacity>
             </View>
             <ScrollView style={styles.modalScroll}>
+              {adminRegs.filter((r) => r.status === 'approved').length > 0 && (
+                <View style={{ marginBottom: 10 }}>
+                  <Text style={styles.toolSub}>Tap Approved Teams (Quick Select)</Text>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingVertical: 4 }}>
+                    {adminRegs
+                      .filter((r) => r.status === 'approved')
+                      .map((r) => (
+                        <TouchableOpacity
+                          key={r.id}
+                          onPress={() => {
+                            if (!matchTeamA) setMatchTeamA(r.team_name);
+                            else if (!matchTeamB && r.team_name !== matchTeamA) setMatchTeamB(r.team_name);
+                            else setMatchTeamA(r.team_name);
+                          }}
+                          style={{
+                            paddingHorizontal: 10,
+                            paddingVertical: 6,
+                            borderRadius: 8,
+                            backgroundColor:
+                              matchTeamA === r.team_name || matchTeamB === r.team_name ? '#16A36A' : '#ECFDF5',
+                            borderWidth: 1,
+                            borderColor: '#16A36A',
+                          }}
+                        >
+                          <Text
+                            style={{
+                              fontSize: 11,
+                              fontWeight: '800',
+                              color: matchTeamA === r.team_name || matchTeamB === r.team_name ? '#FFFFFF' : '#102D24',
+                            }}
+                          >
+                            {r.team_name}
+                          </Text>
+                        </TouchableOpacity>
+                      ))}
+                  </ScrollView>
+                </View>
+              )}
               <Text style={styles.toolSub}>Team A Name *</Text>
               <TextInput
                 style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, color: '#0F172A' }}
