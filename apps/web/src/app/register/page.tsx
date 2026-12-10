@@ -137,7 +137,7 @@ export default function RegisterPage() {
         id: res.account?.id || `usr-org-${Date.now()}`,
         loginId: cleanUsername,
         name: fullName.trim(),
-        role: 'organizer',
+        role: targetRole,
         phone: phone.trim(),
         email: cleanUsername.includes('@') ? cleanUsername : undefined,
         locality: locality.trim(),

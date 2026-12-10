@@ -2,7 +2,7 @@
   "expo": {
     "name": "CricketMitra",
     "slug": "cricket-mitra",
-    "version": "1.2.0",
+    "version": "1.2.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -21,7 +21,7 @@
       },
       "package": "in.cricketmitra.app"
     },
-    "plugins": ["expo-sqlite", "expo-image-picker", "expo-notifications"],
+    "plugins": ["expo-sqlite", "expo-image-picker"],
     "scheme": "cricketmitra"
   }
 }

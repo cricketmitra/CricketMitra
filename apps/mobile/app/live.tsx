@@ -79,7 +79,7 @@ export default function MobileLiveScreen() {
         nonStriker: { name: 'Non-Striker', runs: 0, balls: 0, fours: 0, sixes: 0, sr: '0.0' },
         bowler: { name: 'Current Bowler', overs: primaryLive.oversFormatted, maidens: 0, runs: primaryLive.runs, wickets: primaryLive.wickets, econ: String(primaryLive.crr) },
         recentOver: primaryLive.recentBalls.length > 0 ? primaryLive.recentBalls : ['0'],
-        currentPartnerShip: 'Live Supabase Sync Active',
+        currentPartnerShip: 'Live Sync Active',
       }
     : {
     title: 'No Live Match Right Now',

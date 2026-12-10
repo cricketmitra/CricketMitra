@@ -182,7 +182,7 @@ export default function MobileCmsScreen({
         if (typeof settings.maintenance_mode === 'boolean') setMaintenanceSetting(settings.maintenance_mode);
       }
     } catch {
-      Alert.alert('Sync Error', 'Unable to load live data from Supabase.');
+      Alert.alert('Sync Error', 'Unable to load live data. Please check your internet connection.');
     } finally {
       setLoading(false);
     }
@@ -207,7 +207,7 @@ export default function MobileCmsScreen({
     accounts: { title: 'Users & Roles', subtitle: 'Manage Admin, Host, Scorer & Captain login IDs', icon: 'key-outline' },
     settings: { title: 'Settings', subtitle: 'Platform flags, branding & CMS, and database health', icon: 'settings-outline' },
     branding: { title: 'Branding & CMS', subtitle: 'Customize site name, support contacts & branding', icon: 'color-palette-outline' },
-    database: { title: 'Database & Health', subtitle: 'Live Supabase PostgreSQL tables & Drive/Email health', icon: 'server-outline' },
+    database: { title: 'System & Health', subtitle: 'Live database, media storage & email service health', icon: 'server-outline' },
     audit: { title: 'Audit Trail', subtitle: 'Recent platform approvals, matches & account activity', icon: 'list-outline' },
     edit_profile: { title: 'Edit Profile & Password', subtitle: 'Update your name, phone, locality, photo & password', icon: 'person-outline' },
   };
@@ -497,7 +497,7 @@ export default function MobileCmsScreen({
           { label: 'Teams', sec: 'teams', route: 'cms_teams' },
           { label: 'Players', sec: 'players', route: 'cms_players' },
           { label: 'Matches', sec: 'matches', route: 'cms_matches' },
-          { label: 'Registrations', sec: 'registrations', route: 'cms_registrations' },
+          ...(currentUser.role === 'host' ? [{ label: 'Team Approvals', sec: 'registrations', route: 'cms_registrations' }] : []),
           { label: 'Users & Roles', sec: 'accounts', route: 'cms_accounts' },
           { label: 'Audit Trail', sec: 'audit', route: 'cms_audit' },
           { label: 'Settings', sec: 'settings', route: 'cms_settings' },
@@ -523,7 +523,7 @@ export default function MobileCmsScreen({
           );
         })}
       </ScrollView>
-      {loading && <Text style={styles.loadingText}>Loading live Supabase records...</Text>}
+      {loading && <Text style={styles.loadingText}>Loading live records...</Text>}
 
       {/* DASHBOARD: ONLY ANALYTICS (NO TABS) */}
       {section === 'dashboard' && (
@@ -572,7 +572,7 @@ export default function MobileCmsScreen({
               route: 'cms_accounts',
             },
           ]
-            .filter((c) => currentUser.role === 'admin' || c.route === 'cms_registrations' || c.route === 'cms_matches')
+            .filter((c) => (currentUser.role === 'admin' && c.route !== 'cms_registrations') || (currentUser.role === 'host' && (c.route === 'cms_registrations' || c.route === 'cms_matches')))
             .map((card) => (
               <TouchableOpacity
                 key={card.label}
@@ -643,25 +643,76 @@ export default function MobileCmsScreen({
         </View>
       )}
 
-      {/* TEAMS */}
-      {section === 'teams' &&
-        teams.map((tm) => (
-          <View key={tm.id} style={styles.itemCard}>
-            <Text style={styles.itemTitle}>{tm.name} ({tm.short_name})</Text>
-            <Text style={styles.itemSub}>{tm.city || 'Godda'} • Won {tm.matches_won || 0}</Text>
-            <View style={styles.actionRow}>
-              <TouchableOpacity
-                style={[styles.actionBtn, { backgroundColor: '#DC2626' }]}
-                onPress={async () => {
-                  await deleteMobileTeamInSupabase(tm.id);
-                  loadData();
-                }}
-              >
-                <Text style={styles.actionBtnText}>Delete Team</Text>
-              </TouchableOpacity>
+      {/* TEAMS + HOST-SYNCED TEAM ENTRIES (ADMIN OVERRIDE & UNDO) */}
+      {section === 'teams' && (
+        <View>
+          {teams.map((tm) => (
+            <View key={tm.id} style={styles.itemCard}>
+              <Text style={styles.itemTitle}>{tm.name} ({tm.short_name})</Text>
+              <Text style={styles.itemSub}>{tm.city || 'Godda'} • Won {tm.matches_won || 0}</Text>
+              <View style={styles.actionRow}>
+                <TouchableOpacity
+                  style={[styles.actionBtn, { backgroundColor: '#DC2626' }]}
+                  onPress={async () => {
+                    await deleteMobileTeamInSupabase(tm.id);
+                    loadData();
+                  }}
+                >
+                  <Text style={styles.actionBtnText}>Delete Team</Text>
+                </TouchableOpacity>
+              </View>
             </View>
-          </View>
-        ))}
+          ))}
+          {regs.length > 0 && (
+            <View style={{ marginTop: 12 }}>
+              <Text style={styles.sectionTitle}>Tournament Team Entries (Host-Synced)</Text>
+              {regs.map((r) => (
+                <View key={r.id} style={styles.itemCard}>
+                  <Text style={styles.itemTitle}>{r.team_name}</Text>
+                  <Text style={styles.itemSub}>
+                    {r.tournament_name || 'Tournament'} • Status: {(r.status || 'pending').toUpperCase()}
+                  </Text>
+                  <View style={styles.actionRow}>
+                    {r.status !== 'approved' && (
+                      <TouchableOpacity
+                        style={[styles.actionBtn, { backgroundColor: '#16A36A' }]}
+                        onPress={async () => {
+                          await updateMobileRegistrationStatus(r.id, 'approved');
+                          loadData();
+                        }}
+                      >
+                        <Text style={styles.actionBtnText}>Approve</Text>
+                      </TouchableOpacity>
+                    )}
+                    {r.status !== 'rejected' && (
+                      <TouchableOpacity
+                        style={[styles.actionBtn, { backgroundColor: '#B45309' }]}
+                        onPress={async () => {
+                          await updateMobileRegistrationStatus(r.id, 'rejected');
+                          loadData();
+                        }}
+                      >
+                        <Text style={styles.actionBtnText}>Reject</Text>
+                      </TouchableOpacity>
+                    )}
+                    {r.status !== 'pending_approval' && r.status !== 'pending' && (
+                      <TouchableOpacity
+                        style={[styles.actionBtn, { backgroundColor: '#475569' }]}
+                        onPress={async () => {
+                          await updateMobileRegistrationStatus(r.id, 'pending_approval');
+                          loadData();
+                        }}
+                      >
+                        <Text style={styles.actionBtnText}>Undo</Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                </View>
+              ))}
+            </View>
+          )}
+        </View>
+      )}
 
       {/* PLAYERS */}
       {section === 'players' &&
@@ -848,7 +899,7 @@ export default function MobileCmsScreen({
                   setNewAccUsername('');
                   setNewAccPassword('');
                   loadData();
-                  Alert.alert('Created', 'Account created in Supabase!');
+                  Alert.alert('Created', 'Account created successfully!');
                 } else {
                   Alert.alert('Error', res.error || 'Failed to create account.');
                 }
@@ -970,7 +1021,7 @@ export default function MobileCmsScreen({
                   });
                   setSavingSettings(false);
                   if (res.ok) {
-                    Alert.alert('Settings Saved', 'Settings updated in live Supabase database!');
+                    Alert.alert('Settings Saved', 'Platform settings updated successfully!');
                   } else {
                     Alert.alert('Database Error', res.error || 'Could not save settings.');
                   }
@@ -1005,7 +1056,7 @@ export default function MobileCmsScreen({
                     maintenance_mode: maintenanceSetting,
                   });
                   setSavingSettings(false);
-                  Alert.alert(res.ok ? 'Saved' : 'Error', res.ok ? 'Branding synced to Supabase!' : (res.error || 'Failed'));
+                  Alert.alert(res.ok ? 'Saved' : 'Error', res.ok ? 'Branding saved successfully!' : (res.error || 'Failed'));
                 }}
               >
                 <Text style={styles.primaryBtnText}>{savingSettings ? 'Saving...' : 'Save Branding'}</Text>
@@ -1015,7 +1066,7 @@ export default function MobileCmsScreen({
 
           {settingsTab === 'database' && (
             <View style={styles.card}>
-              <Text style={styles.sectionTitle}>Supabase Live Database &amp; Health</Text>
+              <Text style={styles.sectionTitle}>System Live Health</Text>
               <Text style={styles.label}>• Tournaments: {tournaments.length} rows synced</Text>
               <Text style={styles.label}>• Teams: {teams.length} rows synced</Text>
               <Text style={styles.label}>• Players: {players.length} rows synced</Text>
@@ -1023,7 +1074,7 @@ export default function MobileCmsScreen({
               <Text style={styles.label}>• Registrations: {regs.length} rows synced</Text>
               <Text style={styles.label}>• Users &amp; Roles: {accounts.length} rows synced</Text>
               <TouchableOpacity style={[styles.primaryBtn, { marginTop: 12 }]} onPress={loadData}>
-                <Text style={styles.primaryBtnText}>Refresh Live Supabase Status</Text>
+                <Text style={styles.primaryBtnText}>Check System Health</Text>
               </TouchableOpacity>
               <View style={[styles.actionRow, { marginTop: 8 }]}>
                 <TouchableOpacity
@@ -1034,7 +1085,7 @@ export default function MobileCmsScreen({
                       const h = await res.json();
                       Alert.alert(
                         'Live System Health',
-                        `Supabase: ${h?.supabase?.ok ? 'OK' : 'Error'}\nEmail: ${h?.email?.ok ? 'OK' : 'Error'}\nGoogle Drive: ${h?.googleDrive?.ok ? 'OK' : 'Error'}\nWebhook Secret: ${h?.security?.webhookSecretConfigured ? 'Configured' : 'Missing'}`
+                        `Database: ${h?.supabase?.ok ? 'OK' : 'Error'}\nEmail: ${h?.email?.ok ? 'OK' : 'Error'}\nMedia Storage: ${h?.googleDrive?.ok ? 'OK' : 'Error'}\nSecurity: ${h?.security?.webhookSecretConfigured ? 'Configured' : 'Missing'}`
                       );
                     } catch {
                       Alert.alert('Health Check Failed', 'Could not reach server health endpoint.');
@@ -1053,13 +1104,13 @@ export default function MobileCmsScreen({
                         body: JSON.stringify({ action: 'test_drive' }),
                       });
                       const json = await res.json();
-                      Alert.alert(res.ok ? 'Google Drive OK' : 'Drive Error', json?.message || json?.error || JSON.stringify(json));
+                      Alert.alert(res.ok ? 'Storage OK' : 'Storage Error', json?.message || json?.error || JSON.stringify(json));
                     } catch {
                       Alert.alert('Drive Test Failed', 'Could not reach server health endpoint.');
                     }
                   }}
                 >
-                  <Text style={styles.actionBtnText}>Test Google Drive</Text>
+                  <Text style={styles.actionBtnText}>Test Media Storage</Text>
                 </TouchableOpacity>
               </View>
               <TouchableOpacity
@@ -1087,7 +1138,7 @@ export default function MobileCmsScreen({
 
       {((section === 'settings' && settingsTab === 'database') || section === 'database') && (
         <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Google Drive Media Browser</Text>
+          <Text style={styles.sectionTitle}>Cloud Media Browser</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 8 }}>
             {(['profiles', 'tournaments', 'teams', 'backups'] as const).map((f) => (
               <TouchableOpacity
@@ -1122,7 +1173,7 @@ export default function MobileCmsScreen({
             }}
           >
             <Text style={[styles.primaryBtnText, { color: '#F4B942' }]}>
-              {loadingDrive ? 'Loading Drive Files...' : `Load ${driveFolder} from Google Drive`}
+              {loadingDrive ? 'Loading Media Files...' : `Load ${driveFolder} Media`}
             </Text>
           </TouchableOpacity>
           {driveFiles.map((df) => (

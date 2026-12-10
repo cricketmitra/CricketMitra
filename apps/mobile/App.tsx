@@ -899,7 +899,6 @@ export default function App() {
                         { label: 'Teams', icon: 'shield-outline' as const, target: 'cms_teams' as MobileRoute },
                         { label: 'Players', icon: 'people-outline' as const, target: 'cms_players' as MobileRoute },
                         { label: 'Matches', icon: 'calendar-outline' as const, target: 'cms_matches' as MobileRoute },
-                        { label: 'Registrations', icon: 'checkmark-done-outline' as const, target: 'cms_registrations' as MobileRoute },
                         { label: 'Users & Roles', icon: 'key-outline' as const, target: 'cms_accounts' as MobileRoute },
                         { label: 'Audit Trail', icon: 'list-outline' as const, target: 'cms_audit' as MobileRoute },
                         { label: 'Settings', icon: 'settings-outline' as const, target: 'cms_settings' as MobileRoute },

@@ -154,7 +154,7 @@ export default function ScorerDashboardPage() {
     setTimeout(() => {
       setIsSyncing(false);
       setOfflineCount(0);
-      setSyncStatus('Successfully synced 3 offline deliveries from SQLite to Supabase PostgreSQL.');
+      setSyncStatus('Successfully synced offline deliveries.');
       setTimeout(() => setSyncStatus(null), 4000);
     }, 1200);
   };
@@ -328,7 +328,7 @@ export default function ScorerDashboardPage() {
             <div className="text-[10px] font-bold text-slate-400 uppercase">Ground Connectivity</div>
             <div className="flex items-center gap-1.5 text-emerald-300 font-bold text-[11px]">
               <Wifi size={14} className="text-[#16A36A]" />
-              <span>Offline SQLite Sync Enabled</span>
+              <span>Offline Auto-Sync Enabled</span>
             </div>
             <Link
               href="/"
@@ -385,7 +385,7 @@ export default function ScorerDashboardPage() {
                 </div>
 
                 <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm">
-                  <div className="text-xs font-bold text-slate-400 uppercase">Offline SQLite Deliveries</div>
+                  <div className="text-xs font-bold text-slate-400 uppercase">Offline Queued Deliveries</div>
                   <div className="text-3xl font-black text-[#16A36A] mt-1">{offlineCount} Balls</div>
                   <div className="text-xs text-slate-500 mt-1">Ready for background upload</div>
                 </div>
@@ -607,7 +607,7 @@ export default function ScorerDashboardPage() {
             <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
                 <div>
-                  <h2 className="text-2xl font-black text-[#102D24]">Expo SQLite Offline Queue</h2>
+                  <h2 className="text-2xl font-black text-[#102D24]">Offline Scoring Queue</h2>
                   <p className="text-xs text-slate-500">Deliveries recorded while ground internet connectivity was offline.</p>
                 </div>
                 <button

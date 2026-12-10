@@ -273,7 +273,7 @@ export default function MobileScorerScreen() {
       setRecentOverBalls((prev) => prev.slice(0, -1));
       const pending = await offlineScoringDb.getPendingCount(selectedMatchId);
       setPendingSync(pending);
-      Alert.alert('Undo Successful', 'Last delivery was removed from offline SQLite journal.');
+      Alert.alert('Undo Successful', 'Last delivery was removed from offline match queue.');
     } else {
       Alert.alert('Undo', 'No previous ball found to undo.');
     }
@@ -292,7 +292,7 @@ export default function MobileScorerScreen() {
     if (syncedCount > 0) {
       Alert.alert(
         'Sync Completed',
-        `${syncedCount} deliveries synced successfully from offline SQLite storage!`
+        `${syncedCount} deliveries synced successfully from offline storage!`
       );
     } else {
       Alert.alert('Sync Pending', 'Unable to reach server. Deliveries remain safely queued offline.');
@@ -882,7 +882,7 @@ export default function MobileScorerScreen() {
                 });
                 Alert.alert(
                   ok ? 'Match Completed' : 'Saved Offline',
-                  `${winMargin}\n\n${ok ? 'Synced to Supabase!' : 'Saved locally. Will sync when online.'}`,
+                  `${winMargin}\n\n${ok ? 'Match result saved!' : 'Saved locally. Will sync when online.'}`,
                   [
                     { text: 'OK' },
                     {

@@ -1,9 +1,10 @@
 {
-  "versionCode": 111,
-  "versionName": "1.2.0",
+  "versionCode": 112,
+  "versionName": "1.2.1",
   "apkUrl": "https://cricketmitra.vercel.app/download",
   "changelog": [
-    "Fixed Android APK startup white-screen crash (lazy expo-notifications & safe Hermes Alert wrapper)",
-    "Scoped Captain Joined Tournaments, clean Scorer Offline Sync & Audit empty states, CMS logo preview & clean Print/PDF"
+    "Fixed Android APK startup crash by removing incompatible expo-notifications native module",
+    "Admin: Tournament-only approvals + Undo/Override controls inside Teams & Tournaments, removed Registrations tab",
+    "Clean UI: Removed internal Supabase/Google Drive/SQLite technical labels across Web & Mobile"
   ]
 }

@@ -1409,7 +1409,7 @@ export default function TeamCaptainDashboardPage() {
                   value={playerIdProofUrl}
                   onChange={setPlayerIdProofUrl}
                   folder="verifications"
-                  placeholderText="Upload ID Proof to Google Drive"
+                  placeholderText="Upload ID Proof Photo"
                   helperText="Stored securely in CricketMitra_Uploads/verifications for Organizer review"
                 />
 

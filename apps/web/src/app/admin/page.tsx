@@ -766,6 +766,37 @@ export default function AdminCMSPage() {
     addAuditLog('TOURNAMENT_REJECTED', `Admin rejected tournament: ${name}`);
   };
 
+  const handleUndoTournamentStatus = async (id: string, name: string) => {
+    setTournaments((prev) =>
+      prev.map((t) => (t.id === id ? { ...t, status: 'pending_approval' } : t))
+    );
+    await updateTournamentStatusInDb(id, 'pending_approval');
+    addAuditLog('TOURNAMENT_UNDO', `Admin reverted tournament "${name}" to pending approval`);
+  };
+
+  const handleUndoRegistrationStatus = async (regId: string, teamName: string) => {
+    const success = await updateRegistrationStatus(regId, 'pending_approval', 'pending');
+    if (success) {
+      setRegistrations((prev) =>
+        prev.map((r) => (r.id === regId ? { ...r, status: 'pending_approval', payment_status: 'pending' } : r))
+      );
+      setRegActionMessage(`Team entry for "${teamName}" reverted to Pending.`);
+      addAuditLog('REGISTRATION_UNDO', `Admin reverted ${teamName} status to pending`);
+      setTimeout(() => setRegActionMessage(null), 3500);
+    }
+  };
+
+  const handleDeleteRegistration = async (regId: string, teamName: string) => {
+    if (!confirm(`Delete team registration for "${teamName}"?`)) return;
+    if (isSupabaseConfigured && supabase) {
+      await supabase.from('tournament_registrations').delete().eq('id', regId);
+    }
+    setRegistrations((prev) => prev.filter((r) => r.id !== regId));
+    setRegActionMessage(`Registration for "${teamName}" deleted.`);
+    addAuditLog('REGISTRATION_DELETED', `Admin deleted team registration: ${teamName}`);
+    setTimeout(() => setRegActionMessage(null), 3500);
+  };
+
   const handleCreateTournament = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTourney.name.trim()) return;
@@ -1036,10 +1067,9 @@ export default function AdminCMSPage() {
   const menuItems = [
     { id: 'overview', label: 'Dashboard', icon: LayoutDashboard },
     { id: 'tournaments', label: 'Tournaments', icon: Trophy, count: tournaments.length },
-    { id: 'teams', label: 'Teams', icon: Shield, count: teams.length },
+    { id: 'teams', label: 'Teams', icon: Shield, count: teams.length + registrations.length },
     { id: 'players', label: 'Players', icon: Users, count: players.length },
     { id: 'matches', label: 'Matches', icon: Calendar, count: matches.length },
-    { id: 'registrations', label: 'Registrations', icon: CheckCircle2, count: pendingRegistrationsCount },
     { id: 'users', label: 'Users & Roles', icon: KeyRound, count: managedOfficials.length },
     { id: 'audit', label: 'Activity Logs', icon: Layers, count: auditLogs.length },
     { id: 'settings', label: 'Settings', icon: Settings },
@@ -1179,11 +1209,11 @@ export default function AdminCMSPage() {
           <div className="bg-[#102D24] text-white rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs shadow-sm">
             <div className="flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-[#16A36A] animate-pulse" />
-              <span className="font-black">Supabase Cloud Live Health</span>
+              <span className="font-black">Platform Live Health</span>
             </div>
             <div className="flex flex-wrap items-center gap-3 text-[11px] font-bold text-emerald-200">
               <span>🏆 Tournaments: {tournaments.length}</span>
-              <span>📋 Registrations: {registrations.length}</span>
+              <span>🛡️ Teams: {teams.length}</span>
               <span>🏏 Matches: {matches.length}</span>
               <span>👤 Players: {players.length}</span>
             </div>
@@ -1218,10 +1248,10 @@ export default function AdminCMSPage() {
                 </div>
 
                 <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm">
-                  <div className="text-xs font-bold text-slate-400 uppercase">Team Entries</div>
-                  <div className="text-3xl font-black text-amber-600 mt-1">{registrations.length}</div>
+                  <div className="text-xs font-bold text-slate-400 uppercase">Teams &amp; Entries</div>
+                  <div className="text-3xl font-black text-amber-600 mt-1">{teams.length + registrations.length}</div>
                   <div className="text-xs text-amber-700 font-semibold mt-1">
-                    {pendingRegistrationsCount} Pending Approval
+                    {registrations.filter((r) => r.status === 'approved').length} Host Approved • {pendingRegistrationsCount} Pending
                   </div>
                 </div>
 
@@ -1427,7 +1457,7 @@ export default function AdminCMSPage() {
                 {brandingSuccess && (
                   <div className="bg-emerald-100 text-emerald-900 text-xs font-bold px-3 py-1.5 rounded-xl flex items-center gap-1.5">
                     <CheckCircle2 size={16} className="text-[#16A36A]" />
-                    <span>Saved to Supabase!</span>
+                    <span>Saved!</span>
                   </div>
                 )}
               </div>
@@ -1661,164 +1691,62 @@ export default function AdminCMSPage() {
           {/* ========================================================================= */}
           {/* 3. MODULE: TOURNAMENT REGISTRATIONS AUDIT (READ-ONLY AUDIT) */}
           {/* ========================================================================= */}
-          {activeMenu === 'registrations' && (
-            <div className="space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-2xl font-black text-[#102D24]">Tournament Team Registrations</h2>
-                  <p className="text-xs text-slate-500">
-                    Approve or reject incoming team applications and verify entry fee payments across all tournaments.
-                  </p>
+          {/* Inspect Squad Modal (accessible from Teams tab) */}
+          {inspectingSquad && (
+            <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fadeIn">
+              <div className="bg-white rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl border border-slate-200">
+                <div className="flex justify-between items-center border-b pb-3">
+                  <div>
+                    <h3 className="font-black text-lg text-[#102D24]">
+                      {inspectingSquad.team_name} – Squad Roster
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      Captain: {inspectingSquad.captain_name} ({inspectingSquad.captain_phone})
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => setInspectingSquad(null)}
+                    className="text-slate-400 hover:text-black cursor-pointer"
+                  >
+                    <X size={20} />
+                  </button>
+                </div>
+
+                <div className="max-h-80 overflow-y-auto space-y-2 pr-1">
+                  {inspectingSquad.squad && inspectingSquad.squad.length > 0 ? (
+                    inspectingSquad.squad.map((player, idx) => (
+                      <div
+                        key={idx}
+                        className="p-3 bg-slate-50 rounded-xl flex items-center justify-between text-xs"
+                      >
+                        <div className="flex items-center gap-2">
+                          <span className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-800 font-black flex items-center justify-center text-[10px]">
+                            {idx + 1}
+                          </span>
+                          <div>
+                            <span className="font-bold text-[#102D24] block">{player.name}</span>
+                            <span className="text-[10px] text-slate-400">{player.locality || inspectingSquad.city_village}</span>
+                          </div>
+                        </div>
+                        <span className="bg-white px-2 py-0.5 rounded border border-slate-200 font-bold text-slate-700 text-[10px]">
+                          {player.role}
+                        </span>
+                      </div>
+                    ))
+                  ) : (
+                    <p className="text-xs text-slate-500 text-center py-4">No squad players detailed.</p>
+                  )}
+                </div>
+
+                <div className="pt-2 flex justify-end">
+                  <button
+                    onClick={() => setInspectingSquad(null)}
+                    className="bg-[#102D24] text-white font-bold text-xs px-4 py-2 rounded-xl cursor-pointer"
+                  >
+                    Close
+                  </button>
                 </div>
               </div>
-
-              {registrations.length === 0 ? (
-                <div className="bg-white p-12 rounded-3xl border border-slate-200 text-center space-y-3">
-                  <ShieldCheck size={36} className="mx-auto text-slate-300" />
-                  <div className="text-sm font-bold text-slate-700">No Tournament Registrations Yet</div>
-                  <p className="text-xs text-slate-400">
-                    Captains can register their teams directly on any tournament page.
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  {registrations.map((reg) => (
-                    <div
-                      key={reg.id}
-                      className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-4 hover:border-emerald-300 transition-all"
-                    >
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="font-mono text-xs font-black bg-slate-100 text-slate-700 px-2 py-0.5 rounded">
-                              {reg.id}
-                            </span>
-                            <span
-                              className={`text-[10px] font-black px-2.5 py-0.5 rounded-full uppercase ${
-                                reg.status === 'approved'
-                                  ? 'bg-emerald-100 text-emerald-800'
-                                  : reg.status === 'rejected'
-                                  ? 'bg-red-100 text-red-700'
-                                  : 'bg-amber-100 text-amber-800'
-                              }`}
-                            >
-                              {reg.status.replace('_', ' ')}
-                            </span>
-                            <span
-                              className={`text-[10px] font-bold px-2 py-0.5 rounded ${
-                                reg.payment_status === 'verified'
-                                  ? 'bg-blue-100 text-blue-800'
-                                  : 'bg-slate-100 text-slate-600'
-                              }`}
-                            >
-                              Payment: {reg.payment_status}
-                            </span>
-                          </div>
-                          <h3 className="text-lg font-black text-[#102D24] mt-1">{reg.team_name}</h3>
-                          <div className="text-xs text-[#16A36A] font-bold">
-                            {reg.tournament_name || 'Tournament Entry'}
-                          </div>
-                        </div>
-
-                        <div className="text-right">
-                          <span className="text-[11px] text-slate-400 block font-medium">
-                            Decision Authority:
-                          </span>
-                          <span className="text-xs font-bold text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200 inline-block">
-                            Tournament Organizer Dashboard
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs bg-slate-50 p-4 rounded-2xl">
-                        <div>
-                          <span className="text-slate-400 block font-bold text-[10px] uppercase">Captain</span>
-                          <span className="font-bold text-[#102D24]">{reg.captain_name}</span>
-                          <span className="text-slate-500 block text-[11px]">{reg.captain_phone}</span>
-                        </div>
-                        <div>
-                          <span className="text-slate-400 block font-bold text-[10px] uppercase">Village / Locality</span>
-                          <span className="font-bold text-slate-800">{reg.city_village || 'Sarotiya'}</span>
-                        </div>
-                        <div className="min-w-0">
-                          <span className="text-slate-400 block font-bold text-[10px] uppercase">UTR / Payment Ref</span>
-                          <span className="font-mono font-bold text-slate-800 break-all block text-[11px]">{reg.utr_number || 'Cash on Ground'}</span>
-                          <span className="text-emerald-700 block font-bold text-[11px]">Fee: ₹{reg.amount_paid || 0}</span>
-                        </div>
-                        <div>
-                          <span className="text-slate-400 block font-bold text-[10px] uppercase">Squad Size</span>
-                          <button
-                            onClick={() => setInspectingSquad(reg)}
-                            className="text-[#16A36A] font-black underline flex items-center gap-1 mt-0.5 cursor-pointer"
-                          >
-                            <span>{reg.squad?.length || 0} Players (Inspect)</span>
-                            <Eye size={12} />
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {/* Inspect Squad Modal */}
-              {inspectingSquad && (
-                <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fadeIn">
-                  <div className="bg-white rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl border border-slate-200">
-                    <div className="flex justify-between items-center border-b pb-3">
-                      <div>
-                        <h3 className="font-black text-lg text-[#102D24]">
-                          {inspectingSquad.team_name} – Squad Roster
-                        </h3>
-                        <p className="text-xs text-slate-500">
-                          Captain: {inspectingSquad.captain_name} ({inspectingSquad.captain_phone})
-                        </p>
-                      </div>
-                      <button
-                        onClick={() => setInspectingSquad(null)}
-                        className="text-slate-400 hover:text-black cursor-pointer"
-                      >
-                        <X size={20} />
-                      </button>
-                    </div>
-
-                    <div className="max-h-80 overflow-y-auto space-y-2 pr-1">
-                      {inspectingSquad.squad && inspectingSquad.squad.length > 0 ? (
-                        inspectingSquad.squad.map((player, idx) => (
-                          <div
-                            key={idx}
-                            className="p-3 bg-slate-50 rounded-xl flex items-center justify-between text-xs"
-                          >
-                            <div className="flex items-center gap-2">
-                              <span className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-800 font-black flex items-center justify-center text-[10px]">
-                                {idx + 1}
-                              </span>
-                              <div>
-                                <span className="font-bold text-[#102D24] block">{player.name}</span>
-                                <span className="text-[10px] text-slate-400">{player.locality || inspectingSquad.city_village}</span>
-                              </div>
-                            </div>
-                            <span className="bg-white px-2 py-0.5 rounded border border-slate-200 font-bold text-slate-700 text-[10px]">
-                              {player.role}
-                            </span>
-                          </div>
-                        ))
-                      ) : (
-                        <p className="text-xs text-slate-500 text-center py-4">No squad players detailed.</p>
-                      )}
-                    </div>
-
-                    <div className="pt-2 flex justify-end">
-                      <button
-                        onClick={() => setInspectingSquad(null)}
-                        className="bg-[#102D24] text-white font-bold text-xs px-4 py-2 rounded-xl cursor-pointer"
-                      >
-                        Close
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )}
             </div>
           )}
 
@@ -2110,6 +2038,17 @@ export default function AdminCMSPage() {
                                   </button>
                                 )}
 
+                                {/* Undo to Pending Button */}
+                                {!isPending && (
+                                  <button
+                                    onClick={() => handleUndoTournamentStatus(t.id, t.name)}
+                                    className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 transition-colors cursor-pointer"
+                                    title="Undo Approval / Rejection"
+                                  >
+                                    Undo
+                                  </button>
+                                )}
+
                                 {/* Delete Button */}
                                 <button
                                   onClick={() => deleteTournament(t.id, t.name)}
@@ -2249,6 +2188,85 @@ export default function AdminCMSPage() {
                   </div>
                 ))}
               </div>
+
+              {/* Host-Approved / Pending Team Entries (Admin Override & Undo) */}
+              {registrations.length > 0 && (
+                <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-4 mt-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                    <div>
+                      <h3 className="text-base font-black text-[#102D24]">
+                        Tournament Team Entries (Host-Synced • Admin Override)
+                      </h3>
+                      <p className="text-xs text-slate-500">
+                        Host approvals sync here automatically. Admin can Approve, Reject, Undo, or Delete if needed.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="space-y-3">
+                    {registrations.map((reg) => (
+                      <div key={reg.id} className="p-4 rounded-2xl border border-slate-200 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-black text-sm text-[#102D24]">{reg.team_name}</span>
+                            <span
+                              className={`text-[10px] font-black px-2 py-0.5 rounded-full uppercase ${
+                                reg.status === 'approved'
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : reg.status === 'rejected'
+                                  ? 'bg-red-100 text-red-700'
+                                  : 'bg-amber-100 text-amber-800'
+                              }`}
+                            >
+                              {reg.status.replace('_', ' ')}
+                            </span>
+                          </div>
+                          <div className="text-xs text-slate-500">
+                            {reg.tournament_name || 'Tournament'} • Captain: {reg.captain_name} ({reg.captain_phone})
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <button
+                            onClick={() => setInspectingSquad(reg)}
+                            className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-white border border-slate-300 text-slate-700 cursor-pointer"
+                          >
+                            Squad ({reg.squad?.length || 0})
+                          </button>
+                          {reg.status !== 'approved' && (
+                            <button
+                              onClick={() => handleApproveRegistration(reg)}
+                              className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-600 text-white cursor-pointer"
+                            >
+                              Approve
+                            </button>
+                          )}
+                          {reg.status !== 'rejected' && (
+                            <button
+                              onClick={() => handleRejectRegistration(reg.id, reg.team_name)}
+                              className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-300 cursor-pointer"
+                            >
+                              Reject
+                            </button>
+                          )}
+                          {reg.status !== 'pending_approval' && (
+                            <button
+                              onClick={() => handleUndoRegistrationStatus(reg.id, reg.team_name)}
+                              className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-200 text-slate-800 cursor-pointer"
+                            >
+                              Undo
+                            </button>
+                          )}
+                          <button
+                            onClick={() => handleDeleteRegistration(reg.id, reg.team_name)}
+                            className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-red-50 text-red-700 border border-red-200 cursor-pointer"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -2374,6 +2392,85 @@ export default function AdminCMSPage() {
                   </div>
                 ))}
               </div>
+
+              {/* Host-Approved / Pending Team Entries (Admin Override & Undo) */}
+              {registrations.length > 0 && (
+                <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-4 mt-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                    <div>
+                      <h3 className="text-base font-black text-[#102D24]">
+                        Tournament Team Entries (Host-Synced • Admin Override)
+                      </h3>
+                      <p className="text-xs text-slate-500">
+                        Host approvals sync here automatically. Admin can Approve, Reject, Undo, or Delete if needed.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="space-y-3">
+                    {registrations.map((reg) => (
+                      <div key={reg.id} className="p-4 rounded-2xl border border-slate-200 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-black text-sm text-[#102D24]">{reg.team_name}</span>
+                            <span
+                              className={`text-[10px] font-black px-2 py-0.5 rounded-full uppercase ${
+                                reg.status === 'approved'
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : reg.status === 'rejected'
+                                  ? 'bg-red-100 text-red-700'
+                                  : 'bg-amber-100 text-amber-800'
+                              }`}
+                            >
+                              {reg.status.replace('_', ' ')}
+                            </span>
+                          </div>
+                          <div className="text-xs text-slate-500">
+                            {reg.tournament_name || 'Tournament'} • Captain: {reg.captain_name} ({reg.captain_phone})
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <button
+                            onClick={() => setInspectingSquad(reg)}
+                            className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-white border border-slate-300 text-slate-700 cursor-pointer"
+                          >
+                            Squad ({reg.squad?.length || 0})
+                          </button>
+                          {reg.status !== 'approved' && (
+                            <button
+                              onClick={() => handleApproveRegistration(reg)}
+                              className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-600 text-white cursor-pointer"
+                            >
+                              Approve
+                            </button>
+                          )}
+                          {reg.status !== 'rejected' && (
+                            <button
+                              onClick={() => handleRejectRegistration(reg.id, reg.team_name)}
+                              className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-300 cursor-pointer"
+                            >
+                              Reject
+                            </button>
+                          )}
+                          {reg.status !== 'pending_approval' && (
+                            <button
+                              onClick={() => handleUndoRegistrationStatus(reg.id, reg.team_name)}
+                              className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-200 text-slate-800 cursor-pointer"
+                            >
+                              Undo
+                            </button>
+                          )}
+                          <button
+                            onClick={() => handleDeleteRegistration(reg.id, reg.team_name)}
+                            className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-red-50 text-red-700 border border-red-200 cursor-pointer"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -2544,7 +2641,7 @@ export default function AdminCMSPage() {
                 <div>
                   <h2 className="text-2xl font-black text-[#102D24]">Users &amp; Role Management</h2>
                   <p className="text-xs text-slate-500">
-                    Manage all official accounts (Admin, Tournament Organizer, Scorer, Team Captain) synced with Supabase.
+                    Manage all official accounts (Admin, Tournament Organizer, Scorer, Team Captain).
                   </p>
                 </div>
                 <button
@@ -2667,7 +2764,7 @@ export default function AdminCMSPage() {
                     All Registered Accounts ({managedOfficials.length})
                   </div>
                   <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800">
-                    Supabase Live
+                    Live Sync
                   </span>
                 </div>
                 {/* Mobile Card View for Users & Roles (Zero Horizontal Scroll) */}
@@ -2819,7 +2916,7 @@ export default function AdminCMSPage() {
                       {managedOfficials.length === 0 && (
                         <tr>
                           <td colSpan={6} className="px-5 py-8 text-center text-slate-400">
-                            No accounts found in Supabase. Click &quot;+ Add User&quot; to create one.
+                            No accounts found. Click &quot;+ Add User&quot; to create one.
                           </td>
                         </tr>
                       )}
@@ -3006,8 +3103,8 @@ export default function AdminCMSPage() {
             <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h2 className="text-2xl font-black text-[#102D24]">System & Supabase Database Verification</h2>
-                  <p className="text-xs text-slate-500">Live PostgreSQL schema audit, Apps Script Email, Google Drive storage, and free-tier quota health.</p>
+                  <h2 className="text-2xl font-black text-[#102D24]">System &amp; Database Verification</h2>
+                  <p className="text-xs text-slate-500">Live schema audit, Email service, Cloud media storage, and quota health.</p>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <button
@@ -3024,7 +3121,7 @@ export default function AdminCMSPage() {
                     disabled={healthLoading}
                     className="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold px-3.5 py-2 rounded-xl cursor-pointer disabled:opacity-60"
                   >
-                    Test Google Drive
+                    Test Media Storage
                   </button>
                   <button
                     type="button"
@@ -3119,7 +3216,7 @@ export default function AdminCMSPage() {
               {healthStatus && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                   <div className="p-3.5 rounded-2xl border border-slate-200 bg-slate-50">
-                    <div className="text-[11px] font-bold text-slate-400 uppercase">Supabase DB</div>
+                    <div className="text-[11px] font-bold text-slate-400 uppercase">Cloud Database</div>
                     <div className={`text-sm font-black mt-1 ${healthStatus.supabase?.ok ? 'text-emerald-700' : 'text-red-600'}`}>
                       {healthStatus.supabase?.ok ? 'Connected' : `Error (${healthStatus.supabase?.error || 'Offline'})`}
                     </div>
@@ -3131,7 +3228,7 @@ export default function AdminCMSPage() {
                     </div>
                   </div>
                   <div className="p-3.5 rounded-2xl border border-slate-200 bg-slate-50">
-                    <div className="text-[11px] font-bold text-slate-400 uppercase">Google Drive Media</div>
+                    <div className="text-[11px] font-bold text-slate-400 uppercase">Cloud Media Storage</div>
                     <div className={`text-sm font-black mt-1 ${healthStatus.googleDrive?.ok ? 'text-emerald-700' : 'text-red-600'}`}>
                       {healthStatus.googleDrive?.ok ? 'Connected' : `Error (${healthStatus.googleDrive?.error || 'Offline'})`}
                     </div>
@@ -3268,6 +3365,85 @@ export default function AdminCMSPage() {
                   </div>
                 ))}
               </div>
+
+              {/* Host-Approved / Pending Team Entries (Admin Override & Undo) */}
+              {registrations.length > 0 && (
+                <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-4 mt-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                    <div>
+                      <h3 className="text-base font-black text-[#102D24]">
+                        Tournament Team Entries (Host-Synced • Admin Override)
+                      </h3>
+                      <p className="text-xs text-slate-500">
+                        Host approvals sync here automatically. Admin can Approve, Reject, Undo, or Delete if needed.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="space-y-3">
+                    {registrations.map((reg) => (
+                      <div key={reg.id} className="p-4 rounded-2xl border border-slate-200 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-black text-sm text-[#102D24]">{reg.team_name}</span>
+                            <span
+                              className={`text-[10px] font-black px-2 py-0.5 rounded-full uppercase ${
+                                reg.status === 'approved'
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : reg.status === 'rejected'
+                                  ? 'bg-red-100 text-red-700'
+                                  : 'bg-amber-100 text-amber-800'
+                              }`}
+                            >
+                              {reg.status.replace('_', ' ')}
+                            </span>
+                          </div>
+                          <div className="text-xs text-slate-500">
+                            {reg.tournament_name || 'Tournament'} • Captain: {reg.captain_name} ({reg.captain_phone})
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <button
+                            onClick={() => setInspectingSquad(reg)}
+                            className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-white border border-slate-300 text-slate-700 cursor-pointer"
+                          >
+                            Squad ({reg.squad?.length || 0})
+                          </button>
+                          {reg.status !== 'approved' && (
+                            <button
+                              onClick={() => handleApproveRegistration(reg)}
+                              className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-600 text-white cursor-pointer"
+                            >
+                              Approve
+                            </button>
+                          )}
+                          {reg.status !== 'rejected' && (
+                            <button
+                              onClick={() => handleRejectRegistration(reg.id, reg.team_name)}
+                              className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-300 cursor-pointer"
+                            >
+                              Reject
+                            </button>
+                          )}
+                          {reg.status !== 'pending_approval' && (
+                            <button
+                              onClick={() => handleUndoRegistrationStatus(reg.id, reg.team_name)}
+                              className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-200 text-slate-800 cursor-pointer"
+                            >
+                              Undo
+                            </button>
+                          )}
+                          <button
+                            onClick={() => handleDeleteRegistration(reg.id, reg.team_name)}
+                            className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-red-50 text-red-700 border border-red-200 cursor-pointer"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </main>
@@ -3280,7 +3456,7 @@ export default function AdminCMSPage() {
             <span className="w-2.5 h-2.5 rounded-full bg-[#16A36A] animate-pulse"></span>
             <span className="font-bold text-[#102D24]">CricketMitra Master Admin Console</span>
           </div>
-          <span>Connected: <strong className="text-emerald-700">Supabase Cloud PostgreSQL</strong> (43 Live Tables)</span>
+          <span>Status: <strong className="text-emerald-700">Live Cloud Database Connected</strong></span>
           <span className="text-[11px] text-slate-400">© 2026 CricketMitra • Secure Admin Environment</span>
         </div>
       </footer>

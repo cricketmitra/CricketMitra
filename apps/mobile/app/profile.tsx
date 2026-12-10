@@ -308,7 +308,7 @@ export default function MobileProfileScreen() {
   const handleClearOfflineCache = async () => {
     Alert.alert(
       'Clear Offline Storage',
-      'Are you sure you want to clear local SQLite scoring cache?',
+      'Are you sure you want to clear local offline scoring cache?',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -562,7 +562,7 @@ export default function MobileProfileScreen() {
                 <Text style={[styles.switchRoleBtnText, { flex: 0 }]}>Save Profile</Text>
               </TouchableOpacity>
 
-              <Text style={styles.toolSub}>Profile Photo (Google Drive)</Text>
+              <Text style={styles.toolSub}>Profile Photo</Text>
               <TouchableOpacity
                 style={[styles.switchRoleBtn, { justifyContent: 'center', marginBottom: 16, backgroundColor: '#16A36A' }]}
                 disabled={uploadingPhoto}
@@ -592,9 +592,9 @@ export default function MobileProfileScreen() {
                       if (avatarKey) {
                         void saveMobileUserAvatar(avatarKey, res.url);
                       }
-                      Alert.alert('Photo Uploaded', 'Your profile photo was uploaded to Google Drive!');
+                      Alert.alert('Photo Uploaded', 'Your profile photo was uploaded successfully!');
                     } else {
-                      Alert.alert('Upload Failed', res.error || 'Could not upload photo to Google Drive.');
+                      Alert.alert('Upload Failed', res.error || 'Could not upload photo.');
                     }
                   } catch (err: any) {
                     setUploadingPhoto(false);
@@ -683,10 +683,10 @@ export default function MobileProfileScreen() {
                     setCurrentPasswordInput('');
                     setNewPassword('');
                     setConfirmPasswordInput('');
-                    Alert.alert('Success', 'Password updated in live Supabase database!');
+                    Alert.alert('Success', 'Password updated successfully!');
                     setShowAccountModal(false);
                   } else {
-                    Alert.alert('Update Failed', res.error || 'Could not update password in Supabase.');
+                    Alert.alert('Update Failed', res.error || 'Could not update password.');
                   }
                 }}
               >
@@ -740,7 +740,7 @@ export default function MobileProfileScreen() {
                   });
                   Alert.alert(
                     ok ? 'Updated' : 'Update Failed',
-                    ok ? 'Team profile updated in Supabase!' : 'Could not update team profile. Please try again.'
+                    ok ? 'Team profile updated!' : 'Could not update team profile. Please try again.'
                   );
                 }}
               >
@@ -854,7 +854,7 @@ export default function MobileProfileScreen() {
                       `${addedCount} player${addedCount > 1 ? 's' : ''} added to squad!`
                     );
                   } else {
-                    Alert.alert('Error', 'Could not add player(s) to Supabase. Please try again.');
+                    Alert.alert('Error', 'Could not add player(s). Please try again.');
                   }
                 }}
               >
@@ -894,7 +894,7 @@ export default function MobileProfileScreen() {
                   if (ok) {
                     Alert.alert('Playing XI Synced', `${chosen.length} players synced to Ground Scorer Console!`);
                   } else {
-                    Alert.alert('Sync Failed', 'Could not save Playing XI to Supabase.');
+                    Alert.alert('Sync Failed', 'Could not save Playing XI. Please try again.');
                   }
                 }}
               >
@@ -1013,7 +1013,7 @@ export default function MobileProfileScreen() {
                             if (up.success && up.url) {
                               await updateMobilePlayerInSupabase(p.id, { avatar_url: up.url });
                               loadCaptainSquad();
-                              Alert.alert('Photo Updated', 'Player photo saved to Google Drive & Supabase.');
+                              Alert.alert('Photo Updated', 'Player photo saved successfully.');
                             } else {
                               Alert.alert('Upload Failed', up.error || 'Could not upload photo.');
                             }
@@ -1143,7 +1143,7 @@ export default function MobileProfileScreen() {
                             if (ok) {
                               setEditingPlayerId(null);
                               loadCaptainSquad();
-                              Alert.alert('Saved', 'Player profile updated in Supabase!');
+                              Alert.alert('Saved', 'Player profile updated!');
                             } else {
                               Alert.alert('Error', 'Could not update player profile.');
                             }
@@ -1797,7 +1797,7 @@ export default function MobileProfileScreen() {
                   });
                   setCreatingScorer(false);
                   if (res.success) {
-                    Alert.alert('Scorer Created', `Login ID "${scorerUsername.trim().toLowerCase()}" created in Supabase!`);
+                    Alert.alert('Scorer Created', `Login ID "${scorerUsername.trim().toLowerCase()}" created successfully!`);
                     setScorerName('');
                     setScorerUsername('');
                     setScorerPassword('');
@@ -1861,7 +1861,7 @@ export default function MobileProfileScreen() {
             </ScrollView>
 
             <ScrollView style={styles.modalScroll}>
-              {adminLoading && <Text style={styles.toolSub}>Loading live Supabase records...</Text>}
+              {adminLoading && <Text style={styles.toolSub}>Loading live records...</Text>}
 
               {adminTab === 'dashboard' && (
                 <View style={{ gap: 10 }}>
@@ -2180,7 +2180,7 @@ export default function MobileProfileScreen() {
                       });
                       setSavingSettings(false);
                       if (res.ok) {
-                        Alert.alert('Settings Saved', 'Platform settings updated in live Supabase database!');
+                        Alert.alert('Settings Saved', 'Platform settings updated successfully!');
                       } else {
                         Alert.alert('Database Error', res.error || 'Could not save platform settings.');
                       }
@@ -2257,7 +2257,7 @@ export default function MobileProfileScreen() {
                           setNewAccUsername('');
                           setNewAccPassword('');
                           loadAdminData();
-                          Alert.alert('Created', 'Account created in Supabase!');
+                          Alert.alert('Created', 'Account created successfully!');
                         } else {
                           Alert.alert('Error', res.error || 'Failed to create account.');
                         }
@@ -2422,7 +2422,7 @@ export default function MobileProfileScreen() {
                     setMatchUmpires('');
                     setShowMatchModal(false);
                   } else {
-                    Alert.alert('Failed', 'Could not schedule match in Supabase.');
+                    Alert.alert('Failed', 'Could not schedule match. Please try again.');
                   }
                 }}
               >
