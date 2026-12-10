@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
+import { calculateDlsTarget } from '@cricketmitra/shared';
 import { cricketStore, MobileTournament } from '../lib/cricketStore';
 import { authStore } from '../lib/authStore';
 import { navStore } from '../lib/navStore';
@@ -26,6 +27,15 @@ import {
   uploadMobileMediaToDrive,
   fetchMobileTournaments,
   fetchMobileRegistrations,
+  fetchMobileMatches,
+  updateMobileTournamentInSupabase,
+  deleteMobileTournamentInSupabase,
+  updateMobileRegistrationStatus,
+  updateMobileRegistrationInSupabase,
+  deleteMobileRegistrationInSupabase,
+  manageMobileEntity,
+  fetchMobileSharedSetting,
+  saveMobileSharedSetting,
 } from '../lib/supabaseMobile';
 
 export default function MobileTournamentsScreen() {
@@ -41,9 +51,25 @@ export default function MobileTournamentsScreen() {
   const canHostTournament = currentUser.role === 'host' || currentUser.role === 'admin';
   const canJoinTournament = currentUser.role === 'captain' || currentUser.role === 'host' || currentUser.role === 'admin';
 
-  const [filter, setFilter] = useState<'all' | 'ongoing' | 'registration_open'>('all');
+  const [filter, setFilter] = useState<'all' | 'ongoing' | 'registration_open' | 'my_hosted' | 'pending' | 'rejected'>('all');
   const [selectedTournament, setSelectedTournament] = useState<(MobileTournament & { raw?: any; winnerTrophy?: string; manOfTheSeries?: string }) | null>(null);
+  const [hubTab, setHubTab] = useState<'overview' | 'teams' | 'matches' | 'points' | 'manage'>('overview');
   const [editingTournament, setEditingTournament] = useState<any | null>(null);
+  const [allRegs, setAllRegs] = useState<any[]>([]);
+  const [allMatches, setAllMatches] = useState<any[]>([]);
+  const [editingReg, setEditingReg] = useState<any | null>(null);
+  const [editingMatch, setEditingMatch] = useState<any | null>(null);
+  const [ledgerExpenses, setLedgerExpenses] = useState<Array<{ id: string; title: string; amount: number }>>([]);
+  const [expenseTitle, setExpenseTitle] = useState('');
+  const [expenseAmount, setExpenseAmount] = useState('');
+  const [sponsorsList, setSponsorsList] = useState<Array<{ id: string; name: string; amount: number }>>([]);
+  const [sponsorName, setSponsorName] = useState('');
+  const [sponsorAmount, setSponsorAmount] = useState('');
+  const [tossResult, setTossResult] = useState<string | null>(null);
+  const [dlsRuns, setDlsRuns] = useState('150');
+  const [dlsOrigOvers, setDlsOrigOvers] = useState('20');
+  const [dlsRevOvers, setDlsRevOvers] = useState('12');
+  const [dlsWickets, setDlsWickets] = useState('2');
   const [rulesLangTab, setRulesLangTab] = useState<'en' | 'hi'>('en');
   const [showRegisterModal, setShowRegisterModal] = useState(false);
   const [rulesAccepted, setRulesAccepted] = useState(false);
@@ -208,10 +234,17 @@ export default function MobileTournamentsScreen() {
 
   const loadRemoteTournaments = useCallback(async () => {
     try {
-      const [rows, regs] = await Promise.all([
+      const [rows, regs, matchesData, sharedLedger, sharedSponsors] = await Promise.all([
         fetchMobileTournaments(),
         fetchMobileRegistrations(),
+        fetchMobileMatches(),
+        fetchMobileSharedSetting<Array<{ id: string; title: string; amount: number }>>('organizer_ledger_expenses'),
+        fetchMobileSharedSetting<Array<{ id: string; name: string; amount: number }>>('organizer_sponsors'),
       ]);
+      if (Array.isArray(regs)) setAllRegs(regs);
+      if (Array.isArray(matchesData)) setAllMatches(matchesData);
+      if (Array.isArray(sharedLedger)) setLedgerExpenses(sharedLedger);
+      if (Array.isArray(sharedSponsors)) setSponsorsList(sharedSponsors);
       if (rows && rows.length > 0) {
         const visibleRows = canHostTournament
           ? rows
@@ -294,8 +327,22 @@ export default function MobileTournamentsScreen() {
   const tournaments =
     remoteTournaments.length > 0 ? remoteTournaments : cricketStore.getAllTournaments();
 
-  const filteredTournaments = tournaments.filter((t) => {
-    if (filter === 'all') return true;
+  const filteredTournaments = tournaments.filter((t: any) => {
+    const rawStatus = String(t.raw?.status || t.status || '');
+    if (filter === 'all') {
+      if (currentUser.role === 'admin') return true;
+      return rawStatus !== 'draft' && rawStatus !== 'pending_approval' && rawStatus !== 'cancelled' && rawStatus !== 'rejected';
+    }
+    if (filter === 'pending') return rawStatus === 'draft' || rawStatus === 'pending_approval';
+    if (filter === 'rejected') return rawStatus === 'cancelled' || rawStatus === 'rejected';
+    if (filter === 'my_hosted') {
+      const pd = t.raw?.prize_details || {};
+      const loginId = String(currentUser.username || '').trim().toLowerCase();
+      const phone10 = String(currentUser.phone || '').replace(/\D/g, '').slice(-10);
+      const pdLogin = String(pd.organizer_login_id || '').trim().toLowerCase();
+      const pdPhone = String(pd.organizer_phone || t.raw?.contact_number || '').replace(/\D/g, '').slice(-10);
+      return (loginId && pdLogin === loginId) || (phone10 && pdPhone && pdPhone === phone10);
+    }
     return t.status === filter;
   });
 
@@ -404,32 +451,47 @@ export default function MobileTournamentsScreen() {
     <View style={styles.container}>
       {!selectedTournament ? (
         <>
-      {/* Filter Tabs */}
-      <View style={styles.filterRow}>
-        <TouchableOpacity
-          style={[styles.filterChip, filter === 'all' && styles.filterChipActive]}
-          onPress={() => setFilter('all')}
-        >
-          <Text style={[styles.filterChipText, filter === 'all' && styles.filterChipTextActive]}>
-            All ({tournaments.length})
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.filterChip, filter === 'ongoing' && styles.filterChipActive]}
-          onPress={() => setFilter('ongoing')}
-        >
-          <Text style={[styles.filterChipText, filter === 'ongoing' && styles.filterChipTextActive]}>
-            Ongoing
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.filterChip, filter === 'registration_open' && styles.filterChipActive]}
-          onPress={() => setFilter('registration_open')}
-        >
-          <Text style={[styles.filterChipText, filter === 'registration_open' && styles.filterChipTextActive]}>
-            Registration Open
-          </Text>
-        </TouchableOpacity>
+      {/* Filter Tabs + Host CTA (CricHeroes-style) */}
+      <View style={[styles.filterRow, { flexWrap: 'wrap', alignItems: 'center' }]}>
+        {(currentUser.role === 'admin'
+          ? [
+              { id: 'all' as const, label: `All (${tournaments.length})` },
+              { id: 'pending' as const, label: 'Pending' },
+              { id: 'ongoing' as const, label: 'Live' },
+              { id: 'registration_open' as const, label: 'Open' },
+              { id: 'rejected' as const, label: 'Rejected' },
+            ]
+          : currentUser.role === 'host'
+          ? [
+              { id: 'all' as const, label: `All (${tournaments.length})` },
+              { id: 'my_hosted' as const, label: 'My Hosted' },
+              { id: 'ongoing' as const, label: 'Live' },
+              { id: 'registration_open' as const, label: 'Open' },
+            ]
+          : [
+              { id: 'all' as const, label: `All (${tournaments.length})` },
+              { id: 'ongoing' as const, label: 'Live' },
+              { id: 'registration_open' as const, label: 'Open' },
+            ]
+        ).map((tab) => (
+          <TouchableOpacity
+            key={tab.id}
+            style={[styles.filterChip, filter === tab.id && styles.filterChipActive]}
+            onPress={() => setFilter(tab.id)}
+          >
+            <Text style={[styles.filterChipText, filter === tab.id && styles.filterChipTextActive]}>
+              {tab.label}
+            </Text>
+          </TouchableOpacity>
+        ))}
+        {canHostTournament && (
+          <TouchableOpacity
+            style={[styles.filterChip, { backgroundColor: '#16A36A', borderColor: '#16A36A', marginLeft: 'auto' }]}
+            onPress={() => setShowHostModal(true)}
+          >
+            <Text style={[styles.filterChipText, { color: '#FFFFFF' }]}>+ Host</Text>
+          </TouchableOpacity>
+        )}
       </View>
 
       <ScrollView
@@ -588,7 +650,10 @@ export default function MobileTournamentsScreen() {
         <>
           <View style={[styles.filterRow, { justifyContent: 'space-between', alignItems: 'center' }]}>
             <TouchableOpacity
-              onPress={() => setSelectedTournament(null)}
+              onPress={() => {
+                setSelectedTournament(null);
+                setHubTab('overview');
+              }}
               style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4, paddingHorizontal: 8, borderRadius: 8, backgroundColor: '#F1F5F9' }}
             >
               <Ionicons name="arrow-back" size={16} color="#102D24" />
@@ -597,12 +662,110 @@ export default function MobileTournamentsScreen() {
             <Text style={{ flex: 1, textAlign: 'center', fontSize: 14, fontWeight: '900', color: '#102D24' }} numberOfLines={1}>
               {selectedTournament.name}
             </Text>
-            <View style={{ width: 56 }} />
+            {canHostTournament && (selectedTournament as any).raw ? (
+              <TouchableOpacity
+                onPress={() => setEditingTournament((selectedTournament as any).raw)}
+                style={{ paddingVertical: 4, paddingHorizontal: 10, borderRadius: 8, backgroundColor: '#EFF6FF', borderWidth: 1, borderColor: '#3B82F6' }}
+              >
+                <Text style={{ fontSize: 11, fontWeight: '800', color: '#1D4ED8' }}>Edit</Text>
+              </TouchableOpacity>
+            ) : (
+              <View style={{ width: 56 }} />
+            )}
           </View>
+
+          {/* CricHeroes-Style Inline Tournament Hub Tabs */}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ maxHeight: 46, backgroundColor: '#FFFFFF', borderBottomWidth: 1, borderBottomColor: '#E2E8F0' }} contentContainerStyle={{ paddingHorizontal: 12, gap: 6, alignItems: 'center' }}>
+            {(
+              [
+                { id: 'overview' as const, label: 'Overview' },
+                { id: 'teams' as const, label: 'Teams' },
+                { id: 'matches' as const, label: 'Matches' },
+                { id: 'points' as const, label: 'Points Table' },
+                ...(canHostTournament ? [{ id: 'manage' as const, label: 'Manage & Tools' }] : []),
+              ]
+            ).map((tb) => (
+              <TouchableOpacity
+                key={tb.id}
+                onPress={() => setHubTab(tb.id)}
+                style={[styles.filterChip, hubTab === tb.id && styles.filterChipActive]}
+              >
+                <Text style={[styles.filterChipText, hubTab === tb.id && styles.filterChipTextActive]}>
+                  {tb.label}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+
           <ScrollView style={{ flex: 1, paddingHorizontal: 14, paddingTop: 10 }} contentContainerStyle={{ paddingBottom: 32 }}>
+            {hubTab === 'overview' && (
+              <>
               <Text style={{ fontSize: 11, color: '#64748B', marginBottom: 10 }}>
                 Host: {selectedTournament.hostName} {selectedTournament.hostPhone ? `(${selectedTournament.hostPhone})` : ''}
               </Text>
+                {/* Admin Inline Moderation (Hidden once Approved) */}
+                {currentUser.role === 'admin' && (selectedTournament as any).raw && (() => {
+                  const rawT = (selectedTournament as any).raw;
+                  const isPendingOrDraft = rawT.status === 'draft' || rawT.status === 'pending_approval';
+                  const isRejected = rawT.status === 'cancelled' || rawT.status === 'rejected';
+                  const isApproved = !isPendingOrDraft && !isRejected;
+                  return (
+                    <View style={[styles.modalCard, { flexDirection: 'row', gap: 8, flexWrap: 'wrap' }]}>
+                      {!isApproved && (
+                        <TouchableOpacity
+                          style={[styles.registerBtn, { flex: 1, backgroundColor: '#16A36A' }]}
+                          onPress={async () => {
+                            const ok = await updateMobileTournamentInSupabase(rawT.id, {
+                              status: 'registration_open',
+                              prize_details: { ...(rawT.prize_details || {}), approval_state: 'approved' },
+                            });
+                            if (ok) {
+                              Alert.alert('Approved', `${rawT.name} is now live!`);
+                              loadRemoteTournaments();
+                            }
+                          }}
+                        >
+                          <Text style={styles.registerBtnText}>Approve</Text>
+                        </TouchableOpacity>
+                      )}
+                      {!isApproved && !isRejected && (
+                        <TouchableOpacity
+                          style={[styles.registerBtn, { flex: 1, backgroundColor: '#B45309' }]}
+                          onPress={async () => {
+                            const ok = await updateMobileTournamentInSupabase(rawT.id, {
+                              status: 'cancelled',
+                              prize_details: { ...(rawT.prize_details || {}), approval_state: 'rejected' },
+                            });
+                            if (ok) {
+                              Alert.alert('Rejected', `${rawT.name} rejected.`);
+                              loadRemoteTournaments();
+                            }
+                          }}
+                        >
+                          <Text style={styles.registerBtnText}>Reject</Text>
+                        </TouchableOpacity>
+                      )}
+                      <TouchableOpacity
+                        style={[styles.registerBtn, { flex: 1, backgroundColor: '#0369A1' }]}
+                        onPress={() => setEditingTournament(rawT)}
+                      >
+                        <Text style={styles.registerBtnText}>Edit</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={[styles.registerBtn, { flex: 1, backgroundColor: '#DC2626' }]}
+                        onPress={async () => {
+                          const ok = await deleteMobileTournamentInSupabase(rawT.id);
+                          if (ok) {
+                            setSelectedTournament(null);
+                            loadRemoteTournaments();
+                          }
+                        }}
+                      >
+                        <Text style={styles.registerBtnText}>Delete</Text>
+                      </TouchableOpacity>
+                    </View>
+                  );
+                })()}
                 {/* Prize Pool & Trophy Breakdown Card */}
                 <View style={[styles.modalCard, { backgroundColor: '#102D24', borderColor: '#F4B942' }]}>
                   <Text style={[styles.modalSectionTitle, { color: '#F4B942' }]}>
@@ -616,9 +779,6 @@ export default function MobileTournamentsScreen() {
                   </Text>
                   <Text style={[styles.modalRuleVal, { color: '#A7F3D0', marginTop: 4 }]}>
                     • Entry Fee: {selectedTournament.entryFee} • Format: {selectedTournament.overs} ({selectedTournament.ballType} Ball)
-                  </Text>
-                  <Text style={[styles.modalRuleVal, { color: '#FDE68A', marginTop: 2 }]}>
-                    • Man of the Series, Best Batter &amp; Bowler Trophies Included
                   </Text>
                 </View>
 
@@ -685,59 +845,369 @@ export default function MobileTournamentsScreen() {
                   )}
                 </View>
 
-                {/* Registered Teams */}
-                <View style={styles.modalCard}>
-                  <Text style={styles.modalSectionTitle}>
-                    🏏 Participating Teams ({selectedTournament.registeredTeams.length} / {selectedTournament.teamLimit || selectedTournament.teamsCount || 16} Joined)
-                  </Text>
-                  {selectedTournament.registeredTeams.map((team) => (
+                {canJoinTournament && (
+                  <TouchableOpacity
+                    style={styles.modalRegisterBtn}
+                    onPress={() => {
+                      setRulesAccepted(false);
+                      setShowRegisterModal(true);
+                    }}
+                  >
+                    <Text style={styles.modalRegisterBtnText}>Register My Team Now</Text>
+                  </TouchableOpacity>
+                )}
+              </>
+            )}
+
+            {hubTab === 'teams' && (
+              <View style={styles.modalCard}>
+                <Text style={styles.modalSectionTitle}>
+                  🏏 {canHostTournament ? 'Team Entries & Approvals' : 'Participating Teams'}
+                </Text>
+                {(canHostTournament
+                  ? allRegs.filter((r) => r.tournament_id === selectedTournament.id)
+                  : selectedTournament.registeredTeams
+                ).length === 0 ? (
+                  <Text style={styles.modalRuleVal}>No teams yet.</Text>
+                ) : canHostTournament ? (
+                  allRegs
+                    .filter((r) => r.tournament_id === selectedTournament.id)
+                    .map((r) => (
+                      <View key={r.id} style={[styles.teamRow, { flexDirection: 'column', alignItems: 'stretch', gap: 6 }]}>
+                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <View>
+                            <Text style={styles.teamRowName}>{r.team_name}</Text>
+                            <Text style={styles.teamRowCap}>Capt: {r.captain_name} • UTR: {r.utr_number || 'N/A'}</Text>
+                          </View>
+                          <Text style={[styles.approvedText, r.status === 'rejected' ? { color: '#DC2626' } : r.status !== 'approved' ? { color: '#D97706' } : null]}>
+                            {String(r.status || 'pending').toUpperCase()}
+                          </Text>
+                        </View>
+                        <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
+                          {r.status !== 'approved' && (
+                            <TouchableOpacity
+                              style={{ flex: 1, backgroundColor: '#16A36A', paddingVertical: 6, borderRadius: 8, alignItems: 'center' }}
+                              onPress={async () => {
+                                await updateMobileRegistrationStatus(r.id, 'approved', 'verified');
+                                loadRemoteTournaments();
+                              }}
+                            >
+                              <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>Approve</Text>
+                            </TouchableOpacity>
+                          )}
+                          {r.status !== 'approved' && r.status !== 'rejected' && (
+                            <TouchableOpacity
+                              style={{ flex: 1, backgroundColor: '#B45309', paddingVertical: 6, borderRadius: 8, alignItems: 'center' }}
+                              onPress={async () => {
+                                await updateMobileRegistrationStatus(r.id, 'rejected');
+                                loadRemoteTournaments();
+                              }}
+                            >
+                              <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>Reject</Text>
+                            </TouchableOpacity>
+                          )}
+                          <TouchableOpacity
+                            style={{ flex: 1, backgroundColor: '#0369A1', paddingVertical: 6, borderRadius: 8, alignItems: 'center' }}
+                            onPress={() =>
+                              setEditingReg({
+                                id: r.id,
+                                team_name: r.team_name || '',
+                                captain_name: r.captain_name || '',
+                                captain_phone: r.captain_phone || '',
+                                utr_number: r.utr_number || '',
+                                status: r.status || 'pending_approval',
+                              })
+                            }
+                          >
+                            <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>Edit</Text>
+                          </TouchableOpacity>
+                          <TouchableOpacity
+                            style={{ flex: 1, backgroundColor: '#DC2626', paddingVertical: 6, borderRadius: 8, alignItems: 'center' }}
+                            onPress={async () => {
+                              await deleteMobileRegistrationInSupabase(r.id);
+                              loadRemoteTournaments();
+                            }}
+                          >
+                            <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>Delete</Text>
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+                    ))
+                ) : (
+                  selectedTournament.registeredTeams.map((team) => (
                     <View key={team.id} style={styles.teamRow}>
                       <View style={{ flex: 1 }}>
                         <Text style={styles.teamRowName}>{team.name}</Text>
                         <Text style={styles.teamRowCap}>Capt: {team.captain}</Text>
-                        {team.status === 'rejected' && team.rejectionReason && (
-                          <Text style={{ fontSize: 11, color: '#DC2626', marginTop: 2 }}>
-                            Reason: {team.rejectionReason}
-                          </Text>
-                        )}
                       </View>
-                      <View style={styles.teamTagRow}>
-                        {team.isReEntry && (
-                          <View style={styles.reEntryBadge}>
-                            <Text style={styles.reEntryText}>Re-Entry</Text>
+                      <Text style={styles.approvedText}>✓ APPROVED</Text>
+                    </View>
+                  ))
+                )}
+
+                {editingReg && (
+                  <View style={{ marginTop: 12, padding: 12, borderRadius: 12, backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#16A36A' }}>
+                    <Text style={styles.modalSectionTitle}>Edit Team Registration</Text>
+                    <TextInput style={styles.textInput} placeholder="Team Name" value={editingReg.team_name} onChangeText={(v) => setEditingReg({ ...editingReg, team_name: v })} />
+                    <TextInput style={styles.textInput} placeholder="Captain Name" value={editingReg.captain_name} onChangeText={(v) => setEditingReg({ ...editingReg, captain_name: v })} />
+                    <TextInput style={styles.textInput} placeholder="Phone" value={editingReg.captain_phone} onChangeText={(v) => setEditingReg({ ...editingReg, captain_phone: v })} />
+                    <TextInput style={styles.textInput} placeholder="UTR Number" value={editingReg.utr_number} onChangeText={(v) => setEditingReg({ ...editingReg, utr_number: v })} />
+                    <View style={{ flexDirection: 'row', gap: 8 }}>
+                      <TouchableOpacity
+                        style={[styles.registerBtn, { flex: 1 }]}
+                        onPress={async () => {
+                          await updateMobileRegistrationInSupabase(editingReg.id, {
+                            team_name: editingReg.team_name.trim(),
+                            captain_name: editingReg.captain_name.trim(),
+                            captain_phone: editingReg.captain_phone.trim(),
+                            utr_number: editingReg.utr_number.trim(),
+                            status: editingReg.status,
+                          });
+                          setEditingReg(null);
+                          loadRemoteTournaments();
+                        }}
+                      >
+                        <Text style={styles.registerBtnText}>Save</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity style={[styles.detailsBtn, { flex: 1 }]} onPress={() => setEditingReg(null)}>
+                        <Text style={styles.detailsBtnText}>Cancel</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                )}
+              </View>
+            )}
+
+            {hubTab === 'matches' && (
+              <View style={styles.modalCard}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                  <Text style={styles.modalSectionTitle}>📅 Tournament Matches</Text>
+                  {canHostTournament && (
+                    <TouchableOpacity
+                      onPress={() =>
+                        setEditingMatch({
+                          id: null,
+                          tournament_id: selectedTournament.id,
+                          round_name: 'League Match',
+                          team_a_name: '',
+                          team_b_name: '',
+                          venue_name: selectedTournament.locality,
+                          match_date: new Date().toISOString().split('T')[0],
+                          overs: String(parseInt(selectedTournament.overs, 10) || 20),
+                          status: 'upcoming',
+                        })
+                      }
+                      style={{ backgroundColor: '#16A36A', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8 }}
+                    >
+                      <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>+ Schedule Match</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+
+                {editingMatch && (
+                  <View style={{ marginBottom: 12, padding: 10, borderRadius: 10, backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#16A36A' }}>
+                    <TextInput style={styles.textInput} placeholder="Team A Name *" value={editingMatch.team_a_name} onChangeText={(v) => setEditingMatch({ ...editingMatch, team_a_name: v })} />
+                    <TextInput style={styles.textInput} placeholder="Team B Name *" value={editingMatch.team_b_name} onChangeText={(v) => setEditingMatch({ ...editingMatch, team_b_name: v })} />
+                    <TextInput style={styles.textInput} placeholder="Round (e.g. Semi Final)" value={editingMatch.round_name} onChangeText={(v) => setEditingMatch({ ...editingMatch, round_name: v })} />
+                    <TextInput style={styles.textInput} placeholder="Date (YYYY-MM-DD)" value={editingMatch.match_date} onChangeText={(v) => setEditingMatch({ ...editingMatch, match_date: v })} />
+                    <View style={{ flexDirection: 'row', gap: 8 }}>
+                      <TouchableOpacity
+                        style={[styles.registerBtn, { flex: 1 }]}
+                        onPress={async () => {
+                          if (!editingMatch.team_a_name.trim() || !editingMatch.team_b_name.trim()) return;
+                          const payload = {
+                            tournament_id: selectedTournament.id,
+                            round_name: editingMatch.round_name.trim() || 'Match',
+                            team_a_name: editingMatch.team_a_name.trim(),
+                            team_b_name: editingMatch.team_b_name.trim(),
+                            venue_name: editingMatch.venue_name || selectedTournament.locality,
+                            match_date: editingMatch.match_date || new Date().toISOString().split('T')[0],
+                            overs: Number(editingMatch.overs) || 20,
+                            status: editingMatch.status || 'upcoming',
+                          };
+                          if (editingMatch.id) await manageMobileEntity('matches', 'update', { id: editingMatch.id, payload });
+                          else await manageMobileEntity('matches', 'create', { payload });
+                          setEditingMatch(null);
+                          loadRemoteTournaments();
+                        }}
+                      >
+                        <Text style={styles.registerBtnText}>Save Match</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity style={[styles.detailsBtn, { flex: 1 }]} onPress={() => setEditingMatch(null)}>
+                        <Text style={styles.detailsBtnText}>Cancel</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                )}
+
+                {allMatches.filter((m) => m.tournament_id === selectedTournament.id).length === 0 ? (
+                  <Text style={styles.modalRuleVal}>No matches scheduled for this tournament yet.</Text>
+                ) : (
+                  allMatches
+                    .filter((m) => m.tournament_id === selectedTournament.id)
+                    .map((m) => (
+                      <View key={m.id} style={[styles.teamRow, { flexDirection: 'column', alignItems: 'stretch', gap: 6 }]}>
+                        <Text style={styles.teamRowName}>
+                          {m.team_a_name || m.teamAName} vs {m.team_b_name || m.teamBName}
+                        </Text>
+                        <Text style={styles.teamRowCap}>
+                          {m.round_name || 'Match'} • {String(m.status || 'upcoming').toUpperCase()} • {m.overs || 20} Overs
+                        </Text>
+                        {(currentUser.role === 'scorer' || canHostTournament) && (
+                          <View style={{ flexDirection: 'row', gap: 6 }}>
+                            {(currentUser.role === 'scorer' || currentUser.role === 'admin') && (
+                              <TouchableOpacity
+                                style={{ flex: 1, backgroundColor: '#16A36A', paddingVertical: 6, borderRadius: 8, alignItems: 'center' }}
+                                onPress={() => navStore.navigate('scorer')}
+                              >
+                                <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>Score Now</Text>
+                              </TouchableOpacity>
+                            )}
+                            {canHostTournament && (
+                              <TouchableOpacity
+                                style={{ flex: 1, backgroundColor: '#0369A1', paddingVertical: 6, borderRadius: 8, alignItems: 'center' }}
+                                onPress={() =>
+                                  setEditingMatch({
+                                    id: m.id,
+                                    tournament_id: m.tournament_id,
+                                    round_name: m.round_name || 'Match',
+                                    team_a_name: m.team_a_name || m.teamAName || '',
+                                    team_b_name: m.team_b_name || m.teamBName || '',
+                                    venue_name: m.venue_name || m.venue || '',
+                                    match_date: m.match_date || new Date().toISOString().split('T')[0],
+                                    overs: String(m.overs || 20),
+                                    status: m.status || 'upcoming',
+                                  })
+                                }
+                              >
+                                <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>Edit</Text>
+                              </TouchableOpacity>
+                            )}
                           </View>
                         )}
-                        <Text
-                          style={[
-                            styles.approvedText,
-                            team.status === 'rejected'
-                              ? { color: '#DC2626' }
-                              : team.status === 'pending'
-                              ? { color: '#D97706' }
-                              : null,
-                          ]}
-                        >
-                          {team.status === 'approved'
-                            ? '✓ APPROVED'
-                            : team.status === 'rejected'
-                            ? '✕ REJECTED'
-                            : '⏳ PENDING'}
-                        </Text>
                       </View>
+                    ))
+                )}
+              </View>
+            )}
+
+            {hubTab === 'points' && (
+              <View style={styles.modalCard}>
+                <Text style={styles.modalSectionTitle}>📊 Points Table</Text>
+                {selectedTournament.registeredTeams.length === 0 ? (
+                  <Text style={styles.modalRuleVal}>Approved teams will appear in the Points Table.</Text>
+                ) : (
+                  selectedTournament.registeredTeams.map((tm, idx) => (
+                    <View key={tm.id} style={styles.teamRow}>
+                      <Text style={styles.teamRowName}>{idx + 1}. {tm.name}</Text>
+                      <Text style={styles.teamRowCap}>P: 0 • W: 0 • Pts: 0</Text>
+                    </View>
+                  ))
+                )}
+              </View>
+            )}
+
+            {hubTab === 'manage' && canHostTournament && (
+              <View style={{ gap: 12 }}>
+                <View style={styles.modalCard}>
+                  <Text style={styles.modalSectionTitle}>🪙 Digital Ground Toss</Text>
+                  <TouchableOpacity
+                    style={[styles.registerBtn, { marginTop: 6 }]}
+                    onPress={() => setTossResult(`${Math.random() < 0.5 ? 'HEADS' : 'TAILS'} (${new Date().toLocaleTimeString('en-IN')})`)}
+                  >
+                    <Text style={styles.registerBtnText}>Flip Official Coin</Text>
+                  </TouchableOpacity>
+                  {tossResult && <Text style={{ fontSize: 13, fontWeight: '900', color: '#16A36A', marginTop: 8, textAlign: 'center' }}>Result: {tossResult}</Text>}
+                </View>
+
+                <View style={styles.modalCard}>
+                  <Text style={styles.modalSectionTitle}>🌧️ Rain DLS Calculator</Text>
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    <TextInput style={[styles.textInput, { flex: 1 }]} keyboardType="numeric" placeholder="Runs" value={dlsRuns} onChangeText={setDlsRuns} />
+                    <TextInput style={[styles.textInput, { flex: 1 }]} keyboardType="numeric" placeholder="Orig Ov" value={dlsOrigOvers} onChangeText={setDlsOrigOvers} />
+                    <TextInput style={[styles.textInput, { flex: 1 }]} keyboardType="numeric" placeholder="Rev Ov" value={dlsRevOvers} onChangeText={setDlsRevOvers} />
+                    <TextInput style={[styles.textInput, { flex: 1 }]} keyboardType="numeric" placeholder="Wkts" value={dlsWickets} onChangeText={setDlsWickets} />
+                  </View>
+                  {(() => {
+                    const res = calculateDlsTarget({
+                      firstInningsRuns: Number(dlsRuns) || 0,
+                      scheduledOvers: Number(dlsOrigOvers) || 20,
+                      revisedOvers: Number(dlsRevOvers) || 10,
+                      wicketsLost: Number(dlsWickets) || 0,
+                    });
+                    return <Text style={{ fontSize: 12, fontWeight: '800', color: '#102D24' }}>Revised Target: {res.revisedTarget} (Par: {res.parScore})</Text>;
+                  })()}
+                </View>
+
+                <View style={styles.modalCard}>
+                  <Text style={styles.modalSectionTitle}>💰 Ground Expense Ledger (Synced)</Text>
+                  <TextInput style={styles.textInput} placeholder="Expense Title" value={expenseTitle} onChangeText={setExpenseTitle} />
+                  <TextInput style={styles.textInput} placeholder="Amount ₹" keyboardType="numeric" value={expenseAmount} onChangeText={setExpenseAmount} />
+                  <TouchableOpacity
+                    style={[styles.registerBtn, { marginBottom: 8 }]}
+                    onPress={() => {
+                      const amt = Number(expenseAmount);
+                      if (!expenseTitle.trim() || !amt || amt <= 0) return;
+                      const next = [...ledgerExpenses, { id: `exp_${Date.now()}`, title: expenseTitle.trim(), amount: amt }];
+                      setLedgerExpenses(next);
+                      saveMobileSharedSetting('organizer_ledger_expenses', next);
+                      setExpenseTitle('');
+                      setExpenseAmount('');
+                    }}
+                  >
+                    <Text style={styles.registerBtnText}>+ Add Expense</Text>
+                  </TouchableOpacity>
+                  {ledgerExpenses.map((e) => (
+                    <View key={e.id} style={styles.teamRow}>
+                      <Text style={styles.teamRowName}>{e.title} (-₹{e.amount})</Text>
+                      <TouchableOpacity
+                        onPress={() => {
+                          const next = ledgerExpenses.filter((x) => x.id !== e.id);
+                          setLedgerExpenses(next);
+                          saveMobileSharedSetting('organizer_ledger_expenses', next);
+                        }}
+                      >
+                        <Text style={{ color: '#DC2626', fontWeight: '800', fontSize: 11 }}>Remove</Text>
+                      </TouchableOpacity>
                     </View>
                   ))}
                 </View>
 
-                <TouchableOpacity
-                  style={styles.modalRegisterBtn}
-                  onPress={() => {
-                    setRulesAccepted(false);
-                    setShowRegisterModal(true);
-                  }}
-                >
-                  <Text style={styles.modalRegisterBtnText}>Register My Team Now</Text>
-                </TouchableOpacity>
-              </ScrollView>
+                <View style={styles.modalCard}>
+                  <Text style={styles.modalSectionTitle}>🤝 Sponsor Deck (Synced)</Text>
+                  <TextInput style={styles.textInput} placeholder="Sponsor Name" value={sponsorName} onChangeText={setSponsorName} />
+                  <TextInput style={styles.textInput} placeholder="Contribution ₹" keyboardType="numeric" value={sponsorAmount} onChangeText={setSponsorAmount} />
+                  <TouchableOpacity
+                    style={[styles.registerBtn, { marginBottom: 8 }]}
+                    onPress={() => {
+                      if (!sponsorName.trim()) return;
+                      const next = [...sponsorsList, { id: `sp_${Date.now()}`, name: sponsorName.trim(), amount: Number(sponsorAmount) || 0 }];
+                      setSponsorsList(next);
+                      saveMobileSharedSetting('organizer_sponsors', next);
+                      setSponsorName('');
+                      setSponsorAmount('');
+                    }}
+                  >
+                    <Text style={styles.registerBtnText}>+ Add Sponsor</Text>
+                  </TouchableOpacity>
+                  {sponsorsList.map((sp) => (
+                    <View key={sp.id} style={styles.teamRow}>
+                      <Text style={styles.teamRowName}>{sp.name} (₹{sp.amount})</Text>
+                      <TouchableOpacity
+                        onPress={() => {
+                          const next = sponsorsList.filter((x) => x.id !== sp.id);
+                          setSponsorsList(next);
+                          saveMobileSharedSetting('organizer_sponsors', next);
+                        }}
+                      >
+                        <Text style={{ color: '#DC2626', fontWeight: '800', fontSize: 11 }}>Remove</Text>
+                      </TouchableOpacity>
+                    </View>
+                  ))}
+                </View>
+              </View>
+            )}
+          </ScrollView>
         </>
       ) : selectedTournament && showRegisterModal ? (
         <>

@@ -129,46 +129,19 @@ type TabItem = {
 };
 
 function getTabsForRole(role: string): TabItem[] {
-  if (role === 'admin') {
-    return [
-      { route: 'index', label: 'Home', icon: 'home-outline', activeIcon: 'home' },
-      { route: 'cms_dashboard', label: 'Admin', icon: 'grid-outline', activeIcon: 'grid' },
-      { route: 'cms_tournaments', label: 'Tourneys', icon: 'trophy-outline', activeIcon: 'trophy' },
-      { route: 'live', label: 'Live', icon: 'radio-outline', activeIcon: 'radio' },
-      { route: 'cms_settings', label: 'Settings', icon: 'settings-outline', activeIcon: 'settings' },
-    ];
-  }
-  if (role === 'host') {
-    return [
-      { route: 'index', label: 'Home', icon: 'home-outline', activeIcon: 'home' },
-      { route: 'cms_tournaments', label: 'My Tourneys', icon: 'trophy-outline', activeIcon: 'trophy' },
-      { route: 'cms_matches', label: 'Matches', icon: 'calendar-outline', activeIcon: 'calendar' },
-      { route: 'live', label: 'Live', icon: 'radio-outline', activeIcon: 'radio' },
-      { route: 'profile', label: 'Settings', icon: 'person-circle-outline', activeIcon: 'person-circle' },
-    ];
-  }
   if (role === 'scorer') {
     return [
       { route: 'index', label: 'Home', icon: 'home-outline', activeIcon: 'home' },
       { route: 'scorer', label: 'Scorer', icon: 'create-outline', activeIcon: 'create' },
       { route: 'live', label: 'Live', icon: 'radio-outline', activeIcon: 'radio' },
-      { route: 'rankings', label: 'Top 10', icon: 'podium-outline', activeIcon: 'podium' },
-      { route: 'profile', label: 'Settings', icon: 'person-circle-outline', activeIcon: 'person-circle' },
-    ];
-  }
-  if (role === 'captain') {
-    return [
-      { route: 'index', label: 'Home', icon: 'home-outline', activeIcon: 'home' },
       { route: 'tournaments', label: 'Tourneys', icon: 'trophy-outline', activeIcon: 'trophy' },
-      { route: 'live', label: 'Live', icon: 'radio-outline', activeIcon: 'radio' },
-      { route: 'players', label: 'Players', icon: 'people-outline', activeIcon: 'people' },
-      { route: 'profile', label: 'Settings', icon: 'person-circle-outline', activeIcon: 'person-circle' },
+      { route: 'profile', label: 'Profile', icon: 'person-circle-outline', activeIcon: 'person-circle' },
     ];
   }
   return [
     { route: 'index', label: 'Home', icon: 'home-outline', activeIcon: 'home' },
-    { route: 'tournaments', label: 'Tournaments', icon: 'trophy-outline', activeIcon: 'trophy' },
     { route: 'live', label: 'Live', icon: 'radio-outline', activeIcon: 'radio' },
+    { route: 'tournaments', label: 'Tournaments', icon: 'trophy-outline', activeIcon: 'trophy' },
     { route: 'rankings', label: 'Top 10', icon: 'podium-outline', activeIcon: 'podium' },
     { route: 'profile', label: 'Profile', icon: 'person-circle-outline', activeIcon: 'person-circle' },
   ];

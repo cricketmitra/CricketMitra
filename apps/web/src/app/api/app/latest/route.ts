@@ -35,13 +35,13 @@ export async function GET() {
   }
 
   return NextResponse.json({
-    versionCode: 130,
-    versionName: '1.3.9',
+    versionCode: 131,
+    versionName: '1.4.0',
     apkUrl: '',
     changelog: [
-      'Strict 4-role login enforcement (Admin, Organizer, Team Captain, Scorer only)',
-      'Mobile Match Schedule/Edit CRUD, Sponsor Deck & WhatsApp Tournament Invite added',
-      'Full Web & Android Admin/Organizer/Captain/Scorer parity with 2-way Supabase sync',
+      'CricHeroes-style unified Mobile App: Home Quick Actions + 5-tab Inline Tournament Hub',
+      'All Tournament Approvals, Team CRUD, Match Scheduling, Points Table, Ledger, DLS & Toss inside Tournaments',
+      'Strict 4-role login & 2-way Supabase sync with Web',
     ],
   });
 }
