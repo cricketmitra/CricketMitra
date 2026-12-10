@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import HostExpenseLedger from '../../components/HostExpenseLedger';
 import BulkFixtureImporter from '../../components/BulkFixtureImporter';
+import AccountSettingsModal from '../../components/AccountSettingsModal';
 import {
   Trophy,
   LayoutDashboard,
@@ -108,6 +109,7 @@ export default function OrganizerDashboardPage() {
   const [prizeKitModalOpen, setPrizeKitModalOpen] = useState(false);
   const [tossModalOpen, setTossModalOpen] = useState(false);
   const [startMatchModalOpen, setStartMatchModalOpen] = useState(false);
+  const [editProfileOpen, setEditProfileOpen] = useState(false);
   const [hostTeamModalOpen, setHostTeamModalOpen] = useState(false);
   const [hostTeamForm, setHostTeamForm] = useState({
     teamName: '',
@@ -917,6 +919,18 @@ export default function OrganizerDashboardPage() {
             <PlusCircle size={14} />
             <span>Create Tournament</span>
           </Link>
+          <button
+            type="button"
+            onClick={() => setEditProfileOpen(true)}
+            className="flex items-center gap-1.5 bg-emerald-800 hover:bg-emerald-700 text-white font-bold px-3 py-1.5 rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          >
+            {session?.avatarUrl ? (
+              <img src={session.avatarUrl} alt={session.name} className="w-4 h-4 rounded-full object-cover" />
+            ) : (
+              <UserCheck size={13} />
+            )}
+            <span>Edit Profile</span>
+          </button>
           <button
             onClick={handleLogout}
             className="flex items-center gap-1.5 bg-red-600/80 hover:bg-red-700 text-white font-bold px-3 py-1.5 rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0"
@@ -4176,6 +4190,13 @@ export default function OrganizerDashboardPage() {
           );
         })}
       </nav>
+      {editProfileOpen && session && (
+        <AccountSettingsModal
+          session={session}
+          onClose={() => setEditProfileOpen(false)}
+          onUpdated={(updated) => setSession(updated)}
+        />
+      )}
     </div>
   );
 }

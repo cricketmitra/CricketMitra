@@ -206,7 +206,7 @@ export async function createMobileTournamentInSupabase(payload: {
   rules?: string[];
   prize_details?: Record<string, any>;
   description?: string;
-}): Promise<boolean> {
+}): Promise<{ success: boolean; error?: string }> {
   try {
     const slug = `${payload.name
       .toLowerCase()
@@ -215,7 +215,7 @@ export async function createMobileTournamentInSupabase(payload: {
     const today = new Date().toISOString().split('T')[0];
     const res = await fetch(`${SUPABASE_URL}/rest/v1/tournaments`, {
       method: 'POST',
-      headers,
+      headers: { ...headers, Prefer: 'return=representation' },
       body: JSON.stringify({
         name: payload.name,
         slug,
@@ -244,9 +244,13 @@ export async function createMobileTournamentInSupabase(payload: {
         registered_teams_count: 0,
       }),
     });
-    return res.ok;
-  } catch {
-    return false;
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '');
+      return { success: false, error: errText || `HTTP ${res.status}` };
+    }
+    return { success: true };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Network error' };
   }
 }
 

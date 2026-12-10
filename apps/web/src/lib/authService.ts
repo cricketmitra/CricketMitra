@@ -26,6 +26,7 @@ export interface UserSession {
   teamName?: string;
   assignedMatch?: string;
   tournamentName?: string;
+  avatarUrl?: string;
   authenticatedAt: string;
 }
 

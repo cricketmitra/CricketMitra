@@ -126,6 +126,12 @@ class NavStore {
     this.actionListeners.forEach((l) => l(action));
   }
 
+  public openRouteAction(route: MobileRoute, action: ProfileAction) {
+    this.pendingAction = action;
+    this.navigate(route);
+    this.actionListeners.forEach((l) => l(action));
+  }
+
   public consumePendingAction(): ProfileAction | null {
     const a = this.pendingAction;
     this.pendingAction = null;

@@ -643,20 +643,33 @@ export async function updateUserProfileInDb(input: {
   name: string;
   phone?: string;
   locality?: string;
+  avatar_url?: string;
 }): Promise<boolean> {
   if (!isSupabaseConfigured || !supabase) return false;
   const cleanUser = (input.username || '').trim().toLowerCase();
   if (cleanUser) {
+    const updatePayload: Record<string, any> = {
+      name: input.name,
+      phone: input.phone || null,
+      updated_at: new Date().toISOString(),
+    };
+    if (input.avatar_url) updatePayload.avatar_url = input.avatar_url;
+
     const { data, error } = await supabase
       .from('organizer_managed_accounts')
-      .update({
-        name: input.name,
-        phone: input.phone || null,
-        updated_at: new Date().toISOString(),
-      })
+      .update(updatePayload)
       .ilike('username', cleanUser)
       .select('id');
     if (!error && data && data.length > 0) return true;
+    if (error && input.avatar_url) {
+      // Fallback if avatar_url column is missing in older schema
+      const retry = await supabase
+        .from('organizer_managed_accounts')
+        .update({ name: input.name, phone: input.phone || null, updated_at: new Date().toISOString() })
+        .ilike('username', cleanUser)
+        .select('id');
+      if (!retry.error && retry.data && retry.data.length > 0) return true;
+    }
 
     const { error: insertError } = await supabase.from('organizer_managed_accounts').insert([
       {

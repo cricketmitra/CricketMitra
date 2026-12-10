@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { X, User, KeyRound, CheckCircle2, AlertCircle } from 'lucide-react';
+import { X, User, KeyRound, CheckCircle2, AlertCircle, Camera } from 'lucide-react';
 import { UserSession, saveSession } from '../lib/authService';
 import { updateUserProfileInDb, changeUserPasswordInDb } from '../lib/supabaseClient';
 
@@ -19,11 +19,37 @@ export default function AccountSettingsModal({
   const [name, setName] = useState(session.name);
   const [phone, setPhone] = useState(session.phone || '');
   const [locality, setLocality] = useState(session.locality || '');
+  const [avatarUrl, setAvatarUrl] = useState(session.avatarUrl || '');
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [statusMsg, setStatusMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [saving, setSaving] = useState(false);
+
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingPhoto(true);
+    setStatusMsg(null);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('folder', 'profiles');
+      const res = await fetch('/api/storage/upload', { method: 'POST', body: formData });
+      const data = await res.json();
+      if (data?.success && data?.url) {
+        setAvatarUrl(data.url);
+        setStatusMsg({ type: 'ok', text: 'Profile photo uploaded! Click Save Profile Changes.' });
+      } else {
+        setStatusMsg({ type: 'err', text: data?.error || 'Could not upload profile photo.' });
+      }
+    } catch {
+      setStatusMsg({ type: 'err', text: 'Photo upload failed. Check your connection.' });
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -37,6 +63,7 @@ export default function AccountSettingsModal({
       name: name.trim(),
       phone: phone.trim(),
       locality: locality.trim(),
+      avatar_url: avatarUrl || undefined,
     });
     setSaving(false);
     if (!savedRemote) {
@@ -51,6 +78,7 @@ export default function AccountSettingsModal({
       name: name.trim(),
       phone: phone.trim(),
       locality: locality.trim(),
+      avatarUrl: avatarUrl || session.avatarUrl,
     };
     saveSession(updated);
     onUpdated(updated);
@@ -119,6 +147,20 @@ export default function AccountSettingsModal({
           <div className="flex items-center gap-2 text-xs font-black uppercase text-slate-600">
             <User size={14} className="text-[#16A36A]" />
             <span>Edit Profile</span>
+          </div>
+          <div className="flex items-center gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
+            {avatarUrl ? (
+              <img src={avatarUrl} alt={name} className="w-12 h-12 rounded-full object-cover border border-emerald-300" />
+            ) : (
+              <div className="w-12 h-12 rounded-full bg-[#102D24] text-amber-300 flex items-center justify-center font-black text-base">
+                {(name || 'U').charAt(0).toUpperCase()}
+              </div>
+            )}
+            <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-300 hover:border-[#16A36A] text-xs font-bold text-slate-700 cursor-pointer">
+              <Camera size={13} className="text-[#16A36A]" />
+              <span>{uploadingPhoto ? 'Uploading...' : 'Change Profile Photo'}</span>
+              <input type="file" accept="image/*" onChange={handlePhotoUpload} className="hidden" disabled={uploadingPhoto} />
+            </label>
           </div>
           <div>
             <label className="block text-[11px] font-bold text-slate-600 mb-1">Full Name *</label>

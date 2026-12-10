@@ -160,7 +160,7 @@ export default function MobileTournamentsScreen() {
       enRules.push(`${enRules.length + 1}. ${extraCustomRule.trim()}`);
       hiRules.push(`${hiRules.length + 1}. ${extraCustomRule.trim()}`);
     }
-    const ok = await createMobileTournamentInSupabase({
+    const res = await createMobileTournamentInSupabase({
       name: hostTitle.trim(),
       venue_name: hostVenue.trim(),
       entry_fee: Number(hostEntryFee) || 0,
@@ -192,7 +192,7 @@ export default function MobileTournamentsScreen() {
       description: `${hostTitle.trim()} at ${hostVenue.trim()}`,
     });
     setHostSubmitting(false);
-    if (ok) {
+    if (res.success) {
       setShowHostModal(false);
       setHostTitle('');
       setHostVenue('');
@@ -200,7 +200,7 @@ export default function MobileTournamentsScreen() {
       loadRemoteTournaments();
       Alert.alert('Tournament Published', 'Your tournament is now live on CricketMitra!');
     } else {
-      Alert.alert('Publish Failed', 'Could not create tournament. Please try again.');
+      Alert.alert('Publish Failed', res.error || 'Could not create tournament. Please try again.');
     }
   };
 
@@ -409,15 +409,6 @@ export default function MobileTournamentsScreen() {
             Registration Open
           </Text>
         </TouchableOpacity>
-        {canHostTournament && (
-          <TouchableOpacity
-            style={[styles.filterChip, { backgroundColor: '#16A36A', marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 4 }]}
-            onPress={() => setShowHostModal(true)}
-          >
-            <Ionicons name="add-circle-outline" size={14} color="#FFFFFF" />
-            <Text style={{ fontSize: 12, fontWeight: '800', color: '#FFFFFF' }}>Host Tournament</Text>
-          </TouchableOpacity>
-        )}
       </View>
 
       <ScrollView

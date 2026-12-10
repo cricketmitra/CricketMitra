@@ -582,8 +582,7 @@ export default function MobileCmsScreen({
             <TouchableOpacity
               style={[styles.primaryBtn, { marginBottom: 10, backgroundColor: '#16A36A' }]}
               onPress={() => {
-                navStore.navigate('tournaments');
-                navStore.openProfileAction('host_create_tournament');
+                navStore.openRouteAction('tournaments', 'host_create_tournament');
               }}
             >
               <Ionicons name="add-circle-outline" size={18} color="#FFFFFF" />

@@ -3,6 +3,8 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import DriveMediaBrowser from '../../components/DriveMediaBrowser';
+import AccountSettingsModal from '../../components/AccountSettingsModal';
+import { getCurrentSession, UserSession } from '../../lib/authService';
 import {
   Shield,
   LayoutDashboard,
@@ -92,6 +94,7 @@ import ImageUpload from '../../components/ImageUpload';
 
 export default function AdminCMSPage() {
   const [adminUser, setAdminUser] = useState<AdminUser | null>(null);
+  const [editProfileOpen, setEditProfileOpen] = useState(false);
   const [checkedAuth, setCheckedAuth] = useState(false);
 
   // Login Gate state
@@ -1096,6 +1099,14 @@ export default function AdminCMSPage() {
             <User size={12} className="text-[#16A36A]" />
             <span className="font-bold">{adminUser.loginId}</span>
           </div>
+          <button
+            type="button"
+            onClick={() => setEditProfileOpen(true)}
+            className="flex items-center gap-1.5 bg-emerald-800 hover:bg-emerald-700 text-white font-bold px-3 py-1.5 rounded-xl transition-colors cursor-pointer"
+          >
+            <User size={13} />
+            <span>Edit Profile</span>
+          </button>
           <button
             onClick={handleLogout}
             className="flex items-center gap-1.5 bg-red-600 hover:bg-red-700 text-white font-bold px-3 py-1.5 rounded-xl transition-colors shadow cursor-pointer"
@@ -3553,6 +3564,23 @@ export default function AdminCMSPage() {
           <span className="text-[11px] text-slate-400">© 2026 CricketMitra • Secure Admin Environment</span>
         </div>
       </footer>
+      {editProfileOpen && adminUser && (
+        <AccountSettingsModal
+          session={
+            getCurrentSession() || ({
+              id: 'admin',
+              loginId: adminUser.loginId,
+              name: adminUser.name,
+              role: 'admin',
+              authenticatedAt: new Date().toISOString(),
+            } as UserSession)
+          }
+          onClose={() => setEditProfileOpen(false)}
+          onUpdated={(updated) => {
+            setAdminUser({ ...adminUser, name: updated.name });
+          }}
+        />
+      )}
     </div>
   );
 }
