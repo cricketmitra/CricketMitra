@@ -139,6 +139,52 @@ export async function POST(req: Request) {
 
     const key = normalizeKey(identifier);
 
+    if (action === 'lookup') {
+      if (key === 'admin' || key === 'cricketmitraofficial@gmail.com') {
+        return NextResponse.json({
+          exists: true,
+          email: 'cricketmitraofficial@gmail.com',
+          name: 'Platform Administrator',
+        });
+      }
+      const cfg = getSupabaseConfig();
+      if (cfg) {
+        try {
+          const safeId = key.replace(/[,()*%]/g, '');
+          const digits = key.replace(/\D/g, '');
+          const query =
+            digits.length >= 10
+              ? `or=(username.ilike.${encodeURIComponent(safeId)},phone.ilike.*${encodeURIComponent(digits.slice(-10))}*)`
+              : `username=ilike.${encodeURIComponent(safeId)}`;
+          const accRes = await fetch(
+            `${cfg.url}/rest/v1/organizer_managed_accounts?${query}&select=id,name,username,phone,status&limit=1`,
+            {
+              headers: {
+                apikey: cfg.key,
+                Authorization: `Bearer ${cfg.key}`,
+              },
+              cache: 'no-store',
+            }
+          );
+          if (accRes.ok) {
+            const rows = await accRes.json();
+            if (Array.isArray(rows) && rows[0]) {
+              const acc = rows[0];
+              return NextResponse.json({
+                exists: true,
+                email: acc.username?.includes('@') ? acc.username : undefined,
+                phone: acc.phone,
+                name: acc.name,
+              });
+            }
+          }
+        } catch {
+          // fallback below
+        }
+      }
+      return NextResponse.json({ exists: false });
+    }
+
     if (action === 'request') {
       const email = String(body?.email || '').trim();
       const accountName = String(body?.name || 'Account Holder').trim().slice(0, 80);

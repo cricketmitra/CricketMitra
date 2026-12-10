@@ -322,6 +322,30 @@ export async function findAccountByIdentifier(
     };
   }
 
+  // Check server-side lookup first (uses service role, immune to browser client/RLS quirks)
+  if (typeof window !== 'undefined') {
+    try {
+      const lookupRes = await fetch('/api/auth/otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'lookup', identifier: clean }),
+      });
+      if (lookupRes.ok) {
+        const lookupData = await lookupRes.json();
+        if (lookupData?.exists) {
+          return {
+            exists: true,
+            email: lookupData.email,
+            phone: lookupData.phone,
+            name: lookupData.name,
+          };
+        }
+      }
+    } catch {
+      // fall through to direct Supabase / local checks
+    }
+  }
+
   // Check remote Supabase
   if (isSupabaseConfigured && supabase) {
     try {
