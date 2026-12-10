@@ -224,6 +224,11 @@ export default function MobileProfileScreen() {
   const handleProfileAction = (action: ProfileAction) => {
     switch (action) {
       case 'sign_in':
+        setLoginMethod('password');
+        setShowRoleModal(true);
+        break;
+      case 'register':
+        setLoginMethod('register');
         setShowRoleModal(true);
         break;
       case 'edit_profile':

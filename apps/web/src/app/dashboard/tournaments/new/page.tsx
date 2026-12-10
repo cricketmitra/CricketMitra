@@ -1365,6 +1365,7 @@ export default function NewTournamentPage() {
                 label="Tournament Banner / Poster Photo"
                 value={formData.banner_url}
                 onChange={(url) => setFormData({ ...formData, banner_url: url })}
+                folder="tournaments"
                 aspectRatio="banner"
                 placeholderText="Upload Tournament Poster or Ground Photo"
                 helperText="Banner photo shown on the tournament profile and fixtures"

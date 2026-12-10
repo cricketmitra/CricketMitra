@@ -179,27 +179,11 @@ export async function fetchRemoteManagedAccounts(): Promise<ManagedAccount[]> {
 export async function saveManagedAccount(
   account: Omit<ManagedAccount, 'id'>
 ): Promise<{ success: boolean; account?: ManagedAccount; message?: string }> {
-  const current = getManagedAccounts();
+  let current = getManagedAccounts();
   const cleanUsername = account.username.trim().toLowerCase();
   const cleanPhone = account.phone ? account.phone.replace(/\D/g, '') : '';
 
-  // 1. Check local unique username & phone
-  const localMatch = current.find(
-    (a) =>
-      a.username.trim().toLowerCase() === cleanUsername ||
-      (cleanPhone.length >= 10 && a.phone?.replace(/\D/g, '').endsWith(cleanPhone.slice(-10)))
-  );
-  if (localMatch) {
-    if (localMatch.status === 'disabled' || localMatch.status === 'suspended') {
-      return {
-        success: false,
-        message: 'This account has been deactivated by the administrator and cannot be re-registered.',
-      };
-    }
-    return { success: false, message: 'This Email ID or Mobile Number is already registered. Please sign in instead.' };
-  }
-
-  // 2. Check remote Supabase PostgreSQL for duplicate user
+  // 1. Check remote Supabase PostgreSQL FIRST (source of truth)
   if (isSupabaseConfigured && supabase) {
     try {
       const { data: userMatches } = await supabase
@@ -237,8 +221,34 @@ export async function saveManagedAccount(
           return { success: false, message: 'An account with this mobile number is already registered. Please sign in instead.' };
         }
       }
+
+      // If remote DB has no matching user (e.g. account was deleted), purge stale localStorage copies
+      current = current.filter(
+        (a) =>
+          a.username.trim().toLowerCase() !== cleanUsername &&
+          !(cleanPhone.length >= 10 && a.phone?.replace(/\D/g, '').endsWith(cleanPhone.slice(-10)))
+      );
+      if (typeof window !== 'undefined') {
+        localStorage.setItem(MANAGED_ACCOUNTS_KEY, JSON.stringify(current));
+      }
     } catch (err) {
       console.warn('Supabase duplicate verification check error:', err);
+    }
+  } else {
+    // Offline fallback: check local unique username & phone only when Supabase is unavailable
+    const localMatch = current.find(
+      (a) =>
+        a.username.trim().toLowerCase() === cleanUsername ||
+        (cleanPhone.length >= 10 && a.phone?.replace(/\D/g, '').endsWith(cleanPhone.slice(-10)))
+    );
+    if (localMatch) {
+      if (localMatch.status === 'disabled' || localMatch.status === 'suspended') {
+        return {
+          success: false,
+          message: 'This account has been deactivated by the administrator and cannot be re-registered.',
+        };
+      }
+      return { success: false, message: 'This Email ID or Mobile Number is already registered. Please sign in instead.' };
     }
   }
 

@@ -23,6 +23,7 @@ export type MobileRoute =
 
 export type ProfileAction =
   | 'sign_in'
+  | 'register'
   | 'edit_profile'
   | 'captain_dashboard'
   | 'captain_team'

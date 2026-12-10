@@ -21,10 +21,10 @@ export default function ImageUpload({
   value,
   onChange,
   aspectRatio = 'square',
-  helperText = 'PNG, JPG, SVG or WEBP up to 5MB',
+  helperText = 'PNG, JPG, SVG or WEBP up to 20MB (auto-compressed)',
   placeholderText = 'Click to browse or drop image here',
   presets,
-  maxSizeMB = 5,
+  maxSizeMB = 20,
   folder = 'media',
   accept = 'image/*',
 }: ImageUploadProps) {
@@ -71,7 +71,21 @@ export default function ImageUpload({
         }
         ctx.drawImage(img, 0, 0, width, height);
         const targetMime = file.type === 'image/png' ? 'image/webp' : 'image/jpeg';
-        const compressed = canvas.toDataURL(targetMime, isAvatarOrLogo ? 0.72 : 0.78);
+        let compressed = canvas.toDataURL(targetMime, isAvatarOrLogo ? 0.72 : 0.76);
+        // Ensure payload stays well below Vercel 4.5MB serverless request limit
+        if (compressed.length > 2_000_000) {
+          compressed = canvas.toDataURL('image/jpeg', 0.55);
+        }
+        if (compressed.length > 2_400_000) {
+          const smallCanvas = document.createElement('canvas');
+          smallCanvas.width = Math.round(width * 0.7);
+          smallCanvas.height = Math.round(height * 0.7);
+          const sCtx = smallCanvas.getContext('2d');
+          if (sCtx) {
+            sCtx.drawImage(img, 0, 0, smallCanvas.width, smallCanvas.height);
+            compressed = smallCanvas.toDataURL('image/jpeg', 0.52);
+          }
+        }
         // Keep whichever is smaller
         if (compressed.length < dataUrl.length) {
           const ext = targetMime === 'image/webp' ? 'webp' : 'jpg';

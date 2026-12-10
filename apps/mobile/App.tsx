@@ -611,6 +611,26 @@ export default function App() {
                 )}
 
                 <TouchableOpacity
+                  onPress={() => {
+                    setGuestBypass(true);
+                    navStore.openProfileAction('register');
+                  }}
+                  style={{
+                    backgroundColor: '#ECFDF5',
+                    borderWidth: 1,
+                    borderColor: '#16A36A',
+                    paddingVertical: 12,
+                    borderRadius: 12,
+                    alignItems: 'center',
+                    marginTop: 8,
+                  }}
+                >
+                  <Text style={{ color: '#102D24', fontSize: 13, fontWeight: '900' }}>
+                    New User? Register (Organizer / Captain)
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
                   onPress={() => setGuestBypass(true)}
                   style={{
                     paddingVertical: 10,

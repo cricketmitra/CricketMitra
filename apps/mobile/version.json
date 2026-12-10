@@ -1,8 +1,10 @@
 {
-  "versionCode": 114,
-  "versionName": "1.2.3",
+  "versionCode": 115,
+  "versionName": "1.2.4",
   "apkUrl": "https://cricketmitra.vercel.app/download",
   "changelog": [
-    "Fixed Android startup crash (added missing expo-application native module required by expo-notifications)"
+    "Fixed deleted-user re-registration (purges stale localStorage when account is deleted from cloud)",
+    "Fixed Tournament Poster upload (supports up to 20MB photos with automatic compression for Vercel/Drive)",
+    "Added Register (Organizer / Captain) button directly on Mobile Login Gate & Profile"
   ]
 }
