@@ -13,6 +13,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { calculateDlsTarget } from '@cricketmitra/shared';
 import appVersion from '../version.json';
 import { authStore, MobileUserProfile } from '../lib/authStore';
 import { navStore } from '../lib/navStore';
@@ -124,6 +125,11 @@ export default function MobileCmsScreen({
   const [editingTourney, setEditingTourney] = useState<any | null>(null);
   const [showCreateTourneyModal, setShowCreateTourneyModal] = useState(false);
   const [editingReg, setEditingReg] = useState<any | null>(null);
+  const [dlsRuns, setDlsRuns] = useState('150');
+  const [dlsOrigOvers, setDlsOrigOvers] = useState('20');
+  const [dlsRevOvers, setDlsRevOvers] = useState('12');
+  const [dlsWickets, setDlsWickets] = useState('2');
+  const [tossResult, setTossResult] = useState<string | null>(null);
   const [regFilter, setRegFilter] = useState<'all' | 'pending' | 'approved' | 'rejected'>('all');
   const [matchFilter, setMatchFilter] = useState<'all' | 'in_progress' | 'upcoming' | 'completed'>('all');
 
@@ -798,8 +804,8 @@ export default function MobileCmsScreen({
         </View>
       )}
 
-      {/* TEAMS + HOST-SYNCED TEAM ENTRIES (ADMIN OVERRIDE & UNDO) */}
-      {section === 'teams' && (
+      {/* TEAMS + HOST-SYNCED TEAM ENTRIES (ADMIN ONLY) */}
+      {section === 'teams' && currentUser.role === 'admin' && (
         <View>
           {teams.map((tm) => (
             <View key={tm.id} style={styles.itemCard}>
@@ -956,8 +962,8 @@ export default function MobileCmsScreen({
         </View>
       )}
 
-      {/* PLAYERS */}
-      {section === 'players' &&
+      {/* PLAYERS (Admin Only) */}
+      {section === 'players' && currentUser.role === 'admin' &&
         players.map((p) => (
           <View key={p.id} style={styles.itemCard}>
             <Text style={styles.itemTitle}>{p.full_name || p.name}</Text>
@@ -1088,8 +1094,8 @@ export default function MobileCmsScreen({
         </View>
       )}
 
-      {/* ACCOUNTS */}
-      {section === 'accounts' && (
+      {/* ACCOUNTS (Admin Only) */}
+      {section === 'accounts' && currentUser.role === 'admin' && (
         <View>
           <View style={styles.card}>
             <Text style={styles.sectionTitle}>Create Official Account</Text>
@@ -1298,6 +1304,63 @@ export default function MobileCmsScreen({
                 <Ionicons name="wallet-outline" size={16} color="#FFFFFF" />
                 <Text style={styles.primaryBtnText}>Fees &amp; Ledger</Text>
               </TouchableOpacity>
+
+              {/* Digital Coin Toss (Parity with Web Organizer Toss Room) */}
+              <View style={[styles.itemCard, { marginTop: 14, borderColor: '#F4B942', borderWidth: 1 }]}>
+                <Text style={styles.sectionTitle}>🪙 Digital Ground Toss</Text>
+                <TouchableOpacity
+                  style={[styles.primaryBtn, { backgroundColor: '#102D24', marginTop: 6 }]}
+                  onPress={() => {
+                    const side = Math.random() < 0.5 ? 'HEADS' : 'TAILS';
+                    setTossResult(`${side} (${new Date().toLocaleTimeString('en-IN')})`);
+                  }}
+                >
+                  <Text style={styles.primaryBtnText}>Flip Official Coin</Text>
+                </TouchableOpacity>
+                {tossResult && (
+                  <Text style={{ fontSize: 13, fontWeight: '900', color: '#16A36A', marginTop: 8, textAlign: 'center' }}>
+                    Result: {tossResult}
+                  </Text>
+                )}
+              </View>
+
+              {/* Rain DLS Calculator (Parity with Web Organizer DLS Tool) */}
+              <View style={[styles.itemCard, { marginTop: 10 }]}>
+                <Text style={styles.sectionTitle}>🌧️ Rain DLS Target Calculator</Text>
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.label}>1st Inn Runs</Text>
+                    <TextInput style={styles.input} keyboardType="numeric" value={dlsRuns} onChangeText={setDlsRuns} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.label}>Orig Overs</Text>
+                    <TextInput style={styles.input} keyboardType="numeric" value={dlsOrigOvers} onChangeText={setDlsOrigOvers} />
+                  </View>
+                </View>
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.label}>Revised Overs</Text>
+                    <TextInput style={styles.input} keyboardType="numeric" value={dlsRevOvers} onChangeText={setDlsRevOvers} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.label}>Wickets Lost</Text>
+                    <TextInput style={styles.input} keyboardType="numeric" value={dlsWickets} onChangeText={setDlsWickets} />
+                  </View>
+                </View>
+                {(() => {
+                  const res = calculateDlsTarget({
+                    firstInningsRuns: Number(dlsRuns) || 0,
+                    scheduledOvers: Number(dlsOrigOvers) || 20,
+                    revisedOvers: Number(dlsRevOvers) || 10,
+                    wicketsLost: Number(dlsWickets) || 0,
+                  });
+                  return (
+                    <Text style={{ fontSize: 12, fontWeight: '800', color: '#102D24', marginTop: 6 }}>
+                      Revised Target: {res.revisedTarget} runs (Par: {res.parScore})
+                    </Text>
+                  );
+                })()}
+              </View>
             </>
           )}
           {currentUser.role === 'scorer' && (
@@ -1550,8 +1613,8 @@ export default function MobileCmsScreen({
         </View>
       )}
 
-      {/* ACTIVITY LOGS */}
-      {section === 'audit' && (
+      {/* ACTIVITY LOGS (Admin Only) */}
+      {section === 'audit' && currentUser.role === 'admin' && (
         <View>
           <Text style={styles.sectionTitle}>User Activity Logs (Who Did What &amp; When)</Text>
           {auditLogs.length === 0 ? (

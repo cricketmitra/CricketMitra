@@ -345,6 +345,11 @@ export default function App() {
   const isSubRoute = !getTabsForRole(currentUser.role).some((t) => t.route === route);
 
   const renderScreen = () => {
+    const role = currentUser.role;
+    const isAdmin = role === 'admin';
+    const isHostOrAdmin = role === 'admin' || role === 'host';
+    const isScorerOrAdmin = role === 'scorer' || role === 'admin';
+
     switch (route) {
       case 'tournaments':
         return <MobileTournamentsScreen />;
@@ -355,35 +360,35 @@ export default function App() {
       case 'profile':
         return <MobileProfileScreen />;
       case 'scorer':
-        return <MobileScorerScreen />;
+        return isScorerOrAdmin ? <MobileScorerScreen /> : <MobileHomeScreen />;
       case 'players':
         return <MobilePlayersScreen />;
       case 'cms_dashboard':
-        return <MobileCmsScreen section="dashboard" />;
+        return isHostOrAdmin ? <MobileCmsScreen section="dashboard" /> : <MobileHomeScreen />;
       case 'cms_tournaments':
-        return <MobileCmsScreen section="tournaments" />;
+        return isHostOrAdmin ? <MobileCmsScreen section="tournaments" /> : <MobileHomeScreen />;
       case 'cms_teams':
-        return <MobileCmsScreen section="teams" />;
+        return isAdmin ? <MobileCmsScreen section="teams" /> : <MobileHomeScreen />;
       case 'cms_players':
-        return <MobileCmsScreen section="players" />;
+        return isAdmin ? <MobileCmsScreen section="players" /> : <MobileHomeScreen />;
       case 'cms_matches':
-        return <MobileCmsScreen section="matches" />;
+        return isHostOrAdmin ? <MobileCmsScreen section="matches" /> : <MobileHomeScreen />;
       case 'cms_registrations':
-        return <MobileCmsScreen section="registrations" />;
+        return isHostOrAdmin ? <MobileCmsScreen section="registrations" /> : <MobileHomeScreen />;
       case 'cms_accounts':
-        return <MobileCmsScreen section="accounts" />;
+        return isAdmin ? <MobileCmsScreen section="accounts" /> : <MobileHomeScreen />;
       case 'cms_settings':
-        return <MobileCmsScreen section="settings" />;
+        return isHostOrAdmin ? <MobileCmsScreen section="settings" /> : <MobileCmsScreen section="edit_profile" />;
       case 'cms_branding':
-        return <MobileCmsScreen section="settings" initialSettingsTab="branding" />;
+        return isAdmin ? <MobileCmsScreen section="settings" initialSettingsTab="branding" /> : <MobileHomeScreen />;
       case 'cms_database':
-        return <MobileCmsScreen section="settings" initialSettingsTab="database" />;
+        return isAdmin ? <MobileCmsScreen section="settings" initialSettingsTab="database" /> : <MobileHomeScreen />;
       case 'cms_audit':
-        return <MobileCmsScreen section="audit" />;
+        return isAdmin ? <MobileCmsScreen section="audit" /> : <MobileHomeScreen />;
       case 'cms_rules':
-        return <MobileCmsScreen section="rules" />;
+        return isHostOrAdmin ? <MobileCmsScreen section="rules" /> : <MobileHomeScreen />;
       case 'cms_ledger':
-        return <MobileCmsScreen section="ledger" />;
+        return isHostOrAdmin ? <MobileCmsScreen section="ledger" /> : <MobileHomeScreen />;
       case 'edit_profile':
         return <MobileCmsScreen section="edit_profile" />;
       case 'index':
