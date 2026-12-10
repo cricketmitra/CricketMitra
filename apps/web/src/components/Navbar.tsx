@@ -46,7 +46,7 @@ export default function Navbar() {
     setCurrentSession(getCurrentSession());
   }, [pathname]);
 
-  if (pathname?.startsWith('/admin')) {
+  if (pathname?.startsWith('/admin') || pathname?.startsWith('/dashboard') || pathname?.includes('/overlay')) {
     return null;
   }
 
@@ -224,14 +224,6 @@ export default function Navbar() {
 
             {/* Desktop Right CTA */}
             <div className="hidden md:flex items-center gap-3">
-              {currentSession?.role === 'organizer' && (
-                <Link
-                  href="/dashboard/tournaments/new"
-                  className="bg-[#16A36A] hover:bg-emerald-500 text-white text-xs font-black px-3.5 py-2 rounded-xl shadow-md transition-all"
-                >
-                  + Host Tournament
-                </Link>
-              )}
               {currentSession?.role === 'team_manager' && (
                 <Link
                   href="/tournaments/upcoming"
@@ -253,7 +245,7 @@ export default function Navbar() {
                   className="bg-[#16A36A] hover:bg-emerald-600 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-md transition-all flex items-center gap-1.5 hover:shadow-emerald-900/50"
                 >
                   <PlusCircle size={15} />
-                  <span>Host Tournament</span>
+                  <span>Create Tournament</span>
                 </Link>
               )}
 

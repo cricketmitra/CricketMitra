@@ -153,6 +153,32 @@ export function PlayerIdCardModal({
               </div>
             </div>
 
+            {/* Career Milestone Badges */}
+            {(player.statsSummary.runs >= 500 || player.statsSummary.wickets >= 25) && (
+              <div className="flex flex-wrap gap-1.5 pb-3 border-b border-slate-800">
+                {player.statsSummary.runs >= 1000 && (
+                  <span className="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-300 text-[9px] font-black uppercase">
+                    👑 1,000+ Runs Club
+                  </span>
+                )}
+                {player.statsSummary.runs >= 500 && player.statsSummary.runs < 1000 && (
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-[9px] font-black uppercase">
+                    🏏 500+ Runs Milestone
+                  </span>
+                )}
+                {player.statsSummary.wickets >= 50 && (
+                  <span className="px-2 py-0.5 rounded-full bg-purple-500/20 border border-purple-400/50 text-purple-300 text-[9px] font-black uppercase">
+                    🎯 50+ Wickets Elite
+                  </span>
+                )}
+                {player.statsSummary.wickets >= 25 && player.statsSummary.wickets < 50 && (
+                  <span className="px-2 py-0.5 rounded-full bg-blue-500/20 border border-blue-400/50 text-blue-300 text-[9px] font-black uppercase">
+                    🎳 25+ Wickets Star
+                  </span>
+                )}
+              </div>
+            )}
+
             {/* Locality & Verification Hash */}
             <div className="space-y-1 text-[11px] text-slate-300 pb-3 border-b border-slate-800">
               <div className="flex items-center gap-1.5 truncate">

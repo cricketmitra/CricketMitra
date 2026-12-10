@@ -163,6 +163,18 @@ export default function App() {
         offlineScoringDb.flushSyncQueue().catch(() => {});
       }
     }, 20000);
+    const notifTimer = setInterval(() => {
+      if (AppState.currentState === 'active') {
+        fetchRoleRelevantNotifications(authStore.getCurrentUser().role)
+          .then((items) => {
+            setNotifications(items);
+            if (items.length > 0) {
+              pushToAndroidNotificationBar(items[0].id, items[0].title, items[0].body);
+            }
+          })
+          .catch(() => {});
+      }
+    }, 60000);
     const appStateSub = AppState.addEventListener('change', (nextState) => {
       if (nextState === 'active') {
         cricketStore.syncFromSupabase();
@@ -238,6 +250,7 @@ export default function App() {
 
     return () => {
       clearInterval(syncTimer);
+      clearInterval(notifTimer);
       appStateSub.remove();
       backSub.remove();
       unsubNav();

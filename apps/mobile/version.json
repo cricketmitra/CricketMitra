@@ -1,10 +1,10 @@
 {
-  "versionCode": 107,
-  "versionName": "1.1.6",
+  "versionCode": 108,
+  "versionName": "1.1.7",
   "apkUrl": "https://cricketmitra.vercel.app/download",
   "changelog": [
-    "Android System Notification Bar: native expo-notifications + POST_NOTIFICATIONS support for role alerts",
-    "Mobile ImagePicker 0.65 compression + Admin Google Drive Storage Monitor Card",
-    "Rankings Season Honors PNG Card (Orange Cap, Purple Cap, Sixes King)"
+    "Clean Web UI: Removed double header on Dashboards, removed crowded utility buttons from Organizer top bar, fixed duplicate Navbar CTA",
+    "Android 60s foreground notification polling to Android Notification Bar",
+    "Player Career Milestone Badges (500+ / 1000+ Runs, 25+ / 50+ Wickets) on Digital ID Card"
   ]
 }

@@ -959,65 +959,16 @@ export default function OrganizerDashboardPage() {
               <span>Team Captain View →</span>
             </Link>
           )}
-          <button
-            onClick={() => setAuctionModalOpen(true)}
-            className="flex items-center gap-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black px-3 py-1.5 rounded-xl transition-all shadow active:scale-95"
-          >
-            <Gavel size={13} />
-            <span>IPL Auction Room</span>
-          </button>
-          <button
-            onClick={() => setSponsorModalOpen(true)}
-            className="hidden md:flex items-center gap-1.5 bg-amber-950 hover:bg-amber-900 border border-amber-500/40 text-amber-300 font-bold px-3 py-1.5 rounded-xl transition-colors"
-          >
-            <Award size={13} />
-            <span>Sponsor Kit</span>
-          </button>
-          <button
-            onClick={() => setRainDlsModalOpen(true)}
-            className="hidden md:flex items-center gap-1.5 bg-blue-950 hover:bg-blue-900 border border-blue-500/40 text-blue-300 font-bold px-3 py-1.5 rounded-xl transition-colors"
-          >
-            <CloudRain size={13} />
-            <span>Rain DLS</span>
-          </button>
-          <button
-            onClick={() => setAiReportModalOpen(true)}
-            className="hidden lg:flex items-center gap-1.5 bg-purple-950 hover:bg-purple-900 border border-purple-500/40 text-purple-300 font-bold px-3 py-1.5 rounded-xl transition-colors"
-          >
-            <Sparkles size={13} />
-            <span>AI Press Release</span>
-          </button>
-          <button
-            onClick={() => setAiUmpireModalOpen(true)}
-            className="hidden lg:flex items-center gap-1.5 bg-blue-950 hover:bg-blue-900 border border-blue-500/40 text-blue-300 font-bold px-3 py-1.5 rounded-xl transition-colors"
-          >
-            <BookOpen size={13} />
-            <span>Umpire Mitra AI</span>
-          </button>
-          <button
-            onClick={() => setPosterModalOpen(true)}
-            className="hidden md:flex items-center gap-1.5 bg-emerald-950 hover:bg-emerald-900 border border-emerald-500/40 text-emerald-300 font-bold px-3 py-1.5 rounded-xl transition-colors"
-          >
-            <Share2 size={13} />
-            <span>Match Poster</span>
-          </button>
-          <button
-            onClick={() => setPlayerIdModalOpen(true)}
-            className="hidden md:flex items-center gap-1.5 bg-emerald-950 hover:bg-emerald-900 border border-emerald-500/40 text-emerald-300 font-bold px-3 py-1.5 rounded-xl transition-colors"
-          >
-            <ShieldCheck size={13} />
-            <span>Verify Player Profile</span>
-          </button>
           <Link
             href="/dashboard/tournaments/new"
-            className="hidden sm:flex items-center gap-1.5 bg-[#16A36A] hover:bg-emerald-600 text-white font-bold px-3 py-1.5 rounded-xl shadow transition-colors"
+            className="hidden sm:flex items-center gap-1.5 bg-[#16A36A] hover:bg-emerald-600 text-white font-bold px-3.5 py-1.5 rounded-xl shadow transition-colors"
           >
             <PlusCircle size={14} />
             <span>Create Tournament</span>
           </Link>
           <button
             onClick={handleLogout}
-            className="flex items-center gap-1.5 bg-red-600/80 hover:bg-red-700 text-white font-bold px-3 py-1.5 rounded-xl transition-colors"
+            className="flex items-center gap-1.5 bg-red-600/80 hover:bg-red-700 text-white font-bold px-3 py-1.5 rounded-xl transition-colors cursor-pointer"
           >
             <LogOut size={13} />
             <span>Sign Out</span>
@@ -1488,7 +1439,7 @@ export default function OrganizerDashboardPage() {
                     className="bg-[#102D24] hover:bg-[#16A36A] text-white font-bold px-3 py-1.5 rounded-xl flex items-center gap-1.5 transition-colors shadow-sm active:scale-95"
                   >
                     <Plus size={14} />
-                    <span>+ Register My Team</span>
+                    <span>Register My Team</span>
                   </button>
                 </div>
               </div>
