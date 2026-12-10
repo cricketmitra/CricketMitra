@@ -381,7 +381,7 @@ export default function MobileTournamentsScreen() {
 
   return (
     <View style={styles.container}>
-      {!showHostModal ? (
+      {!showHostModal && !selectedTournament ? (
         <>
       {/* Filter Tabs */}
       <View style={styles.filterRow}>
@@ -553,28 +553,26 @@ export default function MobileTournamentsScreen() {
 
         <View style={{ height: 30 }} />
       </ScrollView>
-
-      {/* Tournament Details Modal */}
-      {selectedTournament && !showRegisterModal && (
-        <Modal
-          visible={true}
-          animationType="slide"
-          transparent={true}
-          onRequestClose={() => setSelectedTournament(null)}
-        >
-          <View style={styles.modalOverlay}>
-            <View style={styles.modalContent}>
-              <View style={styles.modalHeader}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.modalTitle}>{selectedTournament.name}</Text>
-                  <Text style={styles.modalSub}>Host: {selectedTournament.hostName} ({selectedTournament.hostPhone})</Text>
-                </View>
-                <TouchableOpacity onPress={() => setSelectedTournament(null)}>
-                  <Ionicons name="close" size={24} color="#1E293B" />
-                </TouchableOpacity>
-              </View>
-
-              <ScrollView style={styles.modalScroll}>
+        </>
+      ) : selectedTournament && !showRegisterModal ? (
+        <>
+          <View style={[styles.filterRow, { justifyContent: 'space-between', alignItems: 'center' }]}>
+            <TouchableOpacity
+              onPress={() => setSelectedTournament(null)}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4, paddingHorizontal: 8, borderRadius: 8, backgroundColor: '#F1F5F9' }}
+            >
+              <Ionicons name="arrow-back" size={16} color="#102D24" />
+              <Text style={{ fontSize: 12, fontWeight: '800', color: '#102D24' }}>Back</Text>
+            </TouchableOpacity>
+            <Text style={{ flex: 1, textAlign: 'center', fontSize: 14, fontWeight: '900', color: '#102D24' }} numberOfLines={1}>
+              {selectedTournament.name}
+            </Text>
+            <View style={{ width: 56 }} />
+          </View>
+          <ScrollView style={{ flex: 1, paddingHorizontal: 14, paddingTop: 10 }} contentContainerStyle={{ paddingBottom: 32 }}>
+              <Text style={{ fontSize: 11, color: '#64748B', marginBottom: 10 }}>
+                Host: {selectedTournament.hostName} {selectedTournament.hostPhone ? `(${selectedTournament.hostPhone})` : ''}
+              </Text>
                 {/* Prize Pool & Trophy Breakdown Card */}
                 <View style={[styles.modalCard, { backgroundColor: '#102D24', borderColor: '#F4B942' }]}>
                   <Text style={[styles.modalSectionTitle, { color: '#F4B942' }]}>
@@ -707,32 +705,24 @@ export default function MobileTournamentsScreen() {
                   <Text style={styles.modalRegisterBtnText}>Register My Team Now</Text>
                 </TouchableOpacity>
               </ScrollView>
-            </View>
+        </>
+      ) : selectedTournament && showRegisterModal ? (
+        <>
+          <View style={[styles.filterRow, { justifyContent: 'space-between', alignItems: 'center' }]}>
+            <TouchableOpacity
+              onPress={() => setShowRegisterModal(false)}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4, paddingHorizontal: 8, borderRadius: 8, backgroundColor: '#F1F5F9' }}
+            >
+              <Ionicons name="arrow-back" size={16} color="#102D24" />
+              <Text style={{ fontSize: 12, fontWeight: '800', color: '#102D24' }}>Back</Text>
+            </TouchableOpacity>
+            <Text style={{ flex: 1, textAlign: 'center', fontSize: 14, fontWeight: '900', color: '#102D24' }} numberOfLines={1}>
+              Register Team
+            </Text>
+            <View style={{ width: 56 }} />
           </View>
-        </Modal>
-      )}
-
-      {/* Team Registration Modal */}
-      {selectedTournament && showRegisterModal && (
-        <Modal
-          visible={true}
-          animationType="slide"
-          transparent={true}
-          onRequestClose={() => setShowRegisterModal(false)}
-        >
-          <View style={styles.modalOverlay}>
-            <View style={styles.modalContent}>
-              <View style={styles.modalHeader}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.modalTitle}>Register Team</Text>
-                  <Text style={styles.modalSub}>{selectedTournament.name}</Text>
-                </View>
-                <TouchableOpacity onPress={() => setShowRegisterModal(false)}>
-                  <Ionicons name="close" size={24} color="#1E293B" />
-                </TouchableOpacity>
-              </View>
-
-              <ScrollView style={styles.modalScroll}>
+          <ScrollView style={{ flex: 1, paddingHorizontal: 14, paddingTop: 10 }} contentContainerStyle={{ paddingBottom: 32 }}>
+              <Text style={{ fontSize: 11, color: '#64748B', marginBottom: 10 }}>{selectedTournament.name}</Text>
                 {!rulesAccepted ? (
                   <View style={styles.modalCard}>
                     <Text style={styles.modalSectionTitle}>📋 Tournament Rules (Accept First)</Text>
@@ -883,10 +873,6 @@ export default function MobileTournamentsScreen() {
                   </>
                 )}
               </ScrollView>
-            </View>
-          </View>
-        </Modal>
-      )}
         </>
       ) : (
         <>

@@ -56,6 +56,8 @@ export type CmsSection =
   | 'branding'
   | 'database'
   | 'audit'
+  | 'rules'
+  | 'ledger'
   | 'edit_profile';
 
 export default function MobileCmsScreen({
@@ -81,6 +83,39 @@ export default function MobileCmsScreen({
   const [players, setPlayers] = useState<any[]>([]);
   const [accounts, setAccounts] = useState<any[]>([]);
   const [auditLogs, setAuditLogs] = useState<any[]>([]);
+
+  // Tournament Rules & Fees Ledger State (Web Parity)
+  const MOBILE_RULES_CATALOG = [
+    { id: 'no_lbw', en: 'No LBW rule applicable for tennis/tape-ball matches.', hi: 'टेनिस व टेप-बॉल मैचों में LBW आउट मान्य नहीं होगा।', defaultOn: true },
+    { id: 'free_hit', en: 'Free hit applies on all front-foot and height no-balls.', hi: 'सभी फ्रंट-फुट व हाइट नो-बॉल पर अगली गेंद फ्री हिट रहेगी।', defaultOn: true },
+    { id: 'max_bowler_ov', en: 'Maximum overs per bowler applies according to match length.', hi: 'प्रति गेंदबाज अधिकतम ओवर सीमा मैच के अनुसार लागू होगी।', defaultOn: true },
+    { id: 'umpire_final', en: 'Field umpire decision is final and binding on all participating squads.', hi: 'मैदान पर अंपायरों का निर्णय अंतिम एवं सर्वमान्य होगा।', defaultOn: true },
+    { id: 'report_30m', en: 'Both teams must report 30 minutes before official match time.', hi: 'दोनों टीमों को निर्धारित समय से 30 मिनट पूर्व मैदान पर उपस्थित होना अनिवार्य है।', defaultOn: true },
+    { id: 'super_over', en: 'Tied matches will be decided via a 1-over Super Over.', hi: 'मैच टाई होने पर 1 ओवर का सुपर ओवर खेला जाएगा।', defaultOn: true },
+    { id: 'walkover_forfeit', en: 'Any team abandoning a match midway or disputing official decisions forfeits the match (Walkover) and entry fee.', hi: 'मैच बीच में छोड़ने या विवाद करने वाली टीम को वॉकओवर (हार) माना जाएगा और एंट्री फीस जब्त होगी।', defaultOn: true },
+    { id: 'single_team_player', en: 'A player cannot represent more than one team in this tournament.', hi: 'एक खिलाड़ी इस टूर्नामेंट में एक से अधिक टीमों से नहीं खेल सकता।', defaultOn: true },
+    { id: 'id_proof', en: 'Players must carry valid photo ID proof for ground verification if requested.', hi: 'आवश्यकता पड़ने पर खिलाड़ियों को ग्राउंड पर वैध फोटो पहचान पत्र दिखाना होगा।', defaultOn: true },
+    { id: 'toss_15m', en: 'Coin toss will be conducted 15 minutes prior to start; late teams may face overs deduction.', hi: 'मैच शुरू होने से 15 मिनट पहले टॉस होगा; देरी करने वाली टीम के ओवर काटे जा सकते हैं।', defaultOn: true },
+    { id: 'last_man', en: 'Last-man batting is allowed if only one batter remains.', hi: 'अंतिम एक बल्लेबाज शेष रहने पर भी बल्लेबाजी जारी रखने की अनुमति होगी।', defaultOn: false },
+    { id: 'night_dew', en: 'Wet ball towel wiping or replacement is permitted after 5 overs in night/dew matches.', hi: 'रात्रि/ओस वाले मैचों में 5 ओवर के बाद गीली गेंद पोंछने या बदलने की अनुमति होगी।', defaultOn: false },
+    { id: 'box_boundary', en: 'Local ground wall/tree boundary rules apply as briefed before toss.', hi: 'टॉस से पहले बताए गए स्थानीय ग्राउंड/दीवार बाउंड्री नियम लागू होंगे।', defaultOn: false },
+    { id: 'mankad', en: 'Non-striker run-out (backing up too far) is legal as per ICC laws.', hi: 'गेंद फेंकने से पहले क्रीज से बाहर निकलने पर नॉन-स्ट्राइकर रन-आउट मान्य होगा।', defaultOn: false },
+  ];
+  const [selectedRuleIds, setSelectedRuleIds] = useState<string[]>(
+    MOBILE_RULES_CATALOG.filter((r) => r.defaultOn).map((r) => r.id)
+  );
+  const [ruleOvers, setRuleOvers] = useState('10');
+  const [ruleBallType, setRuleBallType] = useState<'green_tennis' | 'red_tennis' | 'leather'>('green_tennis');
+  const [ruleMaxBowlerOvers, setRuleMaxBowlerOvers] = useState('2');
+  const [ruleAllowReEntry, setRuleAllowReEntry] = useState(false);
+  const [ruleAllowMultiTeam, setRuleAllowMultiTeam] = useState(false);
+  const [ruleLastMan, setRuleLastMan] = useState(false);
+  const [ruleSuperOver, setRuleSuperOver] = useState(true);
+  const [savingRules, setSavingRules] = useState(false);
+
+  const [ledgerExpenses, setLedgerExpenses] = useState<Array<{ id: string; title: string; amount: number }>>([]);
+  const [expenseTitle, setExpenseTitle] = useState('');
+  const [expenseAmount, setExpenseAmount] = useState('');
 
   const [tournamentFilter, setTournamentFilter] = useState<'all' | 'published' | 'draft' | 'completed'>('all');
   const [editingTourney, setEditingTourney] = useState<any | null>(null);
@@ -211,6 +246,8 @@ export default function MobileCmsScreen({
     branding: { title: 'Branding & CMS', subtitle: 'Customize site name, support contacts & branding', icon: 'color-palette-outline' },
     database: { title: 'System & Health', subtitle: 'Live database, media storage & email service health', icon: 'server-outline' },
     audit: { title: 'Audit Trail', subtitle: 'Recent platform approvals, matches & account activity', icon: 'list-outline' },
+    rules: { title: 'Tournament Rules', subtitle: 'Manage governance, format & 14 bilingual ground rules', icon: 'options-outline' },
+    ledger: { title: 'Fees & Ledger', subtitle: 'Live team entry collections & ground expense ledger', icon: 'wallet-outline' },
     edit_profile: { title: 'Edit Profile & Password', subtitle: 'Update your name, phone, locality, photo & password', icon: 'person-outline' },
   };
   const meta = SECTION_META[section];
@@ -1359,6 +1396,314 @@ export default function MobileCmsScreen({
           )}
         </View>
       )}
+
+      {/* TOURNAMENT RULES (UNIFIED, WORKING) */}
+      {section === 'rules' && (
+        <View style={{ gap: 12 }}>
+          <View style={styles.card}>
+            <Text style={styles.itemTitle}>System-Enforced Governance Rules</Text>
+            <Text style={styles.label}>Defeated Team Re-Entry Allowed?</Text>
+            <View style={styles.filterRow}>
+              <TouchableOpacity
+                onPress={() => setRuleAllowReEntry(false)}
+                style={[styles.filterPill, !ruleAllowReEntry && styles.filterPillActive]}
+              >
+                <Text style={[styles.filterText, !ruleAllowReEntry && styles.filterTextActive]}>No (Knockout)</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => setRuleAllowReEntry(true)}
+                style={[styles.filterPill, ruleAllowReEntry && styles.filterPillActive]}
+              >
+                <Text style={[styles.filterText, ruleAllowReEntry && styles.filterTextActive]}>Yes (Re-Entry)</Text>
+              </TouchableOpacity>
+            </View>
+
+            <Text style={styles.label}>Multi-Team Player Rule (1 Player = 1 Team)</Text>
+            <View style={styles.filterRow}>
+              <TouchableOpacity
+                onPress={() => setRuleAllowMultiTeam(false)}
+                style={[styles.filterPill, !ruleAllowMultiTeam && styles.filterPillActive]}
+              >
+                <Text style={[styles.filterText, !ruleAllowMultiTeam && styles.filterTextActive]}>Disallow</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => setRuleAllowMultiTeam(true)}
+                style={[styles.filterPill, ruleAllowMultiTeam && styles.filterPillActive]}
+              >
+                <Text style={[styles.filterText, ruleAllowMultiTeam && styles.filterTextActive]}>Allow</Text>
+              </TouchableOpacity>
+            </View>
+
+            <Text style={styles.label}>Match Ball Category</Text>
+            <View style={styles.filterRow}>
+              {[
+                { id: 'green_tennis' as const, label: 'Green Tennis' },
+                { id: 'red_tennis' as const, label: 'Red Tennis' },
+                { id: 'leather' as const, label: 'Leather' },
+              ].map((bt) => (
+                <TouchableOpacity
+                  key={bt.id}
+                  onPress={() => setRuleBallType(bt.id)}
+                  style={[styles.filterPill, ruleBallType === bt.id && styles.filterPillActive]}
+                >
+                  <Text style={[styles.filterText, ruleBallType === bt.id && styles.filterTextActive]}>{bt.label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <Text style={styles.label}>Quick Overs Selection (or enter custom below)</Text>
+            <View style={styles.filterRow}>
+              {['6', '8', '10', '12', '15', '20', '50'].map((ov) => (
+                <TouchableOpacity
+                  key={ov}
+                  onPress={() => {
+                    setRuleOvers(ov);
+                    setRuleMaxBowlerOvers(String(Math.max(1, Math.ceil(Number(ov) / 5))));
+                  }}
+                  style={[styles.filterPill, ruleOvers === ov && styles.filterPillActive]}
+                >
+                  <Text style={[styles.filterText, ruleOvers === ov && styles.filterTextActive]}>{ov} Ov</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.label}>Overs / Innings (Custom)</Text>
+                <TextInput
+                  style={styles.input}
+                  keyboardType="numeric"
+                  value={ruleOvers}
+                  onChangeText={(val) => {
+                    setRuleOvers(val);
+                    const n = Number(val);
+                    if (n > 0) setRuleMaxBowlerOvers(String(Math.max(1, Math.ceil(n / 5))));
+                  }}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.label}>Max Overs / Bowler</Text>
+                <TextInput style={styles.input} keyboardType="numeric" value={ruleMaxBowlerOvers} onChangeText={setRuleMaxBowlerOvers} />
+              </View>
+            </View>
+
+            <View style={styles.filterRow}>
+              <TouchableOpacity
+                onPress={() => setRuleLastMan(!ruleLastMan)}
+                style={[styles.filterPill, ruleLastMan && styles.filterPillActive]}
+              >
+                <Text style={[styles.filterText, ruleLastMan && styles.filterTextActive]}>
+                  Last-Man Batting: {ruleLastMan ? 'Yes' : 'No'}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => setRuleSuperOver(!ruleSuperOver)}
+                style={[styles.filterPill, ruleSuperOver && styles.filterPillActive]}
+              >
+                <Text style={[styles.filterText, ruleSuperOver && styles.filterTextActive]}>
+                  Super Over: {ruleSuperOver ? 'Yes' : 'No'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          <View style={styles.card}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+              <Text style={styles.itemTitle}>Ground Rules ({selectedRuleIds.length} active)</Text>
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <TouchableOpacity onPress={() => setSelectedRuleIds(MOBILE_RULES_CATALOG.map((r) => r.id))}>
+                  <Text style={{ fontSize: 11, fontWeight: '800', color: '#16A36A' }}>Select All</Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => setSelectedRuleIds(MOBILE_RULES_CATALOG.filter((r) => r.defaultOn).map((r) => r.id))}>
+                  <Text style={{ fontSize: 11, fontWeight: '700', color: '#64748B' }}>Reset</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            {MOBILE_RULES_CATALOG.map((rule, idx) => {
+              const checked = selectedRuleIds.includes(rule.id);
+              return (
+                <TouchableOpacity
+                  key={rule.id}
+                  onPress={() =>
+                    setSelectedRuleIds((prev) =>
+                      checked ? prev.filter((id) => id !== rule.id) : [...prev, rule.id]
+                    )
+                  }
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'flex-start',
+                    gap: 8,
+                    padding: 10,
+                    marginBottom: 8,
+                    borderRadius: 10,
+                    borderWidth: 1,
+                    borderColor: checked ? '#86EFAC' : '#E2E8F0',
+                    backgroundColor: checked ? '#ECFDF5' : '#FFFFFF',
+                  }}
+                >
+                  <Ionicons name={checked ? 'checkbox' : 'square-outline'} size={18} color={checked ? '#16A36A' : '#94A3B8'} />
+                  <View style={{ flex: 1 }}>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 6 }}>
+                      <Text style={{ flex: 1, fontSize: 12, fontWeight: '800', color: '#102D24' }}>
+                        {idx + 1}. {rule.en}
+                      </Text>
+                      <View style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 99, backgroundColor: checked ? '#16A36A' : '#E2E8F0' }}>
+                        <Text style={{ fontSize: 10, fontWeight: '800', color: checked ? '#FFFFFF' : '#475569' }}>
+                          {checked ? 'Yes' : 'No'}
+                        </Text>
+                      </View>
+                    </View>
+                    <Text style={{ fontSize: 11, color: '#475569', marginTop: 3 }}>{rule.hi}</Text>
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
+
+            <TouchableOpacity
+              style={[styles.primaryBtn, { backgroundColor: '#16A36A', marginTop: 6 }]}
+              disabled={savingRules}
+              onPress={async () => {
+                const activeTourn = tournaments[0];
+                if (!activeTourn?.id) {
+                  Alert.alert('No Tournament', 'Host or create a tournament in My Tournaments first.');
+                  return;
+                }
+                setSavingRules(true);
+                const picked = MOBILE_RULES_CATALOG.filter((r) => selectedRuleIds.includes(r.id));
+                const ok = await updateMobileTournamentInSupabase(activeTourn.id, {
+                  overs: Number(ruleOvers) || 10,
+                  ball_type: ruleBallType,
+                  rules: picked.map((r, i) => `${i + 1}. ${r.en}`),
+                  prize_details: {
+                    allow_team_reentry: ruleAllowReEntry,
+                    allow_multi_team_player: ruleAllowMultiTeam,
+                    max_overs_per_bowler: Number(ruleMaxBowlerOvers) || 2,
+                    last_man_batting: ruleLastMan,
+                    super_over_on_tie: ruleSuperOver,
+                    rules_hindi: picked.map((r, i) => `${i + 1}. ${r.hi}`),
+                  },
+                });
+                setSavingRules(false);
+                if (ok) {
+                  Alert.alert('Rules Saved', 'All tournament rules & governance settings saved to live database!');
+                  loadData();
+                } else {
+                  Alert.alert('Save Failed', 'Could not update tournament rules. Please try again.');
+                }
+              }}
+            >
+              <Text style={styles.primaryBtnText}>{savingRules ? 'Saving Rules...' : 'Save All Rules'}</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
+
+      {/* FEES & LEDGER (LIVE DATA + EXPENSES) */}
+      {section === 'ledger' && (() => {
+        const approvedCollections = regs
+          .filter((r) => r.status === 'approved')
+          .reduce((sum, r) => sum + (Number(r.amount_paid) || 0), 0);
+        const pendingCollections = regs
+          .filter((r) => r.status === 'pending' || r.status === 'pending_approval')
+          .reduce((sum, r) => sum + (Number(r.amount_paid) || 0), 0);
+        const totalExpenses = ledgerExpenses.reduce((sum, e) => sum + e.amount, 0);
+        const netSurplus = approvedCollections - totalExpenses;
+        return (
+          <View style={{ gap: 12 }}>
+            <View style={styles.grid}>
+              <View style={styles.kpiCard}>
+                <Text style={styles.kpiLabel}>Approved Fees</Text>
+                <Text style={[styles.kpiCount, { color: '#16A36A' }]}>₹{approvedCollections.toLocaleString('en-IN')}</Text>
+                <Text style={styles.kpiSub}>{regs.filter((r) => r.status === 'approved').length} Approved Teams</Text>
+              </View>
+              <View style={styles.kpiCard}>
+                <Text style={styles.kpiLabel}>Pending UTR</Text>
+                <Text style={[styles.kpiCount, { color: '#B45309' }]}>₹{pendingCollections.toLocaleString('en-IN')}</Text>
+                <Text style={styles.kpiSub}>Awaiting Verification</Text>
+              </View>
+              <View style={styles.kpiCard}>
+                <Text style={styles.kpiLabel}>Total Expenses</Text>
+                <Text style={[styles.kpiCount, { color: '#DC2626' }]}>₹{totalExpenses.toLocaleString('en-IN')}</Text>
+                <Text style={styles.kpiSub}>{ledgerExpenses.length} Items</Text>
+              </View>
+              <View style={styles.kpiCard}>
+                <Text style={styles.kpiLabel}>Net Balance</Text>
+                <Text style={[styles.kpiCount, { color: '#102D24' }]}>₹{netSurplus.toLocaleString('en-IN')}</Text>
+                <Text style={styles.kpiSub}>Available Cash</Text>
+              </View>
+            </View>
+
+            <View style={styles.card}>
+              <Text style={styles.itemTitle}>Team Entry Fee Ledger (Live)</Text>
+              {regs.length === 0 ? (
+                <Text style={styles.label}>No team registrations recorded yet.</Text>
+              ) : (
+                regs.map((r) => (
+                  <View key={r.id} style={styles.itemCard}>
+                    <Text style={styles.itemTitle}>{r.team_name}</Text>
+                    <Text style={styles.itemSub}>
+                      Captain: {r.captain_name || 'N/A'} • UTR: {r.utr_number || 'N/A'} • Status: {String(r.status || 'pending').toUpperCase()}
+                    </Text>
+                    <Text style={{ fontSize: 12, fontWeight: '800', color: '#16A36A' }}>
+                      Paid: ₹{Number(r.amount_paid || 0).toLocaleString('en-IN')}
+                    </Text>
+                  </View>
+                ))
+              )}
+            </View>
+
+            <View style={styles.card}>
+              <Text style={styles.itemTitle}>Add Ground Expense</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="Expense title (e.g. Tennis Balls, Umpire Fee)"
+                value={expenseTitle}
+                onChangeText={setExpenseTitle}
+              />
+              <TextInput
+                style={styles.input}
+                placeholder="Amount in INR (e.g. 1200)"
+                keyboardType="numeric"
+                value={expenseAmount}
+                onChangeText={setExpenseAmount}
+              />
+              <TouchableOpacity
+                style={[styles.primaryBtn, { backgroundColor: '#102D24', marginBottom: 10 }]}
+                onPress={() => {
+                  const amt = Number(expenseAmount);
+                  if (!expenseTitle.trim() || !amt || amt <= 0) {
+                    Alert.alert('Invalid Expense', 'Enter a valid title and positive amount.');
+                    return;
+                  }
+                  setLedgerExpenses((prev) => [
+                    ...prev,
+                    { id: `exp_${Date.now()}`, title: expenseTitle.trim(), amount: amt },
+                  ]);
+                  setExpenseTitle('');
+                  setExpenseAmount('');
+                }}
+              >
+                <Text style={[styles.primaryBtnText, { color: '#F4B942' }]}>+ Add Expense</Text>
+              </TouchableOpacity>
+              {ledgerExpenses.map((exp) => (
+                <View key={exp.id} style={[styles.itemCard, { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }]}>
+                  <View>
+                    <Text style={styles.itemTitle}>{exp.title}</Text>
+                    <Text style={{ fontSize: 12, fontWeight: '800', color: '#DC2626' }}>-₹{exp.amount.toLocaleString('en-IN')}</Text>
+                  </View>
+                  <TouchableOpacity
+                    onPress={() => setLedgerExpenses((prev) => prev.filter((item) => item.id !== exp.id))}
+                    style={[styles.actionBtn, { backgroundColor: '#FEE2E2', flex: 0, paddingHorizontal: 10 }]}
+                  >
+                    <Text style={[styles.actionBtnText, { color: '#DC2626' }]}>Remove</Text>
+                  </TouchableOpacity>
+                </View>
+              ))}
+            </View>
+          </View>
+        );
+      })()}
     </ScrollView>
   );
 }

@@ -116,6 +116,8 @@ const ROUTE_TITLES: Record<MobileRoute, string> = {
   cms_branding: 'Settings',
   cms_database: 'Settings',
   cms_audit: 'Audit Trail',
+  cms_rules: 'Tournament Rules',
+  cms_ledger: 'Fees & Ledger',
   edit_profile: 'Edit Profile & Password',
 };
 
@@ -338,6 +340,10 @@ export default function App() {
         return <MobileCmsScreen section="settings" initialSettingsTab="database" />;
       case 'cms_audit':
         return <MobileCmsScreen section="audit" />;
+      case 'cms_rules':
+        return <MobileCmsScreen section="rules" />;
+      case 'cms_ledger':
+        return <MobileCmsScreen section="ledger" />;
       case 'edit_profile':
         return <MobileCmsScreen section="edit_profile" />;
       case 'index':
@@ -961,16 +967,6 @@ export default function App() {
                         <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Overview</Text>
                       </TouchableOpacity>
                       <TouchableOpacity
-                        onPress={() => {
-                          navigateFromDrawer('tournaments');
-                          navStore.openProfileAction('host_create_tournament');
-                        }}
-                        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
-                      >
-                        <Ionicons name="add-circle-outline" size={18} color="#16A36A" />
-                        <Text style={{ fontSize: 13, fontWeight: '900', color: '#16A36A' }}>+ Host Tournament</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
                         onPress={() => navigateFromDrawer('cms_tournaments')}
                         style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
                       >
@@ -999,11 +995,18 @@ export default function App() {
                         <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Ground Scorers</Text>
                       </TouchableOpacity>
                       <TouchableOpacity
-                        onPress={() => openActionFromDrawer('host_dashboard')}
+                        onPress={() => navigateFromDrawer('cms_rules')}
                         style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
                       >
                         <Ionicons name="options-outline" size={18} color="#102D24" />
-                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Tournament Rules &amp; Ledger</Text>
+                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Tournament Rules</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={() => navigateFromDrawer('cms_ledger')}
+                        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
+                      >
+                        <Ionicons name="wallet-outline" size={18} color="#16A36A" />
+                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Fees &amp; Ledger</Text>
                       </TouchableOpacity>
                       <TouchableOpacity
                         onPress={() => navigateFromDrawer('live')}

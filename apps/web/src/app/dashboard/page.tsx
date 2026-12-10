@@ -2714,49 +2714,30 @@ export default function OrganizerDashboardPage() {
                     Configure local tennis, tape-ball, or leather match presets for fair and dispute-free play.
                   </p>
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    onClick={() => {
-                      setRulesPreset({
-                        ballType: 'green_tennis',
-                        oversPerInnings: 10,
-                        maxOversPerBowler: 2,
-                        powerplayOvers: 3,
-                        freeHitOnNoBall: true,
-                        boxBoundaryRule: false,
-                        lastManBatting: false,
-                        widePenalty: 1,
-                        noBallPenalty: 1,
-                        superOver: true,
-                      });
-                      setNotificationStatus('10-Over Tennis Ball preset applied!');
-                      setTimeout(() => setNotificationStatus(null), 3000);
-                    }}
-                    className="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-800 text-xs font-bold transition-colors"
-                  >
-                    10-Ov Tennis Preset
-                  </button>
-                  <button
-                    onClick={() => {
-                      setRulesPreset({
-                        ballType: 'red_tennis',
-                        oversPerInnings: 8,
-                        maxOversPerBowler: 2,
-                        powerplayOvers: 2,
-                        freeHitOnNoBall: true,
-                        boxBoundaryRule: true,
-                        lastManBatting: false,
-                        widePenalty: 1,
-                        noBallPenalty: 1,
-                        superOver: true,
-                      });
-                      setNotificationStatus('8-Over Tape Ball preset applied!');
-                      setTimeout(() => setNotificationStatus(null), 3000);
-                    }}
-                    className="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-800 text-xs font-bold transition-colors"
-                  >
-                    8-Ov Tape Ball Preset
-                  </button>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {[6, 8, 10, 12, 15, 20, 50].map((ov) => (
+                    <button
+                      key={ov}
+                      type="button"
+                      onClick={() => {
+                        setRulesPreset({
+                          ...rulesPreset,
+                          oversPerInnings: ov,
+                          maxOversPerBowler: Math.max(1, Math.ceil(ov / 5)),
+                          powerplayOvers: Math.max(1, Math.floor(ov * 0.3)),
+                        });
+                        setNotificationStatus(`${ov}-Over format selected!`);
+                        setTimeout(() => setNotificationStatus(null), 2500);
+                      }}
+                      className={`px-2.5 py-1.5 rounded-xl border text-xs font-bold transition-colors cursor-pointer ${
+                        rulesPreset.oversPerInnings === ov
+                          ? 'bg-[#102D24] text-[#F4B942] border-[#102D24]'
+                          : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-700'
+                      }`}
+                    >
+                      {ov} Ov
+                    </button>
+                  ))}
                 </div>
               </div>
 
@@ -2769,36 +2750,33 @@ export default function OrganizerDashboardPage() {
                     onChange={(e) => setRulesPreset({ ...rulesPreset, ballType: e.target.value as any })}
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold bg-white text-slate-900"
                   >
-                    <option value="green_tennis">Green Heavy Tennis (Guru / Flash / Wilson)</option>
-                    <option value="red_tennis">Red Tennis (Cosco / Nivia)</option>
-                    <option value="leather_ball">Official Red/White Leather Ball</option>
+                    <option value="green_tennis">Green Heavy Tennis</option>
+                    <option value="red_tennis">Red Tennis</option>
+                    <option value="leather">Official Red/White Leather Ball</option>
                   </select>
                   <p className="text-[11px] text-slate-500">Determines bounce dynamics and field boundary limits.</p>
                 </div>
 
-                {/* Overs Per Innings */}
+                {/* Overs Per Innings (Full Custom Control) */}
                 <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
-                  <label className="font-bold text-slate-700 block">Overs Per Innings</label>
-                  <select
+                  <label className="font-bold text-slate-700 block">Overs Per Innings (Any Custom Overs)</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={90}
                     value={rulesPreset.oversPerInnings}
                     onChange={(e) => {
-                      const overs = Number(e.target.value);
+                      const overs = Math.max(1, Math.min(90, Number(e.target.value) || 1));
                       setRulesPreset({
                         ...rulesPreset,
                         oversPerInnings: overs,
-                        maxOversPerBowler: Math.ceil(overs / 5),
+                        maxOversPerBowler: Math.max(1, Math.ceil(overs / 5)),
                         powerplayOvers: Math.max(1, Math.floor(overs * 0.3)),
                       });
                     }}
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold bg-white text-slate-900"
-                  >
-                    <option value={8}>8 Overs (Village Quick Match)</option>
-                    <option value={10}>10 Overs (Standard Tennis Cup)</option>
-                    <option value={12}>12 Overs (Extended League)</option>
-                    <option value={16}>16 Overs (Quarter/Semi Finals)</option>
-                    <option value={20}>20 Overs (T20 Tournament)</option>
-                  </select>
-                  <p className="text-[11px] text-slate-500">Auto-adjusts bowler quotas and powerplays.</p>
+                  />
+                  <p className="text-[11px] text-slate-500">Enter any overs (e.g. 5, 6, 8, 10, 12, 16, 20, 50).</p>
                 </div>
 
                 {/* Bowler Quota */}
