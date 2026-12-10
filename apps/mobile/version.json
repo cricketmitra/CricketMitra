@@ -1,10 +1,10 @@
 {
-  "versionCode": 115,
-  "versionName": "1.2.4",
+  "versionCode": 116,
+  "versionName": "1.2.5",
   "apkUrl": "https://cricketmitra.vercel.app/download",
   "changelog": [
-    "Fixed deleted-user re-registration (purges stale localStorage when account is deleted from cloud)",
-    "Fixed Tournament Poster upload (supports up to 20MB photos with automatic compression for Vercel/Drive)",
-    "Added Register (Organizer / Captain) button directly on Mobile Login Gate & Profile"
+    "Mobile Host Tournament modal (full Web parity + poster upload) & enhanced Join Team with Logo/Squad",
+    "1-Click Share & WhatsApp buttons on Tournaments + Manual Check for App Updates button in Profile",
+    "Mobile Registration form parity (Locality, Confirm Password, Fair-Play agreement)"
   ]
 }

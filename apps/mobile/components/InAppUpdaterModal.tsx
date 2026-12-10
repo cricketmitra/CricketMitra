@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Alert,
   Modal,
   NativeEventEmitter,
   NativeModules,
@@ -14,6 +15,16 @@ import { Ionicons } from '@expo/vector-icons';
 
 const VERSION_CHECK_URL =
   'https://cricketmitra.vercel.app/api/app/latest';
+
+let manualCheckListener: (() => void) | null = null;
+
+export function triggerManualAppUpdateCheck() {
+  if (manualCheckListener) {
+    manualCheckListener();
+  } else {
+    Alert.alert('App Update', 'Checking for updates is only available on Android APK builds.');
+  }
+}
 
 interface RemoteVersionInfo {
   versionCode: number;
@@ -39,13 +50,16 @@ export default function InAppUpdaterModal() {
     updater.cleanupOldApk().catch(() => {});
 
     let mounted = true;
-    const checkUpdate = async () => {
+    const checkUpdate = async (manual = false) => {
       try {
         const [current, res] = await Promise.all([
           updater.getCurrentVersion(),
           fetch(`${VERSION_CHECK_URL}?t=${Date.now()}`, { cache: 'no-store' }),
         ]);
-        if (!res.ok || !mounted) return;
+        if (!res.ok || !mounted) {
+          if (manual) Alert.alert('Update Check', 'Unable to reach update server right now.');
+          return;
+        }
         const remote = (await res.json()) as RemoteVersionInfo;
         const currentCode = Number(current?.versionCode);
         const remoteCode = Number(remote?.versionCode);
@@ -60,15 +74,24 @@ export default function InAppUpdaterModal() {
         ) {
           setUpdateInfo(remote);
           setVisible(true);
+        } else if (manual) {
+          Alert.alert(
+            'Up to Date',
+            `You are already using the latest CricketMitra version (v${current?.versionName || remote?.versionName}).`
+          );
         }
       } catch {
-        // Ignore offline/network errors on startup
+        if (manual) Alert.alert('Update Check', 'Could not check for updates. Please check your internet.');
       }
     };
 
-    checkUpdate();
+    manualCheckListener = () => {
+      checkUpdate(true);
+    };
+    checkUpdate(false);
     return () => {
       mounted = false;
+      manualCheckListener = null;
     };
   }, []);
 

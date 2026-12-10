@@ -77,6 +77,8 @@ export async function insertSupabaseRegistration(payload: {
   utr_number?: string;
   payment_method?: string;
   amount_paid?: number;
+  logo_url?: string;
+  squad?: Array<{ name: string; role: string; jersey?: number }>;
   payment_status?: 'pending' | 'verified' | 'pay_on_ground';
   notes?: string;
   isReEntry?: boolean;
@@ -191,9 +193,19 @@ export async function createMobileTournamentInSupabase(payload: {
   venue_name: string;
   entry_fee: number;
   prize_first: number;
+  prize_second?: number;
   overs: number;
   ball_type: string;
   contact_number: string;
+  format?: string;
+  match_type?: string;
+  team_limit?: number;
+  start_date?: string;
+  end_date?: string;
+  banner_url?: string;
+  rules?: string[];
+  prize_details?: Record<string, any>;
+  description?: string;
 }): Promise<boolean> {
   try {
     const slug = `${payload.name
@@ -210,20 +222,24 @@ export async function createMobileTournamentInSupabase(payload: {
         organizer_id: '0c111111-1111-1111-1111-111111111111',
         locality_id: 'c1111111-1111-1111-1111-111111111111',
         venue_name: payload.venue_name,
-        start_date: today,
-        end_date: today,
+        start_date: payload.start_date || today,
+        end_date: payload.end_date || payload.start_date || today,
         registration_start_date: today,
-        registration_end_date: today,
+        registration_end_date: payload.start_date || today,
         entry_fee: payload.entry_fee,
         prize_first: payload.prize_first,
-        format: 'knockout',
-        match_type: 'T20',
+        prize_second: payload.prize_second ?? 0,
+        format: payload.format || 'knockout',
+        match_type: payload.match_type || 'T20',
         overs: payload.overs,
         ball_type: payload.ball_type,
-        team_limit: 16,
-        description: `${payload.name} at ${payload.venue_name}`,
+        team_limit: payload.team_limit ?? 16,
+        banner_url: payload.banner_url || undefined,
+        rules: payload.rules || [],
+        prize_details: payload.prize_details || {},
+        description: payload.description || `${payload.name} at ${payload.venue_name}`,
         contact_number: payload.contact_number,
-        status: 'published',
+        status: 'registration_open',
       }),
     });
     return res.ok;

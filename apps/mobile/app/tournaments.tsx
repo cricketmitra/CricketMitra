@@ -9,12 +9,19 @@ import {
   TextInput,
   Alert,
   RefreshControl,
+  Share,
+  Linking,
+  Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
 import { cricketStore, MobileTournament } from '../lib/cricketStore';
+import { authStore } from '../lib/authStore';
 import {
   insertSupabaseRegistration,
   createMobileManagedAccount,
+  createMobileTournamentInSupabase,
+  uploadMobileMediaToDrive,
   fetchMobileTournaments,
   fetchMobileRegistrations,
 } from '../lib/supabaseMobile';
@@ -29,13 +36,122 @@ export default function MobileTournamentsScreen() {
 
   // Team Registration Form State
   const [teamName, setTeamName] = useState('');
+  const [teamCity, setTeamCity] = useState('');
+  const [teamLogoUrl, setTeamLogoUrl] = useState('');
   const [captainName, setCaptainName] = useState('');
   const [captainPhone, setCaptainPhone] = useState('');
   const [captainLoginId, setCaptainLoginId] = useState('');
   const [captainPassword, setCaptainPassword] = useState('');
+  const [squadCsv, setSquadCsv] = useState('');
   const [utrNumber, setUtrNumber] = useState('');
   const [isReEntry, setIsReEntry] = useState(false);
   const [remoteTournaments, setRemoteTournaments] = useState<MobileTournament[]>([]);
+
+  // Host Tournament Modal State (100% parity with Web /dashboard/tournaments/new)
+  const [showHostModal, setShowHostModal] = useState(false);
+  const [hostSubmitting, setHostSubmitting] = useState(false);
+  const [hostTitle, setHostTitle] = useState('');
+  const [hostVenue, setHostVenue] = useState('');
+  const [hostFormat, setHostFormat] = useState<'T10' | 'T15' | 'T20' | 'ODI'>('T20');
+  const [hostBallType, setHostBallType] = useState<'green_tennis' | 'red_tennis' | 'leather_ball'>('green_tennis');
+  const [hostOvers, setHostOvers] = useState('20');
+  const [hostTeamLimit, setHostTeamLimit] = useState('16');
+  const [hostEntryFee, setHostEntryFee] = useState('1500');
+  const [hostFirstPrize, setHostFirstPrize] = useState('25000');
+  const [hostSecondPrize, setHostSecondPrize] = useState('11000');
+  const [hostContactPhone, setHostContactPhone] = useState(authStore.getCurrentUser().phone || '');
+  const [hostUpiId, setHostUpiId] = useState('');
+  const [hostStartDate, setHostStartDate] = useState(new Date().toISOString().split('T')[0]);
+  const [hostEndDate, setHostEndDate] = useState(new Date().toISOString().split('T')[0]);
+  const [hostBannerUrl, setHostBannerUrl] = useState('');
+  const [hostAllowReEntry, setHostAllowReEntry] = useState(false);
+  const [hostAllowMultiTeam, setHostAllowMultiTeam] = useState(false);
+  const [hostRulesEn, setHostRulesEn] = useState('1. No LBW rule for tennis ball matches.\n2. Free hit on all front-foot and height no-balls.\n3. Both teams must report 30 minutes before match time.');
+
+  const shareTournament = async (t: MobileTournament, viaWhatsApp = false) => {
+    const slug = t.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const msg = `🏆 *${t.name}*\n📍 Venue: ${t.locality}\n📅 Dates: ${t.dates}\n🏏 Format: ${t.overs} (${t.ballType} Ball)\n💰 Entry Fee: ${t.entryFee} • 1st Prize: ${t.prize}\n\nRegister your team on CricketMitra:\nhttps://cricketmitra.vercel.app/tournaments`;
+    if (viaWhatsApp) {
+      const url = `whatsapp://send?text=${encodeURIComponent(msg)}`;
+      const supported = await Linking.canOpenURL(url).catch(() => false);
+      if (supported) {
+        await Linking.openURL(url);
+        return;
+      }
+    }
+    await Share.share({ title: t.name, message: `${msg}\n(${slug})` }).catch(() => {});
+  };
+
+  const pickPosterImage = async (target: 'tournament' | 'team') => {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      Alert.alert('Permission Required', 'Please allow photo library access to upload a poster or logo.');
+      return;
+    }
+    const pick = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      aspect: target === 'tournament' ? [16, 9] : [1, 1],
+      quality: 0.65,
+      base64: true,
+    });
+    if (!pick.canceled && pick.assets?.[0]?.base64) {
+      const up = await uploadMobileMediaToDrive({
+        fileName: `${target}_${Date.now()}.jpg`,
+        mimeType: 'image/jpeg',
+        folder: target === 'tournament' ? 'tournaments' : 'teams',
+        base64Data: pick.assets[0].base64,
+      });
+      if (up.success && up.url) {
+        if (target === 'tournament') setHostBannerUrl(up.url);
+        else setTeamLogoUrl(up.url);
+      } else {
+        Alert.alert('Upload Failed', up.error || 'Could not upload image.');
+      }
+    }
+  };
+
+  const handleHostTournament = async () => {
+    if (!hostTitle.trim() || !hostVenue.trim() || !hostContactPhone.trim()) {
+      Alert.alert('Missing Details', 'Please enter Tournament Title, Ground/Venue, and Contact Mobile.');
+      return;
+    }
+    setHostSubmitting(true);
+    const ok = await createMobileTournamentInSupabase({
+      name: hostTitle.trim(),
+      venue_name: hostVenue.trim(),
+      entry_fee: Number(hostEntryFee) || 0,
+      prize_first: Number(hostFirstPrize) || 0,
+      prize_second: Number(hostSecondPrize) || 0,
+      overs: Number(hostOvers) || 20,
+      ball_type: hostBallType,
+      contact_number: hostContactPhone.trim(),
+      format: 'knockout',
+      match_type: hostFormat,
+      team_limit: Number(hostTeamLimit) || 16,
+      start_date: hostStartDate.trim(),
+      end_date: hostEndDate.trim(),
+      banner_url: hostBannerUrl || undefined,
+      rules: hostRulesEn.split('\n').map((r) => r.trim()).filter(Boolean),
+      prize_details: {
+        organizer_upi: hostUpiId.trim() || undefined,
+        allow_reentry: hostAllowReEntry,
+        allow_multi_team_player: hostAllowMultiTeam,
+      },
+      description: `${hostTitle.trim()} at ${hostVenue.trim()}`,
+    });
+    setHostSubmitting(false);
+    if (ok) {
+      setShowHostModal(false);
+      setHostTitle('');
+      setHostVenue('');
+      setHostBannerUrl('');
+      loadRemoteTournaments();
+      Alert.alert('Tournament Published', 'Your tournament is now live on CricketMitra!');
+    } else {
+      Alert.alert('Publish Failed', 'Could not create tournament. Please try again.');
+    }
+  };
 
   const loadRemoteTournaments = useCallback(async () => {
     try {
@@ -144,12 +260,20 @@ export default function MobileTournamentsScreen() {
           ? selectedTournament.advanceDeposit!
           : numericEntryFee
         : 0;
+      const parsedSquad = squadCsv
+        .split(/[\n,]+/)
+        .map((n) => n.trim())
+        .filter(Boolean)
+        .map((name) => ({ name, role: 'All-Rounder' }));
+
       const savedRemote = await insertSupabaseRegistration({
         tournament_id: selectedTournament.id,
         team_name: teamName.trim(),
         captain_name: captainName.trim(),
         captain_phone: captainPhone.trim(),
-        city_village: selectedTournament.locality,
+        city_village: teamCity.trim() || selectedTournament.locality,
+        logo_url: teamLogoUrl || undefined,
+        squad: parsedSquad.length > 0 ? parsedSquad : undefined,
         utr_number: utrNumber.trim() || 'CASH_ON_GROUND',
         payment_method: hasUtr ? 'upi' : 'cash',
         amount_paid: paidAmt,
@@ -177,6 +301,9 @@ export default function MobileTournamentsScreen() {
       setShowRegisterModal(false);
       setSelectedTournament(null);
       setTeamName('');
+      setTeamCity('');
+      setTeamLogoUrl('');
+      setSquadCsv('');
       setCaptainName('');
       setCaptainPhone('');
       setCaptainLoginId('');
@@ -228,6 +355,13 @@ export default function MobileTournamentsScreen() {
           <Text style={[styles.filterChipText, filter === 'registration_open' && styles.filterChipTextActive]}>
             Registration Open
           </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.filterChip, { backgroundColor: '#16A36A', marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 4 }]}
+          onPress={() => setShowHostModal(true)}
+        >
+          <Ionicons name="add-circle-outline" size={14} color="#FFFFFF" />
+          <Text style={{ fontSize: 12, fontWeight: '800', color: '#FFFFFF' }}>Host Tournament</Text>
         </TouchableOpacity>
       </View>
 
@@ -338,6 +472,20 @@ export default function MobileTournamentsScreen() {
               >
                 <Ionicons name="information-circle-outline" size={16} color="#102D24" />
                 <Text style={styles.detailsBtnText}>Rules & Details</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.detailsBtn, { flex: 0, paddingHorizontal: 10, backgroundColor: '#ECFDF5', borderColor: '#16A36A', borderWidth: 1 }]}
+                onPress={() => shareTournament(t, true)}
+              >
+                <Ionicons name="logo-whatsapp" size={16} color="#16A36A" />
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.detailsBtn, { flex: 0, paddingHorizontal: 10 }]}
+                onPress={() => shareTournament(t, false)}
+              >
+                <Ionicons name="share-social-outline" size={16} color="#102D24" />
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -577,12 +725,44 @@ export default function MobileTournamentsScreen() {
                   onChangeText={setTeamName}
                 />
 
+                <Text style={styles.inputLabel}>City / Village *</Text>
+                <TextInput
+                  style={styles.textInput}
+                  placeholder="Enter city, village, or locality"
+                  value={teamCity}
+                  onChangeText={setTeamCity}
+                />
+
+                <Text style={styles.inputLabel}>Team Logo (Optional)</Text>
+                <TouchableOpacity
+                  onPress={() => pickPosterImage('team')}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, borderRadius: 10, borderWidth: 1, borderColor: '#CBD5E1', backgroundColor: '#F8FAFC', marginBottom: 10 }}
+                >
+                  {teamLogoUrl ? (
+                    <Image source={{ uri: teamLogoUrl }} style={{ width: 32, height: 32, borderRadius: 8 }} />
+                  ) : (
+                    <Ionicons name="image-outline" size={20} color="#16A36A" />
+                  )}
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: '#102D24' }}>
+                    {teamLogoUrl ? 'Logo Uploaded (Tap to change)' : 'Upload Team Logo'}
+                  </Text>
+                </TouchableOpacity>
+
                 <Text style={styles.inputLabel}>Captain Full Name *</Text>
                 <TextInput
                   style={styles.textInput}
-                  placeholder="e.g. Vicky Singh"
+                  placeholder="Enter captain full name"
                   value={captainName}
                   onChangeText={setCaptainName}
+                />
+
+                <Text style={styles.inputLabel}>Squad Players (Optional, comma-separated)</Text>
+                <TextInput
+                  style={[styles.textInput, { minHeight: 54 }]}
+                  multiline
+                  placeholder="Player 1, Player 2, Player 3..."
+                  value={squadCsv}
+                  onChangeText={setSquadCsv}
                 />
 
                 <Text style={styles.inputLabel}>Captain WhatsApp Number *</Text>
@@ -614,8 +794,8 @@ export default function MobileTournamentsScreen() {
 
                 <Text style={styles.inputLabel}>
                   {(selectedTournament.advanceDeposit || 0) > 0
-                    ? `12-Digit UPI UTR * (Advance ₹${selectedTournament.advanceDeposit} to ${selectedTournament.organizerUpiId || 'sarotiya.sports@upi'})`
-                    : `UPI UTR Reference (Optional • Host UPI: ${selectedTournament.organizerUpiId || 'sarotiya.sports@upi'})`}
+                    ? `12-Digit UPI UTR * (Advance ₹${selectedTournament.advanceDeposit} to ${selectedTournament.organizerUpiId || 'Host UPI'})`
+                    : `UPI UTR Reference (Optional • Host UPI: ${selectedTournament.organizerUpiId || 'Ask Organizer'})`}
                 </Text>
                 <TextInput
                   style={styles.textInput}
@@ -659,6 +839,175 @@ export default function MobileTournamentsScreen() {
           </View>
         </Modal>
       )}
+
+      {/* HOST TOURNAMENT MODAL */}
+      <Modal
+        visible={showHostModal}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setShowHostModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Host New Tournament</Text>
+              <TouchableOpacity onPress={() => setShowHostModal(false)}>
+                <Ionicons name="close" size={24} color="#1E293B" />
+              </TouchableOpacity>
+            </View>
+            <ScrollView style={{ paddingHorizontal: 16 }} contentContainerStyle={{ paddingBottom: 24 }} showsVerticalScrollIndicator={false}>
+              <Text style={styles.inputLabel}>Tournament Title *</Text>
+              <TextInput
+                style={styles.textInput}
+                placeholder="Enter official tournament title"
+                value={hostTitle}
+                onChangeText={setHostTitle}
+              />
+
+              <Text style={styles.inputLabel}>Stadium / Ground Name *</Text>
+              <TextInput
+                style={styles.textInput}
+                placeholder="Enter ground and city name"
+                value={hostVenue}
+                onChangeText={setHostVenue}
+              />
+
+              <Text style={styles.inputLabel}>Organizer Contact Mobile *</Text>
+              <TextInput
+                style={styles.textInput}
+                placeholder="Enter 10-digit mobile number"
+                keyboardType="phone-pad"
+                value={hostContactPhone}
+                onChangeText={setHostContactPhone}
+              />
+
+              <Text style={styles.inputLabel}>Format &amp; Overs</Text>
+              <View style={{ flexDirection: 'row', gap: 6, marginBottom: 10 }}>
+                {(['T10', 'T15', 'T20', 'ODI'] as const).map((fmt) => (
+                  <TouchableOpacity
+                    key={fmt}
+                    onPress={() => {
+                      setHostFormat(fmt);
+                      setHostOvers(fmt === 'T10' ? '10' : fmt === 'T15' ? '15' : fmt === 'ODI' ? '50' : '20');
+                    }}
+                    style={[styles.filterChip, hostFormat === fmt && styles.filterChipActive]}
+                  >
+                    <Text style={[styles.filterChipText, hostFormat === fmt && styles.filterChipTextActive]}>{fmt}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              <Text style={styles.inputLabel}>Ball Type</Text>
+              <View style={{ flexDirection: 'row', gap: 6, marginBottom: 10 }}>
+                {[
+                  { id: 'green_tennis' as const, label: 'Green Tennis' },
+                  { id: 'red_tennis' as const, label: 'Red Tennis' },
+                  { id: 'leather_ball' as const, label: 'Leather' },
+                ].map((bt) => (
+                  <TouchableOpacity
+                    key={bt.id}
+                    onPress={() => setHostBallType(bt.id)}
+                    style={[styles.filterChip, hostBallType === bt.id && styles.filterChipActive]}
+                  >
+                    <Text style={[styles.filterChipText, hostBallType === bt.id && styles.filterChipTextActive]}>{bt.label}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.inputLabel}>Entry Fee (₹)</Text>
+                  <TextInput style={styles.textInput} keyboardType="numeric" value={hostEntryFee} onChangeText={setHostEntryFee} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.inputLabel}>Team Limit</Text>
+                  <TextInput style={styles.textInput} keyboardType="numeric" value={hostTeamLimit} onChangeText={setHostTeamLimit} />
+                </View>
+              </View>
+
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.inputLabel}>1st Prize (₹)</Text>
+                  <TextInput style={styles.textInput} keyboardType="numeric" value={hostFirstPrize} onChangeText={setHostFirstPrize} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.inputLabel}>2nd Prize (₹)</Text>
+                  <TextInput style={styles.textInput} keyboardType="numeric" value={hostSecondPrize} onChangeText={setHostSecondPrize} />
+                </View>
+              </View>
+
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.inputLabel}>Start Date (YYYY-MM-DD)</Text>
+                  <TextInput style={styles.textInput} value={hostStartDate} onChangeText={setHostStartDate} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.inputLabel}>End Date (YYYY-MM-DD)</Text>
+                  <TextInput style={styles.textInput} value={hostEndDate} onChangeText={setHostEndDate} />
+                </View>
+              </View>
+
+              <Text style={styles.inputLabel}>Host UPI ID (For Entry Fees)</Text>
+              <TextInput
+                style={styles.textInput}
+                placeholder="Enter your UPI ID"
+                autoCapitalize="none"
+                value={hostUpiId}
+                onChangeText={setHostUpiId}
+              />
+
+              <Text style={styles.inputLabel}>Tournament Poster / Banner</Text>
+              <TouchableOpacity
+                onPress={() => pickPosterImage('tournament')}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 10, borderWidth: 1, borderColor: '#CBD5E1', backgroundColor: '#F8FAFC', marginBottom: 10 }}
+              >
+                {hostBannerUrl ? (
+                  <Image source={{ uri: hostBannerUrl }} style={{ width: 48, height: 28, borderRadius: 6 }} />
+                ) : (
+                  <Ionicons name="image-outline" size={20} color="#16A36A" />
+                )}
+                <Text style={{ fontSize: 12, fontWeight: '700', color: '#102D24' }}>
+                  {hostBannerUrl ? 'Poster Uploaded (Tap to change)' : 'Upload Tournament Poster'}
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.checkboxRow}
+                onPress={() => setHostAllowReEntry(!hostAllowReEntry)}
+              >
+                <Ionicons name={hostAllowReEntry ? 'checkbox' : 'square-outline'} size={20} color="#16A36A" />
+                <Text style={styles.checkboxLabel}>Allow Team Re-Entry after defeat</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.checkboxRow}
+                onPress={() => setHostAllowMultiTeam(!hostAllowMultiTeam)}
+              >
+                <Ionicons name={hostAllowMultiTeam ? 'checkbox' : 'square-outline'} size={20} color="#16A36A" />
+                <Text style={styles.checkboxLabel}>Allow player in multiple teams</Text>
+              </TouchableOpacity>
+
+              <Text style={styles.inputLabel}>Ground Rules</Text>
+              <TextInput
+                style={[styles.textInput, { minHeight: 80 }]}
+                multiline
+                value={hostRulesEn}
+                onChangeText={setHostRulesEn}
+              />
+
+              <TouchableOpacity
+                style={styles.submitRegistrationBtn}
+                disabled={hostSubmitting}
+                onPress={handleHostTournament}
+              >
+                <Text style={styles.submitRegistrationText}>
+                  {hostSubmitting ? 'Publishing...' : 'Publish Tournament'}
+                </Text>
+              </TouchableOpacity>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }

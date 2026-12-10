@@ -15,6 +15,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import appVersion from '../version.json';
+import { triggerManualAppUpdateCheck } from '../components/InAppUpdaterModal';
 import { navStore, ProfileAction } from '../lib/navStore';
 import { authStore, MobileUserProfile, UserRole, SAMPLE_USERS } from '../lib/authStore';
 import { offlineScoringDb } from '../lib/sqliteStore';
@@ -88,7 +89,10 @@ export default function MobileProfileScreen() {
   const [regClubName, setRegClubName] = useState('');
   const [regPhone, setRegPhone] = useState('');
   const [regUsername, setRegUsername] = useState('');
+  const [regLocality, setRegLocality] = useState('');
   const [regPassword, setRegPassword] = useState('');
+  const [regConfirmPassword, setRegConfirmPassword] = useState('');
+  const [regAgreed, setRegAgreed] = useState(true);
   const [regLoading, setRegLoading] = useState(false);
   const [loginId, setLoginId] = useState('');
   const [loginPass, setLoginPass] = useState('');
@@ -118,7 +122,7 @@ export default function MobileProfileScreen() {
   const [settingsId, setSettingsId] = useState<string | undefined>(undefined);
   const [siteNameSetting, setSiteNameSetting] = useState('CricketMitra');
   const [supportEmailSetting, setSupportEmailSetting] = useState('cricketmitraofficial@gmail.com');
-  const [supportPhoneSetting, setSupportPhoneSetting] = useState('+91 98765 43210');
+  const [supportPhoneSetting, setSupportPhoneSetting] = useState('');
   const [regsOpenSetting, setRegsOpenSetting] = useState(true);
   const [maintenanceSetting, setMaintenanceSetting] = useState(false);
   const [savingSettings, setSavingSettings] = useState(false);
@@ -215,7 +219,7 @@ export default function MobileProfileScreen() {
   const [currentPasswordInput, setCurrentPasswordInput] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPasswordInput, setConfirmPasswordInput] = useState('');
-  const [teamEditName, setTeamEditName] = useState(currentUser.teams[0] || 'Mahagama Royals');
+  const [teamEditName, setTeamEditName] = useState(currentUser.teams[0] || '');
   const [newPlayerName, setNewPlayerName] = useState('');
   const [newPlayerRole, setNewPlayerRole] = useState('Batsman');
   const [playerSuggestions, setPlayerSuggestions] = useState<any[]>([]);
@@ -460,6 +464,24 @@ export default function MobileProfileScreen() {
         <Text style={[styles.appInfoSub, { color: '#102D24', fontWeight: '800', marginTop: 4 }]}>
           Developed &amp; Designed by Muzaffar Iqbal Ishaati
         </Text>
+        <TouchableOpacity
+          onPress={triggerManualAppUpdateCheck}
+          style={{
+            marginTop: 12,
+            backgroundColor: '#102D24',
+            paddingHorizontal: 16,
+            paddingVertical: 10,
+            borderRadius: 10,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 8,
+          }}
+        >
+          <Ionicons name="cloud-download-outline" size={16} color="#F4B942" />
+          <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>
+            Check for App Updates
+          </Text>
+        </TouchableOpacity>
       </View>
 
       <View style={{ height: 30 }} />
@@ -1307,8 +1329,24 @@ export default function MobileProfileScreen() {
                     keyboardType="email-address"
                   />
 
+                  <Text style={styles.toolSub}>Ground / City Locality</Text>
+                  <TextInput
+                    style={{
+                      backgroundColor: '#F8FAFC',
+                      borderWidth: 1,
+                      borderColor: '#CBD5E1',
+                      borderRadius: 10,
+                      padding: 10,
+                      marginBottom: 8,
+                      color: '#0F172A',
+                    }}
+                    placeholder="Enter city, village, or ground"
+                    value={regLocality}
+                    onChangeText={setRegLocality}
+                  />
+
                   <Text style={styles.toolSub}>Password (min 6 chars)</Text>
-                  <View style={{ position: 'relative', marginBottom: 12 }}>
+                  <View style={{ position: 'relative', marginBottom: 8 }}>
                     <TextInput
                       style={{
                         backgroundColor: '#F8FAFC',
@@ -1332,12 +1370,47 @@ export default function MobileProfileScreen() {
                     </TouchableOpacity>
                   </View>
 
+                  <Text style={styles.toolSub}>Confirm Password</Text>
+                  <TextInput
+                    style={{
+                      backgroundColor: '#F8FAFC',
+                      borderWidth: 1,
+                      borderColor: '#CBD5E1',
+                      borderRadius: 10,
+                      padding: 10,
+                      marginBottom: 10,
+                      color: '#0F172A',
+                    }}
+                    placeholder="Re-enter password"
+                    value={regConfirmPassword}
+                    onChangeText={setRegConfirmPassword}
+                    secureTextEntry={!showAuthPassword}
+                  />
+
+                  <TouchableOpacity
+                    onPress={() => setRegAgreed((v) => !v)}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 }}
+                  >
+                    <Ionicons name={regAgreed ? 'checkbox' : 'square-outline'} size={20} color="#16A36A" />
+                    <Text style={{ fontSize: 11, color: '#334155', flex: 1 }}>
+                      I agree to CricketMitra fair-play and verified ground scoring rules.
+                    </Text>
+                  </TouchableOpacity>
+
                   <TouchableOpacity
                     style={[styles.switchRoleBtn, { justifyContent: 'center', marginBottom: 12, backgroundColor: '#16A36A' }]}
                     disabled={regLoading}
                     onPress={async () => {
                       if (!regFullName.trim() || !regClubName.trim() || !regPhone.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(regUsername.trim()) || regPassword.trim().length < 6) {
                         Alert.alert('Missing Details', 'Please fill all fields, enter a valid Email ID, and use at least a 6-character password.');
+                        return;
+                      }
+                      if (regPassword.trim() !== regConfirmPassword.trim()) {
+                        Alert.alert('Password Mismatch', 'Password and Confirm Password do not match.');
+                        return;
+                      }
+                      if (!regAgreed) {
+                        Alert.alert('Agreement Required', 'Please accept the CricketMitra fair-play commitment.');
                         return;
                       }
                       setRegLoading(true);

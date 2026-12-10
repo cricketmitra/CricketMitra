@@ -336,8 +336,6 @@ export default function App() {
         return <MobileCmsScreen section="settings" initialSettingsTab="branding" />;
       case 'cms_database':
         return <MobileCmsScreen section="settings" initialSettingsTab="database" />;
-      case 'cms_database':
-        return <MobileCmsScreen section="database" />;
       case 'cms_audit':
         return <MobileCmsScreen section="audit" />;
       case 'edit_profile':
