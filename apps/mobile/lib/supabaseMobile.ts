@@ -11,6 +11,37 @@ const headers = {
   'Content-Type': 'application/json',
 };
 
+export async function fetchMobileMatchStreamUrl(matchId: string): Promise<string | null> {
+  try {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/platform_settings?key=eq.${encodeURIComponent(`match_stream_${matchId}`)}&select=value&limit=1`,
+      { headers }
+    );
+    if (!res.ok) return null;
+    const rows = await res.json();
+    const url = rows?.[0]?.value?.url;
+    return typeof url === 'string' && url.trim() ? url.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveMobileMatchStreamUrl(matchId: string, url: string): Promise<boolean> {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/platform_settings`, {
+      method: 'POST',
+      headers: { ...headers, Prefer: 'resolution=merge-duplicates' },
+      body: JSON.stringify({
+        key: `match_stream_${matchId}`,
+        value: { url: url.trim(), updated_at: new Date().toISOString() },
+      }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 export async function fetchSupabaseTournaments() {
   try {
     const res = await fetch(

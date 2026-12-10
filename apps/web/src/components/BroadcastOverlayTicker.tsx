@@ -55,6 +55,21 @@ export default function BroadcastOverlayTicker({
     } catch {
       // ignore storage errors
     }
+
+    if (isSupabaseConfigured && supabase) {
+      supabase
+        .from('platform_settings')
+        .select('key, value')
+        .in('key', ['broadcast_sponsor_default', `match_sponsor_${match.id}`])
+        .then(({ data }) => {
+          if (!Array.isArray(data)) return;
+          const matchRow = data.find((r: any) => r.key === `match_sponsor_${match.id}`);
+          const defaultRow = data.find((r: any) => r.key === 'broadcast_sponsor_default');
+          const picked = (matchRow?.value || defaultRow?.value) as { logoUrl?: string; name?: string } | undefined;
+          if (picked?.logoUrl) setCustomSponsorUrl(picked.logoUrl);
+          if (picked?.name) setCustomSponsorText(picked.name);
+        });
+    }
     const sponsorTimer = setInterval(() => {
       setSponsorIndex((prev) => (prev + 1) % sponsors.length);
     }, 6000);

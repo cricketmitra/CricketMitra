@@ -22,6 +22,8 @@ import {
 } from '@cricketmitra/shared';
 import {
   fetchMobileLiveMatchesWithSnapshots,
+  fetchMobileMatchStreamUrl,
+  saveMobileMatchStreamUrl,
   MobileLiveMatchItem,
 } from '../lib/supabaseMobile';
 
@@ -36,8 +38,18 @@ export default function MobileLiveScreen() {
   const [liveMatches, setLiveMatches] = useState<MobileLiveMatchItem[]>([]);
 
   const loadLive = () => {
-    fetchMobileLiveMatchesWithSnapshots().then((items) => {
-      if (items.length > 0) setLiveMatches(items);
+    fetchMobileLiveMatchesWithSnapshots().then(async (items) => {
+      if (items.length > 0) {
+        setLiveMatches(items);
+        const primary = items.find((m) => m.status === 'in_progress') || items[0];
+        if (primary?.id) {
+          const stream = await fetchMobileMatchStreamUrl(primary.id);
+          if (stream) {
+            const vid = extractYouTubeVideoId(stream);
+            if (vid) setYtVideoId(vid);
+          }
+        }
+      }
     });
   };
 
@@ -136,7 +148,7 @@ export default function MobileLiveScreen() {
             onPress={() => setShowYtEditor((v) => !v)}
           >
             <Text style={styles.connectStreamText}>
-              {ytVideoId ? 'Change Stream' : 'Host: Connect YouTube'}
+              {ytVideoId ? 'Change Stream' : 'Connect YouTube'}
             </Text>
           </TouchableOpacity>
         </View>
@@ -153,7 +165,7 @@ export default function MobileLiveScreen() {
             />
             <TouchableOpacity
               style={styles.ytSaveBtn}
-              onPress={() => {
+              onPress={async () => {
                 const id = extractYouTubeVideoId(ytInput);
                 if (!id) {
                   Alert.alert('Invalid Link', 'Please enter a valid YouTube Live URL.');
@@ -161,6 +173,9 @@ export default function MobileLiveScreen() {
                 }
                 setYtVideoId(id);
                 setShowYtEditor(false);
+                if (primaryLive?.id) {
+                  await saveMobileMatchStreamUrl(primaryLive.id, ytInput);
+                }
               }}
             >
               <Text style={styles.ytSaveText}>Connect</Text>
@@ -173,12 +188,12 @@ export default function MobileLiveScreen() {
           <Text style={styles.videoTitle}>
             {ytVideoId
               ? 'YouTube Live Stream Connected!'
-              : 'Host YouTube Live Stream Ready'}
+              : 'Organizer YouTube Live Stream'}
           </Text>
           <Text style={styles.videoSub}>
             {ytVideoId
               ? `Stream ID: ${ytVideoId} • Live TV scorebug active below`
-              : 'Tournament hosts can connect their YouTube Live stream link.'}
+              : 'Tournament organizers can connect their YouTube Live stream link.'}
           </Text>
           {ytVideoId && (
             <TouchableOpacity
@@ -216,7 +231,7 @@ export default function MobileLiveScreen() {
             <Text style={styles.tvBowl}>
               🎳 {matchData.bowler.name} {matchData.bowler.wickets}-{matchData.bowler.runs} ({matchData.bowler.overs})
             </Text>
-            <Text style={styles.tvEq}>Need 47 in 46b</Text>
+            <Text style={styles.tvEq}>CRR {primaryLive ? primaryLive.crr : '0.00'}</Text>
           </View>
         </View>
 

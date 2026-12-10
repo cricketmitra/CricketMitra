@@ -20,6 +20,7 @@ import {
   completeMobileMatchInSupabase,
   fetchMobileLiveMatchesWithSnapshots,
   fetchMobileLockedXI,
+  saveMobileMatchStreamUrl,
   MobileLiveMatchItem,
 } from '../lib/supabaseMobile';
 import { BallEventInput, calculateDlsTarget } from '@cricketmitra/shared';
@@ -446,6 +447,28 @@ export default function MobileScorerScreen() {
           <Text style={{ fontSize: 11, fontWeight: '900', color: hapticsEnabled ? '#065F46' : '#64748B' }}>
             {hapticsEnabled ? 'Vibrate: ON' : 'Vibrate: OFF'}
           </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          onPress={() => {
+            const overFmt = `${Math.floor(balls / 6)}.${balls % 6}`;
+            const msg = `🏏 *LIVE SCORE UPDATE*\n${runs}/${wickets} (${overFmt} ov)\nRecent Balls: ${recentOverBalls.slice(-6).join(' • ') || '0'}\n\nFollow live on CricketMitra!`;
+            Share.share({ message: msg });
+          }}
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 5,
+            paddingHorizontal: 10,
+            paddingVertical: 6,
+            borderRadius: 999,
+            backgroundColor: '#ECFDF5',
+            borderWidth: 1.5,
+            borderColor: '#16A36A',
+            marginRight: 6,
+          }}
+        >
+          <Ionicons name="share-social-outline" size={14} color="#102D24" />
+          <Text style={{ fontSize: 11, fontWeight: '900', color: '#102D24' }}>Share</Text>
         </TouchableOpacity>
         <TouchableOpacity
           onPress={() => {

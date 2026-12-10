@@ -823,7 +823,7 @@ export default function OrganizerDashboardPage() {
       if (acc) {
         const matchLabel = targetFx ? `${targetFx.matchNumber}: ${targetFx.team1} vs ${targetFx.team2}` : fixtureId;
         await supabase
-          .from('managed_accounts')
+          .from('organizer_managed_accounts')
           .update({ assigned_match: matchLabel })
           .eq('username', acc.username);
         setManagedAccounts((prev) =>

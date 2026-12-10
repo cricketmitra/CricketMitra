@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { Calculator, Camera, CloudRain, GitBranch, Trophy } from 'lucide-react';
 import type { Match, StandingsRow } from '@cricketmitra/shared';
 import ImageUpload from './ImageUpload';
+import { supabase, isSupabaseConfigured } from '../lib/supabaseClient';
 
 interface TournamentEnhancementsProps {
   tournamentName: string;
@@ -365,7 +366,15 @@ export default function TournamentEnhancements({
             onChange={(url) => {
               setSponsorBannerUrl(url);
               try {
-                if (url) localStorage.setItem('cricketmitra_sponsor_banner', url);
+                if (url) {
+                  localStorage.setItem('cricketmitra_sponsor_banner', url);
+                  if (isSupabaseConfigured && supabase) {
+                    void supabase.from('platform_settings').upsert({
+                      key: 'broadcast_sponsor_default',
+                      value: { logoUrl: url, name: tournamentName, updated_at: new Date().toISOString() },
+                    });
+                  }
+                }
               } catch {
                 // ignore storage errors
               }

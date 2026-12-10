@@ -1,10 +1,10 @@
 {
-  "versionCode": 101,
-  "versionName": "1.1.0",
+  "versionCode": 102,
+  "versionName": "1.1.1",
   "apkUrl": "https://cricketmitra.vercel.app/download",
   "changelog": [
-    "Broadcast Guide Modal, Innings Break Overlay (?mode=break), Quick YouTube Live Attach & Digital Toss Coin Flip",
-    "Scorer Auto-Prompt Next Batter, Undo Confirmation + Audit Log, Sync Now, DLS & Super Over Flow",
-    "Organizer Knockout Bracket Generator, Fair-Play Incident Log, Print Match Summary, Team Availability Poll, Smart Filters, Fan Poll & Admin Health Digest"
+    "Supabase audit fixes: fixed scorer fixture assignment table (organizer_managed_accounts) & removed dead users query",
+    "Android Live Screen: auto-loads attached YouTube Live stream from Supabase & live CRR ticker",
+    "Web & Android Scorer: Man of the Match MVP auto-suggestion, WhatsApp Live Score share, & Supabase-synced Sponsor Overlay logo"
   ]
 }

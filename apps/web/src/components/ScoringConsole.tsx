@@ -10,6 +10,7 @@ import {
   formatOvers,
   calculateDlsTarget,
   createSuperOverConfig,
+  calculatePlayerMVPPoints,
 } from '@cricketmitra/shared';
 import { updateScoreSnapshot, completeMatchAndStandingsInDb, supabase, isSupabaseConfigured } from '../lib/supabaseClient';
 import {
@@ -31,6 +32,8 @@ import {
   CloudRain,
   Coins,
   Flame,
+  Award,
+  Share2,
 } from 'lucide-react';
 import Link from 'next/link';
 import { getCurrentSession, UserSession } from '../lib/authService';
@@ -58,6 +61,8 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
   const [dlsTargetPreview, setDlsTargetPreview] = useState<number | null>(null);
   const [dlsOversLost, setDlsOversLost] = useState('4');
   const [ballAuditLog, setBallAuditLog] = useState<string[]>([]);
+  const [showMvpModal, setShowMvpModal] = useState(false);
+  const [selectedMotm, setSelectedMotm] = useState<string | null>(null);
   const [showWicketModal, setShowWicketModal] = useState(false);
   const [selectedDismissal, setSelectedDismissal] = useState<DismissalType>('bowled');
   const [fielderName, setFielderName] = useState('');
@@ -426,6 +431,35 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
             >
               <CloudRain size={13} />
               <span>DLS / Super Over</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowMvpModal(true)}
+              className="flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full border bg-amber-900/80 text-amber-200 border-amber-700 hover:bg-amber-800 transition-colors cursor-pointer"
+            >
+              <Award size={13} />
+              <span>MOTM</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                const msg = encodeURIComponent(
+                  `🏏 *LIVE SCORE — ${snapshot.batting_team_name} vs ${snapshot.bowling_team_name}*\n` +
+                    `Score: *${snapshot.total_runs}/${snapshot.total_wickets}* (${snapshot.overs_formatted}/${snapshot.max_overs} ov) • CRR: ${snapshot.current_run_rate}\n` +
+                    `★ ${snapshot.current_striker.player_name}: ${snapshot.current_striker.runs} (${snapshot.current_striker.balls})\n` +
+                    `${snapshot.current_non_striker.player_name}: ${snapshot.current_non_striker.runs} (${snapshot.current_non_striker.balls})\n` +
+                    `🎳 ${snapshot.current_bowler.player_name}: ${snapshot.current_bowler.wickets}-${snapshot.current_bowler.runs_conceded}\n` +
+                    `Last 6: ${snapshot.recent_balls.slice(-6).join(' • ') || '-'}\n\n` +
+                    `Live Scorecard: ${window.location.origin}/match/${snapshot.match_id}`
+                );
+                window.open(`https://wa.me/?text=${msg}`, '_blank');
+              }}
+              className="flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full border bg-emerald-800/80 text-emerald-100 border-emerald-600 hover:bg-emerald-700 transition-colors cursor-pointer"
+            >
+              <Share2 size={13} />
+              <span>WhatsApp Update</span>
             </button>
 
             <button
@@ -1315,6 +1349,111 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
           </div>
         </div>
       )}
+
+      {/* Man of the Match Auto-Suggestion Modal */}
+      {showMvpModal && (() => {
+        const candidates = [
+          {
+            name: snapshot.current_striker.player_name,
+            team: snapshot.batting_team_name,
+            mvp: calculatePlayerMVPPoints({
+              playerId: snapshot.current_striker.player_id,
+              playerName: snapshot.current_striker.player_name,
+              teamId: 'bat-team',
+              teamName: snapshot.batting_team_name,
+              batting: {
+                runs: snapshot.current_striker.runs,
+                balls: snapshot.current_striker.balls,
+                fours: snapshot.current_striker.fours,
+                sixes: snapshot.current_striker.sixes,
+                isOut: false,
+              },
+            }),
+          },
+          {
+            name: snapshot.current_non_striker.player_name,
+            team: snapshot.batting_team_name,
+            mvp: calculatePlayerMVPPoints({
+              playerId: snapshot.current_non_striker.player_id,
+              playerName: snapshot.current_non_striker.player_name,
+              teamId: 'bat-team',
+              teamName: snapshot.batting_team_name,
+              batting: {
+                runs: snapshot.current_non_striker.runs,
+                balls: snapshot.current_non_striker.balls,
+                fours: snapshot.current_non_striker.fours,
+                sixes: snapshot.current_non_striker.sixes,
+                isOut: false,
+              },
+            }),
+          },
+          {
+            name: snapshot.current_bowler.player_name,
+            team: snapshot.bowling_team_name,
+            mvp: calculatePlayerMVPPoints({
+              playerId: snapshot.current_bowler.player_id,
+              playerName: snapshot.current_bowler.player_name,
+              teamId: 'bowl-team',
+              teamName: snapshot.bowling_team_name,
+              bowling: {
+                overs: Number(snapshot.current_bowler.overs_formatted) || 1,
+                maidens: snapshot.current_bowler.maidens,
+                runsConceded: snapshot.current_bowler.runs_conceded,
+                wickets: snapshot.current_bowler.wickets,
+                dotBalls: 0,
+              },
+            }),
+          },
+        ].sort((a, b) => b.mvp.totalPoints - a.mvp.totalPoints);
+
+        return (
+          <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+            <div className="bg-white rounded-3xl p-6 max-w-md w-full space-y-4 shadow-2xl">
+              <h3 className="text-lg font-black text-[#102D24]">Man of the Match (MVP Auto-Suggestion)</h3>
+              <p className="text-xs text-slate-500">
+                Top performers ranked automatically by CricketMitra MVP points. Tap to award Man of the Match:
+              </p>
+              <div className="space-y-2 text-xs">
+                {candidates.map((c, idx) => (
+                  <button
+                    key={c.name + idx}
+                    type="button"
+                    onClick={async () => {
+                      setSelectedMotm(c.name);
+                      if (isSupabaseConfigured && supabase) {
+                        await supabase.from('platform_settings').upsert({
+                          key: `match_motm_${snapshot.match_id}`,
+                          value: { player: c.name, team: c.team, points: c.mvp.totalPoints },
+                        });
+                      }
+                      setShowMvpModal(false);
+                      setLastActionMessage(`🏆 Man of the Match Awarded: ${c.name} (${c.mvp.totalPoints} MVP pts)`);
+                    }}
+                    className={`w-full p-3 rounded-2xl border text-left flex items-center justify-between cursor-pointer ${
+                      selectedMotm === c.name ? 'bg-amber-50 border-amber-400' : 'bg-slate-50 border-slate-200 hover:border-emerald-400'
+                    }`}
+                  >
+                    <div>
+                      <div className="font-black text-[#102D24]">#{idx + 1} {c.name}</div>
+                      <div className="text-[11px] text-slate-500">{c.team} • {c.mvp.highlightText || 'Active Performer'}</div>
+                    </div>
+                    <span className="px-2.5 py-1 rounded-full bg-[#102D24] text-[#F4B942] font-black text-[11px]">
+                      {c.mvp.totalPoints} pts
+                    </span>
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowMvpModal(false)}
+                className="w-full py-2 bg-slate-100 text-slate-700 font-bold rounded-xl text-xs"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        );
+      })()}
 
       {playerEditTarget && (
         <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">

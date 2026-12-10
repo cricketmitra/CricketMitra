@@ -674,27 +674,6 @@ export async function loginWithVerifiedEmailAsync(
         saveSession(session);
         return { success: true, session };
       }
-
-      const { data: usersData } = await supabase
-        .from('users')
-        .select('id, name, email, phone, role')
-        .ilike('email', safeEmail)
-        .limit(1);
-
-      if (usersData && usersData.length > 0) {
-        const u = usersData[0] as { id: string; name?: string; email?: string; phone?: string; role?: UserRole };
-        const session: UserSession = {
-          id: u.id,
-          loginId: u.email || cleanEmail,
-          name: u.name || cleanEmail.split('@')[0],
-          role: u.role || 'player',
-          phone: u.phone,
-          email: u.email || cleanEmail,
-          authenticatedAt: new Date().toISOString(),
-        };
-        saveSession(session);
-        return { success: true, session };
-      }
     } catch (err) {
       console.warn('Supabase email OTP login lookup error:', err);
     }
