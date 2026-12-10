@@ -1,10 +1,10 @@
 {
-  "versionCode": 102,
-  "versionName": "1.1.1",
+  "versionCode": 103,
+  "versionName": "1.1.2",
   "apkUrl": "https://cricketmitra.vercel.app/download",
   "changelog": [
-    "Supabase audit fixes: fixed scorer fixture assignment table (organizer_managed_accounts) & removed dead users query",
-    "Android Live Screen: auto-loads attached YouTube Live stream from Supabase & live CRR ticker",
-    "Web & Android Scorer: Man of the Match MVP auto-suggestion, WhatsApp Live Score share, & Supabase-synced Sponsor Overlay logo"
+    "Admin DB Schema & Migrations Auto-Check (/api/admin/schema-check)",
+    "Web & Android Scorer 1-Tap Match JSON Backup Export",
+    "Organizer WhatsApp All Captains Broadcast & Printable Spectator QR Poster"
   ]
 }

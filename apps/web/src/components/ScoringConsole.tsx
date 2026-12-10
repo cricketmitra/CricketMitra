@@ -34,6 +34,7 @@ import {
   Flame,
   Award,
   Share2,
+  Download,
 } from 'lucide-react';
 import Link from 'next/link';
 import { getCurrentSession, UserSession } from '../lib/authService';
@@ -482,6 +483,32 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
             >
               <RefreshCw size={12} className={syncingNow ? 'animate-spin' : ''} />
               <span>{pendingSyncCount > 0 ? `Sync Now (${pendingSyncCount})` : 'Sync Now'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                const backupPayload = {
+                  exportedAt: new Date().toISOString(),
+                  matchId: snapshot.match_id,
+                  snapshot,
+                  historyCount: history.length,
+                  history,
+                };
+                const blob = new Blob([JSON.stringify(backupPayload, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `cricketmitra-match-${snapshot.match_id}.json`;
+                a.click();
+                URL.revokeObjectURL(url);
+                setLastActionMessage(`💾 Match JSON backup exported (${new Date().toLocaleTimeString('en-IN')})`);
+              }}
+              className="flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-emerald-100 border border-white/20 cursor-pointer"
+              title="Download offline JSON backup of this match"
+            >
+              <Download size={12} />
+              <span>Export JSON</span>
             </button>
           </div>
         </div>

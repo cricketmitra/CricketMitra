@@ -2908,6 +2908,39 @@ export default function AdminCMSPage() {
                       setHealthLoading(true);
                       setHealthTestMsg(null);
                       try {
+                        const res = await fetch('/api/admin/schema-check', { cache: 'no-store' });
+                        const data = await res.json();
+                        if (res.ok && data?.success) {
+                          const missingCols = (data.missingOptionalColumns || [])
+                            .map((c: any) => `${c.table}.${c.column} (${c.migration})`)
+                            .join(', ');
+                          setHealthTestMsg(
+                            missingCols
+                              ? `Core tables OK (${data.tablesChecked}/${data.tablesChecked}). Optional migrations pending: ${missingCols}`
+                              : `All ${data.tablesChecked} tables & ${data.columnsChecked} optional columns verified in Supabase!`
+                          );
+                        } else {
+                          setHealthTestMsg(
+                            `Schema check warning: missing tables [${(data?.missingTables || []).join(', ')}]`
+                          );
+                        }
+                      } catch {
+                        setHealthTestMsg('Network error running schema check.');
+                      } finally {
+                        setHealthLoading(false);
+                      }
+                    }}
+                    className="bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 text-xs font-bold px-3.5 py-2 rounded-xl cursor-pointer disabled:opacity-60"
+                  >
+                    Check DB Schema
+                  </button>
+                  <button
+                    type="button"
+                    disabled={healthLoading}
+                    onClick={async () => {
+                      setHealthLoading(true);
+                      setHealthTestMsg(null);
+                      try {
                         const res = await fetch('/api/admin/digest', { method: 'POST' });
                         const data = await res.json();
                         if (res.ok && data?.success) {

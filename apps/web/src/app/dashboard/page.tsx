@@ -103,6 +103,7 @@ export default function OrganizerDashboardPage() {
   const [disputeTeamName, setDisputeTeamName] = useState('');
   const [disputeDetails, setDisputeDetails] = useState('');
   const [disputeSaving, setDisputeSaving] = useState(false);
+  const [qrPosterFixture, setQrPosterFixture] = useState<{ id: string; title: string; venue: string; date: string } | null>(null);
   const [rainDlsModalOpen, setRainDlsModalOpen] = useState(false);
   const [prizeKitModalOpen, setPrizeKitModalOpen] = useState(false);
   const [tossModalOpen, setTossModalOpen] = useState(false);
@@ -1973,6 +1974,27 @@ export default function OrganizerDashboardPage() {
                     <Mail size={14} />
                     <span>Broadcast Schedule via Email</span>
                   </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const captainList = teamApplications
+                          .filter((t) => t.status === 'approved' && t.phone)
+                          .map((t) => `• ${t.teamName} (${t.manager}: ${t.phone})`)
+                          .join('\n');
+                        const scheduleLines = fixtures
+                          .slice(0, 8)
+                          .map((fx) => `${fx.matchNumber}: ${fx.team1} vs ${fx.team2} (${fx.date} • ${fx.venue})`)
+                          .join('\n');
+                        const msg = encodeURIComponent(
+                          `🏏 *${organizerClubName} — Official Captains Schedule Notice*\n\n${scheduleLines || 'Fixtures updated on CricketMitra!'}\n\n${captainList ? `Approved Captains:\n${captainList}\n\n` : ''}Check live scores & rules on CricketMitra!`
+                        );
+                        window.open(`https://wa.me/?text=${msg}`, '_blank');
+                      }}
+                      className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <MessageCircle size={14} />
+                      <span>WhatsApp All Captains</span>
+                    </button>
                   </div>
                 </div>
 
@@ -2051,6 +2073,22 @@ export default function OrganizerDashboardPage() {
                             </button>
                           </>
                         )}
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setQrPosterFixture({
+                              id: fx.id,
+                              title: `${fx.team1} vs ${fx.team2}`,
+                              venue: fx.venue,
+                              date: fx.date,
+                            })
+                          }
+                          className="bg-slate-100 hover:bg-slate-200 text-[#102D24] font-bold px-3 py-2 rounded-xl text-xs cursor-pointer"
+                          title="Printable QR Poster for Ground Spectators"
+                        >
+                          📱 QR Poster
+                        </button>
 
                         <select
                           value={fx.scorer}
@@ -3533,6 +3571,49 @@ export default function OrganizerDashboardPage() {
           )}
         </main>
       </div>
+
+      {/* Spectator QR Poster Modal */}
+      {qrPosterFixture && (
+        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl p-6 max-w-sm w-full text-center space-y-4 shadow-2xl border-2 border-[#102D24]">
+            <div className="text-[11px] font-black uppercase tracking-widest text-[#16A36A]">
+              Scan For Live Match Scorecard
+            </div>
+            <h3 className="text-xl font-black text-[#102D24]">{qrPosterFixture.title}</h3>
+            <p className="text-xs text-slate-500">📍 {qrPosterFixture.venue} • {qrPosterFixture.date}</p>
+            <div className="flex justify-center py-2">
+              <img
+                src={`https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(
+                  `https://cricketmitra.vercel.app/match/${qrPosterFixture.id}`
+                )}`}
+                alt="Live Match QR Code"
+                width={220}
+                height={220}
+                className="rounded-2xl border border-slate-200 p-2 bg-white"
+              />
+            </div>
+            <p className="text-[11px] font-mono text-slate-500 break-all">
+              cricketmitra.vercel.app/match/{qrPosterFixture.id}
+            </p>
+            <div className="flex gap-2 print:hidden">
+              <button
+                type="button"
+                onClick={() => setQrPosterFixture(null)}
+                className="flex-1 py-2.5 bg-slate-100 text-slate-700 font-bold rounded-xl text-xs"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="flex-1 py-2.5 bg-[#102D24] text-white font-bold rounded-xl text-xs cursor-pointer"
+              >
+                🖨️ Print Poster
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Fair-Play / Dispute Incident Modal */}
       {disputeModalOpen && (

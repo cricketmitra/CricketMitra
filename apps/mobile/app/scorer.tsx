@@ -1139,15 +1139,35 @@ export default function MobileScorerScreen() {
         </View>
       </View>
 
-      {/* Sync Footer */}
-      <TouchableOpacity style={styles.syncFooterBtn} onPress={handleSyncNow}>
-        <Ionicons name="cloud-upload" size={18} color="#FFFFFF" />
-        <Text style={styles.syncFooterText}>
-          {pendingSync > 0
-            ? `Sync ${pendingSync} Offline Deliveries to Server`
-            : 'All Deliveries Synced with Central Server'}
-        </Text>
-      </TouchableOpacity>
+      {/* Sync Footer & Offline JSON Backup */}
+      <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
+        <TouchableOpacity style={[styles.syncFooterBtn, { flex: 1 }]} onPress={handleSyncNow}>
+          <Ionicons name="cloud-upload" size={18} color="#FFFFFF" />
+          <Text style={styles.syncFooterText}>
+            {pendingSync > 0
+              ? `Sync ${pendingSync} Offline`
+              : 'All Synced'}
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.syncFooterBtn, { backgroundColor: '#102D24', paddingHorizontal: 14 }]}
+          onPress={() => {
+            const payload = JSON.stringify({
+              exportedAt: new Date().toISOString(),
+              matchId: selectedMatchId,
+              runs,
+              wickets,
+              overs: `${Math.floor(balls / 6)}.${balls % 6}`,
+              recentOverBalls,
+              fowList,
+            });
+            Share.share({ message: `CricketMitra Match Backup JSON:\n${payload}` });
+          }}
+        >
+          <Ionicons name="download-outline" size={18} color="#F4B942" />
+          <Text style={styles.syncFooterText}>Backup</Text>
+        </TouchableOpacity>
+      </View>
 
       <View style={{ height: 30 }} />
 
