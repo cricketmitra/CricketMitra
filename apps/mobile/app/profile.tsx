@@ -517,7 +517,7 @@ export default function MobileProfileScreen() {
                 }}
                 value={editLocality}
                 onChangeText={setEditLocality}
-                placeholder="e.g. Sarotiya, Mahagama (Godda)"
+                placeholder="Enter city or locality"
               />
               <TouchableOpacity
                 style={[styles.switchRoleBtn, { justifyContent: 'center', marginBottom: 16 }]}
@@ -768,7 +768,7 @@ export default function MobileProfileScreen() {
                   marginBottom: 8,
                   color: '#0F172A',
                 }}
-                placeholder="Search by Name, Phone or City (e.g. Vicky, Sarotiya)"
+                placeholder="Search by player name, phone, or city"
                 value={newPlayerName}
                 onChangeText={async (txt) => {
                   setNewPlayerName(txt);
@@ -1244,7 +1244,7 @@ export default function MobileProfileScreen() {
                       marginBottom: 8,
                       color: '#0F172A',
                     }}
-                    placeholder="e.g. Sanjay Kumar"
+                    placeholder="Enter full name"
                     value={regFullName}
                     onChangeText={setRegFullName}
                   />
@@ -1262,7 +1262,7 @@ export default function MobileProfileScreen() {
                       marginBottom: 8,
                       color: '#0F172A',
                     }}
-                    placeholder={regAccountRole === 'team_manager' ? 'e.g. Sarotiya Strikers' : 'e.g. Royal Youth Cricket Club'}
+                    placeholder={regAccountRole === 'team_manager' ? 'Enter team name' : 'Enter club or organization name'}
                     value={regClubName}
                     onChangeText={setRegClubName}
                   />
@@ -1278,7 +1278,7 @@ export default function MobileProfileScreen() {
                       marginBottom: 8,
                       color: '#0F172A',
                     }}
-                    placeholder="e.g. 9876543211"
+                    placeholder="Enter 10-digit mobile number"
                     value={regPhone}
                     onChangeText={setRegPhone}
                     keyboardType="phone-pad"
@@ -1295,7 +1295,7 @@ export default function MobileProfileScreen() {
                       marginBottom: 8,
                       color: '#0F172A',
                     }}
-                    placeholder="e.g. organizer@sarotiya.com"
+                    placeholder="Enter email address"
                     value={regUsername}
                     onChangeText={setRegUsername}
                     autoCapitalize="none"
@@ -1395,7 +1395,7 @@ export default function MobileProfileScreen() {
                       marginBottom: 8,
                       color: '#0F172A',
                     }}
-                    placeholder="e.g. organizer@sarotiya.com"
+                    placeholder="Enter email address"
                     value={forgotEmail}
                     onChangeText={setForgotEmail}
                     autoCapitalize="none"
@@ -1538,7 +1538,7 @@ export default function MobileProfileScreen() {
                       marginBottom: 8,
                       color: '#0F172A',
                     }}
-                    placeholder="e.g. organizer@sarotiya.com or 9876543210"
+                    placeholder="Enter email or mobile number"
                     value={loginId}
                     onChangeText={setLoginId}
                     autoCapitalize="none"
@@ -1619,7 +1619,7 @@ export default function MobileProfileScreen() {
                       marginBottom: 8,
                       color: '#0F172A',
                     }}
-                    placeholder="e.g. organizer@sarotiya.com"
+                    placeholder="Enter email address"
                     value={loginEmail}
                     onChangeText={setLoginEmail}
                     autoCapitalize="none"
@@ -1743,14 +1743,14 @@ export default function MobileProfileScreen() {
               <Text style={styles.toolSub}>Scorer Full Name *</Text>
               <TextInput
                 style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, color: '#0F172A' }}
-                placeholder="e.g. Rahul Ansari"
+                placeholder="Enter scorer full name"
                 value={scorerName}
                 onChangeText={setScorerName}
               />
               <Text style={styles.toolSub}>Scorer Email ID *</Text>
               <TextInput
                 style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, color: '#0F172A' }}
-                placeholder="e.g. scorer.rahul@gmail.com"
+                placeholder="Enter scorer email address"
                 value={scorerUsername}
                 onChangeText={setScorerUsername}
                 autoCapitalize="none"
@@ -1767,7 +1767,7 @@ export default function MobileProfileScreen() {
               <Text style={styles.toolSub}>WhatsApp / Mobile</Text>
               <TextInput
                 style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, color: '#0F172A' }}
-                placeholder="+91 98765 43210"
+                placeholder="Enter 10-digit mobile number"
                 value={scorerPhone}
                 onChangeText={setScorerPhone}
                 keyboardType="phone-pad"
@@ -1775,7 +1775,7 @@ export default function MobileProfileScreen() {
               <Text style={styles.toolSub}>Tournament Name</Text>
               <TextInput
                 style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 12, color: '#0F172A' }}
-                placeholder="e.g. Sarotiya Premier League"
+                placeholder="Enter tournament name"
                 value={scorerTournament}
                 onChangeText={setScorerTournament}
               />
@@ -2328,14 +2328,14 @@ export default function MobileProfileScreen() {
               <Text style={styles.toolSub}>Team A Name *</Text>
               <TextInput
                 style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, color: '#0F172A' }}
-                placeholder="e.g. Sarotiya Super Kings"
+                placeholder="Enter Team A name"
                 value={matchTeamA}
                 onChangeText={setMatchTeamA}
               />
               <Text style={styles.toolSub}>Team B Name *</Text>
               <TextInput
                 style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, color: '#0F172A' }}
-                placeholder="e.g. Mahagama Royals"
+                placeholder="Enter Team B name"
                 value={matchTeamB}
                 onChangeText={setMatchTeamB}
               />
@@ -2348,7 +2348,7 @@ export default function MobileProfileScreen() {
               <Text style={styles.toolSub}>Field Umpire(s) Name (Optional — No ID Needed)</Text>
               <TextInput
                 style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, color: '#0F172A' }}
-                placeholder="e.g. Virendra Paswan & Rajesh Soren"
+                placeholder="Enter umpire names"
                 value={matchUmpires}
                 onChangeText={setMatchUmpires}
               />

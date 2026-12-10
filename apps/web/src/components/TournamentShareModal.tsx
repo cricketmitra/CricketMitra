@@ -267,7 +267,7 @@ _क्रिकेटमित्र • आपका क्रिकेट, �
           <form onSubmit={sendToSpecificCaptain} className="pt-2 border-t border-slate-100 flex items-center gap-2">
             <input
               type="tel"
-              placeholder="Send direct to Captain's Mobile (e.g. 9876543210)"
+              placeholder="Enter captain 10-digit mobile number"
               value={customCaptainPhone}
               onChange={(e) => setCustomCaptainPhone(e.target.value)}
               className="flex-1 text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#16A36A]"

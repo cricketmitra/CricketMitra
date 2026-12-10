@@ -279,7 +279,7 @@ export default function RegisterPage() {
                   required
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  placeholder="e.g. Sanjay Kumar"
+                  placeholder="Enter your full name"
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:border-[#16A36A] focus:ring-1 focus:ring-[#16A36A] bg-white font-medium"
                 />
               </div>
@@ -313,7 +313,7 @@ export default function RegisterPage() {
                   required
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  placeholder="e.g. 9876543211"
+                  placeholder="Enter 10-digit mobile number"
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:border-[#16A36A] focus:ring-1 focus:ring-[#16A36A] bg-white font-medium"
                 />
               </div>
@@ -345,7 +345,7 @@ export default function RegisterPage() {
                   required
                   value={emailOrUsername}
                   onChange={(e) => setEmailOrUsername(e.target.value)}
-                  placeholder="e.g. organizer@sarotiya.com"
+                  placeholder="Enter your email address"
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:border-[#16A36A] focus:ring-1 focus:ring-[#16A36A] bg-white font-mono font-bold"
                 />
               </div>
@@ -417,7 +417,7 @@ export default function RegisterPage() {
                 required
                 value={locality}
                 onChange={(e) => setLocality(e.target.value)}
-                placeholder="e.g. Gandhi Maidan, Sarotiya, Mahagama"
+                placeholder="Enter your ground or city locality"
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:border-[#16A36A] focus:ring-1 focus:ring-[#16A36A] bg-white font-medium"
               />
             </div>

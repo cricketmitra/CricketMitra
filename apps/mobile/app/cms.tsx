@@ -250,7 +250,7 @@ export default function MobileCmsScreen({
             style={styles.input}
             value={editLocality}
             onChangeText={setEditLocality}
-            placeholder="e.g. Sarotiya, Mahagama (Godda)"
+            placeholder="Enter city or locality"
           />
           <TouchableOpacity
             style={styles.primaryBtn}

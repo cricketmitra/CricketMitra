@@ -608,7 +608,7 @@ export default function TournamentTeamRegisterPage() {
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Sarotiya Super Kings"
+                  placeholder="Enter your team name"
                   value={teamName}
                   onChange={(e) => setTeamName(e.target.value)}
                   className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
@@ -636,7 +636,7 @@ export default function TournamentTeamRegisterPage() {
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Sarotiya, Mahagama"
+                    placeholder="Enter city, village, or locality"
                     value={villageLocality}
                     onChange={(e) => setVillageLocality(e.target.value)}
                     className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
@@ -685,7 +685,7 @@ export default function TournamentTeamRegisterPage() {
               <input
                 type="text"
                 required
-                placeholder="e.g. Aman Kumar"
+                placeholder="Enter captain full name"
                 value={captainName}
                 onChange={(e) => setCaptainName(e.target.value)}
                 className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
@@ -698,7 +698,7 @@ export default function TournamentTeamRegisterPage() {
               <input
                 type="tel"
                 required
-                placeholder="e.g. +91 98765 43213"
+                placeholder="Enter 10-digit mobile number"
                 value={captainPhone}
                 onChange={(e) => setCaptainPhone(e.target.value)}
                 className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
@@ -710,7 +710,7 @@ export default function TournamentTeamRegisterPage() {
               </label>
               <input
                 type="email"
-                placeholder="e.g. captain@gmail.com"
+                placeholder="Enter captain email address"
                 value={captainEmail}
                 onChange={(e) => setCaptainEmail(e.target.value)}
                 className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
@@ -722,7 +722,7 @@ export default function TournamentTeamRegisterPage() {
               </label>
               <input
                 type="text"
-                placeholder="e.g. Sanjay Verma"
+                placeholder="Enter manager full name (optional)"
                 value={managerName}
                 onChange={(e) => setManagerName(e.target.value)}
                 className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
@@ -734,7 +734,7 @@ export default function TournamentTeamRegisterPage() {
               </label>
               <input
                 type="tel"
-                placeholder="e.g. +91 98765 43211"
+                placeholder="Enter manager mobile number (optional)"
                 value={managerPhone}
                 onChange={(e) => setManagerPhone(e.target.value)}
                 className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
@@ -1030,7 +1030,7 @@ export default function TournamentTeamRegisterPage() {
                     <input
                       type="text"
                       required
-                      placeholder="e.g. 431289012345 or UPI reference"
+                      placeholder="Enter 12-digit UPI UTR / reference ID"
                       value={utrNumber}
                       onChange={(e) => setUtrNumber(e.target.value)}
                       className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-mono font-bold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"

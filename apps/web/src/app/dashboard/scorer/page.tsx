@@ -87,7 +87,7 @@ export default function ScorerDashboardPage() {
   const [scorerSettingsSaved, setScorerSettingsSaved] = useState(false);
 
   // Active match setup state (Toss & Decision)
-  const [tossWinner, setTossWinner] = useState('Mahagama Royals');
+  const [tossWinner, setTossWinner] = useState('');
   const [tossDecision, setTossDecision] = useState<'bat' | 'bowl'>('bat');
 
   const [liveAssignedMatches, setLiveAssignedMatches] = useState<Array<{

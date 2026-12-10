@@ -54,7 +54,7 @@ export default function ContactPage() {
               <label className="block font-bold text-slate-600 mb-1">Phone Number</label>
               <input
                 type="tel"
-                placeholder="+91 98765 43210"
+                placeholder="Enter 10-digit mobile number"
                 className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:border-[#16A36A]"
               />
             </div>

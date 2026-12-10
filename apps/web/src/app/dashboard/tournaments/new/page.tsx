@@ -649,7 +649,7 @@ export default function NewTournamentPage() {
                     <input
                       type="text"
                       required
-                      placeholder="e.g. Sanjay Kumar Verma"
+                      placeholder="Enter organizer full name"
                       value={organizerName}
                       onChange={(e) => setOrganizerName(e.target.value)}
                       className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
@@ -662,7 +662,7 @@ export default function NewTournamentPage() {
                     <input
                       type="text"
                       required
-                      placeholder="e.g. Sarotiya Youth Cricket Club"
+                      placeholder="Enter club or association name"
                       value={clubName}
                       onChange={(e) => setClubName(e.target.value)}
                       className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
@@ -678,7 +678,7 @@ export default function NewTournamentPage() {
                     <input
                       type="tel"
                       required
-                      placeholder="+91 98765 43211"
+                      placeholder="Enter 10-digit mobile number"
                       value={organizerPhone}
                       onChange={(e) => setOrganizerPhone(e.target.value)}
                       className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
@@ -691,7 +691,7 @@ export default function NewTournamentPage() {
                     <input
                       type="text"
                       required
-                      placeholder="e.g. spl_organizer or email"
+                      placeholder="Enter email or mobile number"
                       value={organizerLoginId}
                       onChange={(e) => setOrganizerLoginId(e.target.value)}
                       className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
@@ -814,7 +814,7 @@ export default function NewTournamentPage() {
               <input
                 type="text"
                 required
-                placeholder="e.g. Sarotiya Premier League 2026 (SPL Season 4)"
+                placeholder="Enter official tournament title"
                 value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                 className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-bold text-[#102D24] focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
@@ -829,7 +829,7 @@ export default function NewTournamentPage() {
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Sarotiya, Mahagama (Godda)"
+                  placeholder="Enter city or district"
                   value={formData.locality}
                   onChange={(e) => setFormData({ ...formData, locality: e.target.value })}
                   className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
@@ -842,7 +842,7 @@ export default function NewTournamentPage() {
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Gandhi Maidan, Sarotiya"
+                  placeholder="Enter stadium or ground name"
                   value={formData.venue_name}
                   onChange={(e) => setFormData({ ...formData, venue_name: e.target.value })}
                   className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
@@ -1073,7 +1073,7 @@ export default function NewTournamentPage() {
                 <input
                   type="text"
                   required
-                  placeholder="e.g. sarotiya.sports@upi"
+                  placeholder="Enter your UPI ID (e.g. name@upi)"
                   value={formData.organizer_upi_id}
                   onChange={(e) => setFormData({ ...formData, organizer_upi_id: e.target.value })}
                   className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-mono font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"

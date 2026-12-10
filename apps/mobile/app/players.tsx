@@ -388,7 +388,7 @@ export default function MobilePlayersScreen() {
               <Text style={styles.inputLabel}>WhatsApp / Mobile Number * (Deduplication Anchor)</Text>
               <TextInput
                 style={styles.textInput}
-                placeholder="e.g. +91 98765 43210"
+                placeholder="Enter 10-digit mobile number"
                 keyboardType="phone-pad"
                 value={newPhone}
                 onChangeText={setNewPhone}
@@ -397,7 +397,7 @@ export default function MobilePlayersScreen() {
               <Text style={styles.inputLabel}>Locality / Village / District *</Text>
               <TextInput
                 style={styles.textInput}
-                placeholder="e.g. Sarotiya, Mahagama (Godda)"
+                placeholder="Enter city or locality"
                 value={newLocality}
                 onChangeText={setNewLocality}
               />

@@ -572,7 +572,7 @@ export default function MobileTournamentsScreen() {
                 <Text style={styles.inputLabel}>Team Name *</Text>
                 <TextInput
                   style={styles.textInput}
-                  placeholder="e.g. Sarotiya Warriors"
+                  placeholder="Enter team name"
                   value={teamName}
                   onChangeText={setTeamName}
                 />
@@ -588,7 +588,7 @@ export default function MobileTournamentsScreen() {
                 <Text style={styles.inputLabel}>Captain WhatsApp Number *</Text>
                 <TextInput
                   style={styles.textInput}
-                  placeholder="e.g. +91 98765 43210"
+                  placeholder="Enter 10-digit mobile number"
                   keyboardType="phone-pad"
                   value={captainPhone}
                   onChangeText={setCaptainPhone}
@@ -597,7 +597,7 @@ export default function MobileTournamentsScreen() {
                 <Text style={styles.inputLabel}>Captain Login ID (For Team Management)</Text>
                 <TextInput
                   style={styles.textInput}
-                  placeholder="e.g. captain_sarotiya"
+                  placeholder="Enter email or mobile number"
                   autoCapitalize="none"
                   value={captainLoginId}
                   onChangeText={setCaptainLoginId}
@@ -619,7 +619,7 @@ export default function MobileTournamentsScreen() {
                 </Text>
                 <TextInput
                   style={styles.textInput}
-                  placeholder="e.g. 431289012345 (Leave empty for Cash on Ground)"
+                  placeholder="Enter 12-digit UPI UTR (or leave blank for cash)"
                   value={utrNumber}
                   onChangeText={setUtrNumber}
                 />

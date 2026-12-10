@@ -827,7 +827,7 @@ export default function TeamCaptainDashboardPage() {
                     rows={4}
                     value={bulkSquadText}
                     onChange={(e) => setBulkSquadText(e.target.value)}
-                    placeholder={'Aman Kumar, Batsman, Right-Hand, 7\nRahul Singh, Bowler, Right-Hand, 18\nImran Khan, All-Rounder, Left-Hand, 45'}
+                    placeholder={'Player 1, Batsman, Right-Hand, 7\nPlayer 2, Bowler, Right-Hand, 18\nPlayer 3, All-Rounder, Left-Hand, 45'}
                     className="w-full p-3 rounded-xl border border-blue-200 bg-white font-mono text-xs"
                   />
                   <div className="flex gap-2">

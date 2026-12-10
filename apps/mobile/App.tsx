@@ -437,7 +437,7 @@ export default function App() {
                         padding: 12,
                         color: '#0F172A',
                       }}
-                      placeholder="e.g. host.godda@cricketmitra.in or +91..."
+                      placeholder="Enter email or mobile number"
                       value={gateLoginId}
                       onChangeText={setGateLoginId}
                       autoCapitalize="none"
@@ -516,7 +516,7 @@ export default function App() {
                         padding: 12,
                         color: '#0F172A',
                       }}
-                      placeholder="e.g. host.godda@cricketmitra.in"
+                      placeholder="Enter registered email address"
                       value={gateEmail}
                       onChangeText={setGateEmail}
                       autoCapitalize="none"

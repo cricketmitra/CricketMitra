@@ -240,7 +240,7 @@ function LoginFormContent() {
                     required
                     value={loginId}
                     onChange={(e) => setLoginId(e.target.value)}
-                    placeholder="e.g. name@domain.com or 9876543210"
+                    placeholder="Enter email or 10-digit mobile number"
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:border-[#16A36A] focus:ring-1 focus:ring-[#16A36A]"
                   />
                   <p className="text-[11px] text-slate-400 mt-1">
@@ -290,7 +290,7 @@ function LoginFormContent() {
                       required
                       value={emailInput}
                       onChange={(e) => setEmailInput(e.target.value)}
-                      placeholder="e.g. organizer@sarotiya.com"
+                      placeholder="Enter your registered email address"
                       className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:border-[#16A36A] focus:ring-1 focus:ring-[#16A36A]"
                     />
                   </div>

@@ -1027,7 +1027,7 @@ export default function AdminCMSPage() {
                 required
                 value={inputLoginId}
                 onChange={(e) => setInputLoginId(e.target.value)}
-                placeholder="admin or admin@cricketmitra.in"
+                placeholder="Enter admin email address"
                 className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
               />
             </div>
@@ -2112,7 +2112,7 @@ export default function AdminCMSPage() {
                       <input
                         type="text"
                         required
-                        placeholder="e.g. Sarotiya Super Kings"
+                        placeholder="Enter Team 1 name"
                         value={newMatch.team1}
                         onChange={(e) => setNewMatch({ ...newMatch, team1: e.target.value })}
                         className="w-full px-3 py-2 rounded-xl border border-slate-300"
@@ -2123,7 +2123,7 @@ export default function AdminCMSPage() {
                       <input
                         type="text"
                         required
-                        placeholder="e.g. Mahagama Royals"
+                        placeholder="Enter Team 2 name"
                         value={newMatch.team2}
                         onChange={(e) => setNewMatch({ ...newMatch, team2: e.target.value })}
                         className="w-full px-3 py-2 rounded-xl border border-slate-300"
@@ -2304,7 +2304,7 @@ export default function AdminCMSPage() {
                       <input
                         type="text"
                         required
-                        placeholder="e.g. Kahalgaon Super Strikers"
+                        placeholder="Enter team name"
                         value={newTeam.name}
                         onChange={(e) => setNewTeam({ ...newTeam, name: e.target.value })}
                         className="w-full px-3 py-2 rounded-xl border border-slate-300"
@@ -2325,7 +2325,7 @@ export default function AdminCMSPage() {
                       <label className="block font-bold text-slate-700 mb-1">Captain / Manager Name</label>
                       <input
                         type="text"
-                        placeholder="e.g. Prince Tiwari"
+                        placeholder="Enter captain or manager name"
                         value={newTeam.manager}
                         onChange={(e) => setNewTeam({ ...newTeam, manager: e.target.value })}
                         className="w-full px-3 py-2 rounded-xl border border-slate-300"
@@ -2508,7 +2508,7 @@ export default function AdminCMSPage() {
                       <input
                         type="text"
                         required
-                        placeholder="e.g. Vicky Singh"
+                        placeholder="Enter player full name"
                         value={newPlayer.name}
                         onChange={(e) => setNewPlayer({ ...newPlayer, name: e.target.value })}
                         className="w-full px-3 py-2 rounded-xl border border-slate-300"

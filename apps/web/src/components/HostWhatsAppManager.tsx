@@ -392,7 +392,7 @@ https://cricketmitra.live/live`;
                   </label>
                   <input
                     type="tel"
-                    placeholder="e.g. 9876543210"
+                    placeholder="Enter 10-digit WhatsApp mobile number"
                     value={targetNumber}
                     onChange={(e) => setTargetNumber(e.target.value)}
                     className="w-full text-xs px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-[#16A36A]"

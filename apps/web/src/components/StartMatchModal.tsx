@@ -613,7 +613,7 @@ export function StartMatchModal({
                     type="text"
                     value={umpireNames}
                     onChange={(e) => setUmpireNames(e.target.value)}
-                    placeholder="e.g. Virendra Paswan & Rajesh Soren"
+                    placeholder="Enter umpire names"
                     className="w-full text-xs font-bold bg-white border border-slate-300 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-[#16A36A] outline-none"
                   />
                 </div>
@@ -871,7 +871,7 @@ export function StartMatchModal({
                       type="text"
                       value={striker}
                       onChange={(e) => setStriker(e.target.value)}
-                      placeholder="e.g. Aman Kumar"
+                      placeholder="Enter player name"
                       list="striker-suggestions"
                       className="w-full text-xs font-bold bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 focus:bg-white focus:ring-2 focus:ring-[#16A36A] outline-none"
                     />

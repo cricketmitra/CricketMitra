@@ -376,7 +376,7 @@ export default function TournamentEnhancements({
               type="text"
               value={sponsorBrandName}
               onChange={(e) => setSponsorBrandName(e.target.value)}
-              placeholder="Sponsor Brand Name (e.g. Godda Motors)"
+              placeholder="Enter sponsor brand name"
               className="px-3 py-2 rounded-xl border border-slate-300 bg-white font-medium text-[#102D24]"
             />
           </div>

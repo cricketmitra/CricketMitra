@@ -256,7 +256,7 @@ export function TeamTournamentEntryModal({
                   <input
                     type="text"
                     required
-                    placeholder="e.g. 408123456789 or UPI Ref / Txn ID"
+                    placeholder="Enter 12-digit UPI UTR / reference ID"
                     value={utrNumber}
                     onChange={(e) => setUtrNumber(e.target.value)}
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-mono text-xs font-bold focus:outline-none focus:border-[#16A36A]"

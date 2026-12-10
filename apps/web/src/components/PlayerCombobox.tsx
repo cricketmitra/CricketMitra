@@ -275,7 +275,7 @@ export default function PlayerCombobox({
                     type="tel"
                     value={newPhone}
                     onChange={(e) => setNewPhone(e.target.value)}
-                    placeholder="e.g. 9876543210"
+                    placeholder="Enter 10-digit mobile number"
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:border-emerald-600"
                   />
                   <p className="text-[10px] text-slate-400 mt-0.5">Used for duplicate verification.</p>
@@ -290,7 +290,7 @@ export default function PlayerCombobox({
                     required
                     value={newCity}
                     onChange={(e) => setNewCity(e.target.value)}
-                    placeholder="e.g. Mahagama, Godda"
+                    placeholder="Enter city or locality"
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold focus:outline-none focus:border-emerald-600"
                   />
                 </div>

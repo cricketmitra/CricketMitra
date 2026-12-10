@@ -2398,7 +2398,7 @@ export default function OrganizerDashboardPage() {
                           required
                           value={newOfficialForm.name}
                           onChange={(e) => handleOfficialNameChange(e.target.value)}
-                          placeholder="e.g. Md. Tariq or Rajesh Kumar"
+                          placeholder="Enter scorer full name"
                           className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#16A36A] bg-white font-medium"
                         />
                       </div>
@@ -2413,7 +2413,7 @@ export default function OrganizerDashboardPage() {
                           required
                           value={newOfficialForm.phone}
                           onChange={(e) => setNewOfficialForm((prev) => ({ ...prev, phone: e.target.value }))}
-                          placeholder="e.g. 9876543210 (for sending credentials)"
+                          placeholder="Enter 10-digit mobile number"
                           className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#16A36A] bg-white font-medium"
                         />
                       </div>
@@ -2429,7 +2429,7 @@ export default function OrganizerDashboardPage() {
                             required
                             value={newOfficialForm.username}
                             onChange={(e) => setNewOfficialForm((prev) => ({ ...prev, username: e.target.value.toLowerCase().trim() }))}
-                            placeholder="e.g. scorer.tariq@gmail.com"
+                            placeholder="Enter scorer email address"
                             className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#16A36A] bg-white font-mono font-bold"
                           />
                         </div>
@@ -3691,7 +3691,7 @@ export default function OrganizerDashboardPage() {
             <div className="space-y-3 text-xs">
               <input
                 type="text"
-                placeholder="Match (e.g. Sarotiya vs Mahagama)"
+                placeholder="Match title (e.g. Team A vs Team B)"
                 value={disputeMatchName}
                 onChange={(e) => setDisputeMatchName(e.target.value)}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300"
@@ -3859,7 +3859,7 @@ export default function OrganizerDashboardPage() {
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Sarotiya Super Kings"
+                  placeholder="Enter team name"
                   value={hostTeamForm.teamName}
                   onChange={(e) => setHostTeamForm({ ...hostTeamForm, teamName: e.target.value })}
                   className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#16A36A] font-medium"
@@ -3886,7 +3886,7 @@ export default function OrganizerDashboardPage() {
                   </label>
                   <input
                     type="text"
-                    placeholder="e.g. Sarotiya / Godda"
+                    placeholder="Enter city or locality"
                     value={hostTeamForm.locality}
                     onChange={(e) => setHostTeamForm({ ...hostTeamForm, locality: e.target.value })}
                     className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#16A36A] font-medium"
@@ -3902,7 +3902,7 @@ export default function OrganizerDashboardPage() {
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Rahul Sharma"
+                    placeholder="Enter captain full name"
                     value={hostTeamForm.captainName}
                     onChange={(e) => setHostTeamForm({ ...hostTeamForm, captainName: e.target.value })}
                     className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#16A36A] font-medium"
@@ -3914,7 +3914,7 @@ export default function OrganizerDashboardPage() {
                   </label>
                   <input
                     type="tel"
-                    placeholder="e.g. 9876543210"
+                    placeholder="Enter 10-digit mobile number"
                     value={hostTeamForm.captainPhone}
                     onChange={(e) => setHostTeamForm({ ...hostTeamForm, captainPhone: e.target.value })}
                     className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#16A36A] font-medium"
