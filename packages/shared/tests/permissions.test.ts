@@ -13,7 +13,7 @@ describe('Shared Permissions & Design Tokens', () => {
     assert.equal(normalizeRole('organizer'), 'organizer');
     assert.equal(normalizeRole('captain'), 'team_manager');
     assert.equal(normalizeRole('team_manager'), 'team_manager');
-    assert.equal(normalizeRole('umpire'), 'scorer');
+    assert.equal(normalizeRole('scorer'), 'scorer');
     assert.equal(normalizeRole('admin'), 'admin');
     assert.equal(normalizeRole(null), 'spectator');
   });

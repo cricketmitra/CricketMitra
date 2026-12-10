@@ -37,11 +37,18 @@ export type Permission =
   | 'register_for_tournament'
   | 'edit_own_profile';
 
+export const ALLOWED_LOGIN_ROLES = ['admin', 'organizer', 'team_manager', 'scorer'] as const;
+
+export function isAllowedLoginRole(role: AnyRoleInput): boolean {
+  const canonical = normalizeRole(role);
+  return (ALLOWED_LOGIN_ROLES as ReadonlyArray<string>).includes(canonical);
+}
+
 export function normalizeRole(role: AnyRoleInput): CanonicalRole {
   const r = String(role || 'spectator').trim().toLowerCase();
   if (r === 'admin') return 'admin';
   if (r === 'organizer' || r === 'host') return 'organizer';
-  if (r === 'scorer' || r === 'umpire') return 'scorer';
+  if (r === 'scorer') return 'scorer';
   if (r === 'team_manager' || r === 'captain') return 'team_manager';
   if (r === 'player') return 'player';
   return 'spectator';

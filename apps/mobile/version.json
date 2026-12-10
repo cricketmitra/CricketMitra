@@ -1,10 +1,10 @@
 {
-  "versionCode": 129,
-  "versionName": "1.3.8",
+  "versionCode": 130,
+  "versionName": "1.3.9",
   "apkUrl": "https://cricketmitra.vercel.app/download",
   "changelog": [
-    "Unified @cricketmitra/shared Design Tokens & RBAC Permission Matrix",
-    "2-way Supabase Ledger & Rules sync + /api/entities/manage server CRUD",
-    "Full Team & Player Create/Edit CRUD in Mobile Admin + fixed Organizer loadData scoping"
+    "Strict 4-role login enforcement (Admin, Organizer, Team Captain, Scorer only)",
+    "Mobile Match Schedule/Edit CRUD, Sponsor Deck & WhatsApp Tournament Invite added",
+    "Full Web & Android Admin/Organizer/Captain/Scorer parity with 2-way Supabase sync"
   ]
 }

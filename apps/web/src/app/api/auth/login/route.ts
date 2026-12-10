@@ -21,6 +21,8 @@ function getSupabaseConfig(): { url: string; key: string } | null {
   return { url, key };
 }
 
+const ALLOWED_LOGIN_ROLES = new Set(['admin', 'organizer', 'host', 'team_manager', 'captain', 'scorer']);
+
 export async function POST(req: Request) {
   try {
     const body = await req.json();
@@ -102,6 +104,13 @@ export async function POST(req: Request) {
             { status: 401 }
           );
         }
+        const accRole = String(acc.role || '').trim().toLowerCase();
+        if (!ALLOWED_LOGIN_ROLES.has(accRole)) {
+          return NextResponse.json(
+            { success: false, message: 'Only Admin, Organizer, Team Captain, and Scorer accounts can log in.' },
+            { status: 403 }
+          );
+        }
         failedLoginMap.delete(safeId);
         fetch(`${cfg.url}/rest/v1/audit_logs`, {
           method: 'POST',
@@ -149,13 +158,20 @@ export async function POST(req: Request) {
             { status: 401 }
           );
         }
+        const uRole = String(u.role || '').trim().toLowerCase();
+        if (!ALLOWED_LOGIN_ROLES.has(uRole)) {
+          return NextResponse.json(
+            { success: false, message: 'Only Admin, Organizer, Team Captain, and Scorer accounts can log in.' },
+            { status: 403 }
+          );
+        }
         return NextResponse.json({
           success: true,
           user: {
             id: u.id,
             username: u.email || u.phone || safeId,
             name: u.name || safeId,
-            role: u.role || 'player',
+            role: u.role,
             phone: u.phone || '',
             email: u.email || undefined,
             tournament_name: '',

@@ -3,17 +3,23 @@
  * CricketMitra – Shared Role & Permission Matrix (Web & Android Parity)
  */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.ROLE_PERMISSIONS = void 0;
+exports.ROLE_PERMISSIONS = exports.ALLOWED_LOGIN_ROLES = void 0;
+exports.isAllowedLoginRole = isAllowedLoginRole;
 exports.normalizeRole = normalizeRole;
 exports.hasPermission = hasPermission;
 exports.canAccessSection = canAccessSection;
+exports.ALLOWED_LOGIN_ROLES = ['admin', 'organizer', 'team_manager', 'scorer'];
+function isAllowedLoginRole(role) {
+    const canonical = normalizeRole(role);
+    return exports.ALLOWED_LOGIN_ROLES.includes(canonical);
+}
 function normalizeRole(role) {
     const r = String(role || 'spectator').trim().toLowerCase();
     if (r === 'admin')
         return 'admin';
     if (r === 'organizer' || r === 'host')
         return 'organizer';
-    if (r === 'scorer' || r === 'umpire')
+    if (r === 'scorer')
         return 'scorer';
     if (r === 'team_manager' || r === 'captain')
         return 'team_manager';

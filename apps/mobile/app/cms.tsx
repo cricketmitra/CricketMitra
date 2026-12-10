@@ -51,6 +51,7 @@ import {
   createMobileTeamInSupabase,
   updateMobileTeamInSupabase,
   createMobilePlayerInSupabase,
+  manageMobileEntity,
 } from '../lib/supabaseMobile';
 
 export type CmsSection =
@@ -133,6 +134,10 @@ export default function MobileCmsScreen({
   const [editingReg, setEditingReg] = useState<any | null>(null);
   const [editingTeam, setEditingTeam] = useState<any | null>(null);
   const [editingPlayer, setEditingPlayer] = useState<any | null>(null);
+  const [editingMatch, setEditingMatch] = useState<any | null>(null);
+  const [sponsorsList, setSponsorsList] = useState<Array<{ id: string; name: string; amount: number }>>([]);
+  const [newSponsorName, setNewSponsorName] = useState('');
+  const [newSponsorAmount, setNewSponsorAmount] = useState('');
   const [dlsRuns, setDlsRuns] = useState('150');
   const [dlsOrigOvers, setDlsOrigOvers] = useState('20');
   const [dlsRevOvers, setDlsRevOvers] = useState('12');
@@ -180,7 +185,7 @@ export default function MobileCmsScreen({
   const loadData = async () => {
     setLoading(true);
     try {
-      const [r, t, m, tm, p, a, settings, logs, sharedLedger] = await Promise.all([
+      const [r, t, m, tm, p, a, settings, logs, sharedLedger, sharedSponsors] = await Promise.all([
         fetchMobileRegistrations(),
         fetchSupabaseTournaments(),
         fetchMobileMatches(),
@@ -190,6 +195,7 @@ export default function MobileCmsScreen({
         fetchMobilePlatformSettings(),
         fetchMobileAuditLogs(),
         fetchMobileSharedSetting<Array<{ id: string; title: string; amount: number }>>('organizer_ledger_expenses'),
+        fetchMobileSharedSetting<Array<{ id: string; name: string; amount: number }>>('organizer_sponsors'),
       ]);
       const hostTourn = (currentUser.teams?.[0] || '').trim().toLowerCase();
       const loginId = String(currentUser.username || (currentUser as any).email || '').trim().toLowerCase();
@@ -237,6 +243,9 @@ export default function MobileCmsScreen({
       setMatches(scopedMatches);
       if (Array.isArray(sharedLedger)) {
         setLedgerExpenses(sharedLedger);
+      }
+      if (Array.isArray(sharedSponsors)) {
+        setSponsorsList(sharedSponsors);
       }
       setTeams(Array.isArray(tm) ? tm : []);
       setPlayers(Array.isArray(p) ? p : []);
@@ -1207,6 +1216,111 @@ export default function MobileCmsScreen({
       {/* MATCHES */}
       {section === 'matches' && (
         <View>
+          <TouchableOpacity
+            style={[styles.primaryBtn, { marginBottom: 10, backgroundColor: '#16A36A' }]}
+            onPress={() =>
+              setEditingMatch({
+                id: null,
+                tournament_id: tournaments[0]?.id || '',
+                round_name: 'League Match',
+                team_a_name: '',
+                team_b_name: '',
+                venue_name: tournaments[0]?.venue_name || 'Local Ground',
+                match_date: new Date().toISOString().split('T')[0],
+                overs: String(tournaments[0]?.overs || 20),
+                status: 'upcoming',
+                youtube_live_url: '',
+              })
+            }
+          >
+            <Text style={styles.primaryBtnText}>+ Schedule New Match</Text>
+          </TouchableOpacity>
+          {editingMatch && (
+            <View style={[styles.itemCard, { borderColor: '#16A36A', borderWidth: 1.5 }]}>
+              <Text style={styles.sectionTitle}>{editingMatch.id ? 'Edit Match' : 'Schedule Match'}</Text>
+              <Text style={styles.label}>Team A Name *</Text>
+              <TextInput
+                style={styles.input}
+                value={editingMatch.team_a_name}
+                onChangeText={(v) => setEditingMatch({ ...editingMatch, team_a_name: v })}
+              />
+              <Text style={styles.label}>Team B Name *</Text>
+              <TextInput
+                style={styles.input}
+                value={editingMatch.team_b_name}
+                onChangeText={(v) => setEditingMatch({ ...editingMatch, team_b_name: v })}
+              />
+              <Text style={styles.label}>Round / Title</Text>
+              <TextInput
+                style={styles.input}
+                value={editingMatch.round_name}
+                onChangeText={(v) => setEditingMatch({ ...editingMatch, round_name: v })}
+              />
+              <Text style={styles.label}>Venue / Ground</Text>
+              <TextInput
+                style={styles.input}
+                value={editingMatch.venue_name}
+                onChangeText={(v) => setEditingMatch({ ...editingMatch, venue_name: v })}
+              />
+              <Text style={styles.label}>Date (YYYY-MM-DD)</Text>
+              <TextInput
+                style={styles.input}
+                value={editingMatch.match_date}
+                onChangeText={(v) => setEditingMatch({ ...editingMatch, match_date: v })}
+              />
+              <Text style={styles.label}>Overs</Text>
+              <TextInput
+                style={styles.input}
+                keyboardType="numeric"
+                value={editingMatch.overs}
+                onChangeText={(v) => setEditingMatch({ ...editingMatch, overs: v })}
+              />
+              <Text style={styles.label}>YouTube Live URL (Optional)</Text>
+              <TextInput
+                style={styles.input}
+                autoCapitalize="none"
+                value={editingMatch.youtube_live_url}
+                onChangeText={(v) => setEditingMatch({ ...editingMatch, youtube_live_url: v })}
+              />
+              <View style={styles.actionRow}>
+                <TouchableOpacity
+                  style={[styles.actionBtn, { backgroundColor: '#16A36A' }]}
+                  onPress={async () => {
+                    if (!editingMatch.team_a_name.trim() || !editingMatch.team_b_name.trim()) {
+                      Alert.alert('Required', 'Both Team A and Team B names are required.');
+                      return;
+                    }
+                    const payload = {
+                      tournament_id: editingMatch.tournament_id || tournaments[0]?.id,
+                      round_name: editingMatch.round_name.trim() || 'Match',
+                      team_a_name: editingMatch.team_a_name.trim(),
+                      team_b_name: editingMatch.team_b_name.trim(),
+                      venue_name: editingMatch.venue_name.trim() || 'Local Ground',
+                      match_date: editingMatch.match_date.trim() || new Date().toISOString().split('T')[0],
+                      overs: Number(editingMatch.overs) || 20,
+                      status: editingMatch.status || 'upcoming',
+                      youtube_live_url: editingMatch.youtube_live_url?.trim() || null,
+                    };
+                    if (editingMatch.id) {
+                      await manageMobileEntity('matches', 'update', { id: editingMatch.id, payload });
+                    } else {
+                      await manageMobileEntity('matches', 'create', { payload });
+                    }
+                    setEditingMatch(null);
+                    loadData();
+                  }}
+                >
+                  <Text style={styles.actionBtnText}>Save Match</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.actionBtn, { backgroundColor: '#64748B' }]}
+                  onPress={() => setEditingMatch(null)}
+                >
+                  <Text style={styles.actionBtnText}>Cancel</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
           <View style={styles.filterRow}>
             {(['all', 'in_progress', 'upcoming', 'completed'] as const).map((f) => (
               <TouchableOpacity
@@ -1224,9 +1338,32 @@ export default function MobileCmsScreen({
             .filter((m) => matchFilter === 'all' || m.status === matchFilter)
             .map((m) => (
               <View key={m.id} style={styles.itemCard}>
-                <Text style={styles.itemTitle}>{m.round_name || m.match_type || 'Match'} • {m.status}</Text>
-                <Text style={styles.itemSub}>{m.venue} • {m.overs} Overs</Text>
+                <Text style={styles.itemTitle}>
+                  {m.team_a_name || m.teamAName || 'Team A'} vs {m.team_b_name || m.teamBName || 'Team B'}
+                </Text>
+                <Text style={styles.itemSub}>
+                  {m.round_name || 'Match'} • {m.status} • {m.venue || m.venue_name || 'Ground'} • {m.overs} Overs
+                </Text>
                 <View style={styles.actionRow}>
+                  <TouchableOpacity
+                    style={[styles.actionBtn, { backgroundColor: '#0369A1' }]}
+                    onPress={() =>
+                      setEditingMatch({
+                        id: m.id,
+                        tournament_id: m.tournament_id || tournaments[0]?.id || '',
+                        round_name: m.round_name || 'Match',
+                        team_a_name: m.team_a_name || m.teamAName || '',
+                        team_b_name: m.team_b_name || m.teamBName || '',
+                        venue_name: m.venue || m.venue_name || 'Local Ground',
+                        match_date: m.match_date || new Date().toISOString().split('T')[0],
+                        overs: String(m.overs || 20),
+                        status: m.status || 'upcoming',
+                        youtube_live_url: m.youtube_live_url || '',
+                      })
+                    }
+                  >
+                    <Text style={styles.actionBtnText}>Edit</Text>
+                  </TouchableOpacity>
                   <TouchableOpacity
                     style={[styles.actionBtn, { backgroundColor: '#16A36A' }]}
                     onPress={async () => {
@@ -1550,6 +1687,72 @@ export default function MobileCmsScreen({
                   </Text>
                 )}
               </View>
+
+              {/* Sponsor Deck (Parity with Web Organizer Sponsor Deck) */}
+              <View style={[styles.itemCard, { marginTop: 10 }]}>
+                <Text style={styles.sectionTitle}>🤝 Sponsor Deck</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="Sponsor Name (e.g. Maa Sharda Electronics)"
+                  value={newSponsorName}
+                  onChangeText={setNewSponsorName}
+                />
+                <TextInput
+                  style={styles.input}
+                  placeholder="Contribution Amount (₹)"
+                  keyboardType="numeric"
+                  value={newSponsorAmount}
+                  onChangeText={setNewSponsorAmount}
+                />
+                <TouchableOpacity
+                  style={[styles.primaryBtn, { backgroundColor: '#16A36A', marginBottom: 8 }]}
+                  onPress={() => {
+                    const amt = Number(newSponsorAmount) || 0;
+                    if (!newSponsorName.trim()) {
+                      Alert.alert('Required', 'Enter sponsor name.');
+                      return;
+                    }
+                    const next = [...sponsorsList, { id: `sp_${Date.now()}`, name: newSponsorName.trim(), amount: amt }];
+                    setSponsorsList(next);
+                    saveMobileSharedSetting('organizer_sponsors', next);
+                    setNewSponsorName('');
+                    setNewSponsorAmount('');
+                  }}
+                >
+                  <Text style={styles.primaryBtnText}>+ Add Sponsor</Text>
+                </TouchableOpacity>
+                {sponsorsList.map((sp) => (
+                  <View key={sp.id} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}>
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: '#102D24' }}>
+                      {sp.name} (₹{sp.amount.toLocaleString('en-IN')})
+                    </Text>
+                    <TouchableOpacity
+                      onPress={() => {
+                        const next = sponsorsList.filter((s) => s.id !== sp.id);
+                        setSponsorsList(next);
+                        saveMobileSharedSetting('organizer_sponsors', next);
+                      }}
+                    >
+                      <Text style={{ fontSize: 11, fontWeight: '800', color: '#DC2626' }}>Remove</Text>
+                    </TouchableOpacity>
+                  </View>
+                ))}
+              </View>
+
+              {/* WhatsApp Tournament Invite (Parity with Web Organizer WhatsApp) */}
+              <TouchableOpacity
+                style={[styles.primaryBtn, { marginTop: 10, backgroundColor: '#25D366' }]}
+                onPress={() => {
+                  const t = tournaments[0];
+                  const msg = t
+                    ? `🏆 *${t.name}*\n📍 ${t.venue_name}\n🥇 1st Prize: ₹${Number(t.prize_first || 0).toLocaleString('en-IN')}\n💰 Entry Fee: ₹${Number(t.entry_fee || 0).toLocaleString('en-IN')}\n🔗 Register Online: https://cricketmitra.vercel.app/tournament/${t.slug}/register`
+                    : '🏏 Join our Cricket Tournament on CricketMitra: https://cricketmitra.vercel.app/tournaments';
+                  Linking.openURL(`https://wa.me/?text=${encodeURIComponent(msg)}`);
+                }}
+              >
+                <Ionicons name="logo-whatsapp" size={16} color="#FFFFFF" />
+                <Text style={styles.primaryBtnText}>Share Tournament on WhatsApp</Text>
+              </TouchableOpacity>
 
               {/* Rain DLS Calculator (Parity with Web Organizer DLS Tool) */}
               <View style={[styles.itemCard, { marginTop: 10 }]}>
