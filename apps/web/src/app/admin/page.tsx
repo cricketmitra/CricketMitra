@@ -91,6 +91,7 @@ import {
 } from '../../lib/supabaseClient';
 import { useSiteBranding } from '../../lib/brandingContext';
 import ImageUpload from '../../components/ImageUpload';
+import TournamentEditModal from '../../components/TournamentEditModal';
 
 export default function AdminCMSPage() {
   const [adminUser, setAdminUser] = useState<AdminUser | null>(null);
@@ -377,6 +378,7 @@ export default function AdminCMSPage() {
     firstPrize: number;
     dates: string;
     banner_url: string;
+    raw?: any;
   }>>([]);
   const [tourneyFilter, setTourneyFilter] = useState<'all' | 'pending' | 'approved' | 'rejected'>('all');
   const [showAddTourneyModal, setShowAddTourneyModal] = useState(false);
@@ -561,7 +563,7 @@ export default function AdminCMSPage() {
     }
 
     if (isSupabaseConfigured) {
-      Promise.all([getTournaments(), getTeams(), getPlayers(), getAllMatches()]).then(
+      Promise.all([getTournaments({ includeDrafts: true }), getTeams(), getPlayers(), getAllMatches()]).then(
         ([dbTournaments, dbTeams, dbPlayers, dbMatches]) => {
           setTournaments(
             dbTournaments.map((t) => ({
@@ -578,6 +580,7 @@ export default function AdminCMSPage() {
               firstPrize: t.prize_first || 0,
               dates: `${t.start_date} – ${t.end_date}`,
               banner_url: t.banner_url || '/favicon.svg',
+              raw: t,
             }))
           );
           setTeams(
@@ -698,19 +701,63 @@ export default function AdminCMSPage() {
   };
 
   const handleApproveTournament = async (id: string, name: string) => {
+    const ok = await updateTournamentStatusInDb(id, 'registration_open', {
+      approval_state: 'approved',
+    });
+    if (!ok && isSupabaseConfigured) {
+      alert(`Database Error: Could not approve tournament "${name}". Please try again.`);
+      return;
+    }
     setTournaments((prev) =>
-      prev.map((t) => (t.id === id ? { ...t, status: 'published' } : t))
+      prev.map((t) =>
+        t.id === id
+          ? {
+              ...t,
+              status: 'registration_open',
+              raw: t.raw
+                ? {
+                    ...t.raw,
+                    status: 'registration_open',
+                    prize_details: { ...(t.raw.prize_details || {}), approval_state: 'approved' },
+                  }
+                : t.raw,
+            }
+          : t
+      )
     );
-    await updateTournamentStatusInDb(id, 'published');
     addAuditLog('TOURNAMENT_APPROVED', `Admin approved tournament: ${name}`);
+    setRegActionMessage(`Tournament "${name}" approved & published!`);
+    setTimeout(() => setRegActionMessage(null), 3500);
   };
 
   const handleRejectTournament = async (id: string, name: string) => {
+    const ok = await updateTournamentStatusInDb(id, 'cancelled', {
+      approval_state: 'rejected',
+    });
+    if (!ok && isSupabaseConfigured) {
+      alert(`Database Error: Could not reject tournament "${name}". Please try again.`);
+      return;
+    }
     setTournaments((prev) =>
-      prev.map((t) => (t.id === id ? { ...t, status: 'cancelled' } : t))
+      prev.map((t) =>
+        t.id === id
+          ? {
+              ...t,
+              status: 'cancelled',
+              raw: t.raw
+                ? {
+                    ...t.raw,
+                    status: 'cancelled',
+                    prize_details: { ...(t.raw.prize_details || {}), approval_state: 'rejected' },
+                  }
+                : t.raw,
+            }
+          : t
+      )
     );
-    await updateTournamentStatusInDb(id, 'cancelled');
     addAuditLog('TOURNAMENT_REJECTED', `Admin rejected tournament: ${name}`);
+    setRegActionMessage(`Tournament "${name}" rejected.`);
+    setTimeout(() => setRegActionMessage(null), 3500);
   };
 
   const handleSaveEditedTournament = async (e: React.FormEvent) => {
@@ -751,11 +798,33 @@ export default function AdminCMSPage() {
   };
 
   const handleUndoTournamentStatus = async (id: string, name: string) => {
+    const ok = await updateTournamentStatusInDb(id, 'draft', {
+      approval_state: 'pending_approval',
+    });
+    if (!ok && isSupabaseConfigured) {
+      alert(`Database Error: Could not revert tournament "${name}" to pending.`);
+      return;
+    }
     setTournaments((prev) =>
-      prev.map((t) => (t.id === id ? { ...t, status: 'pending_approval' } : t))
+      prev.map((t) =>
+        t.id === id
+          ? {
+              ...t,
+              status: 'draft',
+              raw: t.raw
+                ? {
+                    ...t.raw,
+                    status: 'draft',
+                    prize_details: { ...(t.raw.prize_details || {}), approval_state: 'pending_approval' },
+                  }
+                : t.raw,
+            }
+          : t
+      )
     );
-    await updateTournamentStatusInDb(id, 'pending_approval');
     addAuditLog('TOURNAMENT_UNDO', `Admin reverted tournament "${name}" to pending approval`);
+    setRegActionMessage(`Tournament "${name}" reverted to Pending Approval.`);
+    setTimeout(() => setRegActionMessage(null), 3500);
   };
 
   const handleUndoRegistrationStatus = async (regId: string, teamName: string) => {
@@ -1912,63 +1981,39 @@ export default function AdminCMSPage() {
                 </div>
               </div>
 
-              {/* Edit Tournament Modal */}
+              {/* Edit Tournament Modal (All Fields) */}
               {editingTourney && (
-                <form onSubmit={handleSaveEditedTournament} className="bg-white p-6 rounded-3xl border border-emerald-200 shadow-lg space-y-4">
-                  <div className="flex justify-between items-center border-b border-slate-100 pb-2">
-                    <h3 className="font-black text-sm text-[#102D24]">Edit Tournament Details</h3>
-                    <button type="button" onClick={() => setEditingTourney(null)} className="text-slate-400 hover:text-black cursor-pointer">
-                      <X size={18} />
-                    </button>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                    <div>
-                      <label className="block font-bold text-slate-700 mb-1">Tournament Title *</label>
-                      <input
-                        type="text"
-                        required
-                        value={editingTourney.name || ''}
-                        onChange={(e) => setEditingTourney({ ...editingTourney, name: e.target.value })}
-                        className="w-full px-3 py-2 rounded-xl border border-slate-300"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-bold text-slate-700 mb-1">Ground / Locality</label>
-                      <input
-                        type="text"
-                        value={editingTourney.locality || ''}
-                        onChange={(e) => setEditingTourney({ ...editingTourney, locality: e.target.value })}
-                        className="w-full px-3 py-2 rounded-xl border border-slate-300"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-bold text-slate-700 mb-1">Entry Fee (₹)</label>
-                      <input
-                        type="number"
-                        value={editingTourney.entryFee ?? 0}
-                        onChange={(e) => setEditingTourney({ ...editingTourney, entryFee: Number(e.target.value) })}
-                        className="w-full px-3 py-2 rounded-xl border border-slate-300"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-bold text-slate-700 mb-1">1st Prize (₹)</label>
-                      <input
-                        type="number"
-                        value={editingTourney.firstPrize ?? 0}
-                        onChange={(e) => setEditingTourney({ ...editingTourney, firstPrize: Number(e.target.value) })}
-                        className="w-full px-3 py-2 rounded-xl border border-slate-300"
-                      />
-                    </div>
-                  </div>
-                  <div className="flex justify-end gap-2">
-                    <button type="button" onClick={() => setEditingTourney(null)} className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer">
-                      Cancel
-                    </button>
-                    <button type="submit" className="px-4 py-2 rounded-xl bg-[#16A36A] text-white text-xs font-black cursor-pointer">
-                      Save Changes
-                    </button>
-                  </div>
-                </form>
+                <TournamentEditModal
+                  tournament={editingTourney.raw || editingTourney}
+                  isAdmin={true}
+                  onClose={() => setEditingTourney(null)}
+                  onSaved={(updated) => {
+                    setTournaments((prev) =>
+                      prev.map((t) =>
+                        t.id === editingTourney.id
+                          ? {
+                              ...t,
+                              name: updated.name || t.name,
+                              locality: updated.venue_name || t.locality,
+                              status: updated.status || t.status,
+                              entryFee: Number(updated.entry_fee ?? t.entryFee),
+                              firstPrize: Number(updated.prize_first ?? t.firstPrize),
+                              format: updated.match_type || t.format,
+                              ballType: updated.ball_type || t.ballType,
+                              teamsCount: updated.registered_teams_count ?? t.teamsCount,
+                              dates: `${updated.start_date || ''} – ${updated.end_date || ''}`,
+                              banner_url: updated.banner_url || t.banner_url,
+                              raw: updated,
+                            }
+                          : t
+                      )
+                    );
+                    addAuditLog('TOURNAMENT_EDITED', `Admin edited tournament: ${updated.name}`);
+                    setRegActionMessage(`Tournament "${updated.name}" updated successfully!`);
+                    setTimeout(() => setRegActionMessage(null), 3500);
+                    setEditingTourney(null);
+                  }}
+                />
               )}
 
               {/* Mobile Card View for Tournaments (Zero Horizontal Scroll) */}
@@ -1980,43 +2025,44 @@ export default function AdminCMSPage() {
                     if (tourneyFilter === 'rejected') return t.status === 'rejected' || t.status === 'cancelled';
                     return true;
                   })
-                  .map((t) => (
+                  .map((t) => {
+                    const isPending = t.status === 'pending_approval' || t.status === 'draft';
+                    const isRejected = t.status === 'rejected' || t.status === 'cancelled';
+                    const isApproved = !isPending && !isRejected;
+                    return (
                     <div key={t.id} className="rounded-2xl border border-slate-200 bg-white p-4 space-y-2 text-xs shadow-sm">
                       <div className="flex items-start justify-between gap-2">
                         <div className="font-black text-[#102D24] text-sm">{t.name}</div>
                         <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px] uppercase whitespace-nowrap">
-                          {String(t.status || '').replace(/_/g, ' ')}
+                          {t.status === 'draft' ? 'PENDING APPROVAL' : t.status === 'cancelled' ? 'REJECTED' : String(t.status || '').replace(/_/g, ' ')}
                         </span>
                       </div>
                       <div className="text-slate-600">{t.organizer} • {t.format} ({String(t.ballType || '').replace(/_/g, ' ')})</div>
                       <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-100">
-                        <button
-                          type="button"
-                          onClick={() => handleApproveTournament(t.id, t.name)}
-                          className="flex-1 py-2 px-3 rounded-xl bg-[#16A36A] text-white font-bold whitespace-nowrap"
-                        >
-                          Approve
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleRejectTournament(t.id, t.name)}
-                          className="flex-1 py-2 px-3 rounded-xl bg-amber-100 text-amber-900 border border-amber-300 font-bold whitespace-nowrap"
-                        >
-                          Reject
-                        </button>
+                        {!isApproved && (
+                          <button
+                            type="button"
+                            onClick={() => handleApproveTournament(t.id, t.name)}
+                            className="flex-1 py-2 px-3 rounded-xl bg-[#16A36A] text-white font-bold whitespace-nowrap"
+                          >
+                            Approve
+                          </button>
+                        )}
+                        {!isApproved && !isRejected && (
+                          <button
+                            type="button"
+                            onClick={() => handleRejectTournament(t.id, t.name)}
+                            className="flex-1 py-2 px-3 rounded-xl bg-amber-100 text-amber-900 border border-amber-300 font-bold whitespace-nowrap"
+                          >
+                            Reject
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => setEditingTourney({ ...t })}
-                          className="flex-1 py-2 px-3 rounded-xl bg-slate-100 text-slate-800 border border-slate-300 font-bold whitespace-nowrap"
+                          className="flex-1 py-2 px-3 rounded-xl bg-blue-50 text-blue-800 border border-blue-200 font-bold whitespace-nowrap"
                         >
                           Edit
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleUndoTournamentStatus(t.id, t.name)}
-                          className="flex-1 py-2 px-3 rounded-xl bg-slate-50 text-slate-700 border border-slate-200 font-bold whitespace-nowrap"
-                        >
-                          Undo
                         </button>
                         <button
                           type="button"
@@ -2027,7 +2073,8 @@ export default function AdminCMSPage() {
                         </button>
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
               </div>
 
               {/* Tournament Table */}
@@ -2048,12 +2095,12 @@ export default function AdminCMSPage() {
                         .filter((t) => {
                           if (tourneyFilter === 'pending') return t.status === 'pending_approval' || t.status === 'draft';
                           if (tourneyFilter === 'approved') return t.status === 'approved' || t.status === 'ongoing' || t.status === 'registration_open' || t.status === 'published';
-                          if (tourneyFilter === 'rejected') return t.status === 'rejected';
+                          if (tourneyFilter === 'rejected') return t.status === 'rejected' || t.status === 'cancelled';
                           return true;
                         })
                         .map((t) => {
                           const isPending = t.status === 'pending_approval' || t.status === 'draft';
-                          const isRejected = t.status === 'rejected';
+                          const isRejected = t.status === 'rejected' || t.status === 'cancelled';
                           const isApproved = !isPending && !isRejected;
 
                           return (
@@ -2090,7 +2137,7 @@ export default function AdminCMSPage() {
                                 )}
                               </td>
                               <td className="px-5 py-4 text-right space-x-1.5">
-                                {/* Approve Button */}
+                                {/* Approve Button (hidden once approved) */}
                                 {!isApproved && (
                                   <button
                                     onClick={() => handleApproveTournament(t.id, t.name)}
@@ -2100,24 +2147,13 @@ export default function AdminCMSPage() {
                                   </button>
                                 )}
 
-                                {/* Reject Button */}
-                                {!isRejected && (
+                                {/* Reject Button (hidden once approved or rejected) */}
+                                {!isApproved && !isRejected && (
                                   <button
                                     onClick={() => handleRejectTournament(t.id, t.name)}
                                     className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 transition-colors cursor-pointer"
                                   >
                                     Reject
-                                  </button>
-                                )}
-
-                                {/* Undo to Pending Button */}
-                                {!isPending && (
-                                  <button
-                                    onClick={() => handleUndoTournamentStatus(t.id, t.name)}
-                                    className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 transition-colors cursor-pointer"
-                                    title="Undo Approval / Rejection"
-                                  >
-                                    Undo
                                   </button>
                                 )}
 

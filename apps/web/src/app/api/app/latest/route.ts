@@ -35,13 +35,13 @@ export async function GET() {
   }
 
   return NextResponse.json({
-    versionCode: 123,
-    versionName: '1.3.2',
+    versionCode: 131,
+    versionName: '1.4.0',
     apkUrl: '',
     changelog: [
-      '2-Way Live Web & Mobile Sync (Tournaments, Registrations, Matches, Profiles)',
-      'Custom Overs Control, Bilingual Rules & Separated Fees Ledger',
-      'Inline Mobile Screens with Persistent Header & Bottom Tabs',
+      'CricHeroes-style unified Mobile App: Home Quick Actions + 5-tab Inline Tournament Hub',
+      'All Tournament Approvals, Team CRUD, Match Scheduling, Points Table, Ledger, DLS & Toss inside Tournaments',
+      'Strict 4-role login & 2-way Supabase sync with Web',
     ],
   });
 }

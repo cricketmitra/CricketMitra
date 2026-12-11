@@ -135,6 +135,8 @@ export default function NewTournamentPage() {
     organizer_upi_name: '',
     prize_first: 0,
     prize_second: 0,
+    winner_trophy: '',
+    man_of_the_series: '',
     team_limit: 16,
     contact_number: '',
     description: '',
@@ -277,73 +279,119 @@ export default function NewTournamentPage() {
       }
     }
 
-    // 2. Publish Tournament into Supabase
+    // 2. Publish Tournament into Supabase (Pending Admin Approval for Organizers)
     let newTournamentId = `tr-${Date.now()}`;
+    const isDirectAdmin = existingSession?.role === ('admin' as any);
+    const tournamentInsertPayload = {
+      name: formData.name.trim(),
+      slug: tournamentSlug,
+      organizer_id: '0c111111-1111-1111-1111-111111111111',
+      locality_id: 'c1111111-1111-1111-1111-111111111111',
+      venue_name: formData.venue_name.trim(),
+      start_date: formData.start_date,
+      end_date: formData.end_date,
+      registration_start_date: formData.registration_start_date,
+      registration_end_date: formData.registration_end_date,
+      format: formData.format,
+      match_type: formData.match_type,
+      overs: formData.overs,
+      ball_type: formData.ball_type,
+      entry_fee: formData.entry_fee,
+      prize_first: formData.prize_first,
+      prize_second: formData.prize_second,
+      prize_details: {
+        first_prize: formData.prize_first,
+        second_prize: formData.prize_second,
+        winner_trophy: formData.winner_trophy.trim() || 'Champion Trophy',
+        man_of_the_series: formData.man_of_the_series.trim() || 'Trophy + Cash Award',
+        organizer_upi_id: formData.organizer_upi_id.trim(),
+        organizer_upi_name: formData.organizer_upi_name.trim(),
+        organizer_login_id: activeLoginId,
+        organizer_name: organizerName.trim() || existingSession?.name || 'Organizer',
+        organizer_phone: organizerPhone.trim() || formData.contact_number,
+        advance_deposit_fee: Number(formData.advance_deposit_fee) || 0,
+        schedule_mode: formData.schedule_mode,
+        locality: formData.locality.trim(),
+        lbw_rule: formData.lbw_rule,
+        free_hit_rule: formData.free_hit_rule,
+        box_boundary_rule: formData.box_boundary_rule,
+        locality_rule: (formData as any).locality_rule || formData.locality || 'Open',
+        allow_team_reentry: formData.allow_team_reentry,
+        team_reentry_fee: formData.team_reentry_fee,
+        allow_multi_team_player: formData.allow_multi_team_player,
+        max_overs_per_bowler: formData.max_overs_per_bowler,
+        max_squad_size: formData.max_squad_size,
+        last_man_batting: formData.last_man_batting,
+        super_over_on_tie: formData.super_over_on_tie,
+        approval_state: isDirectAdmin ? 'approved' : 'pending_approval',
+        rules_hindi: formData.rules_hindi
+          .split('\n')
+          .map((r) => r.trim())
+          .filter(Boolean),
+      },
+      rules: formData.rules_english
+        .split('\n')
+        .map((r) => r.trim())
+        .filter(Boolean),
+      team_limit: formData.team_limit,
+      contact_number: organizerPhone.trim() || formData.contact_number,
+      description: formData.description.trim(),
+      banner_url: formData.banner_url || '/favicon.svg',
+      logo_url: formData.logo_url || '/favicon.svg',
+      status: isDirectAdmin ? 'registration_open' : 'draft',
+      registered_teams_count: 0,
+    };
+
     try {
-      if (isSupabaseConfigured && supabase) {
-        const { data } = await supabase
+      let inserted = false;
+      try {
+        const apiRes = await fetch('/api/tournaments/manage', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'create', payload: tournamentInsertPayload }),
+        });
+        if (apiRes.ok) {
+          const apiJson = await apiRes.json().catch(() => null);
+          if (apiJson?.success && apiJson?.data?.id) {
+            newTournamentId = apiJson.data.id;
+            inserted = true;
+          }
+        }
+      } catch {
+        // Fallback to direct Supabase client
+      }
+
+      if (!inserted && isSupabaseConfigured && supabase) {
+        const { data, error } = await supabase
           .from('tournaments')
-          .insert([
-            {
-              name: formData.name.trim(),
-              slug: tournamentSlug,
-              organizer_id: '0c111111-1111-1111-1111-111111111111',
-              locality_id: 'c1111111-1111-1111-1111-111111111111',
-              venue_name: formData.venue_name.trim(),
-              start_date: formData.start_date,
-              end_date: formData.end_date,
-              registration_start_date: formData.registration_start_date,
-              registration_end_date: formData.registration_end_date,
-              format: formData.format,
-              match_type: formData.match_type,
-              overs: formData.overs,
-              ball_type: formData.ball_type,
-              entry_fee: formData.entry_fee,
-              prize_first: formData.prize_first,
-              prize_second: formData.prize_second,
-              prize_details: {
-                first_prize: formData.prize_first,
-                second_prize: formData.prize_second,
-                man_of_the_series: (formData as any).man_of_the_series || 'Trophy + Cash Award',
-                organizer_upi_id: formData.organizer_upi_id.trim(),
-                advance_deposit_fee: Number(formData.advance_deposit_fee) || 0,
-                lbw_rule: formData.lbw_rule,
-                free_hit_rule: formData.free_hit_rule,
-                locality_rule: (formData as any).locality_rule || formData.locality || 'Open',
-                allow_team_reentry: formData.allow_team_reentry,
-                team_reentry_fee: formData.team_reentry_fee,
-                allow_multi_team_player: formData.allow_multi_team_player,
-                max_overs_per_bowler: formData.max_overs_per_bowler,
-                max_squad_size: formData.max_squad_size,
-                last_man_batting: formData.last_man_batting,
-                super_over_on_tie: formData.super_over_on_tie,
-                rules_hindi: formData.rules_hindi
-                  .split('\n')
-                  .map((r) => r.trim())
-                  .filter(Boolean),
-              },
-              rules: formData.rules_english
-                .split('\n')
-                .map((r) => r.trim())
-                .filter(Boolean),
-              team_limit: formData.team_limit,
-              contact_number: organizerPhone.trim() || formData.contact_number,
-              description: formData.description.trim(),
-              banner_url: formData.banner_url || '/favicon.svg',
-              logo_url: formData.logo_url || '/favicon.svg',
-              status: 'registration_open',
-              registered_teams_count: 0,
-            },
-          ])
+          .insert([tournamentInsertPayload])
           .select('id')
           .single();
 
         if (data?.id) {
           newTournamentId = data.id;
+          inserted = true;
+        } else if (error) {
+          setFormError(`Database Error: Could not save tournament (${error.message}). Please try again.`);
+          setIsSubmitting(false);
+          return;
         }
       }
-    } catch (err) {
+      if (isSupabaseConfigured && !inserted) {
+        setFormError('Database Error: Could not save tournament to Supabase. Please check connection and try again.');
+        setIsSubmitting(false);
+        return;
+      }
+      if (existingSession) {
+        saveSession({ ...existingSession, tournamentName: formData.name.trim() });
+      }
+    } catch (err: any) {
       console.warn('Supabase insert tournament error:', err);
+      if (isSupabaseConfigured) {
+        setFormError(err?.message || 'Could not save tournament. Please try again.');
+        setIsSubmitting(false);
+        return;
+      }
     }
 
     // Send email alert for tournament publication
@@ -1031,6 +1079,33 @@ export default function NewTournamentPage() {
                   value={formData.prize_second || ''}
                   onChange={(e) => setFormData({ ...formData, prize_second: Number(e.target.value) || 0 })}
                   className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                  Winner Trophy
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Gold Champion Trophy + Medals"
+                  value={formData.winner_trophy}
+                  onChange={(e) => setFormData({ ...formData, winner_trophy: e.target.value })}
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                  Man of the Series Award
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Bike / LED TV / Trophy + Cash"
+                  value={formData.man_of_the_series}
+                  onChange={(e) => setFormData({ ...formData, man_of_the_series: e.target.value })}
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
                 />
               </div>
             </div>

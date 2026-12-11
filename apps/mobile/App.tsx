@@ -118,22 +118,34 @@ const ROUTE_TITLES: Record<MobileRoute, string> = {
   cms_audit: 'Audit Trail',
   cms_rules: 'Tournament Rules',
   cms_ledger: 'Fees & Ledger',
-  cms_scorers: 'Ground Scorers',
   edit_profile: 'Edit Profile & Password',
 };
 
-const TABS: Array<{
+type TabItem = {
   route: MobileRoute;
   label: string;
   icon: keyof typeof Ionicons.glyphMap;
   activeIcon: keyof typeof Ionicons.glyphMap;
-}> = [
-  { route: 'index', label: 'Home', icon: 'home-outline', activeIcon: 'home' },
-  { route: 'tournaments', label: 'Tournaments', icon: 'trophy-outline', activeIcon: 'trophy' },
-  { route: 'live', label: 'Live', icon: 'radio-outline', activeIcon: 'radio' },
-  { route: 'rankings', label: 'Top 10', icon: 'podium-outline', activeIcon: 'podium' },
-  { route: 'profile', label: 'Profile', icon: 'person-circle-outline', activeIcon: 'person-circle' },
-];
+};
+
+function getTabsForRole(role: string): TabItem[] {
+  if (role === 'scorer') {
+    return [
+      { route: 'index', label: 'Home', icon: 'home-outline', activeIcon: 'home' },
+      { route: 'scorer', label: 'Scorer', icon: 'create-outline', activeIcon: 'create' },
+      { route: 'live', label: 'Live', icon: 'radio-outline', activeIcon: 'radio' },
+      { route: 'tournaments', label: 'Tourneys', icon: 'trophy-outline', activeIcon: 'trophy' },
+      { route: 'profile', label: 'Profile', icon: 'person-circle-outline', activeIcon: 'person-circle' },
+    ];
+  }
+  return [
+    { route: 'index', label: 'Home', icon: 'home-outline', activeIcon: 'home' },
+    { route: 'live', label: 'Live', icon: 'radio-outline', activeIcon: 'radio' },
+    { route: 'tournaments', label: 'Tournaments', icon: 'trophy-outline', activeIcon: 'trophy' },
+    { route: 'rankings', label: 'Top 10', icon: 'podium-outline', activeIcon: 'podium' },
+    { route: 'profile', label: 'Profile', icon: 'person-circle-outline', activeIcon: 'person-circle' },
+  ];
+}
 
 export default function App() {
   const [route, setRoute] = useState<MobileRoute>(navStore.getCurrent());
@@ -303,9 +315,14 @@ export default function App() {
     navStore.navigate(target);
   };
 
-  const isSubRoute = !TABS.some((t) => t.route === route);
+  const isSubRoute = !getTabsForRole(currentUser.role).some((t) => t.route === route);
 
   const renderScreen = () => {
+    const role = currentUser.role;
+    const isAdmin = role === 'admin';
+    const isHostOrAdmin = role === 'admin' || role === 'host';
+    const isScorerOrAdmin = role === 'scorer' || role === 'admin';
+
     switch (route) {
       case 'tournaments':
         return <MobileTournamentsScreen />;
@@ -316,37 +333,35 @@ export default function App() {
       case 'profile':
         return <MobileProfileScreen />;
       case 'scorer':
-        return <MobileScorerScreen />;
+        return isScorerOrAdmin ? <MobileScorerScreen /> : <MobileHomeScreen />;
       case 'players':
         return <MobilePlayersScreen />;
       case 'cms_dashboard':
-        return <MobileCmsScreen section="dashboard" />;
+        return isHostOrAdmin ? <MobileCmsScreen section="dashboard" /> : <MobileHomeScreen />;
       case 'cms_tournaments':
-        return <MobileCmsScreen section="tournaments" />;
+        return isHostOrAdmin ? <MobileCmsScreen section="tournaments" /> : <MobileHomeScreen />;
       case 'cms_teams':
-        return <MobileCmsScreen section="teams" />;
+        return isAdmin ? <MobileCmsScreen section="teams" /> : <MobileHomeScreen />;
       case 'cms_players':
-        return <MobileCmsScreen section="players" />;
+        return isAdmin ? <MobileCmsScreen section="players" /> : <MobileHomeScreen />;
       case 'cms_matches':
-        return <MobileCmsScreen section="matches" />;
+        return isHostOrAdmin ? <MobileCmsScreen section="matches" /> : <MobileHomeScreen />;
       case 'cms_registrations':
-        return <MobileCmsScreen section="registrations" />;
+        return isHostOrAdmin ? <MobileCmsScreen section="registrations" /> : <MobileHomeScreen />;
       case 'cms_accounts':
-        return <MobileCmsScreen section="accounts" />;
+        return isHostOrAdmin ? <MobileCmsScreen section="accounts" /> : <MobileHomeScreen />;
       case 'cms_settings':
-        return <MobileCmsScreen section="settings" />;
+        return isHostOrAdmin ? <MobileCmsScreen section="settings" /> : <MobileCmsScreen section="edit_profile" />;
       case 'cms_branding':
-        return <MobileCmsScreen section="settings" initialSettingsTab="branding" />;
+        return isAdmin ? <MobileCmsScreen section="settings" initialSettingsTab="branding" /> : <MobileHomeScreen />;
       case 'cms_database':
-        return <MobileCmsScreen section="settings" initialSettingsTab="database" />;
+        return isAdmin ? <MobileCmsScreen section="settings" initialSettingsTab="database" /> : <MobileHomeScreen />;
       case 'cms_audit':
-        return <MobileCmsScreen section="audit" />;
+        return isAdmin ? <MobileCmsScreen section="audit" /> : <MobileHomeScreen />;
       case 'cms_rules':
-        return <MobileCmsScreen section="rules" />;
+        return isHostOrAdmin ? <MobileCmsScreen section="rules" /> : <MobileHomeScreen />;
       case 'cms_ledger':
-        return <MobileCmsScreen section="ledger" />;
-      case 'cms_scorers':
-        return <MobileCmsScreen section="scorers" />;
+        return isHostOrAdmin ? <MobileCmsScreen section="ledger" /> : <MobileHomeScreen />;
       case 'edit_profile':
         return <MobileCmsScreen section="edit_profile" />;
       case 'index':
@@ -902,13 +917,7 @@ export default function App() {
                   </View>
                 </View>
 
-                <ScrollView
-                  style={{ flex: 1, backgroundColor: '#FFFFFF' }}
-                  contentContainerStyle={{ flexGrow: 1, padding: 14, paddingBottom: 100 }}
-                  nestedScrollEnabled={true}
-                  overScrollMode="always"
-                  showsVerticalScrollIndicator={true}
-                >
+                <ScrollView style={{ flex: 1, backgroundColor: '#FFFFFF' }} contentContainerStyle={{ padding: 14, paddingBottom: 48 }}>
                   {currentUser.role === 'spectator' ? (
                     <TouchableOpacity
                       onPress={() => openActionFromDrawer('sign_in')}
@@ -990,14 +999,14 @@ export default function App() {
                         <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Team Approvals</Text>
                       </TouchableOpacity>
                       <TouchableOpacity
-                        onPress={() => navigateFromDrawer('cms_matches')}
+                        onPress={() => openActionFromDrawer('host_schedule_match')}
                         style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
                       >
                         <Ionicons name="calendar-outline" size={18} color="#102D24" />
                         <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Match Schedule</Text>
                       </TouchableOpacity>
                       <TouchableOpacity
-                        onPress={() => navigateFromDrawer('cms_scorers')}
+                        onPress={() => navigateFromDrawer('cms_accounts')}
                         style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
                       >
                         <Ionicons name="person-add-outline" size={18} color="#102D24" />
@@ -1277,9 +1286,9 @@ export default function App() {
             </TouchableOpacity>
           )}
 
-          {/* Bottom Tab Bar */}
+          {/* Bottom Tab Bar (Role-Relevant) */}
           <View style={styles.tabBar}>
-            {TABS.map((tab) => {
+            {getTabsForRole(currentUser.role).map((tab) => {
               const active = route === tab.route;
               return (
                 <TouchableOpacity

@@ -97,8 +97,6 @@ export default function MobileHomeScreen() {
           }}
           onPress={() => {
             if (currentUser.role === 'scorer') navStore.navigate('/scorer');
-            else if (currentUser.role === 'host') navStore.openProfileAction('host_dashboard');
-            else if (currentUser.role === 'captain') navStore.openProfileAction('captain_dashboard');
             else navStore.navigate('/tournaments');
           }}
         >
@@ -106,12 +104,69 @@ export default function MobileHomeScreen() {
             {currentUser.role === 'scorer'
               ? '🏏 Scorer: Start Live Scoring →'
               : currentUser.role === 'host'
-              ? '🏆 Host: Manage Tournaments →'
+              ? '🏆 Manage & Host Tournaments →'
+              : currentUser.role === 'admin'
+              ? '🛡️ Review Tournaments & Matches →'
               : currentUser.role === 'captain'
-              ? '🛡️ Captain: My Team & Join →'
+              ? '🛡️ Join Tournaments & Manage Squad →'
               : '⚡ Browse & Join Tournaments →'}
           </Text>
         </TouchableOpacity>
+      </View>
+
+      {/* CricHeroes-Style Quick Action Grid */}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 14, marginTop: 12 }}>
+        {(currentUser.role === 'admin'
+          ? [
+              { label: 'Approvals', icon: 'checkmark-done-circle' as const, color: '#B45309', onPress: () => navStore.navigate('tournaments') },
+              { label: 'Host Tourney', icon: 'add-circle' as const, color: '#16A36A', onPress: () => navStore.openRouteAction('tournaments', 'host_create_tournament') },
+              { label: 'Live Scores', icon: 'radio' as const, color: '#DC2626', onPress: () => navStore.navigate('live') },
+              { label: 'Users & Setup', icon: 'settings' as const, color: '#102D24', onPress: () => navStore.navigate('cms_accounts') },
+            ]
+          : currentUser.role === 'host'
+          ? [
+              { label: 'Host Tourney', icon: 'add-circle' as const, color: '#16A36A', onPress: () => navStore.openRouteAction('tournaments', 'host_create_tournament') },
+              { label: 'My Tourneys', icon: 'trophy' as const, color: '#102D24', onPress: () => navStore.navigate('tournaments') },
+              { label: 'Live Scores', icon: 'radio' as const, color: '#DC2626', onPress: () => navStore.navigate('live') },
+              { label: 'Ground Scorers', icon: 'person-add' as const, color: '#0369A1', onPress: () => navStore.navigate('cms_accounts') },
+            ]
+          : currentUser.role === 'scorer'
+          ? [
+              { label: 'Score Match', icon: 'create' as const, color: '#16A36A', onPress: () => navStore.navigate('scorer') },
+              { label: 'Live Scores', icon: 'radio' as const, color: '#DC2626', onPress: () => navStore.navigate('live') },
+              { label: 'Tournaments', icon: 'trophy' as const, color: '#102D24', onPress: () => navStore.navigate('tournaments') },
+              { label: 'Top 10', icon: 'podium' as const, color: '#B45309', onPress: () => navStore.navigate('rankings') },
+            ]
+          : [
+              { label: 'Tournaments', icon: 'trophy' as const, color: '#16A36A', onPress: () => navStore.navigate('tournaments') },
+              { label: 'Live Scores', icon: 'radio' as const, color: '#DC2626', onPress: () => navStore.navigate('live') },
+              { label: 'Top 10', icon: 'podium' as const, color: '#B45309', onPress: () => navStore.navigate('rankings') },
+              { label: 'Players', icon: 'people' as const, color: '#0369A1', onPress: () => navStore.navigate('players') },
+            ]
+        ).map((item) => (
+          <TouchableOpacity
+            key={item.label}
+            onPress={item.onPress}
+            style={{
+              width: '48%',
+              backgroundColor: '#FFFFFF',
+              borderRadius: 14,
+              padding: 12,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 10,
+              borderWidth: 1,
+              borderColor: '#E2E8F0',
+            }}
+          >
+            <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: `${item.color}18`, alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name={item.icon} size={18} color={item.color} />
+            </View>
+            <Text style={{ fontSize: 12, fontWeight: '800', color: '#102D24', flex: 1 }} numberOfLines={1}>
+              {item.label}
+            </Text>
+          </TouchableOpacity>
+        ))}
       </View>
 
       {/* Quick Action Navigation Grid (Role-safe: NO scorer console exposed) */}

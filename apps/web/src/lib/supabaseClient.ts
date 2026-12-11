@@ -27,14 +27,18 @@ export const supabase = isSupabaseConfigured
  * Strictly requests only necessary columns to minimize Supabase free-tier bandwidth.
  * Built with full try-catch guards to guarantee resilient builds even during network timeouts.
  */
-export async function getTournaments(): Promise<Tournament[]> {
+export async function getTournaments(options?: { includeDrafts?: boolean }): Promise<Tournament[]> {
   if (isSupabaseConfigured && supabase) {
     try {
-      const { data, error } = await supabase
+      let query = supabase
         .from('tournaments')
-        .select('id, name, slug, locality_id, venue_name, start_date, end_date, entry_fee, prize_first, prize_details, format, match_type, overs, ball_type, team_limit, registered_teams_count, description, contact_number, status, created_at, updated_at')
-        .neq('status', 'draft')
-        .order('start_date', { ascending: false });
+        .select('id, name, slug, logo_url, banner_url, locality_id, venue_name, start_date, end_date, registration_start_date, registration_end_date, entry_fee, prize_first, prize_second, prize_details, format, match_type, overs, ball_type, rules, team_limit, registered_teams_count, description, contact_number, status, created_at, updated_at');
+
+      if (!options?.includeDrafts) {
+        query = query.neq('status', 'draft');
+      }
+
+      const { data, error } = await query.order('created_at', { ascending: false });
 
       if (!error && data) {
         return data as Tournament[];
@@ -527,8 +531,29 @@ export async function createTournamentInDb(input: {
 
 export async function updateTournamentStatusInDb(
   id: string,
-  status: string
+  status: string,
+  prizeDetailsPatch?: Record<string, any>
 ): Promise<boolean> {
+  if (typeof window !== 'undefined') {
+    try {
+      const res = await fetch('/api/tournaments/manage', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'status',
+          id,
+          status,
+          prize_details_patch: prizeDetailsPatch,
+        }),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        if (json?.success) return true;
+      }
+    } catch {
+      // Fallback to direct Supabase client below
+    }
+  }
   if (!isSupabaseConfigured || !supabase) return false;
   const { error } = await supabase
     .from('tournaments')
@@ -537,7 +562,66 @@ export async function updateTournamentStatusInDb(
   return !error;
 }
 
+export async function updateTournamentInDb(
+  id: string,
+  patch: Record<string, any>
+): Promise<{ success: boolean; error?: string; data?: Tournament }> {
+  if (typeof window !== 'undefined') {
+    try {
+      const res = await fetch('/api/tournaments/manage', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'update',
+          id,
+          patch,
+        }),
+      });
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.success) {
+        return { success: true, data: json.data as Tournament };
+      }
+      if (json?.error) {
+        // Still try direct Supabase client if API returned error (e.g. missing service key locally)
+        if (!isSupabaseConfigured || !supabase) {
+          return { success: false, error: json.error };
+        }
+      }
+    } catch {
+      // Fallback to direct Supabase client below
+    }
+  }
+  if (!isSupabaseConfigured || !supabase) {
+    return { success: false, error: 'Supabase not configured' };
+  }
+  const { data, error } = await supabase
+    .from('tournaments')
+    .update({ ...patch, updated_at: new Date().toISOString() })
+    .eq('id', id)
+    .select()
+    .single();
+  if (error) {
+    return { success: false, error: error.message };
+  }
+  return { success: true, data: data as Tournament };
+}
+
 export async function deleteTournamentInDb(id: string): Promise<boolean> {
+  if (typeof window !== 'undefined') {
+    try {
+      const res = await fetch('/api/tournaments/manage', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'delete', id }),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        if (json?.success) return true;
+      }
+    } catch {
+      // Fallback to direct Supabase client below
+    }
+  }
   if (!isSupabaseConfigured || !supabase) return false;
   const { error } = await supabase.from('tournaments').delete().eq('id', id);
   return !error;

@@ -80,7 +80,8 @@ import { DreamTeamAndPrizeChequeModal } from '../../components/DreamTeamAndPrize
 import { StartMatchModal, MatchFixtureData } from '../../components/StartMatchModal';
 import { TournamentShareModal, TournamentShareData } from '../../components/TournamentShareModal';
 import { HostWhatsAppManager } from '../../components/HostWhatsAppManager';
-import { supabase, isSupabaseConfigured, getTournaments, getAllMatches, getStandings, updateTournamentStatusInDb, createFixturesInDb } from '../../lib/supabaseClient';
+import { supabase, isSupabaseConfigured, getTournaments, getAllMatches, getStandings, updateTournamentStatusInDb, deleteTournamentInDb, createFixturesInDb } from '../../lib/supabaseClient';
+import TournamentEditModal from '../../components/TournamentEditModal';
 import { generateKnockoutFixtures } from '@cricketmitra/shared';
 import { sendTeamStatusUpdateToCaptain } from '../../lib/emailAlerts';
 import { useSiteBranding } from '../../lib/brandingContext';
@@ -111,6 +112,10 @@ export default function OrganizerDashboardPage() {
   const [tossModalOpen, setTossModalOpen] = useState(false);
   const [startMatchModalOpen, setStartMatchModalOpen] = useState(false);
   const [editProfileOpen, setEditProfileOpen] = useState(false);
+  const [editingTournament, setEditingTournament] = useState<any | null>(null);
+  const [editingTeamApp, setEditingTeamApp] = useState<any | null>(null);
+  const [tourneyScope, setTourneyScope] = useState<'my' | 'all'>('my');
+  const [allPlatformTournaments, setAllPlatformTournaments] = useState<any[]>([]);
   const [hostTeamModalOpen, setHostTeamModalOpen] = useState(false);
   const [hostTeamForm, setHostTeamForm] = useState({
     teamName: '',
@@ -220,6 +225,7 @@ export default function OrganizerDashboardPage() {
     entryFee: number;
     firstPrize: number;
     dates: string;
+    raw?: any;
   }>>([]);
 
   // Team Registration Applications State
@@ -345,25 +351,45 @@ export default function OrganizerDashboardPage() {
     }
 
     // Load live Tournaments & Matches from Supabase
-    Promise.all([getTournaments(), getAllMatches()])
+    Promise.all([getTournaments({ includeDrafts: true }), getAllMatches()])
       .then(([remoteTournaments, remoteMatches]) => {
         if (remoteTournaments && remoteTournaments.length > 0) {
-          setMyTournaments(
-            remoteTournaments.map((t) => ({
-              id: t.id,
-              name: t.name,
-              slug: t.slug,
-              venue: t.venue_name,
-              status: t.status,
-              format: t.match_type || t.format || 'T20',
-              ballType: t.ball_type || 'Tennis',
-              registeredTeams: t.registered_teams_count || 0,
-              teamLimit: t.team_limit || 16,
-              entryFee: t.entry_fee || 0,
-              firstPrize: t.prize_first || 0,
-              dates: `${t.start_date} – ${t.end_date}`,
-            }))
-          );
+          const sess = getCurrentSession();
+          const sessLogin = String(sess?.loginId || (sess as any)?.email || '').trim().toLowerCase();
+          const sessPhone = String(sess?.phone || '').replace(/\D/g, '').slice(-10);
+          const sessTourney = String(sess?.tournamentName || '').trim().toLowerCase();
+          const owned = sess
+            ? remoteTournaments.filter((t) => {
+                const pd: any = t.prize_details || {};
+                const pdLogin = String(pd.organizer_login_id || '').trim().toLowerCase();
+                const pdPhone = String(pd.organizer_phone || t.contact_number || '').replace(/\D/g, '').slice(-10);
+                const tName = String(t.name || '').trim().toLowerCase();
+                return (
+                  (sessLogin && pdLogin === sessLogin) ||
+                  (sessPhone && pdPhone && pdPhone === sessPhone) ||
+                  (sessTourney && tName === sessTourney)
+                );
+              })
+            : [];
+          const displayList = owned.length > 0 ? owned : remoteTournaments;
+          const mapTourney = (t: any) => ({
+            id: t.id,
+            name: t.name,
+            slug: t.slug,
+            venue: t.venue_name,
+            status: t.status,
+            format: t.match_type || t.format || 'T20',
+            ballType: t.ball_type || 'Tennis',
+            registeredTeams: t.registered_teams_count || 0,
+            teamLimit: t.team_limit || 16,
+            entryFee: t.entry_fee || 0,
+            firstPrize: t.prize_first || 0,
+            dates: `${t.start_date} – ${t.end_date}`,
+            raw: t,
+          });
+          setAllPlatformTournaments(remoteTournaments.map(mapTourney));
+          setMyTournaments(displayList.map(mapTourney));
+          if (owned.length === 0) setTourneyScope('all');
         }
         if (remoteMatches && remoteMatches.length > 0) {
           setFixtures(
@@ -405,6 +431,7 @@ export default function OrganizerDashboardPage() {
                   entryFee: Number(t.entry_fee || 0),
                   firstPrize: Number(t.prize_first || 0),
                   dates: `${t.start_date || ''} – ${t.end_date || ''}`,
+                  raw: t,
                 }))
               );
             }
@@ -482,6 +509,18 @@ export default function OrganizerDashboardPage() {
             if (Array.isArray(val.sponsorList)) setSponsorList(val.sponsorList);
           }
         });
+      fetch('/api/entities/manage', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ entity: 'platform_settings', action: 'get_setting', key: 'organizer_ledger_expenses' }),
+      })
+        .then((r) => r.json())
+        .then((res) => {
+          if (res?.success && Array.isArray(res.data) && res.data.length > 0) {
+            setExpensesList(res.data);
+          }
+        })
+        .catch(() => {});
     }
   }, []);
 
@@ -495,13 +534,26 @@ export default function OrganizerDashboardPage() {
     }
     if (isSupabaseConfigured && supabase && session?.loginId) {
       const ledgerKey = `host_ledger_${session.loginId.toLowerCase()}`;
-      supabase
-        .from('platform_settings')
-        .upsert(
-          { key: ledgerKey, value: { rulesPreset, expensesList, sponsorList } },
-          { onConflict: 'key' }
-        )
-        .then(() => {});
+      fetch('/api/entities/manage', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          entity: 'platform_settings',
+          action: 'save_setting',
+          key: ledgerKey,
+          value: { rulesPreset, expensesList, sponsorList },
+        }),
+      }).catch(() => {});
+      fetch('/api/entities/manage', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          entity: 'platform_settings',
+          action: 'save_setting',
+          key: 'organizer_ledger_expenses',
+          value: expensesList,
+        }),
+      }).catch(() => {});
     }
   }, [rulesPreset, expensesList, sponsorList, session?.loginId]);
 
@@ -1306,22 +1358,40 @@ export default function OrganizerDashboardPage() {
           {/* 2. TOURNAMENTS */}
           {activeMenu === 'tournaments' && (
             <div className="space-y-4">
-              <div className="flex justify-between items-center">
+              <div className="flex flex-wrap justify-between items-center gap-3">
                 <div>
                   <h2 className="text-2xl font-black text-[#102D24]">My Managed Tournaments</h2>
                   <p className="text-xs text-slate-500">Host, edit, and configure rules for local competitions.</p>
                 </div>
-                <Link
-                  href="/dashboard/tournaments/new"
-                  className="bg-[#16A36A] hover:bg-emerald-600 text-white font-bold px-4 py-2 rounded-xl text-xs flex items-center gap-1.5 shadow"
-                >
-                  <PlusCircle size={14} />
-                  <span>+ New Tournament</span>
-                </Link>
+                <div className="flex items-center gap-2">
+                  <div className="flex bg-slate-100 p-1 rounded-xl text-xs font-bold">
+                    <button
+                      type="button"
+                      onClick={() => setTourneyScope('my')}
+                      className={`px-3 py-1.5 rounded-lg ${tourneyScope === 'my' ? 'bg-[#102D24] text-white' : 'text-slate-600'}`}
+                    >
+                      My Hosted ({myTournaments.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTourneyScope('all')}
+                      className={`px-3 py-1.5 rounded-lg ${tourneyScope === 'all' ? 'bg-[#102D24] text-white' : 'text-slate-600'}`}
+                    >
+                      All ({allPlatformTournaments.length || myTournaments.length})
+                    </button>
+                  </div>
+                  <Link
+                    href="/dashboard/tournaments/new"
+                    className="bg-[#16A36A] hover:bg-emerald-600 text-white font-bold px-4 py-2 rounded-xl text-xs flex items-center gap-1.5 shadow"
+                  >
+                    <PlusCircle size={14} />
+                    <span>+ New Tournament</span>
+                  </Link>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {myTournaments.length === 0 && (
+                {(tourneyScope === 'all' && allPlatformTournaments.length > 0 ? allPlatformTournaments : myTournaments).length === 0 && (
                   <div className="col-span-full bg-white p-8 rounded-3xl border border-dashed border-slate-300 text-center space-y-2">
                     <Trophy size={28} className="mx-auto text-[#16A36A]" />
                     <div className="text-base font-black text-[#102D24]">No Tournaments Hosted Yet</div>
@@ -1330,7 +1400,7 @@ export default function OrganizerDashboardPage() {
                     </p>
                   </div>
                 )}
-                {myTournaments.map((t) => (
+                {(tourneyScope === 'all' && allPlatformTournaments.length > 0 ? allPlatformTournaments : myTournaments).map((t) => (
                   <div key={t.id} className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4">
                     <div className="flex items-center justify-between gap-2">
                       <select
@@ -1355,10 +1425,12 @@ export default function OrganizerDashboardPage() {
                         }`}
                       >
                         <option value="registration_open">REGISTRATION OPEN</option>
+                        <option value="published">PUBLISHED</option>
                         <option value="ongoing">ONGOING</option>
                         <option value="registration_closed">REGISTRATION CLOSED</option>
                         <option value="completed">COMPLETED</option>
-                        <option value="draft">DRAFT</option>
+                        <option value="draft">PENDING APPROVAL</option>
+                        <option value="cancelled">REJECTED</option>
                       </select>
                       <span className="text-xs text-slate-400 font-semibold">{t.dates}</span>
                     </div>
@@ -1446,6 +1518,29 @@ export default function OrganizerDashboardPage() {
                       </div>
                       <div className="flex items-center gap-2">
                         <button
+                          type="button"
+                          onClick={() =>
+                            setEditingTournament(
+                              t.raw || {
+                                id: t.id,
+                                name: t.name,
+                                slug: t.slug,
+                                venue_name: t.venue,
+                                status: t.status,
+                                match_type: t.format,
+                                ball_type: t.ballType,
+                                team_limit: t.teamLimit,
+                                entry_fee: t.entryFee,
+                                prize_first: t.firstPrize,
+                              }
+                            )
+                          }
+                          className="bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 font-bold px-3 py-1.5 rounded-xl transition-colors flex items-center gap-1"
+                        >
+                          <Edit size={12} />
+                          <span>Edit</span>
+                        </button>
+                        <button
                           onClick={() => setActiveMenu('teams')}
                           className="bg-[#102D24] text-white font-bold px-3 py-1.5 rounded-xl hover:bg-[#16A36A] transition-colors"
                         >
@@ -1455,11 +1550,13 @@ export default function OrganizerDashboardPage() {
                           type="button"
                           onClick={async () => {
                             if (!window.confirm(`Archive / Delete tournament "${t.name}"?`)) return;
-                            setMyTournaments((prev) => prev.filter((item) => item.id !== t.id));
-                            if (isSupabaseConfigured && supabase && /^[0-9a-f]{8}-/i.test(t.id)) {
-                              await supabase.from('tournaments').delete().eq('id', t.id);
+                            const ok = await deleteTournamentInDb(t.id);
+                            if (ok || !isSupabaseConfigured) {
+                              setMyTournaments((prev) => prev.filter((item) => item.id !== t.id));
+                              setNotificationStatus(`🗑️ Tournament "${t.name}" archived/deleted.`);
+                            } else {
+                              setNotificationStatus(`❌ Could not delete "${t.name}" from database.`);
                             }
-                            setNotificationStatus(`🗑️ Tournament "${t.name}" archived/deleted.`);
                             setTimeout(() => setNotificationStatus(null), 3500);
                           }}
                           className="bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-bold px-2.5 py-1.5 rounded-xl transition-colors"
@@ -1571,22 +1668,46 @@ export default function OrganizerDashboardPage() {
                       <div className="text-[11px] text-slate-600">
                         📍 {app.localityDeclaration} • {app.players} Players
                       </div>
-                      {app.status === 'pending' && (
-                        <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-200/70">
-                          <button
-                            onClick={() => approveTeam(app.id)}
-                            className="bg-[#16A36A] hover:bg-emerald-600 text-white font-bold py-2 px-3 rounded-xl text-xs whitespace-nowrap active:scale-95 transition-all"
-                          >
-                            Verify &amp; Approve
-                          </button>
-                          <button
-                            onClick={() => rejectTeam(app.id, 'Invalid UTR / Incomplete Details')}
-                            className="bg-red-50 hover:bg-red-100 text-red-700 font-bold py-2 px-3 rounded-xl text-xs border border-red-200 whitespace-nowrap active:scale-95 transition-all"
-                          >
-                            Reject
-                          </button>
-                        </div>
-                      )}
+                      <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-200/70">
+                        {app.status === 'pending' && (
+                          <>
+                            <button
+                              onClick={() => approveTeam(app.id)}
+                              className="flex-1 bg-[#16A36A] hover:bg-emerald-600 text-white font-bold py-2 px-3 rounded-xl text-xs whitespace-nowrap active:scale-95 transition-all"
+                            >
+                              Verify &amp; Approve
+                            </button>
+                            <button
+                              onClick={() => rejectTeam(app.id, 'Invalid UTR / Incomplete Details')}
+                              className="flex-1 bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold py-2 px-3 rounded-xl text-xs border border-amber-200 whitespace-nowrap active:scale-95 transition-all"
+                            >
+                              Reject
+                            </button>
+                          </>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setEditingTeamApp({ ...app })}
+                          className="flex-1 bg-blue-50 hover:bg-blue-100 text-blue-800 font-bold py-2 px-3 rounded-xl text-xs border border-blue-200 whitespace-nowrap"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (!window.confirm(`Delete registration for "${app.teamName}"?`)) return;
+                            if (isSupabaseConfigured && supabase && /^[0-9a-f]{8}-/i.test(app.id)) {
+                              await supabase.from('tournament_registrations').delete().eq('id', app.id);
+                            }
+                            setTeamApplications((prev) => prev.filter((item) => item.id !== app.id));
+                            setNotificationStatus(`🗑️ Team "${app.teamName}" deleted.`);
+                            setTimeout(() => setNotificationStatus(null), 3500);
+                          }}
+                          className="flex-1 bg-red-50 hover:bg-red-100 text-red-700 font-bold py-2 px-3 rounded-xl text-xs border border-red-200 whitespace-nowrap"
+                        >
+                          Delete
+                        </button>
+                      </div>
                     </div>
                   ))}
               </div>
@@ -1677,7 +1798,7 @@ export default function OrganizerDashboardPage() {
                         </td>
 
                         <td className="px-4 py-4 text-right space-x-1.5 whitespace-nowrap">
-                          {app.status === 'pending' ? (
+                          {app.status === 'pending' && (
                             <>
                               <button
                                 onClick={() => approveTeam(app.id)}
@@ -1693,33 +1814,34 @@ export default function OrganizerDashboardPage() {
                                     'Invalid UTR / Payment Not Received or Incomplete Details'
                                   )
                                 }
-                                className="bg-red-50 hover:bg-red-100 text-red-700 font-bold px-2.5 py-1.5 rounded-lg text-xs border border-red-200 active:scale-95 transition-all"
+                                className="bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold px-2.5 py-1.5 rounded-lg text-xs border border-amber-200 active:scale-95 transition-all"
                               >
                                 Reject
                               </button>
                             </>
-                          ) : (
-                            <div className="flex items-center justify-end gap-2">
-                              <span className="text-slate-400 text-xs font-medium">
-                                {app.status === 'approved' ? '✓ Receipt Issued' : 'Declined'}
-                              </span>
-                              {app.status === 'approved' && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    rejectTeam(
-                                      app.id,
-                                      'Disqualified due to match walk-off / disciplinary violation'
-                                    )
-                                  }
-                                  className="bg-red-50 hover:bg-red-100 text-red-700 font-bold px-2 py-1 rounded-lg text-[10px] border border-red-200 cursor-pointer"
-                                  title="Suspend or Disqualify team for walking off or rule violation"
-                                >
-                                  Disqualify
-                                </button>
-                              )}
-                            </div>
                           )}
+                          <button
+                            type="button"
+                            onClick={() => setEditingTeamApp({ ...app })}
+                            className="bg-blue-50 hover:bg-blue-100 text-blue-800 font-bold px-2.5 py-1.5 rounded-lg text-xs border border-blue-200 cursor-pointer"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              if (!window.confirm(`Delete registration for "${app.teamName}"?`)) return;
+                              if (isSupabaseConfigured && supabase && /^[0-9a-f]{8}-/i.test(app.id)) {
+                                await supabase.from('tournament_registrations').delete().eq('id', app.id);
+                              }
+                              setTeamApplications((prev) => prev.filter((item) => item.id !== app.id));
+                              setNotificationStatus(`🗑️ Team "${app.teamName}" deleted.`);
+                              setTimeout(() => setNotificationStatus(null), 3500);
+                            }}
+                            className="bg-red-50 hover:bg-red-100 text-red-700 font-bold px-2.5 py-1.5 rounded-lg text-xs border border-red-200 cursor-pointer"
+                          >
+                            Delete
+                          </button>
                         </td>
                       </tr>
                     ))}
@@ -4247,6 +4369,138 @@ export default function OrganizerDashboardPage() {
           session={session}
           onClose={() => setEditProfileOpen(false)}
           onUpdated={(updated) => setSession(updated)}
+        />
+      )}
+      {editingTeamApp && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!editingTeamApp.teamName?.trim()) return;
+              if (isSupabaseConfigured && supabase && /^[0-9a-f]{8}-/i.test(editingTeamApp.id)) {
+                await supabase
+                  .from('tournament_registrations')
+                  .update({
+                    team_name: editingTeamApp.teamName.trim(),
+                    captain_name: editingTeamApp.manager?.trim() || '',
+                    captain_phone: editingTeamApp.phone?.trim() || '',
+                    utr_number: editingTeamApp.utrNumber?.trim() || '',
+                    amount_paid: Number(editingTeamApp.amountPaid) || 0,
+                    status: editingTeamApp.status === 'pending' ? 'pending_approval' : editingTeamApp.status,
+                  })
+                  .eq('id', editingTeamApp.id);
+              }
+              setTeamApplications((prev) =>
+                prev.map((item) => (item.id === editingTeamApp.id ? { ...item, ...editingTeamApp } : item))
+              );
+              setNotificationStatus(`✅ Team "${editingTeamApp.teamName}" updated!`);
+              setTimeout(() => setNotificationStatus(null), 3500);
+              setEditingTeamApp(null);
+            }}
+            className="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-md p-6 space-y-4 text-xs"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+              <h3 className="text-base font-black text-[#102D24]">Edit Team Registration</h3>
+              <button type="button" onClick={() => setEditingTeamApp(null)} className="text-slate-500 font-bold">✕</button>
+            </div>
+            <div>
+              <label className="block font-bold text-slate-600 mb-1">Team Name *</label>
+              <input
+                type="text"
+                required
+                value={editingTeamApp.teamName || ''}
+                onChange={(e) => setEditingTeamApp({ ...editingTeamApp, teamName: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block font-bold text-slate-600 mb-1">Captain Name</label>
+                <input
+                  type="text"
+                  value={editingTeamApp.manager || ''}
+                  onChange={(e) => setEditingTeamApp({ ...editingTeamApp, manager: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-600 mb-1">Phone</label>
+                <input
+                  type="text"
+                  value={editingTeamApp.phone || ''}
+                  onChange={(e) => setEditingTeamApp({ ...editingTeamApp, phone: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300"
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block font-bold text-slate-600 mb-1">UTR Number</label>
+                <input
+                  type="text"
+                  value={editingTeamApp.utrNumber || ''}
+                  onChange={(e) => setEditingTeamApp({ ...editingTeamApp, utrNumber: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-600 mb-1">Amount Paid (₹)</label>
+                <input
+                  type="number"
+                  value={editingTeamApp.amountPaid ?? 0}
+                  onChange={(e) => setEditingTeamApp({ ...editingTeamApp, amountPaid: Number(e.target.value) })}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="block font-bold text-slate-600 mb-1">Approval Status</label>
+              <select
+                value={editingTeamApp.status || 'pending'}
+                onChange={(e) => setEditingTeamApp({ ...editingTeamApp, status: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300"
+              >
+                <option value="pending">Pending</option>
+                <option value="approved">Approved</option>
+                <option value="rejected">Rejected</option>
+              </select>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setEditingTeamApp(null)} className="px-4 py-2 rounded-xl bg-slate-100 font-bold">Cancel</button>
+              <button type="submit" className="px-4 py-2 rounded-xl bg-[#16A36A] text-white font-black">Save Team</button>
+            </div>
+          </form>
+        </div>
+      )}
+      {editingTournament && (
+        <TournamentEditModal
+          tournament={editingTournament}
+          isAdmin={false}
+          onClose={() => setEditingTournament(null)}
+          onSaved={(updated) => {
+            setMyTournaments((prev) =>
+              prev.map((item) =>
+                item.id === editingTournament.id
+                  ? {
+                      ...item,
+                      name: updated.name || item.name,
+                      venue: updated.venue_name || item.venue,
+                      status: updated.status || item.status,
+                      format: updated.match_type || updated.format || item.format,
+                      ballType: updated.ball_type || item.ballType,
+                      teamLimit: updated.team_limit ?? item.teamLimit,
+                      entryFee: Number(updated.entry_fee ?? item.entryFee),
+                      firstPrize: Number(updated.prize_first ?? item.firstPrize),
+                      dates: `${updated.start_date || ''} – ${updated.end_date || ''}`,
+                      raw: updated,
+                    }
+                  : item
+              )
+            );
+            setEditingTournament(null);
+            setNotificationStatus(`✅ Tournament "${updated.name}" updated successfully!`);
+            setTimeout(() => setNotificationStatus(null), 3500);
+          }}
         />
       )}
     </div>
