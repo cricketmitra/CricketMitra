@@ -144,47 +144,95 @@ class AppUpdaterModule(private val reactContext: ReactApplicationContext) :
         val targetFile = getUpdateFile()
         if (targetFile.exists()) targetFile.delete()
 
-        var currentUrl = apkUrl
-        var connection: HttpURLConnection
-        var redirects = 0
-        while (true) {
-          val url = URL(currentUrl)
-          connection = url.openConnection() as HttpURLConnection
-          connection.instanceFollowRedirects = false
-          connection.connectTimeout = 20000
-          connection.readTimeout = 30000
-          connection.connect()
-          val code = connection.responseCode
-          if (code in 300..399 && redirects < 5) {
-            val location = connection.getHeaderField("Location") ?: break
-            connection.disconnect()
-            currentUrl = location
-            redirects++
-          } else {
-            break
-          }
-        }
+        fun resolveRedirect(base: URL, location: String): URL =
+          URL(base, location)
 
-        val totalBytes = connection.contentLength.toLong().coerceAtLeast(1L)
-        var downloadedBytes = 0L
-        var lastPct = -1
-
-        connection.inputStream.use { input ->
-          FileOutputStream(targetFile).use { output ->
-            val buffer = ByteArray(16384)
-            var bytesRead: Int
-            while (input.read(buffer).also { bytesRead = it } != -1) {
-              output.write(buffer, 0, bytesRead)
-              downloadedBytes += bytesRead
-              val pct = ((downloadedBytes * 100) / totalBytes).toInt().coerceIn(0, 100)
-              if (pct != lastPct) {
-                lastPct = pct
-                emitProgress(pct, downloadedBytes, totalBytes)
-              }
+        fun openDownload(urlValue: String): HttpURLConnection {
+          var currentUrl = urlValue
+          var connection: HttpURLConnection
+          var redirects = 0
+          while (true) {
+            val url = URL(currentUrl)
+            connection = url.openConnection() as HttpURLConnection
+            connection.instanceFollowRedirects = false
+            connection.connectTimeout = 20000
+            connection.readTimeout = 30000
+            connection.setRequestProperty("Accept", "application/vnd.android.package-archive,*/*")
+            connection.setRequestProperty("User-Agent", "CricketMitra-Android-Updater")
+            connection.connect()
+            val code = connection.responseCode
+            if (code in 300..399 && redirects < 8) {
+              val location = connection.getHeaderField("Location")
+              if (location.isNullOrBlank()) break
+              connection.disconnect()
+              currentUrl = resolveRedirect(url, location).toString()
+              redirects++
+            } else {
+              break
             }
           }
+          return connection
         }
-        connection.disconnect()
+
+        val candidates = mutableListOf(apkUrl)
+        val fileIdRegex = Regex("[?&]id=([^&]+)")
+        fileIdRegex.find(apkUrl)?.groupValues?.get(1)?.let { fileId ->
+          candidates += "https://drive.google.com/uc?export=download&id=$fileId"
+        }
+
+        var downloadedBytes = 0L
+        var lastError: Exception? = null
+        for (candidate in candidates.distinct()) {
+          try {
+            val candidateConnection = openDownload(candidate)
+            val responseCode = candidateConnection.responseCode
+            if (responseCode !in 200..299) {
+              candidateConnection.disconnect()
+              throw Exception("APK download server returned HTTP $responseCode")
+            }
+
+            val totalBytes = candidateConnection.contentLength.toLong().coerceAtLeast(1L)
+            var lastPct = -1
+            downloadedBytes = 0L
+            candidateConnection.inputStream.use { input ->
+              FileOutputStream(targetFile).use { output ->
+                val buffer = ByteArray(16384)
+                var bytesRead: Int
+                while (input.read(buffer).also { bytesRead = it } != -1) {
+                  output.write(buffer, 0, bytesRead)
+                  downloadedBytes += bytesRead
+                  val pct = ((downloadedBytes * 100) / totalBytes).toInt().coerceIn(0, 100)
+                  if (pct != lastPct) {
+                    lastPct = pct
+                    emitProgress(pct, downloadedBytes, totalBytes)
+                  }
+                }
+              }
+            }
+            candidateConnection.disconnect()
+            if (downloadedBytes < 1024 * 1024) {
+              throw Exception("Downloaded APK is incomplete")
+            }
+            break
+          } catch (e: Exception) {
+            lastError = e
+            targetFile.delete()
+          }
+        }
+
+        if (downloadedBytes < 1024 * 1024) {
+          throw lastError ?: Exception("Unable to download APK")
+        }
+
+        val signature = targetFile.inputStream().use {
+          val buffer = ByteArray(4)
+          val read = it.read(buffer)
+          if (read == 4) buffer else ByteArray(0)
+        }
+        if (!(signature.size == 4 && signature[0] == 0x50.toByte() && signature[1] == 0x4B.toByte())) {
+          targetFile.delete()
+          throw Exception("Update server returned invalid APK data")
+        }
 
         val uri = FileProvider.getUriForFile(
           reactContext,
