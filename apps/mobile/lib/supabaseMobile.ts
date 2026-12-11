@@ -248,7 +248,10 @@ export async function createMobileTournamentInSupabase(payload: {
     try {
       const apiRes = await fetch(`${MOBILE_API_BASE}/api/tournaments/manage`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(mobileSessionToken ? { Authorization: `Bearer ${mobileSessionToken}` } : {}),
+        },
         body: JSON.stringify({ action: 'create', payload: bodyPayload }),
       });
       if (apiRes.ok) {
@@ -275,12 +278,16 @@ export async function createMobileTournamentInSupabase(payload: {
 }
 
 export async function updateMobileTeamInSupabase(
-  teamName: string,
+  teamKey: string,
   payload: { name?: string; short_name?: string; city?: string; contact_phone?: string; logo_url?: string }
 ): Promise<boolean> {
   try {
+    const looksLikeUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(teamKey);
+    const filter = looksLikeUuid
+      ? `id=eq.${encodeURIComponent(teamKey)}`
+      : `name=eq.${encodeURIComponent(teamKey)}`;
     const res = await fetch(
-      `${SUPABASE_URL}/rest/v1/teams?name=eq.${encodeURIComponent(teamName)}`,
+      `${SUPABASE_URL}/rest/v1/teams?${filter}`,
       {
         method: 'PATCH',
         headers: { ...headers, Prefer: 'return=representation' },
@@ -592,6 +599,7 @@ export async function completeMobileMatchInSupabase(payload: {
 
 const MOBILE_API_BASE =
   process.env.EXPO_PUBLIC_SITE_URL || 'https://cricketmitra.vercel.app';
+let mobileSessionToken = '';
 
 export async function uploadMobileMediaToDrive(payload: {
   fileName: string;
@@ -736,6 +744,7 @@ export async function loginMobileAccount(
     });
     const authJson = await authRes.json().catch(() => null);
     if (authRes.ok && authJson?.success && authJson?.user) {
+      mobileSessionToken = typeof authJson.sessionToken === 'string' ? authJson.sessionToken : '';
       const account = authJson.user;
       let mappedRole: 'admin' | 'host' | 'scorer' | 'captain' | 'player' = 'player';
       if (account.role === 'admin') mappedRole = 'admin';
@@ -1193,7 +1202,10 @@ export async function manageMobileEntity(
   try {
     const res = await fetch(`${MOBILE_API_BASE}/api/entities/manage`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(mobileSessionToken ? { Authorization: `Bearer ${mobileSessionToken}` } : {}),
+      },
       body: JSON.stringify({ entity, action, ...opts }),
     });
     const json = await res.json().catch(() => null);
@@ -1341,7 +1353,10 @@ export async function updateMobileTournamentInSupabase(
     try {
       const apiRes = await fetch(`${MOBILE_API_BASE}/api/tournaments/manage`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(mobileSessionToken ? { Authorization: `Bearer ${mobileSessionToken}` } : {}),
+        },
         body: JSON.stringify({ action: 'update', id, patch }),
       });
       if (apiRes.ok) {
@@ -1372,7 +1387,10 @@ export async function deleteMobileTournamentInSupabase(id: string): Promise<bool
     try {
       const apiRes = await fetch(`${MOBILE_API_BASE}/api/tournaments/manage`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(mobileSessionToken ? { Authorization: `Bearer ${mobileSessionToken}` } : {}),
+        },
         body: JSON.stringify({ action: 'delete', id }),
       });
       if (apiRes.ok) {

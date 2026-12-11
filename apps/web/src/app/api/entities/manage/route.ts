@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getServerSession } from '../../../../lib/serverSession';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -100,6 +101,20 @@ export async function OPTIONS() {
 
 export async function POST(req: NextRequest) {
   try {
+    const session = getServerSession(req);
+    if (!session) {
+      return NextResponse.json(
+        { success: false, error: 'Authentication required' },
+        { status: 401, headers: CORS_HEADERS }
+      );
+    }
+    if (!new Set(['admin', 'organizer', 'host', 'team_manager', 'captain', 'scorer']).has(session.role)) {
+      return NextResponse.json(
+        { success: false, error: 'Insufficient permissions' },
+        { status: 403, headers: CORS_HEADERS }
+      );
+    }
+
     const cfg = getSupabaseAdminConfig();
     if (!cfg) {
       return NextResponse.json(

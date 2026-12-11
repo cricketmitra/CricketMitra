@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { verifyPasswordHash } from '../../../../shared/validation/passwordHash';
+import { createServerSession } from '../../../../lib/serverSession';
 
 const failedLoginMap = new Map<string, { count: number; blockedUntil: number }>();
 const MAX_LOGIN_FAILS = 5;
@@ -122,8 +123,10 @@ export async function POST(req: Request) {
             details: { actor: acc.username, role: acc.role, target: 'Signed In', platform: 'web' },
           }),
         }).catch(() => {});
-        return NextResponse.json({
+        const sessionToken = createServerSession({ id: acc.id, username: acc.username, role: acc.role });
+        const response = NextResponse.json({
           success: true,
+          sessionToken,
           user: {
             id: acc.id,
             username: acc.username,
@@ -136,6 +139,14 @@ export async function POST(req: Request) {
             avatar_url: acc.avatar_url || undefined,
           },
         });
+        response.cookies.set('cricketmitra_session', sessionToken, {
+          httpOnly: true,
+          secure: process.env.NODE_ENV === 'production',
+          sameSite: 'lax',
+          path: '/',
+          maxAge: 12 * 60 * 60,
+        });
+        return response;
       }
     }
 
@@ -165,8 +176,10 @@ export async function POST(req: Request) {
             { status: 403 }
           );
         }
-        return NextResponse.json({
+        const sessionToken = createServerSession({ id: u.id, username: u.email || u.phone || safeId, role: u.role });
+        const response = NextResponse.json({
           success: true,
+          sessionToken,
           user: {
             id: u.id,
             username: u.email || u.phone || safeId,
@@ -178,6 +191,14 @@ export async function POST(req: Request) {
             assigned_match: '',
           },
         });
+        response.cookies.set('cricketmitra_session', sessionToken, {
+          httpOnly: true,
+          secure: process.env.NODE_ENV === 'production',
+          sameSite: 'lax',
+          path: '/',
+          maxAge: 12 * 60 * 60,
+        });
+        return response;
       }
     }
 

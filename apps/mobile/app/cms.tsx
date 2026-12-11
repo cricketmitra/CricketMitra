@@ -910,16 +910,30 @@ export default function MobileCmsScreen({
                       return;
                     }
                     if (editingTeam.id) {
-                      await updateMobileTeamInSupabase(editingTeam.id, {
-                        name: editingTeam.name.trim(),
-                        short_name: editingTeam.short_name.trim() || editingTeam.name.slice(0, 3).toUpperCase(),
-                        city: editingTeam.city.trim() || 'Godda',
+                      const result = await manageMobileEntity('teams', 'update', {
+                        id: editingTeam.id,
+                        payload: {
+                          name: editingTeam.name.trim(),
+                          short_name: editingTeam.short_name.trim() || editingTeam.name.slice(0, 3).toUpperCase(),
+                          city: editingTeam.city.trim() || 'Godda',
+                        },
                       });
+                      if (!result.success) {
+                        Alert.alert('Update Failed', result.error || 'Could not update team profile.');
+                        return;
+                      }
                     } else {
-                      await createMobileTeamInSupabase({
-                        name: editingTeam.name.trim(),
-                        city: editingTeam.city.trim() || 'Godda',
+                      const result = await manageMobileEntity('teams', 'create', {
+                        payload: {
+                          name: editingTeam.name.trim(),
+                          short_name: editingTeam.name.trim().slice(0, 3).toUpperCase(),
+                          city: editingTeam.city.trim() || 'Godda',
+                        },
                       });
+                      if (!result.success) {
+                        Alert.alert('Create Failed', result.error || 'Could not create team.');
+                        return;
+                      }
                     }
                     setEditingTeam(null);
                     loadData();
@@ -1153,17 +1167,30 @@ export default function MobileCmsScreen({
                       return;
                     }
                     if (editingPlayer.id) {
-                      await updateMobilePlayerInSupabase(editingPlayer.id, {
-                        full_name: editingPlayer.full_name.trim(),
-                        city: editingPlayer.city.trim() || 'Godda',
-                        playing_role: editingPlayer.playing_role,
+                      const result = await manageMobileEntity('players', 'update', {
+                        id: editingPlayer.id,
+                        payload: {
+                          full_name: editingPlayer.full_name.trim(),
+                          city: editingPlayer.city.trim() || 'Godda',
+                          playing_role: editingPlayer.playing_role,
+                        },
                       });
+                      if (!result.success) {
+                        Alert.alert('Update Failed', result.error || 'Could not update player.');
+                        return;
+                      }
                     } else {
-                      await createMobilePlayerInSupabase({
-                        full_name: editingPlayer.full_name.trim(),
-                        city: editingPlayer.city.trim() || 'Godda',
-                        playing_role: editingPlayer.playing_role,
+                      const result = await manageMobileEntity('players', 'create', {
+                        payload: {
+                          full_name: editingPlayer.full_name.trim(),
+                          city: editingPlayer.city.trim() || 'Godda',
+                          playing_role: editingPlayer.playing_role,
+                        },
                       });
+                      if (!result.success) {
+                        Alert.alert('Create Failed', result.error || 'Could not create player.');
+                        return;
+                      }
                     }
                     setEditingPlayer(null);
                     loadData();
@@ -1301,10 +1328,12 @@ export default function MobileCmsScreen({
                       status: editingMatch.status || 'upcoming',
                       youtube_live_url: editingMatch.youtube_live_url?.trim() || null,
                     };
-                    if (editingMatch.id) {
-                      await manageMobileEntity('matches', 'update', { id: editingMatch.id, payload });
-                    } else {
-                      await manageMobileEntity('matches', 'create', { payload });
+                    const result = editingMatch.id
+                      ? await manageMobileEntity('matches', 'update', { id: editingMatch.id, payload })
+                      : await manageMobileEntity('matches', 'create', { payload });
+                    if (!result.success) {
+                      Alert.alert(editingMatch.id ? 'Update Failed' : 'Create Failed', result.error || 'Could not save match.');
+                      return;
                     }
                     setEditingMatch(null);
                     loadData();
