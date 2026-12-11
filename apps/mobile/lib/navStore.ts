@@ -21,6 +21,7 @@ export type MobileRoute =
   | 'cms_audit'
   | 'cms_rules'
   | 'cms_ledger'
+  | 'cms_scorers'
   | 'edit_profile';
 
 export type ProfileAction =

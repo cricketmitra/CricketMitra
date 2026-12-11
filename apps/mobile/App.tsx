@@ -118,6 +118,7 @@ const ROUTE_TITLES: Record<MobileRoute, string> = {
   cms_audit: 'Audit Trail',
   cms_rules: 'Tournament Rules',
   cms_ledger: 'Fees & Ledger',
+  cms_scorers: 'Ground Scorers',
   edit_profile: 'Edit Profile & Password',
 };
 
@@ -344,6 +345,8 @@ export default function App() {
         return <MobileCmsScreen section="rules" />;
       case 'cms_ledger':
         return <MobileCmsScreen section="ledger" />;
+      case 'cms_scorers':
+        return <MobileCmsScreen section="scorers" />;
       case 'edit_profile':
         return <MobileCmsScreen section="edit_profile" />;
       case 'index':
@@ -899,7 +902,13 @@ export default function App() {
                   </View>
                 </View>
 
-                <ScrollView style={{ flex: 1, backgroundColor: '#FFFFFF' }} contentContainerStyle={{ padding: 14, paddingBottom: 48 }}>
+                <ScrollView
+                  style={{ flex: 1, backgroundColor: '#FFFFFF' }}
+                  contentContainerStyle={{ flexGrow: 1, padding: 14, paddingBottom: 100 }}
+                  nestedScrollEnabled={true}
+                  overScrollMode="always"
+                  showsVerticalScrollIndicator={true}
+                >
                   {currentUser.role === 'spectator' ? (
                     <TouchableOpacity
                       onPress={() => openActionFromDrawer('sign_in')}
@@ -981,14 +990,14 @@ export default function App() {
                         <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Team Approvals</Text>
                       </TouchableOpacity>
                       <TouchableOpacity
-                        onPress={() => openActionFromDrawer('host_schedule_match')}
+                        onPress={() => navigateFromDrawer('cms_matches')}
                         style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
                       >
                         <Ionicons name="calendar-outline" size={18} color="#102D24" />
                         <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Match Schedule</Text>
                       </TouchableOpacity>
                       <TouchableOpacity
-                        onPress={() => openActionFromDrawer('host_create_scorer')}
+                        onPress={() => navigateFromDrawer('cms_scorers')}
                         style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
                       >
                         <Ionicons name="person-add-outline" size={18} color="#102D24" />

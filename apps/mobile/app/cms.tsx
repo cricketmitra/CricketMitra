@@ -19,6 +19,8 @@ import { navStore } from '../lib/navStore';
 import {
   changeMobilePasswordInSupabase,
   createMobileManagedAccount,
+  createMobileMatchInSupabase,
+  createMobileScorerAccount,
   deleteMobileMatchInSupabase,
   deleteMobilePlayerInSupabase,
   deleteMobileTeamInSupabase,
@@ -58,6 +60,7 @@ export type CmsSection =
   | 'audit'
   | 'rules'
   | 'ledger'
+  | 'scorers'
   | 'edit_profile';
 
 export default function MobileCmsScreen({
@@ -116,6 +119,26 @@ export default function MobileCmsScreen({
   const [ledgerExpenses, setLedgerExpenses] = useState<Array<{ id: string; title: string; amount: number }>>([]);
   const [expenseTitle, setExpenseTitle] = useState('');
   const [expenseAmount, setExpenseAmount] = useState('');
+
+  // Inline Match Scheduler State (inside Match Schedule)
+  const [showScheduleForm, setShowScheduleForm] = useState(false);
+  const [schedTeamA, setSchedTeamA] = useState('');
+  const [schedTeamB, setSchedTeamB] = useState('');
+  const [schedVenue, setSchedVenue] = useState('');
+  const [schedOvers, setSchedOvers] = useState('10');
+  const [schedUmpires, setSchedUmpires] = useState('');
+  const [schedMode, setSchedMode] = useState<'Day' | 'Day-Night' | 'Night' | 'Multi-Day Daily'>('Day');
+  const [schedSlot, setSchedSlot] = useState('09:00 AM');
+  const [schedulingMatch, setSchedulingMatch] = useState(false);
+
+  // Inline Ground Scorer Creation State (inside Ground Scorers)
+  const [showScorerForm, setShowScorerForm] = useState(false);
+  const [scorerFullName, setScorerFullName] = useState('');
+  const [scorerEmail, setScorerEmail] = useState('');
+  const [scorerPass, setScorerPass] = useState('');
+  const [scorerMobile, setScorerMobile] = useState('');
+  const [scorerFixture, setScorerFixture] = useState('All Tournament Matches');
+  const [savingScorer, setSavingScorer] = useState(false);
 
   const [tournamentFilter, setTournamentFilter] = useState<'all' | 'published' | 'draft' | 'completed'>('all');
   const [editingTourney, setEditingTourney] = useState<any | null>(null);
@@ -252,6 +275,7 @@ export default function MobileCmsScreen({
     audit: { title: 'Audit Trail', subtitle: 'Recent platform approvals, matches & account activity', icon: 'list-outline' },
     rules: { title: 'Tournament Rules', subtitle: 'Manage governance, format & 14 bilingual ground rules', icon: 'options-outline' },
     ledger: { title: 'Fees & Ledger', subtitle: 'Live team entry collections & ground expense ledger', icon: 'wallet-outline' },
+    scorers: { title: 'Ground Scorers', subtitle: 'Create & assign verified ball-by-ball ground scorers', icon: 'person-add-outline' },
     edit_profile: { title: 'Edit Profile & Password', subtitle: 'Update your name, phone, locality, photo & password', icon: 'person-outline' },
   };
   const meta = SECTION_META[section];
@@ -521,7 +545,7 @@ export default function MobileCmsScreen({
             </Text>
           </TouchableOpacity>
         </View>
-      </ScrollView>
+    </ScrollView>
     );
   }
 
@@ -899,6 +923,115 @@ export default function MobileCmsScreen({
       {/* MATCHES */}
       {section === 'matches' && (
         <View>
+          <TouchableOpacity
+            style={[styles.primaryBtn, { marginBottom: 10, backgroundColor: '#16A36A' }]}
+            onPress={() => setShowScheduleForm(!showScheduleForm)}
+          >
+            <Ionicons name={showScheduleForm ? 'close-circle-outline' : 'add-circle-outline'} size={18} color="#FFFFFF" />
+            <Text style={styles.primaryBtnText}>
+              {showScheduleForm ? 'Close Match Scheduler' : '+ Schedule New Match'}
+            </Text>
+          </TouchableOpacity>
+
+          {showScheduleForm && (
+            <View style={styles.card}>
+              <Text style={styles.itemTitle}>Schedule Match Fixture</Text>
+              {regs.filter((r) => r.status === 'approved').length > 0 && (
+                <View style={{ marginVertical: 6 }}>
+                  <Text style={styles.label}>Tap Approved Teams (Quick Select)</Text>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingVertical: 4 }}>
+                    {regs
+                      .filter((r) => r.status === 'approved')
+                      .map((r) => (
+                        <TouchableOpacity
+                          key={r.id}
+                          onPress={() => {
+                            if (!schedTeamA) setSchedTeamA(r.team_name);
+                            else if (!schedTeamB && r.team_name !== schedTeamA) setSchedTeamB(r.team_name);
+                            else setSchedTeamA(r.team_name);
+                          }}
+                          style={[
+                            styles.filterPill,
+                            (schedTeamA === r.team_name || schedTeamB === r.team_name) && styles.filterPillActive,
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.filterText,
+                              (schedTeamA === r.team_name || schedTeamB === r.team_name) && styles.filterTextActive,
+                            ]}
+                          >
+                            {r.team_name}
+                          </Text>
+                        </TouchableOpacity>
+                      ))}
+                  </ScrollView>
+                </View>
+              )}
+              <TextInput style={styles.input} placeholder="Team A Name *" value={schedTeamA} onChangeText={setSchedTeamA} />
+              <TextInput style={styles.input} placeholder="Team B Name *" value={schedTeamB} onChangeText={setSchedTeamB} />
+              <TextInput style={styles.input} placeholder="Ground / Venue" value={schedVenue} onChangeText={setSchedVenue} />
+              <TextInput style={styles.input} placeholder="Overs (e.g. 10)" keyboardType="numeric" value={schedOvers} onChangeText={setSchedOvers} />
+              <TextInput style={styles.input} placeholder="Field Umpires (Optional)" value={schedUmpires} onChangeText={setSchedUmpires} />
+              <View style={styles.filterRow}>
+                {(['Day', 'Day-Night', 'Night', 'Multi-Day Daily'] as const).map((m) => (
+                  <TouchableOpacity
+                    key={m}
+                    onPress={() => setSchedMode(m)}
+                    style={[styles.filterPill, schedMode === m && styles.filterPillActive]}
+                  >
+                    <Text style={[styles.filterText, schedMode === m && styles.filterTextActive]}>{m}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+              <View style={styles.filterRow}>
+                {(['09:00 AM', '01:30 PM', '04:00 PM', '07:30 PM'] as const).map((sl) => (
+                  <TouchableOpacity
+                    key={sl}
+                    onPress={() => setSchedSlot(sl)}
+                    style={[styles.filterPill, schedSlot === sl && styles.filterPillActive]}
+                  >
+                    <Text style={[styles.filterText, schedSlot === sl && styles.filterTextActive]}>{sl}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+              <TouchableOpacity
+                style={[styles.primaryBtn, { backgroundColor: '#102D24' }]}
+                disabled={schedulingMatch}
+                onPress={async () => {
+                  if (!schedTeamA.trim() || !schedTeamB.trim()) {
+                    Alert.alert('Missing Teams', 'Select or enter both Team A and Team B.');
+                    return;
+                  }
+                  setSchedulingMatch(true);
+                  const ok = await createMobileMatchInSupabase({
+                    teamA: schedTeamA,
+                    teamB: schedTeamB,
+                    venue: schedVenue,
+                    overs: parseInt(schedOvers, 10) || 10,
+                    umpires: schedUmpires,
+                    scheduleMode: `${schedMode} • ${schedSlot}`,
+                  });
+                  setSchedulingMatch(false);
+                  if (ok) {
+                    Alert.alert('Match Scheduled', `${schedTeamA.trim()} vs ${schedTeamB.trim()} added!`);
+                    setSchedTeamA('');
+                    setSchedTeamB('');
+                    setSchedUmpires('');
+                    setShowScheduleForm(false);
+                    loadData();
+                  } else {
+                    Alert.alert('Failed', 'Could not schedule match.');
+                  }
+                }}
+              >
+                <Text style={[styles.primaryBtnText, { color: '#F4B942' }]}>
+                  {schedulingMatch ? 'Scheduling...' : 'Create Match Fixture'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          )}
+
           <View style={styles.filterRow}>
             {(['all', 'in_progress', 'upcoming', 'completed'] as const).map((f) => (
               <TouchableOpacity
@@ -1705,6 +1838,296 @@ export default function MobileCmsScreen({
                 </View>
               ))}
             </View>
+          </View>
+        );
+      })()}
+      {/* GROUND SCORERS (WEB PARITY) */}
+      {section === 'scorers' && (() => {
+        const scorerList = accounts.filter(
+          (a) => a.role === 'scorer' && a.username?.toLowerCase() !== 'cricketmitraofficial@gmail.com'
+        );
+        const fixtureOptions = [
+          'All Tournament Matches',
+          ...matches.map((m) => `${m.round_name || 'Match'}: ${m.venue || 'Ground'}`),
+          ...regs.filter((r) => r.status === 'approved').map((r) => `Team: ${r.team_name}`),
+        ];
+        return (
+          <View>
+            <TouchableOpacity
+              style={[styles.primaryBtn, { marginBottom: 10, backgroundColor: '#16A36A' }]}
+              onPress={() => setShowScorerForm(!showScorerForm)}
+            >
+              <Ionicons name={showScorerForm ? 'close-circle-outline' : 'person-add-outline'} size={18} color="#FFFFFF" />
+              <Text style={styles.primaryBtnText}>
+                {showScorerForm ? 'Close Scorer Form' : '+ Create Ground Scorer'}
+              </Text>
+            </TouchableOpacity>
+
+            {showScorerForm && (
+              <View style={styles.card}>
+                <Text style={styles.itemTitle}>New Ground Scorer Account</Text>
+                <TextInput style={styles.input} placeholder="Scorer Full Name *" value={scorerFullName} onChangeText={setScorerFullName} />
+                <TextInput
+                  style={styles.input}
+                  placeholder="Scorer Email ID *"
+                  autoCapitalize="none"
+                  keyboardType="email-address"
+                  value={scorerEmail}
+                  onChangeText={setScorerEmail}
+                />
+                <TextInput
+                  style={styles.input}
+                  placeholder="Password (min 6 chars) *"
+                  secureTextEntry
+                  value={scorerPass}
+                  onChangeText={setScorerPass}
+                />
+                <TextInput
+                  style={styles.input}
+                  placeholder="WhatsApp / Mobile"
+                  keyboardType="phone-pad"
+                  value={scorerMobile}
+                  onChangeText={setScorerMobile}
+                />
+                <Text style={styles.label}>Assigned Fixture / Approved Team</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingVertical: 6 }}>
+                  {fixtureOptions.map((opt) => (
+                    <TouchableOpacity
+                      key={opt}
+                      onPress={() => setScorerFixture(opt)}
+                      style={[styles.filterPill, scorerFixture === opt && styles.filterPillActive]}
+                    >
+                      <Text style={[styles.filterText, scorerFixture === opt && styles.filterTextActive]}>{opt}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+                <TouchableOpacity
+                  style={[styles.primaryBtn, { backgroundColor: '#102D24', marginTop: 6 }]}
+                  disabled={savingScorer}
+                  onPress={async () => {
+                    if (!scorerFullName.trim() || !scorerEmail.trim() || scorerPass.trim().length < 6) {
+                      Alert.alert('Invalid Input', 'Enter scorer name, email ID, and min 6-char password.');
+                      return;
+                    }
+                    setSavingScorer(true);
+                    const res = await createMobileScorerAccount({
+                      name: scorerFullName,
+                      username: scorerEmail,
+                      password: scorerPass,
+                      phone: scorerMobile,
+                      tournamentName: tournaments[0]?.name || currentUser.teams?.[0] || 'Tournament',
+                      assignedMatch: scorerFixture,
+                    });
+                    setSavingScorer(false);
+                    if (res.success) {
+                      Alert.alert('Scorer Created', `Scorer "${scorerEmail.trim().toLowerCase()}" is now active!`);
+                      setScorerFullName('');
+                      setScorerEmail('');
+                      setScorerPass('');
+                      setScorerMobile('');
+                      setShowScorerForm(false);
+                      loadData();
+                    } else {
+                      Alert.alert('Cannot Create Scorer', res.error || 'Could not create scorer account.');
+                    }
+                  }}
+                >
+                  <Text style={[styles.primaryBtnText, { color: '#F4B942' }]}>
+                    {savingScorer ? 'Saving...' : 'Save & Activate Scorer'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            )}
+
+            <Text style={styles.sectionTitle}>Active Ground Scorers ({scorerList.length})</Text>
+            {scorerList.length === 0 ? (
+              <View style={styles.card}>
+                <Text style={styles.label}>No ground scorers created yet.</Text>
+              </View>
+            ) : (
+              scorerList.map((acc) => (
+                <View key={acc.id} style={styles.itemCard}>
+                  <Text style={styles.itemTitle}>{acc.name}</Text>
+                  <Text style={styles.itemSub}>
+                    ID: {acc.username} • {acc.assigned_match || 'All Matches'} • {String(acc.status || 'active').toUpperCase()}
+                  </Text>
+                  <View style={styles.actionRow}>
+                    <TouchableOpacity
+                      style={[styles.actionBtn, { backgroundColor: '#16A36A' }]}
+                      onPress={() => {
+                        const msg = `CricketMitra Scorer Login\nID: ${acc.username}\nAssigned: ${acc.assigned_match || 'All Matches'}\nPortal: https://cricketmitra.vercel.app/login`;
+                        Linking.openURL(`https://wa.me/?text=${encodeURIComponent(msg)}`).catch(() => {});
+                      }}
+                    >
+                      <Text style={styles.actionBtnText}>WhatsApp</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.actionBtn, { backgroundColor: acc.status === 'active' ? '#B45309' : '#0369A1' }]}
+                      onPress={async () => {
+                        await toggleMobileAccountStatus(acc.id, acc.status === 'active' ? 'disabled' : 'active');
+                        loadData();
+                      }}
+                    >
+                      <Text style={styles.actionBtnText}>{acc.status === 'active' ? 'Disable' : 'Activate'}</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.actionBtn, { backgroundColor: '#DC2626' }]}
+                      onPress={async () => {
+                        await deleteMobileManagedAccount(acc.id);
+                        loadData();
+                      }}
+                    >
+                      <Text style={styles.actionBtnText}>Revoke</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              ))
+            )}
+          </View>
+        );
+      })()}
+        {/* GROUND SCORERS (WEB PARITY) */}
+      {section === 'scorers' && (() => {
+        const scorerList = accounts.filter(
+          (a) => a.role === 'scorer' && a.username?.toLowerCase() !== 'cricketmitraofficial@gmail.com'
+        );
+        const fixtureOptions = [
+          'All Tournament Matches',
+          ...matches.map((m) => `${m.round_name || 'Match'}: ${m.venue || 'Ground'}`),
+          ...regs.filter((r) => r.status === 'approved').map((r) => `Team: ${r.team_name}`),
+        ];
+        return (
+          <View>
+            <TouchableOpacity
+              style={[styles.primaryBtn, { marginBottom: 10, backgroundColor: '#16A36A' }]}
+              onPress={() => setShowScorerForm(!showScorerForm)}
+            >
+              <Ionicons name={showScorerForm ? 'close-circle-outline' : 'person-add-outline'} size={18} color="#FFFFFF" />
+              <Text style={styles.primaryBtnText}>
+                {showScorerForm ? 'Close Scorer Form' : '+ Create Ground Scorer'}
+              </Text>
+            </TouchableOpacity>
+
+            {showScorerForm && (
+              <View style={styles.card}>
+                <Text style={styles.itemTitle}>New Ground Scorer Account</Text>
+                <TextInput style={styles.input} placeholder="Scorer Full Name *" value={scorerFullName} onChangeText={setScorerFullName} />
+                <TextInput
+                  style={styles.input}
+                  placeholder="Scorer Email ID *"
+                  autoCapitalize="none"
+                  keyboardType="email-address"
+                  value={scorerEmail}
+                  onChangeText={setScorerEmail}
+                />
+                <TextInput
+                  style={styles.input}
+                  placeholder="Password (min 6 chars) *"
+                  secureTextEntry
+                  value={scorerPass}
+                  onChangeText={setScorerPass}
+                />
+                <TextInput
+                  style={styles.input}
+                  placeholder="WhatsApp / Mobile"
+                  keyboardType="phone-pad"
+                  value={scorerMobile}
+                  onChangeText={setScorerMobile}
+                />
+                <Text style={styles.label}>Assigned Fixture / Approved Team</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingVertical: 6 }}>
+                  {fixtureOptions.map((opt) => (
+                    <TouchableOpacity
+                      key={opt}
+                      onPress={() => setScorerFixture(opt)}
+                      style={[styles.filterPill, scorerFixture === opt && styles.filterPillActive]}
+                    >
+                      <Text style={[styles.filterText, scorerFixture === opt && styles.filterTextActive]}>{opt}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+                <TouchableOpacity
+                  style={[styles.primaryBtn, { backgroundColor: '#102D24', marginTop: 6 }]}
+                  disabled={savingScorer}
+                  onPress={async () => {
+                    if (!scorerFullName.trim() || !scorerEmail.trim() || scorerPass.trim().length < 6) {
+                      Alert.alert('Invalid Input', 'Enter scorer name, email ID, and min 6-char password.');
+                      return;
+                    }
+                    setSavingScorer(true);
+                    const res = await createMobileScorerAccount({
+                      name: scorerFullName,
+                      username: scorerEmail,
+                      password: scorerPass,
+                      phone: scorerMobile,
+                      tournamentName: tournaments[0]?.name || currentUser.teams?.[0] || 'Tournament',
+                      assignedMatch: scorerFixture,
+                    });
+                    setSavingScorer(false);
+                    if (res.success) {
+                      Alert.alert('Scorer Created', `Scorer "${scorerEmail.trim().toLowerCase()}" is now active!`);
+                      setScorerFullName('');
+                      setScorerEmail('');
+                      setScorerPass('');
+                      setScorerMobile('');
+                      setShowScorerForm(false);
+                      loadData();
+                    } else {
+                      Alert.alert('Cannot Create Scorer', res.error || 'Could not create scorer account.');
+                    }
+                  }}
+                >
+                  <Text style={[styles.primaryBtnText, { color: '#F4B942' }]}>
+                    {savingScorer ? 'Saving...' : 'Save & Activate Scorer'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            )}
+
+            <Text style={styles.sectionTitle}>Active Ground Scorers ({scorerList.length})</Text>
+            {scorerList.length === 0 ? (
+              <View style={styles.card}>
+                <Text style={styles.label}>No ground scorers created yet.</Text>
+              </View>
+            ) : (
+              scorerList.map((acc) => (
+                <View key={acc.id} style={styles.itemCard}>
+                  <Text style={styles.itemTitle}>{acc.name}</Text>
+                  <Text style={styles.itemSub}>
+                    ID: {acc.username} • {acc.assigned_match || 'All Matches'} • {String(acc.status || 'active').toUpperCase()}
+                  </Text>
+                  <View style={styles.actionRow}>
+                    <TouchableOpacity
+                      style={[styles.actionBtn, { backgroundColor: '#16A36A' }]}
+                      onPress={() => {
+                        const msg = `CricketMitra Scorer Login\nID: ${acc.username}\nAssigned: ${acc.assigned_match || 'All Matches'}\nPortal: https://cricketmitra.vercel.app/login`;
+                        Linking.openURL(`https://wa.me/?text=${encodeURIComponent(msg)}`).catch(() => {});
+                      }}
+                    >
+                      <Text style={styles.actionBtnText}>WhatsApp</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.actionBtn, { backgroundColor: acc.status === 'active' ? '#B45309' : '#0369A1' }]}
+                      onPress={async () => {
+                        await toggleMobileAccountStatus(acc.id, acc.status === 'active' ? 'disabled' : 'active');
+                        loadData();
+                      }}
+                    >
+                      <Text style={styles.actionBtnText}>{acc.status === 'active' ? 'Disable' : 'Activate'}</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.actionBtn, { backgroundColor: '#DC2626' }]}
+                      onPress={async () => {
+                        await deleteMobileManagedAccount(acc.id);
+                        loadData();
+                      }}
+                    >
+                      <Text style={styles.actionBtnText}>Revoke</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              ))
+            )}
           </View>
         );
       })()}
