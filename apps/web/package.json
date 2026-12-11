@@ -9,6 +9,7 @@
     "lint": "tsc --noEmit"
   },
   "dependencies": {
+    "@cricketmitra/shared": "*",
     "@supabase/supabase-js": "^2.48.1",
     "@supabase/ssr": "^0.5.2",
     "clsx": "^2.1.1",
