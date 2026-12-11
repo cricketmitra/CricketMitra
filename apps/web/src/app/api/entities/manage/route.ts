@@ -50,7 +50,7 @@ const ENTITY_TABLES: Record<string, Set<string>> = {
     'team_b_id',
     'team_a_name',
     'team_b_name',
-    'venue_name',
+    'venue',
     'match_date',
     'match_time',
     'overs',
@@ -93,6 +93,29 @@ function sanitizeFields(table: string, raw: Record<string, any>) {
     }
   }
   return clean;
+}
+
+async function fetchEntityRow(
+  cfg: { url: string; key: string },
+  entity: string,
+  id: string,
+  headers: Record<string, string>
+) {
+  const selectByEntity: Record<string, string> = {
+    teams: 'id,captain_id,manager_id',
+    players: 'id,user_id',
+    matches: 'id,tournament_id,scorer_id',
+    tournament_registrations: 'id,tournament_id',
+  };
+  const select = selectByEntity[entity];
+  if (!select) return null;
+  const res = await fetch(
+    `${cfg.url}/rest/v1/${entity}?id=eq.${encodeURIComponent(id)}&select=${select}&limit=1`,
+    { headers, cache: 'no-store' }
+  );
+  if (!res.ok) return null;
+  const rows = await res.json();
+  return Array.isArray(rows) ? rows[0] || null : null;
 }
 
 export async function OPTIONS() {
@@ -231,6 +254,86 @@ export async function POST(req: NextRequest) {
         { success: false, error: 'Entity id is required' },
         { status: 400, headers: CORS_HEADERS }
       );
+    }
+
+    if (session.role !== 'admin') {
+      const row = await fetchEntityRow(cfg, entity, id, headers);
+      if (!row) {
+        return NextResponse.json(
+          { success: false, error: 'Entity not found or ownership could not be verified' },
+          { status: 403, headers: CORS_HEADERS }
+        );
+      }
+
+      if (entity === 'teams' && ['team_manager', 'captain'].includes(session.role)) {
+        if (row.captain_id !== session.sub && row.manager_id !== session.sub) {
+          return NextResponse.json(
+            { success: false, error: 'You can only modify your assigned team' },
+            { status: 403, headers: CORS_HEADERS }
+          );
+        }
+      }
+
+      if (entity === 'players' && session.role === 'player') {
+        if (row.user_id !== session.sub) {
+          return NextResponse.json(
+            { success: false, error: 'You can only modify your own player profile' },
+            { status: 403, headers: CORS_HEADERS }
+          );
+        }
+      }
+
+      if (entity === 'matches' && session.role === 'scorer') {
+        if (row.scorer_id !== session.sub) {
+          return NextResponse.json(
+            { success: false, error: 'You can only modify assigned matches' },
+            { status: 403, headers: CORS_HEADERS }
+          );
+        }
+      }
+
+      if (['tournament_registrations', 'matches'].includes(entity)) {
+        const tournamentId = row.tournament_id;
+        if (['organizer', 'host'].includes(session.role) && !tournamentId) {
+          return NextResponse.json(
+            { success: false, error: 'Tournament assignment is required before this resource can be modified' },
+            { status: 403, headers: CORS_HEADERS }
+          );
+        }
+        if (['organizer', 'host'].includes(session.role) && tournamentId) {
+          const tournamentRes = await fetch(
+            `${cfg.url}/rest/v1/tournaments?id=eq.${encodeURIComponent(tournamentId)}&select=id,organizer_id,prize_details&limit=1`,
+            { headers, cache: 'no-store' }
+          );
+          if (!tournamentRes.ok) {
+            return NextResponse.json(
+              { success: false, error: 'Could not verify tournament ownership' },
+              { status: 403, headers: CORS_HEADERS }
+            );
+          }
+          const tournamentRows = await tournamentRes.json();
+          const tournament = Array.isArray(tournamentRows) ? tournamentRows[0] : null;
+          const details = tournament?.prize_details || {};
+          const loginMatches =
+            typeof details.organizer_login_id === 'string' &&
+            details.organizer_login_id.toLowerCase() === session.username.toLowerCase();
+          const idMatches =
+            typeof tournament?.organizer_id === 'string' &&
+            tournament.organizer_id === session.sub;
+          if (!tournament || (!loginMatches && !idMatches)) {
+            return NextResponse.json(
+              { success: false, error: 'You can only modify resources for your tournaments' },
+              { status: 403, headers: CORS_HEADERS }
+            );
+          }
+        }
+        if (entity === 'tournament_registrations' && ['team_manager', 'captain'].includes(session.role)) {
+          return NextResponse.json(
+            { success: false, error: 'Team captains cannot delete or modify tournament registrations here' },
+            { status: 403, headers: CORS_HEADERS }
+          );
+        }
+      }
     }
 
     if (action === 'update') {

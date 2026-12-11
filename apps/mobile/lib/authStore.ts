@@ -5,7 +5,11 @@
  */
 
 import * as SQLite from 'expo-sqlite';
-import { syncMobileProfileFromSupabase } from './supabaseMobile';
+import {
+  getMobileSessionToken,
+  setMobileSessionToken,
+  syncMobileProfileFromSupabase,
+} from './supabaseMobile';
 
 export type UserRole =
   | 'spectator'
@@ -161,12 +165,15 @@ class AuthStore {
       }
     }
     this.currentUser = profile;
+    void this.persistMobileSessionToken(getMobileSessionToken());
     void this.persistSession(profile);
     this.notify();
   }
 
   public logout(): void {
     this.currentUser = SAMPLE_USERS.spectator;
+    setMobileSessionToken('');
+    void this.persistMobileSessionToken('');
     void this.persistSession(null);
     this.notify();
   }
@@ -188,9 +195,20 @@ class AuthStore {
         'SELECT value FROM auth_session WHERE key = ?',
         ['current_user']
       );
+      const tokenRow = await db.getFirstAsync<{ value: string }>(
+        'SELECT value FROM auth_session WHERE key = ?',
+        ['mobile_session_token']
+      );
+      if (tokenRow?.value) {
+        setMobileSessionToken(tokenRow.value);
+      }
       if (row?.value) {
         const parsed = JSON.parse(row.value) as MobileUserProfile;
-        if (parsed && parsed.role && parsed.role !== ('player' as any)) {
+        if (
+          parsed &&
+          parsed.role &&
+          ['spectator', 'player', 'captain', 'scorer', 'host', 'admin'].includes(parsed.role)
+        ) {
           if (!parsed.avatarUrl) {
             const saved = this.lookupAvatar(parsed);
             if (saved) parsed.avatarUrl = saved;
@@ -249,6 +267,25 @@ class AuthStore {
         await db.runAsync(
           'INSERT OR REPLACE INTO auth_session (key, value) VALUES (?, ?)',
           ['current_user', JSON.stringify(profile)]
+        );
+      }
+    } catch {
+      // Ignore storage write errors in non-native environments
+    }
+  }
+
+  private async persistMobileSessionToken(token: string): Promise<void> {
+    try {
+      const db = await SQLite.openDatabaseAsync('cricketmitra_auth.db');
+      await db.execAsync(
+        'CREATE TABLE IF NOT EXISTS auth_session (key TEXT PRIMARY KEY, value TEXT);'
+      );
+      if (!token) {
+        await db.runAsync('DELETE FROM auth_session WHERE key = ?', ['mobile_session_token']);
+      } else {
+        await db.runAsync(
+          'INSERT OR REPLACE INTO auth_session (key, value) VALUES (?, ?)',
+          ['mobile_session_token', token]
         );
       }
     } catch {
