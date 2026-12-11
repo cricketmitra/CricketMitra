@@ -8,6 +8,7 @@ const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
 
 export const isSupabaseConfigured = Boolean(
   supabaseUrl &&
+    /^https?:\/\//i.test(supabaseUrl) &&
     supabaseAnonKey &&
     !supabaseUrl.includes('placeholder') &&
     !supabaseUrl.includes('example')

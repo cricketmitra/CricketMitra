@@ -7,7 +7,13 @@ export async function GET() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
-  if (supabaseUrl && supabaseKey) {
+  if (
+    supabaseUrl &&
+    /^https?:\/\//i.test(supabaseUrl) &&
+    supabaseKey &&
+    !supabaseUrl.includes('placeholder') &&
+    !supabaseUrl.includes('example')
+  ) {
     try {
       const res = await fetch(
         `${supabaseUrl}/rest/v1/platform_settings?key=eq.mobile_app_latest&select=value&limit=1`,
