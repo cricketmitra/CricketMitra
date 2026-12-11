@@ -15,6 +15,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { calculateDlsTarget } from '@cricketmitra/shared';
 import appVersion from '../version.json';
+import { fetchLatestAppInfo } from '../components/InAppUpdaterModal';
 import { authStore, MobileUserProfile } from '../lib/authStore';
 import { navStore } from '../lib/navStore';
 import TournamentFormModal from '../components/TournamentFormModal';
@@ -549,15 +550,7 @@ export default function MobileCmsScreen({
             style={[styles.primaryBtn, { marginTop: 10, backgroundColor: '#102D24' }]}
             onPress={async () => {
               try {
-                const res = await fetch(
-                  `https://cricketmitra.vercel.app/api/app/latest?t=${Date.now()}`,
-                  { cache: 'no-store' }
-                );
-                if (!res.ok) {
-                  Alert.alert('Update Check', 'Could not reach release server right now.');
-                  return;
-                }
-                const remote = await res.json();
+                const remote = await fetchLatestAppInfo();
                 Alert.alert(
                   'App Update Status',
                   `Latest Release: v${remote.versionName} (Build ${remote.versionCode})\nYou are up to date once this release finishes installing.`

@@ -36,6 +36,24 @@ jobs:
       - name: Build @cricketmitra/shared
         run: npm run build --workspace=@cricketmitra/shared
 
+      - name: Bump APK release version
+        env:
+          GITHUB_RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const runNumber = Number(process.env.GITHUB_RUN_NUMBER);
+            const versionPath = "apps/mobile/version.json";
+            const appJsonPath = "apps/mobile/app.json";
+            const version = JSON.parse(fs.readFileSync(versionPath, "utf8"));
+            version.versionCode = 131 + runNumber;
+            version.versionName = `1.4.${runNumber}`;
+            fs.writeFileSync(versionPath, JSON.stringify(version, null, 2) + "\n");
+            const appJson = JSON.parse(fs.readFileSync(appJsonPath, "utf8"));
+            appJson.expo.version = version.versionName;
+            fs.writeFileSync(appJsonPath, JSON.stringify(appJson, null, 2) + "\n");
+          '
+
       - name: Decode release keystore (if configured)
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}

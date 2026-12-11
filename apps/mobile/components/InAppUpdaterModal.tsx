@@ -15,6 +15,10 @@ import { Ionicons } from '@expo/vector-icons';
 
 const VERSION_CHECK_URL =
   'https://cricketmitra.vercel.app/api/app/latest';
+const SUPABASE_URL =
+  'https://lhecaldvnvlxaffjfcnh.supabase.co';
+const SUPABASE_ANON_KEY =
+  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxoZWNhbGR2bnZseGFmZmpmY25oIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQyMTM2OTIsImV4cCI6MjEwOTc4OTY5Mn0.7HrLpORdFABucWnFnXY99VXDTkgO9jmxPAR9nmfZhZ4';
 
 let manualCheckListener: (() => void) | null = null;
 
@@ -31,6 +35,45 @@ interface RemoteVersionInfo {
   versionName: string;
   apkUrl: string;
   changelog: string[];
+}
+
+export async function fetchLatestAppInfo(): Promise<RemoteVersionInfo> {
+  try {
+    const res = await fetch(`${VERSION_CHECK_URL}?t=${Date.now()}`, {
+      cache: 'no-store',
+      headers: { Accept: 'application/json' },
+    });
+    if (res.ok) {
+      const remote = await res.json() as RemoteVersionInfo;
+      if (remote?.apkUrl && Number(remote.versionCode) > 0) return remote;
+    }
+  } catch {}
+
+  const res = await fetch(
+    `${SUPABASE_URL}/rest/v1/platform_settings?key=eq.mobile_app_latest&select=value&limit=1`,
+    {
+      cache: 'no-store',
+      headers: {
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+        Accept: 'application/json',
+      },
+    }
+  );
+  if (!res.ok) throw new Error('Update server unavailable');
+
+  const rows = await res.json();
+  const val = Array.isArray(rows) && rows[0]?.value ? rows[0].value : null;
+  if (!val || !val.apkUrl) throw new Error('Release metadata unavailable');
+
+  return {
+    versionCode: Number(val.versionCode),
+    versionName: String(val.versionName),
+    apkUrl: val.fileId
+      ? `https://drive.usercontent.google.com/download?id=${encodeURIComponent(val.fileId)}&export=download&confirm=t`
+      : String(val.apkUrl),
+    changelog: Array.isArray(val.changelog) ? val.changelog : [],
+  };
 }
 
 export default function InAppUpdaterModal() {
@@ -52,15 +95,11 @@ export default function InAppUpdaterModal() {
     let mounted = true;
     const checkUpdate = async (manual = false) => {
       try {
-        const [current, res] = await Promise.all([
+        const [current, remote] = await Promise.all([
           updater.getCurrentVersion(),
-          fetch(`${VERSION_CHECK_URL}?t=${Date.now()}`, { cache: 'no-store' }),
+          fetchLatestAppInfo(),
         ]);
-        if (!res.ok || !mounted) {
-          if (manual) Alert.alert('Update Check', 'Unable to reach update server right now.');
-          return;
-        }
-        const remote = (await res.json()) as RemoteVersionInfo;
+        if (!mounted) return;
         const currentCode = Number(current?.versionCode);
         const remoteCode = Number(remote?.versionCode);
 
