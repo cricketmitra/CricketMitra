@@ -96,45 +96,102 @@ jobs:
               const sbKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
               const version = JSON.parse(fs.readFileSync("apps/mobile/version.json", "utf8"));
               const apkBuffer = fs.readFileSync("apps/mobile/android/app/build/outputs/apk/release/Cricket Mitra.apk");
+              let apkUrl = "";
+              let driveUrl = "";
+              let fileId = null;
 
               if (sbUrl && sbKey) {
-                const bucketRes = await fetch(`${sbUrl}/storage/v1/bucket`, {
-                  method: "POST",
-                  headers: {
-                    apikey: sbKey,
-                    Authorization: `Bearer ${sbKey}`,
-                    "Content-Type": "application/json",
-                  },
-                  body: JSON.stringify({ id: "apk-releases", name: "apk-releases", public: true }),
-                });
-                if (!bucketRes.ok && bucketRes.status !== 409) {
-                  const text = await bucketRes.text();
-                  if (!text.toLowerCase().includes("already exists")) {
-                    throw new Error("Supabase APK bucket creation failed: " + text);
+                try {
+                  const bucketRes = await fetch(`${sbUrl}/storage/v1/bucket`, {
+                    method: "POST",
+                    headers: {
+                      apikey: sbKey,
+                      Authorization: `Bearer ${sbKey}`,
+                      "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({ id: "apk-releases", name: "apk-releases", public: true }),
+                  });
+                  if (!bucketRes.ok && bucketRes.status !== 409) {
+                    const text = await bucketRes.text();
+                    if (!text.toLowerCase().includes("already exists")) {
+                      throw new Error("Supabase APK bucket creation failed: " + text);
+                    }
+                  }
+
+                  const objectPath = "Cricket%20Mitra.apk";
+                  const uploadRes = await fetch(`${sbUrl}/storage/v1/object/apk-releases/${objectPath}`, {
+                    method: "PUT",
+                    headers: {
+                      apikey: sbKey,
+                      Authorization: `Bearer ${sbKey}`,
+                      "Content-Type": "application/vnd.android.package-archive",
+                      "x-upsert": "true",
+                    },
+                    body: apkBuffer,
+                  });
+                  if (!uploadRes.ok) {
+                    throw new Error("Supabase APK upload failed: " + await uploadRes.text());
+                  }
+                  apkUrl = `${sbUrl}/storage/v1/object/public/apk-releases/Cricket%20Mitra.apk`;
+                  driveUrl = apkUrl;
+                  console.log("Uploaded APK to Supabase Storage:", apkUrl);
+                } catch (storageError) {
+                  console.log("Supabase Storage upload unavailable:", storageError.message);
+                }
+              }
+
+              if (!apkUrl) {
+                const webhook = process.env.GOOGLE_APPS_SCRIPT_WEBHOOK_URL;
+                const secret = process.env.GOOGLE_APPS_SCRIPT_SECRET;
+                if (webhook && secret) {
+                  let data = null;
+                  let lastErr = null;
+                  const bodyPayload = JSON.stringify({
+                    secret,
+                    action: "upload_drive_file",
+                    folder: "apk-releases",
+                    fileName: "Cricket Mitra.apk",
+                    mimeType: "application/vnd.android.package-archive",
+                    base64Data: apkBuffer.toString("base64"),
+                  });
+                  for (let attempt = 1; attempt <= 3; attempt++) {
+                    try {
+                      const res = await fetch(webhook, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: bodyPayload,
+                      });
+                      const text = await res.text();
+                      let parsed = null;
+                      try { parsed = JSON.parse(text); } catch {}
+                      if (res.ok && parsed && parsed.status === "success") {
+                        data = parsed;
+                        break;
+                      }
+                      lastErr = `Attempt ${attempt} HTTP ${res.status}: ${text.slice(0, 200)}`;
+                    } catch (error) {
+                      lastErr = `Attempt ${attempt}: ${error.message}`;
+                    }
+                    if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, 10000));
+                  }
+                  if (data) {
+                    fileId = data.fileId || null;
+                    apkUrl = fileId
+                      ? `https://drive.usercontent.google.com/download?id=${fileId}&export=download&confirm=t`
+                      : data.url;
+                    driveUrl = data.webViewUrl || data.url || apkUrl;
+                  } else {
+                    console.log("Google Drive APK upload failed:", lastErr);
                   }
                 }
+              }
 
-                const objectPath = "Cricket%20Mitra.apk";
-                const uploadRes = await fetch(`${sbUrl}/storage/v1/object/apk-releases/${objectPath}`, {
-                  method: "PUT",
-                  headers: {
-                    apikey: sbKey,
-                    Authorization: `Bearer ${sbKey}`,
-                    "Content-Type": "application/vnd.android.package-archive",
-                    "x-upsert": "true",
-                  },
-                  body: apkBuffer,
-                });
-                if (!uploadRes.ok) {
-                  throw new Error("Supabase APK upload failed: " + await uploadRes.text());
-                }
-
-                const apkUrl = `${sbUrl}/storage/v1/object/public/apk-releases/Cricket%20Mitra.apk`;
+              if (sbUrl && sbKey && apkUrl) {
                 const payload = {
                   ...version,
                   apkUrl,
-                  driveUrl: apkUrl,
-                  fileId: null,
+                  driveUrl: driveUrl || apkUrl,
+                  fileId,
                   fileSize: `${(apkBuffer.length / (1024 * 1024)).toFixed(1)} MB`,
                   updatedAt: new Date().toISOString(),
                 };
