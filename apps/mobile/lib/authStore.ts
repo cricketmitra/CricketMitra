@@ -136,6 +136,10 @@ class AuthStore {
   }
 
   public setRole(role: UserRole): void {
+    if (!(globalThis as any).__DEV__ && role !== 'spectator') {
+      this.logout();
+      return;
+    }
     const base = SAMPLE_USERS[role];
     const saved = !base.avatarUrl ? this.lookupAvatar(base) : undefined;
     this.currentUser = saved ? { ...base, avatarUrl: saved } : base;

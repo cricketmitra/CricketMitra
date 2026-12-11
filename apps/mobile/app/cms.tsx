@@ -68,6 +68,10 @@ export type CmsSection =
   | 'audit'
   | 'rules'
   | 'ledger'
+  | 'sponsors'
+  | 'auction'
+  | 'ai_tools'
+  | 'whatsapp'
   | 'edit_profile';
 
 export default function MobileCmsScreen({
@@ -296,6 +300,10 @@ export default function MobileCmsScreen({
     audit: { title: 'Audit Trail', subtitle: 'Recent platform approvals, matches & account activity', icon: 'list-outline' },
     rules: { title: 'Tournament Rules', subtitle: 'Manage governance, format & 14 bilingual ground rules', icon: 'options-outline' },
     ledger: { title: 'Fees & Ledger', subtitle: 'Live team entry collections & ground expense ledger', icon: 'wallet-outline' },
+    sponsors: { title: 'Sponsor Deck', subtitle: 'Tournament sponsor contributions and public sponsor deck', icon: 'briefcase-outline' },
+    auction: { title: 'Player Auction Room', subtitle: 'Team purse, player pool, bids and auction records', icon: 'hammer-outline' },
+    ai_tools: { title: 'AI Match Tools', subtitle: 'Match insights, tactics and performance recommendations', icon: 'sparkles-outline' },
+    whatsapp: { title: 'WhatsApp Manager', subtitle: 'Tournament invites, QR connections and broadcast drafts', icon: 'logo-whatsapp' },
     edit_profile: { title: 'Edit Profile & Password', subtitle: 'Update your name, phone, locality, photo & password', icon: 'person-outline' },
   };
   const meta = SECTION_META[section];
@@ -2069,6 +2077,133 @@ export default function MobileCmsScreen({
               <Ionicons name="open-outline" size={16} color="#16A36A" />
             </TouchableOpacity>
           ))}
+        </View>
+      )}
+
+      {/* ADVANCED ORGANIZER TOOLS */}
+      {['sponsors', 'auction', 'ai_tools', 'whatsapp'].includes(section) && (
+        <View>
+          {section === 'sponsors' && (
+            <View style={styles.card}>
+              <Text style={styles.sectionTitle}>Sponsor Deck</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="Sponsor Name"
+                value={newSponsorName}
+                onChangeText={setNewSponsorName}
+              />
+              <TextInput
+                style={styles.input}
+                placeholder="Contribution Amount"
+                keyboardType="numeric"
+                value={newSponsorAmount}
+                onChangeText={setNewSponsorAmount}
+              />
+              <TouchableOpacity
+                style={[styles.primaryBtn, { marginBottom: 10 }]}
+                onPress={() => {
+                  const amount = Number(newSponsorAmount) || 0;
+                  if (!newSponsorName.trim()) {
+                    Alert.alert('Sponsor Name Required', 'Enter a sponsor name.');
+                    return;
+                  }
+                  const next = [
+                    ...sponsorsList,
+                    { id: `sp_${Date.now()}`, name: newSponsorName.trim(), amount },
+                  ];
+                  setSponsorsList(next);
+                  saveMobileSharedSetting('organizer_sponsors', next);
+                  setNewSponsorName('');
+                  setNewSponsorAmount('');
+                  Alert.alert('Sponsor Added', 'Sponsor deck synced to live settings.');
+                }}
+              >
+                <Text style={styles.primaryBtnText}>Add Sponsor</Text>
+              </TouchableOpacity>
+              {sponsorsList.length === 0 ? (
+                <Text style={styles.label}>No sponsors added yet.</Text>
+              ) : sponsorsList.map((sponsor) => (
+                <View key={sponsor.id} style={[styles.itemCard, { flexDirection: 'row', justifyContent: 'space-between' }]}>
+                  <Text style={styles.itemTitle}>
+                    {sponsor.name} • ₹{Number(sponsor.amount).toLocaleString('en-IN')}
+                  </Text>
+                  <TouchableOpacity
+                    onPress={() => {
+                      const next = sponsorsList.filter((item) => item.id !== sponsor.id);
+                      setSponsorsList(next);
+                      saveMobileSharedSetting('organizer_sponsors', next);
+                    }}
+                  >
+                    <Text style={{ color: '#DC2626', fontSize: 11, fontWeight: '900' }}>Remove</Text>
+                  </TouchableOpacity>
+                </View>
+              ))}
+            </View>
+          )}
+
+          {section === 'auction' && (
+            <View style={styles.card}>
+              <Text style={styles.sectionTitle}>Player Auction Room</Text>
+              <Text style={styles.label}>
+                {players.length} players are available in the live player pool.
+              </Text>
+              {players.slice(0, 20).map((player) => (
+                <View key={player.id} style={styles.itemCard}>
+                  <Text style={styles.itemTitle}>{player.full_name || player.name}</Text>
+                  <Text style={styles.itemSub}>
+                    {player.playing_role || 'Player'} • ₹{Number(player.base_price || 5000).toLocaleString('en-IN')} base
+                  </Text>
+                </View>
+              ))}
+              {players.length === 0 && <Text style={styles.label}>Add players before starting the auction.</Text>}
+            </View>
+          )}
+
+          {section === 'ai_tools' && (
+            <View style={styles.card}>
+              <Text style={styles.sectionTitle}>AI Match Tools</Text>
+              <Text style={styles.label}>Live match and squad insights use the latest CricketMitra records.</Text>
+              <TouchableOpacity
+                style={[styles.primaryBtn, { marginTop: 8 }]}
+                onPress={() => {
+                  const live = matches.filter((match) => match.status === 'in_progress');
+                  const message =
+                    live.length > 0
+                      ? `${live.length} live match(es) detected. Review live score pressure, bowling rotations and batting matchups.`
+                      : 'No live match currently. Match insights will activate when a match goes live.';
+                  Alert.alert('AI Match Insight', message);
+                }}
+              >
+                <Text style={styles.primaryBtnText}>Generate Match Insight</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.primaryBtn, { marginTop: 8, backgroundColor: '#0369A1' }]}
+                onPress={() => navStore.navigate('cms_matches')}
+              >
+                <Text style={styles.primaryBtnText}>Open Match Center</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+
+          {section === 'whatsapp' && (
+            <View style={styles.card}>
+              <Text style={styles.sectionTitle}>WhatsApp Tournament Manager</Text>
+              <Text style={styles.label}>Share registration links and tournament announcements.</Text>
+              <TouchableOpacity
+                style={[styles.primaryBtn, { backgroundColor: '#25D366', marginTop: 8 }]}
+                onPress={() => {
+                  const tournament = tournaments[0];
+                  const message = tournament
+                    ? `🏏 ${tournament.name}\n📍 ${tournament.venue_name || 'CricketMitra Ground'}\n🔗 https://cricketmitra.vercel.app/tournament/${tournament.slug}`
+                    : '🏏 CricketMitra Tournament Updates: https://cricketmitra.vercel.app/tournaments';
+                  Linking.openURL(`https://wa.me/?text=${encodeURIComponent(message)}`);
+                }}
+              >
+                <Ionicons name="logo-whatsapp" size={18} color="#FFFFFF" />
+                <Text style={styles.primaryBtnText}>Share on WhatsApp</Text>
+              </TouchableOpacity>
+            </View>
+          )}
         </View>
       )}
 

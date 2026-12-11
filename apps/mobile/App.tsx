@@ -46,6 +46,7 @@ import MobileProfileScreen from './app/profile';
 import MobileScorerScreen from './app/scorer';
 import MobilePlayersScreen from './app/players';
 import MobileCmsScreen from './app/cms';
+import MobileRoleDashboardScreen from './app/roleDashboard';
 
 class MobileErrorBoundary extends React.Component<
   { children: React.ReactNode },
@@ -118,6 +119,12 @@ const ROUTE_TITLES: Record<MobileRoute, string> = {
   cms_audit: 'Audit Trail',
   cms_rules: 'Tournament Rules',
   cms_ledger: 'Fees & Ledger',
+  cms_sponsors: 'Sponsors',
+  cms_auction: 'Player Auction',
+  cms_ai: 'AI Match Tools',
+  cms_whatsapp: 'WhatsApp Manager',
+  captain_dashboard: 'Team Captain Dashboard',
+  player_dashboard: 'Player Dashboard',
   edit_profile: 'Edit Profile & Password',
 };
 
@@ -135,6 +142,24 @@ function getTabsForRole(role: string): TabItem[] {
       { route: 'scorer', label: 'Scorer', icon: 'create-outline', activeIcon: 'create' },
       { route: 'live', label: 'Live', icon: 'radio-outline', activeIcon: 'radio' },
       { route: 'tournaments', label: 'Tourneys', icon: 'trophy-outline', activeIcon: 'trophy' },
+      { route: 'profile', label: 'Profile', icon: 'person-circle-outline', activeIcon: 'person-circle' },
+    ];
+  }
+  if (role === 'captain') {
+    return [
+      { route: 'index', label: 'Home', icon: 'home-outline', activeIcon: 'home' },
+      { route: 'captain_dashboard', label: 'Team', icon: 'shield-outline', activeIcon: 'shield' },
+      { route: 'tournaments', label: 'Tournaments', icon: 'trophy-outline', activeIcon: 'trophy' },
+      { route: 'live', label: 'Live', icon: 'radio-outline', activeIcon: 'radio' },
+      { route: 'profile', label: 'Profile', icon: 'person-circle-outline', activeIcon: 'person-circle' },
+    ];
+  }
+  if (role === 'player') {
+    return [
+      { route: 'index', label: 'Home', icon: 'home-outline', activeIcon: 'home' },
+      { route: 'player_dashboard', label: 'Dashboard', icon: 'person-outline', activeIcon: 'person' },
+      { route: 'players', label: 'Players', icon: 'people-outline', activeIcon: 'people' },
+      { route: 'live', label: 'Live', icon: 'radio-outline', activeIcon: 'radio' },
       { route: 'profile', label: 'Profile', icon: 'person-circle-outline', activeIcon: 'person-circle' },
     ];
   }
@@ -175,6 +200,7 @@ export default function App() {
   }, [notifModalOpen]);
 
   useEffect(() => {
+    offlineScoringDb.initDatabase().catch(() => {});
     navStore.hydrateRoute();
     authStore.hydrateFromStorage().finally(async () => {
       setAuthReady(true);
@@ -362,6 +388,23 @@ export default function App() {
         return isHostOrAdmin ? <MobileCmsScreen section="rules" /> : <MobileHomeScreen />;
       case 'cms_ledger':
         return isHostOrAdmin ? <MobileCmsScreen section="ledger" /> : <MobileHomeScreen />;
+      case 'cms_sponsors':
+      case 'cms_auction':
+      case 'cms_ai':
+      case 'cms_whatsapp':
+        return isHostOrAdmin ? (
+          <MobileCmsScreen section={route === 'cms_sponsors' ? 'sponsors' : route === 'cms_auction' ? 'auction' : route === 'cms_ai' ? 'ai_tools' : 'whatsapp'} />
+        ) : (
+          <MobileHomeScreen />
+        );
+      case 'captain_dashboard':
+        return role === 'captain' || role === 'admin'
+          ? <MobileRoleDashboardScreen mode="captain" />
+          : <MobileHomeScreen />;
+      case 'player_dashboard':
+        return role === 'player' || role === 'admin'
+          ? <MobileRoleDashboardScreen mode="player" />
+          : <MobileHomeScreen />;
       case 'edit_profile':
         return <MobileCmsScreen section="edit_profile" />;
       case 'index':
@@ -1026,6 +1069,34 @@ export default function App() {
                         <Ionicons name="wallet-outline" size={18} color="#16A36A" />
                         <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Fees &amp; Ledger</Text>
                       </TouchableOpacity>
+                        <TouchableOpacity
+                          onPress={() => navigateFromDrawer('cms_sponsors')}
+                          style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
+                        >
+                          <Ionicons name="briefcase-outline" size={18} color="#102D24" />
+                          <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Sponsor Deck</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          onPress={() => navigateFromDrawer('cms_auction')}
+                          style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
+                        >
+                          <Ionicons name="hammer-outline" size={18} color="#B45309" />
+                          <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Player Auction</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          onPress={() => navigateFromDrawer('cms_ai')}
+                          style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
+                        >
+                          <Ionicons name="sparkles-outline" size={18} color="#7C3AED" />
+                          <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>AI Match Tools</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          onPress={() => navigateFromDrawer('cms_whatsapp')}
+                          style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
+                        >
+                          <Ionicons name="logo-whatsapp" size={18} color="#25D366" />
+                          <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>WhatsApp Manager</Text>
+                        </TouchableOpacity>
                       <TouchableOpacity
                         onPress={() => navigateFromDrawer('live')}
                         style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
@@ -1085,21 +1156,21 @@ export default function App() {
                         TEAM CAPTAIN
                       </Text>
                       <TouchableOpacity
-                        onPress={() => openActionFromDrawer('captain_dashboard')}
+                        onPress={() => navigateFromDrawer('captain_dashboard')}
                         style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
                       >
                         <Ionicons name="grid-outline" size={18} color="#102D24" />
                         <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Team Overview</Text>
                       </TouchableOpacity>
                       <TouchableOpacity
-                        onPress={() => openActionFromDrawer('captain_team')}
+                        onPress={() => navigateFromDrawer('captain_dashboard')}
                         style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
                       >
                         <Ionicons name="people-outline" size={18} color="#16A36A" />
                         <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>My Squad &amp; Player Profiles</Text>
                       </TouchableOpacity>
                       <TouchableOpacity
-                        onPress={() => openActionFromDrawer('captain_team')}
+                        onPress={() => navigateFromDrawer('captain_dashboard')}
                         style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
                       >
                         <Ionicons name="list-outline" size={18} color="#0369A1" />
@@ -1125,6 +1196,35 @@ export default function App() {
                       >
                         <Ionicons name="shield-checkmark-outline" size={18} color="#102D24" />
                         <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Team Profile &amp; Settings</Text>
+                      </TouchableOpacity>
+                    </View>
+                  )}
+
+                  {currentUser.role === 'player' && (
+                    <View style={{ marginBottom: 14 }}>
+                      <Text style={{ fontSize: 11, fontWeight: '900', color: '#7C3AED', marginBottom: 6 }}>
+                        PLAYER PANEL
+                      </Text>
+                      <TouchableOpacity
+                        onPress={() => navigateFromDrawer('player_dashboard')}
+                        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
+                      >
+                        <Ionicons name="grid-outline" size={18} color="#102D24" />
+                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Player Dashboard</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={() => navigateFromDrawer('players')}
+                        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
+                      >
+                        <Ionicons name="analytics-outline" size={18} color="#0369A1" />
+                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Career Stats & History</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={() => navigateFromDrawer('live')}
+                        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}
+                      >
+                        <Ionicons name="radio-outline" size={18} color="#DC2626" />
+                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Live Matches</Text>
                       </TouchableOpacity>
                     </View>
                   )}

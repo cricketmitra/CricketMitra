@@ -108,7 +108,7 @@ export async function POST(req: NextRequest) {
         { status: 401, headers: CORS_HEADERS }
       );
     }
-    if (!new Set(['admin', 'organizer', 'host', 'team_manager', 'captain', 'scorer']).has(session.role)) {
+    if (!new Set(['admin', 'organizer', 'host', 'team_manager', 'captain', 'scorer', 'player']).has(session.role)) {
       return NextResponse.json(
         { success: false, error: 'Insufficient permissions' },
         { status: 403, headers: CORS_HEADERS }
@@ -141,6 +141,20 @@ export async function POST(req: NextRequest) {
       actor?: string;
       role?: string;
     };
+
+    const allowedEntityRoles: Record<string, Set<string>> = {
+      teams: new Set(['admin', 'organizer', 'host', 'team_manager', 'captain']),
+      players: new Set(['admin', 'organizer', 'host', 'team_manager', 'captain', 'player']),
+      matches: new Set(['admin', 'organizer', 'host', 'scorer']),
+      tournament_registrations: new Set(['admin', 'organizer', 'host', 'team_manager', 'captain']),
+      platform_settings: new Set(['admin']),
+    };
+    if (entity && allowedEntityRoles[entity] && !allowedEntityRoles[entity].has(session.role)) {
+      return NextResponse.json(
+        { success: false, error: 'This role cannot manage the requested entity' },
+        { status: 403, headers: CORS_HEADERS }
+      );
+    }
 
     const headers = {
       apikey: cfg.key,

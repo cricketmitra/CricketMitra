@@ -21,6 +21,12 @@ export type MobileRoute =
   | 'cms_audit'
   | 'cms_rules'
   | 'cms_ledger'
+  | 'cms_sponsors'
+  | 'cms_auction'
+  | 'cms_ai'
+  | 'cms_whatsapp'
+  | 'captain_dashboard'
+  | 'player_dashboard'
   | 'edit_profile';
 
 export type ProfileAction =

@@ -121,6 +121,7 @@ export class OfflineScoringDatabase {
    * Records ball delivery event locally. Prevents duplicates by checking idempotencyKey.
    */
   public async saveEventLocally(event: BallEventInput): Promise<boolean> {
+    await this.initDatabase();
     const exists = this.inMemoryEvents.some(
       (e) => e.idempotencyKey === event.idempotency_key
     );
@@ -202,6 +203,7 @@ export class OfflineScoringDatabase {
    * Marks events as successfully synced to central Supabase backend.
    */
   public async markSynced(eventIds: string[]): Promise<void> {
+    await this.initDatabase();
     const idSet = new Set(eventIds);
     this.inMemoryEvents.forEach((e) => {
       if (idSet.has(e.id)) {
@@ -242,6 +244,7 @@ export class OfflineScoringDatabase {
   }
 
   public async flushSyncQueue(): Promise<number> {
+    await this.initDatabase();
     const pending = this.inMemoryEvents.filter((e) => e.syncStatus === 'pending');
     if (pending.length === 0) return 0;
     const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL || 'https://lhecaldvnvlxaffjfcnh.supabase.co';
@@ -273,6 +276,11 @@ export class OfflineScoringDatabase {
     this.inMemoryEvents = [];
     this.inMemorySnapshots = {};
     this.inMemoryOfflineMatches = [];
+    if (this.db) {
+      await this.db.execAsync(
+        'DELETE FROM offline_events; DELETE FROM offline_snapshots; DELETE FROM offline_matches;'
+      ).catch(() => {});
+    }
   }
 
   public async queueOfflineMatch(match: {

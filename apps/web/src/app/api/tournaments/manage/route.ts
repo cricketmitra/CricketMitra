@@ -68,7 +68,7 @@ export async function POST(req: NextRequest) {
         { status: 401, headers: CORS_HEADERS }
       );
     }
-    if (!new Set(['admin', 'organizer', 'host', 'team_manager', 'captain', 'scorer']).has(session.role)) {
+    if (!new Set(['admin', 'organizer', 'host']).has(session.role)) {
       return NextResponse.json(
         { success: false, error: 'Insufficient permissions' },
         { status: 403, headers: CORS_HEADERS }
@@ -116,6 +116,9 @@ export async function POST(req: NextRequest) {
       }
       const cleanPayload = sanitizePatch(payload);
       delete cleanPayload.updated_at;
+      if (session.role !== 'admin') {
+        cleanPayload.organizer_id = session.sub;
+      }
       const res = await fetch(`${cfg.url}/rest/v1/tournaments`, {
         method: 'POST',
         headers,
@@ -140,6 +143,34 @@ export async function POST(req: NextRequest) {
         { success: false, error: 'Tournament id is required' },
         { status: 400, headers: CORS_HEADERS }
       );
+    }
+
+    if (session.role !== 'admin') {
+      const ownedRes = await fetch(
+        `${cfg.url}/rest/v1/tournaments?id=eq.${encodeURIComponent(id)}&select=id,organizer_id,prize_details`,
+        { headers, cache: 'no-store' }
+      );
+      if (!ownedRes.ok) {
+        return NextResponse.json(
+          { success: false, error: 'Could not verify tournament ownership' },
+          { status: 403, headers: CORS_HEADERS }
+        );
+      }
+      const ownedRows = await ownedRes.json();
+      const tournament = Array.isArray(ownedRows) ? ownedRows[0] : null;
+      const details = tournament?.prize_details || {};
+      const loginMatches =
+        typeof details.organizer_login_id === 'string' &&
+        details.organizer_login_id.toLowerCase() === session.username.toLowerCase();
+      const idMatches =
+        typeof tournament?.organizer_id === 'string' &&
+        tournament.organizer_id === session.sub;
+      if (!tournament || (!loginMatches && !idMatches)) {
+        return NextResponse.json(
+          { success: false, error: 'You can only modify tournaments you organize' },
+          { status: 403, headers: CORS_HEADERS }
+        );
+      }
     }
 
     if (action === 'delete') {

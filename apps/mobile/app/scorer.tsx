@@ -29,6 +29,10 @@ export default function MobileScorerScreen() {
   const [currentUser, setCurrentUser] = useState(authStore.getCurrentUser());
   const [availableMatches, setAvailableMatches] = useState<MobileLiveMatchItem[]>([]);
   const [selectedMatchId, setSelectedMatchId] = useState('0b333333-3333-3333-3333-333333333333');
+  const [currentInnings, setCurrentInnings] = useState<1 | 2>(1);
+  const [strikerId, setStrikerId] = useState('');
+  const [nonStrikerId, setNonStrikerId] = useState('');
+  const [bowlerId, setBowlerId] = useState('');
   const [runs, setRuns] = useState(0);
   const [wickets, setWickets] = useState(0);
   const [balls, setBalls] = useState(0);
@@ -94,6 +98,8 @@ export default function MobileScorerScreen() {
         if (xi.players[1]) setNonStrikerName(xi.players[1]);
       }
     });
+    offlineScoringDb.initDatabase().catch(() => {});
+    offlineScoringDb.flushSyncQueue().catch(() => {});
     fetchMobileLiveMatchesWithSnapshots().then((list) => {
       const user = authStore.getCurrentUser();
       const assignedTourn = (user.teams[0] || '').trim().toLowerCase();
@@ -114,6 +120,13 @@ export default function MobileScorerScreen() {
         setSelectedMatchId(active.id);
         setRuns(active.runs);
         setWickets(active.wickets);
+        setCurrentInnings(active.currentInnings);
+        setStrikerName(active.strikerName);
+        setNonStrikerName(active.nonStrikerName);
+        setBowlerName(active.bowlerName);
+        setStrikerId(active.strikerId);
+        setNonStrikerId(active.nonStrikerId);
+        setBowlerId(active.bowlerId);
       }
     });
     return unsubscribe;
@@ -126,12 +139,34 @@ export default function MobileScorerScreen() {
   };
 
   const recordBall = async (runsBat: number, isWicket = false, wicketType?: string) => {
+    const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    if (
+      !selectedMatchId ||
+      !uuidPattern.test(selectedMatchId) ||
+      !strikerId ||
+      !nonStrikerId ||
+      !bowlerId ||
+      !uuidPattern.test(strikerId) ||
+      !uuidPattern.test(nonStrikerId) ||
+      !uuidPattern.test(bowlerId)
+    ) {
+      Alert.alert(
+        'Scoring setup incomplete',
+        'Select a live match and lock the Playing XI before recording ball events.'
+      );
+      return;
+    }
     const isLegal = extraType === 'none' || extraType === 'bye' || extraType === 'leg_bye';
     const isExtraRun = extraType === 'wide' || extraType === 'no_ball';
     const isByeOrLegBye = extraType === 'bye' || extraType === 'leg_bye';
     const totalDeliveryRuns = runsBat + (isExtraRun ? 1 : 0);
 
-    const eventId = `m-evt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const eventId =
+      'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (char) => {
+        const random = Math.floor(Math.random() * 16);
+        const value = char === 'x' ? random : (random & 0x3) | 0x8;
+        return value.toString(16);
+      });
     const newTotalRuns = runs + totalDeliveryRuns;
     const newWickets = wickets + (isWicket ? 1 : 0);
     const newBalls = balls + (isLegal ? 1 : 0);
@@ -218,12 +253,12 @@ export default function MobileScorerScreen() {
     const event: BallEventInput = {
       id: eventId,
       match_id: selectedMatchId,
-      innings: 2,
+      innings: currentInnings,
       over_number: Math.floor(balls / 6),
       ball_number_in_over: (balls % 6) + 1,
-      bowler_id: 'p-03',
-      striker_id: 'p-02',
-      non_striker_id: 'p-01',
+      bowler_id: bowlerId,
+      striker_id: strikerId,
+      non_striker_id: nonStrikerId,
       runs_bat: isByeOrLegBye || extraType === 'wide' ? 0 : runsBat,
       extra_type: extraType,
       extra_runs: isByeOrLegBye ? runsBat : isExtraRun ? runsBat : 0,

@@ -837,93 +837,6 @@ export async function loginMobileAccount(
     // Fall through to unified system account check if offline
   }
 
-  // Unified system accounts (aligned 1:1 with Website authService.ts)
-  const SYSTEM_MOBILE_ACCOUNTS: Array<{
-    ids: string[];
-    password: string;
-    id: string;
-    username: string;
-    name: string;
-    phone: string;
-    role: 'admin' | 'host' | 'scorer' | 'captain';
-    digitalId: string;
-    locality: string;
-    teams: string[];
-  }> = [
-    {
-      ids: ['cricketmitraofficial@gmail.com', 'admin@cricketmitra.live', 'admin'],
-      password: 'Badsh@h06437',
-      id: 'u-adm-01',
-      username: 'cricketmitraofficial@gmail.com',
-      name: 'Platform Administrator',
-      phone: '+91 98765 43210',
-      role: 'admin',
-      digitalId: 'CRICKETMITRAOFFICIAL@GMAIL.COM',
-      locality: 'Godda, Jharkhand (814133)',
-      teams: [],
-    },
-    {
-      ids: ['organizer@sarotiya.com', 'organizer'],
-      password: 'Organizer@2026',
-      id: 'u-hst-01',
-      username: 'organizer',
-      name: 'Sarotiya Youth Club Admin',
-      phone: '+91 98765 43211',
-      role: 'host',
-      digitalId: 'ORGANIZER',
-      locality: 'Sarotiya, Mahagama (814165)',
-      teams: [],
-    },
-    {
-      ids: ['scorer@cricketmitra.in', 'scorer'],
-      password: 'Scorer@2026',
-      id: 'u-scr-01',
-      username: 'scorer',
-      name: 'Md. Imran (Official Scorer)',
-      phone: '+91 98765 43212',
-      role: 'scorer',
-      digitalId: 'SCORER',
-      locality: 'Mahagama, Godda (814154)',
-      teams: [],
-    },
-    {
-      ids: ['manager@sarotiya.in', 'manager'],
-      password: 'Manager@2026',
-      id: 'u-cap-01',
-      username: 'manager',
-      name: 'Aman Verma (SSK Captain)',
-      phone: '+91 98765 43213',
-      role: 'captain',
-      digitalId: 'MANAGER',
-      locality: 'Sarotiya, Mahagama (814165)',
-      teams: ['Sarotiya Super Kings'],
-    },
-  ];
-
-  const sysMatch = SYSTEM_MOBILE_ACCOUNTS.find(
-    (a) => a.ids.includes(cleanUser) && a.password === cleanPass
-  );
-  if (sysMatch) {
-    const resolvedAvatar =
-      (await fetchMobileUserAvatar(sysMatch.username)) ||
-      (await fetchMobileUserAvatar(sysMatch.id)) ||
-      undefined;
-    return {
-      success: true,
-      user: {
-        id: sysMatch.id,
-        username: sysMatch.username,
-        name: sysMatch.name,
-        phone: sysMatch.phone,
-        role: sysMatch.role,
-        digitalId: sysMatch.digitalId,
-        locality: sysMatch.locality,
-        teams: sysMatch.teams,
-        avatarUrl: resolvedAvatar,
-      },
-    };
-  }
-
   return { success: false, error: 'Invalid Login ID or password.' };
 }
 
@@ -1037,67 +950,6 @@ export async function loginMobileWithEmailOtp(
     }
   } catch {
     // check system accounts below
-  }
-
-  if (cleanEmail === 'cricketmitraofficial@gmail.com' || cleanEmail === 'admin@cricketmitra.live') {
-    return {
-      success: true,
-      user: {
-        id: 'u-adm-01',
-        username: 'cricketmitraofficial@gmail.com',
-        name: 'Platform Administrator',
-        phone: '+91 98765 43210',
-        role: 'admin',
-        digitalId: 'CRICKETMITRAOFFICIAL@GMAIL.COM',
-        locality: 'Godda, Jharkhand (814133)',
-        teams: [],
-      },
-    };
-  }
-  if (cleanEmail === 'organizer@sarotiya.com') {
-    return {
-      success: true,
-      user: {
-        id: 'u-hst-01',
-        username: 'organizer',
-        name: 'Sarotiya Youth Club Admin',
-        phone: '+91 98765 43211',
-        role: 'host',
-        digitalId: 'ORGANIZER',
-        locality: 'Sarotiya, Mahagama (814165)',
-        teams: [],
-      },
-    };
-  }
-  if (cleanEmail === 'scorer@cricketmitra.in') {
-    return {
-      success: true,
-      user: {
-        id: 'u-scr-01',
-        username: 'scorer',
-        name: 'Md. Imran (Official Scorer)',
-        phone: '+91 98765 43212',
-        role: 'scorer',
-        digitalId: 'SCORER',
-        locality: 'Mahagama, Godda (814154)',
-        teams: [],
-      },
-    };
-  }
-  if (cleanEmail === 'manager@sarotiya.in') {
-    return {
-      success: true,
-      user: {
-        id: 'u-cap-01',
-        username: 'manager',
-        name: 'Aman Verma (SSK Captain)',
-        phone: '+91 98765 43213',
-        role: 'captain',
-        digitalId: 'MANAGER',
-        locality: 'Sarotiya, Mahagama (814165)',
-        teams: ['Sarotiya Super Kings'],
-      },
-    };
   }
 
   return { success: false, error: 'No CricketMitra account found with this Email ID.' };
@@ -1317,6 +1169,27 @@ export async function updateMobileRegistrationStatus(
   paymentStatus?: 'verified' | 'pending' | 'pay_on_ground'
 ): Promise<boolean> {
   try {
+    const apiResult = await manageMobileEntity('tournament_registrations', 'update', {
+      id,
+      payload: {
+        status,
+        ...(paymentStatus ? { payment_status: paymentStatus } : {}),
+      },
+    });
+    if (apiResult.success) {
+      if (status === 'approved') {
+        const regRes = await fetch(
+          `${SUPABASE_URL}/rest/v1/tournament_registrations?id=eq.${encodeURIComponent(id)}&select=team_name&limit=1`,
+          { headers }
+        );
+        if (regRes.ok) {
+          const regRows = await regRes.json();
+          const teamName = Array.isArray(regRows) && regRows[0]?.team_name;
+          if (teamName) await ensureTeamId(teamName);
+        }
+      }
+      return true;
+    }
     const body: Record<string, string> = { status };
     if (paymentStatus) body.payment_status = paymentStatus;
     const res = await fetch(
@@ -1628,6 +1501,8 @@ export async function createMobileTeamInSupabase(payload: {
 
 export async function deleteMobileTeamInSupabase(id: string): Promise<boolean> {
   try {
+    const apiResult = await manageMobileEntity('teams', 'delete', { id });
+    if (apiResult.success) return true;
     const res = await fetch(`${SUPABASE_URL}/rest/v1/teams?id=eq.${encodeURIComponent(id)}`, {
       method: 'DELETE',
       headers,
@@ -1654,6 +1529,8 @@ export async function updateMobileMatchInSupabase(
   patch: Record<string, any>
 ): Promise<boolean> {
   try {
+    const apiResult = await manageMobileEntity('matches', 'update', { id, payload: patch });
+    if (apiResult.success) return true;
     const res = await fetch(`${SUPABASE_URL}/rest/v1/matches?id=eq.${encodeURIComponent(id)}`, {
       method: 'PATCH',
       headers,
@@ -1667,6 +1544,8 @@ export async function updateMobileMatchInSupabase(
 
 export async function deleteMobileMatchInSupabase(id: string): Promise<boolean> {
   try {
+    const apiResult = await manageMobileEntity('matches', 'delete', { id });
+    if (apiResult.success) return true;
     const res = await fetch(`${SUPABASE_URL}/rest/v1/matches?id=eq.${encodeURIComponent(id)}`, {
       method: 'DELETE',
       headers,
@@ -1872,6 +1751,15 @@ export interface MobileLiveMatchItem {
   oversFormatted: string;
   recentBalls: string[];
   crr: number;
+  currentInnings: 1 | 2;
+  battingTeamName: string;
+  bowlingTeamName: string;
+  strikerName: string;
+  strikerId: string;
+  nonStrikerName: string;
+  nonStrikerId: string;
+  bowlerName: string;
+  bowlerId: string;
 }
 
 export async function fetchMobileLiveMatchesWithSnapshots(): Promise<MobileLiveMatchItem[]> {
@@ -1920,6 +1808,15 @@ export async function fetchMobileLiveMatchesWithSnapshots(): Promise<MobileLiveM
         oversFormatted: String(snap.overs_formatted || '0.0'),
         recentBalls: Array.isArray(snap.recent_balls) ? snap.recent_balls : [],
         crr: Number(snap.current_run_rate || 0),
+        currentInnings: snap.current_innings === 1 ? 1 : 2,
+        battingTeamName: String(snap.batting_team_name || teamMap.get(m.team_a_id) || 'Team A'),
+        bowlingTeamName: String(snap.bowling_team_name || teamMap.get(m.team_b_id) || 'Team B'),
+        strikerName: String(snap.current_striker?.player_name || 'Striker'),
+        strikerId: String(snap.current_striker?.player_id || ''),
+        nonStrikerName: String(snap.current_non_striker?.player_name || 'Non-Striker'),
+        nonStrikerId: String(snap.current_non_striker?.player_id || ''),
+        bowlerName: String(snap.current_bowler?.player_name || 'Bowler'),
+        bowlerId: String(snap.current_bowler?.player_id || ''),
       };
     });
   } catch {

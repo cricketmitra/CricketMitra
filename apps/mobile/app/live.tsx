@@ -39,8 +39,8 @@ export default function MobileLiveScreen() {
 
   const loadLive = () => {
     fetchMobileLiveMatchesWithSnapshots().then(async (items) => {
+      setLiveMatches(items);
       if (items.length > 0) {
-        setLiveMatches(items);
         const primary = items.find((m) => m.status === 'in_progress') || items[0];
         if (primary?.id) {
           const stream = await fetchMobileMatchStreamUrl(primary.id);
@@ -55,6 +55,35 @@ export default function MobileLiveScreen() {
 
   useEffect(() => {
     loadLive();
+    const interval = setInterval(loadLive, 8000);
+    const socket = new WebSocket(
+      `wss://lhecaldvnvlxaffjfcnh.supabase.co/realtime/v1/websocket?apikey=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxoZWNhbGR2bnZseGFmZmpmY25oIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQyMTM2OTIsImV4cCI6MjEwOTc4OTY5Mn0.7HrLpORdFABucWnFnXY99VXDTkgO9jmxPAR9nmfZhZ4&vsn=1.0.0`
+    );
+    socket.onopen = () => {
+      socket.send(JSON.stringify({
+        topic: 'realtime:public:match-live',
+        event: 'phx_join',
+        payload: {
+          config: {
+            postgres_changes: [
+              { event: '*', schema: 'public', table: 'matches' },
+              { event: '*', schema: 'public', table: 'match_score_snapshots' },
+            ],
+          },
+        },
+        ref: 'match-live',
+      }));
+    };
+    socket.onmessage = (message) => {
+      try {
+        const parsed = JSON.parse(String(message.data));
+        if (parsed.event === 'postgres_changes') loadLive();
+      } catch {}
+    };
+    return () => {
+      clearInterval(interval);
+      socket.close();
+    };
   }, []);
 
   const primaryLive = liveMatches.find((m) => m.status === 'in_progress') || liveMatches[0];
@@ -65,14 +94,27 @@ export default function MobileLiveScreen() {
         venue: primaryLive.venue,
         team1: {
           name: primaryLive.teamAName,
-          score: `${primaryLive.runs}/${primaryLive.wickets}`,
-          overs: primaryLive.oversFormatted,
+          score:
+            primaryLive.battingTeamName === primaryLive.teamAName
+              ? `${primaryLive.runs}/${primaryLive.wickets}`
+              : '0/0',
+          overs:
+            primaryLive.battingTeamName === primaryLive.teamAName
+              ? primaryLive.oversFormatted
+              : '0.0',
+          isBatting: primaryLive.battingTeamName === primaryLive.teamAName,
         },
         team2: {
           name: primaryLive.teamBName,
-          score: `${primaryLive.runs}/${primaryLive.wickets}`,
-          overs: primaryLive.oversFormatted,
-          isBatting: true,
+          score:
+            primaryLive.battingTeamName === primaryLive.teamBName
+              ? `${primaryLive.runs}/${primaryLive.wickets}`
+              : '0/0',
+          overs:
+            primaryLive.battingTeamName === primaryLive.teamBName
+              ? primaryLive.oversFormatted
+              : '0.0',
+          isBatting: primaryLive.battingTeamName === primaryLive.teamBName,
         },
         equation: `CRR: ${primaryLive.crr} • ${primaryLive.overs} Overs Match`,
         striker: { name: 'Striker', runs: 0, balls: 0, fours: 0, sixes: 0, sr: '0.0' },
@@ -124,7 +166,9 @@ export default function MobileLiveScreen() {
       {/* Floating Sticky Scorebug */}
       <View style={{ backgroundColor: '#102D24', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 12, marginBottom: 10, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderWidth: 1, borderColor: '#16A36A' }}>
         <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '900' }}>
-          ● {matchData.team2.name} {matchData.team2.score} ({matchData.team2.overs})
+          ● {matchData.team1.isBatting ? matchData.team1.name : matchData.team2.name}{' '}
+          {matchData.team1.isBatting ? matchData.team1.score : matchData.team2.score}
+          ({matchData.team1.isBatting ? matchData.team1.overs : matchData.team2.overs})
         </Text>
         <Text style={{ color: '#F4B942', fontSize: 11, fontWeight: '800', fontVariant: ['tabular-nums'] }}>
           {primaryLive ? `CRR ${primaryLive.crr}` : 'LIVE'}
