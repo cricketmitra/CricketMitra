@@ -1,4 +1,5 @@
 'use client';
+import { APP_BASE_URL } from '../lib/appUrl';
 
 import React, { useState } from 'react';
 import { FileText, Image as ImageIcon, Share2, QrCode, X, Copy, Check } from 'lucide-react';
@@ -19,7 +20,7 @@ export default function TournamentExportActions({
   const registerUrl =
     typeof window !== 'undefined'
       ? `${window.location.origin}/tournament/${tournament.slug}/register`
-      : `https://cricketmitra.vercel.app/tournament/${tournament.slug}/register`;
+      : `${APP_BASE_URL}/tournament/${tournament.slug}/register`;
   const handleDownloadPoster = () => {
     const matchLines = matches
       .slice(0, 4)

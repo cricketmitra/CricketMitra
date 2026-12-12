@@ -1,4 +1,5 @@
 'use client';
+import { APP_BASE_URL } from '../lib/appUrl';
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
@@ -369,11 +370,11 @@ export function StartMatchModal({
   // WhatsApp Scorer Link
   const scorerConsoleUrl = typeof window !== 'undefined'
     ? `${window.location.origin}/scorer/${currentMatchId}`
-    : `https://cricketmitra.vercel.app/scorer/${currentMatchId}`;
+    : `${APP_BASE_URL}/scorer/${currentMatchId}`;
 
   const livePublicScoreUrl = typeof window !== 'undefined'
     ? `${window.location.origin}/match/${currentMatchId}`
-    : `https://cricketmitra.vercel.app/match/${currentMatchId}`;
+    : `${APP_BASE_URL}/match/${currentMatchId}`;
 
   const getScorerWhatsAppText = () => {
     return (
