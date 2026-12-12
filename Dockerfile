@@ -11,10 +11,11 @@ RUN echo "os-refresh 2026-12-12" && apk upgrade --no-cache
 WORKDIR /app
 COPY --from=build /app ./
 ENV NODE_ENV=production
+ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000
 EXPOSE 3000
 # IMPORTANT: your server MUST listen on 0.0.0.0 and process.env.PORT.
 RUN mkdir -p /app /home/appjet && chown -R 10001:10001 /app /home/appjet
 ENV HOME=/home/appjet
 USER 10001:10001
-CMD ["node","server.js"]
+CMD ["npm","run","start","--workspace=@cricketmitra/web"]
