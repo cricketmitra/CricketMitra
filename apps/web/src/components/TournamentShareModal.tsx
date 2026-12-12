@@ -1,4 +1,5 @@
 'use client';
+import { APP_BASE_URL } from '../lib/appUrl';
 
 import React, { useState, useEffect } from 'react';
 import {
@@ -49,7 +50,7 @@ export function TournamentShareModal({
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedPost, setCopiedPost] = useState(false);
   const [customCaptainPhone, setCustomCaptainPhone] = useState('');
-  const [baseUrl, setBaseUrl] = useState('https://cricketmitra.vercel.app');
+  const [baseUrl, setBaseUrl] = useState(APP_BASE_URL);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {

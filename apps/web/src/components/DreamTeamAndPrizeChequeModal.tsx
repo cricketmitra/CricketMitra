@@ -1,4 +1,5 @@
 'use client';
+import { APP_BASE_URL } from '../lib/appUrl';
 
 import React, { useState } from 'react';
 import {
@@ -77,7 +78,7 @@ export function DreamTeamAndPrizeChequeModal({
       `${lines.join('\n')}\n` +
       `-----------------------------------------\n` +
       `📊 Selected mathematically using CricketMitra MVP Index points.\n` +
-      `📲 Full Scorecards & Honors: https://cricketmitra.vercel.app/live`
+      `📲 Full Scorecards & Honors: ${APP_BASE_URL}/live`
     );
   };
 
