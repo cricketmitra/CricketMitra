@@ -79,7 +79,7 @@
 
 - **Supabase Realtime Subscriptions:**
   - Web has 3 `.channel(...)` subscriptions: `organizer-dashboard-live` (`apps/web/src/app/dashboard/page.tsx`), `overlay-${match.id}` (`BroadcastOverlayTicker.tsx`), and `match-center-${match.id}` (`MatchCenterTabs.tsx`).
-  - Mobile has **0** Supabase Realtime WebSocket subscriptions; `cms.tsx` polls every 20s.
+  - Mobile CMS and role dashboards use targeted Supabase Realtime table subscriptions, with fallback refreshes for reconnect safety.
 - **Local-Only State:**
   - Web Organizer rules, ground expenses, and sponsors (`cricketmitra_host_rules`, `cricketmitra_host_expenses`, `cricketmitra_host_sponsors`) are persisted in `localStorage` only.
   - Mobile `cms.tsx` `ledgerExpenses` is local React state (not synced to Supabase).

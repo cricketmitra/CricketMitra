@@ -11,9 +11,9 @@
 2. **Duplicated Data-Access Layer:**
    - `apps/web/src/lib/supabaseClient.ts` uses `@supabase/supabase-js` while `apps/mobile/lib/supabaseMobile.ts` uses raw `fetch` REST calls with different error handling and mapping.
 3. **Auth vs RLS Split:**
-   - Custom auth (`organizer_managed_accounts`) does not populate `auth.uid()`, so client-side `UPDATE`/`DELETE` calls fail under `20261205_rls_security_hardening.sql` unless routed through `/api/*` endpoints using `SUPABASE_SERVICE_ROLE_KEY`. Currently `/api/tournaments/manage` handles tournaments, but `teams`, `players`, `matches`, and `tournament_registrations` still need unified server-backed or RLS-safe endpoints.
-4. **Zero Realtime Subscriptions on Mobile:**
-   - `apps/mobile/app/cms.tsx` polls every 20 seconds instead of subscribing to targeted Supabase Realtime channels, causing delayed cross-platform updates and unnecessary polling requests.
+   - Custom auth (`organizer_managed_accounts`) does not populate `auth.uid()`. Writes should use `/api/entities/manage` and `/api/tournaments/manage` with server-session role checks and `SUPABASE_SERVICE_ROLE_KEY`; direct public-key writes should be restricted to read-only/public registration flows.
+4. **Realtime fallback remains:**
+   - Mobile CMS and role dashboards now subscribe to targeted Supabase Realtime table changes, with a 60-second fallback refresh for connectivity/reconnect safety.
 5. **Local-Only Organizer Data:**
    - `apps/web/src/app/dashboard/page.tsx` stores `rulesPreset` in `localStorage` (`cricketmitra_host_*`), while sponsors and ledger expenses now sync through `platform_settings` (`organizer_sponsors`, `organizer_ledger_expenses`, `organizer_settings`) on both Web and Android. Rule presets still need a shared server record for full parity.
 

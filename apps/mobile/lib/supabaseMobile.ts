@@ -1,3 +1,4 @@
+import { createClient, RealtimeChannel } from '@supabase/supabase-js';
 import { hashPasswordSha256, verifyPasswordHash } from '@cricketmitra/shared';
 import { offlineScoringDb } from './sqliteStore';
 
@@ -5,11 +6,38 @@ const SUPABASE_URL = 'https://lhecaldvnvlxaffjfcnh.supabase.co';
 const SUPABASE_ANON_KEY =
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxoZWNhbGR2bnZseGFmZmpmY25oIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQyMTM2OTIsImV4cCI6MjEwOTc4OTY5Mn0.7HrLpORdFABucWnFnXY99VXDTkgO9jmxPAR9nmfZhZ4';
 
+const supabaseRealtimeClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  auth: { persistSession: false, autoRefreshToken: false },
+  realtime: { params: { eventsPerSecond: 5 } },
+});
+
 const headers = {
   apikey: SUPABASE_ANON_KEY,
   Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
   'Content-Type': 'application/json',
 };
+
+export function subscribeMobileTables(
+  tables: Array<'tournaments' | 'matches' | 'match_score_snapshots' | 'teams' | 'players' | 'tournament_registrations' | 'platform_settings' | 'organizer_managed_accounts'>,
+  onChange: () => void,
+  channelName = 'cricketmitra-mobile-live'
+): () => void {
+  const channel: RealtimeChannel = supabaseRealtimeClient
+    .channel(channelName);
+
+  for (const table of tables) {
+    channel.on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table },
+      () => onChange()
+    );
+  }
+
+  channel.subscribe();
+  return () => {
+    void supabaseRealtimeClient.removeChannel(channel);
+  };
+}
 
 export async function fetchMobileMatchStreamUrl(matchId: string): Promise<string | null> {
   try {

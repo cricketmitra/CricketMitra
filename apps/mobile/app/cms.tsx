@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   Alert,
+  AppState,
   Image,
   Linking,
   NativeModules,
@@ -56,6 +57,7 @@ import {
   updateMobileTeamInSupabase,
   createMobilePlayerInSupabase,
   manageMobileEntity,
+  subscribeMobileTables,
 } from '../lib/supabaseMobile';
 
 export type CmsSection =
@@ -450,10 +452,20 @@ export default function MobileCmsScreen({
   useEffect(() => {
     if (section !== 'edit_profile') {
       loadData();
-      const timer = setInterval(() => {
-        loadData();
-      }, 20000);
-      return () => clearInterval(timer);
+      const unsubscribe = subscribeMobileTables(
+        ['tournaments', 'matches', 'match_score_snapshots', 'teams', 'players', 'tournament_registrations', 'platform_settings', 'organizer_managed_accounts'],
+        () => {
+          if (AppState.currentState === 'active') void loadData();
+        },
+        `cricketmitra-cms-${section}`
+      );
+      const fallbackTimer = setInterval(() => {
+        if (AppState.currentState === 'active') loadData();
+      }, 60000);
+      return () => {
+        unsubscribe();
+        clearInterval(fallbackTimer);
+      };
     }
   }, [section]);
 

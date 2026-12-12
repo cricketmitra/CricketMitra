@@ -1,11 +1,25 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from '../../../../lib/serverSession';
 
-const CORS_HEADERS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-};
+function getAllowedOrigin(req: NextRequest) {
+  const origin = req.headers.get('origin') || '';
+  const configured = (process.env.NEXT_PUBLIC_SITE_URL || 'https://cricketmitra.vercel.app')
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+  if (origin && configured.includes(origin)) return origin;
+  return '';
+}
+
+function corsHeaders(req: NextRequest) {
+  const origin = getAllowedOrigin(req);
+  return {
+    'Access-Control-Allow-Origin': origin,
+    'Vary': 'Origin',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+  };
+}
 
 const ENTITY_TABLES: Record<string, Set<string>> = {
   teams: new Set([
@@ -118,8 +132,8 @@ async function fetchEntityRow(
   return Array.isArray(rows) ? rows[0] || null : null;
 }
 
-export async function OPTIONS() {
-  return new NextResponse(null, { status: 204, headers: CORS_HEADERS });
+export async function OPTIONS(req: NextRequest) {
+  return new NextResponse(null, { status: 204, headers: corsHeaders(req) });
 }
 
 export async function POST(req: NextRequest) {
@@ -128,13 +142,13 @@ export async function POST(req: NextRequest) {
     if (!session) {
       return NextResponse.json(
         { success: false, error: 'Authentication required' },
-        { status: 401, headers: CORS_HEADERS }
+        { status: 401, headers: corsHeaders(req) }
       );
     }
     if (!new Set(['admin', 'organizer', 'host', 'team_manager', 'captain', 'scorer', 'player']).has(session.role)) {
       return NextResponse.json(
         { success: false, error: 'Insufficient permissions' },
-        { status: 403, headers: CORS_HEADERS }
+        { status: 403, headers: corsHeaders(req) }
       );
     }
 
@@ -142,7 +156,7 @@ export async function POST(req: NextRequest) {
     if (!cfg) {
       return NextResponse.json(
         { success: false, error: 'Supabase not configured' },
-        { status: 500, headers: CORS_HEADERS }
+        { status: 500, headers: corsHeaders(req) }
       );
     }
 
@@ -150,7 +164,7 @@ export async function POST(req: NextRequest) {
     if (!body || typeof body !== 'object') {
       return NextResponse.json(
         { success: false, error: 'Invalid JSON body' },
-        { status: 400, headers: CORS_HEADERS }
+        { status: 400, headers: corsHeaders(req) }
       );
     }
 
@@ -170,12 +184,12 @@ export async function POST(req: NextRequest) {
       players: new Set(['admin', 'organizer', 'host', 'team_manager', 'captain', 'player']),
       matches: new Set(['admin', 'organizer', 'host', 'scorer']),
       tournament_registrations: new Set(['admin', 'organizer', 'host', 'team_manager', 'captain']),
-      platform_settings: new Set(['admin']),
+      platform_settings: new Set(['admin', 'organizer', 'host', 'team_manager', 'captain']),
     };
     if (entity && allowedEntityRoles[entity] && !allowedEntityRoles[entity].has(session.role)) {
       return NextResponse.json(
         { success: false, error: 'This role cannot manage the requested entity' },
-        { status: 403, headers: CORS_HEADERS }
+        { status: 403, headers: corsHeaders(req) }
       );
     }
 
@@ -187,6 +201,21 @@ export async function POST(req: NextRequest) {
     };
 
     if (entity === 'platform_settings') {
+      if (action === 'save_setting' && key) {
+        const isAdmin = session.role === 'admin';
+        const allowedHostKeys = new Set([
+          'organizer_settings',
+          'organizer_sponsors',
+          'organizer_ledger_expenses',
+          'organizer_rules',
+        ]);
+        if (!isAdmin && !(new Set(['organizer', 'host', 'team_manager', 'captain']).has(session.role) && allowedHostKeys.has(key))) {
+          return NextResponse.json(
+            { success: false, error: 'This setting is restricted to administrators' },
+            { status: 403, headers: corsHeaders(req) }
+          );
+        }
+      }
       if (action === 'get_setting' && key) {
         const res = await fetch(
           `${cfg.url}/rest/v1/platform_settings?key=eq.${encodeURIComponent(key)}&select=value&limit=1`,
@@ -195,7 +224,7 @@ export async function POST(req: NextRequest) {
         const rows = res.ok ? await res.json() : [];
         return NextResponse.json(
           { success: true, data: Array.isArray(rows) && rows[0] ? rows[0].value : null },
-          { headers: CORS_HEADERS }
+          { headers: corsHeaders(req) }
         );
       }
       if (action === 'save_setting' && key) {
@@ -207,17 +236,17 @@ export async function POST(req: NextRequest) {
         if (!res.ok) {
           return NextResponse.json(
             { success: false, error: await res.text() },
-            { status: res.status, headers: CORS_HEADERS }
+            { status: res.status, headers: corsHeaders(req) }
           );
         }
-        return NextResponse.json({ success: true }, { headers: CORS_HEADERS });
+        return NextResponse.json({ success: true }, { headers: corsHeaders(req) });
       }
     }
 
     if (!entity || !ENTITY_TABLES[entity]) {
       return NextResponse.json(
         { success: false, error: 'Unsupported entity' },
-        { status: 400, headers: CORS_HEADERS }
+        { status: 400, headers: corsHeaders(req) }
       );
     }
 
@@ -231,7 +260,7 @@ export async function POST(req: NextRequest) {
       if (!res.ok) {
         return NextResponse.json(
           { success: false, error: await res.text() },
-          { status: res.status, headers: CORS_HEADERS }
+          { status: res.status, headers: corsHeaders(req) }
         );
       }
       const rows = await res.json();
@@ -246,13 +275,13 @@ export async function POST(req: NextRequest) {
           details: { actor: actor || 'official', role: role || 'user' },
         }),
       }).catch(() => {});
-      return NextResponse.json({ success: true, data: created }, { headers: CORS_HEADERS });
+      return NextResponse.json({ success: true, data: created }, { headers: corsHeaders(req) });
     }
 
     if (!id) {
       return NextResponse.json(
         { success: false, error: 'Entity id is required' },
-        { status: 400, headers: CORS_HEADERS }
+        { status: 400, headers: corsHeaders(req) }
       );
     }
 
@@ -261,7 +290,7 @@ export async function POST(req: NextRequest) {
       if (!row) {
         return NextResponse.json(
           { success: false, error: 'Entity not found or ownership could not be verified' },
-          { status: 403, headers: CORS_HEADERS }
+          { status: 403, headers: corsHeaders(req) }
         );
       }
 
@@ -269,7 +298,7 @@ export async function POST(req: NextRequest) {
         if (row.captain_id !== session.sub && row.manager_id !== session.sub) {
           return NextResponse.json(
             { success: false, error: 'You can only modify your assigned team' },
-            { status: 403, headers: CORS_HEADERS }
+            { status: 403, headers: corsHeaders(req) }
           );
         }
       }
@@ -278,7 +307,7 @@ export async function POST(req: NextRequest) {
         if (row.user_id !== session.sub) {
           return NextResponse.json(
             { success: false, error: 'You can only modify your own player profile' },
-            { status: 403, headers: CORS_HEADERS }
+            { status: 403, headers: corsHeaders(req) }
           );
         }
       }
@@ -287,7 +316,7 @@ export async function POST(req: NextRequest) {
         if (row.scorer_id !== session.sub) {
           return NextResponse.json(
             { success: false, error: 'You can only modify assigned matches' },
-            { status: 403, headers: CORS_HEADERS }
+            { status: 403, headers: corsHeaders(req) }
           );
         }
       }
@@ -297,7 +326,7 @@ export async function POST(req: NextRequest) {
         if (['organizer', 'host'].includes(session.role) && !tournamentId) {
           return NextResponse.json(
             { success: false, error: 'Tournament assignment is required before this resource can be modified' },
-            { status: 403, headers: CORS_HEADERS }
+            { status: 403, headers: corsHeaders(req) }
           );
         }
         if (['organizer', 'host'].includes(session.role) && tournamentId) {
@@ -308,7 +337,7 @@ export async function POST(req: NextRequest) {
           if (!tournamentRes.ok) {
             return NextResponse.json(
               { success: false, error: 'Could not verify tournament ownership' },
-              { status: 403, headers: CORS_HEADERS }
+              { status: 403, headers: corsHeaders(req) }
             );
           }
           const tournamentRows = await tournamentRes.json();
@@ -323,14 +352,14 @@ export async function POST(req: NextRequest) {
           if (!tournament || (!loginMatches && !idMatches)) {
             return NextResponse.json(
               { success: false, error: 'You can only modify resources for your tournaments' },
-              { status: 403, headers: CORS_HEADERS }
+              { status: 403, headers: corsHeaders(req) }
             );
           }
         }
         if (entity === 'tournament_registrations' && ['team_manager', 'captain'].includes(session.role)) {
           return NextResponse.json(
             { success: false, error: 'Team captains cannot delete or modify tournament registrations here' },
-            { status: 403, headers: CORS_HEADERS }
+            { status: 403, headers: corsHeaders(req) }
           );
         }
       }
@@ -347,13 +376,13 @@ export async function POST(req: NextRequest) {
       if (!res.ok) {
         return NextResponse.json(
           { success: false, error: await res.text() },
-          { status: res.status, headers: CORS_HEADERS }
+          { status: res.status, headers: corsHeaders(req) }
         );
       }
       const rows = await res.json();
       return NextResponse.json(
         { success: true, data: Array.isArray(rows) ? rows[0] : rows },
-        { headers: CORS_HEADERS }
+        { headers: corsHeaders(req) }
       );
     }
 
@@ -365,7 +394,7 @@ export async function POST(req: NextRequest) {
       if (!res.ok) {
         return NextResponse.json(
           { success: false, error: await res.text() },
-          { status: res.status, headers: CORS_HEADERS }
+          { status: res.status, headers: corsHeaders(req) }
         );
       }
       fetch(`${cfg.url}/rest/v1/audit_logs`, {
@@ -378,17 +407,17 @@ export async function POST(req: NextRequest) {
           details: { actor: actor || 'official', role: role || 'user' },
         }),
       }).catch(() => {});
-      return NextResponse.json({ success: true }, { headers: CORS_HEADERS });
+      return NextResponse.json({ success: true }, { headers: corsHeaders(req) });
     }
 
     return NextResponse.json(
       { success: false, error: 'Unsupported action' },
-      { status: 400, headers: CORS_HEADERS }
+      { status: 400, headers: corsHeaders(req) }
     );
   } catch (err: any) {
     return NextResponse.json(
       { success: false, error: err?.message || 'Internal server error' },
-      { status: 500, headers: CORS_HEADERS }
+      { status: 500, headers: corsHeaders(req) }
     );
   }
 }

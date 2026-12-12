@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   Alert,
+  AppState,
   Image,
   ScrollView,
   Share,
@@ -28,6 +29,7 @@ import {
   saveMobileSharedSetting,
   saveMobileUserAvatar,
   searchGlobalPlayersInSupabase,
+  subscribeMobileTables,
   updateMobilePlayerInSupabase,
   updateMobileProfileInSupabase,
   updateMobileTeamInSupabase,
@@ -282,6 +284,18 @@ export default function MobileRoleDashboardScreen({ mode }: { mode: DashboardMod
     }
   };
 
+  useEffect(() => {
+    const unsubscribe = subscribeMobileTables(
+      mode === 'captain'
+        ? ['matches', 'match_score_snapshots', 'teams', 'players', 'tournaments', 'tournament_registrations']
+        : ['matches', 'match_score_snapshots', 'players', 'teams', 'tournament_registrations'],
+      () => {
+        if (AppState.currentState === 'active') void loadData();
+      },
+      `cricketmitra-role-${mode}`
+    );
+    return unsubscribe;
+  }, [mode]);
   const tabs = mode === 'captain' ? CAPTAIN_TABS : PLAYER_TABS;
   const teamName = teamEditName || user.teams[0] || '';
   const squadKey = (teamName.trim() || user.name || 'team').toLowerCase();
