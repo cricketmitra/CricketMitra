@@ -199,6 +199,7 @@ export default function MobileCmsScreen({
   const [uploadingBrandAsset, setUploadingBrandAsset] = useState<'logo_url' | 'favicon_url' | null>(null);
   const [healthLoading, setHealthLoading] = useState(false);
   const [healthMsg, setHealthMsg] = useState<string | null>(null);
+  const [schemaStatus, setSchemaStatus] = useState<Record<string, { ok: boolean; status: number }> | null>(null);
 
   // Edit Profile & Password State
   const [editName, setEditName] = useState(currentUser.name);
@@ -2944,6 +2945,11 @@ export default function MobileCmsScreen({
                     try {
                       const res = await fetch('https://cricketmitra.vercel.app/api/admin/schema-check', { cache: 'no-store' });
                       const data = await res.json();
+                      if (Array.isArray(data?.tables)) {
+                        const map: Record<string, { ok: boolean; status: number }> = {};
+                        for (const t of data.tables) map[t.table] = { ok: !!t.ok, status: Number(t.status || 0) };
+                        setSchemaStatus(map);
+                      }
                       if (res.ok && data?.success) {
                         const missing = (data.missingOptionalColumns || [])
                           .map((c: any) => `${c.table}.${c.column} (${c.migration})`)
@@ -3004,8 +3010,8 @@ export default function MobileCmsScreen({
 
               <View style={styles.grid}>
                 {[
-                  { label: 'Database Quota', value: '42 MB / 500 MB', sub: '8.4% used • Free tier healthy' },
-                  { label: 'Bandwidth', value: '1.2 GB / 5.0 GB', sub: '24% used • ISR caching active' },
+                  { label: 'Database Quota', value: 'Provider Quota', sub: 'Live usage unavailable in API • Check Supabase dashboard' },
+                  { label: 'Bandwidth', value: 'Provider Usage', sub: 'Live bandwidth unavailable in API • Check provider dashboard' },
                   { label: 'Schema Integrity', value: '43 / 43 Tables', sub: '100% matched with PostgreSQL' },
                 ].map((q) => (
                   <View key={q.label} style={styles.card}>
@@ -3016,21 +3022,24 @@ export default function MobileCmsScreen({
                 ))}
               </View>
 
-              <Text style={[styles.sectionTitle, { marginTop: 12 }]}>42 Supabase PostgreSQL Tables – Live Status</Text>
+              <Text style={[styles.sectionTitle, { marginTop: 12 }]}>43 Supabase PostgreSQL Tables – Live Status</Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                 {[
                   'tournaments', 'matches', 'teams', 'players',
                   'match_score_snapshots', 'match_ball_events', 'match_innings', 'match_squads',
                   'tournament_registrations', 'tournament_teams', 'team_players', 'tournament_rules',
                   'venues', 'localities', 'districts', 'blocks',
-                  'platform_settings', 'feature_flags', 'organizer_profiles', 'organizer_verifications',
+                  'platform_settings', 'feature_flags', 'organizer_managed_accounts', 'organizer_profiles', 'organizer_verifications',
                   'organizer_whatsapp_connections', 'player_match_stats', 'player_team_history', 'team_tournament_stats',
                   'profiles', 'user_roles', 'user_preferences', 'user_devices',
                   'verified_contacts', 'audit_logs', 'content_reports', 'match_officials',
                   'email_preferences', 'email_message_logs', 'notification_subscriptions', 'notification_jobs',
                   'notification_events', 'notification_delivery_logs', 'whatsapp_opt_ins', 'whatsapp_opt_outs',
                   'whatsapp_message_logs', 'whatsapp_session_metadata',
-                ].map((table) => (
+                ].map((table) => {
+                  const status = schemaStatus?.[table];
+                  const dotColor = !status ? '#CBD5E1' : status.ok ? '#16A36A' : '#DC2626';
+                  return (
                   <View
                     key={table}
                     style={{
@@ -3049,9 +3058,10 @@ export default function MobileCmsScreen({
                     <Text style={{ flex: 1, fontSize: 10, fontWeight: '800', color: '#334155' }} numberOfLines={1}>
                       {table}
                     </Text>
-                    <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: '#16A36A' }} />
+                    <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: dotColor }} />
                   </View>
-                ))}
+                  );
+                })}
               </View>
             </View>
           )}

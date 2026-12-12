@@ -164,6 +164,7 @@ export default function AdminCMSPage() {
     security?: { webhookSecretConfigured: boolean };
   } | null>(null);
   const [healthTestMsg, setHealthTestMsg] = useState<string | null>(null);
+  const [schemaStatus, setSchemaStatus] = useState<Record<string, { ok: boolean; status: number }> | null>(null);
 
   const fetchSystemHealth = async () => {
     setHealthLoading(true);
@@ -3280,6 +3281,11 @@ export default function AdminCMSPage() {
                       try {
                         const res = await fetch('/api/admin/schema-check', { cache: 'no-store' });
                         const data = await res.json();
+                        if (Array.isArray(data?.tables)) {
+                          const map: Record<string, { ok: boolean; status: number }> = {};
+                          for (const t of data.tables) map[t.table] = { ok: !!t.ok, status: Number(t.status || 0) };
+                          setSchemaStatus(map);
+                        }
                         if (res.ok && data?.success) {
                           const missingCols = (data.missingOptionalColumns || [])
                             .map((c: any) => `${c.table}.${c.column} (${c.migration})`)
@@ -3386,20 +3392,14 @@ export default function AdminCMSPage() {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
                   <div className="font-bold text-xs text-slate-400 uppercase">Database Quota</div>
-                  <div className="text-2xl font-black text-[#102D24]">42 MB / 500 MB</div>
-                  <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
-                    <div className="bg-[#16A36A] h-full w-[8.4%]"></div>
-                  </div>
-                  <span className="text-[11px] text-slate-500">8.4% used • Free tier healthy</span>
+                  <div className="text-2xl font-black text-[#102D24]">Provider Quota</div>
+                  <span className="text-[11px] text-slate-500">Live usage unavailable in API • Check Supabase dashboard</span>
                 </div>
 
                 <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
                   <div className="font-bold text-xs text-slate-400 uppercase">Bandwidth Consumption</div>
-                  <div className="text-2xl font-black text-[#102D24]">1.2 GB / 5.0 GB</div>
-                  <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
-                    <div className="bg-amber-500 h-full w-[24%]"></div>
-                  </div>
-                  <span className="text-[11px] text-slate-500">24% used • ISR caching active</span>
+                  <div className="text-2xl font-black text-[#102D24]">Provider Usage</div>
+                  <span className="text-[11px] text-slate-500">Live bandwidth unavailable in API • Check provider dashboard</span>
                 </div>
 
                 <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
@@ -3416,7 +3416,7 @@ export default function AdminCMSPage() {
               <div className="space-y-3 pt-4 border-t">
                 <h3 className="font-black text-sm text-[#102D24] flex items-center gap-2">
                   <Database size={16} className="text-[#16A36A]" />
-                  <span>42 Supabase PostgreSQL Tables – Live Status</span>
+                  <span>43 Supabase PostgreSQL Tables – Live Status</span>
                 </h3>
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 text-xs">
@@ -3425,7 +3425,7 @@ export default function AdminCMSPage() {
                     'match_score_snapshots', 'match_ball_events', 'match_innings', 'match_squads',
                     'tournament_registrations', 'tournament_teams', 'team_players', 'tournament_rules',
                     'venues', 'localities', 'districts', 'blocks',
-                    'platform_settings', 'feature_flags', 'organizer_profiles', 'organizer_verifications',
+                    'platform_settings', 'feature_flags', 'organizer_managed_accounts', 'organizer_profiles', 'organizer_verifications',
                     'organizer_whatsapp_connections', 'player_match_stats', 'player_team_history', 'team_tournament_stats',
                     'profiles', 'user_roles', 'user_preferences', 'user_devices',
                     'verified_contacts', 'audit_logs', 'content_reports', 'match_officials',
@@ -3435,10 +3435,28 @@ export default function AdminCMSPage() {
                   ].map((table, idx) => (
                     <div key={idx} className="p-2.5 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-between">
                       <span className="font-mono text-[11px] font-bold text-slate-700 truncate">{table}</span>
-                      <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0 ml-1"></span>
+                      <span
+                        className={`w-2 h-2 rounded-full shrink-0 ml-1 ${
+                          schemaStatus
+                            ? schemaStatus[table]?.ok
+                              ? 'bg-emerald-500'
+                              : 'bg-red-500'
+                            : 'bg-slate-300'
+                        }`}
+                        title={
+                          schemaStatus
+                            ? schemaStatus[table]?.ok
+                              ? 'Table found'
+                              : `Missing or inaccessible (HTTP ${schemaStatus[table]?.status ?? 'error'})`
+                            : 'Run Check DB Schema'
+                        }
+                      ></span>
                     </div>
                   ))}
                 </div>
+                <p className="text-[11px] text-slate-500 mt-2">
+                  Grey dots mean not checked yet. Press <strong>Check DB Schema</strong> to verify all tables live.
+                </p>
               </div>
 
               <DriveMediaBrowser />

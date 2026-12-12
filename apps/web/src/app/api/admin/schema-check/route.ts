@@ -1,5 +1,51 @@
 import { NextResponse } from 'next/server';
 
+const REQUIRED_TABLES = [
+  'tournaments',
+  'matches',
+  'teams',
+  'players',
+  'match_score_snapshots',
+  'match_ball_events',
+  'match_innings',
+  'match_squads',
+  'tournament_registrations',
+  'tournament_teams',
+  'team_players',
+  'tournament_rules',
+  'venues',
+  'localities',
+  'districts',
+  'blocks',
+  'platform_settings',
+  'feature_flags',
+  'organizer_managed_accounts',
+  'organizer_profiles',
+  'organizer_verifications',
+  'organizer_whatsapp_connections',
+  'player_match_stats',
+  'player_team_history',
+  'team_tournament_stats',
+  'profiles',
+  'user_roles',
+  'user_preferences',
+  'user_devices',
+  'verified_contacts',
+  'audit_logs',
+  'content_reports',
+  'match_officials',
+  'email_preferences',
+  'email_message_logs',
+  'notification_subscriptions',
+  'notification_jobs',
+  'notification_events',
+  'notification_delivery_logs',
+  'whatsapp_opt_ins',
+  'whatsapp_opt_outs',
+  'whatsapp_message_logs',
+  'whatsapp_session_metadata',
+];
+
 export async function GET() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -12,22 +58,10 @@ export async function GET() {
     Authorization: `Bearer ${key}`,
   };
 
-  const requiredTables = [
-    'tournaments',
-    'teams',
-    'players',
-    'matches',
-    'match_score_snapshots',
-    'tournament_registrations',
-    'organizer_managed_accounts',
-    'platform_settings',
-    'audit_logs',
-  ];
-
   const tableResults = await Promise.all(
-    requiredTables.map(async (table) => {
+    REQUIRED_TABLES.map(async (table) => {
       try {
-        const res = await fetch(`${url}/rest/v1/${table}?select=id&limit=1`, { headers, cache: 'no-store' });
+        const res = await fetch(`${url}/rest/v1/${table}?select=*&limit=0`, { headers, cache: 'no-store' });
         return { table, ok: res.ok, status: res.status };
       } catch {
         return { table, ok: false, status: 0 };
@@ -38,12 +72,17 @@ export async function GET() {
   const optionalColumns = [
     { table: 'organizer_managed_accounts', column: 'avatar_url', migration: '20261206_accounts_avatar_url.sql' },
     { table: 'players', column: 'phone', migration: '20261206_players_phone_column.sql' },
+    { table: 'players', column: 'jersey_number', migration: 'optional player jersey number' },
+    { table: 'players', column: 'profile_photo_url', migration: 'initial players schema' },
+    { table: 'teams', column: 'logo_url', migration: 'optional team crest' },
+    { table: 'matches', column: 'scorer_name', migration: 'optional scorer assignment' },
+    { table: 'tournaments', column: 'prize_details', migration: 'initial tournaments schema' },
   ];
 
   const columnResults = await Promise.all(
     optionalColumns.map(async (item) => {
       try {
-        const res = await fetch(`${url}/rest/v1/${item.table}?select=${item.column}&limit=1`, {
+        const res = await fetch(`${url}/rest/v1/${item.table}?select=${item.column}&limit=0`, {
           headers,
           cache: 'no-store',
         });
@@ -61,6 +100,8 @@ export async function GET() {
     success: missingTables.length === 0,
     missingTables,
     missingOptionalColumns,
+    tables: tableResults,
+    columns: columnResults,
     tablesChecked: tableResults.length,
     columnsChecked: columnResults.length,
   });
