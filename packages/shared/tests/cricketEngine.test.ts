@@ -189,4 +189,55 @@ assert(res2.nextState.legal_balls === 1, 'Legal balls should remain 1');
 assert(res2.nextState.overs_formatted === '0.1', 'Overs should remain 0.1');
 console.log('✓ Wide delivery extra and ball counting test passed');
 
+// Test 7: Extras must not double-count the automatic penalty run.
+// `extra_runs` holds only the additional runs beyond the automatic +1 for
+// wides/no-balls; a no-ball's bat runs live in `runs_bat`.
+const baseEvent: BallEventInput = {
+  id: 'evt-x',
+  match_id: 'match-1',
+  innings: 1,
+  over_number: 0,
+  ball_number_in_over: 2,
+  bowler_id: 'b-1',
+  striker_id: 'p-2',
+  non_striker_id: 'p-1',
+  runs_bat: 0,
+  extra_type: 'none',
+  extra_runs: 0,
+  is_wicket: false,
+  is_legal_delivery: true,
+  timestamp: new Date().toISOString(),
+  idempotency_key: 'idemp-x',
+};
+
+const noBallFour = applyBallEvent(res2.nextState, {
+  ...baseEvent,
+  runs_bat: 4,
+  extra_type: 'no_ball',
+  is_legal_delivery: false,
+});
+assert(noBallFour.nextState.total_runs === 7, 'No-ball + 4 off the bat should add 5 runs');
+assert(noBallFour.nextState.legal_balls === 1, 'No-ball must not count as a legal ball');
+assert(noBallFour.nextState.current_striker.balls === 1, 'Batter faces the no-ball');
+assert(noBallFour.nextState.current_bowler.runs_conceded === 7, 'Bowler conceded 1 + 1 + 5 runs');
+
+const wideFour = applyBallEvent(noBallFour.nextState, {
+  ...baseEvent,
+  extra_type: 'wide',
+  extra_runs: 4,
+  is_legal_delivery: false,
+});
+assert(wideFour.nextState.total_runs === 12, 'Wide + 4 additional runs should add 5 runs');
+assert(wideFour.nextState.current_bowler.runs_conceded === 12, 'Wide + 4 all charged to bowler');
+
+const byeTwo = applyBallEvent(wideFour.nextState, {
+  ...baseEvent,
+  extra_type: 'bye',
+  extra_runs: 2,
+});
+assert(byeTwo.nextState.total_runs === 14, 'Byes add their own runs without a penalty');
+assert(byeTwo.nextState.current_bowler.runs_conceded === 12, 'Byes are not charged to the bowler');
+assert(byeTwo.nextState.legal_balls === 2, 'Byes count as legal balls');
+console.log('✓ Extras (wide/no-ball/bye) run accounting test passed');
+
 console.log('--- ALL SCORING ENGINE TESTS PASSED! ---');

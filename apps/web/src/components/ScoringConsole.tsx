@@ -145,6 +145,12 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
     const isLegal = activeExtra !== 'wide' && activeExtra !== 'no_ball' && activeExtra !== 'penalty';
     const isByeOrLegBye = activeExtra === 'bye' || activeExtra === 'leg_bye';
     const isExtraOnly = isByeOrLegBye || activeExtra === 'wide' || activeExtra === 'penalty';
+    // Wides and no-balls already carry an automatic +1 penalty inside
+    // applyBallEvent, so `extra_runs` must only hold the additional runs.
+    // For a no-ball the batter's runs live in `runs_bat`; for byes/leg-byes
+    // and wides they live in `extra_runs`.
+    const extraRunsForEvent =
+      activeExtra === 'none' || activeExtra === 'no_ball' ? 0 : runsBat;
     const eventId = `evt-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
 
     const event: BallEventInput = {
@@ -158,7 +164,7 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
       non_striker_id: snapshot.current_non_striker.player_id,
       runs_bat: isExtraOnly ? 0 : runsBat,
       extra_type: activeExtra,
-      extra_runs: activeExtra !== 'none' ? (runsBat || 1) : 0,
+      extra_runs: extraRunsForEvent,
       is_wicket: isWicket,
       dismissal_type: isWicket ? selectedDismissal : undefined,
       dismissed_player_id: isWicket ? snapshot.current_striker.player_id : undefined,

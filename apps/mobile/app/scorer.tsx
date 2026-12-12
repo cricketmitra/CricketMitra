@@ -261,7 +261,10 @@ export default function MobileScorerScreen() {
       non_striker_id: nonStrikerId,
       runs_bat: isByeOrLegBye || extraType === 'wide' ? 0 : runsBat,
       extra_type: extraType,
-      extra_runs: isByeOrLegBye ? runsBat : isExtraRun ? runsBat : 0,
+      // The automatic +1 for a wide/no-ball is added separately in
+      // totalDeliveryRuns, so `extra_runs` must not repeat the batter's runs
+      // for a no-ball (otherwise replaying the event double counts them).
+      extra_runs: isByeOrLegBye || extraType === 'wide' ? runsBat : 0,
       is_wicket: isWicket,
       is_legal_delivery: isLegal,
       timestamp: new Date().toISOString(),
@@ -302,7 +305,14 @@ export default function MobileScorerScreen() {
   const handleUndo = async () => {
     const undone = await offlineScoringDb.undoLastEvent(selectedMatchId);
     if (undone) {
-      setRuns((prev) => Math.max(0, prev - undone.runs_bat - (undone.extra_runs || 0)));
+      // Mirror recordBall's total delivery runs: bat runs + extras + the
+      // automatic penalty run for a wide/no-ball. Without this the undo used
+      // to over-subtract a no-ball's bat runs (or leave the extra run behind).
+      const undoneRuns =
+        (undone.runs_bat || 0) +
+        (undone.extra_runs || 0) +
+        (undone.extra_type === 'wide' || undone.extra_type === 'no_ball' ? 1 : 0);
+      setRuns((prev) => Math.max(0, prev - undoneRuns));
       if (undone.is_wicket) setWickets((prev) => Math.max(0, prev - 1));
       if (undone.is_legal_delivery) setBalls((prev) => Math.max(0, prev - 1));
       setRecentOverBalls((prev) => prev.slice(0, -1));
