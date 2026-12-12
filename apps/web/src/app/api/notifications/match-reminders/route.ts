@@ -1,3 +1,4 @@
+import { APP_BASE_URL } from '../../../lib/appUrl';
 import { NextResponse } from 'next/server';
 import { sendEmailViaGoogleAppsScript } from '@/lib/notificationEngine';
 
@@ -21,10 +22,10 @@ export async function POST(req: Request) {
     const matchTitle = String(body?.matchTitle || 'Upcoming CricketMitra Match').slice(0, 150);
     const venue = String(body?.venue || 'Local Ground').slice(0, 150);
     const startTime = String(body?.startTime || 'In 1 Hour').slice(0, 100);
-    const rawUrl = String(body?.matchUrl || 'https://cricketmitra.vercel.app/matches');
+    const rawUrl = String(body?.matchUrl || '${APP_BASE_URL}/matches');
     const matchUrl = /^https?:\/\//i.test(rawUrl.trim())
       ? rawUrl.trim()
-      : 'https://cricketmitra.vercel.app/matches';
+      : '${APP_BASE_URL}/matches';
 
     if (recipients.length === 0) {
       return NextResponse.json(

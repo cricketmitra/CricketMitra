@@ -1,3 +1,4 @@
+import { APP_BASE_URL } from '../../../lib/appUrl';
 import { NextResponse } from 'next/server';
 import { sendEmailViaGoogleAppsScript } from '../../../../lib/notificationEngine';
 
@@ -23,7 +24,7 @@ export async function POST(request: Request) {
     const safeUrl =
       typeof matchUrl === 'string' && /^https?:\/\//i.test(matchUrl.trim())
         ? matchUrl.trim()
-        : 'https://cricketmitra.vercel.app';
+        : APP_BASE_URL;
 
     const result = await sendEmailViaGoogleAppsScript({
       to: to.trim(),

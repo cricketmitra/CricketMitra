@@ -1,3 +1,4 @@
+import { APP_BASE_URL } from '../../../lib/appUrl';
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from '../../../../lib/serverSession';
 import { hashPasswordSha256 } from '../../../../shared/validation/passwordHash';
@@ -9,7 +10,7 @@ const CORS = {
 
 function cors(req: NextRequest) {
   const origin = req.headers.get('origin') || '';
-  const allowed = (process.env.NEXT_PUBLIC_SITE_URL || 'https://cricketmitra.vercel.app')
+  const allowed = (process.env.NEXT_PUBLIC_SITE_URL || APP_BASE_URL)
     .split(',')
     .map((item) => item.trim())
     .filter(Boolean);

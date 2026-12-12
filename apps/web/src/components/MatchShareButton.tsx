@@ -1,4 +1,5 @@
 'use client';
+import { APP_BASE_URL } from '../lib/appUrl';
 
 import React, { useState } from 'react';
 import { Share2, Check, ImageDown } from 'lucide-react';
@@ -26,7 +27,7 @@ export default function MatchShareButton({
     const url =
       typeof window !== 'undefined'
         ? `${window.location.origin}/match/${matchId}`
-        : `https://cricketmitra.vercel.app/match/${matchId}`;
+        : `${APP_BASE_URL}/match/${matchId}`;
 
     const lines = [
       `🏏 *${teamA} vs ${teamB}*`,

@@ -1,4 +1,5 @@
 'use client';
+import { APP_BASE_URL } from '../../lib/appUrl';
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
@@ -662,7 +663,7 @@ export default function OrganizerDashboardPage() {
 
   const handleCopyCredentials = (acc: ManagedAccount) => {
     const passText = getReadablePass(acc);
-    const text = `🏏 CricketMitra Official ${acc.role === 'umpire' ? 'Umpire' : 'Scorer'} Login Credentials\n\nOfficial Name: ${acc.name}\nRole: ${acc.role.toUpperCase()}\nTournament: ${acc.tournament_name || 'Sarotiya Premier League 2026'}\nAssigned Fixture: ${acc.assigned_match || 'All Matches'}\n\n🔗 Login URL: https://cricketmitra.vercel.app/login\n👤 Email / Mobile: ${acc.username}\n🔑 Password: ${passText}\n\nPlease keep your phone charged for ground scoring operations.`;
+    const text = `🏏 CricketMitra Official ${acc.role === 'umpire' ? 'Umpire' : 'Scorer'} Login Credentials\n\nOfficial Name: ${acc.name}\nRole: ${acc.role.toUpperCase()}\nTournament: ${acc.tournament_name || 'Sarotiya Premier League 2026'}\nAssigned Fixture: ${acc.assigned_match || 'All Matches'}\n\n🔗 Login URL: ${APP_BASE_URL}/login\n👤 Email / Mobile: ${acc.username}\n🔑 Password: ${passText}\n\nPlease keep your phone charged for ground scoring operations.`;
     navigator.clipboard.writeText(text);
     setCopiedAccountId(acc.id);
     setTimeout(() => setCopiedAccountId(null), 2500);
@@ -674,7 +675,7 @@ export default function OrganizerDashboardPage() {
     const rawPhone = acc.phone ? acc.phone.replace(/[^0-9]/g, '') : '';
     const phoneParam = rawPhone.length === 10 ? `91${rawPhone}` : rawPhone;
     const passText = getReadablePass(acc);
-    const msg = `🏏 *CricketMitra - Official ${acc.role === 'umpire' ? 'Umpire' : 'Scorer'} Login Credentials*\n\nHello *${acc.name}*,\nYou have been appointed as Official ${acc.role === 'umpire' ? 'Umpire' : 'Scorer'} for *${acc.tournament_name || 'Sarotiya Premier League 2026'}*.\n\n🔗 *Login Portal:* https://cricketmitra.vercel.app/login\n👤 *Email / Mobile:* ${acc.username}\n🔑 *Password:* ${passText}\n📌 *Assigned Match:* ${acc.assigned_match || 'All Tournament Matches'}\n\nPlease log in from your mobile and keep it ready for match scoring.\nPowered by CricketMitra.`;
+    const msg = `🏏 *CricketMitra - Official ${acc.role === 'umpire' ? 'Umpire' : 'Scorer'} Login Credentials*\n\nHello *${acc.name}*,\nYou have been appointed as Official ${acc.role === 'umpire' ? 'Umpire' : 'Scorer'} for *${acc.tournament_name || 'Sarotiya Premier League 2026'}*.\n\n🔗 *Login Portal:* ${APP_BASE_URL}/login\n👤 *Email / Mobile:* ${acc.username}\n🔑 *Password:* ${passText}\n📌 *Assigned Match:* ${acc.assigned_match || 'All Tournament Matches'}\n\nPlease log in from your mobile and keep it ready for match scoring.\nPowered by CricketMitra.`;
     const encoded = encodeURIComponent(msg);
     const waUrl = phoneParam ? `https://wa.me/${phoneParam}?text=${encoded}` : `https://wa.me/?text=${encoded}`;
     window.open(waUrl, '_blank');
@@ -700,7 +701,7 @@ export default function OrganizerDashboardPage() {
             <p>Hello <strong>${acc.name}</strong>,</p>
             <p>You have been assigned as Official Scorer for <strong>${acc.tournament_name || 'CricketMitra Tournament'}</strong> (${acc.assigned_match || 'All Matches'}).</p>
             <div style="background:#F4F7F5;padding:14px;border-radius:10px;border:1px solid #cbd5e1;margin:16px 0">
-              <p style="margin:4px 0"><strong>Login Portal:</strong> https://cricketmitra.vercel.app/login</p>
+              <p style="margin:4px 0"><strong>Login Portal:</strong> ${APP_BASE_URL}/login</p>
               <p style="margin:4px 0"><strong>Email ID:</strong> ${emailTarget}</p>
               <p style="margin:4px 0"><strong>Password:</strong> ${getReadablePass(acc)}</p>
             </div>
@@ -925,7 +926,7 @@ export default function OrganizerDashboardPage() {
           subject: 'SPL 2026 Official Fixture & Schedule Announcement',
           title: 'Sarotiya Premier League 2026 - Official Schedule Broadcast',
           message: 'Match schedule announced for all group and playoff matches at Gandhi Maidan, Sarotiya. Please ensure your team arrives 45 minutes before match time.',
-          matchUrl: 'https://cricketmitra.vercel.app/dashboard',
+          matchUrl: '${APP_BASE_URL}/dashboard',
         }),
       });
     } catch (e) {}
@@ -1486,7 +1487,7 @@ export default function OrganizerDashboardPage() {
                         <button
                           type="button"
                           onClick={() => {
-                            const origin = typeof window !== 'undefined' ? window.location.origin : 'https://cricketmitra.vercel.app';
+                            const origin = typeof window !== 'undefined' ? window.location.origin : APP_BASE_URL;
                             const flyer = [
                               `🏆 *${t.name}*`,
                               `📍 Venue: ${t.venue}`,
@@ -2233,7 +2234,7 @@ export default function OrganizerDashboardPage() {
                             <button
                               type="button"
                               onClick={() => {
-                                const overlayUrl = `https://cricketmitra.vercel.app/match/${fx.id}/overlay?transparent=1`;
+                                const overlayUrl = `${APP_BASE_URL}/match/${fx.id}/overlay?transparent=1`;
                                 navigator.clipboard?.writeText(overlayUrl);
                                 setNotificationStatus('📺 YouTube Live Overlay URL copied! Paste into PRISM Live Studio or OBS Browser Source.');
                                 setTimeout(() => setNotificationStatus(null), 4000);
@@ -2395,7 +2396,7 @@ export default function OrganizerDashboardPage() {
                         setTimeout(() => setNotificationStatus(null), 3000);
                         return;
                       }
-                      const origin = typeof window !== 'undefined' ? window.location.origin : 'https://cricketmitra.vercel.app';
+                      const origin = typeof window !== 'undefined' ? window.location.origin : APP_BASE_URL;
                       const passText = [
                         '==============================================',
                         `   CRICKETMITRA OFFICIAL GROUND PASSES (${session?.tournamentName || 'Tournament'})`,
@@ -4030,7 +4031,7 @@ export default function OrganizerDashboardPage() {
             <div className="flex justify-center py-2">
               <img
                 src={`https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(
-                  `https://cricketmitra.vercel.app/match/${qrPosterFixture.id}`
+                  `${APP_BASE_URL}/match/${qrPosterFixture.id}`
                 )}`}
                 alt="Live Match QR Code"
                 width={220}
@@ -4039,7 +4040,7 @@ export default function OrganizerDashboardPage() {
               />
             </div>
             <p className="text-[11px] font-mono text-slate-500 break-all">
-              cricketmitra.vercel.app/match/{qrPosterFixture.id}
+              ${APP_BASE_URL}/match/{qrPosterFixture.id}
             </p>
             <div className="flex gap-2 print:hidden">
               <button
