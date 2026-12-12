@@ -1,4 +1,4 @@
-import { APP_BASE_URL } from '../../lib/appUrl';
+import { APP_BASE_URL } from '../../../lib/appUrl';
 import React from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';

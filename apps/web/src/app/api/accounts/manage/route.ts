@@ -1,4 +1,4 @@
-import { APP_BASE_URL } from '../../../lib/appUrl';
+import { APP_BASE_URL } from '../../../../lib/appUrl';
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from '../../../../lib/serverSession';
 import { hashPasswordSha256 } from '../../../../shared/validation/passwordHash';

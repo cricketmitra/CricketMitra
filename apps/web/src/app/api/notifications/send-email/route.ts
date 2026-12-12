@@ -1,4 +1,4 @@
-import { APP_BASE_URL } from '../../../lib/appUrl';
+import { APP_BASE_URL } from '../../../../lib/appUrl';
 import { NextResponse } from 'next/server';
 import { sendEmailViaGoogleAppsScript } from '../../../../lib/notificationEngine';
 
