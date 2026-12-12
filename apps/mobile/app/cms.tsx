@@ -1301,6 +1301,7 @@ export default function MobileCmsScreen({
                           captain_phone: r.captain_phone || '',
                           utr_number: r.utr_number || '',
                           status: r.status || 'pending_approval',
+                          payment_status: r.payment_status || 'pending',
                         })
                       }
                     >
