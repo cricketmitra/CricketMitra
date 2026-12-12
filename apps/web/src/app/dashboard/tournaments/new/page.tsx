@@ -1,4 +1,5 @@
 'use client';
+import { APP_BASE_URL } from '../../../../lib/appUrl';
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
@@ -492,13 +493,13 @@ export default function NewTournamentPage() {
               <input
                 type="text"
                 readOnly
-                value={`${typeof window !== 'undefined' ? window.location.origin : 'https://cricketmitra.vercel.app'}/tournament/${submittedReceipt.tournamentSlug}/register`}
+                value={`${typeof window !== 'undefined' ? window.location.origin : APP_BASE_URL}/tournament/${submittedReceipt.tournamentSlug}/register`}
                 className="flex-1 text-xs px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white font-mono text-slate-700"
               />
               <button
                 type="button"
                 onClick={() => {
-                  navigator.clipboard.writeText(`${typeof window !== 'undefined' ? window.location.origin : 'https://cricketmitra.vercel.app'}/tournament/${submittedReceipt.tournamentSlug}/register`);
+                  navigator.clipboard.writeText(`${typeof window !== 'undefined' ? window.location.origin : APP_BASE_URL}/tournament/${submittedReceipt.tournamentSlug}/register`);
                   setCopiedReceiptLink(true);
                   setTimeout(() => setCopiedReceiptLink(false), 2500);
                 }}
@@ -514,7 +515,7 @@ export default function NewTournamentPage() {
               <button
                 type="button"
                 onClick={() => {
-                  const regUrl = `${typeof window !== 'undefined' ? window.location.origin : 'https://cricketmitra.vercel.app'}/tournament/${submittedReceipt.tournamentSlug}/register`;
+                  const regUrl = `${typeof window !== 'undefined' ? window.location.origin : APP_BASE_URL}/tournament/${submittedReceipt.tournamentSlug}/register`;
                   const post = receiptLang === 'hi'
                     ? `🏏 *क्रिकेट टूर्नामेंट रजिस्ट्रेशन शुरू: ${submittedReceipt.tournamentName.toUpperCase()}* 🏏\n\n🏆 प्रथम पुरस्कार: ₹${formData.prize_first} | 🥈 द्वितीय पुरस्कार: ₹${formData.prize_second}\n📍 मैदान: ${formData.venue_name}\n📅 तारीख: ${formData.start_date} से ${formData.end_date}\n💰 टीम एंट्री फीस: ₹${formData.entry_fee}\n\n👉 अपनी टीम का ऑनलाइन रजिस्ट्रेशन यहाँ करें:\n${regUrl}\n\n📞 संपर्क: ${organizerPhone || formData.contact_number}\n\n_क्रिकेटमित्र • आपका क्रिकेट, आपका समुदाय_`
                     : `🏏 *REGISTRATION OPEN: ${submittedReceipt.tournamentName.toUpperCase()}* 🏏\n\n🏆 1st Prize: ₹${formData.prize_first} | 🥈 2nd Prize: ₹${formData.prize_second}\n📍 Ground: ${formData.venue_name}\n📅 Dates: ${formData.start_date} to ${formData.end_date}\n💰 Entry Fee: ₹${formData.entry_fee}\n\n👉 Register your team online here:\n${regUrl}\n\n📞 Host Contact: ${organizerPhone || formData.contact_number}\n\n_Powered by CricketMitra_`;
@@ -529,7 +530,7 @@ export default function NewTournamentPage() {
               <button
                 type="button"
                 onClick={() => {
-                  const regUrl = `${typeof window !== 'undefined' ? window.location.origin : 'https://cricketmitra.vercel.app'}/tournament/${submittedReceipt.tournamentSlug}/register`;
+                  const regUrl = `${typeof window !== 'undefined' ? window.location.origin : APP_BASE_URL}/tournament/${submittedReceipt.tournamentSlug}/register`;
                   const post = receiptLang === 'hi'
                     ? `🏏 क्रिकेट टूर्नामेंट रजिस्ट्रेशन शुरू: ${submittedReceipt.tournamentName}! प्रथम पुरस्कार: ₹${formData.prize_first}. अपनी टीम रजिस्टर करें: ${regUrl}`
                     : `🏏 Registration Open for ${submittedReceipt.tournamentName}! Register your team here: ${regUrl}`;

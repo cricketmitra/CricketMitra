@@ -1,3 +1,4 @@
+import { APP_BASE_URL } from '../../lib/appUrl';
 import React from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -168,7 +169,7 @@ export default async function TournamentDetailPage({
                 Register Your Team
               </Link>
               <a
-                href={`https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(`https://cricketmitra.vercel.app/tournament/${tournament.slug}/register`)}`}
+                href={`https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(`${APP_BASE_URL}/tournament/${tournament.slug}/register`)}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="w-full text-center bg-emerald-950/70 hover:bg-emerald-900 text-emerald-200 border border-emerald-700/60 font-bold py-2 px-3 rounded-xl text-[11px] transition-colors"

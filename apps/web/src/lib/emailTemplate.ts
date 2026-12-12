@@ -1,3 +1,4 @@
+import { APP_BASE_URL } from './appUrl';
 /**
  * CricketMitra Branded HTML Email Template Generator
  * Produces responsive, email-client-safe HTML with deep emerald (#102D24),
@@ -23,7 +24,7 @@ export function buildCricketMitraEmailHtml(params: {
   const safeUrl =
     params.actionUrl && /^https?:\/\//i.test(params.actionUrl.trim())
       ? params.actionUrl.trim()
-      : 'https://cricketmitra.vercel.app';
+      : APP_BASE_URL;
   const safeLabel = escapeHtml(params.actionLabel || 'Open CricketMitra');
 
   // Detect a standalone 6-digit OTP code in the message to render a prominent OTP box

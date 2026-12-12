@@ -1,3 +1,4 @@
+import { APP_BASE_URL } from './appUrl';
 /**
  * CricketMitra Centralized Email Notification Service
  * Dispatches automated transactional notifications via cricketmitraofficial@gmail.com
@@ -21,7 +22,7 @@ export async function sendEmailAlert(params: {
         subject: params.subject,
         title: params.title,
         message: params.message,
-        matchUrl: params.matchUrl || 'https://cricketmitra.vercel.app',
+        matchUrl: params.matchUrl || APP_BASE_URL,
       }),
     });
     const data = await res.json().catch(() => ({}));
@@ -44,7 +45,7 @@ export async function sendPasswordResetOtpEmail(toEmail: string, otpCode: string
     subject: `🔐 CricketMitra Password Reset OTP: ${otpCode}`,
     title: `Password Reset Verification Code`,
     message: `Hello ${name || 'Member'},\n\nYour 6-digit one-time password (OTP) to reset your CricketMitra account password is:\n\n👉  ${otpCode}  👈\n\nThis OTP is valid for 15 minutes. If you did not request a password reset, please ignore this email or contact support at ${OFFICIAL_SUPPORT_EMAIL}.`,
-    matchUrl: 'https://cricketmitra.vercel.app/login',
+    matchUrl: `${APP_BASE_URL}/login`,
   });
 }
 
@@ -56,8 +57,8 @@ export async function sendHostWelcomeEmail(toEmail: string, hostName: string, cl
     to: toEmail,
     subject: `🏏 Welcome to CricketMitra - Tournament Host Account Activated!`,
     title: `Organizer Account Activated: ${clubName}`,
-    message: `Hello ${hostName},\n\nWelcome to CricketMitra! Your tournament organizer account for ${clubName} has been successfully created.\n\n👤 Login ID: ${loginId}\n🌐 Host Dashboard: https://cricketmitra.vercel.app/dashboard\n\nFrom your dashboard, you can host tournaments, approve team squad entries, schedule fixtures, and generate passes for ground scorers and field umpires.\n\nPlay Fair, Play True!\nCricketMitra Platform Team`,
-    matchUrl: 'https://cricketmitra.vercel.app/dashboard',
+    message: `Hello ${hostName},\n\nWelcome to CricketMitra! Your tournament organizer account for ${clubName} has been successfully created.\n\n👤 Login ID: ${loginId}\n🌐 Host Dashboard: ${APP_BASE_URL}/dashboard\n\nFrom your dashboard, you can host tournaments, approve team squad entries, schedule fixtures, and generate passes for ground scorers and field umpires.\n\nPlay Fair, Play True!\nCricketMitra Platform Team`,
+    matchUrl: `${APP_BASE_URL}/dashboard`,
   });
 }
 
@@ -69,8 +70,8 @@ export async function sendTournamentPublishedEmail(toEmail: string, tournamentNa
     to: toEmail,
     subject: `🏆 Tournament Published: ${tournamentName}`,
     title: `Your Tournament is Now Live on CricketMitra`,
-    message: `Congratulations! ${tournamentName} has been officially published.\n\n📍 Venue Ground: ${venue}\n📅 Dates: ${dates}\n\nLocal cricket teams can now view details and submit squad registrations online.\nManage incoming entries anytime from your Organizer Dashboard: https://cricketmitra.vercel.app/dashboard`,
-    matchUrl: 'https://cricketmitra.vercel.app/dashboard',
+    message: `Congratulations! ${tournamentName} has been officially published.\n\n📍 Venue Ground: ${venue}\n📅 Dates: ${dates}\n\nLocal cricket teams can now view details and submit squad registrations online.\nManage incoming entries anytime from your Organizer Dashboard: ${APP_BASE_URL}/dashboard`,
+    matchUrl: `${APP_BASE_URL}/dashboard`,
   });
 }
 
@@ -89,8 +90,8 @@ export async function sendNewTeamRegisteredAlertToHost(
     to: hostEmail,
     subject: `⚡ New Team Registration: ${teamName} joined ${tournamentName}`,
     title: `New Team Entry Awaiting Host Review`,
-    message: `Hello Tournament Organizer,\n\nA new team has submitted entry for ${tournamentName}:\n\n🏏 Team Name: ${teamName}\n👤 Captain: ${captainName} (${captainPhone})\n💳 Payment UTR: ${utr}\n\nPlease sign in to your Organizer Dashboard to review player eligibility and confirm the spot:\nhttps://cricketmitra.vercel.app/dashboard`,
-    matchUrl: 'https://cricketmitra.vercel.app/dashboard',
+    message: `Hello Tournament Organizer,\n\nA new team has submitted entry for ${tournamentName}:\n\n🏏 Team Name: ${teamName}\n👤 Captain: ${captainName} (${captainPhone})\n💳 Payment UTR: ${utr}\n\nPlease sign in to your Organizer Dashboard to review player eligibility and confirm the spot:\n${APP_BASE_URL}/dashboard`,
+    matchUrl: `${APP_BASE_URL}/dashboard`,
   });
 }
 
@@ -112,8 +113,8 @@ export async function sendTeamStatusUpdateToCaptain(
       : `⚠️ Registration Update: ${teamName} in ${tournamentName}`,
     title: isApproved ? `Your Tournament Entry is Approved!` : `Application Update`,
     message: isApproved
-      ? `Congratulations Captain! Your team *${teamName}* has been officially verified and approved for *${tournamentName}* by the tournament committee.\n\nYou can view fixtures and manage your Starting XI lineup from your Team Dashboard:\nhttps://cricketmitra.vercel.app/dashboard/team`
+      ? `Congratulations Captain! Your team *${teamName}* has been officially verified and approved for *${tournamentName}* by the tournament committee.\n\nYou can view fixtures and manage your Starting XI lineup from your Team Dashboard:\n${APP_BASE_URL}/dashboard/team`
       : `Hello Captain,\n\nYour registration for team *${teamName}* in *${tournamentName}* was not approved.\nReason: ${reason || 'Incomplete details or payment verification pending'}.\n\nPlease contact the tournament organizing committee for clarifications.`,
-    matchUrl: 'https://cricketmitra.vercel.app/dashboard/team',
+    matchUrl: `${APP_BASE_URL}/dashboard/team`,
   });
 }

@@ -1,4 +1,5 @@
 'use client';
+import { APP_BASE_URL } from '../../../lib/appUrl';
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';

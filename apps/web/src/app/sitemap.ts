@@ -2,7 +2,7 @@ import type { MetadataRoute } from 'next';
 import { getTournaments, getAllMatches } from '../lib/supabaseClient';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://cricketmitra.live';
+  const siteUrl = (process.env.NEXT_PUBLIC_APP_URL || process.env.NEXT_PUBLIC_SITE_URL || 'https://cricketmitra.live').replace(/\/+$/, '');
   const staticRoutes = [
     '',
     '/tournaments',

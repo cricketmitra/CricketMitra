@@ -1,3 +1,4 @@
+import { APP_BASE_URL } from './appUrl';
 /**
  * CricketMitra - Centralized Event-Driven Notification Engine
  * Processes application events, resolves recipients, checks preferences,
@@ -190,7 +191,7 @@ export async function sendEmailViaGoogleAppsScript(params: {
   }
 
   try {
-    const targetUrl = params.matchUrl || 'https://cricketmitra.vercel.app';
+    const targetUrl = params.matchUrl || APP_BASE_URL;
     const htmlBody = buildCricketMitraEmailHtml({
       title: params.title,
       message: params.message,
