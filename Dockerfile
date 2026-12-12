@@ -2,6 +2,9 @@ FROM node:26-alpine AS build
 RUN apk upgrade --no-cache
 WORKDIR /app
 COPY . .
+# The Expo mobile app is not part of this web image; keep its toolchain out of
+# the runtime dependency tree.
+RUN rm -rf apps/mobile
 RUN npm install
 # The build needs dev dependencies; they are removed before the copy below.
 RUN npm run build && npm prune --omit=dev
