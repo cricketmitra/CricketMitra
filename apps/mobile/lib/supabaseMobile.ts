@@ -1497,22 +1497,18 @@ export async function createMobileManagedAccount(payload: {
       }
     }
 
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/organizer_managed_accounts`, {
+    const res = await fetch(`${MOBILE_API_BASE}/api/accounts/manage`, {
       method: 'POST',
-      headers: { ...headers, Prefer: 'return=representation' },
-      body: JSON.stringify({
-        role: payload.role,
-        name: payload.name.trim(),
-        username: cleanEmail,
-        password: await hashPasswordSha256(payload.password.trim()),
-        phone: payload.phone.trim(),
-        tournament_name: payload.tournamentName.trim() || 'CricketMitra',
-        assigned_match: payload.role === 'scorer' ? 'Live Scorer' : 'Official',
-        status: 'active',
-      }),
+      headers: {
+        'Content-Type': 'application/json',
+        ...(mobileSessionToken ? { Authorization: `Bearer ${mobileSessionToken}` } : {}),
+      },
+      body: JSON.stringify({ action: 'create', ...payload }),
     });
-    if (!res.ok) return { success: false, error: await res.text() };
-    return { success: true };
+    const json = await res.json().catch(() => null);
+    return res.ok && json?.success
+      ? { success: true }
+      : { success: false, error: json?.error || `HTTP ${res.status}` };
   } catch (err: any) {
     return { success: false, error: err?.message || 'Network error' };
   }
@@ -1523,15 +1519,16 @@ export async function toggleMobileAccountStatus(
   status: 'active' | 'disabled'
 ): Promise<boolean> {
   try {
-    const res = await fetch(
-      `${SUPABASE_URL}/rest/v1/organizer_managed_accounts?id=eq.${encodeURIComponent(id)}`,
-      {
-        method: 'PATCH',
-        headers,
-        body: JSON.stringify({ status }),
-      }
-    );
-    return res.ok;
+    const res = await fetch(`${MOBILE_API_BASE}/api/accounts/manage`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(mobileSessionToken ? { Authorization: `Bearer ${mobileSessionToken}` } : {}),
+      },
+      body: JSON.stringify({ action: 'status', id, status }),
+    });
+    const json = await res.json().catch(() => null);
+    return res.ok && json?.success === true;
   } catch {
     return false;
   }
@@ -1542,15 +1539,16 @@ export async function updateMobileAccountRole(
   role: 'organizer' | 'team_manager' | 'scorer'
 ): Promise<boolean> {
   try {
-    const res = await fetch(
-      `${SUPABASE_URL}/rest/v1/organizer_managed_accounts?id=eq.${encodeURIComponent(id)}`,
-      {
-        method: 'PATCH',
-        headers,
-        body: JSON.stringify({ role, updated_at: new Date().toISOString() }),
-      }
-    );
-    return res.ok;
+    const res = await fetch(`${MOBILE_API_BASE}/api/accounts/manage`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(mobileSessionToken ? { Authorization: `Bearer ${mobileSessionToken}` } : {}),
+      },
+      body: JSON.stringify({ action: 'role', id, role }),
+    });
+    const json = await res.json().catch(() => null);
+    return res.ok && json?.success === true;
   } catch {
     return false;
   }
@@ -1558,14 +1556,16 @@ export async function updateMobileAccountRole(
 
 export async function deleteMobileManagedAccount(id: string): Promise<boolean> {
   try {
-    const res = await fetch(
-      `${SUPABASE_URL}/rest/v1/organizer_managed_accounts?id=eq.${encodeURIComponent(id)}`,
-      {
-        method: 'DELETE',
-        headers,
-      }
-    );
-    return res.ok;
+    const res = await fetch(`${MOBILE_API_BASE}/api/accounts/manage`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(mobileSessionToken ? { Authorization: `Bearer ${mobileSessionToken}` } : {}),
+      },
+      body: JSON.stringify({ action: 'delete', id }),
+    });
+    const json = await res.json().catch(() => null);
+    return res.ok && json?.success === true;
   } catch {
     return false;
   }

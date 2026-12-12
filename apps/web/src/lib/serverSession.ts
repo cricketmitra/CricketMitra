@@ -10,10 +10,8 @@ export type ServerSession = {
 };
 
 function getSecret() {
-  return process.env.CRICKETMITRA_SESSION_SECRET
-    || process.env.SUPABASE_SERVICE_ROLE_KEY
-    || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-    || '';
+  return process.env.CRICKETMITRA_SESSION_SECRET || '';
+
 }
 
 function encode(value: string) {

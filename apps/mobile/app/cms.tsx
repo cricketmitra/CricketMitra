@@ -163,6 +163,7 @@ export default function MobileCmsScreen({
   const [newAccName, setNewAccName] = useState('');
   const [newAccUsername, setNewAccUsername] = useState('');
   const [newAccPassword, setNewAccPassword] = useState('');
+  const [newAccPhone, setNewAccPhone] = useState('');
   const [newAccTournament, setNewAccTournament] = useState('');
 
   // Platform Settings State
@@ -2136,6 +2137,13 @@ export default function MobileCmsScreen({
             />
             <TextInput
               style={styles.input}
+              placeholder="Scorer Mobile / WhatsApp"
+              value={newAccPhone}
+              onChangeText={setNewAccPhone}
+              keyboardType="phone-pad"
+            />
+            <TextInput
+              style={styles.input}
               placeholder="Password (min 6 chars)"
               value={newAccPassword}
               onChangeText={setNewAccPassword}
@@ -2166,7 +2174,7 @@ export default function MobileCmsScreen({
               style={styles.primaryBtn}
               onPress={async () => {
                 if (!newAccName.trim() || !newAccUsername.trim() || newAccPassword.trim().length < 6) {
-                  Alert.alert('Invalid Input', 'Enter name, username, and min 6-char password.');
+                  Alert.alert('Invalid Input', 'Enter name, username, min 6-char password, and scorer phone.');
                   return;
                 }
                 const assignedTourney = newAccTournament.trim() || tournaments[0]?.name || 'CricketMitra';
@@ -2175,13 +2183,14 @@ export default function MobileCmsScreen({
                   name: newAccName,
                   username: newAccUsername,
                   password: newAccPassword,
-                  phone: currentUser.phone || '',
+                  phone: newAccPhone.trim() || currentUser.phone || '',
                   tournamentName: assignedTourney,
                 });
                 if (res.success) {
                   setNewAccName('');
                   setNewAccUsername('');
                   setNewAccPassword('');
+                  setNewAccPhone('');
                   loadData();
                   Alert.alert('Created', 'Account created successfully!');
                 } else {
@@ -2244,7 +2253,11 @@ export default function MobileCmsScreen({
                   style={[styles.actionBtn, { backgroundColor: acc.status === 'active' ? '#B45309' : '#16A36A' }]}
                   onPress={async () => {
                     const nextStatus = acc.status === 'active' ? 'disabled' : 'active';
-                    await toggleMobileAccountStatus(acc.id, nextStatus);
+                    const ok = await toggleMobileAccountStatus(acc.id, nextStatus);
+                    if (!ok) {
+                      Alert.alert('Update Failed', 'Could not change account status.');
+                      return;
+                    }
                     Alert.alert(
                       nextStatus === 'disabled' ? 'Account Deactivated' : 'Account Activated',
                       nextStatus === 'disabled'

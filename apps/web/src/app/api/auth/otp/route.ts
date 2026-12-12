@@ -19,9 +19,10 @@ const otpStore = new Map<string, OtpRecord>();
 
 function hashOtp(identifier: string, otp: string): string {
   const secret =
-    process.env.GOOGLE_APPS_SCRIPT_SECRET ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-    'cricketmitra-otp-salt';
+    process.env.OTP_HMAC_SECRET ||
+    process.env.CRICKETMITRA_SESSION_SECRET ||
+    process.env.GOOGLE_APPS_SCRIPT_SECRET;
+  if (!secret) throw new Error('OTP HMAC secret is not configured');
   return crypto
     .createHmac('sha256', secret)
     .update(`${identifier.toLowerCase().trim()}:${otp}`)
@@ -39,7 +40,7 @@ function getSettingsKey(identifierKey: string): string {
 
 function getSupabaseConfig(): { url: string; key: string } | null {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) return null;
   return { url, key };
 }
