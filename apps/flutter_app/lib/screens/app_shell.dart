@@ -714,16 +714,6 @@ class _AppShellState extends State<AppShell> {
     );
   }
 
-  Widget _drawerSection(String title) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
-      child: Text(
-        title,
-        style: const TextStyle(color: AppColors.gold, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.0),
-      ),
-    );
-  }
-
   Widget _drawerTile({
     required IconData icon,
     required String label,

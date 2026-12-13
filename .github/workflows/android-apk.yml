@@ -14,6 +14,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 10
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -43,12 +45,24 @@ jobs:
         run: |
           node -e '
             const fs = require("fs");
+            const { execSync } = require("child_process");
             const runNumber = Number(process.env.GITHUB_RUN_NUMBER);
             const versionPath = "apps/flutter_app/version.json";
             const pubspecPath = "apps/flutter_app/pubspec.yaml";
             const version = JSON.parse(fs.readFileSync(versionPath, "utf8"));
             version.versionCode = 200 + runNumber;
             version.versionName = `2.0.${runNumber}`;
+            try {
+              const rawLog = execSync("git log -n 5 --pretty=format:%s").toString().trim();
+              const lines = rawLog
+                .split(/\r?\n/)
+                .map((s) => s.replace(/^[a-z]+(\([^)]+\))?:\s*/i, "").trim())
+                .filter((s) => s.length > 0 && !s.startsWith("Merge "))
+                .map((s) => s.charAt(0).toUpperCase() + s.slice(1));
+              if (lines.length > 0) {
+                version.changelog = lines;
+              }
+            } catch (_) {}
             fs.writeFileSync(versionPath, JSON.stringify(version, null, 2) + "\n");
             let pubspec = fs.readFileSync(pubspecPath, "utf8");
             pubspec = pubspec.replace(/^version:\s*.*$/m, `version: ${version.versionName}+${version.versionCode}`);
