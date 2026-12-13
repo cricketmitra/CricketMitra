@@ -72,7 +72,7 @@ jobs:
         run: |
           flutter pub get
           flutter analyze --no-fatal-infos
-          flutter build apk --release
+          flutter build apk --release --target-platform android-arm64
           cp build/app/outputs/flutter-apk/app-release.apk "Cricket Mitra.apk"
 
       - name: Upload CricketMitra APK Artifact
