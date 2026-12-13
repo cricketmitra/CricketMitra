@@ -590,7 +590,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                     TextField(controller: _sPhoneCtrl, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'WhatsApp / Mobile')),
                     const SizedBox(height: 10),
                     DropdownButtonFormField<String>(
-                      initialValue: fixtureChoices.contains(_sFixture) ? _sFixture : 'All Tournament Matches',
+                      value: fixtureChoices.contains(_sFixture) ? _sFixture : 'All Tournament Matches',
                       decoration: const InputDecoration(labelText: 'Assigned Fixture'),
                       items: fixtureChoices.map((c) => DropdownMenuItem(value: c, child: Text(c, overflow: TextOverflow.ellipsis))).toList(),
                       onChanged: (v) {
