@@ -18,15 +18,18 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  String _mode = 'view'; // view | login | register | edit
+  String _mode = 'view'; // view | login | register | edit | forgot
   String _regRole = 'organizer'; // organizer | team_manager | both
   bool _busy = false;
+  bool _otpSent = false;
 
   final _idCtrl = TextEditingController();
   final _passCtrl = TextEditingController();
   final _nameCtrl = TextEditingController();
   final _emailCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
+  final _otpCtrl = TextEditingController();
+  final _newPassCtrl = TextEditingController();
 
   @override
   void dispose() {
@@ -35,6 +38,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _nameCtrl.dispose();
     _emailCtrl.dispose();
     _phoneCtrl.dispose();
+    _otpCtrl.dispose();
+    _newPassCtrl.dispose();
     super.dispose();
   }
 
@@ -196,8 +201,110 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     child: Text(_busy ? 'Signing In...' : 'Sign In'),
                   ),
                   TextButton(
+                    onPressed: () => setState(() {
+                      _otpSent = false;
+                      _mode = 'forgot';
+                    }),
+                    child: const Text('Forgot Password? Reset via Email OTP'),
+                  ),
+                  TextButton(
                     onPressed: () => setState(() => _mode = 'register'),
                     child: const Text('New Organizer or Team Captain? Register'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    if (_mode == 'forgot') {
+      return ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Row(
+            children: [
+              OutlinedButton.icon(
+                onPressed: () => setState(() => _mode = 'login'),
+                icon: const Icon(Icons.arrow_back, size: 16),
+                label: const Text('Back'),
+              ),
+              const SizedBox(width: 10),
+              const Text('Reset Password', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextField(
+                    controller: _idCtrl,
+                    decoration: const InputDecoration(labelText: 'Registered Email ID or Mobile *'),
+                  ),
+                  if (_otpSent) ...[
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: _otpCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(labelText: '6-Digit Email OTP *'),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: _newPassCtrl,
+                      obscureText: true,
+                      decoration: const InputDecoration(labelText: 'New Password (min 6 chars) *'),
+                    ),
+                  ],
+                  const SizedBox(height: 16),
+                  ElevatedButton(
+                    onPressed: _busy
+                        ? null
+                        : () async {
+                            setState(() => _busy = true);
+                            if (!_otpSent) {
+                              final res = await SupabaseService.instance.requestPasswordOtp(_idCtrl.text);
+                              if (!mounted) return;
+                              setState(() => _busy = false);
+                              if (res.ok) {
+                                setState(() => _otpSent = true);
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(content: Text('Verification OTP sent to your Email!')),
+                                );
+                              } else {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text(res.error ?? 'Failed to send OTP')),
+                                );
+                              }
+                            } else {
+                              final res = await SupabaseService.instance.verifyResetOtp(
+                                identifier: _idCtrl.text,
+                                code: _otpCtrl.text,
+                                newPassword: _newPassCtrl.text,
+                              );
+                              if (!mounted) return;
+                              setState(() => _busy = false);
+                              if (res.ok) {
+                                setState(() {
+                                  _otpSent = false;
+                                  _mode = 'login';
+                                });
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(content: Text('Password updated! Please Sign In.')),
+                                );
+                              } else {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text(res.error ?? 'Reset failed')),
+                                );
+                              }
+                            }
+                          },
+                    child: Text(_busy
+                        ? 'Please wait...'
+                        : (_otpSent ? 'Verify OTP & Update Password' : 'Send OTP')),
                   ),
                 ],
               ),

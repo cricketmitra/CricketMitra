@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
@@ -15,6 +16,7 @@ class LiveScreen extends StatefulWidget {
 class _LiveScreenState extends State<LiveScreen> {
   bool _loading = true;
   List<MatchModel> _matches = [];
+  MatchModel? _selectedMatch;
   String _filter = 'all';
   Timer? _timer;
 
@@ -43,7 +45,102 @@ class _LiveScreenState extends State<LiveScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final filtered = _matches.where((m) => _filter == 'all' || m.status == _filter).toList();
+    if (_selectedMatch != null) {
+      final m = _matches.firstWhere(
+        (x) => x.id == _selectedMatch!.id,
+        orElse: () => _selectedMatch!,
+      );
+      final oversDec = m.balls / 6.0;
+      final crr = oversDec > 0 ? (m.runs / oversDec).toStringAsFixed(2) : '0.00';
+      return RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Row(
+              children: [
+                OutlinedButton.icon(
+                  onPressed: () => setState(() => _selectedMatch = null),
+                  icon: const Icon(Icons.arrow_back, size: 16),
+                  label: const Text('All Matches'),
+                ),
+                const Spacer(),
+                IconButton(
+                  onPressed: () => Share.share(
+                    '${m.teamAName} vs ${m.teamBName}\nScore: ${m.runs}/${m.wickets} (${m.oversFormatted} ov)\nVenue: ${m.venue}\nLive on CricketMitra: https://cricketmitra.vercel.app/live',
+                  ),
+                  icon: const Icon(Icons.share_outlined, color: AppColors.emeraldDark),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: AppColors.emeraldDark,
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('${m.teamAName} vs ${m.teamBName}', style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 4),
+                  Text('${m.venue} • ${m.overs} Overs • ${m.status.toUpperCase()}', style: const TextStyle(color: Color(0xFFA7F3D0), fontSize: 12)),
+                  const SizedBox(height: 14),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text('${m.runs}/${m.wickets}', style: const TextStyle(color: AppColors.gold, fontSize: 34, fontWeight: FontWeight.w900)),
+                      const SizedBox(width: 10),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Text('(${m.oversFormatted} / ${m.overs} ov) • CRR: $crr', style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700)),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Live Crease', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
+                    const SizedBox(height: 8),
+                    Text('Striker: ${m.strikerName}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                    Text('Non-Striker: ${m.nonStrikerName}', style: const TextStyle(fontSize: 13)),
+                    const Divider(height: 16),
+                    Text('Bowler: ${m.bowlerName}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                  ],
+                ),
+              ),
+            ),
+            if (m.youtubeLiveUrl != null && m.youtubeLiveUrl!.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              ElevatedButton.icon(
+                onPressed: () => launchUrl(
+                  Uri.parse(m.youtubeLiveUrl!),
+                  mode: LaunchMode.externalApplication,
+                ),
+                icon: const Icon(Icons.play_circle_fill),
+                label: const Text('Watch YouTube Live Stream'),
+              ),
+            ],
+          ],
+        ),
+      );
+    }
+
+    final filtered = _matches.where((m) {
+      if (_filter == 'all') return true;
+      final s = m.status.toLowerCase();
+      if (_filter == 'in_progress') return s == 'in_progress' || s == 'live';
+      if (_filter == 'upcoming') return s == 'upcoming' || s == 'scheduled';
+      return s == _filter;
+    }).toList();
 
     return Column(
       children: [
@@ -99,10 +196,14 @@ class _LiveScreenState extends State<LiveScreen> {
                         itemCount: filtered.length,
                         itemBuilder: (_, i) {
                           final m = filtered[i];
-                          final isLive = m.status == 'in_progress';
+                          final s = m.status.toLowerCase();
+                          final isLive = s == 'in_progress' || s == 'live';
                           return Card(
                             margin: const EdgeInsets.only(bottom: 12),
-                            child: Padding(
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(14),
+                              onTap: () => setState(() => _selectedMatch = m),
+                              child: Padding(
                               padding: const EdgeInsets.all(14),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -176,6 +277,7 @@ class _LiveScreenState extends State<LiveScreen> {
                                   ],
                                 ],
                               ),
+                            ),
                             ),
                           );
                         },

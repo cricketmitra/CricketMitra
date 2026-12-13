@@ -194,6 +194,54 @@ class SupabaseService {
     }
   }
 
+  Future<ActionResult<bool>> requestPasswordOtp(String identifier) async {
+    try {
+      final res = await http.post(
+        Uri.parse('${SupabaseConfig.webBaseUrl}/api/auth/otp'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'action': 'request',
+          'purpose': 'reset_password',
+          'identifier': identifier.trim().toLowerCase(),
+        }),
+      );
+      final data = jsonDecode(res.body);
+      if (res.statusCode < 300 && data['success'] == true) {
+        return const ActionResult(ok: true, data: true);
+      }
+      return ActionResult(ok: false, error: data['message']?.toString() ?? 'Could not send OTP');
+    } catch (e) {
+      return ActionResult(ok: false, error: 'Network error: $e');
+    }
+  }
+
+  Future<ActionResult<bool>> verifyResetOtp({
+    required String identifier,
+    required String code,
+    required String newPassword,
+  }) async {
+    try {
+      final res = await http.post(
+        Uri.parse('${SupabaseConfig.webBaseUrl}/api/auth/otp'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'action': 'verify',
+          'purpose': 'reset_password',
+          'identifier': identifier.trim().toLowerCase(),
+          'code': code.trim(),
+          'newPassword': newPassword.trim(),
+        }),
+      );
+      final data = jsonDecode(res.body);
+      if (res.statusCode < 300 && data['success'] == true) {
+        return const ActionResult(ok: true, data: true);
+      }
+      return ActionResult(ok: false, error: data['message']?.toString() ?? 'Invalid or expired OTP');
+    } catch (e) {
+      return ActionResult(ok: false, error: 'Network error: $e');
+    }
+  }
+
   Future<UserSession?> syncSession(UserSession current) async {
     if (current.username.isEmpty) return null;
     try {
