@@ -112,7 +112,10 @@ export default function UnifiedDashboardPage() {
   const [tStartDate, setTStartDate] = useState('');
   const [tEndDate, setTEndDate] = useState('');
   const [tContact, setTContact] = useState('');
-  const [tPosterUrl, setTPosterUrl] = useState('');
+  const [tUpiId, setTUpiId] = useState('');
+  const [tBannerUrl, setTBannerUrl] = useState('');
+  const [tLogoUrl, setTLogoUrl] = useState('');
+  const [tFilter, setTFilter] = useState<'all' | 'pending' | 'approved' | 'ongoing' | 'completed' | 'rejected'>('all');
   const [tSelectedRules, setTSelectedRules] = useState<string[]>(
     BILINGUAL_RULES.filter((r) => r.defaultOn).map((r) => r.id)
   );
@@ -156,7 +159,7 @@ export default function UnifiedDashboardPage() {
     setLoading(true);
     try {
       const [tData, mData, accData, regRes] = await Promise.all([
-        getTournaments(),
+        getTournaments({ includeDrafts: true }),
         getAllMatches(),
         fetchRemoteManagedAccounts(),
         supabase
@@ -196,6 +199,17 @@ export default function UnifiedDashboardPage() {
     const s = getCurrentSession();
     setSession(s);
     setHydrated(true);
+    if (typeof window !== 'undefined') {
+      const sp = new URLSearchParams(window.location.search);
+      const sec = sp.get('section') as SectionKey | null;
+      if (sec && ['overview', 'tournaments', 'approvals', 'matches', 'scorers', 'rules', 'ledger', 'profile'].includes(sec)) {
+        setSection(sec);
+      }
+      if (sp.get('host') === '1') {
+        setSection('tournaments');
+        setShowHostForm(true);
+      }
+    }
     if (s) {
       loadAll(s);
       syncSessionFromDb().then((fresh) => {
@@ -273,6 +287,15 @@ export default function UnifiedDashboardPage() {
         tSelectedRules.includes(r.id)
       ).map((r) => `${r.en} | ${r.hi}`);
 
+      const numVal = (v: string) => {
+        const c = v.replace(/[^\d.]/g, '');
+        const n = Number(c);
+        return Number.isFinite(n) ? Math.max(0, Math.round(n)) : 0;
+      };
+      const firstPrizeNum = numVal(tPrizeFirst);
+      const secondPrizeNum = numVal(tPrizeSecond);
+      const matchType = oversNum === 10 ? 'T10' : oversNum === 20 ? 'T20' : 'CUSTOM';
+
       const res = await fetch('/api/tournaments/manage', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -284,25 +307,30 @@ export default function UnifiedDashboardPage() {
             venue_name: `${tVenue.trim()}${tCity.trim() ? `, ${tCity.trim()}` : ''}`,
             organizer_id: session.id,
             overs: oversNum,
-            ball_type: tBallType,
+            match_type: matchType,
+            ball_type: tBallType === 'leather' ? 'leather_ball' : tBallType,
             format: tFormat,
-            entry_fee: tEntryFee.trim() ? Number(tEntryFee) || 0 : 0,
-            prize_first: tPrizeFirst.trim() || null,
-            prize_second: tPrizeSecond.trim() || null,
-            prize_third: tTrophyDetails.trim() || null,
+            entry_fee: numVal(tEntryFee),
+            prize_first: firstPrizeNum,
+            prize_second: secondPrizeNum,
+            prize_third: 0,
             prize_details: {
-              first_prize: tPrizeFirst.trim() || null,
-              second_prize: tPrizeSecond.trim() || null,
-              trophy_details: tTrophyDetails.trim() || null,
+              first_prize: firstPrizeNum,
+              second_prize: secondPrizeNum,
+              winner_trophy: tTrophyDetails.trim() || '',
+              trophy_details: tTrophyDetails.trim() || '',
+              organizer_upi_id: tUpiId.trim(),
+              organizer_login_id: session.loginId || '',
+              approval_state: session.role === 'admin' ? 'approved' : 'pending_approval',
             },
             team_limit: Number(tTeamLimit) || 16,
-            start_date: tStartDate || null,
-            end_date: tEndDate || null,
+            start_date: tStartDate || new Date().toISOString().split('T')[0],
+            end_date: tEndDate || tStartDate || new Date().toISOString().split('T')[0],
             contact_number: tContact.trim() || session.phone || null,
-            logo_url: tPosterUrl || null,
-            banner_url: tPosterUrl || null,
+            logo_url: tLogoUrl || tBannerUrl || null,
+            banner_url: tBannerUrl || tLogoUrl || null,
             rules: selectedRuleTexts,
-            status: session.role === 'admin' ? 'upcoming' : 'pending_approval',
+            status: session.role === 'admin' ? 'registration_open' : 'draft',
           },
         }),
       });
@@ -325,7 +353,9 @@ export default function UnifiedDashboardPage() {
       setTPrizeFirst('');
       setTPrizeSecond('');
       setTTrophyDetails('');
-      setTPosterUrl('');
+      setTUpiId('');
+      setTBannerUrl('');
+      setTLogoUrl('');
       await loadAll(session);
     } catch (err: any) {
       showWebToast('error', 'Failed', err?.message || 'Could not create tournament');
@@ -487,7 +517,7 @@ export default function UnifiedDashboardPage() {
 
   const navItems: { key: SectionKey; label: string; icon: any; badge?: number; orgOnly?: boolean }[] = [
     { key: 'overview', label: 'Overview', icon: LayoutDashboard },
-    { key: 'tournaments', label: 'My Tournaments', icon: Trophy, badge: tournaments.length },
+    { key: 'tournaments', label: 'Tournaments', icon: Trophy, badge: tournaments.length },
     { key: 'approvals', label: 'Team Approvals', icon: CheckCircle2, badge: pendingRegs.length, orgOnly: true },
     { key: 'matches', label: 'Match Schedule', icon: Calendar, badge: matches.length, orgOnly: true },
     { key: 'scorers', label: 'Ground Scorers', icon: Users, badge: scorers.length, orgOnly: true },
@@ -702,7 +732,7 @@ export default function UnifiedDashboardPage() {
                   <div className="space-y-5">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <h1 className="text-xl font-black text-slate-900">
-                        My Tournaments
+                        Tournaments ({tournaments.length})
                       </h1>
                       {isOrganizerOrAdmin && (
                         <button
@@ -714,6 +744,30 @@ export default function UnifiedDashboardPage() {
                           <span>{showHostForm ? 'Close Form' : 'Host New Tournament'}</span>
                         </button>
                       )}
+                    </div>
+
+                    <div className="flex flex-wrap gap-1.5">
+                      {([
+                        { k: 'all', l: 'All' },
+                        { k: 'pending', l: 'Pending Approval' },
+                        { k: 'approved', l: 'Approved' },
+                        { k: 'ongoing', l: 'Ongoing' },
+                        { k: 'completed', l: 'Completed' },
+                        { k: 'rejected', l: 'Rejected' },
+                      ] as const).map((f) => (
+                        <button
+                          key={f.k}
+                          type="button"
+                          onClick={() => setTFilter(f.k)}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-bold ${
+                            tFilter === f.k
+                              ? 'bg-[#102D24] text-[#F4B942]'
+                              : 'bg-white border border-slate-200 text-slate-600'
+                          }`}
+                        >
+                          {f.l}
+                        </button>
+                      ))}
                     </div>
 
                     {showHostForm && (
@@ -761,7 +815,7 @@ export default function UnifiedDashboardPage() {
                           >
                             <option value="green_tennis">Heavy Green Tennis Ball</option>
                             <option value="red_tennis">Red Tennis / Tape Ball</option>
-                            <option value="leather">Leather Ball</option>
+                            <option value="leather_ball">Leather Ball</option>
                           </select>
                           <select
                             value={tFormat}
@@ -802,7 +856,13 @@ export default function UnifiedDashboardPage() {
                             value={tTrophyDetails}
                             onChange={(e) => setTTrophyDetails(e.target.value)}
                             placeholder="Trophy & Awards (e.g. Winner/Runner Trophy + MOS)"
-                            className="px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm md:col-span-2"
+                            className="px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm"
+                          />
+                          <input
+                            value={tUpiId}
+                            onChange={(e) => setTUpiId(e.target.value)}
+                            placeholder="Organizer UPI ID (e.g. name@upi)"
+                            className="px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm"
                           />
                           <input
                             type="date"
@@ -818,12 +878,22 @@ export default function UnifiedDashboardPage() {
                           />
                         </div>
 
-                        <ImageUpload
-                          label="Tournament Poster / Logo"
-                          value={tPosterUrl}
-                          onChange={(url) => setTPosterUrl(url)}
-                          folder="tournaments"
-                        />
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          <ImageUpload
+                            label="Tournament Cover Banner (16:9)"
+                            aspectRatio="banner"
+                            value={tBannerUrl}
+                            onChange={(url) => setTBannerUrl(url)}
+                            folder="tournaments"
+                          />
+                          <ImageUpload
+                            label="Tournament Logo / Crest (1:1)"
+                            aspectRatio="square"
+                            value={tLogoUrl}
+                            onChange={(url) => setTLogoUrl(url)}
+                            folder="tournaments"
+                          />
+                        </div>
 
                         <div className="space-y-2">
                           <p className="text-xs font-extrabold text-slate-700">
@@ -874,26 +944,55 @@ export default function UnifiedDashboardPage() {
                     )}
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      {tournaments.map((t) => (
+                      {tournaments
+                        .filter((t) => {
+                          const st = (t.status || '').toLowerCase();
+                          const isPend = st === 'draft' || t.prize_details?.approval_state === 'pending_approval';
+                          const isRej = st === 'cancelled' || t.prize_details?.approval_state === 'rejected';
+                          if (tFilter === 'pending') return isPend && !isRej;
+                          if (tFilter === 'approved') return ['registration_open', 'published'].includes(st);
+                          if (tFilter === 'ongoing') return st === 'ongoing';
+                          if (tFilter === 'completed') return st === 'completed';
+                          if (tFilter === 'rejected') return isRej;
+                          return true;
+                        })
+                        .map((t) => {
+                          const hasImg = (u?: string) =>
+                            Boolean(u && (u.startsWith('http') || u.startsWith('data:image')) && !u.includes('/favicon.svg'));
+                          const stLabel =
+                            t.status === 'draft'
+                              ? 'Pending Approval'
+                              : t.status === 'cancelled'
+                              ? 'Rejected'
+                              : (t.status || '').replace('_', ' ');
+                          return (
                         <div
                           key={t.id}
-                          className="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between gap-4"
+                          className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm flex flex-col justify-between gap-3"
                         >
-                          <div className="space-y-1.5">
-                            <div className="flex items-center justify-between gap-2">
-                              <h3 className="font-black text-slate-900 text-base truncate">
-                                {t.name}
-                              </h3>
-                              <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-[#16A36A] text-[10px] font-extrabold uppercase">
-                                {t.status}
-                              </span>
+                          {hasImg(t.banner_url) && (
+                            <img src={t.banner_url} alt={t.name} className="w-full h-28 object-cover border-b border-slate-100" />
+                          )}
+                          <div className="p-5 pb-0 flex items-start gap-3">
+                            {hasImg(t.logo_url) && (
+                              <img src={t.logo_url} alt={`${t.name} logo`} className="w-11 h-11 rounded-xl object-cover border border-emerald-200 shrink-0" />
+                            )}
+                            <div className="space-y-1 flex-1 min-w-0">
+                              <div className="flex items-center justify-between gap-2">
+                                <Link href={`/tournament/${t.slug}`} className="font-black text-slate-900 hover:text-[#16A36A] text-base truncate">
+                                  {t.name}
+                                </Link>
+                                <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-[#16A36A] text-[10px] font-extrabold uppercase shrink-0">
+                                  {stLabel}
+                                </span>
+                              </div>
+                              <p className="text-xs text-slate-500">
+                                {t.venue_name} • {t.overs || 10} Overs • Entry: ₹{t.entry_fee || 0}
+                              </p>
                             </div>
-                            <p className="text-xs text-slate-500">
-                              {t.venue_name} • {t.overs || 10} Overs • Entry: ₹{t.entry_fee || 0}
-                            </p>
                           </div>
 
-                          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+                          <div className="flex flex-wrap items-center gap-2 px-5 pb-5 pt-2 border-t border-slate-100">
                             <button
                               type="button"
                               onClick={() => setEditingTournament(t)}
@@ -929,7 +1028,8 @@ export default function UnifiedDashboardPage() {
                             </button>
                           </div>
                         </div>
-                      ))}
+                          );
+                        })}
                     </div>
                   </div>
                 )}
@@ -976,22 +1076,31 @@ export default function UnifiedDashboardPage() {
                             key={r.id}
                             className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl border border-slate-200 bg-slate-50"
                           >
-                            <div className="space-y-1">
-                              <div className="flex items-center gap-2">
-                                <p className="font-black text-slate-900 text-sm">
-                                  {r.team_name}
+                            <div className="flex items-center gap-3 min-w-0">
+                              {r.logo_url && (r.logo_url.startsWith('http') || r.logo_url.startsWith('data:image')) ? (
+                                <img src={r.logo_url} alt={r.team_name} className="w-10 h-10 rounded-xl object-cover border border-emerald-200 bg-white shrink-0" />
+                              ) : (
+                                <div className="w-10 h-10 rounded-xl bg-[#102D24] text-[#F4B942] font-black text-xs flex items-center justify-center shrink-0">
+                                  {(r.team_name || 'TM').slice(0, 2).toUpperCase()}
+                                </div>
+                              )}
+                              <div className="space-y-1 min-w-0">
+                                <div className="flex items-center gap-2">
+                                  <p className="font-black text-slate-900 text-sm truncate">
+                                    {r.team_name}
+                                  </p>
+                                  <span className="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[10px] font-extrabold uppercase">
+                                    {r.status || 'pending'}
+                                  </span>
+                                </div>
+                                <p className="text-xs text-slate-600">
+                                  Captain: {r.captain_name} ({r.captain_phone || 'N/A'}) • UTR:{' '}
+                                  <span className="font-mono font-bold">
+                                    {r.utr_number || 'N/A'}
+                                  </span>{' '}
+                                  • Paid: ₹{r.amount_paid || 0}
                                 </p>
-                                <span className="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[10px] font-extrabold uppercase">
-                                  {r.status || 'pending'}
-                                </span>
                               </div>
-                              <p className="text-xs text-slate-600">
-                                Captain: {r.captain_name} ({r.captain_phone || 'N/A'}) • UTR:{' '}
-                                <span className="font-mono font-bold">
-                                  {r.utr_number || 'N/A'}
-                                </span>{' '}
-                                • Paid: ₹{r.amount_paid || 0}
-                              </p>
                             </div>
                             <div className="flex flex-wrap items-center gap-2">
                               <a

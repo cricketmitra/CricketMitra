@@ -75,15 +75,15 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                 TextField(controller: trophyCtrl, decoration: const InputDecoration(labelText: 'Trophy & Awards Details')),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
-                  value: ['pending_approval', 'upcoming', 'registration_open', 'ongoing', 'completed', 'rejected'].contains(statusVal) ? statusVal : 'upcoming',
+                  value: ['draft', 'registration_open', 'published', 'ongoing', 'completed', 'cancelled'].contains(statusVal) ? statusVal : 'registration_open',
                   decoration: const InputDecoration(labelText: 'Status'),
                   items: const [
-                    DropdownMenuItem(value: 'pending_approval', child: Text('Pending Approval')),
-                    DropdownMenuItem(value: 'upcoming', child: Text('Approved / Upcoming')),
-                    DropdownMenuItem(value: 'registration_open', child: Text('Registration Open')),
-                    DropdownMenuItem(value: 'ongoing', child: Text('Ongoing')),
+                    DropdownMenuItem(value: 'draft', child: Text('Pending Approval')),
+                    DropdownMenuItem(value: 'registration_open', child: Text('Approved / Registration Open')),
+                    DropdownMenuItem(value: 'published', child: Text('Approved / Published')),
+                    DropdownMenuItem(value: 'ongoing', child: Text('Ongoing (Live)')),
                     DropdownMenuItem(value: 'completed', child: Text('Completed')),
-                    DropdownMenuItem(value: 'rejected', child: Text('Rejected')),
+                    DropdownMenuItem(value: 'cancelled', child: Text('Rejected / Cancelled')),
                   ],
                   onChanged: (v) {
                     if (v != null) setDlg(() => statusVal = v);
@@ -102,10 +102,14 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                 nextDetails['first_prize'] = p1;
                 nextDetails['second_prize'] = p2;
                 nextDetails['trophy_details'] = trophyCtrl.text.trim();
+                nextDetails['winner_trophy'] = trophyCtrl.text.trim();
+                nextDetails['approval_state'] = statusVal == 'draft' ? 'pending_approval' : statusVal == 'cancelled' ? 'rejected' : 'approved';
+                final oversVal = int.tryParse(oversCtrl.text.trim()) ?? t.overs;
                 await SupabaseService.instance.updateTournament(t.id, {
                   'name': nameCtrl.text.trim(),
                   'venue_name': venueCtrl.text.trim(),
-                  'overs': int.tryParse(oversCtrl.text.trim()) ?? t.overs,
+                  'overs': oversVal,
+                  'match_type': oversVal == 10 ? 'T10' : (oversVal == 20 ? 'T20' : 'CUSTOM'),
                   'entry_fee': int.tryParse(feeCtrl.text.trim()) ?? t.entryFee,
                   'prize_first': p1,
                   'prize_second': p2,
@@ -157,10 +161,7 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                       runSpacing: 6,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        if (t.status == 'upcoming' ||
-                            t.status == 'registration_open' ||
-                            t.status == 'published' ||
-                            t.status == 'ongoing')
+                        if (t.isApprovedPublic)
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                             decoration: BoxDecoration(
@@ -176,15 +177,17 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                         else
                           ElevatedButton(
                             onPressed: () async {
-                              await SupabaseService.instance.updateTournament(t.id, {'status': 'upcoming'});
+                              final nextDetails = Map<String, dynamic>.from(t.prizeDetails)..['approval_state'] = 'approved';
+                              await SupabaseService.instance.updateTournament(t.id, {'status': 'registration_open', 'prize_details': nextDetails});
                               _load();
                             },
                             child: const Text('Approve'),
                           ),
-                        if (t.status != 'rejected')
+                        if (!t.isRejected)
                           OutlinedButton(
                             onPressed: () async {
-                              await SupabaseService.instance.updateTournament(t.id, {'status': 'rejected'});
+                              final nextDetails = Map<String, dynamic>.from(t.prizeDetails)..['approval_state'] = 'rejected';
+                              await SupabaseService.instance.updateTournament(t.id, {'status': 'cancelled', 'prize_details': nextDetails});
                               _load();
                             },
                             child: const Text('Reject'),

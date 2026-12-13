@@ -50,6 +50,7 @@ export default function SuperAdminPage() {
   const [accounts, setAccounts] = useState<ManagedAccount[]>([]);
   const [matches, setMatches] = useState<any[]>([]);
   const [userSearch, setUserSearch] = useState('');
+  const [tournamentFilter, setTournamentFilter] = useState<'all' | 'pending' | 'approved' | 'ongoing' | 'completed' | 'rejected'>('all');
   const [editingTournament, setEditingTournament] = useState<any | null>(null);
 
   const loadAll = useCallback(async () => {
@@ -122,13 +123,28 @@ export default function SuperAdminPage() {
   }
 
   const pendingTournaments = tournaments.filter(
-    (t) => t.status === 'pending_approval' || t.status === 'pending'
+    (t) =>
+      t.status === 'draft' ||
+      t.prize_details?.approval_state === 'pending_approval'
   );
 
-  const handleTournamentStatus = async (t: any, status: string) => {
+  const filteredTournaments = tournaments.filter((t) => {
+    const st = (t.status || '').toLowerCase();
+    const isPend = st === 'draft' || t.prize_details?.approval_state === 'pending_approval';
+    const isRej = st === 'cancelled' || t.prize_details?.approval_state === 'rejected';
+    if (tournamentFilter === 'pending') return isPend && !isRej;
+    if (tournamentFilter === 'approved') return ['registration_open', 'published'].includes(st);
+    if (tournamentFilter === 'ongoing') return st === 'ongoing';
+    if (tournamentFilter === 'completed') return st === 'completed';
+    if (tournamentFilter === 'rejected') return isRej;
+    return true;
+  });
+
+  const handleTournamentStatus = async (t: any, status: 'registration_open' | 'cancelled' | 'draft' | 'ongoing' | 'completed') => {
+    const approval_state = status === 'draft' ? 'pending_approval' : status === 'cancelled' ? 'rejected' : 'approved';
     try {
-      await updateTournamentStatusInDb(t.id, status);
-      showWebToast('success', 'Status Updated', `${t.name} is now ${status}.`);
+      await updateTournamentStatusInDb(t.id, status, { approval_state });
+      showWebToast('success', 'Status Updated', `${t.name} is now ${status.replace('_', ' ')}.`);
       await loadAll();
     } catch (e: any) {
       showWebToast('error', 'Update failed', e?.message || 'Error');
@@ -308,33 +324,72 @@ export default function SuperAdminPage() {
 
                 {tab === 'tournaments' && (
                   <div className="bg-white rounded-3xl border border-slate-200 p-5 space-y-4">
-                    <h1 className="text-xl font-black text-slate-900">
-                      Tournaments Control ({tournaments.length})
-                    </h1>
-                    {tournaments.length === 0 ? (
-                      <p className="text-sm text-slate-500">Koi tournament nahi hai.</p>
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <h1 className="text-xl font-black text-slate-900">
+                        Tournaments ({filteredTournaments.length})
+                      </h1>
+                      <div className="flex flex-wrap gap-1.5">
+                        {([
+                          { k: 'all', l: 'All' },
+                          { k: 'pending', l: `Pending (${pendingTournaments.length})` },
+                          { k: 'approved', l: 'Approved' },
+                          { k: 'ongoing', l: 'Ongoing' },
+                          { k: 'completed', l: 'Completed' },
+                          { k: 'rejected', l: 'Rejected' },
+                        ] as const).map((f) => (
+                          <button
+                            key={f.k}
+                            type="button"
+                            onClick={() => setTournamentFilter(f.k)}
+                            className={`px-3 py-1.5 rounded-xl text-xs font-bold ${
+                              tournamentFilter === f.k
+                                ? 'bg-[#102D24] text-[#F4B942]'
+                                : 'bg-slate-100 text-slate-600'
+                            }`}
+                          >
+                            {f.l}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    {filteredTournaments.length === 0 ? (
+                      <p className="text-sm text-slate-500">Is filter me koi tournament nahi hai.</p>
                     ) : (
                       <div className="space-y-3">
-                        {tournaments.map((t) => (
+                        {filteredTournaments.map((t) => {
+                          const st = (t.status || '').toLowerCase();
+                          const isApproved = ['registration_open', 'published', 'ongoing', 'completed'].includes(st);
+                          const isRejected = st === 'cancelled' || t.prize_details?.approval_state === 'rejected';
+                          const hasLogo = t.logo_url && (t.logo_url.startsWith('http') || t.logo_url.startsWith('data:image')) && !t.logo_url.includes('/favicon.svg');
+                          return (
                           <div
                             key={t.id}
                             className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl border border-slate-200 bg-slate-50"
                           >
-                            <div className="space-y-1">
-                              <div className="flex items-center gap-2">
-                                <p className="font-black text-slate-900 text-sm">{t.name}</p>
-                                <span className="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[10px] font-extrabold uppercase">
-                                  {t.status}
-                                </span>
+                            <div className="flex items-center gap-3 min-w-0">
+                              {hasLogo ? (
+                                <img src={t.logo_url} alt={t.name} className="w-11 h-11 rounded-xl object-cover border border-emerald-200 shrink-0" />
+                              ) : (
+                                <div className="w-11 h-11 rounded-xl bg-[#102D24] text-[#F4B942] font-black text-sm flex items-center justify-center shrink-0">
+                                  {(t.name || 'T')[0]}
+                                </div>
+                              )}
+                              <div className="space-y-1 min-w-0">
+                                <div className="flex items-center gap-2">
+                                  <Link href={`/tournament/${t.slug}`} className="font-black text-slate-900 hover:text-[#16A36A] text-sm truncate">
+                                    {t.name}
+                                  </Link>
+                                  <span className="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[10px] font-extrabold uppercase">
+                                    {st === 'draft' ? 'Pending Approval' : st === 'cancelled' ? 'Rejected' : st.replace('_', ' ')}
+                                  </span>
+                                </div>
+                                <p className="text-xs text-slate-500">
+                                  {t.venue_name} • {t.overs || 10} Overs • Entry: ₹{t.entry_fee || 0}
+                                </p>
                               </div>
-                              <p className="text-xs text-slate-500">
-                                {t.venue_name} • {t.overs || 10} Overs • Entry: ₹{t.entry_fee || 0}
-                              </p>
                             </div>
                             <div className="flex flex-wrap items-center gap-2">
-                              {['upcoming', 'registration_open', 'published', 'ongoing'].includes(
-                                (t.status || '').toLowerCase()
-                              ) ? (
+                              {isApproved ? (
                                 <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-50 text-[#16A36A] border border-emerald-200 text-xs font-extrabold">
                                   <CheckCircle2 className="w-3.5 h-3.5" />
                                   Approved
@@ -342,17 +397,17 @@ export default function SuperAdminPage() {
                               ) : (
                                 <button
                                   type="button"
-                                  onClick={() => handleTournamentStatus(t, 'upcoming')}
+                                  onClick={() => handleTournamentStatus(t, 'registration_open')}
                                   className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#16A36A] text-white text-xs font-bold"
                                 >
                                   <CheckCircle2 className="w-3.5 h-3.5" />
                                   Approve
                                 </button>
                               )}
-                              {t.status !== 'rejected' && (
+                              {!isRejected && (
                                 <button
                                   type="button"
-                                  onClick={() => handleTournamentStatus(t, 'rejected')}
+                                  onClick={() => handleTournamentStatus(t, 'cancelled')}
                                   className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 text-xs font-bold"
                                 >
                                   <XCircle className="w-3.5 h-3.5" />
@@ -382,7 +437,8 @@ export default function SuperAdminPage() {
                               </button>
                             </div>
                           </div>
-                        ))}
+                        );
+                        })}
                       </div>
                     )}
                   </div>
@@ -475,7 +531,7 @@ export default function SuperAdminPage() {
                           className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-bold bg-white"
                         >
                           <option value="scheduled">Scheduled</option>
-                          <option value="live">Live</option>
+                          <option value="in_progress">Live</option>
                           <option value="completed">Completed</option>
                         </select>
                       </div>

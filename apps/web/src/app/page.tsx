@@ -4,9 +4,10 @@ import LiveMatchCard from '../components/LiveMatchCard';
 import TournamentCard from '../components/TournamentCard';
 import PointsTable from '../components/PointsTable';
 import HomeHeroRoleActions from '../components/HomeHeroRoleActions';
+import HomeRoleWidgets from '../components/HomeRoleWidgets';
 import {
   getTournaments,
-  getLiveMatches,
+  getAllMatches,
   getScoreSnapshot,
   getStandings,
   getPlayers,
@@ -23,12 +24,16 @@ import {
 export const revalidate = 0;
 
 export default async function HomePage() {
-  const [tournaments, liveMatches, players] = await Promise.all([
+  const [tournaments, allMatches, players] = await Promise.all([
     getTournaments(),
-    getLiveMatches(),
+    getAllMatches(),
     getPlayers(),
   ]);
 
+  const liveMatches = allMatches.filter((m) =>
+    ['in_progress', 'toss', 'innings_break', 'super_over'].includes(m.status)
+  );
+  const upcomingMatches = allMatches.filter((m) => m.status === 'scheduled');
   const ongoingTournament =
     tournaments.find((t) => t.status === 'ongoing') || tournaments[0];
   const featuredLiveMatch = liveMatches[0] || null;
@@ -135,13 +140,19 @@ export default async function HomePage() {
 
       {/* Main Content */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 space-y-12">
-        {/* Live Matches Strip */}
-        {liveMatches.length > 0 && (
+        <HomeRoleWidgets />
+
+        {/* Live & Upcoming Matches Strip */}
+        {(liveMatches.length > 0 || upcomingMatches.length > 0) && (
           <section className="space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-red-600 animate-pulse" />
-                <h2 className="text-xl font-black text-slate-900">Live Matches</h2>
+                {liveMatches.length > 0 && (
+                  <span className="w-2.5 h-2.5 rounded-full bg-red-600 animate-pulse" />
+                )}
+                <h2 className="text-xl font-black text-slate-900">
+                  {liveMatches.length > 0 ? 'Live & Upcoming Matches' : 'Upcoming Matches'}
+                </h2>
               </div>
               <Link
                 href="/live"
@@ -152,27 +163,36 @@ export default async function HomePage() {
               </Link>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-              {liveMatches.slice(0, 6).map((m) => (
+              {[...liveMatches, ...upcomingMatches].slice(0, 6).map((m) => {
+                const isLive = ['in_progress', 'toss', 'innings_break', 'super_over'].includes(m.status);
+                return (
                 <Link
                   key={m.id}
                   href={`/match/${m.id}`}
                   className="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm hover:border-[#16A36A] transition-colors space-y-2"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-red-600 uppercase">
-                      <span className="w-2 h-2 rounded-full bg-red-600 animate-pulse" />
-                      LIVE
-                    </span>
+                    {isLive ? (
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-red-600 uppercase">
+                        <span className="w-2 h-2 rounded-full bg-red-600 animate-pulse" />
+                        LIVE
+                      </span>
+                    ) : (
+                      <span className="text-[11px] font-extrabold text-[#16A36A] uppercase">
+                        UPCOMING
+                      </span>
+                    )}
                     <span className="text-xs font-semibold text-slate-500">
                       {m.overs || 10} Overs
                     </span>
                   </div>
                   <p className="font-black text-slate-900 text-base">
-                    {(m as any).team_a?.name || m.round_name || 'Team A'} vs {(m as any).team_b?.name || 'Team B'}
+                    {(m as any).team_a?.name || m.team_a_name || m.round_name || 'Team A'} vs {(m as any).team_b?.name || m.team_b_name || 'Team B'}
                   </p>
                   <p className="text-xs text-slate-500">{m.venue || 'Ground'}</p>
                 </Link>
-              ))}
+              );
+              })}
             </div>
           </section>
         )}

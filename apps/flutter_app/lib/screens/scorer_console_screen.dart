@@ -6,7 +6,9 @@ import '../models/models.dart';
 import '../services/supabase_service.dart';
 
 class ScorerConsoleScreen extends StatefulWidget {
-  const ScorerConsoleScreen({super.key});
+  final MatchModel? initialMatch;
+
+  const ScorerConsoleScreen({super.key, this.initialMatch});
 
   @override
   State<ScorerConsoleScreen> createState() => _ScorerConsoleScreenState();
@@ -31,6 +33,9 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
   @override
   void initState() {
     super.initState();
+    if (widget.initialMatch != null) {
+      _openMatch(widget.initialMatch!);
+    }
     _load();
   }
 
@@ -107,6 +112,11 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       nonStriker: _nonStrikerCtrl.text.trim(),
       bowler: _bowlerCtrl.text.trim(),
       recentBalls: _recentBalls,
+      battingTeam: _active!.teamAName,
+      bowlingTeam: _active!.teamBName,
+      maxOvers: _active!.overs,
+      innings: _innings,
+      targetRuns: _target,
     );
     final prefs = await SharedPreferences.getInstance();
     if (!ok) {

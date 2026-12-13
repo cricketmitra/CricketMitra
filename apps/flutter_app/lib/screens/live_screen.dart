@@ -7,7 +7,9 @@ import '../models/models.dart';
 import '../services/supabase_service.dart';
 
 class LiveScreen extends StatefulWidget {
-  const LiveScreen({super.key});
+  final MatchModel? initialMatch;
+
+  const LiveScreen({super.key, this.initialMatch});
 
   @override
   State<LiveScreen> createState() => _LiveScreenState();
@@ -23,8 +25,17 @@ class _LiveScreenState extends State<LiveScreen> {
   @override
   void initState() {
     super.initState();
+    _selectedMatch = widget.initialMatch;
     _load();
     _timer = Timer.periodic(const Duration(seconds: 12), (_) => _load(silent: true));
+  }
+
+  @override
+  void didUpdateWidget(covariant LiveScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialMatch != null && widget.initialMatch?.id != oldWidget.initialMatch?.id) {
+      _selectedMatch = widget.initialMatch;
+    }
   }
 
   @override

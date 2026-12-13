@@ -4,13 +4,23 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../core/supabase_config.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
 import '../services/auth_service.dart';
 import '../services/supabase_service.dart';
 
 class TournamentsScreen extends StatefulWidget {
-  const TournamentsScreen({super.key});
+  final TournamentModel? initialTournament;
+  final String? initialFilter;
+  final bool openHostFormOnInit;
+
+  const TournamentsScreen({
+    super.key,
+    this.initialTournament,
+    this.initialFilter,
+    this.openHostFormOnInit = false,
+  });
 
   @override
   State<TournamentsScreen> createState() => _TournamentsScreenState();
@@ -19,9 +29,12 @@ class TournamentsScreen extends StatefulWidget {
 class _TournamentsScreenState extends State<TournamentsScreen> {
   bool _loading = true;
   List<TournamentModel> _tournaments = [];
+  List<RegistrationModel> _registrations = [];
   String _statusFilter = 'all';
   TournamentModel? _selected;
   bool _showJoinForm = false;
+  bool _showHostForm = false;
+  bool _savingHost = false;
   bool _rulesHi = false;
   Timer? _timer;
 
@@ -38,11 +51,59 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
   String? _teamLogoUrl;
   bool _submitting = false;
 
+  // Host Tournament Form (zero pre-filled prize/fee amounts)
+  final _tNameCtrl = TextEditingController();
+  final _tVenueCtrl = TextEditingController();
+  final _tCityCtrl = TextEditingController();
+  final _tPhoneCtrl = TextEditingController();
+  final _tOversCtrl = TextEditingController(text: '10');
+  final _tEntryFeeCtrl = TextEditingController();
+  final _tFirstPrizeCtrl = TextEditingController();
+  final _tSecondPrizeCtrl = TextEditingController();
+  final _tTrophyCtrl = TextEditingController();
+  final _tTeamLimitCtrl = TextEditingController();
+  final _tUpiCtrl = TextEditingController();
+  final _tStartDateCtrl = TextEditingController();
+  final _tEndDateCtrl = TextEditingController();
+  String _tBallType = 'green_tennis';
+  String _tFormat = 'knockout';
+  String? _tBannerUrl;
+  String? _tLogoUrl;
+  bool _tAllowReEntry = false;
+  bool _tAllowMultiTeam = false;
+  final Set<String> _selectedRuleIds =
+      kPresetGroundRules.where((r) => r.defaultOn).map((r) => r.id).toSet();
+
   @override
   void initState() {
     super.initState();
+    _selected = widget.initialTournament;
+    if (widget.initialFilter != null) {
+      _statusFilter = widget.initialFilter!;
+    }
+    _showHostForm = widget.openHostFormOnInit;
+    _tPhoneCtrl.text = AuthService.instance.user.phone;
     _load();
     _timer = Timer.periodic(const Duration(seconds: 15), (_) => _load(silent: true));
+  }
+
+  @override
+  void didUpdateWidget(covariant TournamentsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialTournament != null &&
+        widget.initialTournament?.id != oldWidget.initialTournament?.id) {
+      _selected = widget.initialTournament;
+      _showJoinForm = false;
+      _showHostForm = false;
+    }
+    if (widget.initialFilter != null &&
+        widget.initialFilter != oldWidget.initialFilter) {
+      _statusFilter = widget.initialFilter!;
+    }
+    if (widget.openHostFormOnInit && !oldWidget.openHostFormOnInit) {
+      _selected = null;
+      _showHostForm = true;
+    }
   }
 
   @override
@@ -55,17 +116,47 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
     _utrCtrl.dispose();
     _amountCtrl.dispose();
     _squadPlayerCtrl.dispose();
+    _tNameCtrl.dispose();
+    _tVenueCtrl.dispose();
+    _tCityCtrl.dispose();
+    _tPhoneCtrl.dispose();
+    _tOversCtrl.dispose();
+    _tEntryFeeCtrl.dispose();
+    _tFirstPrizeCtrl.dispose();
+    _tSecondPrizeCtrl.dispose();
+    _tTrophyCtrl.dispose();
+    _tTeamLimitCtrl.dispose();
+    _tUpiCtrl.dispose();
+    _tStartDateCtrl.dispose();
+    _tEndDateCtrl.dispose();
     super.dispose();
   }
 
   Future<void> _load({bool silent = false}) async {
     if (!silent) setState(() => _loading = true);
-    final rows = await SupabaseService.instance.fetchTournaments(includeDrafts: false);
+    final role = AuthService.instance.user.role;
+    final canSeeAll = role == UserRole.admin || role == UserRole.organizer;
+    final results = await Future.wait([
+      SupabaseService.instance.fetchTournaments(includeDrafts: canSeeAll),
+      SupabaseService.instance.fetchRegistrations(),
+    ]);
     if (!mounted) return;
     setState(() {
-      _tournaments = rows;
+      _tournaments = results[0] as List<TournamentModel>;
+      _registrations = results[1] as List<RegistrationModel>;
       _loading = false;
     });
+  }
+
+  bool _hasValidImg(String? url) {
+    return url != null &&
+        (url.startsWith('http') || url.startsWith('data:image')) &&
+        !url.contains('/favicon.svg');
+  }
+
+  void _snack(String msg) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 
   Future<void> _submitJoin() async {
@@ -74,9 +165,7 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
     if (_teamNameCtrl.text.trim().isEmpty ||
         _captainNameCtrl.text.trim().isEmpty ||
         _phoneCtrl.text.trim().length < 10) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter Team Name, Captain Name & 10-digit Mobile.')),
-      );
+      _snack('Enter Team Name, Captain Name & 10-digit Mobile.');
       return;
     }
 
@@ -101,19 +190,454 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
       _utrCtrl.clear();
       _amountCtrl.clear();
       _squadPlayers.clear();
-      setState(() => _showJoinForm = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Team registration submitted for Organizer approval!')),
-      );
+      setState(() {
+        _showJoinForm = false;
+        _teamLogoUrl = null;
+      });
+      _snack('Team registration submitted for Organizer approval!');
+      _load(silent: true);
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(res.error ?? 'Could not register team.')),
-      );
+      _snack(res.error ?? 'Could not register team.');
     }
+  }
+
+  void _openEditTournament(TournamentModel t, {required bool isAdmin}) {
+    final nameCtrl = TextEditingController(text: t.name);
+    final venueCtrl = TextEditingController(text: t.venueName);
+    final oversCtrl = TextEditingController(text: '${t.overs}');
+    final feeCtrl = TextEditingController(text: '${t.entryFee}');
+    final p1Ctrl = TextEditingController(text: '${t.prizeFirst}');
+    final p2Ctrl = TextEditingController(text: '${t.prizeSecond}');
+    final trophyCtrl = TextEditingController(text: t.trophySummary);
+    final upiCtrl = TextEditingController(text: t.organizerUpiId);
+    String? editBanner = t.bannerUrl;
+    String? editLogo = t.logoUrl;
+    String statusVal = [
+      'draft',
+      'registration_open',
+      'published',
+      'ongoing',
+      'completed',
+      'cancelled',
+    ].contains(t.status)
+        ? t.status
+        : 'registration_open';
+
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          title: Text(
+            isAdmin ? 'Admin Edit Tournament' : 'Edit Tournament',
+            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Tournament Name')),
+                const SizedBox(height: 8),
+                TextField(controller: venueCtrl, decoration: const InputDecoration(labelText: 'Venue')),
+                const SizedBox(height: 8),
+                TextField(controller: oversCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Overs')),
+                const SizedBox(height: 8),
+                TextField(controller: feeCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Entry Fee (₹)')),
+                const SizedBox(height: 8),
+                TextField(controller: p1Ctrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: '1st Prize (₹)')),
+                const SizedBox(height: 8),
+                TextField(controller: p2Ctrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: '2nd Prize (₹)')),
+                const SizedBox(height: 8),
+                TextField(controller: trophyCtrl, decoration: const InputDecoration(labelText: 'Trophy & Awards Details')),
+                const SizedBox(height: 8),
+                TextField(controller: upiCtrl, decoration: const InputDecoration(labelText: 'Organizer UPI ID')),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () async {
+                          final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 70, maxWidth: 1200);
+                          if (picked == null) return;
+                          final up = await SupabaseService.instance.uploadImage(
+                            fileName: 'banner_${DateTime.now().millisecondsSinceEpoch}.jpg',
+                            base64Data: base64Encode(await picked.readAsBytes()),
+                            folder: 'tournaments',
+                          );
+                          if (up.ok && up.data != null) setDlg(() => editBanner = up.data);
+                        },
+                        child: Text(_hasValidImg(editBanner) ? 'Banner ✓' : 'Banner', style: const TextStyle(fontSize: 11)),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () async {
+                          final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 70, maxWidth: 600);
+                          if (picked == null) return;
+                          final up = await SupabaseService.instance.uploadImage(
+                            fileName: 'logo_${DateTime.now().millisecondsSinceEpoch}.jpg',
+                            base64Data: base64Encode(await picked.readAsBytes()),
+                            folder: 'tournaments',
+                          );
+                          if (up.ok && up.data != null) setDlg(() => editLogo = up.data);
+                        },
+                        child: Text(_hasValidImg(editLogo) ? 'Logo ✓' : 'Logo', style: const TextStyle(fontSize: 11)),
+                      ),
+                    ),
+                  ],
+                ),
+                if (isAdmin) ...[
+                  const SizedBox(height: 8),
+                  DropdownButtonFormField<String>(
+                    value: statusVal,
+                    decoration: const InputDecoration(labelText: 'Status'),
+                    items: const [
+                      DropdownMenuItem(value: 'draft', child: Text('Pending Approval')),
+                      DropdownMenuItem(value: 'registration_open', child: Text('Approved / Entries Open')),
+                      DropdownMenuItem(value: 'published', child: Text('Approved / Published')),
+                      DropdownMenuItem(value: 'ongoing', child: Text('Ongoing (Live)')),
+                      DropdownMenuItem(value: 'completed', child: Text('Completed')),
+                      DropdownMenuItem(value: 'cancelled', child: Text('Rejected / Cancelled')),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) setDlg(() => statusVal = v);
+                    },
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            ElevatedButton(
+              onPressed: () async {
+                final p1 = int.tryParse(p1Ctrl.text.trim()) ?? t.prizeFirst;
+                final p2 = int.tryParse(p2Ctrl.text.trim()) ?? t.prizeSecond;
+                final oversVal = int.tryParse(oversCtrl.text.trim()) ?? t.overs;
+                final nextDetails = Map<String, dynamic>.from(t.prizeDetails);
+                nextDetails['first_prize'] = p1;
+                nextDetails['second_prize'] = p2;
+                nextDetails['trophy_details'] = trophyCtrl.text.trim();
+                nextDetails['winner_trophy'] = trophyCtrl.text.trim();
+                nextDetails['organizer_upi_id'] = upiCtrl.text.trim();
+                nextDetails['approval_state'] = statusVal == 'draft'
+                    ? 'pending_approval'
+                    : statusVal == 'cancelled'
+                        ? 'rejected'
+                        : 'approved';
+                final ok = await SupabaseService.instance.updateTournament(t.id, {
+                  'name': nameCtrl.text.trim(),
+                  'venue_name': venueCtrl.text.trim(),
+                  'overs': oversVal,
+                  'match_type': oversVal == 10 ? 'T10' : (oversVal == 20 ? 'T20' : 'CUSTOM'),
+                  'entry_fee': int.tryParse(feeCtrl.text.trim()) ?? t.entryFee,
+                  'prize_first': p1,
+                  'prize_second': p2,
+                  if (_hasValidImg(editBanner)) 'banner_url': editBanner,
+                  if (_hasValidImg(editLogo)) 'logo_url': editLogo,
+                  if (isAdmin) 'status': statusVal,
+                  'prize_details': nextDetails,
+                });
+                if (!ctx.mounted) return;
+                Navigator.pop(ctx);
+                _snack(ok ? 'Tournament updated!' : 'Update failed');
+                if (ok) _load(silent: true);
+              },
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHostTournamentForm() {
+    final user = AuthService.instance.user;
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Row(
+          children: [
+            OutlinedButton.icon(
+              onPressed: () => setState(() => _showHostForm = false),
+              icon: const Icon(Icons.arrow_back, size: 16),
+              label: const Text('Back'),
+            ),
+            const SizedBox(width: 10),
+            const Text('Host New Tournament', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextField(controller: _tNameCtrl, decoration: const InputDecoration(labelText: 'Tournament Title *')),
+                const SizedBox(height: 10),
+                TextField(controller: _tVenueCtrl, decoration: const InputDecoration(labelText: 'Ground / Venue *')),
+                const SizedBox(height: 10),
+                TextField(controller: _tCityCtrl, decoration: const InputDecoration(labelText: 'City / Locality')),
+                const SizedBox(height: 10),
+                TextField(controller: _tPhoneCtrl, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Contact Mobile *')),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _tStartDateCtrl,
+                        readOnly: true,
+                        decoration: const InputDecoration(labelText: 'Start Date', hintText: 'YYYY-MM-DD'),
+                        onTap: () async {
+                          final d = await showDatePicker(
+                            context: context,
+                            firstDate: DateTime.now().subtract(const Duration(days: 30)),
+                            lastDate: DateTime.now().add(const Duration(days: 365)),
+                            initialDate: DateTime.now(),
+                          );
+                          if (d != null) setState(() => _tStartDateCtrl.text = d.toIso8601String().split('T').first);
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextField(
+                        controller: _tEndDateCtrl,
+                        readOnly: true,
+                        decoration: const InputDecoration(labelText: 'End Date', hintText: 'YYYY-MM-DD'),
+                        onTap: () async {
+                          final d = await showDatePicker(
+                            context: context,
+                            firstDate: DateTime.now().subtract(const Duration(days: 30)),
+                            lastDate: DateTime.now().add(const Duration(days: 365)),
+                            initialDate: DateTime.now(),
+                          );
+                          if (d != null) setState(() => _tEndDateCtrl.text = d.toIso8601String().split('T').first);
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                const Text('Tournament Format', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final f in const [('knockout', 'Knockout'), ('league', 'League'), ('round_robin', 'Round Robin')])
+                      ChoiceChip(
+                        label: Text(f.$2),
+                        selected: _tFormat == f.$1,
+                        onSelected: (_) => setState(() => _tFormat = f.$1),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () async {
+                          final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 70, maxWidth: 1200);
+                          if (picked == null) return;
+                          final up = await SupabaseService.instance.uploadImage(
+                            fileName: 'banner_${DateTime.now().millisecondsSinceEpoch}.jpg',
+                            base64Data: base64Encode(await picked.readAsBytes()),
+                            folder: 'tournaments',
+                          );
+                          if (up.ok && up.data != null) {
+                            setState(() => _tBannerUrl = up.data);
+                            _snack('Banner uploaded!');
+                          } else {
+                            _snack(up.error ?? 'Banner upload failed');
+                          }
+                        },
+                        icon: const Icon(Icons.panorama_outlined, size: 16),
+                        label: Text(_tBannerUrl != null ? 'Banner ✓' : 'Cover Banner', style: const TextStyle(fontSize: 11)),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () async {
+                          final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 70, maxWidth: 600);
+                          if (picked == null) return;
+                          final up = await SupabaseService.instance.uploadImage(
+                            fileName: 'logo_${DateTime.now().millisecondsSinceEpoch}.jpg',
+                            base64Data: base64Encode(await picked.readAsBytes()),
+                            folder: 'tournaments',
+                          );
+                          if (up.ok && up.data != null) {
+                            setState(() => _tLogoUrl = up.data);
+                            _snack('Logo uploaded!');
+                          } else {
+                            _snack(up.error ?? 'Logo upload failed');
+                          }
+                        },
+                        icon: const Icon(Icons.shield_outlined, size: 16),
+                        label: Text(_tLogoUrl != null ? 'Logo ✓' : 'Tournament Logo', style: const TextStyle(fontSize: 11)),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                const Text('Ball Category', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final b in const [('green_tennis', 'Green Tennis'), ('red_tennis', 'Red Tennis'), ('leather_ball', 'Leather Ball')])
+                      ChoiceChip(
+                        label: Text(b.$2),
+                        selected: _tBallType == b.$1,
+                        onSelected: (_) => setState(() => _tBallType = b.$1),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(child: TextField(controller: _tOversCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Overs'))),
+                    const SizedBox(width: 10),
+                    Expanded(child: TextField(controller: _tTeamLimitCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Team Limit', hintText: 'e.g. 16'))),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(child: TextField(controller: _tEntryFeeCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Entry Fee (₹)'))),
+                    const SizedBox(width: 10),
+                    Expanded(child: TextField(controller: _tUpiCtrl, decoration: const InputDecoration(labelText: 'Host UPI ID'))),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(child: TextField(controller: _tFirstPrizeCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: '1st Prize (₹)'))),
+                    const SizedBox(width: 10),
+                    Expanded(child: TextField(controller: _tSecondPrizeCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: '2nd Prize (₹)'))),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                TextField(controller: _tTrophyCtrl, decoration: const InputDecoration(labelText: 'Trophy & Awards Details', hintText: 'Winner & Runner Trophy + Man of Series')),
+                const SizedBox(height: 8),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Defeated Team Re-Entry Allowed?', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                  value: _tAllowReEntry,
+                  onChanged: (v) => setState(() => _tAllowReEntry = v),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Multi-Team Player Allowed?', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                  value: _tAllowMultiTeam,
+                  onChanged: (v) => setState(() => _tAllowMultiTeam = v),
+                ),
+                const Divider(),
+                const Text('Bilingual Rules (English + Hindi)', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
+                ...kPresetGroundRules.asMap().entries.map((entry) {
+                  final r = entry.value;
+                  return CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    value: _selectedRuleIds.contains(r.id),
+                    title: Text('${entry.key + 1}. ${r.en}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                    subtitle: Text(r.hi, style: const TextStyle(fontSize: 11)),
+                    onChanged: (v) => setState(() {
+                      if (v == true) {
+                        _selectedRuleIds.add(r.id);
+                      } else {
+                        _selectedRuleIds.remove(r.id);
+                      }
+                    }),
+                  );
+                }),
+                const SizedBox(height: 12),
+                ElevatedButton(
+                  onPressed: _savingHost
+                      ? null
+                      : () async {
+                          if (_tNameCtrl.text.trim().isEmpty || _tVenueCtrl.text.trim().isEmpty) {
+                            _snack('Enter Tournament Title and Ground.');
+                            return;
+                          }
+                          setState(() => _savingHost = true);
+                          final picked = kPresetGroundRules.where((r) => _selectedRuleIds.contains(r.id)).toList();
+                          final today = DateTime.now().toIso8601String().split('T').first;
+                          final overs = int.tryParse(_tOversCtrl.text.trim()) ?? 10;
+                          final res = await SupabaseService.instance.createTournament(
+                            name: _tNameCtrl.text,
+                            venueName: _tCityCtrl.text.trim().isNotEmpty
+                                ? '${_tVenueCtrl.text.trim()}, ${_tCityCtrl.text.trim()}'
+                                : _tVenueCtrl.text,
+                            contactNumber: _tPhoneCtrl.text,
+                            overs: overs,
+                            ballType: _tBallType,
+                            format: _tFormat,
+                            matchType: overs == 10 ? 'T10' : (overs == 20 ? 'T20' : 'CUSTOM'),
+                            entryFee: int.tryParse(_tEntryFeeCtrl.text.trim()) ?? 0,
+                            prizeFirst: int.tryParse(_tFirstPrizeCtrl.text.trim()) ?? 0,
+                            prizeSecond: int.tryParse(_tSecondPrizeCtrl.text.trim()) ?? 0,
+                            trophyDetails: _tTrophyCtrl.text,
+                            organizerId: user.id,
+                            isAdmin: user.role == UserRole.admin,
+                            teamLimit: int.tryParse(_tTeamLimitCtrl.text.trim()) ?? 16,
+                            startDate: _tStartDateCtrl.text.trim().isNotEmpty ? _tStartDateCtrl.text.trim() : today,
+                            endDate: _tEndDateCtrl.text.trim().isNotEmpty ? _tEndDateCtrl.text.trim() : today,
+                            bannerUrl: _tBannerUrl,
+                            logoUrl: _tLogoUrl,
+                            organizerUpiId: _tUpiCtrl.text,
+                            allowReEntry: _tAllowReEntry,
+                            allowMultiTeamPlayer: _tAllowMultiTeam,
+                            maxOversPerBowler: (overs / 5).ceil().clamp(1, overs),
+                            lastManBatting: false,
+                            superOverOnTie: true,
+                            rulesEn: picked.asMap().entries.map((e) => '${e.key + 1}. ${e.value.en}').toList(),
+                            rulesHi: picked.asMap().entries.map((e) => '${e.key + 1}. ${e.value.hi}').toList(),
+                          );
+                          if (!mounted) return;
+                          setState(() => _savingHost = false);
+                          if (res.ok) {
+                            _tNameCtrl.clear();
+                            _tVenueCtrl.clear();
+                            _tEntryFeeCtrl.clear();
+                            _tFirstPrizeCtrl.clear();
+                            _tSecondPrizeCtrl.clear();
+                            _tTrophyCtrl.clear();
+                            setState(() {
+                              _showHostForm = false;
+                              _tBannerUrl = null;
+                              _tLogoUrl = null;
+                            });
+                            _snack(user.role == UserRole.admin
+                                ? 'Tournament published live!'
+                                : 'Submitted for Admin approval!');
+                            _load(silent: true);
+                          } else {
+                            _snack(res.error ?? 'Failed to publish tournament.');
+                          }
+                        },
+                  child: Text(_savingHost ? 'Publishing...' : 'Publish Tournament'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final user = AuthService.instance.user;
+    final isAdmin = user.role == UserRole.admin;
+    final isOrganizer = user.role == UserRole.organizer;
+
+    if (_showHostForm) {
+      return _buildHostTournamentForm();
+    }
+
     if (_selected != null && _showJoinForm) {
       final t = _selected!;
       return ListView(
@@ -143,35 +667,19 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  TextField(
-                    controller: _teamNameCtrl,
-                    decoration: const InputDecoration(labelText: 'Team Name *', hintText: 'Enter your team name'),
-                  ),
+                  TextField(controller: _teamNameCtrl, decoration: const InputDecoration(labelText: 'Team Name *', hintText: 'Enter your team name')),
                   const SizedBox(height: 10),
-                  TextField(
-                    controller: _captainNameCtrl,
-                    decoration: const InputDecoration(labelText: 'Captain Name *', hintText: 'Enter captain full name'),
-                  ),
+                  TextField(controller: _captainNameCtrl, decoration: const InputDecoration(labelText: 'Captain Name *', hintText: 'Enter captain full name')),
                   const SizedBox(height: 10),
-                  TextField(
-                    controller: _phoneCtrl,
-                    keyboardType: TextInputType.phone,
-                    decoration: const InputDecoration(labelText: 'Captain WhatsApp / Mobile *', hintText: '10-digit mobile number'),
-                  ),
+                  TextField(controller: _phoneCtrl, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Captain WhatsApp / Mobile *', hintText: '10-digit mobile number')),
                   const SizedBox(height: 10),
-                  TextField(
-                    controller: _cityCtrl,
-                    decoration: const InputDecoration(labelText: 'City / Locality', hintText: 'Enter your ground or city'),
-                  ),
+                  TextField(controller: _cityCtrl, decoration: const InputDecoration(labelText: 'City / Locality', hintText: 'Enter your ground or city')),
                   const SizedBox(height: 10),
                   if (t.organizerUpiId.isNotEmpty)
                     Container(
                       padding: const EdgeInsets.all(12),
                       margin: const EdgeInsets.only(bottom: 10),
-                      decoration: BoxDecoration(
-                        color: AppColors.emeraldLight,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
+                      decoration: BoxDecoration(color: AppColors.emeraldLight, borderRadius: BorderRadius.circular(12)),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -195,60 +703,51 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
                         ],
                       ),
                     ),
-                  const SizedBox(height: 10),
                   Wrap(
                     spacing: 8,
                     children: [
-                      ChoiceChip(
-                        label: const Text('UPI Payment'),
-                        selected: _paymentMethod == 'upi',
-                        onSelected: (_) => setState(() => _paymentMethod = 'upi'),
-                      ),
-                      ChoiceChip(
-                        label: const Text('Cash on Ground'),
-                        selected: _paymentMethod == 'cash',
-                        onSelected: (_) => setState(() => _paymentMethod = 'cash'),
+                      ChoiceChip(label: const Text('UPI Payment'), selected: _paymentMethod == 'upi', onSelected: (_) => setState(() => _paymentMethod = 'upi')),
+                      ChoiceChip(label: const Text('Cash on Ground'), selected: _paymentMethod == 'cash', onSelected: (_) => setState(() => _paymentMethod = 'cash')),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      if (_hasValidImg(_teamLogoUrl)) ...[
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: Image.network(_teamLogoUrl!, width: 44, height: 44, fit: BoxFit.cover),
+                        ),
+                        const SizedBox(width: 10),
+                      ],
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () async {
+                            final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 70, maxWidth: 600);
+                            if (picked == null) return;
+                            final up = await SupabaseService.instance.uploadImage(
+                              fileName: 'team_${DateTime.now().millisecondsSinceEpoch}.jpg',
+                              base64Data: base64Encode(await picked.readAsBytes()),
+                              folder: 'teams',
+                            );
+                            if (up.ok && up.data != null) {
+                              setState(() => _teamLogoUrl = up.data);
+                            }
+                          },
+                          icon: const Icon(Icons.shield_outlined),
+                          label: Text(_teamLogoUrl != null ? 'Team Logo Uploaded ✓' : 'Upload Team Logo'),
+                        ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 10),
-                  OutlinedButton.icon(
-                    onPressed: () async {
-                      final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 70, maxWidth: 600);
-                      if (picked == null) return;
-                      final bytes = await picked.readAsBytes();
-                      final up = await SupabaseService.instance.uploadImage(
-                        fileName: 'team_${DateTime.now().millisecondsSinceEpoch}.jpg',
-                        base64Data: base64Encode(bytes),
-                        folder: 'teams',
-                      );
-                      if (up.ok && up.data != null) {
-                        setState(() => _teamLogoUrl = up.data);
-                      }
-                    },
-                    icon: const Icon(Icons.shield_outlined),
-                    label: Text(_teamLogoUrl != null ? 'Team Logo Uploaded ✓' : 'Upload Team Logo (Optional)'),
-                  ),
+                  TextField(controller: _utrCtrl, decoration: const InputDecoration(labelText: 'UPI UTR / Reference (Optional)', hintText: 'Enter UTR or leave blank for cash')),
                   const SizedBox(height: 10),
-                  TextField(
-                    controller: _utrCtrl,
-                    decoration: const InputDecoration(labelText: 'UPI UTR / Reference (Optional)', hintText: 'Enter 12-digit UTR or leave blank for ground cash'),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: _amountCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'Amount Paid (₹)', hintText: 'Enter paid amount (0 if paying on ground)'),
-                  ),
+                  TextField(controller: _amountCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Amount Paid (₹)', hintText: '0 if paying on ground')),
                   const SizedBox(height: 12),
                   Row(
                     children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _squadPlayerCtrl,
-                          decoration: const InputDecoration(labelText: 'Add Squad Player', hintText: 'Player full name'),
-                        ),
-                      ),
+                      Expanded(child: TextField(controller: _squadPlayerCtrl, decoration: const InputDecoration(labelText: 'Add Squad Player', hintText: 'Player full name'))),
                       const SizedBox(width: 8),
                       OutlinedButton(
                         onPressed: () {
@@ -270,10 +769,7 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
                       spacing: 6,
                       runSpacing: 6,
                       children: _squadPlayers
-                          .map((p) => InputChip(
-                                label: Text(p, style: const TextStyle(fontSize: 11)),
-                                onDeleted: () => setState(() => _squadPlayers.remove(p)),
-                              ))
+                          .map((p) => InputChip(label: Text(p, style: const TextStyle(fontSize: 11)), onDeleted: () => setState(() => _squadPlayers.remove(p))))
                           .toList(),
                     ),
                   ],
@@ -291,11 +787,13 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
     }
 
     if (_selected != null) {
-      final t = _selected!;
+      final t = _tournaments.firstWhere((x) => x.id == _selected!.id, orElse: () => _selected!);
       final rawHi = t.prizeDetails['rules_hindi'];
       final hiRules = rawHi is List ? rawHi.map((e) => e.toString()).toList() : <String>[];
       final activeRules = _rulesHi && hiRules.isNotEmpty ? hiRules : t.rules;
-      final user = AuthService.instance.user;
+      final approvedTeams = _registrations
+          .where((r) => r.tournamentId == t.id && r.status == 'approved')
+          .toList();
 
       return ListView(
         padding: const EdgeInsets.all(16),
@@ -305,7 +803,7 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
               OutlinedButton.icon(
                 onPressed: () => setState(() => _selected = null),
                 icon: const Icon(Icons.arrow_back, size: 16),
-                label: const Text('Back'),
+                label: const Text('All Events'),
               ),
               const Spacer(),
               IconButton(
@@ -316,45 +814,54 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
                       '🥇 1st Prize: ₹${t.prizeFirst} | 🥈 2nd Prize: ₹${t.prizeSecond}\n'
                       '${t.trophySummary.isNotEmpty ? '🏆 ${t.trophySummary}\n' : ''}'
                       '💰 Entry Fee: ₹${t.entryFee} • ${t.overs} Overs\n'
-                      'Join on CricketMitra: https://cricketmitra.vercel.app/tournaments';
+                      'Join on CricketMitra: https://cricketmitra.vercel.app/tournament/${t.slug}';
                   launchUrl(Uri.parse('https://wa.me/?text=${Uri.encodeComponent(msg)}'), mode: LaunchMode.externalApplication);
                 },
                 icon: const Icon(Icons.chat_outlined, color: AppColors.emerald),
               ),
               IconButton(
                 onPressed: () => Share.share(
-                  '${t.name}\nVenue: ${t.venueName}\nOvers: ${t.overs} • 1st Prize: ₹${t.prizeFirst} • 2nd Prize: ₹${t.prizeSecond}\nJoin on CricketMitra: https://cricketmitra.vercel.app/tournaments',
+                  '${t.name}\nVenue: ${t.venueName}\nOvers: ${t.overs} • 1st Prize: ₹${t.prizeFirst} • 2nd Prize: ₹${t.prizeSecond}\nJoin on CricketMitra: https://cricketmitra.vercel.app/tournament/${t.slug}',
                 ),
                 icon: const Icon(Icons.share_outlined, color: AppColors.emeraldDark),
               ),
             ],
           ),
-          if (t.bannerUrl != null && t.bannerUrl!.startsWith('http')) ...[
+          if (_hasValidImg(t.bannerUrl)) ...[
             const SizedBox(height: 8),
             ClipRRect(
               borderRadius: BorderRadius.circular(16),
-              child: Image.network(
-                t.bannerUrl!,
-                height: 160,
-                width: double.infinity,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-              ),
+              child: Image.network(t.bannerUrl!, height: 170, width: double.infinity, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
             ),
           ],
           const SizedBox(height: 10),
           Container(
             padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: AppColors.emeraldDark,
-              borderRadius: BorderRadius.circular(18),
-            ),
+            decoration: BoxDecoration(color: AppColors.emeraldDark, borderRadius: BorderRadius.circular(18)),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(t.name, style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900)),
-                const SizedBox(height: 6),
-                Text('${t.venueName} • ${t.startDate} to ${t.endDate}', style: const TextStyle(color: Color(0xFFA7F3D0), fontSize: 12)),
+                Row(
+                  children: [
+                    if (_hasValidImg(t.logoUrl)) ...[
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: Image.network(t.logoUrl!, width: 48, height: 48, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                      ),
+                      const SizedBox(width: 12),
+                    ],
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(t.name, style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900)),
+                          const SizedBox(height: 4),
+                          Text('${t.venueName} • ${t.startDate} to ${t.endDate}', style: const TextStyle(color: Color(0xFFA7F3D0), fontSize: 12)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 12),
                 Wrap(
                   spacing: 12,
@@ -363,15 +870,12 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
                     Text('1st Prize: ₹${t.prizeFirst}', style: const TextStyle(color: AppColors.gold, fontWeight: FontWeight.w900, fontSize: 13)),
                     Text('2nd Prize: ₹${t.prizeSecond}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13)),
                     Text('Entry: ₹${t.entryFee}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13)),
-                    Text('${t.overs} Overs (${t.ballType})', style: const TextStyle(color: Color(0xFFA7F3D0), fontSize: 12)),
+                    Text('${t.overs} Overs', style: const TextStyle(color: Color(0xFFA7F3D0), fontSize: 12)),
                   ],
                 ),
                 if (t.trophySummary.isNotEmpty) ...[
                   const SizedBox(height: 8),
-                  Text(
-                    '🏆 ${t.trophySummary}',
-                    style: const TextStyle(color: AppColors.gold, fontSize: 12, fontWeight: FontWeight.w700),
-                  ),
+                  Text('🏆 ${t.trophySummary}', style: const TextStyle(color: AppColors.gold, fontSize: 12, fontWeight: FontWeight.w700)),
                 ],
               ],
             ),
@@ -383,16 +887,47 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  Text('Participating Teams (${approvedTeams.length}/${t.teamLimit})', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 8),
+                  if (approvedTeams.isEmpty)
+                    const Text('Approved teams will appear here.', style: TextStyle(fontSize: 12, color: AppColors.textMuted))
+                  else
+                    ...approvedTeams.map((r) => ListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          leading: _hasValidImg(r.logoUrl)
+                              ? ClipRRect(
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: Image.network(r.logoUrl!, width: 34, height: 34, fit: BoxFit.cover),
+                                )
+                              : CircleAvatar(
+                                  radius: 17,
+                                  backgroundColor: AppColors.emeraldDark,
+                                  child: Text(
+                                    r.teamName.isNotEmpty ? r.teamName[0].toUpperCase() : 'T',
+                                    style: const TextStyle(color: AppColors.gold, fontWeight: FontWeight.w900, fontSize: 13),
+                                  ),
+                                ),
+                          title: Text(r.teamName, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                          subtitle: Text('Capt: ${r.captainName} • ${r.squad.length} players', style: const TextStyle(fontSize: 11)),
+                        )),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       const Text('Official Rules', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
                       if (hiRules.isNotEmpty)
-                        ChoiceChip(
-                          label: Text(_rulesHi ? 'Hindi' : 'English'),
-                          selected: _rulesHi,
-                          onSelected: (v) => setState(() => _rulesHi = v),
-                        ),
+                        ChoiceChip(label: Text(_rulesHi ? 'Hindi' : 'English'), selected: _rulesHi, onSelected: (v) => setState(() => _rulesHi = v)),
                     ],
                   ),
                   const SizedBox(height: 8),
@@ -402,10 +937,7 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
                   if (activeRules.isEmpty)
                     const Text('Standard CricketMitra tournament rules apply.', style: TextStyle(fontSize: 12, color: AppColors.textMuted))
                   else
-                    ...activeRules.map((r) => Padding(
-                          padding: const EdgeInsets.only(bottom: 5),
-                          child: Text(r, style: const TextStyle(fontSize: 12, height: 1.35)),
-                        )),
+                    ...activeRules.map((r) => Padding(padding: const EdgeInsets.only(bottom: 5), child: Text(r, style: const TextStyle(fontSize: 12, height: 1.35)))),
                 ],
               ),
             ),
@@ -424,40 +956,62 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
       );
     }
 
+    // Unified filter tabs (role-aware so Host / Approved / Pending live in ONE clean screen)
+    final filterTabs = <(String, String)>[
+      ('all', 'All'),
+      if (isAdmin || isOrganizer) ('pending', 'Pending Approval'),
+      if (isAdmin || isOrganizer) ('approved', 'Approved'),
+      if (!isAdmin && !isOrganizer) ('registration_open', 'Entries Open'),
+      ('ongoing', 'Ongoing'),
+      ('completed', 'Completed'),
+      if (isAdmin) ('rejected', 'Rejected'),
+    ];
+
     final filtered = _tournaments.where((t) {
+      if (!isAdmin && !isOrganizer && !t.isApprovedPublic) return false;
       if (_statusFilter == 'all') return true;
-      if (_statusFilter == 'live') return t.status == 'ongoing' || t.status == 'in_progress';
+      if (_statusFilter == 'pending') return t.isPendingApproval;
+      if (_statusFilter == 'approved') return t.isApprovedPublic && t.status != 'completed';
+      if (_statusFilter == 'rejected') return t.isRejected;
+      if (_statusFilter == 'registration_open') return t.status == 'registration_open' || t.status == 'published';
+      if (_statusFilter == 'ongoing') return t.status == 'ongoing' || t.status == 'in_progress';
       return t.status == _statusFilter;
     }).toList();
 
     return Column(
       children: [
+        if (isAdmin || isOrganizer)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: () => setState(() => _showHostForm = true),
+                icon: const Icon(Icons.add_circle_outline),
+                label: const Text('+ Host New Tournament'),
+              ),
+            ),
+          ),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
           child: Row(
-            children: [
-              for (final f in const [
-                ('all', 'All'),
-                ('registration_open', 'Open'),
-                ('live', 'Ongoing'),
-                ('completed', 'Completed'),
-              ])
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    label: Text(f.$2),
-                    selected: _statusFilter == f.$1,
-                    selectedColor: AppColors.emeraldDark,
-                    labelStyle: TextStyle(
-                      color: _statusFilter == f.$1 ? Colors.white : AppColors.textPrimary,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 12,
-                    ),
-                    onSelected: (_) => setState(() => _statusFilter = f.$1),
-                  ),
-                ),
-            ],
+            children: filterTabs
+                .map((f) => Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(f.$2),
+                        selected: _statusFilter == f.$1,
+                        selectedColor: AppColors.emeraldDark,
+                        labelStyle: TextStyle(
+                          color: _statusFilter == f.$1 ? Colors.white : AppColors.textPrimary,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 12,
+                        ),
+                        onSelected: (_) => setState(() => _statusFilter = f.$1),
+                      ),
+                    ))
+                .toList(),
           ),
         ),
         Expanded(
@@ -470,9 +1024,7 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
                         children: const [
                           Padding(
                             padding: EdgeInsets.all(32),
-                            child: Center(
-                              child: Text('No tournaments found.', style: TextStyle(color: AppColors.textMuted)),
-                            ),
+                            child: Center(child: Text('No tournaments found in this filter.', style: TextStyle(color: AppColors.textMuted))),
                           ),
                         ],
                       )
@@ -481,49 +1033,123 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
                         itemCount: filtered.length,
                         itemBuilder: (_, i) {
                           final t = filtered[i];
+                          final isOwner = isOrganizer && t.organizerId == user.id;
                           return Card(
                             margin: const EdgeInsets.only(bottom: 12),
+                            clipBehavior: Clip.antiAlias,
                             child: InkWell(
-                              borderRadius: BorderRadius.circular(16),
                               onTap: () => setState(() => _selected = t),
-                              child: Padding(
-                                padding: const EdgeInsets.all(14),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  if (_hasValidImg(t.bannerUrl))
+                                    Image.network(
+                                      t.bannerUrl!,
+                                      height: 110,
+                                      width: double.infinity,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                                    ),
+                                  Padding(
+                                    padding: const EdgeInsets.all(14),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
-                                        Expanded(
-                                          child: Text(
-                                            t.name,
-                                            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: AppColors.emeraldDark),
-                                          ),
+                                        Row(
+                                          children: [
+                                            if (_hasValidImg(t.logoUrl)) ...[
+                                              ClipRRect(
+                                                borderRadius: BorderRadius.circular(10),
+                                                child: Image.network(t.logoUrl!, width: 38, height: 38, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                                              ),
+                                              const SizedBox(width: 10),
+                                            ],
+                                            Expanded(
+                                              child: Text(
+                                                t.name,
+                                                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: AppColors.emeraldDark),
+                                              ),
+                                            ),
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                              decoration: BoxDecoration(
+                                                color: t.isPendingApproval
+                                                    ? const Color(0xFFFEF3C7)
+                                                    : t.isRejected
+                                                        ? const Color(0xFFFEE2E2)
+                                                        : AppColors.emeraldLight,
+                                                borderRadius: BorderRadius.circular(10),
+                                              ),
+                                              child: Text(
+                                                t.statusLabel,
+                                                style: TextStyle(
+                                                  fontSize: 9,
+                                                  fontWeight: FontWeight.w900,
+                                                  color: t.isPendingApproval
+                                                      ? AppColors.warning
+                                                      : t.isRejected
+                                                          ? AppColors.danger
+                                                          : AppColors.emerald,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
                                         ),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                          decoration: BoxDecoration(
-                                            color: AppColors.emeraldLight,
-                                            borderRadius: BorderRadius.circular(10),
-                                          ),
-                                          child: Text(
-                                            t.status.replaceAll('_', ' ').toUpperCase(),
-                                            style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: AppColors.emerald),
-                                          ),
+                                        const SizedBox(height: 6),
+                                        Text('${t.venueName} • ${t.overs} Ov', style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                                        const SizedBox(height: 8),
+                                        Row(
+                                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                          children: [
+                                            Text('Entry: ₹${t.entryFee}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+                                            Text('1st Prize: ₹${t.prizeFirst}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: AppColors.emerald)),
+                                          ],
                                         ),
+                                        if (isAdmin || isOwner) ...[
+                                          const SizedBox(height: 10),
+                                          Wrap(
+                                            spacing: 8,
+                                            runSpacing: 6,
+                                            children: [
+                                              if (isAdmin && !t.isApprovedPublic)
+                                                ElevatedButton(
+                                                  onPressed: () async {
+                                                    final nextDetails = Map<String, dynamic>.from(t.prizeDetails)..['approval_state'] = 'approved';
+                                                    await SupabaseService.instance.updateTournament(t.id, {'status': 'registration_open', 'prize_details': nextDetails});
+                                                    _load(silent: true);
+                                                  },
+                                                  child: const Text('Approve'),
+                                                ),
+                                              if (isAdmin && !t.isRejected)
+                                                OutlinedButton(
+                                                  onPressed: () async {
+                                                    final nextDetails = Map<String, dynamic>.from(t.prizeDetails)..['approval_state'] = 'rejected';
+                                                    await SupabaseService.instance.updateTournament(t.id, {'status': 'cancelled', 'prize_details': nextDetails});
+                                                    _load(silent: true);
+                                                  },
+                                                  child: const Text('Reject'),
+                                                ),
+                                              OutlinedButton.icon(
+                                                onPressed: () => _openEditTournament(t, isAdmin: isAdmin),
+                                                icon: const Icon(Icons.edit_outlined, size: 14),
+                                                label: const Text('Edit'),
+                                              ),
+                                              OutlinedButton.icon(
+                                                style: OutlinedButton.styleFrom(foregroundColor: AppColors.danger),
+                                                onPressed: () async {
+                                                  await SupabaseService.instance.deleteTournament(t.id);
+                                                  _load(silent: true);
+                                                },
+                                                icon: const Icon(Icons.delete_outline, size: 14),
+                                                label: const Text('Delete'),
+                                              ),
+                                            ],
+                                          ),
+                                        ],
                                       ],
                                     ),
-                                    const SizedBox(height: 6),
-                                    Text('${t.venueName} • ${t.overs} Ov', style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
-                                    const SizedBox(height: 8),
-                                    Row(
-                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                      children: [
-                                        Text('Entry: ₹${t.entryFee}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
-                                        Text('1st Prize: ₹${t.prizeFirst}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: AppColors.emerald)),
-                                      ],
-                                    ),
-                                  ],
-                                ),
+                                  ),
+                                ],
                               ),
                             ),
                           );

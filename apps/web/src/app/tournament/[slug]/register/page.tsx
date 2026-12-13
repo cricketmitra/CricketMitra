@@ -65,7 +65,7 @@ export default function TournamentTeamRegisterPage() {
   // Form Fields
   const [teamName, setTeamName] = useState('');
   const [shortName, setShortName] = useState('');
-  const [villageLocality, setVillageLocality] = useState('Sarotiya');
+  const [villageLocality, setVillageLocality] = useState('');
   const [logoUrl, setLogoUrl] = useState('');
   const [captainName, setCaptainName] = useState('');
   const [captainPhone, setCaptainPhone] = useState('');
@@ -87,16 +87,16 @@ export default function TournamentTeamRegisterPage() {
   const [isReEntry, setIsReEntry] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  // Squad Members (Default 11 slots)
+  // Squad Members (Zero pre-filled locality)
   const [squad, setSquad] = useState<SquadMember[]>([
-    { name: '', role: 'Batsman', locality: 'Sarotiya' },
-    { name: '', role: 'Batsman', locality: 'Sarotiya' },
-    { name: '', role: 'Wicket-Keeper', locality: 'Sarotiya' },
-    { name: '', role: 'All-Rounder', locality: 'Sarotiya' },
-    { name: '', role: 'All-Rounder', locality: 'Sarotiya' },
-    { name: '', role: 'Bowler', locality: 'Sarotiya' },
-    { name: '', role: 'Bowler', locality: 'Sarotiya' },
-    { name: '', role: 'Bowler', locality: 'Sarotiya' },
+    { name: '', role: 'Batsman', locality: '' },
+    { name: '', role: 'Batsman', locality: '' },
+    { name: '', role: 'Wicket-Keeper', locality: '' },
+    { name: '', role: 'All-Rounder', locality: '' },
+    { name: '', role: 'All-Rounder', locality: '' },
+    { name: '', role: 'Bowler', locality: '' },
+    { name: '', role: 'Bowler', locality: '' },
+    { name: '', role: 'Bowler', locality: '' },
   ]);
 
   // Load tournament info
@@ -146,7 +146,8 @@ export default function TournamentTeamRegisterPage() {
     const upi =
       (tournament as any)?.organizer_upi_id ||
       (tournament?.prize_details as any)?.organizer_upi_id ||
-      'sarotiya.sports@upi';
+      '';
+    if (!upi) return;
     navigator.clipboard.writeText(upi);
     setCopiedUpi(true);
     setTimeout(() => setCopiedUpi(false), 2000);
@@ -237,7 +238,7 @@ export default function TournamentTeamRegisterPage() {
       captain_name: captainName.trim(),
       captain_phone: captainPhone.trim(),
       city_village: villageLocality.trim(),
-      logo_url: logoUrl || '/favicon.svg',
+      logo_url: logoUrl || null,
       utr_number: utrNumber.trim() || 'CASH_ON_GROUND',
       payment_method: paymentMethod,
       amount_paid: paidAmount,
@@ -459,7 +460,7 @@ export default function TournamentTeamRegisterPage() {
   const organizerUpi =
     (tournament as any)?.organizer_upi_id ||
     (tournament?.prize_details as any)?.organizer_upi_id ||
-    'sarotiya.sports@upi';
+    '';
   const entryFee = tournament?.entry_fee || 0;
   const advanceRequired =
     (tournament as any)?.advance_deposit_fee ??
@@ -933,31 +934,44 @@ export default function TournamentTeamRegisterPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
               <div className="bg-slate-50 rounded-2xl p-5 border border-slate-200 flex flex-col items-center text-center space-y-3">
                 <div className="text-xs font-black text-slate-500 uppercase tracking-wider">
-                  Scan to Pay Entry Fee
+                  {organizerUpi ? 'Scan to Pay Entry Fee' : 'Entry Fee Details'}
                 </div>
-                <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-xs">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={qrImageUrl}
-                    alt="UPI QR Code"
-                    width={180}
-                    height={180}
-                    className="rounded-xl mx-auto"
-                  />
-                </div>
-                <div className="text-lg font-black text-[#102D24]">
-                  ₹{entryFee.toLocaleString('en-IN')}
-                </div>
-                <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-mono">
-                  <span>{organizerUpi}</span>
-                  <button
-                    type="button"
-                    onClick={handleCopyUpi}
-                    className="text-[#16A36A] hover:text-emerald-700 cursor-pointer"
-                  >
-                    {copiedUpi ? <CheckCircle2 size={15} /> : <Copy size={15} />}
-                  </button>
-                </div>
+                {organizerUpi ? (
+                  <>
+                    <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-xs">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={qrImageUrl}
+                        alt="UPI QR Code"
+                        width={180}
+                        height={180}
+                        className="rounded-xl mx-auto"
+                      />
+                    </div>
+                    <div className="text-lg font-black text-[#102D24]">
+                      ₹{entryFee.toLocaleString('en-IN')}
+                    </div>
+                    <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-mono">
+                      <span>{organizerUpi}</span>
+                      <button
+                        type="button"
+                        onClick={handleCopyUpi}
+                        className="text-[#16A36A] hover:text-emerald-700 cursor-pointer"
+                      >
+                        {copiedUpi ? <CheckCircle2 size={15} /> : <Copy size={15} />}
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <div className="space-y-2 py-4">
+                    <div className="text-xl font-black text-[#102D24]">
+                      ₹{entryFee.toLocaleString('en-IN')}
+                    </div>
+                    <p className="text-xs text-slate-600">
+                      Pay on ground or contact the Tournament Organizer directly.
+                    </p>
+                  </div>
+                )}
               </div>
 
               <div className="space-y-4">

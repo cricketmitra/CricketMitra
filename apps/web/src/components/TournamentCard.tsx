@@ -44,27 +44,59 @@ export default function TournamentCard({ tournament }: TournamentCardProps) {
     100,
     Math.round(((tournament.registered_teams_count || 0) / (tournament.team_limit || 16)) * 100)
   );
+  const hasValidMedia = (u?: string | null) =>
+    Boolean(u && (u.startsWith('http') || u.startsWith('data:image')) && !u.includes('/favicon.svg'));
+  const hasBanner = hasValidMedia(tournament.banner_url);
+  const hasLogo = hasValidMedia(tournament.logo_url);
+  const ballLabel =
+    tournament.ball_type === 'green_tennis'
+      ? 'Green Tennis'
+      : tournament.ball_type === 'red_tennis'
+      ? 'Red Tennis'
+      : tournament.ball_type === 'leather_ball' || (tournament.ball_type as string) === 'leather'
+      ? 'Leather Ball'
+      : 'Tennis Ball';
 
   return (
     <div className="bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-xl transition-all duration-200 overflow-hidden flex flex-col justify-between hover:border-emerald-300 group">
       <div>
-        {/* Card Header with Status and Ball Type */}
+        {hasBanner && (
+          <Link href={`/tournament/${tournament.slug}`} className="block relative h-32 bg-[#102D24] overflow-hidden">
+            <img
+              src={tournament.banner_url!}
+              alt={`${tournament.name} banner`}
+              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
+          </Link>
+        )}
+
+        {/* Card Header with Logo, Status and Ball Type */}
         <div className="p-5 pb-3">
           <div className="flex items-center justify-between gap-2 mb-3">
             {getStatusBadge(tournament.status)}
             <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200">
-              {tournament.match_type} • {tournament.ball_type === 'green_tennis' ? 'Green Tennis' : 'Red Tennis'}
+              {tournament.overs || 10} Ov • {ballLabel}
             </span>
           </div>
 
-          <Link href={`/tournament/${tournament.slug}`}>
-            <h3 className="text-lg font-black text-[#102D24] group-hover:text-[#16A36A] transition-colors line-clamp-1">
-              {tournament.name}
-            </h3>
+          <Link href={`/tournament/${tournament.slug}`} className="flex items-center gap-3">
+            {hasLogo && (
+              <img
+                src={tournament.logo_url!}
+                alt={`${tournament.name} logo`}
+                className="w-11 h-11 rounded-xl object-cover border border-emerald-200 bg-emerald-50 shrink-0 shadow-xs"
+              />
+            )}
+            <div className="min-w-0">
+              <h3 className="text-lg font-black text-[#102D24] group-hover:text-[#16A36A] transition-colors line-clamp-1">
+                {tournament.name}
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5 line-clamp-1 leading-relaxed">
+                {tournament.description}
+              </p>
+            </div>
           </Link>
-          <p className="text-xs text-slate-500 mt-1 line-clamp-2 leading-relaxed">
-            {tournament.description}
-          </p>
         </div>
 
         {/* Prize & Metadata Box */}

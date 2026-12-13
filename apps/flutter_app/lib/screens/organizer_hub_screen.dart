@@ -45,6 +45,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
   String _tBallType = 'green_tennis';
   String _tFormat = 'knockout';
   String? _tBannerUrl;
+  String? _tLogoUrl;
   bool _tAllowReEntry = false;
   bool _tAllowMultiTeam = false;
   bool _tLastMan = false;
@@ -469,25 +470,54 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                     ],
                   ),
                   const SizedBox(height: 10),
-                  OutlinedButton.icon(
-                    onPressed: () async {
-                      final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 70, maxWidth: 1000);
-                      if (picked == null) return;
-                      final bytes = await picked.readAsBytes();
-                      final up = await SupabaseService.instance.uploadImage(
-                        fileName: 'poster_${DateTime.now().millisecondsSinceEpoch}.jpg',
-                        base64Data: base64Encode(bytes),
-                        folder: 'tournaments',
-                      );
-                      if (up.ok && up.data != null) {
-                        setState(() => _tBannerUrl = up.data);
-                        _snack('Poster uploaded!');
-                      } else {
-                        _snack(up.error ?? 'Poster upload failed');
-                      }
-                    },
-                    icon: const Icon(Icons.image_outlined),
-                    label: Text(_tBannerUrl != null ? 'Poster Uploaded ✓' : 'Upload Tournament Poster'),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () async {
+                            final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 70, maxWidth: 1200);
+                            if (picked == null) return;
+                            final bytes = await picked.readAsBytes();
+                            final up = await SupabaseService.instance.uploadImage(
+                              fileName: 'banner_${DateTime.now().millisecondsSinceEpoch}.jpg',
+                              base64Data: base64Encode(bytes),
+                              folder: 'tournaments',
+                            );
+                            if (up.ok && up.data != null) {
+                              setState(() => _tBannerUrl = up.data);
+                              _snack('Banner uploaded!');
+                            } else {
+                              _snack(up.error ?? 'Banner upload failed');
+                            }
+                          },
+                          icon: const Icon(Icons.panorama_outlined, size: 16),
+                          label: Text(_tBannerUrl != null ? 'Banner ✓' : 'Upload Banner', style: const TextStyle(fontSize: 11)),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () async {
+                            final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 70, maxWidth: 600);
+                            if (picked == null) return;
+                            final bytes = await picked.readAsBytes();
+                            final up = await SupabaseService.instance.uploadImage(
+                              fileName: 'tlogo_${DateTime.now().millisecondsSinceEpoch}.jpg',
+                              base64Data: base64Encode(bytes),
+                              folder: 'tournaments',
+                            );
+                            if (up.ok && up.data != null) {
+                              setState(() => _tLogoUrl = up.data);
+                              _snack('Logo uploaded!');
+                            } else {
+                              _snack(up.error ?? 'Logo upload failed');
+                            }
+                          },
+                          icon: const Icon(Icons.shield_outlined, size: 16),
+                          label: Text(_tLogoUrl != null ? 'Logo ✓' : 'Upload Logo', style: const TextStyle(fontSize: 11)),
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 10),
                   const Text('Ball Category', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
@@ -498,7 +528,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                       for (final b in const [
                         ('green_tennis', 'Green Tennis'),
                         ('red_tennis', 'Red Tennis'),
-                        ('leather', 'Leather'),
+                        ('leather_ball', 'Leather Ball'),
                       ])
                         ChoiceChip(
                           label: Text(b.$2),
@@ -597,7 +627,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                               overs: overs,
                               ballType: _tBallType,
                               format: _tFormat,
-                              matchType: overs >= 20 ? 'T20' : 'T$overs',
+                              matchType: overs == 10 ? 'T10' : (overs == 20 ? 'T20' : 'CUSTOM'),
                               entryFee: int.tryParse(_tEntryFeeCtrl.text.trim()) ?? 0,
                               prizeFirst: int.tryParse(_tFirstPrizeCtrl.text.trim()) ?? 0,
                               prizeSecond: int.tryParse(_tSecondPrizeCtrl.text.trim()) ?? 0,
@@ -608,6 +638,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                               startDate: _tStartDateCtrl.text.trim().isNotEmpty ? _tStartDateCtrl.text.trim() : today,
                               endDate: _tEndDateCtrl.text.trim().isNotEmpty ? _tEndDateCtrl.text.trim() : today,
                               bannerUrl: _tBannerUrl,
+                              logoUrl: _tLogoUrl,
                               organizerUpiId: _tUpiCtrl.text,
                               allowReEntry: _tAllowReEntry,
                               allowMultiTeamPlayer: _tAllowMultiTeam,
@@ -735,9 +766,27 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(r.teamName, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
-                          const SizedBox(height: 4),
-                          Text('Captain: ${r.captainName} (${r.captainPhone}) • UTR: ${r.utrNumber.isEmpty ? 'Cash' : r.utrNumber}', style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+                          Row(
+                            children: [
+                              if (r.logoUrl != null && r.logoUrl!.startsWith('http')) ...[
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(10),
+                                  child: Image.network(r.logoUrl!, width: 40, height: 40, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                                ),
+                                const SizedBox(width: 10),
+                              ],
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(r.teamName, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
+                                    const SizedBox(height: 2),
+                                    Text('Captain: ${r.captainName} (${r.captainPhone}) • UTR: ${r.utrNumber.isEmpty ? 'Cash' : r.utrNumber}', style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
                           const SizedBox(height: 8),
                           Wrap(
                             spacing: 8,
@@ -1243,6 +1292,13 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                         children: [
                           Row(
                             children: [
+                              if (r.logoUrl != null && r.logoUrl!.startsWith('http')) ...[
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(10),
+                                  child: Image.network(r.logoUrl!, width: 38, height: 38, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                                ),
+                                const SizedBox(width: 10),
+                              ],
                               Expanded(child: Text(r.teamName, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900))),
                               Chip(
                                 label: Text(r.status.toUpperCase(), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800)),

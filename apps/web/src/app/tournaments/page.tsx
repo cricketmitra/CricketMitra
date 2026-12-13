@@ -47,7 +47,11 @@ export default async function TournamentsPage({
         ? t.status === 'ongoing'
         : t.status === statusFilter;
     const matchesBall =
-      ballFilter === 'all' ? true : t.ball_type === ballFilter;
+      ballFilter === 'all'
+        ? true
+        : ballFilter === 'leather_ball'
+        ? t.ball_type === 'leather_ball' || (t.ball_type as string) === 'leather'
+        : t.ball_type === ballFilter;
     const matchesCity =
       cityFilter === 'all'
         ? true
@@ -140,7 +144,7 @@ export default async function TournamentsPage({
                 { label: 'All', value: 'all' },
                 { label: 'Green Tennis', value: 'green_tennis' },
                 { label: 'Red Tennis', value: 'red_tennis' },
-                { label: 'Leather', value: 'leather' },
+                { label: 'Leather', value: 'leather_ball' },
               ].map((b) => (
                 <Link
                   key={b.value}

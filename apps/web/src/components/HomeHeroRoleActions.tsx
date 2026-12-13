@@ -33,7 +33,7 @@ export default function HomeHeroRoleActions() {
       {/* Role-Specific Action: Only shown if user holds the corresponding role */}
       {session && (session.role === 'organizer' || session.role === 'admin') && (
         <Link
-          href="/dashboard/tournaments/new"
+          href="/dashboard?section=tournaments&host=1"
           className="bg-amber-400 hover:bg-amber-300 active:scale-95 text-[#102D24] font-black px-4 py-2 rounded-xl text-xs shadow transition-all flex items-center gap-1.5"
         >
           <PlusCircle size={14} />

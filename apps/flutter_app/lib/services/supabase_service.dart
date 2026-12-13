@@ -313,7 +313,28 @@ class SupabaseService {
         }),
       );
       final body = jsonDecode(res.body);
-      if (res.statusCode == 200 && body['success'] == true && body['url'] != null) {
+      if (res.statusCode == 200 && body['success'] == true && body['url'] != null && body['url'].toString().startsWith('http')) {
+        return ActionResult(ok: true, data: body['url'].toString());
+      }
+      // Direct fallback to Supabase Storage public 'media' bucket
+      final uniquePath = '$folder/${DateTime.now().millisecondsSinceEpoch}_$fileName';
+      final sbRes = await http.post(
+        Uri.parse('${SupabaseConfig.url}/storage/v1/object/media/$uniquePath'),
+        headers: {
+          'apikey': SupabaseConfig.anonKey,
+          'Authorization': 'Bearer ${SupabaseConfig.anonKey}',
+          'Content-Type': 'image/jpeg',
+          'x-upsert': 'true',
+        },
+        body: base64Decode(base64Data),
+      );
+      if (sbRes.statusCode < 300) {
+        return ActionResult(
+          ok: true,
+          data: '${SupabaseConfig.url}/storage/v1/object/public/media/$uniquePath',
+        );
+      }
+      if (body['url'] != null) {
         return ActionResult(ok: true, data: body['url'].toString());
       }
       return ActionResult(ok: false, error: body['error']?.toString() ?? 'Upload failed');
@@ -366,6 +387,7 @@ class SupabaseService {
     String? organizerId,
     bool isAdmin = false,
     String? bannerUrl,
+    String? logoUrl,
   }) async {
     try {
       final cleanSlug =
@@ -374,6 +396,8 @@ class SupabaseService {
       final isUuid = organizerId != null &&
           RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$')
               .hasMatch(organizerId);
+      final normalizedBall = ballType == 'leather' ? 'leather_ball' : ballType;
+      final normalizedMatchType = overs == 10 ? 'T10' : (overs == 20 ? 'T20' : 'CUSTOM');
       final res = await http.post(
         Uri.parse('${SupabaseConfig.url}/rest/v1/tournaments'),
         headers: {..._headers, 'Prefer': 'return=representation'},
@@ -390,18 +414,19 @@ class SupabaseService {
           'entry_fee': entryFee,
           'prize_first': prizeFirst,
           'prize_second': prizeSecond,
-          if (trophyDetails.trim().isNotEmpty) 'prize_third': trophyDetails.trim(),
+          'prize_third': 0,
           'format': format,
-          'match_type': matchType,
+          'match_type': normalizedMatchType,
           'overs': overs,
-          'ball_type': ballType,
+          'ball_type': normalizedBall,
           'team_limit': teamLimit,
-          'banner_url': bannerUrl ?? '/favicon.svg',
-          'logo_url': bannerUrl ?? '/favicon.svg',
+          if (bannerUrl != null && bannerUrl.isNotEmpty) 'banner_url': bannerUrl else if (logoUrl != null && logoUrl.isNotEmpty) 'banner_url': logoUrl,
+          if (logoUrl != null && logoUrl.isNotEmpty) 'logo_url': logoUrl else if (bannerUrl != null && bannerUrl.isNotEmpty) 'logo_url': bannerUrl,
           'rules': rulesEn,
           'prize_details': {
             'first_prize': prizeFirst,
             'second_prize': prizeSecond,
+            'winner_trophy': trophyDetails.trim(),
             'trophy_details': trophyDetails.trim(),
             'organizer_upi_id': organizerUpiId.trim(),
             'allow_team_reentry': allowReEntry,
@@ -410,10 +435,11 @@ class SupabaseService {
             'last_man_batting': lastManBatting,
             'super_over_on_tie': superOverOnTie,
             'rules_hindi': rulesHi,
+            'approval_state': isAdmin ? 'approved' : 'pending_approval',
           },
           'description': '${name.trim()} at ${venueName.trim()}',
           'contact_number': contactNumber.trim(),
-          'status': isAdmin ? 'upcoming' : 'pending_approval',
+          'status': isAdmin ? 'registration_open' : 'draft',
           'registered_teams_count': 0,
         }),
       );
@@ -580,18 +606,19 @@ class SupabaseService {
     required String teamB,
     required String venue,
     required int overs,
-    String matchType = 'T20',
+    String? matchType,
     String? youtubeStreamUrl,
     String? scorerId,
   }) async {
     try {
+      final normalizedType = overs == 10 ? 'T10' : (overs == 20 ? 'T20' : 'CUSTOM');
       final res = await http.post(
         Uri.parse('${SupabaseConfig.url}/rest/v1/matches'),
         headers: {..._headers, 'Prefer': 'return=representation'},
         body: jsonEncode({
           'tournament_id': tournamentId,
           'round_name': '${teamA.trim()} vs ${teamB.trim()}',
-          'match_type': matchType,
+          'match_type': matchType ?? normalizedType,
           'venue': venue.trim().isEmpty ? 'Cricket Ground' : venue.trim(),
           'overs': overs,
           'status': 'scheduled',
@@ -632,21 +659,66 @@ class SupabaseService {
     required String nonStriker,
     required String bowler,
     required List<String> recentBalls,
+    String battingTeam = 'Team A',
+    String bowlingTeam = 'Team B',
+    int maxOvers = 10,
+    int innings = 1,
+    int? targetRuns,
   }) async {
     try {
+      final oversFormatted = '${balls ~/ 6}.${balls % 6}';
+      final crr = balls > 0 ? double.parse(((runs / (balls / 6.0))).toStringAsFixed(2)) : 0.0;
       final res = await http.post(
         Uri.parse('${SupabaseConfig.url}/rest/v1/match_score_snapshots?on_conflict=match_id'),
         headers: {..._headers, 'Prefer': 'resolution=merge-duplicates'},
         body: jsonEncode({
           'match_id': matchId,
-          'state': {
-            'runs': runs,
-            'wickets': wickets,
-            'balls': balls,
-            'striker': striker,
-            'non_striker': nonStriker,
-            'bowler': bowler,
+          'snapshot': {
+            'match_id': matchId,
+            'current_innings': innings,
+            'batting_team_id': '',
+            'batting_team_name': battingTeam,
+            'bowling_team_id': '',
+            'bowling_team_name': bowlingTeam,
+            'total_runs': runs,
+            'total_wickets': wickets,
+            'legal_balls': balls,
+            'overs_formatted': oversFormatted,
+            'max_overs': maxOvers,
+            'current_run_rate': crr,
+            if (targetRuns != null) 'target_runs': targetRuns,
+            'current_striker': {
+              'player_id': '',
+              'player_name': striker,
+              'runs': 0,
+              'balls': 0,
+              'fours': 0,
+              'sixes': 0,
+              'strike_rate': 0,
+            },
+            'current_non_striker': {
+              'player_id': '',
+              'player_name': nonStriker,
+              'runs': 0,
+              'balls': 0,
+              'fours': 0,
+              'sixes': 0,
+              'strike_rate': 0,
+            },
+            'current_bowler': {
+              'player_id': '',
+              'player_name': bowler,
+              'overs_formatted': oversFormatted,
+              'legal_balls': balls,
+              'maidens': 0,
+              'runs_conceded': runs,
+              'wickets': wickets,
+              'economy': crr,
+            },
+            'partnership': {'runs': runs, 'balls': balls},
             'recent_balls': recentBalls,
+            'status': 'in_progress',
+            'last_updated': DateTime.now().toIso8601String(),
           },
           'updated_at': DateTime.now().toIso8601String(),
         }),

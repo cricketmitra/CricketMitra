@@ -22,9 +22,9 @@ interface LiveMatchCardProps {
 
 export default function LiveMatchCard({
   snapshot,
-  tournamentName = 'Sarotiya Premier League 2026',
-  roundName = 'Group Match (Live)',
-  venueName = 'Gandhi Maidan, Sarotiya',
+  tournamentName = 'CricketMitra Tournament',
+  roundName = 'Live Match',
+  venueName = 'Cricket Ground',
 }: LiveMatchCardProps) {
   const [showPoster, setShowPoster] = useState(false);
   const [showAiReport, setShowAiReport] = useState(false);

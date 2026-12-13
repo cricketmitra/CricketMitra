@@ -136,7 +136,9 @@ class TournamentModel {
   final int registeredTeamsCount;
   final String contactNumber;
   final String status;
+  final String? organizerId;
   final String? bannerUrl;
+  final String? logoUrl;
   final List<String> rules;
   final Map<String, dynamic> prizeDetails;
 
@@ -157,7 +159,9 @@ class TournamentModel {
     required this.registeredTeamsCount,
     required this.contactNumber,
     required this.status,
+    this.organizerId,
     this.bannerUrl,
+    this.logoUrl,
     this.rules = const [],
     this.prizeDetails = const {},
   });
@@ -165,6 +169,26 @@ class TournamentModel {
   bool get allowReEntry => prizeDetails['allow_team_reentry'] == true;
   bool get allowMultiTeamPlayer => prizeDetails['allow_multi_team_player'] == true;
   String get organizerUpiId => prizeDetails['organizer_upi_id']?.toString() ?? '';
+  bool get isPendingApproval {
+    final s = status.toLowerCase();
+    final a = prizeDetails['approval_state']?.toString().toLowerCase() ?? '';
+    return s == 'draft' || s == 'pending_approval' || a == 'pending_approval';
+  }
+  bool get isRejected {
+    final s = status.toLowerCase();
+    final a = prizeDetails['approval_state']?.toString().toLowerCase() ?? '';
+    return s == 'cancelled' || s == 'rejected' || a == 'rejected';
+  }
+  bool get isApprovedPublic => !isPendingApproval && !isRejected && status.toLowerCase() != 'hidden' && status.toLowerCase() != 'suspended';
+  String get statusLabel {
+    final s = status.toLowerCase();
+    if (isPendingApproval) return 'PENDING APPROVAL';
+    if (isRejected) return 'REJECTED';
+    if (s == 'registration_open') return 'ENTRIES OPEN';
+    if (s == 'published') return 'APPROVED';
+    if (s == 'ongoing') return 'LIVE NOW';
+    return s.replaceAll('_', ' ').toUpperCase();
+  }
   String get trophySummary {
     final parts = <String>[];
     final td = prizeDetails['trophy_details']?.toString().trim() ?? '';
@@ -205,7 +229,9 @@ class TournamentModel {
       registeredTeamsCount: _parseInt(j['registered_teams_count']),
       contactNumber: j['contact_number']?.toString() ?? '',
       status: j['status']?.toString() ?? 'registration_open',
+      organizerId: j['organizer_id']?.toString(),
       bannerUrl: j['banner_url']?.toString(),
+      logoUrl: j['logo_url']?.toString(),
       rules: parsedRules,
       prizeDetails: pd,
     );
@@ -223,6 +249,7 @@ class RegistrationModel {
   final int amountPaid;
   final String paymentStatus;
   final String status;
+  final String? logoUrl;
   final List<dynamic> squad;
 
   const RegistrationModel({
@@ -236,6 +263,7 @@ class RegistrationModel {
     required this.amountPaid,
     required this.paymentStatus,
     required this.status,
+    this.logoUrl,
     this.squad = const [],
   });
 
@@ -250,6 +278,7 @@ class RegistrationModel {
         amountPaid: _parseInt(j['amount_paid']),
         paymentStatus: j['payment_status']?.toString() ?? 'pending',
         status: j['status']?.toString() ?? 'pending',
+        logoUrl: j['logo_url']?.toString(),
         squad: j['squad'] is List ? j['squad'] as List<dynamic> : const [],
       );
 }
@@ -308,26 +337,31 @@ class MatchModel {
       if (aName.isEmpty) aName = parts.first.trim();
       if (bName.isEmpty && parts.length > 1) bName = parts[1].trim();
     }
-    final state = snapshot?['state'] is Map<String, dynamic>
-        ? snapshot!['state'] as Map<String, dynamic>
-        : const <String, dynamic>{};
+    final snap = snapshot?['snapshot'] is Map<String, dynamic>
+        ? snapshot!['snapshot'] as Map<String, dynamic>
+        : (snapshot?['state'] is Map<String, dynamic>
+            ? snapshot!['state'] as Map<String, dynamic>
+            : const <String, dynamic>{});
+    final strikerObj = snap['current_striker'];
+    final nonStrikerObj = snap['current_non_striker'];
+    final bowlerObj = snap['current_bowler'];
     return MatchModel(
       id: j['id']?.toString() ?? '',
       tournamentId: j['tournament_id']?.toString() ?? '',
       roundName: round.isEmpty ? 'Match Fixture' : round,
-      matchType: j['match_type']?.toString() ?? 'T20',
+      matchType: j['match_type']?.toString() ?? 'CUSTOM',
       venue: j['venue']?.toString() ?? 'Cricket Ground',
       overs: _parseInt(j['overs'], 10),
-      status: j['status']?.toString() ?? 'upcoming',
-      teamAName: aName.isEmpty ? 'Team A' : aName,
-      teamBName: bName.isEmpty ? 'Team B' : bName,
+      status: j['status']?.toString() ?? 'scheduled',
+      teamAName: aName.isEmpty ? (snap['batting_team_name']?.toString() ?? 'Team A') : aName,
+      teamBName: bName.isEmpty ? (snap['bowling_team_name']?.toString() ?? 'Team B') : bName,
       youtubeLiveUrl: j['youtube_stream_url']?.toString() ?? j['youtube_live_url']?.toString(),
-      runs: _parseInt(state['runs']),
-      wickets: _parseInt(state['wickets']),
-      balls: _parseInt(state['balls']),
-      strikerName: state['striker']?.toString() ?? 'Striker',
-      nonStrikerName: state['non_striker']?.toString() ?? 'Non-Striker',
-      bowlerName: state['bowler']?.toString() ?? 'Bowler',
+      runs: _parseInt(snap['total_runs'] ?? snap['runs']),
+      wickets: _parseInt(snap['total_wickets'] ?? snap['wickets']),
+      balls: _parseInt(snap['legal_balls'] ?? snap['balls']),
+      strikerName: (strikerObj is Map ? strikerObj['player_name'] : snap['striker'])?.toString() ?? 'Striker',
+      nonStrikerName: (nonStrikerObj is Map ? nonStrikerObj['player_name'] : snap['non_striker'])?.toString() ?? 'Non-Striker',
+      bowlerName: (bowlerObj is Map ? bowlerObj['player_name'] : snap['bowler'])?.toString() ?? 'Bowler',
     );
   }
 }

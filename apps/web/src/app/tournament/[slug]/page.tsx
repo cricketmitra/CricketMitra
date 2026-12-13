@@ -78,30 +78,63 @@ export default async function TournamentDetailPage({
 
   const tournamentMatches = matches.filter((m) => m.tournament_id === tournament.id);
 
+  const hasValidMedia = (u?: string | null) =>
+    Boolean(u && (u.startsWith('http') || u.startsWith('data:image')) && !u.includes('/favicon.svg'));
+  const hasBanner = hasValidMedia(tournament.banner_url);
+  const hasLogo = hasValidMedia(tournament.logo_url);
+  const ballLabel =
+    tournament.ball_type === 'green_tennis'
+      ? 'Green Tennis Ball'
+      : tournament.ball_type === 'red_tennis'
+      ? 'Red Tennis Ball'
+      : tournament.ball_type === 'leather_ball' || (tournament.ball_type as string) === 'leather'
+      ? 'Leather Ball'
+      : 'Tennis Ball';
+
   return (
     <div className="space-y-8 pb-16">
       {/* Tournament Hero Banner */}
-      <div className="bg-[#102D24] text-white pt-10 pb-12 px-4 sm:px-6 lg:px-8 border-b border-emerald-900">
-        <div className="max-w-7xl mx-auto space-y-4">
+      <div className="relative bg-[#102D24] text-white pt-10 pb-12 px-4 sm:px-6 lg:px-8 border-b border-emerald-900 overflow-hidden">
+        {hasBanner && (
+          <div className="absolute inset-0 opacity-25">
+            <img
+              src={tournament.banner_url!}
+              alt={tournament.name}
+              className="w-full h-full object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#102D24] via-[#102D24]/70 to-transparent" />
+          </div>
+        )}
+        <div className="relative max-w-7xl mx-auto space-y-4">
           <div className="flex flex-wrap items-center gap-2">
             <span className="bg-[#16A36A] text-white text-xs font-black px-2.5 py-0.5 rounded-full uppercase">
               {tournament.status.replace('_', ' ')}
             </span>
             <span className="bg-emerald-900 text-emerald-200 text-xs font-semibold px-2.5 py-0.5 rounded-full">
-              {tournament.format.toUpperCase()} • {tournament.match_type}
+              {tournament.format.toUpperCase()} • {tournament.overs || 10} Overs
             </span>
             <span className="bg-[#F4B942] text-[#102D24] text-xs font-bold px-2.5 py-0.5 rounded-full">
-              {tournament.ball_type === 'green_tennis' ? 'Green Tennis Ball' : 'Red Tennis Ball'}
+              {ballLabel}
             </span>
           </div>
 
-          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-white">
-            {tournament.name}
-          </h1>
-
-          <p className="text-emerald-200 text-sm sm:text-base max-w-3xl leading-relaxed">
-            {tournament.description}
-          </p>
+          <div className="flex items-center gap-4">
+            {hasLogo && (
+              <img
+                src={tournament.logo_url!}
+                alt={`${tournament.name} logo`}
+                className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover border-2 border-[#F4B942] bg-emerald-950 shrink-0 shadow-lg"
+              />
+            )}
+            <div className="space-y-1.5 min-w-0">
+              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-white">
+                {tournament.name}
+              </h1>
+              <p className="text-emerald-200 text-sm sm:text-base max-w-3xl leading-relaxed">
+                {tournament.description}
+              </p>
+            </div>
+          </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 pt-4 border-t border-emerald-800/80 text-xs sm:text-sm">
             <div className="flex items-center gap-2">
@@ -145,18 +178,23 @@ export default async function TournamentDetailPage({
             <div className="border-l border-emerald-800 md:pl-6 space-y-1">
               <div className="text-xs text-slate-300 font-bold uppercase">Runner-Up Prize</div>
               <div className="text-2xl font-black text-white">
-                ₹{tournament.prize_second ? tournament.prize_second.toLocaleString('en-IN') : '25,000'}
+                {Number(tournament.prize_second || 0) > 0
+                  ? `₹${Number(tournament.prize_second).toLocaleString('en-IN')}`
+                  : 'Declared on Ground'}
               </div>
               <div className="text-xs text-emerald-300">Second Place Trophy</div>
             </div>
 
             <div className="border-l border-emerald-800 md:pl-6 space-y-1">
-              <div className="text-xs text-slate-300 font-bold uppercase">Man of the Series &amp; Trophies</div>
+              <div className="text-xs text-slate-300 font-bold uppercase">Trophy &amp; Special Awards</div>
               <div className="text-base font-black text-amber-300">
-                {tournament.prize_details?.man_of_the_series || 'Motorcycle + Award Trophy'}
+                {tournament.prize_details?.man_of_the_series ||
+                  (tournament.prize_details as any)?.trophy_details ||
+                  tournament.prize_details?.winner_trophy ||
+                  'Winner & Runner Trophies'}
               </div>
               <div className="text-[11px] text-emerald-200">
-                Best Batter &amp; Bowler Trophies • Official Kit Included
+                Best Batter &amp; Bowler Honors • Verified Event
               </div>
             </div>
 
@@ -225,14 +263,27 @@ export default async function TournamentDetailPage({
           {approvedTeams.length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs pt-1">
               {approvedTeams.map((reg) => (
-                <div key={reg.id} className="p-3.5 rounded-2xl bg-[#F4F7F5] border border-slate-200 flex items-center justify-between gap-2">
-                  <div>
-                    <div className="font-black text-[#102D24]">{reg.team_name}</div>
-                    <div className="text-[11px] text-slate-500">
-                      Capt: {reg.captain_name} • {reg.city_village}
+                <div key={reg.id} className="p-3.5 rounded-2xl bg-[#F4F7F5] border border-slate-200 flex items-center justify-between gap-2.5">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    {hasValidMedia(reg.logo_url) ? (
+                      <img
+                        src={reg.logo_url!}
+                        alt={reg.team_name}
+                        className="w-10 h-10 rounded-xl object-cover border border-emerald-200 bg-white shrink-0"
+                      />
+                    ) : (
+                      <div className="w-10 h-10 rounded-xl bg-[#102D24] text-[#F4B942] font-black text-xs flex items-center justify-center shrink-0">
+                        {(reg.team_name || 'TM').slice(0, 2).toUpperCase()}
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <div className="font-black text-[#102D24] truncate">{reg.team_name}</div>
+                      <div className="text-[11px] text-slate-500 truncate">
+                        Capt: {reg.captain_name}{reg.city_village ? ` • ${reg.city_village}` : ''}
+                      </div>
                     </div>
                   </div>
-                  <span className="px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-800 font-black text-[10px]">
+                  <span className="px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-800 font-black text-[10px] shrink-0">
                     {reg.squad?.length || 11} Players
                   </span>
                 </div>

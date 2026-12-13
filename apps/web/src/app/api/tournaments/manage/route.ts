@@ -52,6 +52,38 @@ function getSupabaseAdminConfig() {
   return { url, key };
 }
 
+function normalizeTournamentStatus(raw?: string): string {
+  const s = (raw || '').trim().toLowerCase();
+  if (s === 'pending_approval' || s === 'pending' || s === 'draft') return 'draft';
+  if (s === 'upcoming' || s === 'published') return 'published';
+  if (s === 'approved' || s === 'registration_open') return 'registration_open';
+  if (s === 'rejected' || s === 'cancelled') return 'cancelled';
+  if (['registration_closed', 'ongoing', 'completed', 'postponed', 'hidden', 'suspended'].includes(s)) return s;
+  return 'draft';
+}
+
+function normalizeBallType(raw?: string): string {
+  const b = (raw || '').trim().toLowerCase();
+  if (b === 'leather' || b === 'leather_ball') return 'leather_ball';
+  if (b === 'red_tennis' || b === 'green_tennis' || b === 'other') return b;
+  return 'green_tennis';
+}
+
+function normalizeMatchType(raw?: string, overs?: number): string {
+  const m = (raw || '').trim().toUpperCase();
+  if (m === 'T10' || m === 'T20' || m === 'CUSTOM') return m;
+  if (overs === 10) return 'T10';
+  if (overs === 20) return 'T20';
+  return 'CUSTOM';
+}
+
+function parseNumericOrZero(val: any): number {
+  if (typeof val === 'number' && Number.isFinite(val)) return Math.max(0, Math.round(val));
+  const cleaned = String(val ?? '').replace(/[^\d.]/g, '');
+  const n = Number(cleaned);
+  return Number.isFinite(n) ? Math.max(0, Math.round(n)) : 0;
+}
+
 function sanitizePatch(raw: Record<string, any>): Record<string, any> {
   const clean: Record<string, any> = {};
   for (const [key, val] of Object.entries(raw || {})) {
@@ -59,6 +91,18 @@ function sanitizePatch(raw: Record<string, any>): Record<string, any> {
       clean[key] = val;
     }
   }
+  if ('status' in clean) clean.status = normalizeTournamentStatus(String(clean.status));
+  if ('ball_type' in clean) clean.ball_type = normalizeBallType(String(clean.ball_type));
+  if ('match_type' in clean || 'overs' in clean) {
+    clean.match_type = normalizeMatchType(
+      clean.match_type ? String(clean.match_type) : undefined,
+      Number(clean.overs) || undefined
+    );
+  }
+  if ('prize_first' in clean) clean.prize_first = parseNumericOrZero(clean.prize_first);
+  if ('prize_second' in clean) clean.prize_second = parseNumericOrZero(clean.prize_second);
+  if ('prize_third' in clean) clean.prize_third = parseNumericOrZero(clean.prize_third);
+  if ('entry_fee' in clean) clean.entry_fee = parseNumericOrZero(clean.entry_fee);
   clean.updated_at = new Date().toISOString();
   return clean;
 }
@@ -204,27 +248,33 @@ export async function POST(req: NextRequest) {
         );
       }
 
+      const normalizedStatus = normalizeTournamentStatus(status);
       const updateBody: Record<string, any> = {
-        status,
+        status: normalizedStatus,
         updated_at: new Date().toISOString(),
       };
 
-      if (prize_details_patch && typeof prize_details_patch === 'object') {
-        const existingRes = await fetch(
-          `${cfg.url}/rest/v1/tournaments?id=eq.${encodeURIComponent(id)}&select=prize_details`,
-          { headers, cache: 'no-store' }
-        );
-        if (existingRes.ok) {
-          const existingRows = await existingRes.json();
-          const currentDetails =
-            Array.isArray(existingRows) && existingRows[0]?.prize_details
-              ? existingRows[0].prize_details
-              : {};
-          updateBody.prize_details = {
-            ...currentDetails,
-            ...prize_details_patch,
-          };
-        }
+      const existingRes = await fetch(
+        `${cfg.url}/rest/v1/tournaments?id=eq.${encodeURIComponent(id)}&select=prize_details`,
+        { headers, cache: 'no-store' }
+      );
+      if (existingRes.ok) {
+        const existingRows = await existingRes.json();
+        const currentDetails =
+          Array.isArray(existingRows) && existingRows[0]?.prize_details
+            ? existingRows[0].prize_details
+            : {};
+        const derivedApproval =
+          normalizedStatus === 'draft'
+            ? 'pending_approval'
+            : normalizedStatus === 'cancelled'
+            ? 'rejected'
+            : 'approved';
+        updateBody.prize_details = {
+          ...currentDetails,
+          approval_state: derivedApproval,
+          ...(prize_details_patch && typeof prize_details_patch === 'object' ? prize_details_patch : {}),
+        };
       }
 
       const res = await fetch(`${cfg.url}/rest/v1/tournaments?id=eq.${encodeURIComponent(id)}`, {

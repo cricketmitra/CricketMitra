@@ -51,7 +51,11 @@ export default function TournamentEditModal({
     match_type: String(tournament?.match_type || 'T20'),
     overs: Number(tournament?.overs ?? pd?.overs ?? 20),
     max_overs_per_bowler: Number(pd?.max_overs_per_bowler ?? 4),
-    ball_type: String(tournament?.ball_type || tournament?.ballType || 'green_tennis'),
+    ball_type: String(
+      tournament?.ball_type === 'leather'
+        ? 'leather_ball'
+        : tournament?.ball_type || tournament?.ballType || 'green_tennis'
+    ),
     schedule_mode: String(pd?.schedule_mode || 'day_only'),
     team_limit: Number(tournament?.team_limit ?? tournament?.teamLimit ?? 16),
     max_squad_size: Number(pd?.max_squad_size ?? 15),
@@ -113,15 +117,15 @@ export default function TournamentEditModal({
       registration_start_date: form.registration_start_date,
       registration_end_date: form.registration_end_date,
       format: form.format,
-      match_type: form.match_type,
+      match_type: Number(form.overs) === 10 ? 'T10' : Number(form.overs) === 20 ? 'T20' : 'CUSTOM',
       overs: Number(form.overs) || 10,
-      ball_type: form.ball_type,
+      ball_type: form.ball_type === 'leather' ? 'leather_ball' : form.ball_type,
       team_limit: Number(form.team_limit) || 16,
       entry_fee: Number(form.entry_fee) || 0,
       prize_first: Number(form.prize_first) || 0,
       prize_second: Number(form.prize_second) || 0,
-      banner_url: form.banner_url.trim() || '/favicon.svg',
-      logo_url: form.logo_url.trim() || '/favicon.svg',
+      banner_url: form.banner_url.trim() || null,
+      logo_url: form.logo_url.trim() || null,
       rules: rulesEnArr,
       status: form.status,
       prize_details: {
@@ -458,7 +462,7 @@ export default function TournamentEditModal({
                 >
                   <option value="green_tennis">Green Tennis</option>
                   <option value="red_tennis">Red Tennis</option>
-                  <option value="leather">Leather Ball</option>
+                  <option value="leather_ball">Leather Ball</option>
                 </select>
               </div>
               <div>

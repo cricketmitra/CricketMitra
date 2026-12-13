@@ -110,6 +110,38 @@ export async function POST(req: Request) {
     fileName = sanitizeFileName(fileName);
     folder = sanitizeFolder(folder);
 
+    // 1. Primary Storage: Supabase Public Media Bucket (permanent CDN URL for Web + App)
+    const sbUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const sbKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    if (sbUrl && sbKey) {
+      try {
+        const uniquePath = `${folder}/${Date.now()}_${fileName}`;
+        const fileBuffer = Buffer.from(cleanBase64, 'base64');
+        const sbRes = await fetch(`${sbUrl}/storage/v1/object/media/${uniquePath}`, {
+          method: 'POST',
+          headers: {
+            apikey: sbKey,
+            Authorization: `Bearer ${sbKey}`,
+            'Content-Type': mimeType,
+            'x-upsert': 'true',
+          },
+          body: fileBuffer,
+        });
+        if (sbRes.ok) {
+          const publicUrl = `${sbUrl}/storage/v1/object/public/media/${uniquePath}`;
+          return NextResponse.json({
+            success: true,
+            storage: 'supabase_media',
+            url: publicUrl,
+            fileName,
+            mimeType,
+          });
+        }
+      } catch (sbErr) {
+        console.warn('[StorageUpload] Supabase media upload fallback:', sbErr);
+      }
+    }
+
     const dataUrl = `data:${mimeType};base64,${cleanBase64}`;
     const webhookUrl =
       process.env.GOOGLE_DRIVE_WEBHOOK_URL ||

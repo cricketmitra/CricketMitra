@@ -474,34 +474,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
             label: const Text('Create New Account'),
           ),
         ] else ...[
-          if (user.role == UserRole.organizer)
-            ListTile(
-              tileColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              leading: const Icon(Icons.emoji_events_outlined, color: AppColors.emerald),
-              title: const Text('Dashboard', style: TextStyle(fontWeight: FontWeight.w800)),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => widget.onOpenRoute('org_tournaments'),
-            ),
-          if (user.role == UserRole.admin)
-            ListTile(
-              tileColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              leading: const Icon(Icons.admin_panel_settings_outlined, color: AppColors.emerald),
-              title: const Text('Admin Console', style: TextStyle(fontWeight: FontWeight.w800)),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => widget.onOpenRoute('admin_overview'),
-            ),
-          if (user.role == UserRole.scorer)
-            ListTile(
-              tileColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              leading: const Icon(Icons.sports_cricket, color: AppColors.emerald),
-              title: const Text('Live Scorer Console', style: TextStyle(fontWeight: FontWeight.w800)),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => widget.onOpenRoute('scorer_console'),
-            ),
-          const SizedBox(height: 10),
           if (user.hasDualRole) ...[
             ListTile(
               tileColor: Colors.white,
