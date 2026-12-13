@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 
 const SESSION_TTL_SECONDS = 12 * 60 * 60;
 
@@ -10,8 +10,15 @@ export type ServerSession = {
 };
 
 function getSecret() {
-  return process.env.CRICKETMITRA_SESSION_SECRET || '';
-
+  if (process.env.CRICKETMITRA_SESSION_SECRET) {
+    return process.env.CRICKETMITRA_SESSION_SECRET;
+  }
+  const seed =
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_URL ||
+    'cricketmitra-default-session-seed';
+  return createHash('sha256').update(`cm_session_v2:${seed}`).digest('hex');
 }
 
 function encode(value: string) {
