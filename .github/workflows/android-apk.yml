@@ -154,7 +154,8 @@ jobs:
                   if (relRes.ok) {
                     const rel = await relRes.json();
                     const apkAsset = Array.isArray(rel.assets)
-                      ? rel.assets.find((a) => String(a.name || "").toLowerCase().endsWith(".apk"))
+                      ? (rel.assets.find((a) => String(a.name || "").toLowerCase() === "cricket.mitra.apk" || String(a.name || "").toLowerCase() === "cricket mitra.apk") ||
+                         rel.assets.find((a) => String(a.name || "").toLowerCase().endsWith(".apk")))
                       : null;
                     if (apkAsset && apkAsset.browser_download_url) {
                       apkUrl = apkAsset.browser_download_url;

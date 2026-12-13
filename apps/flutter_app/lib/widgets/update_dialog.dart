@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../core/theme.dart';
 import '../services/updater_service.dart';
 
@@ -92,6 +93,16 @@ class _UpdateDialogState extends State<UpdateDialog> {
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
             child: const Text('Later'),
+          ),
+        if (!_downloading)
+          TextButton(
+            onPressed: () async {
+              final uri = Uri.tryParse(widget.version.apkUrl);
+              if (uri != null) {
+                await launchUrl(uri, mode: LaunchMode.externalApplication);
+              }
+            },
+            child: const Text('Browser'),
           ),
         ElevatedButton(
           onPressed: _downloading ? null : _startUpdate,
