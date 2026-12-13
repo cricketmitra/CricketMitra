@@ -62,9 +62,15 @@ export default function Footer() {
               <Smartphone className="w-4 h-4 text-[#F4B942]" />
               <span>Download Android App v2.0</span>
             </Link>
-            <div className="flex items-center gap-1.5 text-[11px] text-emerald-300/70">
-              <ShieldCheck className="w-3.5 h-3.5 text-[#16A36A]" />
-              <span>© {new Date().getFullYear()} CricketMitra. All rights reserved.</span>
+            <div className="space-y-1">
+              <div className="flex items-center gap-1.5 text-[11px] text-emerald-300/70">
+                <ShieldCheck className="w-3.5 h-3.5 text-[#16A36A]" />
+                <span>© {new Date().getFullYear()} CricketMitra. All rights reserved.</span>
+              </div>
+              <p className="text-[11px] font-semibold text-emerald-100/90">
+                Developed &amp; Designed by{' '}
+                <span className="text-[#F4B942] font-extrabold">Muzaffar Iqbal Ishaati</span>
+              </p>
             </div>
           </div>
         </div>

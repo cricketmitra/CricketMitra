@@ -479,7 +479,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               tileColor: Colors.white,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
               leading: const Icon(Icons.emoji_events_outlined, color: AppColors.emerald),
-              title: const Text('Organizer Hub', style: TextStyle(fontWeight: FontWeight.w800)),
+              title: const Text('Dashboard', style: TextStyle(fontWeight: FontWeight.w800)),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => widget.onOpenRoute('org_tournaments'),
             ),
@@ -546,6 +546,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
             label: const Text('Sign Out'),
           ),
         ],
+        const SizedBox(height: 20),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: AppColors.emeraldDark,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: const Column(
+            children: [
+              Text(
+                'Developed & Designed by',
+                style: TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w600),
+              ),
+              SizedBox(height: 2),
+              Text(
+                'Muzaffar Iqbal Ishaati',
+                style: TextStyle(color: AppColors.gold, fontSize: 13, fontWeight: FontWeight.w900),
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }

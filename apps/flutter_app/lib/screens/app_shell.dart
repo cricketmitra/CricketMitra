@@ -581,14 +581,14 @@ class _AppShellState extends State<AppShell> {
             const Divider(color: Colors.white12, height: 16),
             _drawerTile(
               icon: Icons.person_rounded,
-              label: user == null ? 'Login / Register' : 'Profile & Settings',
+              label: role == UserRole.spectator ? 'Login / Register' : 'Profile & Settings',
               selected: _activeRoute == null && _tabIndex == 4,
               onTap: () {
                 Navigator.pop(context);
                 _navigateTab(4);
               },
             ),
-            if (user != null)
+            if (role != UserRole.spectator)
               _drawerTile(
                 icon: Icons.logout_rounded,
                 label: 'Sign Out',
@@ -603,6 +603,24 @@ class _AppShellState extends State<AppShell> {
                   });
                 },
               ),
+            const SizedBox(height: 18),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Developed & Designed by',
+                    style: TextStyle(color: Colors.white54, fontSize: 10, fontWeight: FontWeight.w600),
+                  ),
+                  SizedBox(height: 2),
+                  Text(
+                    'Muzaffar Iqbal Ishaati',
+                    style: TextStyle(color: AppColors.gold, fontSize: 12, fontWeight: FontWeight.w800),
+                  ),
+                ],
+              ),
+            ),
           ],
         ),
       ),
