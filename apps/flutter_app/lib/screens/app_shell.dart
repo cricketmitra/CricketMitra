@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
 import '../services/auth_service.dart';
+import '../services/supabase_service.dart';
 import '../services/updater_service.dart';
 import '../widgets/update_dialog.dart';
 import 'admin_hub_screen.dart';
@@ -278,6 +279,51 @@ class _AppShellState extends State<AppShell> {
                       ),
                     ),
                   ),
+                IconButton(
+                  icon: const Icon(Icons.notifications_outlined, size: 20),
+                  tooltip: 'Notifications',
+                  onPressed: () async {
+                    final tournaments = await SupabaseService.instance.fetchTournaments(includeDrafts: false);
+                    final matches = await SupabaseService.instance.fetchMatches();
+                    if (!context.mounted) return;
+                    showModalBottomSheet<void>(
+                      context: context,
+                      shape: const RoundedRectangleBorder(
+                        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+                      ),
+                      builder: (_) => Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text('Live Activity & Updates', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+                            const SizedBox(height: 10),
+                            if (tournaments.isEmpty && matches.isEmpty)
+                              const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 20),
+                                child: Text('Abhi koi naya notification nahi hai.', style: TextStyle(color: AppColors.textMuted)),
+                              )
+                            else ...[
+                              ...tournaments.take(3).map((t) => ListTile(
+                                    dense: true,
+                                    leading: const Icon(Icons.emoji_events, color: AppColors.emerald),
+                                    title: Text(t.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                                    subtitle: Text('${t.venueName} • Entry ₹${t.entryFee}', style: const TextStyle(fontSize: 11)),
+                                  )),
+                              ...matches.take(3).map((m) => ListTile(
+                                    dense: true,
+                                    leading: const Icon(Icons.sports_cricket, color: AppColors.gold),
+                                    title: Text('${m.teamAName} vs ${m.teamBName}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                                    subtitle: Text('${m.status.toUpperCase()} • ${m.runs}/${m.wickets} (${m.oversFormatted})', style: const TextStyle(fontSize: 11)),
+                                  )),
+                            ],
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
                 IconButton(
                   icon: const Icon(Icons.system_update_rounded, size: 20),
                   tooltip: 'Check App Update',

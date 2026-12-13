@@ -29,6 +29,8 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
   final _cityCtrl = TextEditingController();
   final _utrCtrl = TextEditingController();
   final _amountCtrl = TextEditingController();
+  final _squadPlayerCtrl = TextEditingController();
+  final List<String> _squadPlayers = [];
   bool _submitting = false;
 
   @override
@@ -47,6 +49,7 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
     _cityCtrl.dispose();
     _utrCtrl.dispose();
     _amountCtrl.dispose();
+    _squadPlayerCtrl.dispose();
     super.dispose();
   }
 
@@ -81,6 +84,7 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
       cityVillage: _cityCtrl.text,
       utrNumber: _utrCtrl.text,
       amountPaid: int.tryParse(_amountCtrl.text.trim()) ?? 0,
+      squad: _squadPlayers.map((name) => {'name': name, 'role': 'Player'}).toList(),
     );
     if (!mounted) return;
     setState(() => _submitting = false);
@@ -89,6 +93,7 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
       _teamNameCtrl.clear();
       _utrCtrl.clear();
       _amountCtrl.clear();
+      _squadPlayers.clear();
       setState(() => _showJoinForm = false);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Team registration submitted for Organizer approval!')),
@@ -175,6 +180,43 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
                     keyboardType: TextInputType.number,
                     decoration: const InputDecoration(labelText: 'Amount Paid (₹)', hintText: 'Enter paid amount (0 if paying on ground)'),
                   ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _squadPlayerCtrl,
+                          decoration: const InputDecoration(labelText: 'Add Squad Player', hintText: 'Player full name'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      OutlinedButton(
+                        onPressed: () {
+                          final p = _squadPlayerCtrl.text.trim();
+                          if (p.isNotEmpty && !_squadPlayers.contains(p)) {
+                            setState(() {
+                              _squadPlayers.add(p);
+                              _squadPlayerCtrl.clear();
+                            });
+                          }
+                        },
+                        child: const Text('+ Add'),
+                      ),
+                    ],
+                  ),
+                  if (_squadPlayers.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: _squadPlayers
+                          .map((p) => InputChip(
+                                label: Text(p, style: const TextStyle(fontSize: 11)),
+                                onDeleted: () => setState(() => _squadPlayers.remove(p)),
+                              ))
+                          .toList(),
+                    ),
+                  ],
                   const SizedBox(height: 16),
                   ElevatedButton(
                     onPressed: _submitting ? null : _submitJoin,

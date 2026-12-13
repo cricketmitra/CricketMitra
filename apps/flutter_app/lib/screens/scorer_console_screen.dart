@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
 import '../services/supabase_service.dart';
@@ -12,6 +14,7 @@ class ScorerConsoleScreen extends StatefulWidget {
 
 class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
   bool _loading = true;
+  bool _hasPendingSync = false;
   List<MatchModel> _matches = [];
   MatchModel? _active;
   int _runs = 0;
@@ -67,7 +70,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       _recentBalls.insert(0, tag);
       if (_recentBalls.length > 12) _recentBalls.removeLast();
     });
-    await SupabaseService.instance.syncScoreSnapshot(
+    final ok = await SupabaseService.instance.syncScoreSnapshot(
       matchId: _active!.id,
       runs: _runs,
       wickets: _wickets,
@@ -77,6 +80,25 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       bowler: _bowlerCtrl.text.trim(),
       recentBalls: _recentBalls,
     );
+    final prefs = await SharedPreferences.getInstance();
+    if (!ok) {
+      await prefs.setString(
+        'pending_score_${_active!.id}',
+        jsonEncode({
+          'runs': _runs,
+          'wickets': _wickets,
+          'balls': _balls,
+          'striker': _strikerCtrl.text.trim(),
+          'nonStriker': _nonStrikerCtrl.text.trim(),
+          'bowler': _bowlerCtrl.text.trim(),
+          'recentBalls': _recentBalls,
+        }),
+      );
+      if (mounted) setState(() => _hasPendingSync = true);
+    } else {
+      await prefs.remove('pending_score_${_active!.id}');
+      if (mounted && _hasPendingSync) setState(() => _hasPendingSync = false);
+    }
   }
 
   @override
@@ -100,6 +122,12 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
+              if (_hasPendingSync)
+                ActionChip(
+                  backgroundColor: const Color(0xFFFEF3C7),
+                  label: const Text('Offline • Sync', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: AppColors.warning)),
+                  onPressed: () => _recordBall(addRuns: 0, isExtra: true, tag: 'SYNC'),
+                ),
             ],
           ),
           const SizedBox(height: 12),
