@@ -309,13 +309,39 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
               ),
               const Spacer(),
               IconButton(
+                tooltip: 'Share on WhatsApp',
+                onPressed: () {
+                  final msg = '🏆 *${t.name}*\n'
+                      '📍 ${t.venueName}\n'
+                      '🥇 1st Prize: ₹${t.prizeFirst} | 🥈 2nd Prize: ₹${t.prizeSecond}\n'
+                      '${t.trophySummary.isNotEmpty ? '🏆 ${t.trophySummary}\n' : ''}'
+                      '💰 Entry Fee: ₹${t.entryFee} • ${t.overs} Overs\n'
+                      'Join on CricketMitra: https://cricketmitra.vercel.app/tournaments';
+                  launchUrl(Uri.parse('https://wa.me/?text=${Uri.encodeComponent(msg)}'), mode: LaunchMode.externalApplication);
+                },
+                icon: const Icon(Icons.chat_outlined, color: AppColors.emerald),
+              ),
+              IconButton(
                 onPressed: () => Share.share(
-                  '${t.name}\nVenue: ${t.venueName}\nOvers: ${t.overs} • 1st Prize: ₹${t.prizeFirst}\nJoin on CricketMitra: https://cricketmitra.vercel.app/tournaments',
+                  '${t.name}\nVenue: ${t.venueName}\nOvers: ${t.overs} • 1st Prize: ₹${t.prizeFirst} • 2nd Prize: ₹${t.prizeSecond}\nJoin on CricketMitra: https://cricketmitra.vercel.app/tournaments',
                 ),
                 icon: const Icon(Icons.share_outlined, color: AppColors.emeraldDark),
               ),
             ],
           ),
+          if (t.bannerUrl != null && t.bannerUrl!.startsWith('http')) ...[
+            const SizedBox(height: 8),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: Image.network(
+                t.bannerUrl!,
+                height: 160,
+                width: double.infinity,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+              ),
+            ),
+          ],
           const SizedBox(height: 10),
           Container(
             padding: const EdgeInsets.all(18),

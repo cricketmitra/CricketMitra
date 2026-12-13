@@ -993,7 +993,22 @@ export default function UnifiedDashboardPage() {
                                 • Paid: ₹{r.amount_paid || 0}
                               </p>
                             </div>
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <a
+                                href={`https://wa.me/${
+                                  (r.captain_phone || '').replace(/\D/g, '').length === 10
+                                    ? '91' + (r.captain_phone || '').replace(/\D/g, '')
+                                    : (r.captain_phone || '').replace(/\D/g, '')
+                                }?text=${encodeURIComponent(
+                                  `🏏 *CricketMitra Team Update*\n\n*Team:* ${r.team_name}\n*Captain:* ${r.captain_name || 'Captain'}\n*Status:* ${(r.status || 'pending').toUpperCase()}\n*Paid:* ₹${r.amount_paid || 0}\n*UTR:* ${r.utr_number || 'Pay on Ground'}\n\nPortal: ${typeof window !== 'undefined' ? window.location.origin : 'https://cricketmitra.vercel.app'}/tournaments`
+                                )}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-50 text-[#16A36A] border border-emerald-200 text-xs font-bold"
+                              >
+                                <Share2 className="w-3.5 h-3.5" />
+                                WhatsApp Captain
+                              </a>
                               {r.status !== 'approved' && (
                                 <button
                                   type="button"

@@ -739,8 +739,32 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                           const SizedBox(height: 4),
                           Text('Captain: ${r.captainName} (${r.captainPhone}) • UTR: ${r.utrNumber.isEmpty ? 'Cash' : r.utrNumber}', style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
                           const SizedBox(height: 8),
-                          Row(
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 6,
+                            crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
+                              OutlinedButton.icon(
+                                onPressed: () {
+                                  final digits = r.captainPhone.replaceAll(RegExp(r'\D'), '');
+                                  final phone = digits.length == 10 ? '91$digits' : digits;
+                                  final msg = '🏏 *CricketMitra Team Update*\n\n'
+                                      'Team: ${r.teamName}\n'
+                                      'Captain: ${r.captainName}\n'
+                                      'Status: ${r.status.toUpperCase()}\n'
+                                      'Paid: ₹${r.amountPaid}\n'
+                                      'UTR: ${r.utrNumber.isEmpty ? 'Cash on Ground' : r.utrNumber}\n'
+                                      'Portal: https://cricketmitra.vercel.app/tournaments';
+                                  final uri = Uri.parse(
+                                    phone.isNotEmpty
+                                        ? 'https://wa.me/$phone?text=${Uri.encodeComponent(msg)}'
+                                        : 'https://wa.me/?text=${Uri.encodeComponent(msg)}',
+                                  );
+                                  launchUrl(uri, mode: LaunchMode.externalApplication);
+                                },
+                                icon: const Icon(Icons.share_outlined, size: 15),
+                                label: const Text('WhatsApp Captain'),
+                              ),
                               if (r.status != 'approved')
                                 ElevatedButton(
                                   onPressed: () async {
@@ -749,7 +773,6 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                                   },
                                   child: const Text('Approve'),
                                 ),
-                              const SizedBox(width: 8),
                               if (r.status != 'rejected')
                                 OutlinedButton(
                                   onPressed: () async {
@@ -758,7 +781,6 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                                   },
                                   child: const Text('Reject'),
                                 ),
-                              const Spacer(),
                               Text(r.status.toUpperCase(), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
                             ],
                           ),

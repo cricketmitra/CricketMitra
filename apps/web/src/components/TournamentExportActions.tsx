@@ -36,7 +36,7 @@ export default function TournamentExportActions({
       <rect x="16" y="16" width="768" height="428" rx="18" fill="none" stroke="#F4B942" stroke-width="3"/>
       <text x="60" y="70" fill="#16A36A" font-size="16" font-weight="900" font-family="sans-serif">CRICKETMITRA OFFICIAL TOURNAMENT</text>
       <text x="60" y="115" fill="#FFFFFF" font-size="32" font-weight="900" font-family="sans-serif">${tournament.name.replace(/&/g, '&amp;')}</text>
-      <text x="60" y="150" fill="#F4B942" font-size="18" font-weight="bold" font-family="sans-serif">1st Prize: Rs. ${tournament.prize_first.toLocaleString('en-IN')} | Venue: ${tournament.venue_name.replace(/&/g, '&amp;')}</text>
+      <text x="60" y="150" fill="#F4B942" font-size="18" font-weight="bold" font-family="sans-serif">1st Prize: Rs. ${tournament.prize_first.toLocaleString('en-IN')} | 2nd Prize: Rs. ${(tournament.prize_second || 0).toLocaleString('en-IN')} | Entry: Rs. ${tournament.entry_fee.toLocaleString('en-IN')}</text>
       <text x="60" y="185" fill="#A7F3D0" font-size="14" font-family="sans-serif">${tournament.start_date} to ${tournament.end_date} • ${tournament.overs} Overs</text>
       <line x1="60" y1="210" x2="740" y2="210" stroke="#16A36A" stroke-width="2"/>
       ${matchLines || '<text x="60" y="255" fill="#E2E8F0" font-size="16" font-family="sans-serif">Registrations Open Now!</text>'}
@@ -59,9 +59,20 @@ export default function TournamentExportActions({
         onClick={() => window.print()}
         className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white hover:bg-slate-100 text-[#102D24] border border-slate-200 text-xs font-black shadow-sm transition-colors"
       >
-        <FileText size={15} className="text-[#16A36A]" />
-        <span>Download Fixtures PDF</span>
+        <FileText className="w-3.5 h-3.5 text-[#16A36A]" />
+        <span>Print / Save PDF</span>
       </button>
+      <a
+        href={`https://wa.me/?text=${encodeURIComponent(
+          `🏆 *${tournament.name}*\n📍 ${tournament.venue_name}\n🥇 1st Prize: ₹${tournament.prize_first} | 🥈 2nd Prize: ₹${tournament.prize_second || 0}\n💰 Entry Fee: ₹${tournament.entry_fee} • ${tournament.overs} Overs\n\nRegister Your Team: ${registerUrl}`
+        )}`}
+        target="_blank"
+        rel="noreferrer"
+        className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#16A36A] hover:bg-[#128254] text-white text-xs font-black shadow-sm transition-colors"
+      >
+        <Share2 className="w-3.5 h-3.5" />
+        <span>WhatsApp Share</span>
+      </a>
 
       <button
         type="button"
