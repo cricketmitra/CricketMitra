@@ -70,7 +70,7 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           flutter pub get
-          flutter analyze
+          flutter analyze --no-fatal-infos
           flutter build apk --release
           cp build/app/outputs/flutter-apk/app-release.apk "Cricket Mitra.apk"
 

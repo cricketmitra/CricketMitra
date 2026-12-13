@@ -187,7 +187,7 @@ class _AppShellState extends State<AppShell> {
       listenable: AuthService.instance,
       builder: (context, _) {
         final user = AuthService.instance.user;
-        final role = user?.role ?? UserRole.spectator;
+        final role = user.role;
 
         return PopScope(
           canPop: false,
@@ -238,7 +238,7 @@ class _AppShellState extends State<AppShell> {
                 ],
               ),
               actions: [
-                if (user != null)
+                if (role != UserRole.spectator)
                   Container(
                     margin: const EdgeInsets.only(right: 6),
                     padding: const EdgeInsets.symmetric(
