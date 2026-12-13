@@ -181,6 +181,103 @@ class _AppShellState extends State<AppShell> {
     return true;
   }
 
+  Widget _buildRoleBottomNav(UserRole role) {
+    if (role == UserRole.admin) {
+      int idx = 0;
+      if (_activeRoute == 'admin_overview') idx = 1;
+      if (_activeRoute == 'admin_tournaments') idx = 2;
+      if (_activeRoute == 'admin_users') idx = 3;
+      if (_activeRoute == null && _tabIndex == 4) idx = 4;
+      return NavigationBar(
+        selectedIndex: idx,
+        backgroundColor: AppColors.surface,
+        indicatorColor: AppColors.emerald.withValues(alpha: 0.14),
+        onDestinationSelected: (i) {
+          if (i == 0) _navigateTab(0);
+          if (i == 1) _openRoute('admin_overview');
+          if (i == 2) _openRoute('admin_tournaments');
+          if (i == 3) _openRoute('admin_users');
+          if (i == 4) _navigateTab(4);
+        },
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded, color: AppColors.emerald), label: 'Home'),
+          NavigationDestination(icon: Icon(Icons.admin_panel_settings_outlined), selectedIcon: Icon(Icons.admin_panel_settings_rounded, color: AppColors.emerald), label: 'Admin'),
+          NavigationDestination(icon: Icon(Icons.fact_check_outlined), selectedIcon: Icon(Icons.fact_check_rounded, color: AppColors.emerald), label: 'Approve'),
+          NavigationDestination(icon: Icon(Icons.manage_accounts_outlined), selectedIcon: Icon(Icons.manage_accounts_rounded, color: AppColors.emerald), label: 'Users'),
+          NavigationDestination(icon: Icon(Icons.person_outline_rounded), selectedIcon: Icon(Icons.person_rounded, color: AppColors.emerald), label: 'Account'),
+        ],
+      );
+    }
+
+    if (role == UserRole.organizer) {
+      int idx = 0;
+      if (_activeRoute == 'org_overview' || _activeRoute == 'org_tournaments') idx = 1;
+      if (_activeRoute == 'org_approvals') idx = 2;
+      if (_activeRoute == 'org_matches') idx = 3;
+      if (_activeRoute == null && _tabIndex == 4) idx = 4;
+      return NavigationBar(
+        selectedIndex: idx,
+        backgroundColor: AppColors.surface,
+        indicatorColor: AppColors.emerald.withValues(alpha: 0.14),
+        onDestinationSelected: (i) {
+          if (i == 0) _navigateTab(0);
+          if (i == 1) _openRoute('org_overview');
+          if (i == 2) _openRoute('org_approvals');
+          if (i == 3) _openRoute('org_matches');
+          if (i == 4) _navigateTab(4);
+        },
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded, color: AppColors.emerald), label: 'Home'),
+          NavigationDestination(icon: Icon(Icons.dashboard_outlined), selectedIcon: Icon(Icons.dashboard_rounded, color: AppColors.emerald), label: 'Console'),
+          NavigationDestination(icon: Icon(Icons.verified_user_outlined), selectedIcon: Icon(Icons.verified_user_rounded, color: AppColors.emerald), label: 'Approvals'),
+          NavigationDestination(icon: Icon(Icons.calendar_month_outlined), selectedIcon: Icon(Icons.calendar_month_rounded, color: AppColors.emerald), label: 'Matches'),
+          NavigationDestination(icon: Icon(Icons.person_outline_rounded), selectedIcon: Icon(Icons.person_rounded, color: AppColors.emerald), label: 'Account'),
+        ],
+      );
+    }
+
+    if (role == UserRole.scorer) {
+      int idx = 0;
+      if (_activeRoute == null && _tabIndex == 1) idx = 1;
+      if (_activeRoute == 'scorer_console') idx = 2;
+      if (_activeRoute == null && _tabIndex == 2) idx = 3;
+      if (_activeRoute == null && _tabIndex == 4) idx = 4;
+      return NavigationBar(
+        selectedIndex: idx,
+        backgroundColor: AppColors.surface,
+        indicatorColor: AppColors.emerald.withValues(alpha: 0.14),
+        onDestinationSelected: (i) {
+          if (i == 0) _navigateTab(0);
+          if (i == 1) _navigateTab(1);
+          if (i == 2) _openRoute('scorer_console');
+          if (i == 3) _navigateTab(2);
+          if (i == 4) _navigateTab(4);
+        },
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded, color: AppColors.emerald), label: 'Home'),
+          NavigationDestination(icon: Icon(Icons.emoji_events_outlined), selectedIcon: Icon(Icons.emoji_events_rounded, color: AppColors.emerald), label: 'Events'),
+          NavigationDestination(icon: Icon(Icons.scoreboard_outlined), selectedIcon: Icon(Icons.scoreboard_rounded, color: AppColors.emerald), label: 'Scorer'),
+          NavigationDestination(icon: Icon(Icons.sensors_outlined), selectedIcon: Icon(Icons.sensors_rounded, color: AppColors.emerald), label: 'Live'),
+          NavigationDestination(icon: Icon(Icons.person_outline_rounded), selectedIcon: Icon(Icons.person_rounded, color: AppColors.emerald), label: 'Account'),
+        ],
+      );
+    }
+
+    return NavigationBar(
+      selectedIndex: _activeRoute == null ? _tabIndex : 4,
+      backgroundColor: AppColors.surface,
+      indicatorColor: AppColors.emerald.withValues(alpha: 0.14),
+      onDestinationSelected: _navigateTab,
+      destinations: const [
+        NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded, color: AppColors.emerald), label: 'Home'),
+        NavigationDestination(icon: Icon(Icons.emoji_events_outlined), selectedIcon: Icon(Icons.emoji_events_rounded, color: AppColors.emerald), label: 'Events'),
+        NavigationDestination(icon: Icon(Icons.sensors_outlined), selectedIcon: Icon(Icons.sensors_rounded, color: AppColors.emerald), label: 'Live'),
+        NavigationDestination(icon: Icon(Icons.leaderboard_outlined), selectedIcon: Icon(Icons.leaderboard_rounded, color: AppColors.emerald), label: 'Rankings'),
+        NavigationDestination(icon: Icon(Icons.person_outline_rounded), selectedIcon: Icon(Icons.person_rounded, color: AppColors.emerald), label: 'Account'),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -287,45 +384,7 @@ class _AppShellState extends State<AppShell> {
             ),
             drawer: _buildDrawer(context, user, role),
             body: SafeArea(child: _buildBody()),
-            bottomNavigationBar: NavigationBar(
-              selectedIndex: _activeRoute == null ? _tabIndex : 4,
-              backgroundColor: AppColors.surface,
-              indicatorColor: AppColors.emerald.withValues(alpha: 0.14),
-              onDestinationSelected: _navigateTab,
-              destinations: const [
-                NavigationDestination(
-                  icon: Icon(Icons.home_outlined),
-                  selectedIcon: Icon(Icons.home_rounded, color: AppColors.emerald),
-                  label: 'Home',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.emoji_events_outlined),
-                  selectedIcon: Icon(
-                    Icons.emoji_events_rounded,
-                    color: AppColors.emerald,
-                  ),
-                  label: 'Events',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.sensors_outlined),
-                  selectedIcon: Icon(Icons.sensors_rounded, color: AppColors.emerald),
-                  label: 'Live',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.leaderboard_outlined),
-                  selectedIcon: Icon(
-                    Icons.leaderboard_rounded,
-                    color: AppColors.emerald,
-                  ),
-                  label: 'Rankings',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.person_outline_rounded),
-                  selectedIcon: Icon(Icons.person_rounded, color: AppColors.emerald),
-                  label: 'Account',
-                ),
-              ],
-            ),
+            bottomNavigationBar: _buildRoleBottomNav(role),
           ),
         );
       },

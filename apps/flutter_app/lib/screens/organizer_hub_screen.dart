@@ -199,6 +199,70 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
     );
   }
 
+  void _openEditTournament(TournamentModel t) {
+    final nameCtrl = TextEditingController(text: t.name);
+    final venueCtrl = TextEditingController(text: t.venueName);
+    final oversCtrl = TextEditingController(text: '${t.overs}');
+    final feeCtrl = TextEditingController(text: '${t.entryFee}');
+    final p1Ctrl = TextEditingController(text: '${t.prizeFirst}');
+    final p2Ctrl = TextEditingController(text: '${t.prizeSecond}');
+    final trophyCtrl = TextEditingController(text: t.trophySummary);
+
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Edit Tournament', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Tournament Name')),
+              const SizedBox(height: 8),
+              TextField(controller: venueCtrl, decoration: const InputDecoration(labelText: 'Venue')),
+              const SizedBox(height: 8),
+              TextField(controller: oversCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Overs')),
+              const SizedBox(height: 8),
+              TextField(controller: feeCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Entry Fee (₹)')),
+              const SizedBox(height: 8),
+              TextField(controller: p1Ctrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: '1st Prize (₹)')),
+              const SizedBox(height: 8),
+              TextField(controller: p2Ctrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: '2nd Prize (₹)')),
+              const SizedBox(height: 8),
+              TextField(controller: trophyCtrl, decoration: const InputDecoration(labelText: 'Trophy & Awards Details')),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () async {
+              final p1 = int.tryParse(p1Ctrl.text.trim()) ?? t.prizeFirst;
+              final p2 = int.tryParse(p2Ctrl.text.trim()) ?? t.prizeSecond;
+              final nextDetails = Map<String, dynamic>.from(t.prizeDetails);
+              nextDetails['first_prize'] = p1;
+              nextDetails['second_prize'] = p2;
+              nextDetails['trophy_details'] = trophyCtrl.text.trim();
+              final ok = await SupabaseService.instance.updateTournament(t.id, {
+                'name': nameCtrl.text.trim(),
+                'venue_name': venueCtrl.text.trim(),
+                'overs': int.tryParse(oversCtrl.text.trim()) ?? t.overs,
+                'entry_fee': int.tryParse(feeCtrl.text.trim()) ?? t.entryFee,
+                'prize_first': p1,
+                'prize_second': p2,
+                'prize_details': nextDetails,
+              });
+              if (!ctx.mounted) return;
+              Navigator.pop(ctx);
+              _snack(ok ? 'Tournament updated!' : 'Update failed');
+              if (ok) _load(silent: true);
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _snack(String msg) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
@@ -466,10 +530,53 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
           ..._tournaments.map(
             (t) => Card(
               margin: const EdgeInsets.only(bottom: 10),
-              child: ListTile(
-                title: Text(t.name, style: const TextStyle(fontWeight: FontWeight.w800)),
-                subtitle: Text('${t.venueName} • ${t.overs} Ov • ${t.status.toUpperCase()}', style: const TextStyle(fontSize: 11)),
-                trailing: Text('₹${t.entryFee}', style: const TextStyle(fontWeight: FontWeight.w900, color: AppColors.emerald)),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(t.name, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+                        ),
+                        Text('Entry ₹${t.entryFee}', style: const TextStyle(fontWeight: FontWeight.w900, color: AppColors.emerald, fontSize: 12)),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text('${t.venueName} • ${t.overs} Ov • ${t.status.toUpperCase()}', style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+                    const SizedBox(height: 4),
+                    Text(
+                      '1st: ₹${t.prizeFirst} • 2nd: ₹${t.prizeSecond}${t.trophySummary.isNotEmpty ? ' • 🏆 ${t.trophySummary}' : ''}',
+                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.emeraldDark),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        OutlinedButton.icon(
+                          onPressed: () => _openEditTournament(t),
+                          icon: const Icon(Icons.edit_outlined, size: 15),
+                          label: const Text('Edit'),
+                        ),
+                        const SizedBox(width: 8),
+                        OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(foregroundColor: AppColors.danger),
+                          onPressed: () async {
+                            final ok = await SupabaseService.instance.deleteTournament(t.id);
+                            if (ok) {
+                              _snack('Tournament deleted');
+                              _load(silent: true);
+                            } else {
+                              _snack('Delete failed');
+                            }
+                          },
+                          icon: const Icon(Icons.delete_outline, size: 15),
+                          label: const Text('Delete'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

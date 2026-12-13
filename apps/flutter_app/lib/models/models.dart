@@ -1,3 +1,10 @@
+int _parseInt(dynamic v, [int fallback = 0]) {
+  if (v == null) return fallback;
+  if (v is int) return v;
+  if (v is double) return v.round();
+  return (double.tryParse(v.toString().trim()) ?? fallback.toDouble()).round();
+}
+
 enum UserRole {
   spectator,
   player,
@@ -158,6 +165,16 @@ class TournamentModel {
   bool get allowReEntry => prizeDetails['allow_team_reentry'] == true;
   bool get allowMultiTeamPlayer => prizeDetails['allow_multi_team_player'] == true;
   String get organizerUpiId => prizeDetails['organizer_upi_id']?.toString() ?? '';
+  String get trophySummary {
+    final parts = <String>[];
+    final td = prizeDetails['trophy_details']?.toString().trim() ?? '';
+    final wt = prizeDetails['winner_trophy']?.toString().trim() ?? '';
+    final mos = prizeDetails['man_of_the_series']?.toString().trim() ?? '';
+    if (td.isNotEmpty) parts.add(td);
+    if (wt.isNotEmpty && !td.contains(wt)) parts.add(wt);
+    if (mos.isNotEmpty && !td.contains(mos)) parts.add('MOS: $mos');
+    return parts.join(' • ');
+  }
 
   factory TournamentModel.fromJson(Map<String, dynamic> j) {
     final pd = (j['prize_details'] is Map<String, dynamic>)
@@ -174,15 +191,18 @@ class TournamentModel {
       venueName: j['venue_name']?.toString() ?? 'Local Ground',
       startDate: j['start_date']?.toString() ?? '',
       endDate: j['end_date']?.toString() ?? '',
-      overs: int.tryParse(j['overs']?.toString() ?? '10') ?? 10,
+      overs: _parseInt(j['overs'], 10),
       ballType: j['ball_type']?.toString() ?? 'green_tennis',
       matchType: j['match_type']?.toString() ?? 'T20',
-      entryFee: int.tryParse(j['entry_fee']?.toString() ?? '0') ?? 0,
-      prizeFirst: int.tryParse(j['prize_first']?.toString() ?? '0') ?? 0,
-      prizeSecond: int.tryParse(j['prize_second']?.toString() ?? '0') ?? 0,
-      teamLimit: int.tryParse(j['team_limit']?.toString() ?? '16') ?? 16,
-      registeredTeamsCount:
-          int.tryParse(j['registered_teams_count']?.toString() ?? '0') ?? 0,
+      entryFee: _parseInt(j['entry_fee']),
+      prizeFirst: _parseInt(j['prize_first']) > 0
+          ? _parseInt(j['prize_first'])
+          : _parseInt(pd['first_prize']),
+      prizeSecond: _parseInt(j['prize_second']) > 0
+          ? _parseInt(j['prize_second'])
+          : _parseInt(pd['second_prize']),
+      teamLimit: _parseInt(j['team_limit'], 16),
+      registeredTeamsCount: _parseInt(j['registered_teams_count']),
       contactNumber: j['contact_number']?.toString() ?? '',
       status: j['status']?.toString() ?? 'registration_open',
       bannerUrl: j['banner_url']?.toString(),
@@ -227,7 +247,7 @@ class RegistrationModel {
         captainPhone: j['captain_phone']?.toString() ?? '',
         cityVillage: j['city_village']?.toString() ?? '',
         utrNumber: j['utr_number']?.toString() ?? '',
-        amountPaid: int.tryParse(j['amount_paid']?.toString() ?? '0') ?? 0,
+        amountPaid: _parseInt(j['amount_paid']),
         paymentStatus: j['payment_status']?.toString() ?? 'pending',
         status: j['status']?.toString() ?? 'pending',
         squad: j['squad'] is List ? j['squad'] as List<dynamic> : const [],
@@ -297,14 +317,14 @@ class MatchModel {
       roundName: round.isEmpty ? 'Match Fixture' : round,
       matchType: j['match_type']?.toString() ?? 'T20',
       venue: j['venue']?.toString() ?? 'Cricket Ground',
-      overs: int.tryParse(j['overs']?.toString() ?? '10') ?? 10,
+      overs: _parseInt(j['overs'], 10),
       status: j['status']?.toString() ?? 'upcoming',
       teamAName: aName.isEmpty ? 'Team A' : aName,
       teamBName: bName.isEmpty ? 'Team B' : bName,
-      youtubeLiveUrl: j['youtube_live_url']?.toString(),
-      runs: int.tryParse(state['runs']?.toString() ?? '0') ?? 0,
-      wickets: int.tryParse(state['wickets']?.toString() ?? '0') ?? 0,
-      balls: int.tryParse(state['balls']?.toString() ?? '0') ?? 0,
+      youtubeLiveUrl: j['youtube_stream_url']?.toString() ?? j['youtube_live_url']?.toString(),
+      runs: _parseInt(state['runs']),
+      wickets: _parseInt(state['wickets']),
+      balls: _parseInt(state['balls']),
       strikerName: state['striker']?.toString() ?? 'Striker',
       nonStrikerName: state['non_striker']?.toString() ?? 'Non-Striker',
       bowlerName: state['bowler']?.toString() ?? 'Bowler',
@@ -341,9 +361,9 @@ class PlayerModel {
         playingRole: j['playing_role']?.toString() ?? j['role']?.toString() ?? 'All-Rounder',
         city: j['city']?.toString() ?? '',
         phone: j['phone']?.toString() ?? '',
-        matches: int.tryParse(j['matches']?.toString() ?? '0') ?? 0,
-        runs: int.tryParse(j['runs']?.toString() ?? '0') ?? 0,
-        wickets: int.tryParse(j['wickets']?.toString() ?? '0') ?? 0,
+        matches: _parseInt(j['matches']),
+        runs: _parseInt(j['runs']),
+        wickets: _parseInt(j['wickets']),
       );
 }
 
@@ -369,7 +389,7 @@ class TeamModel {
         name: j['name']?.toString() ?? 'Team',
         shortName: j['short_name']?.toString() ?? '',
         city: j['city']?.toString() ?? '',
-        matchesWon: int.tryParse(j['matches_won']?.toString() ?? '0') ?? 0,
+        matchesWon: _parseInt(j['matches_won']),
         logoUrl: j['logo_url']?.toString(),
       );
 }

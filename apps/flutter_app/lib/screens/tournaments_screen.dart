@@ -238,6 +238,13 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
                     Text('${t.overs} Overs (${t.ballType})', style: const TextStyle(color: Color(0xFFA7F3D0), fontSize: 12)),
                   ],
                 ),
+                if (t.trophySummary.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    '🏆 ${t.trophySummary}',
+                    style: const TextStyle(color: AppColors.gold, fontSize: 12, fontWeight: FontWeight.w700),
+                  ),
+                ],
               ],
             ),
           ),
