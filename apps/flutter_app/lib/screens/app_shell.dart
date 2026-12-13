@@ -43,7 +43,7 @@ class _AppShellState extends State<AppShell> {
     if (!mounted || remote == null) return;
     showDialog<void>(
       context: context,
-      barrierDismissible: !remote.forceUpdate,
+      barrierDismissible: true,
       builder: (_) => UpdateDialog(version: remote),
     );
   }
@@ -71,7 +71,9 @@ class _AppShellState extends State<AppShell> {
         return 'SCORER';
       case UserRole.captain:
         return 'CAPTAIN';
-      case UserRole.guest:
+      case UserRole.player:
+        return 'PLAYER';
+      case UserRole.spectator:
         return 'GUEST';
     }
   }
@@ -185,7 +187,7 @@ class _AppShellState extends State<AppShell> {
       listenable: AuthService.instance,
       builder: (context, _) {
         final user = AuthService.instance.user;
-        final role = user?.role ?? UserRole.guest;
+        final role = user?.role ?? UserRole.spectator;
 
         return PopScope(
           canPop: false,
@@ -195,9 +197,9 @@ class _AppShellState extends State<AppShell> {
           },
           child: Scaffold(
             key: _scaffoldKey,
-            backgroundColor: AppColors.canvas,
+            backgroundColor: AppColors.background,
             appBar: AppBar(
-              backgroundColor: AppColors.forest,
+              backgroundColor: AppColors.emeraldDark,
               foregroundColor: Colors.white,
               elevation: 0,
               leading: IconButton(
@@ -269,7 +271,7 @@ class _AppShellState extends State<AppShell> {
                     if (remote != null) {
                       showDialog<void>(
                         context: context,
-                        barrierDismissible: !remote.forceUpdate,
+                        barrierDismissible: true,
                         builder: (_) => UpdateDialog(version: remote),
                       );
                     } else {
@@ -340,7 +342,7 @@ class _AppShellState extends State<AppShell> {
     final isScorer = role == UserRole.scorer || isOrganizer;
 
     return Drawer(
-      backgroundColor: AppColors.forest,
+      backgroundColor: AppColors.emeraldDark,
       child: SafeArea(
         child: ListView(
           padding: const EdgeInsets.symmetric(vertical: 12),
@@ -363,7 +365,7 @@ class _AppShellState extends State<AppShell> {
                                 ? user!.name[0].toUpperCase()
                                 : 'C',
                             style: const TextStyle(
-                              color: AppColors.forest,
+                              color: AppColors.emeraldDark,
                               fontWeight: FontWeight.w900,
                               fontSize: 18,
                             ),
@@ -388,7 +390,7 @@ class _AppShellState extends State<AppShell> {
                         const SizedBox(height: 2),
                         Text(
                           user != null
-                              ? '${_roleLabel(role)}${user.city != null && user.city!.isNotEmpty ? ' • ${user.city}' : ''}'
+                              ? '${_roleLabel(role)}${user.tournamentName.isNotEmpty ? ' • ${user.tournamentName}' : ''}'
                               : 'Login to manage events & teams',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
