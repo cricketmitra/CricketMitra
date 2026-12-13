@@ -82,7 +82,7 @@ class _AppShellState extends State<AppShell> {
   String _pageTitle() {
     switch (_activeRoute) {
       case 'org_overview':
-        return 'Organizer Hub';
+        return 'Dashboard';
       case 'org_tournaments':
         return 'My Tournaments';
       case 'org_approvals':
@@ -430,47 +430,59 @@ class _AppShellState extends State<AppShell> {
               ),
             ),
             const Divider(color: Colors.white12, height: 1),
-            _drawerSection('PUBLIC PORTAL'),
-            _drawerTile(
-              icon: Icons.home_rounded,
-              label: 'Home',
-              selected: _activeRoute == null && _tabIndex == 0,
-              onTap: () {
-                Navigator.pop(context);
-                _navigateTab(0);
-              },
-            ),
-            _drawerTile(
-              icon: Icons.emoji_events_rounded,
-              label: 'Tournaments',
-              selected: _activeRoute == null && _tabIndex == 1,
-              onTap: () {
-                Navigator.pop(context);
-                _navigateTab(1);
-              },
-            ),
-            _drawerTile(
-              icon: Icons.sensors_rounded,
-              label: 'Live Matches',
-              selected: _activeRoute == null && _tabIndex == 2,
-              onTap: () {
-                Navigator.pop(context);
-                _navigateTab(2);
-              },
-            ),
-            _drawerTile(
-              icon: Icons.leaderboard_rounded,
-              label: 'Rankings & Stats',
-              selected: _activeRoute == null && _tabIndex == 3,
-              onTap: () {
-                Navigator.pop(context);
-                _navigateTab(3);
-              },
-            ),
-            if (isOrganizer || isScorer || isAdmin) ...[
-              const Divider(color: Colors.white12, height: 16),
+            if (role == UserRole.spectator) ...[
+              _drawerSection('PUBLIC PORTAL'),
+              _drawerTile(
+                icon: Icons.home_rounded,
+                label: 'Home',
+                selected: _activeRoute == null && _tabIndex == 0,
+                onTap: () {
+                  Navigator.pop(context);
+                  _navigateTab(0);
+                },
+              ),
+              _drawerTile(
+                icon: Icons.emoji_events_rounded,
+                label: 'Tournaments',
+                selected: _activeRoute == null && _tabIndex == 1,
+                onTap: () {
+                  Navigator.pop(context);
+                  _navigateTab(1);
+                },
+              ),
+              _drawerTile(
+                icon: Icons.sensors_rounded,
+                label: 'Live Matches',
+                selected: _activeRoute == null && _tabIndex == 2,
+                onTap: () {
+                  Navigator.pop(context);
+                  _navigateTab(2);
+                },
+              ),
+              _drawerTile(
+                icon: Icons.leaderboard_rounded,
+                label: 'Rankings & Stats',
+                selected: _activeRoute == null && _tabIndex == 3,
+                onTap: () {
+                  Navigator.pop(context);
+                  _navigateTab(3);
+                },
+              ),
+            ],
+            if (role != UserRole.spectator) ...[
+              const SizedBox(height: 6),
               _drawerSection('DASHBOARD (${_roleLabel(role)})'),
             ],
+            if (role == UserRole.captain || role == UserRole.player)
+              _drawerTile(
+                icon: Icons.group_add_outlined,
+                label: 'Join Tournament / Squad',
+                selected: _activeRoute == null && _tabIndex == 1,
+                onTap: () {
+                  Navigator.pop(context);
+                  _navigateTab(1);
+                },
+              ),
             if (isOrganizer) ...[
               _drawerTile(
                 icon: Icons.dashboard_rounded,

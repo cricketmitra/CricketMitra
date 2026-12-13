@@ -232,29 +232,61 @@ export default function Navbar() {
         {/* Mobile Slide-down Menu */}
         {mobileMenuOpen && (
           <div className="md:hidden bg-[#0B221B] border-t border-emerald-800/60 px-4 py-3 space-y-1">
-            {navLinks.map((item) => {
-              const Icon = item.icon;
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-semibold text-emerald-50 hover:bg-emerald-800/50"
-                >
-                  <Icon className="w-4 h-4 text-[#F4B942]" />
-                  <span>{item.label}</span>
-                </Link>
-              );
-            })}
+            {!currentSession &&
+              navLinks.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-semibold text-emerald-50 hover:bg-emerald-800/50"
+                  >
+                    <Icon className="w-4 h-4 text-[#F4B942]" />
+                    <span>{item.label}</span>
+                  </Link>
+                );
+              })}
             {currentSession ? (
-              <Link
-                href={dashboardHref}
-                onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold bg-[#16A36A] text-white mt-2"
-              >
-                <LayoutDashboard className="w-4 h-4" />
-                <span>Open Dashboard</span>
-              </Link>
+              <div className="space-y-1">
+                <Link
+                  href={dashboardHref}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold bg-[#16A36A] text-white"
+                >
+                  <LayoutDashboard className="w-4 h-4" />
+                  <span>Dashboard ({roleLabel(currentSession.role)})</span>
+                </Link>
+                {currentSession.role === 'admin' && (
+                  <Link
+                    href="/admin"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-semibold text-emerald-50 hover:bg-emerald-800/50"
+                  >
+                    <Shield className="w-4 h-4 text-[#F4B942]" />
+                    <span>Super Admin</span>
+                  </Link>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    setShowAccountModal(true);
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-semibold text-emerald-50 hover:bg-emerald-800/50 text-left"
+                >
+                  <User className="w-4 h-4 text-emerald-300" />
+                  <span>Edit Profile</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-semibold text-red-300 hover:bg-red-950/50 text-left"
+                >
+                  <LogOut className="w-4 h-4" />
+                  <span>Sign Out</span>
+                </button>
+              </div>
             ) : (
               <Link
                 href="/register"
