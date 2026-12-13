@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
 import '../services/auth_service.dart';
@@ -165,9 +166,27 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
                         color: AppColors.emeraldLight,
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      child: Text(
-                        'Organizer UPI ID: ${t.organizerUpiId} • Entry Fee: ₹${t.entryFee}',
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.emeraldDark),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Organizer UPI ID: ${t.organizerUpiId} • Entry Fee: ₹${t.entryFee}',
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.emeraldDark),
+                          ),
+                          if (t.entryFee > 0) ...[
+                            const SizedBox(height: 8),
+                            OutlinedButton.icon(
+                              onPressed: () async {
+                                final uri = Uri.parse(
+                                  'upi://pay?pa=${Uri.encodeComponent(t.organizerUpiId)}&pn=${Uri.encodeComponent(t.name)}&am=${t.entryFee}&cu=INR',
+                                );
+                                await launchUrl(uri, mode: LaunchMode.externalApplication);
+                              },
+                              icon: const Icon(Icons.account_balance_wallet_outlined, size: 16),
+                              label: Text('Pay ₹${t.entryFee} via UPI App'),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
                   TextField(

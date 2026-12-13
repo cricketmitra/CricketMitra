@@ -20,7 +20,10 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
   int _runs = 0;
   int _wickets = 0;
   int _balls = 0;
+  int _innings = 1;
+  int? _target;
   final List<String> _recentBalls = [];
+  final List<Map<String, dynamic>> _history = [];
   final _strikerCtrl = TextEditingController(text: 'Batter 1');
   final _nonStrikerCtrl = TextEditingController(text: 'Batter 2');
   final _bowlerCtrl = TextEditingController(text: 'Bowler 1');
@@ -63,6 +66,12 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
 
   Future<void> _recordBall({required int addRuns, bool isExtra = false, bool isWicket = false, required String tag}) async {
     if (_active == null) return;
+    _history.add({
+      'runs': _runs,
+      'wickets': _wickets,
+      'balls': _balls,
+      'recent': List<String>.from(_recentBalls),
+    });
     setState(() {
       _runs += addRuns;
       if (!isExtra) _balls += 1;
@@ -70,6 +79,25 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       _recentBalls.insert(0, tag);
       if (_recentBalls.length > 12) _recentBalls.removeLast();
     });
+    await _syncCurrent();
+  }
+
+  Future<void> _undoLastBall() async {
+    if (_history.isEmpty || _active == null) return;
+    final prev = _history.removeLast();
+    setState(() {
+      _runs = prev['runs'] as int;
+      _wickets = prev['wickets'] as int;
+      _balls = prev['balls'] as int;
+      _recentBalls
+        ..clear()
+        ..addAll(prev['recent'] as List<String>);
+    });
+    await _syncCurrent();
+  }
+
+  Future<void> _syncCurrent() async {
+    if (_active == null) return;
     final ok = await SupabaseService.instance.syncScoreSnapshot(
       matchId: _active!.id,
       runs: _runs,
@@ -144,9 +172,16 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                   style: const TextStyle(color: Colors.white, fontSize: 40, fontWeight: FontWeight.w900),
                 ),
                 Text(
-                  'Overs: ${_balls ~/ 6}.${_balls % 6} / ${_active!.overs}',
+                  'Innings $_innings • Overs: ${_balls ~/ 6}.${_balls % 6} / ${_active!.overs}',
                   style: const TextStyle(color: AppColors.gold, fontWeight: FontWeight.w800, fontSize: 14),
                 ),
+                if (_target != null) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    'Target: $_target • Need ${(_target! - _runs).clamp(0, 999)} in ${((_active!.overs * 6) - _balls).clamp(0, 999)} balls',
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12),
+                  ),
+                ],
               ],
             ),
           ),
@@ -184,6 +219,52 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                 style: ElevatedButton.styleFrom(backgroundColor: AppColors.danger),
                 onPressed: () => _recordBall(addRuns: 0, isWicket: true, tag: 'W'),
                 child: const Text('WICKET'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton.icon(
+                onPressed: _history.isEmpty ? null : _undoLastBall,
+                icon: const Icon(Icons.undo_rounded, size: 16),
+                label: const Text('Undo Ball'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () {
+                  setState(() {
+                    if (_innings == 1) {
+                      _target = _runs + 1;
+                      _innings = 2;
+                      _runs = 0;
+                      _wickets = 0;
+                      _balls = 0;
+                      _recentBalls.clear();
+                      _history.clear();
+                    }
+                  });
+                  _syncCurrent();
+                },
+                icon: const Icon(Icons.swap_horiz_rounded, size: 16),
+                label: const Text('2nd Innings'),
+              ),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(foregroundColor: AppColors.emeraldDark),
+                onPressed: () async {
+                  final ok = await SupabaseService.instance.updateMatch(_active!.id, {'status': 'completed'});
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(ok ? 'Match marked Completed!' : 'Could not update match')),
+                  );
+                  if (ok) {
+                    setState(() => _active = null);
+                    _load();
+                  }
+                },
+                icon: const Icon(Icons.flag_outlined, size: 16),
+                label: const Text('End Match'),
               ),
             ],
           ),
