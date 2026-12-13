@@ -41,6 +41,89 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
     });
   }
 
+  void _openAdminEditTournament(TournamentModel t) {
+    final nameCtrl = TextEditingController(text: t.name);
+    final venueCtrl = TextEditingController(text: t.venueName);
+    final oversCtrl = TextEditingController(text: '${t.overs}');
+    final feeCtrl = TextEditingController(text: '${t.entryFee}');
+    final p1Ctrl = TextEditingController(text: '${t.prizeFirst}');
+    final p2Ctrl = TextEditingController(text: '${t.prizeSecond}');
+    final trophyCtrl = TextEditingController(text: t.trophySummary);
+    String statusVal = t.status;
+
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          title: const Text('Admin Edit Tournament', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Tournament Name')),
+                const SizedBox(height: 8),
+                TextField(controller: venueCtrl, decoration: const InputDecoration(labelText: 'Venue')),
+                const SizedBox(height: 8),
+                TextField(controller: oversCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Overs')),
+                const SizedBox(height: 8),
+                TextField(controller: feeCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Entry Fee (₹)')),
+                const SizedBox(height: 8),
+                TextField(controller: p1Ctrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: '1st Prize (₹)')),
+                const SizedBox(height: 8),
+                TextField(controller: p2Ctrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: '2nd Prize (₹)')),
+                const SizedBox(height: 8),
+                TextField(controller: trophyCtrl, decoration: const InputDecoration(labelText: 'Trophy & Awards Details')),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<String>(
+                  value: ['pending_approval', 'upcoming', 'registration_open', 'ongoing', 'completed', 'rejected'].contains(statusVal) ? statusVal : 'upcoming',
+                  decoration: const InputDecoration(labelText: 'Status'),
+                  items: const [
+                    DropdownMenuItem(value: 'pending_approval', child: Text('Pending Approval')),
+                    DropdownMenuItem(value: 'upcoming', child: Text('Approved / Upcoming')),
+                    DropdownMenuItem(value: 'registration_open', child: Text('Registration Open')),
+                    DropdownMenuItem(value: 'ongoing', child: Text('Ongoing')),
+                    DropdownMenuItem(value: 'completed', child: Text('Completed')),
+                    DropdownMenuItem(value: 'rejected', child: Text('Rejected')),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) setDlg(() => statusVal = v);
+                  },
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            ElevatedButton(
+              onPressed: () async {
+                final p1 = int.tryParse(p1Ctrl.text.trim()) ?? t.prizeFirst;
+                final p2 = int.tryParse(p2Ctrl.text.trim()) ?? t.prizeSecond;
+                final nextDetails = Map<String, dynamic>.from(t.prizeDetails);
+                nextDetails['first_prize'] = p1;
+                nextDetails['second_prize'] = p2;
+                nextDetails['trophy_details'] = trophyCtrl.text.trim();
+                await SupabaseService.instance.updateTournament(t.id, {
+                  'name': nameCtrl.text.trim(),
+                  'venue_name': venueCtrl.text.trim(),
+                  'overs': int.tryParse(oversCtrl.text.trim()) ?? t.overs,
+                  'entry_fee': int.tryParse(feeCtrl.text.trim()) ?? t.entryFee,
+                  'prize_first': p1,
+                  'prize_second': p2,
+                  'status': statusVal,
+                  'prize_details': nextDetails,
+                });
+                if (!ctx.mounted) return;
+                Navigator.pop(ctx);
+                _load();
+              },
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_loading && _tournaments.isEmpty && _accounts.isEmpty) {
@@ -106,6 +189,10 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                             },
                             child: const Text('Reject'),
                           ),
+                        OutlinedButton(
+                          onPressed: () => _openAdminEditTournament(t),
+                          child: const Text('Edit'),
+                        ),
                         OutlinedButton(
                           onPressed: () async {
                             await SupabaseService.instance.deleteTournament(t.id);

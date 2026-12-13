@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../core/theme.dart';
@@ -32,6 +34,8 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
   final _amountCtrl = TextEditingController();
   final _squadPlayerCtrl = TextEditingController();
   final List<String> _squadPlayers = [];
+  String _paymentMethod = 'upi';
+  String? _teamLogoUrl;
   bool _submitting = false;
 
   @override
@@ -85,6 +89,8 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
       cityVillage: _cityCtrl.text,
       utrNumber: _utrCtrl.text,
       amountPaid: int.tryParse(_amountCtrl.text.trim()) ?? 0,
+      paymentMethod: _paymentMethod,
+      logoUrl: _teamLogoUrl,
       squad: _squadPlayers.map((name) => {'name': name, 'role': 'Player'}).toList(),
     );
     if (!mounted) return;
@@ -189,6 +195,41 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
                         ],
                       ),
                     ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      ChoiceChip(
+                        label: const Text('UPI Payment'),
+                        selected: _paymentMethod == 'upi',
+                        onSelected: (_) => setState(() => _paymentMethod = 'upi'),
+                      ),
+                      ChoiceChip(
+                        label: const Text('Cash on Ground'),
+                        selected: _paymentMethod == 'cash',
+                        onSelected: (_) => setState(() => _paymentMethod = 'cash'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 70, maxWidth: 600);
+                      if (picked == null) return;
+                      final bytes = await picked.readAsBytes();
+                      final up = await SupabaseService.instance.uploadImage(
+                        fileName: 'team_${DateTime.now().millisecondsSinceEpoch}.jpg',
+                        base64Data: base64Encode(bytes),
+                        folder: 'teams',
+                      );
+                      if (up.ok && up.data != null) {
+                        setState(() => _teamLogoUrl = up.data);
+                      }
+                    },
+                    icon: const Icon(Icons.shield_outlined),
+                    label: Text(_teamLogoUrl != null ? 'Team Logo Uploaded ✓' : 'Upload Team Logo (Optional)'),
+                  ),
+                  const SizedBox(height: 10),
                   TextField(
                     controller: _utrCtrl,
                     decoration: const InputDecoration(labelText: 'UPI UTR / Reference (Optional)', hintText: 'Enter 12-digit UTR or leave blank for ground cash'),

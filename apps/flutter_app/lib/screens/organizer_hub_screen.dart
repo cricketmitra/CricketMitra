@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../core/supabase_config.dart';
 import '../core/theme.dart';
@@ -28,6 +30,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
   bool _savingHost = false;
   final _tNameCtrl = TextEditingController();
   final _tVenueCtrl = TextEditingController();
+  final _tCityCtrl = TextEditingController();
   final _tPhoneCtrl = TextEditingController();
   final _tOversCtrl = TextEditingController(text: '10');
   final _tEntryFeeCtrl = TextEditingController();
@@ -36,7 +39,11 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
   final _tTrophyCtrl = TextEditingController();
   final _tTeamLimitCtrl = TextEditingController();
   final _tUpiCtrl = TextEditingController();
+  final _tStartDateCtrl = TextEditingController();
+  final _tEndDateCtrl = TextEditingController();
   String _tBallType = 'green_tennis';
+  String _tFormat = 'knockout';
+  String? _tBannerUrl;
   bool _tAllowReEntry = false;
   bool _tAllowMultiTeam = false;
   bool _tLastMan = false;
@@ -390,7 +397,90 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                   const SizedBox(height: 10),
                   TextField(controller: _tVenueCtrl, decoration: const InputDecoration(labelText: 'Ground / Venue *')),
                   const SizedBox(height: 10),
+                  TextField(controller: _tCityCtrl, decoration: const InputDecoration(labelText: 'City / Locality')),
+                  const SizedBox(height: 10),
                   TextField(controller: _tPhoneCtrl, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Contact Mobile *')),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _tStartDateCtrl,
+                          readOnly: true,
+                          decoration: const InputDecoration(labelText: 'Start Date', hintText: 'YYYY-MM-DD'),
+                          onTap: () async {
+                            final d = await showDatePicker(
+                              context: context,
+                              firstDate: DateTime.now().subtract(const Duration(days: 30)),
+                              lastDate: DateTime.now().add(const Duration(days: 365)),
+                              initialDate: DateTime.now(),
+                            );
+                            if (d != null) {
+                              setState(() => _tStartDateCtrl.text = d.toIso8601String().split('T').first);
+                            }
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextField(
+                          controller: _tEndDateCtrl,
+                          readOnly: true,
+                          decoration: const InputDecoration(labelText: 'End Date', hintText: 'YYYY-MM-DD'),
+                          onTap: () async {
+                            final d = await showDatePicker(
+                              context: context,
+                              firstDate: DateTime.now().subtract(const Duration(days: 30)),
+                              lastDate: DateTime.now().add(const Duration(days: 365)),
+                              initialDate: DateTime.now(),
+                            );
+                            if (d != null) {
+                              setState(() => _tEndDateCtrl.text = d.toIso8601String().split('T').first);
+                            }
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  const Text('Tournament Format', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final f in const [
+                        ('knockout', 'Knockout'),
+                        ('league', 'League'),
+                        ('round_robin', 'Round Robin'),
+                      ])
+                        ChoiceChip(
+                          label: Text(f.$2),
+                          selected: _tFormat == f.$1,
+                          onSelected: (_) => setState(() => _tFormat = f.$1),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 70, maxWidth: 1000);
+                      if (picked == null) return;
+                      final bytes = await picked.readAsBytes();
+                      final up = await SupabaseService.instance.uploadImage(
+                        fileName: 'poster_${DateTime.now().millisecondsSinceEpoch}.jpg',
+                        base64Data: base64Encode(bytes),
+                        folder: 'tournaments',
+                      );
+                      if (up.ok && up.data != null) {
+                        setState(() => _tBannerUrl = up.data);
+                        _snack('Poster uploaded!');
+                      } else {
+                        _snack(up.error ?? 'Poster upload failed');
+                      }
+                    },
+                    icon: const Icon(Icons.image_outlined),
+                    label: Text(_tBannerUrl != null ? 'Poster Uploaded ✓' : 'Upload Tournament Poster'),
+                  ),
                   const SizedBox(height: 10),
                   const Text('Ball Category', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
                   const SizedBox(height: 6),
@@ -492,10 +582,13 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                             final overs = int.tryParse(_tOversCtrl.text.trim()) ?? 10;
                             final res = await SupabaseService.instance.createTournament(
                               name: _tNameCtrl.text,
-                              venueName: _tVenueCtrl.text,
+                              venueName: _tCityCtrl.text.trim().isNotEmpty
+                                  ? '${_tVenueCtrl.text.trim()}, ${_tCityCtrl.text.trim()}'
+                                  : _tVenueCtrl.text,
                               contactNumber: _tPhoneCtrl.text,
                               overs: overs,
                               ballType: _tBallType,
+                              format: _tFormat,
                               matchType: overs >= 20 ? 'T20' : 'T$overs',
                               entryFee: int.tryParse(_tEntryFeeCtrl.text.trim()) ?? 0,
                               prizeFirst: int.tryParse(_tFirstPrizeCtrl.text.trim()) ?? 0,
@@ -504,8 +597,9 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                               organizerId: AuthService.instance.user.id,
                               isAdmin: AuthService.instance.user.role == UserRole.admin,
                               teamLimit: int.tryParse(_tTeamLimitCtrl.text.trim()) ?? 16,
-                              startDate: today,
-                              endDate: today,
+                              startDate: _tStartDateCtrl.text.trim().isNotEmpty ? _tStartDateCtrl.text.trim() : today,
+                              endDate: _tEndDateCtrl.text.trim().isNotEmpty ? _tEndDateCtrl.text.trim() : today,
+                              bannerUrl: _tBannerUrl,
                               organizerUpiId: _tUpiCtrl.text,
                               allowReEntry: _tAllowReEntry,
                               allowMultiTeamPlayer: _tAllowMultiTeam,
