@@ -41,13 +41,13 @@ export async function GET() {
   }
 
   return NextResponse.json({
-    versionCode: 131,
-    versionName: '1.4.0',
+    versionCode: 200,
+    versionName: '2.0.0',
     apkUrl: '',
     changelog: [
-      'CricHeroes-style unified Mobile App: Home Quick Actions + 5-tab Inline Tournament Hub',
-      'All Tournament Approvals, Team CRUD, Match Scheduling, Points Table, Ledger, DLS & Toss inside Tournaments',
-      'Strict 4-role login & 2-way Supabase sync with Web',
+      'Brand-new Native Flutter Android App (v2.0.0) with Material 3 UI',
+      'Persistent AppBar + Bottom Nav + Role-based Hamburger Drawer (Zero full-screen modal popups)',
+      '100% 2-way Live Supabase Sync with Web Dashboard (Admin, Organizer, Scorer & Captain)',
     ],
   });
 }

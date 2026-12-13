@@ -1,0 +1,408 @@
+enum UserRole {
+  spectator,
+  player,
+  captain,
+  scorer,
+  organizer,
+  admin,
+}
+
+UserRole parseRole(String? raw) {
+  final val = (raw ?? '').trim().toLowerCase();
+  if (val == 'admin') return UserRole.admin;
+  if (val == 'organizer' || val == 'host') return UserRole.organizer;
+  if (val == 'scorer' || val == 'umpire') return UserRole.scorer;
+  if (val == 'team_manager' || val == 'captain') return UserRole.captain;
+  if (val == 'player') return UserRole.player;
+  return UserRole.spectator;
+}
+
+String roleToDb(UserRole role) {
+  switch (role) {
+    case UserRole.admin:
+      return 'admin';
+    case UserRole.organizer:
+      return 'organizer';
+    case UserRole.scorer:
+      return 'scorer';
+    case UserRole.captain:
+      return 'team_manager';
+    case UserRole.player:
+      return 'player';
+    case UserRole.spectator:
+      return 'spectator';
+  }
+}
+
+class UserSession {
+  final String id;
+  final String username;
+  final String name;
+  final String phone;
+  final UserRole role;
+  final String tournamentName;
+  final String assignedMatch;
+  final String? avatarUrl;
+  final bool hasDualRole;
+
+  const UserSession({
+    required this.id,
+    required this.username,
+    required this.name,
+    required this.phone,
+    required this.role,
+    this.tournamentName = '',
+    this.assignedMatch = '',
+    this.avatarUrl,
+    this.hasDualRole = false,
+  });
+
+  factory UserSession.guest() => const UserSession(
+        id: 'guest',
+        username: '',
+        name: 'Guest Viewer',
+        phone: '',
+        role: UserRole.spectator,
+      );
+
+  UserSession copyWith({
+    String? name,
+    String? phone,
+    UserRole? role,
+    String? tournamentName,
+    String? assignedMatch,
+    String? avatarUrl,
+    bool? hasDualRole,
+  }) {
+    return UserSession(
+      id: id,
+      username: username,
+      name: name ?? this.name,
+      phone: phone ?? this.phone,
+      role: role ?? this.role,
+      tournamentName: tournamentName ?? this.tournamentName,
+      assignedMatch: assignedMatch ?? this.assignedMatch,
+      avatarUrl: avatarUrl ?? this.avatarUrl,
+      hasDualRole: hasDualRole ?? this.hasDualRole,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'username': username,
+        'name': name,
+        'phone': phone,
+        'role': roleToDb(role),
+        'tournamentName': tournamentName,
+        'assignedMatch': assignedMatch,
+        'avatarUrl': avatarUrl,
+        'hasDualRole': hasDualRole,
+      };
+
+  factory UserSession.fromJson(Map<String, dynamic> json) => UserSession(
+        id: json['id']?.toString() ?? '',
+        username: json['username']?.toString() ?? '',
+        name: json['name']?.toString() ?? 'User',
+        phone: json['phone']?.toString() ?? '',
+        role: parseRole(json['role']?.toString()),
+        tournamentName: json['tournamentName']?.toString() ?? '',
+        assignedMatch: json['assignedMatch']?.toString() ?? '',
+        avatarUrl: json['avatarUrl']?.toString(),
+        hasDualRole: json['hasDualRole'] == true,
+      );
+}
+
+class TournamentModel {
+  final String id;
+  final String name;
+  final String slug;
+  final String venueName;
+  final String startDate;
+  final String endDate;
+  final int overs;
+  final String ballType;
+  final String matchType;
+  final int entryFee;
+  final int prizeFirst;
+  final int prizeSecond;
+  final int teamLimit;
+  final int registeredTeamsCount;
+  final String contactNumber;
+  final String status;
+  final String? bannerUrl;
+  final List<String> rules;
+  final Map<String, dynamic> prizeDetails;
+
+  const TournamentModel({
+    required this.id,
+    required this.name,
+    required this.slug,
+    required this.venueName,
+    required this.startDate,
+    required this.endDate,
+    required this.overs,
+    required this.ballType,
+    required this.matchType,
+    required this.entryFee,
+    required this.prizeFirst,
+    required this.prizeSecond,
+    required this.teamLimit,
+    required this.registeredTeamsCount,
+    required this.contactNumber,
+    required this.status,
+    this.bannerUrl,
+    this.rules = const [],
+    this.prizeDetails = const {},
+  });
+
+  bool get allowReEntry => prizeDetails['allow_team_reentry'] == true;
+  bool get allowMultiTeamPlayer => prizeDetails['allow_multi_team_player'] == true;
+  String get organizerUpiId => prizeDetails['organizer_upi_id']?.toString() ?? '';
+
+  factory TournamentModel.fromJson(Map<String, dynamic> j) {
+    final pd = (j['prize_details'] is Map<String, dynamic>)
+        ? j['prize_details'] as Map<String, dynamic>
+        : <String, dynamic>{};
+    final rawRules = j['rules'];
+    final parsedRules = rawRules is List
+        ? rawRules.map((e) => e.toString()).toList()
+        : <String>[];
+    return TournamentModel(
+      id: j['id']?.toString() ?? '',
+      name: j['name']?.toString() ?? 'Tournament',
+      slug: j['slug']?.toString() ?? '',
+      venueName: j['venue_name']?.toString() ?? 'Local Ground',
+      startDate: j['start_date']?.toString() ?? '',
+      endDate: j['end_date']?.toString() ?? '',
+      overs: int.tryParse(j['overs']?.toString() ?? '10') ?? 10,
+      ballType: j['ball_type']?.toString() ?? 'green_tennis',
+      matchType: j['match_type']?.toString() ?? 'T20',
+      entryFee: int.tryParse(j['entry_fee']?.toString() ?? '0') ?? 0,
+      prizeFirst: int.tryParse(j['prize_first']?.toString() ?? '0') ?? 0,
+      prizeSecond: int.tryParse(j['prize_second']?.toString() ?? '0') ?? 0,
+      teamLimit: int.tryParse(j['team_limit']?.toString() ?? '16') ?? 16,
+      registeredTeamsCount:
+          int.tryParse(j['registered_teams_count']?.toString() ?? '0') ?? 0,
+      contactNumber: j['contact_number']?.toString() ?? '',
+      status: j['status']?.toString() ?? 'registration_open',
+      bannerUrl: j['banner_url']?.toString(),
+      rules: parsedRules,
+      prizeDetails: pd,
+    );
+  }
+}
+
+class RegistrationModel {
+  final String id;
+  final String tournamentId;
+  final String teamName;
+  final String captainName;
+  final String captainPhone;
+  final String cityVillage;
+  final String utrNumber;
+  final int amountPaid;
+  final String paymentStatus;
+  final String status;
+  final List<dynamic> squad;
+
+  const RegistrationModel({
+    required this.id,
+    required this.tournamentId,
+    required this.teamName,
+    required this.captainName,
+    required this.captainPhone,
+    required this.cityVillage,
+    required this.utrNumber,
+    required this.amountPaid,
+    required this.paymentStatus,
+    required this.status,
+    this.squad = const [],
+  });
+
+  factory RegistrationModel.fromJson(Map<String, dynamic> j) => RegistrationModel(
+        id: j['id']?.toString() ?? '',
+        tournamentId: j['tournament_id']?.toString() ?? '',
+        teamName: j['team_name']?.toString() ?? '',
+        captainName: j['captain_name']?.toString() ?? '',
+        captainPhone: j['captain_phone']?.toString() ?? '',
+        cityVillage: j['city_village']?.toString() ?? '',
+        utrNumber: j['utr_number']?.toString() ?? '',
+        amountPaid: int.tryParse(j['amount_paid']?.toString() ?? '0') ?? 0,
+        paymentStatus: j['payment_status']?.toString() ?? 'pending',
+        status: j['status']?.toString() ?? 'pending',
+        squad: j['squad'] is List ? j['squad'] as List<dynamic> : const [],
+      );
+}
+
+class MatchModel {
+  final String id;
+  final String tournamentId;
+  final String roundName;
+  final String matchType;
+  final String venue;
+  final int overs;
+  final String status;
+  final String teamAName;
+  final String teamBName;
+  final String? youtubeLiveUrl;
+  final int runs;
+  final int wickets;
+  final int balls;
+  final String strikerName;
+  final String nonStrikerName;
+  final String bowlerName;
+
+  const MatchModel({
+    required this.id,
+    required this.tournamentId,
+    required this.roundName,
+    required this.matchType,
+    required this.venue,
+    required this.overs,
+    required this.status,
+    required this.teamAName,
+    required this.teamBName,
+    this.youtubeLiveUrl,
+    this.runs = 0,
+    this.wickets = 0,
+    this.balls = 0,
+    this.strikerName = 'Striker',
+    this.nonStrikerName = 'Non-Striker',
+    this.bowlerName = 'Bowler',
+  });
+
+  String get oversFormatted => '${balls ~/ 6}.${balls % 6}';
+
+  factory MatchModel.fromJson(
+    Map<String, dynamic> j, {
+    Map<String, String> teamNames = const {},
+    Map<String, dynamic>? snapshot,
+  }) {
+    final tAId = j['team_a_id']?.toString() ?? '';
+    final tBId = j['team_b_id']?.toString() ?? '';
+    final round = j['round_name']?.toString() ?? '';
+    var aName = teamNames[tAId] ?? '';
+    var bName = teamNames[tBId] ?? '';
+    if ((aName.isEmpty || bName.isEmpty) && round.contains(' vs ')) {
+      final parts = round.split(' vs ');
+      if (aName.isEmpty) aName = parts.first.trim();
+      if (bName.isEmpty && parts.length > 1) bName = parts[1].trim();
+    }
+    final state = snapshot?['state'] is Map<String, dynamic>
+        ? snapshot!['state'] as Map<String, dynamic>
+        : const <String, dynamic>{};
+    return MatchModel(
+      id: j['id']?.toString() ?? '',
+      tournamentId: j['tournament_id']?.toString() ?? '',
+      roundName: round.isEmpty ? 'Match Fixture' : round,
+      matchType: j['match_type']?.toString() ?? 'T20',
+      venue: j['venue']?.toString() ?? 'Cricket Ground',
+      overs: int.tryParse(j['overs']?.toString() ?? '10') ?? 10,
+      status: j['status']?.toString() ?? 'upcoming',
+      teamAName: aName.isEmpty ? 'Team A' : aName,
+      teamBName: bName.isEmpty ? 'Team B' : bName,
+      youtubeLiveUrl: j['youtube_live_url']?.toString(),
+      runs: int.tryParse(state['runs']?.toString() ?? '0') ?? 0,
+      wickets: int.tryParse(state['wickets']?.toString() ?? '0') ?? 0,
+      balls: int.tryParse(state['balls']?.toString() ?? '0') ?? 0,
+      strikerName: state['striker']?.toString() ?? 'Striker',
+      nonStrikerName: state['non_striker']?.toString() ?? 'Non-Striker',
+      bowlerName: state['bowler']?.toString() ?? 'Bowler',
+    );
+  }
+}
+
+class PlayerModel {
+  final String id;
+  final String fullName;
+  final String playingRole;
+  final String city;
+  final String phone;
+  final int matches;
+  final int runs;
+  final int wickets;
+
+  const PlayerModel({
+    required this.id,
+    required this.fullName,
+    required this.playingRole,
+    required this.city,
+    this.phone = '',
+    this.matches = 0,
+    this.runs = 0,
+    this.wickets = 0,
+  });
+
+  int get mvpPoints => runs + (wickets * 20);
+
+  factory PlayerModel.fromJson(Map<String, dynamic> j) => PlayerModel(
+        id: j['id']?.toString() ?? '',
+        fullName: j['full_name']?.toString() ?? j['name']?.toString() ?? 'Player',
+        playingRole: j['playing_role']?.toString() ?? j['role']?.toString() ?? 'All-Rounder',
+        city: j['city']?.toString() ?? '',
+        phone: j['phone']?.toString() ?? '',
+        matches: int.tryParse(j['matches']?.toString() ?? '0') ?? 0,
+        runs: int.tryParse(j['runs']?.toString() ?? '0') ?? 0,
+        wickets: int.tryParse(j['wickets']?.toString() ?? '0') ?? 0,
+      );
+}
+
+class TeamModel {
+  final String id;
+  final String name;
+  final String shortName;
+  final String city;
+  final int matchesWon;
+  final String? logoUrl;
+
+  const TeamModel({
+    required this.id,
+    required this.name,
+    required this.shortName,
+    required this.city,
+    this.matchesWon = 0,
+    this.logoUrl,
+  });
+
+  factory TeamModel.fromJson(Map<String, dynamic> j) => TeamModel(
+        id: j['id']?.toString() ?? '',
+        name: j['name']?.toString() ?? 'Team',
+        shortName: j['short_name']?.toString() ?? '',
+        city: j['city']?.toString() ?? '',
+        matchesWon: int.tryParse(j['matches_won']?.toString() ?? '0') ?? 0,
+        logoUrl: j['logo_url']?.toString(),
+      );
+}
+
+class ManagedAccountModel {
+  final String id;
+  final String name;
+  final String username;
+  final String phone;
+  final String role;
+  final String tournamentName;
+  final String assignedMatch;
+  final String status;
+
+  const ManagedAccountModel({
+    required this.id,
+    required this.name,
+    required this.username,
+    required this.phone,
+    required this.role,
+    required this.tournamentName,
+    required this.assignedMatch,
+    required this.status,
+  });
+
+  factory ManagedAccountModel.fromJson(Map<String, dynamic> j) => ManagedAccountModel(
+        id: j['id']?.toString() ?? '',
+        name: j['name']?.toString() ?? '',
+        username: j['username']?.toString() ?? '',
+        phone: j['phone']?.toString() ?? '',
+        role: j['role']?.toString() ?? 'scorer',
+        tournamentName: j['tournament_name']?.toString() ?? '',
+        assignedMatch: j['assigned_match']?.toString() ?? 'All Matches',
+        status: j['status']?.toString() ?? 'active',
+      );
+}

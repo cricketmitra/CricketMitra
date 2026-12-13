@@ -1,0 +1,826 @@
+import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../core/supabase_config.dart';
+import '../core/theme.dart';
+import '../models/models.dart';
+import '../services/auth_service.dart';
+import '../services/supabase_service.dart';
+
+class OrganizerHubScreen extends StatefulWidget {
+  final String section; // org_overview | org_tournaments | org_approvals | org_matches | org_scorers | org_rules | org_ledger
+
+  const OrganizerHubScreen({super.key, required this.section});
+
+  @override
+  State<OrganizerHubScreen> createState() => _OrganizerHubScreenState();
+}
+
+class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
+  bool _loading = true;
+  List<TournamentModel> _tournaments = [];
+  List<RegistrationModel> _regs = [];
+  List<MatchModel> _matches = [];
+  List<ManagedAccountModel> _accounts = [];
+
+  // Host Tournament inline state (zero pre-filled amounts)
+  bool _showHostForm = false;
+  bool _savingHost = false;
+  final _tNameCtrl = TextEditingController();
+  final _tVenueCtrl = TextEditingController();
+  final _tPhoneCtrl = TextEditingController();
+  final _tOversCtrl = TextEditingController(text: '10');
+  final _tEntryFeeCtrl = TextEditingController();
+  final _tFirstPrizeCtrl = TextEditingController();
+  final _tSecondPrizeCtrl = TextEditingController();
+  final _tTeamLimitCtrl = TextEditingController();
+  final _tUpiCtrl = TextEditingController();
+  String _tBallType = 'green_tennis';
+  bool _tAllowReEntry = false;
+  bool _tAllowMultiTeam = false;
+  bool _tLastMan = false;
+  bool _tSuperOver = true;
+  final Set<String> _selectedRuleIds = kPresetGroundRules.where((r) => r.defaultOn).map((r) => r.id).toSet();
+
+  // Match Scheduler inline state
+  bool _showMatchForm = false;
+  bool _savingMatch = false;
+  final _mTeamACtrl = TextEditingController();
+  final _mTeamBCtrl = TextEditingController();
+  final _mVenueCtrl = TextEditingController();
+  final _mOversCtrl = TextEditingController(text: '10');
+
+  // Ground Scorer inline state
+  bool _showScorerForm = false;
+  bool _savingScorer = false;
+  final _sNameCtrl = TextEditingController();
+  final _sEmailCtrl = TextEditingController();
+  final _sPassCtrl = TextEditingController();
+  final _sPhoneCtrl = TextEditingController();
+  String _sFixture = 'All Tournament Matches';
+
+  // Rules & Ledger state
+  final _ruleOversCtrl = TextEditingController(text: '10');
+  final _ruleMaxBowlerCtrl = TextEditingController(text: '2');
+  bool _savingRules = false;
+  final List<Map<String, dynamic>> _expenses = [];
+  final _expTitleCtrl = TextEditingController();
+  final _expAmtCtrl = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _tPhoneCtrl.text = AuthService.instance.user.phone;
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant OrganizerHubScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.section != widget.section) {
+      _load(silent: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _tNameCtrl.dispose();
+    _tVenueCtrl.dispose();
+    _tPhoneCtrl.dispose();
+    _tOversCtrl.dispose();
+    _tEntryFeeCtrl.dispose();
+    _tFirstPrizeCtrl.dispose();
+    _tSecondPrizeCtrl.dispose();
+    _tTeamLimitCtrl.dispose();
+    _tUpiCtrl.dispose();
+    _mTeamACtrl.dispose();
+    _mTeamBCtrl.dispose();
+    _mVenueCtrl.dispose();
+    _mOversCtrl.dispose();
+    _sNameCtrl.dispose();
+    _sEmailCtrl.dispose();
+    _sPassCtrl.dispose();
+    _sPhoneCtrl.dispose();
+    _ruleOversCtrl.dispose();
+    _ruleMaxBowlerCtrl.dispose();
+    _expTitleCtrl.dispose();
+    _expAmtCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load({bool silent = false}) async {
+    if (!silent) setState(() => _loading = true);
+    final res = await Future.wait([
+      SupabaseService.instance.fetchTournaments(includeDrafts: true),
+      SupabaseService.instance.fetchRegistrations(),
+      SupabaseService.instance.fetchMatches(),
+      SupabaseService.instance.fetchManagedAccounts(),
+    ]);
+    if (!mounted) return;
+    setState(() {
+      _tournaments = res[0] as List<TournamentModel>;
+      _regs = res[1] as List<RegistrationModel>;
+      _matches = res[2] as List<MatchModel>;
+      _accounts = res[3] as List<ManagedAccountModel>;
+      _loading = false;
+    });
+  }
+
+  void _snack(String msg) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading && _tournaments.isEmpty && _regs.isEmpty) {
+      return const Center(child: CircularProgressIndicator(color: AppColors.emerald));
+    }
+
+    switch (widget.section) {
+      case 'org_tournaments':
+        return _buildTournaments();
+      case 'org_approvals':
+        return _buildApprovals();
+      case 'org_matches':
+        return _buildMatches();
+      case 'org_scorers':
+        return _buildScorers();
+      case 'org_rules':
+        return _buildRules();
+      case 'org_ledger':
+        return _buildLedger();
+      case 'org_overview':
+      default:
+        return _buildOverview();
+    }
+  }
+
+  Widget _buildOverview() {
+    final pending = _regs.where((r) => r.status != 'approved' && r.status != 'rejected').length;
+    final scorers = _accounts.where((a) => a.role == 'scorer' && a.username.toLowerCase() != SupabaseConfig.adminEmail).length;
+
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          GridView.count(
+            crossAxisCount: 2,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 10,
+            childAspectRatio: 1.5,
+            children: [
+              _kpiCard('Tournaments', '${_tournaments.length}', AppColors.emeraldDark),
+              _kpiCard('Pending Approvals', '$pending', AppColors.warning),
+              _kpiCard('Scheduled Matches', '${_matches.length}', AppColors.info),
+              _kpiCard('Ground Scorers', '$scorers', AppColors.emerald),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _kpiCard(String label, String value, Color color) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.textMuted)),
+            const SizedBox(height: 6),
+            Text(value, style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: color)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTournaments() {
+    if (_showHostForm) {
+      return ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Row(
+            children: [
+              OutlinedButton.icon(
+                onPressed: () => setState(() => _showHostForm = false),
+                icon: const Icon(Icons.arrow_back, size: 16),
+                label: const Text('Back'),
+              ),
+              const SizedBox(width: 10),
+              const Text('Host New Tournament', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextField(controller: _tNameCtrl, decoration: const InputDecoration(labelText: 'Tournament Title *')),
+                  const SizedBox(height: 10),
+                  TextField(controller: _tVenueCtrl, decoration: const InputDecoration(labelText: 'Ground / Venue *')),
+                  const SizedBox(height: 10),
+                  TextField(controller: _tPhoneCtrl, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Contact Mobile *')),
+                  const SizedBox(height: 10),
+                  const Text('Ball Category', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final b in const [
+                        ('green_tennis', 'Green Tennis'),
+                        ('red_tennis', 'Red Tennis'),
+                        ('leather', 'Leather'),
+                      ])
+                        ChoiceChip(
+                          label: Text(b.$2),
+                          selected: _tBallType == b.$1,
+                          onSelected: (_) => setState(() => _tBallType = b.$1),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(child: TextField(controller: _tOversCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Overs (Custom)'))),
+                      const SizedBox(width: 10),
+                      Expanded(child: TextField(controller: _tTeamLimitCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Team Limit', hintText: 'e.g. 16'))),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(child: TextField(controller: _tEntryFeeCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Entry Fee (₹)', hintText: 'Enter fee'))),
+                      const SizedBox(width: 10),
+                      Expanded(child: TextField(controller: _tUpiCtrl, decoration: const InputDecoration(labelText: 'Host UPI ID'))),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(child: TextField(controller: _tFirstPrizeCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: '1st Prize (₹)', hintText: 'Enter prize'))),
+                      const SizedBox(width: 10),
+                      Expanded(child: TextField(controller: _tSecondPrizeCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: '2nd Prize (₹)', hintText: 'Enter prize'))),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('1. Defeated Team Re-Entry Allowed?', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                    subtitle: const Text('हारने के बाद टीम दोबारा रजिस्टर कर सके?', style: TextStyle(fontSize: 11)),
+                    value: _tAllowReEntry,
+                    onChanged: (v) => setState(() => _tAllowReEntry = v),
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('2. Multi-Team Player Allowed?', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                    subtitle: const Text('एक ही टूर्नामेंट में 2 टीम से खेलना?', style: TextStyle(fontSize: 11)),
+                    value: _tAllowMultiTeam,
+                    onChanged: (v) => setState(() => _tAllowMultiTeam = v),
+                  ),
+                  const Divider(),
+                  const Text('Bilingual Rules (English + Hindi)', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 6),
+                  ...kPresetGroundRules.asMap().entries.map((entry) {
+                    final r = entry.value;
+                    final checked = _selectedRuleIds.contains(r.id);
+                    return CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      value: checked,
+                      title: Text('${entry.key + 1}. ${r.en}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                      subtitle: Text(r.hi, style: const TextStyle(fontSize: 11)),
+                      onChanged: (v) => setState(() {
+                        if (v == true) {
+                          _selectedRuleIds.add(r.id);
+                        } else {
+                          _selectedRuleIds.remove(r.id);
+                        }
+                      }),
+                    );
+                  }),
+                  const SizedBox(height: 12),
+                  ElevatedButton(
+                    onPressed: _savingHost
+                        ? null
+                        : () async {
+                            if (_tNameCtrl.text.trim().isEmpty || _tVenueCtrl.text.trim().isEmpty) {
+                              _snack('Enter Tournament Title and Ground.');
+                              return;
+                            }
+                            setState(() => _savingHost = true);
+                            final picked = kPresetGroundRules.where((r) => _selectedRuleIds.contains(r.id)).toList();
+                            final today = DateTime.now().toIso8601String().split('T').first;
+                            final overs = int.tryParse(_tOversCtrl.text.trim()) ?? 10;
+                            final res = await SupabaseService.instance.createTournament(
+                              name: _tNameCtrl.text,
+                              venueName: _tVenueCtrl.text,
+                              contactNumber: _tPhoneCtrl.text,
+                              overs: overs,
+                              ballType: _tBallType,
+                              matchType: overs >= 20 ? 'T20' : 'T$overs',
+                              entryFee: int.tryParse(_tEntryFeeCtrl.text.trim()) ?? 0,
+                              prizeFirst: int.tryParse(_tFirstPrizeCtrl.text.trim()) ?? 0,
+                              prizeSecond: int.tryParse(_tSecondPrizeCtrl.text.trim()) ?? 0,
+                              teamLimit: int.tryParse(_tTeamLimitCtrl.text.trim()) ?? 16,
+                              startDate: today,
+                              endDate: today,
+                              organizerUpiId: _tUpiCtrl.text,
+                              allowReEntry: _tAllowReEntry,
+                              allowMultiTeamPlayer: _tAllowMultiTeam,
+                              maxOversPerBowler: (overs / 5).ceil().clamp(1, overs),
+                              lastManBatting: _tLastMan,
+                              superOverOnTie: _tSuperOver,
+                              rulesEn: picked.asMap().entries.map((e) => '${e.key + 1}. ${e.value.en}').toList(),
+                              rulesHi: picked.asMap().entries.map((e) => '${e.key + 1}. ${e.value.hi}').toList(),
+                            );
+                            if (!mounted) return;
+                            setState(() => _savingHost = false);
+                            if (res.ok) {
+                              _tNameCtrl.clear();
+                              _tVenueCtrl.clear();
+                              _tEntryFeeCtrl.clear();
+                              _tFirstPrizeCtrl.clear();
+                              _tSecondPrizeCtrl.clear();
+                              setState(() => _showHostForm = false);
+                              _snack('Tournament published & synced!');
+                              _load(silent: true);
+                            } else {
+                              _snack(res.error ?? 'Failed to publish tournament.');
+                            }
+                          },
+                    child: Text(_savingHost ? 'Publishing...' : 'Publish Tournament'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          ElevatedButton.icon(
+            onPressed: () => setState(() => _showHostForm = true),
+            icon: const Icon(Icons.add_circle_outline),
+            label: const Text('+ Host New Tournament'),
+          ),
+          const SizedBox(height: 12),
+          ..._tournaments.map(
+            (t) => Card(
+              margin: const EdgeInsets.only(bottom: 10),
+              child: ListTile(
+                title: Text(t.name, style: const TextStyle(fontWeight: FontWeight.w800)),
+                subtitle: Text('${t.venueName} • ${t.overs} Ov • ${t.status.toUpperCase()}', style: const TextStyle(fontSize: 11)),
+                trailing: Text('₹${t.entryFee}', style: const TextStyle(fontWeight: FontWeight.w900, color: AppColors.emerald)),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildApprovals() {
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: _regs.isEmpty
+            ? [
+                const Card(
+                  child: Padding(
+                    padding: EdgeInsets.all(18),
+                    child: Text('No team registrations yet.', style: TextStyle(color: AppColors.textMuted)),
+                  ),
+                ),
+              ]
+            : _regs
+                .map(
+                  (r) => Card(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(r.teamName, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
+                          const SizedBox(height: 4),
+                          Text('Captain: ${r.captainName} (${r.captainPhone}) • UTR: ${r.utrNumber.isEmpty ? 'Cash' : r.utrNumber}', style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              if (r.status != 'approved')
+                                ElevatedButton(
+                                  onPressed: () async {
+                                    await SupabaseService.instance.updateRegistrationStatus(r.id, 'approved');
+                                    _load(silent: true);
+                                  },
+                                  child: const Text('Approve'),
+                                ),
+                              const SizedBox(width: 8),
+                              if (r.status != 'rejected')
+                                OutlinedButton(
+                                  onPressed: () async {
+                                    await SupabaseService.instance.updateRegistrationStatus(r.id, 'rejected');
+                                    _load(silent: true);
+                                  },
+                                  child: const Text('Reject'),
+                                ),
+                              const Spacer(),
+                              Text(r.status.toUpperCase(), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                )
+                .toList(),
+      ),
+    );
+  }
+
+  Widget _buildMatches() {
+    final approvedTeams = _regs.where((r) => r.status == 'approved').map((r) => r.teamName).toSet().toList();
+
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          ElevatedButton.icon(
+            onPressed: () => setState(() => _showMatchForm = !_showMatchForm),
+            icon: Icon(_showMatchForm ? Icons.close : Icons.add_circle_outline),
+            label: Text(_showMatchForm ? 'Close Match Scheduler' : '+ Schedule New Match'),
+          ),
+          if (_showMatchForm) ...[
+            const SizedBox(height: 10),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (approvedTeams.isNotEmpty) ...[
+                      const Text('Tap Approved Teams:', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: approvedTeams
+                            .map((team) => ActionChip(
+                                  label: Text(team),
+                                  onPressed: () {
+                                    if (_mTeamACtrl.text.isEmpty) {
+                                      _mTeamACtrl.text = team;
+                                    } else if (_mTeamBCtrl.text.isEmpty && _mTeamACtrl.text != team) {
+                                      _mTeamBCtrl.text = team;
+                                    }
+                                  },
+                                ))
+                            .toList(),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                    TextField(controller: _mTeamACtrl, decoration: const InputDecoration(labelText: 'Team A *')),
+                    const SizedBox(height: 8),
+                    TextField(controller: _mTeamBCtrl, decoration: const InputDecoration(labelText: 'Team B *')),
+                    const SizedBox(height: 8),
+                    TextField(controller: _mVenueCtrl, decoration: const InputDecoration(labelText: 'Ground / Venue')),
+                    const SizedBox(height: 8),
+                    TextField(controller: _mOversCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Overs')),
+                    const SizedBox(height: 12),
+                    ElevatedButton(
+                      onPressed: _savingMatch
+                          ? null
+                          : () async {
+                              if (_mTeamACtrl.text.trim().isEmpty || _mTeamBCtrl.text.trim().isEmpty) {
+                                _snack('Enter both Team A and Team B.');
+                                return;
+                              }
+                              setState(() => _savingMatch = true);
+                              final res = await SupabaseService.instance.createMatch(
+                                tournamentId: _tournaments.isNotEmpty ? _tournaments.first.id : 'c1111111-1111-1111-1111-111111111111',
+                                teamA: _mTeamACtrl.text,
+                                teamB: _mTeamBCtrl.text,
+                                venue: _mVenueCtrl.text,
+                                overs: int.tryParse(_mOversCtrl.text.trim()) ?? 10,
+                              );
+                              if (!mounted) return;
+                              setState(() => _savingMatch = false);
+                              if (res.ok) {
+                                _mTeamACtrl.clear();
+                                _mTeamBCtrl.clear();
+                                setState(() => _showMatchForm = false);
+                                _snack('Match fixture created!');
+                                _load(silent: true);
+                              } else {
+                                _snack(res.error ?? 'Failed');
+                              }
+                            },
+                      child: Text(_savingMatch ? 'Creating...' : 'Create Match Fixture'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+          ..._matches.map(
+            (m) => Card(
+              margin: const EdgeInsets.only(bottom: 10),
+              child: ListTile(
+                title: Text('${m.teamAName} vs ${m.teamBName}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                subtitle: Text('${m.venue} • ${m.overs} Ov • ${m.status.toUpperCase()}', style: const TextStyle(fontSize: 11)),
+                trailing: Text('${m.runs}/${m.wickets}', style: const TextStyle(fontWeight: FontWeight.w900)),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildScorers() {
+    final scorers = _accounts
+        .where((a) => a.role == 'scorer' && a.username.toLowerCase() != SupabaseConfig.adminEmail)
+        .toList();
+    final fixtureChoices = <String>[
+      'All Tournament Matches',
+      ..._matches.map((m) => '${m.teamAName} vs ${m.teamBName}'),
+      ..._regs.where((r) => r.status == 'approved').map((r) => 'Team: ${r.teamName}'),
+    ];
+
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          ElevatedButton.icon(
+            onPressed: () => setState(() => _showScorerForm = !_showScorerForm),
+            icon: Icon(_showScorerForm ? Icons.close : Icons.person_add_outlined),
+            label: Text(_showScorerForm ? 'Close Scorer Form' : '+ Create Ground Scorer'),
+          ),
+          if (_showScorerForm) ...[
+            const SizedBox(height: 10),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextField(controller: _sNameCtrl, decoration: const InputDecoration(labelText: 'Scorer Full Name *')),
+                    const SizedBox(height: 8),
+                    TextField(controller: _sEmailCtrl, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Scorer Email ID *')),
+                    const SizedBox(height: 8),
+                    TextField(controller: _sPassCtrl, obscureText: true, decoration: const InputDecoration(labelText: 'Password (min 6 chars) *')),
+                    const SizedBox(height: 8),
+                    TextField(controller: _sPhoneCtrl, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'WhatsApp / Mobile')),
+                    const SizedBox(height: 10),
+                    DropdownButtonFormField<String>(
+                      initialValue: fixtureChoices.contains(_sFixture) ? _sFixture : 'All Tournament Matches',
+                      decoration: const InputDecoration(labelText: 'Assigned Fixture'),
+                      items: fixtureChoices.map((c) => DropdownMenuItem(value: c, child: Text(c, overflow: TextOverflow.ellipsis))).toList(),
+                      onChanged: (v) {
+                        if (v != null) setState(() => _sFixture = v);
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    ElevatedButton(
+                      onPressed: _savingScorer
+                          ? null
+                          : () async {
+                              setState(() => _savingScorer = true);
+                              final res = await SupabaseService.instance.createScorerAccount(
+                                name: _sNameCtrl.text,
+                                email: _sEmailCtrl.text,
+                                password: _sPassCtrl.text,
+                                phone: _sPhoneCtrl.text,
+                                tournamentName: _tournaments.isNotEmpty ? _tournaments.first.name : '',
+                                assignedMatch: _sFixture,
+                              );
+                              if (!mounted) return;
+                              setState(() => _savingScorer = false);
+                              if (res.ok) {
+                                _sNameCtrl.clear();
+                                _sEmailCtrl.clear();
+                                _sPassCtrl.clear();
+                                _sPhoneCtrl.clear();
+                                setState(() => _showScorerForm = false);
+                                _snack('Ground Scorer created!');
+                                _load(silent: true);
+                              } else {
+                                _snack(res.error ?? 'Failed');
+                              }
+                            },
+                      child: Text(_savingScorer ? 'Saving...' : 'Save & Activate Scorer'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+          ...scorers.map(
+            (s) => Card(
+              margin: const EdgeInsets.only(bottom: 10),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(s.name, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+                    Text('ID: ${s.username} • ${s.assignedMatch}', style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        OutlinedButton(
+                          onPressed: () {
+                            final msg = 'CricketMitra Scorer Login\nID: ${s.username}\nAssigned: ${s.assignedMatch}\nPortal: https://cricketmitra.vercel.app/login';
+                            launchUrl(Uri.parse('https://wa.me/?text=${Uri.encodeComponent(msg)}'), mode: LaunchMode.externalApplication);
+                          },
+                          child: const Text('WhatsApp'),
+                        ),
+                        const SizedBox(width: 8),
+                        OutlinedButton(
+                          onPressed: () async {
+                            await SupabaseService.instance.deleteAccount(s.id);
+                            _load(silent: true);
+                          },
+                          child: const Text('Revoke', style: TextStyle(color: AppColors.danger)),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRules() {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text('Unified Tournament Rules & Governance', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(child: TextField(controller: _ruleOversCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Overs / Innings'))),
+                    const SizedBox(width: 10),
+                    Expanded(child: TextField(controller: _ruleMaxBowlerCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Max Overs / Bowler'))),
+                  ],
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Defeated Team Re-Entry Allowed?', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                  value: _tAllowReEntry,
+                  onChanged: (v) => setState(() => _tAllowReEntry = v),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Multi-Team Player Allowed?', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                  value: _tAllowMultiTeam,
+                  onChanged: (v) => setState(() => _tAllowMultiTeam = v),
+                ),
+                const Divider(),
+                ...kPresetGroundRules.asMap().entries.map((entry) {
+                  final r = entry.value;
+                  final checked = _selectedRuleIds.contains(r.id);
+                  return CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    value: checked,
+                    title: Text('${entry.key + 1}. ${r.en}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                    subtitle: Text(r.hi, style: const TextStyle(fontSize: 11)),
+                    onChanged: (v) => setState(() {
+                      if (v == true) {
+                        _selectedRuleIds.add(r.id);
+                      } else {
+                        _selectedRuleIds.remove(r.id);
+                      }
+                    }),
+                  );
+                }),
+                const SizedBox(height: 10),
+                ElevatedButton(
+                  onPressed: _savingRules
+                      ? null
+                      : () async {
+                          if (_tournaments.isEmpty) {
+                            _snack('Host a tournament first.');
+                            return;
+                          }
+                          setState(() => _savingRules = true);
+                          final picked = kPresetGroundRules.where((r) => _selectedRuleIds.contains(r.id)).toList();
+                          final ok = await SupabaseService.instance.updateTournament(_tournaments.first.id, {
+                            'overs': int.tryParse(_ruleOversCtrl.text.trim()) ?? 10,
+                            'rules': picked.asMap().entries.map((e) => '${e.key + 1}. ${e.value.en}').toList(),
+                            'prize_details': {
+                              'allow_team_reentry': _tAllowReEntry,
+                              'allow_multi_team_player': _tAllowMultiTeam,
+                              'max_overs_per_bowler': int.tryParse(_ruleMaxBowlerCtrl.text.trim()) ?? 2,
+                              'rules_hindi': picked.asMap().entries.map((e) => '${e.key + 1}. ${e.value.hi}').toList(),
+                            },
+                          });
+                          if (!mounted) return;
+                          setState(() => _savingRules = false);
+                          _snack(ok ? 'All Rules saved to live database!' : 'Failed to save rules.');
+                        },
+                  child: Text(_savingRules ? 'Saving...' : 'Save All Rules'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildLedger() {
+    final approvedSum = _regs.where((r) => r.status == 'approved').fold<int>(0, (s, r) => s + r.amountPaid);
+    final pendingSum = _regs.where((r) => r.status != 'approved' && r.status != 'rejected').fold<int>(0, (s, r) => s + r.amountPaid);
+    final expSum = _expenses.fold<int>(0, (s, e) => s + (e['amount'] as int));
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        GridView.count(
+          crossAxisCount: 2,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 10,
+          crossAxisSpacing: 10,
+          childAspectRatio: 1.6,
+          children: [
+            _kpiCard('Approved Fees', '₹$approvedSum', AppColors.emerald),
+            _kpiCard('Pending UTR', '₹$pendingSum', AppColors.warning),
+            _kpiCard('Expenses', '₹$expSum', AppColors.danger),
+            _kpiCard('Net Balance', '₹${approvedSum - expSum}', AppColors.emeraldDark),
+          ],
+        ),
+        const SizedBox(height: 14),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text('Add Ground Expense', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
+                const SizedBox(height: 8),
+                TextField(controller: _expTitleCtrl, decoration: const InputDecoration(labelText: 'Expense Title')),
+                const SizedBox(height: 8),
+                TextField(controller: _expAmtCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Amount (₹)')),
+                const SizedBox(height: 10),
+                ElevatedButton(
+                  onPressed: () {
+                    final amt = int.tryParse(_expAmtCtrl.text.trim()) ?? 0;
+                    if (_expTitleCtrl.text.trim().isEmpty || amt <= 0) return;
+                    setState(() {
+                      _expenses.add({'id': DateTime.now().millisecondsSinceEpoch.toString(), 'title': _expTitleCtrl.text.trim(), 'amount': amt});
+                      _expTitleCtrl.clear();
+                      _expAmtCtrl.clear();
+                    });
+                  },
+                  child: const Text('+ Add Expense'),
+                ),
+                ..._expenses.map(
+                  (e) => ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(e['title'].toString(), style: const TextStyle(fontWeight: FontWeight.w700)),
+                    trailing: TextButton(
+                      onPressed: () => setState(() => _expenses.removeWhere((x) => x['id'] == e['id'])),
+                      child: const Text('Remove', style: TextStyle(color: AppColors.danger)),
+                    ),
+                    subtitle: Text('-₹${e['amount']}', style: const TextStyle(color: AppColors.danger, fontWeight: FontWeight.w800)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}

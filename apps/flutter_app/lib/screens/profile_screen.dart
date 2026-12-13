@@ -1,0 +1,445 @@
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import '../core/theme.dart';
+import '../models/models.dart';
+import '../services/auth_service.dart';
+import '../services/supabase_service.dart';
+import '../services/updater_service.dart';
+import '../widgets/update_dialog.dart';
+
+class ProfileScreen extends StatefulWidget {
+  final void Function(String routeKey) onOpenRoute;
+
+  const ProfileScreen({super.key, required this.onOpenRoute});
+
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  String _mode = 'view'; // view | login | register | edit
+  String _regRole = 'organizer'; // organizer | team_manager | both
+  bool _busy = false;
+
+  final _idCtrl = TextEditingController();
+  final _passCtrl = TextEditingController();
+  final _nameCtrl = TextEditingController();
+  final _emailCtrl = TextEditingController();
+  final _phoneCtrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _idCtrl.dispose();
+    _passCtrl.dispose();
+    _nameCtrl.dispose();
+    _emailCtrl.dispose();
+    _phoneCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _handleLogin() async {
+    setState(() => _busy = true);
+    final res = await SupabaseService.instance.login(_idCtrl.text, _passCtrl.text);
+    if (!mounted) return;
+    setState(() => _busy = false);
+
+    if (res.ok && res.data != null) {
+      await AuthService.instance.setUser(res.data!);
+      setState(() => _mode = 'view');
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Welcome back, ${res.data!.name}!')),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(res.error ?? 'Login failed')),
+      );
+    }
+  }
+
+  Future<void> _handleRegister() async {
+    setState(() => _busy = true);
+    final res = await SupabaseService.instance.register(
+      name: _nameCtrl.text,
+      email: _emailCtrl.text,
+      phone: _phoneCtrl.text,
+      password: _passCtrl.text,
+      roleChoice: _regRole,
+    );
+    if (!mounted) return;
+    setState(() => _busy = false);
+
+    if (res.ok && res.data != null) {
+      await AuthService.instance.setUser(res.data!);
+      setState(() => _mode = 'view');
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Account registered and synced!')),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(res.error ?? 'Registration failed')),
+      );
+    }
+  }
+
+  Future<void> _handleSaveProfile() async {
+    final user = AuthService.instance.user;
+    if (user.username.isEmpty) return;
+    setState(() => _busy = true);
+    final res = await SupabaseService.instance.updateProfile(
+      username: user.username,
+      name: _nameCtrl.text,
+      phone: _phoneCtrl.text,
+    );
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (res.ok) {
+      await AuthService.instance.setUser(
+        user.copyWith(name: _nameCtrl.text.trim(), phone: _phoneCtrl.text.trim()),
+      );
+      setState(() => _mode = 'view');
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Profile updated & synced to Web!')),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(res.error ?? 'Update failed')),
+      );
+    }
+  }
+
+  Future<void> _pickAndUploadPhoto() async {
+    final user = AuthService.instance.user;
+    if (user.username.isEmpty) return;
+    final picker = ImagePicker();
+    final picked = await picker.pickImage(source: ImageSource.gallery, imageQuality: 70, maxWidth: 800);
+    if (picked == null) return;
+    setState(() => _busy = true);
+    final bytes = await picked.readAsBytes();
+    final up = await SupabaseService.instance.uploadImage(
+      fileName: 'avatar_${DateTime.now().millisecondsSinceEpoch}.jpg',
+      base64Data: base64Encode(bytes),
+      folder: 'profiles',
+    );
+    if (up.ok && up.data != null) {
+      await SupabaseService.instance.updateProfile(
+        username: user.username,
+        name: user.name,
+        phone: user.phone,
+        avatarUrl: up.data,
+      );
+      await AuthService.instance.setUser(user.copyWith(avatarUrl: up.data));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Profile photo uploaded & synced!')),
+        );
+      }
+    } else if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(up.error ?? 'Photo upload failed')),
+      );
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _checkUpdate() async {
+    final remote = await UpdaterService.checkForUpdate();
+    if (!mounted) return;
+    if (remote != null) {
+      showDialog(context: context, builder: (_) => UpdateDialog(version: remote));
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('You are already on the latest CricketMitra version.')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final user = AuthService.instance.user;
+
+    if (_mode == 'login') {
+      return ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Row(
+            children: [
+              OutlinedButton.icon(
+                onPressed: () => setState(() => _mode = 'view'),
+                icon: const Icon(Icons.arrow_back, size: 16),
+                label: const Text('Back'),
+              ),
+              const SizedBox(width: 10),
+              const Text('Sign In', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextField(
+                    controller: _idCtrl,
+                    decoration: const InputDecoration(labelText: 'Email ID or Mobile Number'),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _passCtrl,
+                    obscureText: true,
+                    decoration: const InputDecoration(labelText: 'Password'),
+                  ),
+                  const SizedBox(height: 16),
+                  ElevatedButton(
+                    onPressed: _busy ? null : _handleLogin,
+                    child: Text(_busy ? 'Signing In...' : 'Sign In'),
+                  ),
+                  TextButton(
+                    onPressed: () => setState(() => _mode = 'register'),
+                    child: const Text('New Organizer or Team Captain? Register'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    if (_mode == 'register') {
+      return ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Row(
+            children: [
+              OutlinedButton.icon(
+                onPressed: () => setState(() => _mode = 'view'),
+                icon: const Icon(Icons.arrow_back, size: 16),
+                label: const Text('Back'),
+              ),
+              const SizedBox(width: 10),
+              const Text('Register Account', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text('I am registering as:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final opt in const [
+                        ('organizer', 'Organizer'),
+                        ('team_manager', 'Team Captain'),
+                        ('both', 'Both'),
+                      ])
+                        ChoiceChip(
+                          label: Text(opt.$2),
+                          selected: _regRole == opt.$1,
+                          onSelected: (_) => setState(() => _regRole = opt.$1),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(controller: _nameCtrl, decoration: const InputDecoration(labelText: 'Full Name *')),
+                  const SizedBox(height: 10),
+                  TextField(controller: _emailCtrl, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email ID *')),
+                  const SizedBox(height: 10),
+                  TextField(controller: _phoneCtrl, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: '10-Digit Mobile *')),
+                  const SizedBox(height: 10),
+                  TextField(controller: _passCtrl, obscureText: true, decoration: const InputDecoration(labelText: 'Password (min 6 chars) *')),
+                  const SizedBox(height: 16),
+                  ElevatedButton(
+                    onPressed: _busy ? null : _handleRegister,
+                    child: Text(_busy ? 'Creating Account...' : 'Create Account'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    if (_mode == 'edit') {
+      return ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Row(
+            children: [
+              OutlinedButton.icon(
+                onPressed: () => setState(() => _mode = 'view'),
+                icon: const Icon(Icons.arrow_back, size: 16),
+                label: const Text('Back'),
+              ),
+              const SizedBox(width: 10),
+              const Text('Edit Profile', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: _busy ? null : _pickAndUploadPhoto,
+                    icon: const Icon(Icons.camera_alt_outlined),
+                    label: const Text('Upload Profile Photo'),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(controller: _nameCtrl, decoration: const InputDecoration(labelText: 'Full Name *')),
+                  const SizedBox(height: 10),
+                  TextField(controller: _phoneCtrl, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Phone / WhatsApp')),
+                  const SizedBox(height: 16),
+                  ElevatedButton(
+                    onPressed: _busy ? null : _handleSaveProfile,
+                    child: Text(_busy ? 'Saving...' : 'Save Profile Changes'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        // Digital Pass Card
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: AppColors.emeraldDark,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 28,
+                backgroundColor: AppColors.gold,
+                backgroundImage: user.avatarUrl != null && user.avatarUrl!.isNotEmpty
+                    ? NetworkImage(user.avatarUrl!)
+                    : null,
+                child: user.avatarUrl == null || user.avatarUrl!.isEmpty
+                    ? Text(
+                        user.name.isNotEmpty ? user.name[0].toUpperCase() : 'C',
+                        style: const TextStyle(color: AppColors.emeraldDark, fontWeight: FontWeight.w900, fontSize: 22),
+                      )
+                    : null,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(user.name, style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900)),
+                    Text(
+                      '${user.role.name.toUpperCase()}${user.phone.isNotEmpty ? ' • ${user.phone}' : ''}',
+                      style: const TextStyle(color: Color(0xFFA7F3D0), fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        if (user.role == UserRole.spectator) ...[
+          ElevatedButton.icon(
+            onPressed: () => setState(() => _mode = 'login'),
+            icon: const Icon(Icons.login),
+            label: const Text('Sign In (Admin / Organizer / Captain / Scorer)'),
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: () => setState(() => _mode = 'register'),
+            icon: const Icon(Icons.person_add_outlined),
+            label: const Text('Create New Account'),
+          ),
+        ] else ...[
+          if (user.role == UserRole.organizer)
+            ListTile(
+              tileColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              leading: const Icon(Icons.emoji_events_outlined, color: AppColors.emerald),
+              title: const Text('Organizer Hub', style: TextStyle(fontWeight: FontWeight.w800)),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => widget.onOpenRoute('org_tournaments'),
+            ),
+          if (user.role == UserRole.admin)
+            ListTile(
+              tileColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              leading: const Icon(Icons.admin_panel_settings_outlined, color: AppColors.emerald),
+              title: const Text('Admin Console', style: TextStyle(fontWeight: FontWeight.w800)),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => widget.onOpenRoute('admin_overview'),
+            ),
+          if (user.role == UserRole.scorer)
+            ListTile(
+              tileColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              leading: const Icon(Icons.sports_cricket, color: AppColors.emerald),
+              title: const Text('Live Scorer Console', style: TextStyle(fontWeight: FontWeight.w800)),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => widget.onOpenRoute('scorer_console'),
+            ),
+          const SizedBox(height: 10),
+          if (user.hasDualRole) ...[
+            ListTile(
+              tileColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              leading: const Icon(Icons.swap_horiz, color: AppColors.warning),
+              title: Text(
+                user.role == UserRole.organizer ? 'Switch to Team Captain' : 'Switch to Organizer',
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
+              onTap: () => AuthService.instance.switchDualRole(),
+            ),
+            const SizedBox(height: 10),
+          ],
+          ListTile(
+            tileColor: Colors.white,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            leading: const Icon(Icons.edit_outlined, color: AppColors.emeraldDark),
+            title: const Text('Edit Profile & Photo', style: TextStyle(fontWeight: FontWeight.w800)),
+            onTap: () {
+              _nameCtrl.text = user.name;
+              _phoneCtrl.text = user.phone;
+              setState(() => _mode = 'edit');
+            },
+          ),
+          const SizedBox(height: 10),
+        ],
+
+        ListTile(
+          tileColor: Colors.white,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          leading: const Icon(Icons.system_update, color: AppColors.info),
+          title: const Text('Check for App Updates', style: TextStyle(fontWeight: FontWeight.w800)),
+          onTap: _checkUpdate,
+        ),
+
+        if (user.role != UserRole.spectator) ...[
+          const SizedBox(height: 16),
+          OutlinedButton.icon(
+            onPressed: () => AuthService.instance.logout(),
+            style: OutlinedButton.styleFrom(foregroundColor: AppColors.danger),
+            icon: const Icon(Icons.logout),
+            label: const Text('Sign Out'),
+          ),
+        ],
+      ],
+    );
+  }
+}

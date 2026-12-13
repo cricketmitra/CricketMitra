@@ -27,14 +27,14 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
       - name: Setup Gradle cache
         uses: gradle/actions/setup-gradle@v4
-
-      - name: Install npm dependencies
-        run: npm ci
-
-      - name: Build @cricketmitra/shared
-        run: npm run build --workspace=@cricketmitra/shared
 
       - name: Bump APK release version
         env:
@@ -43,15 +43,15 @@ jobs:
           node -e '
             const fs = require("fs");
             const runNumber = Number(process.env.GITHUB_RUN_NUMBER);
-            const versionPath = "apps/mobile/version.json";
-            const appJsonPath = "apps/mobile/app.json";
+            const versionPath = "apps/flutter_app/version.json";
+            const pubspecPath = "apps/flutter_app/pubspec.yaml";
             const version = JSON.parse(fs.readFileSync(versionPath, "utf8"));
-            version.versionCode = 131 + runNumber;
-            version.versionName = `1.4.${runNumber}`;
+            version.versionCode = 200 + runNumber;
+            version.versionName = `2.0.${runNumber}`;
             fs.writeFileSync(versionPath, JSON.stringify(version, null, 2) + "\n");
-            const appJson = JSON.parse(fs.readFileSync(appJsonPath, "utf8"));
-            appJson.expo.version = version.versionName;
-            fs.writeFileSync(appJsonPath, JSON.stringify(appJson, null, 2) + "\n");
+            let pubspec = fs.readFileSync(pubspecPath, "utf8");
+            pubspec = pubspec.replace(/^version:\s*.*$/m, `version: ${version.versionName}+${version.versionCode}`);
+            fs.writeFileSync(pubspecPath, pubspec);
           '
 
       - name: Decode release keystore (if configured)
@@ -59,26 +59,26 @@ jobs:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
           if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > apps/mobile/android/app/release.keystore
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > apps/flutter_app/android/app/release.keystore
           fi
 
-      - name: Build Android Release APK
-        working-directory: apps/mobile/android
+      - name: Build Flutter Android Release APK
+        working-directory: apps/flutter_app
         env:
-          EXPO_ROUTER_APP_ROOT: ../../app
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon || (sleep 15 && ./gradlew assembleRelease --no-daemon)
-          cp app/build/outputs/apk/release/app-release.apk "app/build/outputs/apk/release/Cricket Mitra.apk"
+          flutter pub get
+          flutter analyze
+          flutter build apk --release
+          cp build/app/outputs/flutter-apk/app-release.apk "Cricket Mitra.apk"
 
       - name: Upload CricketMitra APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: CricketMitra-Android-APK
-          path: apps/mobile/android/app/build/outputs/apk/release/Cricket Mitra.apk
+          path: apps/flutter_app/Cricket Mitra.apk
           retention-days: 30
 
       - name: Publish APK to Google Drive & Supabase
@@ -94,8 +94,8 @@ jobs:
             async function run() {
               const sbUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
               const sbKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-              const version = JSON.parse(fs.readFileSync("apps/mobile/version.json", "utf8"));
-              const apkBuffer = fs.readFileSync("apps/mobile/android/app/build/outputs/apk/release/Cricket Mitra.apk");
+              const version = JSON.parse(fs.readFileSync("apps/flutter_app/version.json", "utf8"));
+              const apkBuffer = fs.readFileSync("apps/flutter_app/Cricket Mitra.apk");
               let apkUrl = "";
               let driveUrl = "";
               let fileId = null;
@@ -223,7 +223,7 @@ jobs:
           body: Official CricketMitra Android APK built automatically via GitHub Actions.
           make_latest: true
           files: |
-            apps/mobile/android/app/build/outputs/apk/release/Cricket Mitra.apk
-            apps/mobile/version.json
+            apps/flutter_app/Cricket Mitra.apk
+            apps/flutter_app/version.json
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -30,8 +30,8 @@ interface LatestAppInfo {
 
 async function getLatestAppInfo(): Promise<LatestAppInfo> {
   const fallback: LatestAppInfo = {
-    versionName: '1.4.0',
-    versionCode: 131,
+    versionName: '2.0.0',
+    versionCode: 200,
     apkUrl: '',
     driveUrl: '',
   };
