@@ -128,6 +128,31 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
     });
   }
 
+  Future<void> _generateKnockoutFixtures(List<String> approvedTeams) async {
+    if (approvedTeams.length < 2) {
+      _snack('Kam se kam 2 approved teams honi chahiye.');
+      return;
+    }
+    final tId = _tournaments.isNotEmpty
+        ? _tournaments.first.id
+        : 'c1111111-1111-1111-1111-111111111111';
+    final overs = _tournaments.isNotEmpty ? _tournaments.first.overs : 10;
+    final venue = _tournaments.isNotEmpty ? _tournaments.first.venueName : 'Cricket Ground';
+    int created = 0;
+    for (var i = 0; i + 1 < approvedTeams.length; i += 2) {
+      final res = await SupabaseService.instance.createMatch(
+        tournamentId: tId,
+        teamA: approvedTeams[i],
+        teamB: approvedTeams[i + 1],
+        venue: venue,
+        overs: overs,
+      );
+      if (res.ok) created++;
+    }
+    _snack('$created Knockout fixtures generated!');
+    _load(silent: true);
+  }
+
   void _openDigitalToss() {
     final result = Random().nextBool() ? 'HEADS' : 'TAILS';
     showDialog<void>(
@@ -673,6 +698,12 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                 onPressed: _openDlsCalculator,
                 icon: const Icon(Icons.umbrella_rounded, size: 18),
                 label: const Text('DLS'),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton.icon(
+                onPressed: () => _generateKnockoutFixtures(approvedTeams),
+                icon: const Icon(Icons.account_tree_outlined, size: 18),
+                label: const Text('KO'),
               ),
             ],
           ),
