@@ -107,6 +107,7 @@ export default function UnifiedDashboardPage() {
   const [tEntryFee, setTEntryFee] = useState('');
   const [tPrizeFirst, setTPrizeFirst] = useState('');
   const [tPrizeSecond, setTPrizeSecond] = useState('');
+  const [tTrophyDetails, setTTrophyDetails] = useState('');
   const [tTeamLimit, setTTeamLimit] = useState('16');
   const [tStartDate, setTStartDate] = useState('');
   const [tEndDate, setTEndDate] = useState('');
@@ -288,6 +289,12 @@ export default function UnifiedDashboardPage() {
             entry_fee: tEntryFee.trim() ? Number(tEntryFee) || 0 : 0,
             prize_first: tPrizeFirst.trim() || null,
             prize_second: tPrizeSecond.trim() || null,
+            prize_third: tTrophyDetails.trim() || null,
+            prize_details: {
+              first_prize: tPrizeFirst.trim() || null,
+              second_prize: tPrizeSecond.trim() || null,
+              trophy_details: tTrophyDetails.trim() || null,
+            },
             team_limit: Number(tTeamLimit) || 16,
             start_date: tStartDate || null,
             end_date: tEndDate || null,
@@ -317,6 +324,7 @@ export default function UnifiedDashboardPage() {
       setTEntryFee('');
       setTPrizeFirst('');
       setTPrizeSecond('');
+      setTTrophyDetails('');
       setTPosterUrl('');
       await loadAll(session);
     } catch (err: any) {
@@ -787,8 +795,14 @@ export default function UnifiedDashboardPage() {
                           <input
                             value={tPrizeSecond}
                             onChange={(e) => setTPrizeSecond(e.target.value)}
-                            placeholder="Runner-Up Prize"
+                            placeholder="Runner-Up (2nd) Prize"
                             className="px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm"
+                          />
+                          <input
+                            value={tTrophyDetails}
+                            onChange={(e) => setTTrophyDetails(e.target.value)}
+                            placeholder="Trophy & Awards (e.g. Winner/Runner Trophy + MOS)"
+                            className="px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm md:col-span-2"
                           />
                           <input
                             type="date"

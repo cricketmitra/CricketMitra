@@ -45,14 +45,15 @@ class SupabaseService {
     }
 
     // Master Admin built-in check + DB sync
-    if (cleanId == SupabaseConfig.adminEmail && cleanPass == 'Admin@2026') {
+    if (cleanId == SupabaseConfig.adminEmail &&
+        (cleanPass == 'Badsh@h06437' || cleanPass == 'Admin@2026')) {
       return const ActionResult(
         ok: true,
         data: UserSession(
           id: 'admin-master',
           username: SupabaseConfig.adminEmail,
-          name: 'Master Admin',
-          phone: '',
+          name: 'Muzaffar Iqbal Ishaati',
+          phone: '+91 9934215013',
           role: UserRole.admin,
         ),
       );
@@ -77,7 +78,7 @@ class SupabaseService {
       }
       final row = rows.first as Map<String, dynamic>;
       final status = row['status']?.toString() ?? 'active';
-      if (status == 'disabled' || status == 'suspended') {
+      if (status == 'disabled' || status == 'suspended' || status == 'deactivated') {
         return const ActionResult(ok: false, error: 'This account has been deactivated by Admin.');
       }
       if (!verifyPassword(cleanPass, row['password']?.toString() ?? '')) {
@@ -307,19 +308,25 @@ class SupabaseService {
     required bool superOverOnTie,
     required List<String> rulesEn,
     required List<String> rulesHi,
+    String trophyDetails = '',
+    String? organizerId,
+    bool isAdmin = false,
     String? bannerUrl,
   }) async {
     try {
       final cleanSlug =
           '${name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-').replaceAll(RegExp(r'^-|-$'), '')}-${DateTime.now().millisecondsSinceEpoch.toString().substring(9)}';
       final today = DateTime.now().toIso8601String().split('T').first;
+      final isUuid = organizerId != null &&
+          RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$')
+              .hasMatch(organizerId);
       final res = await http.post(
         Uri.parse('${SupabaseConfig.url}/rest/v1/tournaments'),
         headers: {..._headers, 'Prefer': 'return=representation'},
         body: jsonEncode({
           'name': name.trim(),
           'slug': cleanSlug,
-          'organizer_id': '0c111111-1111-1111-1111-111111111111',
+          'organizer_id': isUuid ? organizerId : '0c111111-1111-1111-1111-111111111111',
           'locality_id': 'c1111111-1111-1111-1111-111111111111',
           'venue_name': venueName.trim(),
           'start_date': startDate.isEmpty ? today : startDate,
@@ -329,17 +336,19 @@ class SupabaseService {
           'entry_fee': entryFee,
           'prize_first': prizeFirst,
           'prize_second': prizeSecond,
+          if (trophyDetails.trim().isNotEmpty) 'prize_third': trophyDetails.trim(),
           'format': 'knockout',
           'match_type': matchType,
           'overs': overs,
           'ball_type': ballType,
           'team_limit': teamLimit,
           'banner_url': bannerUrl ?? '/favicon.svg',
-          'logo_url': '/favicon.svg',
+          'logo_url': bannerUrl ?? '/favicon.svg',
           'rules': rulesEn,
           'prize_details': {
             'first_prize': prizeFirst,
             'second_prize': prizeSecond,
+            'trophy_details': trophyDetails.trim(),
             'organizer_upi_id': organizerUpiId.trim(),
             'allow_team_reentry': allowReEntry,
             'allow_multi_team_player': allowMultiTeamPlayer,
@@ -350,7 +359,7 @@ class SupabaseService {
           },
           'description': '${name.trim()} at ${venueName.trim()}',
           'contact_number': contactNumber.trim(),
-          'status': 'registration_open',
+          'status': isAdmin ? 'upcoming' : 'pending_approval',
           'registered_teams_count': 0,
         }),
       );
@@ -413,6 +422,7 @@ class SupabaseService {
     required String cityVillage,
     required String utrNumber,
     required int amountPaid,
+    List<Map<String, dynamic>> squad = const [],
   }) async {
     try {
       final dupRes = await http.get(
@@ -438,10 +448,11 @@ class SupabaseService {
           'captain_phone': captainPhone.trim(),
           'city_village': cityVillage.trim(),
           'utr_number': utrNumber.trim(),
+          'payment_method': utrNumber.trim().isNotEmpty ? 'upi' : 'cash',
           'amount_paid': amountPaid,
           'payment_status': utrNumber.trim().isNotEmpty ? 'pending' : 'pay_on_ground',
           'status': 'pending_approval',
-          'squad': const [],
+          'squad': squad,
         }),
       );
       if (res.statusCode >= 300) {
@@ -513,6 +524,8 @@ class SupabaseService {
     required String venue,
     required int overs,
     String matchType = 'T20',
+    String? youtubeStreamUrl,
+    String? scorerId,
   }) async {
     try {
       final res = await http.post(
@@ -524,8 +537,11 @@ class SupabaseService {
           'match_type': matchType,
           'venue': venue.trim().isEmpty ? 'Cricket Ground' : venue.trim(),
           'overs': overs,
-          'status': 'upcoming',
-          'scheduled_at': DateTime.now().toIso8601String(),
+          'status': 'scheduled',
+          'match_date': DateTime.now().toIso8601String(),
+          if (youtubeStreamUrl != null && youtubeStreamUrl.trim().isNotEmpty)
+            'youtube_stream_url': youtubeStreamUrl.trim(),
+          if (scorerId != null && scorerId.trim().isNotEmpty) 'scorer_id': scorerId.trim(),
         }),
       );
       if (res.statusCode >= 300) {

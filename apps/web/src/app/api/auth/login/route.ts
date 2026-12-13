@@ -17,7 +17,7 @@ function recordLoginFailure(id: string) {
 
 function getSupabaseConfig(): { url: string; key: string } | null {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key) return null;
   return { url, key };
 }
@@ -91,7 +91,7 @@ export async function POST(req: Request) {
       const rows = await managedRes.json();
       const acc = Array.isArray(rows) ? rows[0] : null;
       if (acc) {
-        if (acc.status === 'suspended' || acc.status === 'disabled') {
+        if (acc.status === 'suspended' || acc.status === 'disabled' || acc.status === 'deactivated') {
           return NextResponse.json(
             { success: false, message: 'This account is currently disabled.' },
             { status: 403 }

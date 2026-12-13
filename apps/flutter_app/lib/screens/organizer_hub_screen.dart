@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../core/supabase_config.dart';
@@ -32,6 +33,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
   final _tEntryFeeCtrl = TextEditingController();
   final _tFirstPrizeCtrl = TextEditingController();
   final _tSecondPrizeCtrl = TextEditingController();
+  final _tTrophyCtrl = TextEditingController();
   final _tTeamLimitCtrl = TextEditingController();
   final _tUpiCtrl = TextEditingController();
   String _tBallType = 'green_tennis';
@@ -48,6 +50,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
   final _mTeamBCtrl = TextEditingController();
   final _mVenueCtrl = TextEditingController();
   final _mOversCtrl = TextEditingController(text: '10');
+  final _mYoutubeCtrl = TextEditingController();
 
   // Ground Scorer inline state
   bool _showScorerForm = false;
@@ -123,6 +126,77 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
       _accounts = res[3] as List<ManagedAccountModel>;
       _loading = false;
     });
+  }
+
+  void _openDigitalToss() {
+    final result = Random().nextBool() ? 'HEADS' : 'TAILS';
+    showDialog<void>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Digital Coin Toss', style: TextStyle(fontWeight: FontWeight.w900)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.monetization_on_rounded, size: 56, color: AppColors.gold),
+            const SizedBox(height: 12),
+            Text(
+              result,
+              style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: AppColors.emeraldDark),
+            ),
+            const SizedBox(height: 6),
+            const Text('Winner chooses Bat or Bowl first.', style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close')),
+        ],
+      ),
+    );
+  }
+
+  void _openDlsCalculator() {
+    final t1RunsCtrl = TextEditingController();
+    final origOversCtrl = TextEditingController(text: '10');
+    final revOversCtrl = TextEditingController(text: '6');
+    String? targetText;
+
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlgState) => AlertDialog(
+          title: const Text('Rain DLS Target Calculator', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(controller: t1RunsCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: '1st Innings Score')),
+              const SizedBox(height: 8),
+              TextField(controller: origOversCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Original Overs')),
+              const SizedBox(height: 8),
+              TextField(controller: revOversCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Revised Overs')),
+              if (targetText != null) ...[
+                const SizedBox(height: 12),
+                Text(targetText!, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.emerald)),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+            ElevatedButton(
+              onPressed: () {
+                final r1 = int.tryParse(t1RunsCtrl.text.trim()) ?? 0;
+                final o1 = double.tryParse(origOversCtrl.text.trim()) ?? 10;
+                final o2 = double.tryParse(revOversCtrl.text.trim()) ?? 6;
+                if (o1 > 0 && o2 > 0) {
+                  final revised = ((r1 * (o2 / o1)).floor()) + 1;
+                  setDlgState(() => targetText = 'Revised Target: $revised runs in ${o2.toStringAsFixed(0)} ov');
+                }
+              },
+              child: const Text('Calculate'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   void _snack(String msg) {
@@ -270,6 +344,14 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                       Expanded(child: TextField(controller: _tSecondPrizeCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: '2nd Prize (₹)', hintText: 'Enter prize'))),
                     ],
                   ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _tTrophyCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Trophy & Awards Details',
+                      hintText: 'e.g. Winner & Runner Trophy + Man of the Series',
+                    ),
+                  ),
                   const SizedBox(height: 12),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
@@ -329,6 +411,9 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                               entryFee: int.tryParse(_tEntryFeeCtrl.text.trim()) ?? 0,
                               prizeFirst: int.tryParse(_tFirstPrizeCtrl.text.trim()) ?? 0,
                               prizeSecond: int.tryParse(_tSecondPrizeCtrl.text.trim()) ?? 0,
+                              trophyDetails: _tTrophyCtrl.text,
+                              organizerId: AuthService.instance.user.id,
+                              isAdmin: AuthService.instance.user.role == UserRole.admin,
                               teamLimit: int.tryParse(_tTeamLimitCtrl.text.trim()) ?? 16,
                               startDate: today,
                               endDate: today,
@@ -349,6 +434,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                               _tEntryFeeCtrl.clear();
                               _tFirstPrizeCtrl.clear();
                               _tSecondPrizeCtrl.clear();
+                              _tTrophyCtrl.clear();
                               setState(() => _showHostForm = false);
                               _snack('Tournament published & synced!');
                               _load(silent: true);
@@ -460,10 +546,28 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          ElevatedButton.icon(
-            onPressed: () => setState(() => _showMatchForm = !_showMatchForm),
-            icon: Icon(_showMatchForm ? Icons.close : Icons.add_circle_outline),
-            label: Text(_showMatchForm ? 'Close Match Scheduler' : '+ Schedule New Match'),
+          Row(
+            children: [
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: () => setState(() => _showMatchForm = !_showMatchForm),
+                  icon: Icon(_showMatchForm ? Icons.close : Icons.add_circle_outline),
+                  label: Text(_showMatchForm ? 'Close Form' : '+ Schedule Match'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton.icon(
+                onPressed: _openDigitalToss,
+                icon: const Icon(Icons.toll_rounded, size: 18),
+                label: const Text('Toss'),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton.icon(
+                onPressed: _openDlsCalculator,
+                icon: const Icon(Icons.umbrella_rounded, size: 18),
+                label: const Text('DLS'),
+              ),
+            ],
           ),
           if (_showMatchForm) ...[
             const SizedBox(height: 10),
@@ -501,6 +605,8 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                     TextField(controller: _mVenueCtrl, decoration: const InputDecoration(labelText: 'Ground / Venue')),
                     const SizedBox(height: 8),
                     TextField(controller: _mOversCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Overs')),
+                    const SizedBox(height: 8),
+                    TextField(controller: _mYoutubeCtrl, decoration: const InputDecoration(labelText: 'YouTube Live URL (Optional)', hintText: 'https://youtube.com/live/...')),
                     const SizedBox(height: 12),
                     ElevatedButton(
                       onPressed: _savingMatch
@@ -517,12 +623,14 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                                 teamB: _mTeamBCtrl.text,
                                 venue: _mVenueCtrl.text,
                                 overs: int.tryParse(_mOversCtrl.text.trim()) ?? 10,
+                                youtubeStreamUrl: _mYoutubeCtrl.text,
                               );
                               if (!mounted) return;
                               setState(() => _savingMatch = false);
                               if (res.ok) {
                                 _mTeamACtrl.clear();
                                 _mTeamBCtrl.clear();
+                                _mYoutubeCtrl.clear();
                                 setState(() => _showMatchForm = false);
                                 _snack('Match fixture created!');
                                 _load(silent: true);
