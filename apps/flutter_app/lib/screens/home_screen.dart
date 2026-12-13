@@ -22,6 +22,7 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _loading = true;
   List<TournamentModel> _tournaments = [];
   List<MatchModel> _matches = [];
+  List<RegistrationModel> _regs = [];
 
   @override
   void initState() {
@@ -32,13 +33,15 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _load() async {
     setState(() => _loading = true);
     final res = await Future.wait([
-      SupabaseService.instance.fetchTournaments(includeDrafts: false),
+      SupabaseService.instance.fetchTournaments(includeDrafts: true),
       SupabaseService.instance.fetchMatches(),
+      SupabaseService.instance.fetchRegistrations(),
     ]);
     if (!mounted) return;
     setState(() {
       _tournaments = res[0] as List<TournamentModel>;
       _matches = res[1] as List<MatchModel>;
+      _regs = res[2] as List<RegistrationModel>;
       _loading = false;
     });
   }
@@ -46,7 +49,16 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final user = AuthService.instance.user;
-    final liveMatches = _matches.where((m) => m.status == 'in_progress').toList();
+    final liveMatches = _matches.where((m) {
+      final s = m.status.toLowerCase();
+      return s == 'in_progress' || s == 'live';
+    }).toList();
+    final publicTournaments = _tournaments.where((t) {
+      final s = t.status.toLowerCase();
+      return s != 'pending_approval' && s != 'rejected';
+    }).toList();
+    final pendingTournaments = _tournaments.where((t) => t.status.toLowerCase() == 'pending_approval').length;
+    final pendingRegs = _regs.where((r) => r.status != 'approved' && r.status != 'rejected').length;
 
     return RefreshIndicator(
       onRefresh: _load,
@@ -140,22 +152,104 @@ class _HomeScreenState extends State<HomeScreen> {
                       icon: const Icon(Icons.live_tv_outlined, size: 16),
                       label: Text('Live (${liveMatches.length})'),
                     ),
-                    if (user.role == UserRole.organizer || user.role == UserRole.admin)
-                      ElevatedButton.icon(
-                        onPressed: () => widget.onOpenRoute('org_tournaments'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.gold,
-                          foregroundColor: AppColors.emeraldDark,
+                      if (user.role == UserRole.organizer || user.role == UserRole.admin)
+                        ElevatedButton.icon(
+                          onPressed: () => widget.onOpenRoute(
+                            user.role == UserRole.admin ? 'admin_tournaments' : 'org_tournaments',
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.gold,
+                            foregroundColor: AppColors.emeraldDark,
+                          ),
+                          icon: const Icon(Icons.dashboard_outlined, size: 16),
+                          label: Text(user.role == UserRole.admin ? 'Admin Console' : 'My Dashboard'),
                         ),
-                        icon: const Icon(Icons.dashboard_outlined, size: 16),
-                        label: const Text('My Dashboard'),
-                      ),
+                      if (user.role == UserRole.scorer)
+                        ElevatedButton.icon(
+                          onPressed: () => widget.onOpenRoute('scorer_console'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.gold,
+                            foregroundColor: AppColors.emeraldDark,
+                          ),
+                          icon: const Icon(Icons.scoreboard_outlined, size: 16),
+                          label: const Text('Start Scoring'),
+                        ),
+                      if (user.role == UserRole.spectator)
+                        ElevatedButton.icon(
+                          onPressed: () => widget.onNavigateTab(4),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.gold,
+                            foregroundColor: AppColors.emeraldDark,
+                          ),
+                          icon: const Icon(Icons.login_rounded, size: 16),
+                          label: const Text('Login / Register'),
+                        ),
                   ],
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 14),
+
+          // Role-Wise Smart Summary Strip
+          if (user.role == UserRole.admin || user.role == UserRole.organizer)
+            Card(
+              color: AppColors.emeraldLight,
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      user.role == UserRole.admin ? 'Super Admin Snapshot' : 'Organizer Quick Actions',
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: AppColors.emeraldDark),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        if (user.role == UserRole.admin) ...[
+                          ActionChip(
+                            label: Text('Pending Events: $pendingTournaments'),
+                            onPressed: () => widget.onOpenRoute('admin_tournaments'),
+                          ),
+                          ActionChip(
+                            label: const Text('Users & Roles'),
+                            onPressed: () => widget.onOpenRoute('admin_users'),
+                          ),
+                        ] else ...[
+                          ActionChip(
+                            label: Text('Pending Teams: $pendingRegs'),
+                            onPressed: () => widget.onOpenRoute('org_approvals'),
+                          ),
+                          ActionChip(
+                            label: const Text('+ Host Tournament'),
+                            onPressed: () => widget.onOpenRoute('org_tournaments'),
+                          ),
+                          ActionChip(
+                            label: Text('Matches (${_matches.length})'),
+                            onPressed: () => widget.onOpenRoute('org_matches'),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          if (user.role == UserRole.captain || user.role == UserRole.player)
+            Card(
+              color: AppColors.emeraldLight,
+              child: ListTile(
+                leading: const Icon(Icons.groups_rounded, color: AppColors.emeraldDark),
+                title: const Text('Team Captain Portal', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+                subtitle: Text('${_regs.length} total team entries • Tap to join a tournament'),
+                trailing: const Icon(Icons.arrow_forward_ios, size: 14),
+                onTap: () => widget.onNavigateTab(1),
+              ),
+            ),
+          const SizedBox(height: 14),
 
           // Live Matches Section
           Row(
@@ -194,12 +288,14 @@ class _HomeScreenState extends State<HomeScreen> {
                       child: ListTile(
                         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                         leading: CircleAvatar(
-                          backgroundColor: m.status == 'in_progress'
+                          backgroundColor: (m.status.toLowerCase() == 'in_progress' || m.status.toLowerCase() == 'live')
                               ? const Color(0xFFFEE2E2)
                               : AppColors.emeraldLight,
                           child: Icon(
                             Icons.sports_cricket,
-                            color: m.status == 'in_progress' ? AppColors.danger : AppColors.emerald,
+                            color: (m.status.toLowerCase() == 'in_progress' || m.status.toLowerCase() == 'live')
+                                ? AppColors.danger
+                                : AppColors.emerald,
                             size: 20,
                           ),
                         ),
@@ -237,11 +333,11 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               TextButton(
                 onPressed: () => widget.onNavigateTab(1),
-                child: Text('See All (${_tournaments.length})'),
+                child: Text('See All (${publicTournaments.length})'),
               ),
             ],
           ),
-          if (_tournaments.isEmpty && !_loading)
+          if (publicTournaments.isEmpty && !_loading)
             const Card(
               child: Padding(
                 padding: EdgeInsets.all(18),
@@ -252,7 +348,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             )
           else
-            ..._tournaments.take(3).map(
+            ...publicTournaments.take(3).map(
                   (t) => Padding(
                     padding: const EdgeInsets.only(bottom: 10),
                     child: Card(
@@ -284,8 +380,13 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              '${t.venueName} • 1st Prize ₹${t.prizeFirst}',
+                              '${t.venueName} • Entry ₹${t.entryFee}',
                               style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              '1st Prize ₹${t.prizeFirst} • 2nd Prize ₹${t.prizeSecond}${t.trophySummary.isNotEmpty ? ' • 🏆 ${t.trophySummary}' : ''}',
+                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.emeraldDark),
                             ),
                           ],
                         ),
