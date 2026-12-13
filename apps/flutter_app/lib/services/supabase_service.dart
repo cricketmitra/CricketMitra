@@ -797,4 +797,37 @@ class SupabaseService {
       return false;
     }
   }
+
+  Future<List<Map<String, dynamic>>> fetchLedgerEntries() async {
+    try {
+      final res = await http.get(
+        Uri.parse('${SupabaseConfig.url}/rest/v1/platform_settings?key=eq.host_ledger_entries&select=value&limit=1'),
+        headers: _headers,
+      );
+      if (res.statusCode == 200) {
+        final rows = jsonDecode(res.body);
+        if (rows is List && rows.isNotEmpty && rows.first['value'] is List) {
+          return (rows.first['value'] as List)
+              .whereType<Map<String, dynamic>>()
+              .toList();
+        }
+      }
+    } catch (_) {}
+    return [];
+  }
+
+  Future<bool> saveLedgerEntries(List<Map<String, dynamic>> entries) async {
+    try {
+      final res = await http.post(
+        Uri.parse('${SupabaseConfig.url}/rest/v1/platform_settings?on_conflict=key'),
+        headers: {..._headers, 'Prefer': 'resolution=merge-duplicates'},
+        body: jsonEncode([
+          {'key': 'host_ledger_entries', 'value': entries},
+        ]),
+      );
+      return res.statusCode < 300;
+    } catch (_) {
+      return false;
+    }
+  }
 }

@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Plus, Trash2, Wallet } from 'lucide-react';
+import { supabase } from '../lib/supabaseClient';
 
 interface LedgerEntry {
   id: string;
@@ -11,17 +12,33 @@ interface LedgerEntry {
 }
 
 export default function HostExpenseLedger() {
-  const [entries, setEntries] = useState<LedgerEntry[]>([
-    { id: '1', label: 'Team Entry Fees (8 Teams)', type: 'income', amount: 16000 },
-    { id: '2', label: 'Ground & Pitch Preparation', type: 'expense', amount: 3500 },
-    { id: '3', label: 'Tennis/Leather Balls & Stumps', type: 'expense', amount: 2200 },
-    { id: '4', label: 'Winner & Runner-Up Prize Pool', type: 'expense', amount: 8000 },
-  ]);
+  const [entries, setEntries] = useState<LedgerEntry[]>([]);
   const [label, setLabel] = useState('');
   const [type, setType] = useState<'income' | 'expense'>('expense');
   const [amount, setAmount] = useState('');
   const [whatsappGroupLink, setWhatsappGroupLink] = useState('');
   const [groupSaved, setGroupSaved] = useState(false);
+
+  useEffect(() => {
+    if (!supabase) return;
+    supabase
+      .from('platform_settings')
+      .select('value')
+      .eq('key', 'host_ledger_entries')
+      .limit(1)
+      .then(({ data }) => {
+        const val = Array.isArray(data) && data[0]?.value;
+        if (Array.isArray(val)) setEntries(val as LedgerEntry[]);
+      });
+  }, []);
+
+  const persistEntries = async (next: LedgerEntry[]) => {
+    setEntries(next);
+    if (!supabase) return;
+    await supabase
+      .from('platform_settings')
+      .upsert([{ key: 'host_ledger_entries', value: next }], { onConflict: 'key' });
+  };
 
   const totalIncome = entries.filter((e) => e.type === 'income').reduce((sum, e) => sum + e.amount, 0);
   const totalExpense = entries.filter((e) => e.type === 'expense').reduce((sum, e) => sum + e.amount, 0);
@@ -31,10 +48,11 @@ export default function HostExpenseLedger() {
     e.preventDefault();
     const num = parseInt(amount, 10);
     if (!label.trim() || !num || num <= 0) return;
-    setEntries((prev) => [
-      ...prev,
+    const next: LedgerEntry[] = [
+      ...entries,
       { id: `l-${Date.now()}`, label: label.trim(), type, amount: num },
-    ]);
+    ];
+    persistEntries(next);
     setLabel('');
     setAmount('');
   };

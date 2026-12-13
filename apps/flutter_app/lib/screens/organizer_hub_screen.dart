@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/material.dart';
@@ -72,7 +73,8 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
   final _ruleOversCtrl = TextEditingController(text: '10');
   final _ruleMaxBowlerCtrl = TextEditingController(text: '2');
   bool _savingRules = false;
-  final List<Map<String, dynamic>> _expenses = [];
+  List<Map<String, dynamic>> _expenses = [];
+  Timer? _syncTimer;
   final _expTitleCtrl = TextEditingController();
   final _expAmtCtrl = TextEditingController();
 
@@ -81,6 +83,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
     super.initState();
     _tPhoneCtrl.text = AuthService.instance.user.phone;
     _load();
+    _syncTimer = Timer.periodic(const Duration(seconds: 15), (_) => _load(silent: true));
   }
 
   @override
@@ -93,6 +96,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
 
   @override
   void dispose() {
+    _syncTimer?.cancel();
     _tNameCtrl.dispose();
     _tVenueCtrl.dispose();
     _tPhoneCtrl.dispose();
@@ -124,6 +128,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
       SupabaseService.instance.fetchRegistrations(),
       SupabaseService.instance.fetchMatches(),
       SupabaseService.instance.fetchManagedAccounts(),
+      SupabaseService.instance.fetchLedgerEntries(),
     ]);
     if (!mounted) return;
     setState(() {
@@ -131,6 +136,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
       _regs = res[1] as List<RegistrationModel>;
       _matches = res[2] as List<MatchModel>;
       _accounts = res[3] as List<ManagedAccountModel>;
+      _expenses = res[4] as List<Map<String, dynamic>>;
       _loading = false;
     });
   }
@@ -319,6 +325,8 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
         return _buildRules();
       case 'org_ledger':
         return _buildLedger();
+      case 'captain_teams':
+        return _buildCaptainTeams();
       case 'org_overview':
       default:
         return _buildOverview();
@@ -1074,15 +1082,15 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                           }
                           setState(() => _savingRules = true);
                           final picked = kPresetGroundRules.where((r) => _selectedRuleIds.contains(r.id)).toList();
+                          final mergedDetails = Map<String, dynamic>.from(_tournaments.first.prizeDetails);
+                          mergedDetails['allow_team_reentry'] = _tAllowReEntry;
+                          mergedDetails['allow_multi_team_player'] = _tAllowMultiTeam;
+                          mergedDetails['max_overs_per_bowler'] = int.tryParse(_ruleMaxBowlerCtrl.text.trim()) ?? 2;
+                          mergedDetails['rules_hindi'] = picked.asMap().entries.map((e) => '${e.key + 1}. ${e.value.hi}').toList();
                           final ok = await SupabaseService.instance.updateTournament(_tournaments.first.id, {
                             'overs': int.tryParse(_ruleOversCtrl.text.trim()) ?? 10,
                             'rules': picked.asMap().entries.map((e) => '${e.key + 1}. ${e.value.en}').toList(),
-                            'prize_details': {
-                              'allow_team_reentry': _tAllowReEntry,
-                              'allow_multi_team_player': _tAllowMultiTeam,
-                              'max_overs_per_bowler': int.tryParse(_ruleMaxBowlerCtrl.text.trim()) ?? 2,
-                              'rules_hindi': picked.asMap().entries.map((e) => '${e.key + 1}. ${e.value.hi}').toList(),
-                            },
+                            'prize_details': mergedDetails,
                           });
                           if (!mounted) return;
                           setState(() => _savingRules = false);
@@ -1101,7 +1109,9 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
   Widget _buildLedger() {
     final approvedSum = _regs.where((r) => r.status == 'approved').fold<int>(0, (s, r) => s + r.amountPaid);
     final pendingSum = _regs.where((r) => r.status != 'approved' && r.status != 'rejected').fold<int>(0, (s, r) => s + r.amountPaid);
-    final expSum = _expenses.fold<int>(0, (s, e) => s + (e['amount'] as int));
+    final expSum = _expenses
+        .where((e) => (e['type']?.toString() ?? 'expense') == 'expense')
+        .fold<int>(0, (s, e) => s + ((e['amount'] as num?)?.toInt() ?? 0));
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -1134,23 +1144,36 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                 TextField(controller: _expAmtCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Amount (₹)')),
                 const SizedBox(height: 10),
                 ElevatedButton(
-                  onPressed: () {
+                  onPressed: () async {
                     final amt = int.tryParse(_expAmtCtrl.text.trim()) ?? 0;
                     if (_expTitleCtrl.text.trim().isEmpty || amt <= 0) return;
+                    final next = List<Map<String, dynamic>>.from(_expenses)
+                      ..add({
+                        'id': DateTime.now().millisecondsSinceEpoch.toString(),
+                        'label': _expTitleCtrl.text.trim(),
+                        'title': _expTitleCtrl.text.trim(),
+                        'type': 'expense',
+                        'amount': amt,
+                      });
                     setState(() {
-                      _expenses.add({'id': DateTime.now().millisecondsSinceEpoch.toString(), 'title': _expTitleCtrl.text.trim(), 'amount': amt});
+                      _expenses = next;
                       _expTitleCtrl.clear();
                       _expAmtCtrl.clear();
                     });
+                    await SupabaseService.instance.saveLedgerEntries(next);
                   },
                   child: const Text('+ Add Expense'),
                 ),
                 ..._expenses.map(
                   (e) => ListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: Text(e['title'].toString(), style: const TextStyle(fontWeight: FontWeight.w700)),
+                    title: Text((e['label'] ?? e['title'] ?? 'Entry').toString(), style: const TextStyle(fontWeight: FontWeight.w700)),
                     trailing: TextButton(
-                      onPressed: () => setState(() => _expenses.removeWhere((x) => x['id'] == e['id'])),
+                      onPressed: () async {
+                        final next = _expenses.where((x) => x['id'] != e['id']).toList();
+                        setState(() => _expenses = next);
+                        await SupabaseService.instance.saveLedgerEntries(next);
+                      },
                       child: const Text('Remove', style: TextStyle(color: AppColors.danger)),
                     ),
                     subtitle: Text('-₹${e['amount']}', style: const TextStyle(color: AppColors.danger, fontWeight: FontWeight.w800)),
@@ -1161,6 +1184,61 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildCaptainTeams() {
+    final user = AuthService.instance.user;
+    final myRegs = _regs.where((r) {
+      final phoneDigits = user.phone.replaceAll(RegExp(r'\D'), '');
+      final regDigits = r.captainPhone.replaceAll(RegExp(r'\D'), '');
+      return (phoneDigits.length >= 10 && regDigits.endsWith(phoneDigits.substring(phoneDigits.length - 10))) ||
+          r.captainName.toLowerCase() == user.name.toLowerCase();
+    }).toList();
+    final list = myRegs.isNotEmpty ? myRegs : _regs;
+
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: list.isEmpty
+            ? const [
+                Card(
+                  child: Padding(
+                    padding: EdgeInsets.all(18),
+                    child: Text('Koi team entry nahi mili. Events tab se apni team register karein.', style: TextStyle(color: AppColors.textMuted)),
+                  ),
+                ),
+              ]
+            : list
+                .map(
+                  (r) => Card(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(child: Text(r.teamName, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900))),
+                              Chip(
+                                label: Text(r.status.toUpperCase(), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800)),
+                              ),
+                            ],
+                          ),
+                          Text('Captain: ${r.captainName} • Paid: ₹${r.amountPaid} • UTR: ${r.utrNumber.isEmpty ? 'Cash' : r.utrNumber}', style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+                          if (r.squad.isNotEmpty) ...[
+                            const SizedBox(height: 6),
+                            Text('Squad (${r.squad.length}): ${r.squad.map((p) => p is Map ? (p['name'] ?? '') : p.toString()).join(', ')}', style: const TextStyle(fontSize: 11)),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                )
+                .toList(),
+      ),
     );
   }
 }

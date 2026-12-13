@@ -95,6 +95,8 @@ class _AppShellState extends State<AppShell> {
         return 'Tournament Rules';
       case 'org_ledger':
         return 'Fees & Ledger';
+      case 'captain_teams':
+        return 'My Team Entries';
       case 'scorer_console':
         return 'Live Scorer';
       case 'admin_overview':
@@ -120,7 +122,7 @@ class _AppShellState extends State<AppShell> {
   Widget _buildBody() {
     if (_activeRoute != null) {
       final r = _activeRoute!;
-      if (r.startsWith('org_')) {
+      if (r.startsWith('org_') || r == 'captain_teams') {
         return OrganizerHubScreen(section: r);
       }
       if (r == 'scorer_console') {
@@ -473,7 +475,16 @@ class _AppShellState extends State<AppShell> {
               const SizedBox(height: 6),
               _drawerSection('DASHBOARD (${_roleLabel(role)})'),
             ],
-            if (role == UserRole.captain || role == UserRole.player)
+            if (role == UserRole.captain || role == UserRole.player) ...[
+              _drawerTile(
+                icon: Icons.groups_rounded,
+                label: 'My Team Entries',
+                selected: _activeRoute == 'captain_teams',
+                onTap: () {
+                  Navigator.pop(context);
+                  _openRoute('captain_teams');
+                },
+              ),
               _drawerTile(
                 icon: Icons.group_add_outlined,
                 label: 'Join Tournament / Squad',
@@ -483,6 +494,7 @@ class _AppShellState extends State<AppShell> {
                   _navigateTab(1);
                 },
               ),
+            ],
             if (isOrganizer) ...[
               _drawerTile(
                 icon: Icons.dashboard_rounded,
