@@ -69,16 +69,43 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                     Text(t.name, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
                     Text('${t.venueName} • ${t.status.toUpperCase()}', style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
                     const SizedBox(height: 8),
-                    Row(
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        ElevatedButton(
-                          onPressed: () async {
-                            await SupabaseService.instance.updateTournament(t.id, {'status': 'published'});
-                            _load();
-                          },
-                          child: const Text('Approve'),
-                        ),
-                        const SizedBox(width: 8),
+                        if (t.status == 'upcoming' ||
+                            t.status == 'registration_open' ||
+                            t.status == 'published' ||
+                            t.status == 'ongoing')
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: AppColors.emeraldLight,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: AppColors.emerald),
+                            ),
+                            child: const Text(
+                              '✓ Approved',
+                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.emeraldDark),
+                            ),
+                          )
+                        else
+                          ElevatedButton(
+                            onPressed: () async {
+                              await SupabaseService.instance.updateTournament(t.id, {'status': 'upcoming'});
+                              _load();
+                            },
+                            child: const Text('Approve'),
+                          ),
+                        if (t.status != 'rejected')
+                          OutlinedButton(
+                            onPressed: () async {
+                              await SupabaseService.instance.updateTournament(t.id, {'status': 'rejected'});
+                              _load();
+                            },
+                            child: const Text('Reject'),
+                          ),
                         OutlinedButton(
                           onPressed: () async {
                             await SupabaseService.instance.deleteTournament(t.id);
@@ -115,8 +142,28 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                     Text(acc.name, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
                     Text('${acc.username} • ${acc.role.toUpperCase()} • ${acc.status.toUpperCase()}', style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
                     const SizedBox(height: 8),
-                    Row(
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
+                        DropdownButton<String>(
+                          value: ['organizer', 'team_manager', 'scorer', 'player'].contains(acc.role)
+                              ? acc.role
+                              : 'player',
+                          underline: const SizedBox.shrink(),
+                          items: const [
+                            DropdownMenuItem(value: 'organizer', child: Text('Organizer', style: TextStyle(fontSize: 12))),
+                            DropdownMenuItem(value: 'team_manager', child: Text('Captain', style: TextStyle(fontSize: 12))),
+                            DropdownMenuItem(value: 'scorer', child: Text('Scorer', style: TextStyle(fontSize: 12))),
+                            DropdownMenuItem(value: 'player', child: Text('Player', style: TextStyle(fontSize: 12))),
+                          ],
+                          onChanged: (newRole) async {
+                            if (newRole == null || newRole == acc.role) return;
+                            await SupabaseService.instance.updateAccount(acc.id, {'role': newRole});
+                            _load();
+                          },
+                        ),
                         OutlinedButton(
                           onPressed: () async {
                             await SupabaseService.instance.updateAccount(acc.id, {
@@ -126,7 +173,6 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                           },
                           child: Text(acc.status == 'active' ? 'Deactivate' : 'Activate'),
                         ),
-                        const SizedBox(width: 8),
                         OutlinedButton(
                           onPressed: () async {
                             await SupabaseService.instance.deleteAccount(acc.id);

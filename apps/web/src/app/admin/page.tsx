@@ -332,22 +332,33 @@ export default function SuperAdminPage() {
                               </p>
                             </div>
                             <div className="flex flex-wrap items-center gap-2">
-                              <button
-                                type="button"
-                                onClick={() => handleTournamentStatus(t, 'upcoming')}
-                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#16A36A] text-white text-xs font-bold"
-                              >
-                                <CheckCircle2 className="w-3.5 h-3.5" />
-                                Approve
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleTournamentStatus(t, 'rejected')}
-                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 text-xs font-bold"
-                              >
-                                <XCircle className="w-3.5 h-3.5" />
-                                Reject
-                              </button>
+                              {['upcoming', 'registration_open', 'published', 'ongoing'].includes(
+                                (t.status || '').toLowerCase()
+                              ) ? (
+                                <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-50 text-[#16A36A] border border-emerald-200 text-xs font-extrabold">
+                                  <CheckCircle2 className="w-3.5 h-3.5" />
+                                  Approved
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => handleTournamentStatus(t, 'upcoming')}
+                                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#16A36A] text-white text-xs font-bold"
+                                >
+                                  <CheckCircle2 className="w-3.5 h-3.5" />
+                                  Approve
+                                </button>
+                              )}
+                              {t.status !== 'rejected' && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleTournamentStatus(t, 'rejected')}
+                                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 text-xs font-bold"
+                                >
+                                  <XCircle className="w-3.5 h-3.5" />
+                                  Reject
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 onClick={() => setEditingTournament(t)}

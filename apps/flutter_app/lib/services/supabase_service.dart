@@ -23,7 +23,9 @@ class SupabaseService {
       };
 
   static String hashPasswordSha256(String plain) {
-    final bytes = utf8.encode(plain.trim());
+    final clean = plain.trim();
+    if (clean.startsWith('sha256:')) return clean;
+    final bytes = utf8.encode('cricketmitra:$clean');
     return 'sha256:${sha256.convert(bytes).toString()}';
   }
 
@@ -32,7 +34,10 @@ class SupabaseService {
     final cleanStored = stored.trim();
     if (cleanStored.isEmpty) return false;
     if (cleanStored.startsWith('sha256:')) {
-      return hashPasswordSha256(cleanPlain) == cleanStored;
+      if (hashPasswordSha256(cleanPlain) == cleanStored) return true;
+      // Backward compatibility for unsalted sha256 hashes
+      final unsalted = 'sha256:${sha256.convert(utf8.encode(cleanPlain)).toString()}';
+      return unsalted == cleanStored;
     }
     return cleanPlain == cleanStored;
   }
