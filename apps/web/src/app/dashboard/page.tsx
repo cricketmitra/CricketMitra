@@ -40,6 +40,7 @@ import {
   getTournaments,
   getAllMatches,
   deleteTournamentInDb,
+  createFixturesInDb,
 } from '../../lib/supabaseClient';
 import { sendTeamStatusUpdateToCaptain } from '../../lib/emailAlerts';
 import { showWebToast } from '../../lib/toastBus';
@@ -400,20 +401,33 @@ export default function UnifiedDashboardPage() {
     if (!supabase) return;
     setSavingMatch(true);
     try {
-      const { error } = await supabase.from('matches').insert([
+      const regA = tournamentApprovedTeams.find((r) => (r.team_id || r.id) === mTeamA);
+      const regB = tournamentApprovedTeams.find((r) => (r.team_id || r.id) === mTeamB);
+      const nameA = regA?.team_name || 'Team A';
+      const nameB = regB?.team_name || 'Team B';
+      const oversNum = Math.min(90, Math.max(1, Number(mOvers) || 10));
+      const ids = await createFixturesInDb(mTournamentId, [
         {
-          tournament_id: mTournamentId,
-          team_a_id: mTeamA,
-          team_b_id: mTeamB,
+          matchNumber: matches.length + 1,
+          roundName: `${nameA} vs ${nameB}`,
+          teamAName: nameA,
+          teamBName: nameB,
           venue: mVenue.trim() || 'Main Ground',
-          overs: Math.min(90, Math.max(1, Number(mOvers) || 10)),
-          match_date: mDate || new Date().toISOString(),
-          scorer_id: mScorerId || null,
-          youtube_stream_url: mYoutubeUrl.trim() || null,
-          status: 'scheduled',
+          matchDate: mDate || new Date().toISOString(),
+          overs: oversNum,
+          ballType: 'green_tennis',
         },
       ]);
-      if (error) throw error;
+      const createdId = ids[0];
+      if (!createdId) {
+        throw new Error('Could not create match fixture in database.');
+      }
+      if (mYoutubeUrl.trim()) {
+        await supabase
+          .from('matches')
+          .update({ youtube_stream_url: mYoutubeUrl.trim() })
+          .eq('id', createdId);
+      }
       showWebToast('success', 'Match Scheduled', 'Fixture live database me save ho gaya.');
       setMTeamA('');
       setMTeamB('');
@@ -741,7 +755,7 @@ export default function UnifiedDashboardPage() {
                           className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#16A36A] text-white text-xs font-extrabold"
                         >
                           <Plus className="w-4 h-4" />
-                          <span>{showHostForm ? 'Close Form' : 'Host New Tournament'}</span>
+                          <span>{showHostForm ? 'Close Form' : 'Host Tournament'}</span>
                         </button>
                       )}
                     </div>

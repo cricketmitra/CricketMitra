@@ -600,6 +600,38 @@ class SupabaseService {
     }
   }
 
+  Future<String?> _resolveOrCreateTeamId(String teamName) async {
+    final clean = teamName.trim();
+    if (clean.isEmpty) return null;
+    try {
+      final found = await http.get(
+        Uri.parse('${SupabaseConfig.url}/rest/v1/teams?name=ilike.${Uri.encodeComponent(clean)}&select=id&limit=1'),
+        headers: _headers,
+      );
+      if (found.statusCode == 200) {
+        final list = jsonDecode(found.body);
+        if (list is List && list.isNotEmpty) return list.first['id']?.toString();
+      }
+      final short = clean.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).map((w) => w[0]).join().toUpperCase();
+      final slug = '${clean.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-')}-${DateTime.now().millisecondsSinceEpoch.toString().substring(9)}';
+      final created = await http.post(
+        Uri.parse('${SupabaseConfig.url}/rest/v1/teams'),
+        headers: {..._headers, 'Prefer': 'return=representation'},
+        body: jsonEncode({
+          'name': clean,
+          'short_name': short.isEmpty ? 'TM' : short.substring(0, short.length > 4 ? 4 : short.length),
+          'slug': slug,
+          'city': 'Local Ground',
+        }),
+      );
+      if (created.statusCode < 300) {
+        final rows = jsonDecode(created.body);
+        if (rows is List && rows.isNotEmpty) return rows.first['id']?.toString();
+      }
+    } catch (_) {}
+    return null;
+  }
+
   Future<ActionResult<bool>> createMatch({
     required String tournamentId,
     required String teamA,
@@ -610,13 +642,22 @@ class SupabaseService {
     String? youtubeStreamUrl,
     String? scorerId,
   }) async {
+    if (tournamentId.trim().isEmpty) {
+      return const ActionResult(ok: false, error: 'Create or select a tournament first.');
+    }
     try {
+      final teamIds = await Future.wait([
+        _resolveOrCreateTeamId(teamA),
+        _resolveOrCreateTeamId(teamB),
+      ]);
       final normalizedType = overs == 10 ? 'T10' : (overs == 20 ? 'T20' : 'CUSTOM');
       final res = await http.post(
         Uri.parse('${SupabaseConfig.url}/rest/v1/matches'),
         headers: {..._headers, 'Prefer': 'return=representation'},
         body: jsonEncode({
           'tournament_id': tournamentId,
+          if (teamIds[0] != null) 'team_a_id': teamIds[0],
+          if (teamIds[1] != null) 'team_b_id': teamIds[1],
           'round_name': '${teamA.trim()} vs ${teamB.trim()}',
           'match_type': matchType ?? normalizedType,
           'venue': venue.trim().isEmpty ? 'Cricket Ground' : venue.trim(),
@@ -625,7 +666,6 @@ class SupabaseService {
           'match_date': DateTime.now().toIso8601String(),
           if (youtubeStreamUrl != null && youtubeStreamUrl.trim().isNotEmpty)
             'youtube_stream_url': youtubeStreamUrl.trim(),
-          if (scorerId != null && scorerId.trim().isNotEmpty) 'scorer_id': scorerId.trim(),
         }),
       );
       if (res.statusCode >= 300) {

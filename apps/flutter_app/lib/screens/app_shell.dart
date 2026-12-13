@@ -512,7 +512,6 @@ class _AppShellState extends State<AppShell> {
 
             // PUBLIC PORTAL — shown ONLY to Public (Not Logged In) users
             if (role == UserRole.spectator) ...[
-              _drawerSection('PUBLIC PORTAL'),
               _drawerTile(
                 icon: Icons.home_rounded,
                 label: 'Home',
@@ -533,7 +532,7 @@ class _AppShellState extends State<AppShell> {
               ),
               _drawerTile(
                 icon: Icons.sensors_rounded,
-                label: 'Live & Upcoming Matches',
+                label: 'Matches',
                 selected: _activeRoute == null && _tabIndex == 2,
                 onTap: () {
                   Navigator.pop(context);
@@ -542,7 +541,7 @@ class _AppShellState extends State<AppShell> {
               ),
               _drawerTile(
                 icon: Icons.leaderboard_rounded,
-                label: 'Rankings & Honors',
+                label: 'Rankings',
                 selected: _activeRoute == null && _tabIndex == 3,
                 onTap: () {
                   Navigator.pop(context);
@@ -550,11 +549,10 @@ class _AppShellState extends State<AppShell> {
                 },
               ),
             ] else ...[
-              const SizedBox(height: 6),
-              _drawerSection('DASHBOARD (${_roleLabel(role)})'),
+              const SizedBox(height: 4),
               _drawerTile(
-                icon: Icons.home_rounded,
-                label: 'Home Snapshot',
+                icon: Icons.dashboard_rounded,
+                label: 'Dashboard',
                 selected: _activeRoute == null && _tabIndex == 0,
                 onTap: () {
                   Navigator.pop(context);
@@ -563,7 +561,7 @@ class _AppShellState extends State<AppShell> {
               ),
               _drawerTile(
                 icon: Icons.emoji_events_rounded,
-                label: isAdmin ? 'Tournaments (Approve & Host)' : 'Tournaments',
+                label: 'Tournaments',
                 selected: _activeRoute == null && _tabIndex == 1,
                 onTap: () {
                   Navigator.pop(context);
@@ -573,7 +571,7 @@ class _AppShellState extends State<AppShell> {
               if (role == UserRole.captain || role == UserRole.player)
                 _drawerTile(
                   icon: Icons.groups_rounded,
-                  label: 'My Team Entries',
+                  label: 'My Teams',
                   selected: _activeRoute == 'captain_teams',
                   onTap: () {
                     Navigator.pop(context);
@@ -592,7 +590,7 @@ class _AppShellState extends State<AppShell> {
                 ),
                 _drawerTile(
                   icon: Icons.calendar_month_outlined,
-                  label: 'Match Schedule & Toss',
+                  label: 'Match Schedule',
                   selected: _activeRoute == 'org_matches',
                   onTap: () {
                     Navigator.pop(context);
@@ -630,7 +628,7 @@ class _AppShellState extends State<AppShell> {
               if (isScorer)
                 _drawerTile(
                   icon: Icons.scoreboard_rounded,
-                  label: 'Live Ball-by-Ball Scorer',
+                  label: 'Live Scorer',
                   selected: _activeRoute == 'scorer_console',
                   onTap: () {
                     Navigator.pop(context);
@@ -649,7 +647,7 @@ class _AppShellState extends State<AppShell> {
                 ),
               _drawerTile(
                 icon: Icons.sensors_rounded,
-                label: 'Matches & Live Scores',
+                label: 'Matches',
                 selected: _activeRoute == null && _tabIndex == 2,
                 onTap: () {
                   Navigator.pop(context);
@@ -658,7 +656,7 @@ class _AppShellState extends State<AppShell> {
               ),
               _drawerTile(
                 icon: Icons.leaderboard_rounded,
-                label: 'Rankings & Honors',
+                label: 'Rankings',
                 selected: _activeRoute == null && _tabIndex == 3,
                 onTap: () {
                   Navigator.pop(context);
@@ -670,7 +668,7 @@ class _AppShellState extends State<AppShell> {
             const Divider(color: Colors.white12, height: 16),
             _drawerTile(
               icon: Icons.person_rounded,
-              label: role == UserRole.spectator ? 'Login / Register' : 'Profile & Settings',
+              label: role == UserRole.spectator ? 'Login' : 'Profile',
               selected: _activeRoute == null && _tabIndex == 4,
               onTap: () {
                 Navigator.pop(context);

@@ -55,6 +55,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
   // Match Scheduler inline state
   bool _showMatchForm = false;
   bool _savingMatch = false;
+  String? _mTournamentId;
   final _mTeamACtrl = TextEditingController();
   final _mTeamBCtrl = TextEditingController();
   final _mVenueCtrl = TextEditingController();
@@ -851,32 +852,39 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: () => setState(() => _showMatchForm = !_showMatchForm),
+              icon: Icon(_showMatchForm ? Icons.close : Icons.add_circle_outline),
+              label: Text(_showMatchForm ? 'Close Form' : 'Schedule Match'),
+            ),
+          ),
+          const SizedBox(height: 8),
           Row(
             children: [
               Expanded(
-                child: ElevatedButton.icon(
-                  onPressed: () => setState(() => _showMatchForm = !_showMatchForm),
-                  icon: Icon(_showMatchForm ? Icons.close : Icons.add_circle_outline),
-                  label: Text(_showMatchForm ? 'Close Form' : '+ Schedule Match'),
+                child: OutlinedButton.icon(
+                  onPressed: _openDigitalToss,
+                  icon: const Icon(Icons.toll_rounded, size: 16),
+                  label: const Text('Toss', style: TextStyle(fontSize: 12)),
                 ),
               ),
               const SizedBox(width: 8),
-              OutlinedButton.icon(
-                onPressed: _openDigitalToss,
-                icon: const Icon(Icons.toll_rounded, size: 18),
-                label: const Text('Toss'),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _openDlsCalculator,
+                  icon: const Icon(Icons.umbrella_rounded, size: 16),
+                  label: const Text('DLS', style: TextStyle(fontSize: 12)),
+                ),
               ),
               const SizedBox(width: 8),
-              OutlinedButton.icon(
-                onPressed: _openDlsCalculator,
-                icon: const Icon(Icons.umbrella_rounded, size: 18),
-                label: const Text('DLS'),
-              ),
-              const SizedBox(width: 8),
-              OutlinedButton.icon(
-                onPressed: () => _generateKnockoutFixtures(approvedTeams),
-                icon: const Icon(Icons.account_tree_outlined, size: 18),
-                label: const Text('KO'),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => _generateKnockoutFixtures(approvedTeams),
+                  icon: const Icon(Icons.account_tree_outlined, size: 16),
+                  label: const Text('Knockout', style: TextStyle(fontSize: 12)),
+                ),
               ),
             ],
           ),
@@ -888,6 +896,21 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    if (_tournaments.isNotEmpty) ...[
+                      DropdownButtonFormField<String>(
+                        value: _tournaments.any((t) => t.id == _mTournamentId)
+                            ? _mTournamentId
+                            : _tournaments.first.id,
+                        decoration: const InputDecoration(labelText: 'Tournament'),
+                        items: _tournaments
+                            .map((t) => DropdownMenuItem(value: t.id, child: Text(t.name, overflow: TextOverflow.ellipsis)))
+                            .toList(),
+                        onChanged: (v) {
+                          if (v != null) setState(() => _mTournamentId = v);
+                        },
+                      ),
+                      const SizedBox(height: 10),
+                    ],
                     if (approvedTeams.isNotEmpty) ...[
                       const Text('Tap Approved Teams:', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
                       const SizedBox(height: 6),
@@ -929,7 +952,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                               }
                               setState(() => _savingMatch = true);
                               final res = await SupabaseService.instance.createMatch(
-                                tournamentId: _tournaments.isNotEmpty ? _tournaments.first.id : 'c1111111-1111-1111-1111-111111111111',
+                                tournamentId: _mTournamentId ?? (_tournaments.isNotEmpty ? _tournaments.first.id : ''),
                                 teamA: _mTeamACtrl.text,
                                 teamB: _mTeamBCtrl.text,
                                 venue: _mVenueCtrl.text,

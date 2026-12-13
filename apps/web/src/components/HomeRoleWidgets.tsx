@@ -94,7 +94,7 @@ export default function HomeRoleWidgets() {
       <div className="flex items-center justify-between">
         <div>
           <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#16A36A]">
-            {session.role === 'team_manager' ? 'CAPTAIN' : session.role.toUpperCase()} LIVE SNAPSHOT
+            {session.role === 'team_manager' ? 'CAPTAIN' : session.role.toUpperCase()} DASHBOARD
           </span>
           <h2 className="text-lg font-black text-slate-900">
             Welcome back, {session.name}

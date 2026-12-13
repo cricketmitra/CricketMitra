@@ -264,7 +264,7 @@ export default function Navbar() {
                   className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-semibold text-emerald-50 hover:bg-emerald-800/50"
                 >
                   <Home className="w-4 h-4 text-[#F4B942]" />
-                  <span>Home Dashboard</span>
+                  <span>Dashboard</span>
                 </Link>
                 <Link
                   href={dashboardHref}
@@ -272,7 +272,7 @@ export default function Navbar() {
                   className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold bg-[#16A36A] text-white"
                 >
                   <LayoutDashboard className="w-4 h-4" />
-                  <span>Workspace ({roleLabel(currentSession.role)})</span>
+                  <span>Manage</span>
                 </Link>
                 {(currentSession.role === 'organizer' || currentSession.role === 'admin') && (
                   <>
@@ -282,7 +282,7 @@ export default function Navbar() {
                       className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-semibold text-emerald-50 hover:bg-emerald-800/50"
                     >
                       <Trophy className="w-4 h-4 text-[#F4B942]" />
-                      <span>Tournaments &amp; Host</span>
+                      <span>Tournaments</span>
                     </Link>
                     <Link
                       href="/dashboard?section=approvals"
@@ -290,7 +290,7 @@ export default function Navbar() {
                       className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-semibold text-emerald-50 hover:bg-emerald-800/50"
                     >
                       <Activity className="w-4 h-4 text-emerald-300" />
-                      <span>Team Approvals &amp; Fixtures</span>
+                      <span>Team Approvals</span>
                     </Link>
                   </>
                 )}
@@ -301,7 +301,7 @@ export default function Navbar() {
                     className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-semibold text-emerald-50 hover:bg-emerald-800/50"
                   >
                     <Shield className="w-4 h-4 text-[#F4B942]" />
-                    <span>Super Admin (Approve &amp; Users)</span>
+                    <span>Users &amp; Approvals</span>
                   </Link>
                 )}
                 <button

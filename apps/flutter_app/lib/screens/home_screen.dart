@@ -172,7 +172,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
-                        role == UserRole.spectator ? 'LIVE GRASSROOTS CRICKET' : '${role.name.toUpperCase()} LIVE HUB',
+                        role == UserRole.spectator ? 'CRICKETMITRA' : role.name.toUpperCase(),
                         style: const TextStyle(color: AppColors.gold, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 0.6),
                       ),
                     ),

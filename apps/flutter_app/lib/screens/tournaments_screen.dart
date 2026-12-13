@@ -988,7 +988,7 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
               child: ElevatedButton.icon(
                 onPressed: () => setState(() => _showHostForm = true),
                 icon: const Icon(Icons.add_circle_outline),
-                label: const Text('+ Host New Tournament'),
+                label: const Text('Host Tournament'),
               ),
             ),
           ),
