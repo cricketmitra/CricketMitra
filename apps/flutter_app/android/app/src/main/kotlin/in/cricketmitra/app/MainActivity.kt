@@ -1,9 +1,12 @@
 package `in`.cricketmitra.app
 
+import android.app.NotificationManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.view.WindowManager
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -12,6 +15,7 @@ import java.io.File
 
 class MainActivity : FlutterActivity() {
     private val channelName = "in.cricketmitra.app/updater"
+    private val broadcastChannelName = "in.cricketmitra.app/broadcast"
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -66,6 +70,57 @@ class MainActivity : FlutterActivity() {
                             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         }
                         startActivity(intent)
+                        result.success(true)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, broadcastChannelName)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "setKeepScreenOn" -> {
+                        val enabled = call.argument<Boolean>("enabled") ?: false
+                        runOnUiThread {
+                            if (enabled) {
+                                window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                            } else {
+                                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                            }
+                        }
+                        result.success(true)
+                    }
+                    "isDndPermissionGranted" -> {
+                        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                        val granted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                            nm.isNotificationPolicyAccessGranted
+                        } else {
+                            true
+                        }
+                        result.success(granted)
+                    }
+                    "openDndSettings" -> {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                            val intent = Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS).apply {
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            startActivity(intent)
+                        }
+                        result.success(true)
+                    }
+                    "setDndMode" -> {
+                        val enabled = call.argument<Boolean>("enabled") ?: false
+                        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                            if (!nm.isNotificationPolicyAccessGranted) {
+                                result.success(false)
+                                return@setMethodCallHandler
+                            }
+                            nm.setInterruptionFilter(
+                                if (enabled) NotificationManager.INTERRUPTION_FILTER_NONE
+                                else NotificationManager.INTERRUPTION_FILTER_ALL
+                            )
+                        }
                         result.success(true)
                     }
                     else -> result.notImplemented()

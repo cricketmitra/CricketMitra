@@ -121,7 +121,7 @@ export async function POST(req: Request) {
           cdn: {
             frameRate: '30fps',
             ingestionType: 'rtmp',
-            resolution: '720p',
+            resolution: '1080p',
           },
         }),
       }

@@ -614,6 +614,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                         MaterialPageRoute(
                           builder: (_) => YouTubeLiveCameraScreen(
                             match: m,
+                            broadcastId: data['broadcastId']?.toString() ?? '',
                             rtmpUrl: data['rtmpUrl']?.toString() ?? 'rtmp://a.rtmp.youtube.com/live2',
                             streamKey: data['streamKey']?.toString() ?? '',
                             watchUrl: data['watchUrl']?.toString() ?? '',
