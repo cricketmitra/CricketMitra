@@ -173,6 +173,17 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
       _snack('Enter Team Name, Captain Name & 10-digit Mobile.');
       return;
     }
+    if (t.entryFee > 0 && _paymentMethod == 'upi' && _utrCtrl.text.trim().length < 6) {
+      _snack('Enter valid UPI UTR / Transaction Reference ID (min 6 chars), or choose Cash on Ground.');
+      return;
+    }
+
+    final submitUtr = (t.entryFee == 0 || _paymentMethod == 'cash') ? '' : _utrCtrl.text.trim();
+    final submitAmt = t.entryFee == 0
+        ? 0
+        : _paymentMethod == 'cash'
+            ? 0
+            : (int.tryParse(_amountCtrl.text.trim()) ?? t.entryFee);
 
     setState(() => _submitting = true);
     final res = await SupabaseService.instance.registerTeam(
@@ -181,9 +192,9 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
       captainName: _captainNameCtrl.text,
       captainPhone: _phoneCtrl.text,
       cityVillage: _cityCtrl.text,
-      utrNumber: _utrCtrl.text,
-      amountPaid: int.tryParse(_amountCtrl.text.trim()) ?? 0,
-      paymentMethod: _paymentMethod,
+      utrNumber: submitUtr,
+      amountPaid: submitAmt,
+      paymentMethod: t.entryFee == 0 ? 'cash' : _paymentMethod,
       logoUrl: _teamLogoUrl,
       squad: _squadPlayers,
     );
@@ -716,41 +727,137 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
                   const SizedBox(height: 10),
                   TextField(controller: _cityCtrl, decoration: const InputDecoration(labelText: 'City / Locality', hintText: 'Enter your ground or city')),
                   const SizedBox(height: 10),
-                  if (t.organizerUpiId.isNotEmpty)
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      margin: const EdgeInsets.only(bottom: 10),
-                      decoration: BoxDecoration(color: AppColors.emeraldLight, borderRadius: BorderRadius.circular(12)),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Organizer UPI ID: ${t.organizerUpiId} • Entry Fee: ₹${t.entryFee}',
-                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.emeraldDark),
-                          ),
-                          if (t.entryFee > 0) ...[
-                            const SizedBox(height: 8),
-                            OutlinedButton.icon(
-                              onPressed: () async {
-                                final uri = Uri.parse(
-                                  'upi://pay?pa=${Uri.encodeComponent(t.organizerUpiId)}&pn=${Uri.encodeComponent(t.name)}&am=${t.entryFee}&cu=INR',
-                                );
-                                await launchUrl(uri, mode: LaunchMode.externalApplication);
-                              },
-                              icon: const Icon(Icons.account_balance_wallet_outlined, size: 16),
-                              label: Text('Pay ₹${t.entryFee} via UPI App'),
+                  if (t.entryFee > 0) ...[
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        ChoiceChip(
+                          label: const Text('UPI Payment'),
+                          selected: _paymentMethod == 'upi',
+                          onSelected: (_) => setState(() {
+                            _paymentMethod = 'upi';
+                            if (_amountCtrl.text.trim().isEmpty || _amountCtrl.text.trim() == '0') {
+                              _amountCtrl.text = '${t.entryFee}';
+                            }
+                          }),
+                        ),
+                        ChoiceChip(
+                          label: const Text('Cash on Ground'),
+                          selected: _paymentMethod == 'cash',
+                          onSelected: (_) => setState(() {
+                            _paymentMethod = 'cash';
+                            _utrCtrl.clear();
+                            _amountCtrl.text = '0';
+                          }),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    if (_paymentMethod == 'upi') ...[
+                      if (t.organizerUpiId.isNotEmpty) ...[
+                        Builder(builder: (_) {
+                          final rawUpi = t.organizerUpiId.trim();
+                          final digitsOnly = rawUpi.replaceAll(RegExp(r'\D'), '');
+                          final vpa = (!rawUpi.contains('@') && digitsOnly.length == 10) ? '$digitsOnly@upi' : rawUpi;
+                          final upiUri =
+                              'upi://pay?pa=${Uri.encodeComponent(vpa)}&pn=${Uri.encodeComponent(t.name)}&am=${t.entryFee}&cu=INR&tn=${Uri.encodeComponent('EntryFee ${t.name}')}';
+                          final qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${Uri.encodeComponent(upiUri)}';
+                          return Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(14),
+                            margin: const EdgeInsets.only(bottom: 10),
+                            decoration: BoxDecoration(
+                              color: AppColors.emeraldLight,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: AppColors.emerald.withValues(alpha: 0.4)),
                             ),
-                          ],
-                        ],
+                            child: Column(
+                              children: [
+                                Text(
+                                  'Scan QR or Pay ₹${t.entryFee} via UPI',
+                                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: AppColors.emeraldDark),
+                                ),
+                                const SizedBox(height: 8),
+                                Container(
+                                  padding: const EdgeInsets.all(8),
+                                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+                                  child: Image.network(qrUrl, width: 150, height: 150, fit: BoxFit.contain),
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  'Organizer UPI: $vpa',
+                                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.emeraldDark),
+                                ),
+                                const SizedBox(height: 8),
+                                OutlinedButton.icon(
+                                  onPressed: () => launchUrl(Uri.parse(upiUri), mode: LaunchMode.externalApplication),
+                                  icon: const Icon(Icons.account_balance_wallet_outlined, size: 16),
+                                  label: Text('Pay ₹${t.entryFee} via UPI App'),
+                                ),
+                              ],
+                            ),
+                          );
+                        }),
+                      ] else ...[
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(12),
+                          margin: const EdgeInsets.only(bottom: 10),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFEF3C7),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Text(
+                            'Organizer UPI ID not configured. Select Cash on Ground or contact Organizer.',
+                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF92400E)),
+                          ),
+                        ),
+                      ],
+                      TextField(
+                        controller: _utrCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'UPI UTR / Transaction Reference *',
+                          hintText: 'Enter 12-digit UTR number after payment',
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: _amountCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: InputDecoration(
+                          labelText: 'Amount Paid (₹)',
+                          hintText: '${t.entryFee}',
+                        ),
+                      ),
+                    ] else ...[
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFEF3C7),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: const Color(0xFFF59E0B)),
+                        ),
+                        child: Text(
+                          'Cash on Ground Selected: No UTR required. Submit ₹${t.entryFee} in cash directly to the organizer on ground.',
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF92400E)),
+                        ),
+                      ),
+                    ],
+                  ] else ...[
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppColors.emeraldLight,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Text(
+                        'Free Entry Tournament — No Payment or UTR Required.',
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.emeraldDark),
                       ),
                     ),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      ChoiceChip(label: const Text('UPI Payment'), selected: _paymentMethod == 'upi', onSelected: (_) => setState(() => _paymentMethod = 'upi')),
-                      ChoiceChip(label: const Text('Cash on Ground'), selected: _paymentMethod == 'cash', onSelected: (_) => setState(() => _paymentMethod = 'cash')),
-                    ],
-                  ),
+                  ],
                   const SizedBox(height: 10),
                   Row(
                     children: [
@@ -781,10 +888,6 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 10),
-                  TextField(controller: _utrCtrl, decoration: const InputDecoration(labelText: 'UPI UTR / Reference (Optional)', hintText: 'Enter UTR or leave blank for cash')),
-                  const SizedBox(height: 10),
-                  TextField(controller: _amountCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Amount Paid (₹)', hintText: '0 if paying on ground')),
                   const SizedBox(height: 12),
                   const Text('Add Squad Players (Captain Manages Players)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
                   const SizedBox(height: 8),

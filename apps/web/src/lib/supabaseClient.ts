@@ -1041,31 +1041,7 @@ export async function getTournamentRegistrations(): Promise<TournamentRegistrati
       console.warn('Supabase getTournamentRegistrations fallback:', err);
     }
   }
-  return [
-    {
-      id: 'reg-seeded-1',
-      tournament_id: 'c1111111-1111-1111-1111-111111111111',
-      team_name: 'Banka Rising Stars',
-      captain_name: 'Sunil Paswan',
-      captain_phone: '+91 98765 43233',
-      city_village: 'Banka Sadar',
-      logo_url: '/favicon.svg',
-      utr_number: 'UPI202611090123',
-      payment_method: 'upi',
-      amount_paid: 1500,
-      status: 'pending_approval',
-      payment_status: 'verified',
-      notes: 'Locality verified, playing 11 squad ready',
-      squad: [
-        { name: 'Sunil Paswan', role: 'All-Rounder', phone: '+91 98765 43233' },
-        { name: 'Rakesh Soren', role: 'Wicket-Keeper', phone: '+91 98765 43234' },
-        { name: 'Amit Kumar', role: 'Batsman', phone: '+91 98765 43235' },
-        { name: 'Munna Yadav', role: 'Bowler', phone: '+91 98765 43236' },
-      ],
-      created_at: new Date().toISOString(),
-      tournament_name: 'Sarotiya Premier League 2026 (Season 4)',
-    },
-  ];
+  return [];
 }
 
 export async function updateRegistrationStatus(

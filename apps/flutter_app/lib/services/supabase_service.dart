@@ -582,7 +582,8 @@ class SupabaseService {
             continue;
           }
         }
-        final slug = '${name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-')}-${DateTime.now().millisecondsSinceEpoch.toString().substring(9)}';
+        final baseSlug = name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-').replaceAll(RegExp(r'^-|-$'), '');
+        final slug = '${baseSlug.isEmpty ? 'player' : baseSlug}-${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}';
         await http.post(
           Uri.parse('${SupabaseConfig.url}/rest/v1/players'),
           headers: _headers,
@@ -790,7 +791,10 @@ class SupabaseService {
           'overs': overs,
           'status': 'scheduled',
           'match_date': DateTime.now().toIso8601String(),
-          if (cleanYt != null) 'youtube_stream_url': cleanYt,
+          if (cleanYt != null) ...{
+            'youtube_stream_url': cleanYt,
+            'youtube_live_url': cleanYt,
+          },
         }),
       );
       if (res.statusCode >= 300) {
@@ -833,6 +837,11 @@ class SupabaseService {
     try {
       final oversFormatted = '${balls ~/ 6}.${balls % 6}';
       final crr = balls > 0 ? double.parse(((runs / (balls / 6.0))).toStringAsFixed(2)) : 0.0;
+      final runsNeeded = targetRuns != null ? (targetRuns - runs).clamp(0, 9999) : null;
+      final ballsRemaining = ((maxOvers * 6) - balls).clamp(0, 9999);
+      final rrr = (runsNeeded != null && ballsRemaining > 0)
+          ? double.parse(((runsNeeded * 6.0) / ballsRemaining).toStringAsFixed(2))
+          : 0.0;
       final res = await http.post(
         Uri.parse('${SupabaseConfig.url}/rest/v1/match_score_snapshots?on_conflict=match_id'),
         headers: {..._headers, 'Prefer': 'resolution=merge-duplicates'},
@@ -851,7 +860,12 @@ class SupabaseService {
             'overs_formatted': oversFormatted,
             'max_overs': maxOvers,
             'current_run_rate': crr,
-            if (targetRuns != null) 'target_runs': targetRuns,
+            if (targetRuns != null) ...{
+              'target_runs': targetRuns,
+              'runs_needed': runsNeeded,
+              'balls_remaining': ballsRemaining,
+              'required_run_rate': rrr,
+            },
             'current_striker': {
               'player_id': '',
               'player_name': striker,

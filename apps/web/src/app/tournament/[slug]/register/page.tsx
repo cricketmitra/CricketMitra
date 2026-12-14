@@ -243,11 +243,11 @@ export default function TournamentTeamRegisterPage() {
       captain_phone: captainPhone.trim(),
       city_village: villageLocality.trim(),
       logo_url: logoUrl || null,
-      utr_number: utrNumber.trim() || 'CASH_ON_GROUND',
-      payment_method: paymentMethod,
-      amount_paid: paidAmount,
+      utr_number: entryFee === 0 ? 'FREE_ENTRY' : paymentMethod === 'upi' ? utrNumber.trim() : 'CASH_ON_GROUND',
+      payment_method: entryFee === 0 ? 'free' : paymentMethod,
+      amount_paid: entryFee === 0 ? 0 : paidAmount,
       status: 'pending_approval',
-      payment_status: paymentMethod === 'upi' ? 'verified' : 'pay_on_ground',
+      payment_status: entryFee === 0 || paymentMethod === 'upi' ? 'verified' : 'pay_on_ground',
       notes: `${isReEntry ? '[RE-ENTRY] ' : ''}Registered via Web Portal. Email: ${captainEmail.trim() || 'N/A'}. Manager: ${managerName || 'N/A'} (${managerPhone || 'N/A'}). Account: ${cleanTeamLoginId.toLowerCase()}`,
       squad: validPlayers,
     };
@@ -483,10 +483,15 @@ export default function TournamentTeamRegisterPage() {
     );
   }
 
-  const organizerUpi =
+  const rawOrganizerUpi = String(
     (tournament as any)?.organizer_upi_id ||
-    (tournament?.prize_details as any)?.organizer_upi_id ||
-    '';
+      (tournament?.prize_details as any)?.organizer_upi_id ||
+      ''
+  ).trim();
+  const organizerUpi =
+    rawOrganizerUpi && !rawOrganizerUpi.includes('@') && /^\d{10}$/.test(rawOrganizerUpi.replace(/\D/g, ''))
+      ? `${rawOrganizerUpi.replace(/\D/g, '')}@upi`
+      : rawOrganizerUpi;
   const entryFee = tournament?.entry_fee || 0;
   const advanceRequired =
     (tournament as any)?.advance_deposit_fee ??
@@ -974,9 +979,22 @@ export default function TournamentTeamRegisterPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
               <div className="bg-slate-50 rounded-2xl p-5 border border-slate-200 flex flex-col items-center text-center space-y-3">
                 <div className="text-xs font-black text-slate-500 uppercase tracking-wider">
-                  {organizerUpi ? 'Scan to Pay Entry Fee' : 'Entry Fee Details'}
+                  {paymentMethod === 'cash'
+                    ? 'Pay Cash on Ground'
+                    : organizerUpi
+                    ? 'Scan to Pay Entry Fee'
+                    : 'Entry Fee Details'}
                 </div>
-                {organizerUpi ? (
+                {paymentMethod === 'cash' ? (
+                  <div className="space-y-2 py-5">
+                    <div className="text-2xl font-black text-[#102D24]">
+                      ₹{entryFee.toLocaleString('en-IN')}
+                    </div>
+                    <p className="text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+                      Cash payment selected — no UPI/UTR needed now. Pay directly to the organizer on match day.
+                    </p>
+                  </div>
+                ) : organizerUpi ? (
                   <>
                     <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-xs">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -989,7 +1007,7 @@ export default function TournamentTeamRegisterPage() {
                       />
                     </div>
                     <div className="text-lg font-black text-[#102D24]">
-                      ₹{entryFee.toLocaleString('en-IN')}
+                      ₹{qrPayAmount.toLocaleString('en-IN')}
                     </div>
                     <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-mono">
                       <span>{organizerUpi}</span>
@@ -1001,6 +1019,13 @@ export default function TournamentTeamRegisterPage() {
                         {copiedUpi ? <CheckCircle2 size={15} /> : <Copy size={15} />}
                       </button>
                     </div>
+                    <a
+                      href={upiUri}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#102D24] hover:bg-[#163F33] text-white text-xs font-black"
+                    >
+                      <CreditCard size={14} />
+                      <span>Open UPI App (Pay ₹{qrPayAmount})</span>
+                    </a>
                   </>
                 ) : (
                   <div className="space-y-2 py-4">
@@ -1008,7 +1033,7 @@ export default function TournamentTeamRegisterPage() {
                       ₹{entryFee.toLocaleString('en-IN')}
                     </div>
                     <p className="text-xs text-slate-600">
-                      Pay on ground or contact the Tournament Organizer directly.
+                      Organizer UPI ID not set. Select Pay on Ground (Cash) or contact Organizer.
                     </p>
                   </div>
                 )}
@@ -1040,7 +1065,10 @@ export default function TournamentTeamRegisterPage() {
                     {advanceRequired === 0 && (
                       <button
                         type="button"
-                        onClick={() => setPaymentMethod('cash')}
+                        onClick={() => {
+                        setPaymentMethod('cash');
+                        setUtrNumber('');
+                      }}
                         className={`p-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
                           paymentMethod === 'cash'
                             ? 'border-[#16A36A] bg-emerald-50 text-emerald-900 shadow-xs'

@@ -36,7 +36,10 @@ export async function generateMetadata({
   if (!match) return { title: 'Live Match | CricketMitra' };
   const snapshot = await getScoreSnapshot(match.id);
   let streamUrl =
-    (match as any)?.youtube_live_url || (match as any)?.live_stream_url || '';
+    (match as any)?.youtube_live_url ||
+    (match as any)?.youtube_stream_url ||
+    (match as any)?.live_stream_url ||
+    '';
   if (!streamUrl && isSupabaseConfigured && supabase) {
     const { data: streamRow } = await supabase
       .from('platform_settings')
@@ -71,7 +74,10 @@ export default async function MatchDetailPage({
 
   const snapshot = await getScoreSnapshot(match.id);
   let streamUrl =
-    (match as any)?.youtube_live_url || (match as any)?.live_stream_url || '';
+    (match as any)?.youtube_live_url ||
+    (match as any)?.youtube_stream_url ||
+    (match as any)?.live_stream_url ||
+    '';
   if (!streamUrl && isSupabaseConfigured && supabase) {
     const { data: streamRow } = await supabase
       .from('platform_settings')

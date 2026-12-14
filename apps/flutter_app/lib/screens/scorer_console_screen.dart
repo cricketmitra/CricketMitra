@@ -126,15 +126,49 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     );
   }
 
-  void _openMatch(MatchModel m) {
+  Future<void> _openMatch(MatchModel m) async {
+    int runs = m.runs;
+    int wickets = m.wickets;
+    int balls = m.balls;
+    String striker = m.strikerName;
+    String nonStriker = m.nonStrikerName;
+    String bowler = m.bowlerName;
+    List<String> recent = [];
+    bool pending = false;
+
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString('pending_score_${m.id}');
+      if (raw != null && raw.isNotEmpty) {
+        final saved = jsonDecode(raw);
+        if (saved is Map) {
+          runs = (saved['runs'] as num?)?.toInt() ?? runs;
+          wickets = (saved['wickets'] as num?)?.toInt() ?? wickets;
+          balls = (saved['balls'] as num?)?.toInt() ?? balls;
+          striker = saved['striker']?.toString() ?? striker;
+          nonStriker = saved['nonStriker']?.toString() ?? nonStriker;
+          bowler = saved['bowler']?.toString() ?? bowler;
+          if (saved['recentBalls'] is List) {
+            recent = (saved['recentBalls'] as List).map((e) => e.toString()).toList();
+          }
+          pending = true;
+        }
+      }
+    } catch (_) {}
+
+    if (!mounted) return;
     setState(() {
       _active = m;
-      _runs = m.runs;
-      _wickets = m.wickets;
-      _balls = m.balls;
-      _strikerCtrl.text = m.strikerName;
-      _nonStrikerCtrl.text = m.nonStrikerName;
-      _bowlerCtrl.text = m.bowlerName;
+      _runs = runs;
+      _wickets = wickets;
+      _balls = balls;
+      _recentBalls
+        ..clear()
+        ..addAll(recent);
+      _hasPendingSync = pending;
+      _strikerCtrl.text = striker;
+      _nonStrikerCtrl.text = nonStriker;
+      _bowlerCtrl.text = bowler;
     });
   }
 
@@ -181,8 +215,8 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       nonStriker: _nonStrikerCtrl.text.trim(),
       bowler: _bowlerCtrl.text.trim(),
       recentBalls: _recentBalls,
-      battingTeam: _active!.teamAName,
-      bowlingTeam: _active!.teamBName,
+      battingTeam: _innings == 2 ? _active!.teamBName : _active!.teamAName,
+      bowlingTeam: _innings == 2 ? _active!.teamAName : _active!.teamBName,
       maxOvers: _active!.overs,
       innings: _innings,
       targetRuns: _target,
@@ -312,6 +346,90 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     );
   }
 
+  Future<void> _openEndMatchSheet() async {
+    if (_active == null) return;
+    final m = _active!;
+    String winner = m.teamAName;
+    final marginCtrl = TextEditingController(
+      text: _target != null
+          ? (_runs >= _target! ? 'won by ${(10 - _wickets).clamp(1, 10)} wickets' : 'won by ${(_target! - 1 - _runs).clamp(1, 999)} runs')
+          : 'won the match',
+    );
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModal) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            16,
+            16,
+            16,
+            MediaQuery.of(ctx).viewInsets.bottom + 20,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Complete & Publish Match Result', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.emeraldDark)),
+              const SizedBox(height: 10),
+              const Text('Winning Team', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.textMuted)),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [m.teamAName, m.teamBName, 'Match Tied'].map((opt) {
+                  return ChoiceChip(
+                    label: Text(opt, style: const TextStyle(fontSize: 12)),
+                    selected: winner == opt,
+                    onSelected: (_) => setModal(() => winner = opt),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: marginCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Result Summary / Margin',
+                  hintText: 'e.g. won by 15 runs',
+                ),
+              ),
+              const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(backgroundColor: AppColors.emeraldDark),
+                  onPressed: () async {
+                    final fullResult = winner == 'Match Tied'
+                        ? 'Match Tied'
+                        : '$winner ${marginCtrl.text.trim()}'.trim();
+                    Navigator.pop(ctx);
+                    final ok = await SupabaseService.instance.updateMatch(m.id, {
+                      'status': 'completed',
+                      'win_margin': fullResult,
+                    });
+                    if (!mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(ok ? 'Match Result Saved: $fullResult' : 'Could not update match')),
+                    );
+                    if (ok) {
+                      setState(() => _active = null);
+                      _load();
+                    }
+                  },
+                  icon: const Icon(Icons.emoji_events_outlined, size: 16),
+                  label: const Text('Save Result & End Match'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_active != null) {
@@ -418,7 +536,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                       spacing: 6,
                       runSpacing: 6,
                       alignment: WrapAlignment.center,
-                      children: _recentBalls.reversed.take(6).toList().reversed.map((b) {
+                      children: _recentBalls.take(6).toList().reversed.map((b) {
                         final isW = b.contains('W');
                         final isSix = b == '6';
                         final isFour = b == '4';
@@ -599,17 +717,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
               ),
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(foregroundColor: AppColors.emeraldDark),
-                onPressed: () async {
-                  final ok = await SupabaseService.instance.updateMatch(_active!.id, {'status': 'completed'});
-                  if (!context.mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(ok ? 'Match marked Completed!' : 'Could not update match')),
-                  );
-                  if (ok) {
-                    setState(() => _active = null);
-                    _load();
-                  }
-                },
+                onPressed: _openEndMatchSheet,
                 icon: const Icon(Icons.flag_outlined, size: 16),
                 label: const Text('End Match'),
               ),
