@@ -170,7 +170,7 @@ class _RankingsScreenState extends State<RankingsScreen> {
                       selected: _tab == t.$1,
                       selectedColor: AppColors.emeraldDark,
                       labelStyle: TextStyle(
-                        color: _tab == t.$1 ? AppColors.gold : AppColors.textPrimary,
+                        color: _tab == t.$1 ? AppColors.gold : Theme.of(context).colorScheme.onSurface,
                         fontWeight: FontWeight.w800,
                         fontSize: 11,
                       ),

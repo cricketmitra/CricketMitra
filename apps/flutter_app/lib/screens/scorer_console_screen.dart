@@ -43,6 +43,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
   final _strikerCtrl = TextEditingController(text: 'Batter 1');
   final _nonStrikerCtrl = TextEditingController(text: 'Batter 2');
   final _bowlerCtrl = TextEditingController(text: 'Bowler 1');
+  final _motmCtrl = TextEditingController();
 
   @override
   void initState() {
@@ -58,6 +59,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     _strikerCtrl.dispose();
     _nonStrikerCtrl.dispose();
     _bowlerCtrl.dispose();
+    _motmCtrl.dispose();
     super.dispose();
   }
 
@@ -288,7 +290,10 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
         ..clear()
         ..addAll(prev['recent'] as List<String>);
     });
-    await _syncCurrent();
+    await Future.wait([
+      _syncCurrent(),
+      SupabaseService.instance.deleteLastBallEvent(_active!.id),
+    ]);
   }
 
   Future<void> _syncCurrent() async {
@@ -491,15 +496,29 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                   hintText: 'e.g. won by 15 runs',
                 ),
               ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _motmCtrl,
+                decoration: InputDecoration(
+                  labelText: 'Man of the Match (Optional)',
+                  hintText: 'Enter or pick MOTM player',
+                  suffixIcon: IconButton(
+                    icon: const Icon(Icons.groups_outlined, size: 18),
+                    onPressed: () => _pickSquadPlayer(_motmCtrl, 'Man of the Match'),
+                  ),
+                ),
+              ),
               const SizedBox(height: 14),
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(backgroundColor: AppColors.emeraldDark),
                   onPressed: () async {
-                    final fullResult = winner == 'Match Tied'
+                    final motm = _motmCtrl.text.trim();
+                    final fullResult = (winner == 'Match Tied'
                         ? 'Match Tied'
-                        : '$winner ${marginCtrl.text.trim()}'.trim();
+                        : '$winner ${marginCtrl.text.trim()}'.trim()) +
+                        (motm.isNotEmpty ? ' • MOTM: $motm' : '');
                     Navigator.pop(ctx);
                     final ok = await SupabaseService.instance.updateMatch(m.id, {
                       'status': 'completed',
@@ -547,7 +566,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
   Widget build(BuildContext context) {
     if (_active != null) {
       final hc = _highContrastMode;
-      final fg = hc ? Colors.white : AppColors.textPrimary;
+      final fg = (hc || Theme.of(context).brightness == Brightness.dark) ? Colors.white : AppColors.textPrimary;
       return Container(
         color: hc ? const Color(0xFF07140F) : Colors.transparent,
         child: ListView(

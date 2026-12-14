@@ -78,9 +78,9 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: Theme.of(context).cardTheme.color,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.black12),
+          border: Border.all(color: Theme.of(context).dividerColor),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -165,7 +165,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                       decoration: BoxDecoration(
-                        color: isLive ? AppColors.emeraldDark : Colors.white,
+                        color: isLive ? AppColors.emeraldDark : Theme.of(context).cardTheme.color,
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(
                           color: isLive ? AppColors.gold : AppColors.border,
@@ -195,7 +195,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w800,
-                              color: isLive ? Colors.white : AppColors.textPrimary,
+                              color: isLive ? Colors.white : Theme.of(context).colorScheme.onSurface,
                             ),
                           ),
                         ],
@@ -714,7 +714,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                       child: Column(
                                         children: [
                                           const Text('🥇 1ST PRIZE', style: TextStyle(fontSize: 8, fontWeight: FontWeight.w900, color: Color(0xFFB45309))),
-                                          Text('₹${t.prizeFirst}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: AppColors.emeraldDark)),
+                                          Text('₹${t.prizeFirst}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: adaptiveHeading(context))),
                                         ],
                                       ),
                                     ),
@@ -726,7 +726,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                       child: Column(
                                         children: [
                                           const Text('🥈 2ND PRIZE', style: TextStyle(fontSize: 8, fontWeight: FontWeight.w900, color: AppColors.textMuted)),
-                                          Text(t.prizeSecond > 0 ? '₹${t.prizeSecond}' : 'Trophy', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: AppColors.textPrimary)),
+                                          Text(t.prizeSecond > 0 ? '₹${t.prizeSecond}' : 'Trophy', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: Theme.of(context).colorScheme.onSurface)),
                                         ],
                                       ),
                                     ),

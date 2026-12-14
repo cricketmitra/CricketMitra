@@ -259,8 +259,8 @@ class _AppShellState extends State<AppShell> {
 
     return NavigationBar(
       selectedIndex: selectedIdx,
-      backgroundColor: AppColors.surface,
-      indicatorColor: AppColors.emerald.withValues(alpha: 0.14),
+      backgroundColor: Theme.of(context).cardTheme.color,
+      indicatorColor: AppColors.emerald.withValues(alpha: 0.2),
       onDestinationSelected: (idx) {
         final target = items[idx];
         if (target.route != null) {
@@ -297,7 +297,7 @@ class _AppShellState extends State<AppShell> {
           },
           child: Scaffold(
             key: _scaffoldKey,
-            backgroundColor: AppColors.background,
+            backgroundColor: Theme.of(context).scaffoldBackgroundColor,
             appBar: AppBar(
               backgroundColor: AppColors.emeraldDark,
               foregroundColor: Colors.white,

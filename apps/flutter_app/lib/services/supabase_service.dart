@@ -1265,4 +1265,39 @@ class SupabaseService {
       return ActionResult(ok: false, error: 'Network error: $e');
     }
   }
+
+  Future<void> deleteLastBallEvent(String matchId) async {
+    try {
+      final res = await http.get(
+        Uri.parse('${SupabaseConfig.url}/rest/v1/match_ball_events?match_id=eq.${Uri.encodeComponent(matchId)}&select=id&order=created_at.desc&limit=1'),
+        headers: _headers,
+      );
+      if (res.statusCode == 200) {
+        final rows = jsonDecode(res.body);
+        if (rows is List && rows.isNotEmpty) {
+          final bid = rows.first['id']?.toString() ?? '';
+          if (bid.isNotEmpty) {
+            await http.delete(
+              Uri.parse('${SupabaseConfig.url}/rest/v1/match_ball_events?id=eq.${Uri.encodeComponent(bid)}'),
+              headers: _headers,
+            );
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
+  Future<List<Map<String, dynamic>>> fetchAuditLogs() async {
+    try {
+      final res = await http.get(
+        Uri.parse('${SupabaseConfig.url}/rest/v1/audit_logs?select=*&order=created_at.desc&limit=15'),
+        headers: _headers,
+      );
+      if (res.statusCode == 200) {
+        final rows = jsonDecode(res.body);
+        if (rows is List) return rows.whereType<Map<String, dynamic>>().toList();
+      }
+    } catch (_) {}
+    return [];
+  }
 }

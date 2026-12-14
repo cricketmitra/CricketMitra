@@ -90,6 +90,7 @@ export default function TournamentTeamRegisterPage() {
   const [declaredRules, setDeclaredRules] = useState(false);
   const [isReEntry, setIsReEntry] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [existingPlayerNames, setExistingPlayerNames] = useState<string[]>([]);
 
   // Squad Members (Zero pre-filled locality)
   const [squad, setSquad] = useState<SquadMember[]>([
@@ -116,6 +117,18 @@ export default function TournamentTeamRegisterPage() {
           if (data) {
             setTournament(data as Tournament);
             setLoading(false);
+            supabase
+              .from('players')
+              .select('full_name')
+              .order('full_name', { ascending: true })
+              .limit(250)
+              .then(({ data: pRows }) => {
+                if (Array.isArray(pRows)) {
+                  setExistingPlayerNames(
+                    pRows.map((p: any) => String(p.full_name || '').trim()).filter(Boolean)
+                  );
+                }
+              });
             return;
           }
         } catch (err) {
@@ -926,6 +939,7 @@ export default function TournamentTeamRegisterPage() {
                 <div className="sm:col-span-3">
                   <input
                     type="text"
+                    list="platform-players-list"
                     placeholder={`Player ${idx + 1} Name`}
                     value={player.name}
                     onChange={(e) => updatePlayer(idx, 'name', e.target.value)}
@@ -982,6 +996,11 @@ export default function TournamentTeamRegisterPage() {
                 </div>
               </div>
             ))}
+            <datalist id="platform-players-list">
+              {existingPlayerNames.map((nm) => (
+                <option key={nm} value={nm} />
+              ))}
+            </datalist>
           </div>
         </div>
 

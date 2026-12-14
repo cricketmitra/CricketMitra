@@ -1,22 +1,35 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-final ValueNotifier<ThemeMode> appThemeMode = ValueNotifier<ThemeMode>(ThemeMode.light);
+final ValueNotifier<ThemeMode> appThemeMode = ValueNotifier<ThemeMode>(ThemeMode.system);
 
 Future<void> hydrateThemeMode() async {
   try {
     final prefs = await SharedPreferences.getInstance();
-    final isDark = prefs.getBool('cm_dark_mode') ?? false;
-    appThemeMode.value = isDark ? ThemeMode.dark : ThemeMode.light;
+    final saved = prefs.getString('cm_theme_mode');
+    if (saved == 'dark') {
+      appThemeMode.value = ThemeMode.dark;
+    } else if (saved == 'light') {
+      appThemeMode.value = ThemeMode.light;
+    } else if (prefs.containsKey('cm_dark_mode')) {
+      appThemeMode.value = (prefs.getBool('cm_dark_mode') ?? false) ? ThemeMode.dark : ThemeMode.light;
+    } else {
+      appThemeMode.value = ThemeMode.system;
+    }
   } catch (_) {}
 }
 
-Future<void> toggleAppTheme(bool dark) async {
-  appThemeMode.value = dark ? ThemeMode.dark : ThemeMode.light;
+Future<void> setAppThemeMode(ThemeMode mode) async {
+  appThemeMode.value = mode;
   try {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('cm_dark_mode', dark);
+    final key = mode == ThemeMode.dark ? 'dark' : (mode == ThemeMode.light ? 'light' : 'system');
+    await prefs.setString('cm_theme_mode', key);
   } catch (_) {}
+}
+
+Color adaptiveHeading(BuildContext context) {
+  return Theme.of(context).brightness == Brightness.dark ? AppColors.gold : AppColors.emeraldDark;
 }
 
 class AppColors {
@@ -102,6 +115,25 @@ ThemeData buildCricketMitraDarkTheme() {
       surface: const Color(0xFF0E241C),
     ),
     scaffoldBackgroundColor: const Color(0xFF07140F),
+    dividerColor: const Color(0xFF1E4438),
+    bottomSheetTheme: const BottomSheetThemeData(
+      backgroundColor: Color(0xFF0E241C),
+      surfaceTintColor: Colors.transparent,
+    ),
+    dialogTheme: const DialogThemeData(
+      backgroundColor: Color(0xFF0E241C),
+      surfaceTintColor: Colors.transparent,
+    ),
+    listTileTheme: const ListTileThemeData(
+      textColor: Colors.white,
+      iconColor: AppColors.gold,
+    ),
+    chipTheme: const ChipThemeData(
+      backgroundColor: Color(0xFF102D24),
+      selectedColor: AppColors.emerald,
+      labelStyle: TextStyle(color: Colors.white),
+      side: BorderSide(color: Color(0xFF1E4438)),
+    ),
     appBarTheme: const AppBarTheme(
       backgroundColor: Color(0xFF091A13),
       foregroundColor: Colors.white,

@@ -1260,7 +1260,7 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
                         selected: _statusFilter == f.$1,
                         selectedColor: AppColors.emeraldDark,
                         labelStyle: TextStyle(
-                          color: _statusFilter == f.$1 ? Colors.white : AppColors.textPrimary,
+                          color: _statusFilter == f.$1 ? Colors.white : Theme.of(context).colorScheme.onSurface,
                           fontWeight: FontWeight.w700,
                           fontSize: 12,
                         ),
@@ -1438,7 +1438,7 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
                                               children: [
                                                 const Text('🥈 2ND PRIZE', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: AppColors.textMuted)),
                                                 const SizedBox(height: 2),
-                                                Text(t.prizeSecond > 0 ? '₹${t.prizeSecond}' : 'Trophy', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: AppColors.textPrimary)),
+                                                Text(t.prizeSecond > 0 ? '₹${t.prizeSecond}' : 'Trophy', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: Theme.of(context).colorScheme.onSurface)),
                                               ],
                                             ),
                                           ),

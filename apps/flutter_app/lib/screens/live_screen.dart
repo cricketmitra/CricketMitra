@@ -212,7 +212,7 @@ class _LiveScreenState extends State<LiveScreen> {
                     selected: _filter == f.$1,
                     selectedColor: AppColors.emeraldDark,
                     labelStyle: TextStyle(
-                      color: _filter == f.$1 ? Colors.white : AppColors.textPrimary,
+                      color: _filter == f.$1 ? Colors.white : Theme.of(context).colorScheme.onSurface,
                       fontWeight: FontWeight.w700,
                       fontSize: 12,
                     ),

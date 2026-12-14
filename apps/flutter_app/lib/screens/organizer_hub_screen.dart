@@ -747,21 +747,48 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
   }
 
   Widget _buildApprovals() {
+    final pendingList = _regs.where((r) => r.status != 'approved' && r.status != 'rejected').toList();
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
         padding: const EdgeInsets.all(16),
-        children: _regs.isEmpty
-            ? [
-                const Card(
-                  child: Padding(
-                    padding: EdgeInsets.all(18),
-                    child: Text('No team registrations yet.', style: TextStyle(color: AppColors.textMuted)),
-                  ),
-                ),
-              ]
-            : _regs
-                .map(
+        children: [
+          if (pendingList.length > 1)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: OutlinedButton.icon(
+                onPressed: () async {
+                  final approvedPhones = _regs
+                      .where((r) => r.status == 'approved')
+                      .map((r) => r.captainPhone.replaceAll(RegExp(r'\D'), ''))
+                      .where((p) => p.length >= 10)
+                      .map((p) => p.substring(p.length - 10))
+                      .toSet();
+                  int removed = 0;
+                  for (final p in pendingList) {
+                    final d = p.captainPhone.replaceAll(RegExp(r'\D'), '');
+                    final tail = d.length >= 10 ? d.substring(d.length - 10) : '';
+                    if (tail.isNotEmpty && approvedPhones.contains(tail)) {
+                      await SupabaseService.instance.deleteRegistration(p.id);
+                      removed++;
+                    }
+                  }
+                  _snack(removed > 0 ? 'Removed $removed duplicate pending entries!' : 'No duplicate pending entries found.');
+                  if (removed > 0) _load(silent: true);
+                },
+                icon: const Icon(Icons.cleaning_services_outlined, size: 16),
+                label: const Text('Clean Duplicate Pending Entries'),
+              ),
+            ),
+          if (_regs.isEmpty)
+            const Card(
+              child: Padding(
+                padding: EdgeInsets.all(18),
+                child: Text('No team registrations yet.', style: TextStyle(color: AppColors.textMuted)),
+              ),
+            )
+          else
+            ..._regs.map(
                   (r) {
                     final st = r.status.toLowerCase();
                     final isApproved = st == 'approved';
@@ -869,8 +896,8 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                       ),
                     );
                   },
-                )
-                .toList(),
+                ),
+        ],
       ),
     );
   }

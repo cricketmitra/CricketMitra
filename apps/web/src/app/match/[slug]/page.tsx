@@ -163,10 +163,16 @@ export default async function MatchDetailPage({
                 {match.round_name || 'Match 3'} • {match.match_type} ({match.overs} Overs)
               </span>
             </div>
-            <div className="text-xs text-slate-600 flex items-center gap-1">
+            <a
+              href={`https://maps.google.com/?q=${encodeURIComponent(match.venue || 'Cricket Ground')}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-xs text-slate-600 hover:text-[#16A36A] flex items-center gap-1 font-semibold underline-offset-2 hover:underline"
+              title="Open ground directions in Google Maps"
+            >
               <MapPin size={14} className="text-[#16A36A]" />
-              <span>{match.venue}</span>
-            </div>
+              <span>{match.venue} ↗</span>
+            </a>
           </div>
 
           {/* Teams and Score Breakdown */}

@@ -20,6 +20,7 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
   List<ManagedAccountModel> _accounts = [];
   List<MatchModel> _matches = [];
   List<Map<String, dynamic>> _emailLogs = [];
+  List<Map<String, dynamic>> _auditLogs = [];
 
   @override
   void initState() {
@@ -34,6 +35,7 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
       SupabaseService.instance.fetchManagedAccounts(),
       SupabaseService.instance.fetchMatches(),
       SupabaseService.instance.fetchEmailLogs(),
+      SupabaseService.instance.fetchAuditLogs(),
     ]);
     if (!mounted) return;
     setState(() {
@@ -41,6 +43,7 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
       _accounts = res[1] as List<ManagedAccountModel>;
       _matches = res[2] as List<MatchModel>;
       _emailLogs = res[3] as List<Map<String, dynamic>>;
+      _auditLogs = res[4] as List<Map<String, dynamic>>;
       _loading = false;
     });
   }
@@ -366,6 +369,29 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                 ),
               );
             }),
+          const SizedBox(height: 16),
+          const Text(
+            'Recent Platform Audit Logs',
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: AppColors.emeraldDark),
+          ),
+          const SizedBox(height: 8),
+          if (_auditLogs.isEmpty)
+            const Card(
+              child: Padding(
+                padding: EdgeInsets.all(14),
+                child: Text('No audit activity recorded yet.', style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+              ),
+            )
+          else
+            ..._auditLogs.take(8).map((a) => Card(
+                  margin: const EdgeInsets.only(bottom: 6),
+                  child: ListTile(
+                    dense: true,
+                    leading: const Icon(Icons.history_rounded, size: 18, color: AppColors.emerald),
+                    title: Text(a['action']?.toString() ?? 'ACTION', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                    subtitle: Text('${a['entity_type'] ?? ''} • ${a['entity_id'] ?? ''}', style: const TextStyle(fontSize: 10), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  ),
+                )),
         ],
       ),
     );

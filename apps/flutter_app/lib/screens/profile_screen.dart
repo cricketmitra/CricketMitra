@@ -488,9 +488,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
             const SizedBox(height: 10),
           ],
           ListTile(
-            tileColor: Colors.white,
+            tileColor: Theme.of(context).cardTheme.color,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-            leading: const Icon(Icons.edit_outlined, color: AppColors.emeraldDark),
+            leading: Icon(Icons.edit_outlined, color: adaptiveHeading(context)),
             title: const Text('Edit Profile & Photo', style: TextStyle(fontWeight: FontWeight.w800)),
             onTap: () {
               _nameCtrl.text = user.name;
@@ -502,7 +502,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ],
 
         ListTile(
-          tileColor: Theme.of(context).cardTheme.color ?? Colors.white,
+          tileColor: Theme.of(context).cardTheme.color,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           leading: const Icon(Icons.system_update, color: AppColors.info),
           title: const Text('Check for App Updates', style: TextStyle(fontWeight: FontWeight.w800)),
@@ -511,14 +511,43 @@ class _ProfileScreenState extends State<ProfileScreen> {
         const SizedBox(height: 10),
         ValueListenableBuilder<ThemeMode>(
           valueListenable: appThemeMode,
-          builder: (_, mode, __) => SwitchListTile(
-            tileColor: Theme.of(context).cardTheme.color ?? Colors.white,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-            secondary: const Icon(Icons.dark_mode_outlined, color: AppColors.emeraldDark),
-            title: const Text('Dark / Pitch Theme', style: TextStyle(fontWeight: FontWeight.w800)),
-            subtitle: const Text('Night & outdoor readability mode', style: TextStyle(fontSize: 11)),
-            value: mode == ThemeMode.dark,
-            onChanged: (v) => toggleAppTheme(v),
+          builder: (_, mode, __) => Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.dark_mode_outlined, size: 18, color: adaptiveHeading(context)),
+                      const SizedBox(width: 8),
+                      const Text('App Theme', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      ChoiceChip(
+                        label: const Text('Auto (System)'),
+                        selected: mode == ThemeMode.system,
+                        onSelected: (_) => setAppThemeMode(ThemeMode.system),
+                      ),
+                      ChoiceChip(
+                        label: const Text('Light'),
+                        selected: mode == ThemeMode.light,
+                        onSelected: (_) => setAppThemeMode(ThemeMode.light),
+                      ),
+                      ChoiceChip(
+                        label: const Text('Dark'),
+                        selected: mode == ThemeMode.dark,
+                        onSelected: (_) => setAppThemeMode(ThemeMode.dark),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
 
