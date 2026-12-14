@@ -1,4 +1,7 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:url_launcher/url_launcher.dart';
 import '../core/supabase_config.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
@@ -21,6 +24,9 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
   List<MatchModel> _matches = [];
   List<Map<String, dynamic>> _emailLogs = [];
   List<Map<String, dynamic>> _auditLogs = [];
+  bool _ytLoading = false;
+  bool _ytConnected = false;
+  String _ytChannelTitle = '';
 
   @override
   void initState() {
@@ -46,6 +52,41 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
       _auditLogs = res[4] as List<Map<String, dynamic>>;
       _loading = false;
     });
+    _loadYouTubeStatus();
+  }
+
+  Future<void> _loadYouTubeStatus() async {
+    if (mounted) setState(() => _ytLoading = true);
+    try {
+      final res = await http.get(Uri.parse('${SupabaseConfig.webBaseUrl}/api/youtube/status'));
+      if (res.statusCode < 300) {
+        final data = jsonDecode(res.body);
+        if (mounted) {
+          setState(() {
+            _ytConnected = data['connected'] == true;
+            _ytChannelTitle = data['channelTitle']?.toString() ?? '';
+          });
+        }
+      }
+    } catch (_) {}
+    if (mounted) setState(() => _ytLoading = false);
+  }
+
+  Future<void> _disconnectYouTube() async {
+    setState(() => _ytLoading = true);
+    try {
+      await http.delete(Uri.parse('${SupabaseConfig.webBaseUrl}/api/youtube/status'));
+      if (mounted) {
+        setState(() {
+          _ytConnected = false;
+          _ytChannelTitle = '';
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('YouTube channel disconnected.')),
+        );
+      }
+    } catch (_) {}
+    if (mounted) setState(() => _ytLoading = false);
   }
 
   void _openAdminEditTournament(TournamentModel t) {
@@ -311,6 +352,69 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
             child: ListTile(
               title: const Text('Matches', style: TextStyle(fontWeight: FontWeight.w800)),
               trailing: Text('${_matches.length}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: AppColors.info)),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.live_tv_rounded, color: AppColors.danger, size: 20),
+                      const SizedBox(width: 8),
+                      const Expanded(
+                        child: Text(
+                          'YouTube Broadcast Channel (Admin)',
+                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: AppColors.emeraldDark),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Refresh Channel Status',
+                        onPressed: _ytLoading ? null : _loadYouTubeStatus,
+                        icon: const Icon(Icons.refresh_rounded, size: 18),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    _ytLoading
+                        ? 'Checking connected YouTube channel...'
+                        : _ytConnected
+                            ? 'Connected: ${_ytChannelTitle.isNotEmpty ? _ytChannelTitle : "Official YouTube Channel"}'
+                            : 'Not connected. Connect your YouTube channel so Organizers & Admins can go live.',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: _ytConnected ? AppColors.emeraldDark : AppColors.textMuted,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(backgroundColor: AppColors.emerald),
+                        onPressed: () => launchUrl(
+                          Uri.parse('${SupabaseConfig.webBaseUrl}/api/youtube/auth'),
+                          mode: LaunchMode.externalApplication,
+                        ),
+                        icon: const Icon(Icons.link_rounded, size: 16),
+                        label: Text(_ytConnected ? 'Switch YouTube Channel' : 'Connect YouTube Channel'),
+                      ),
+                      if (_ytConnected)
+                        OutlinedButton.icon(
+                          onPressed: _ytLoading ? null : _disconnectYouTube,
+                          icon: const Icon(Icons.link_off_rounded, size: 16, color: AppColors.danger),
+                          label: const Text('Disconnect', style: TextStyle(color: AppColors.danger)),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
           const SizedBox(height: 16),

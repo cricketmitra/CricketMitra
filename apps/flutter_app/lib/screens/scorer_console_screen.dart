@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core/supabase_config.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
+import '../services/auth_service.dart';
 import '../services/supabase_service.dart';
 import '../widgets/skeleton_loader.dart';
 import 'youtube_live_camera_screen.dart';
@@ -582,7 +583,23 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       final data = jsonDecode(res.body);
       if (!mounted) return;
       if (data['needsConnect'] == true && data['connectUrl'] != null) {
-        launchUrl(Uri.parse(data['connectUrl'].toString()), mode: LaunchMode.externalApplication);
+        final isAdmin = AuthService.instance.user.role == UserRole.admin;
+        if (isAdmin) {
+          launchUrl(Uri.parse(data['connectUrl'].toString()), mode: LaunchMode.externalApplication);
+        } else {
+          showDialog<void>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              title: const Text('YouTube Channel Not Connected'),
+              content: const Text(
+                'Only Admin can connect or manage the official YouTube channel. Please ask Admin to connect it from Admin Dashboard, then you can Go Live directly.',
+              ),
+              actions: [
+                ElevatedButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
+              ],
+            ),
+          );
+        }
         return;
       }
       if (res.statusCode < 300 && data['success'] == true) {
