@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from '../../../../lib/serverSession';
 import { hashPasswordSha256 } from '../../../../shared/validation/passwordHash';
+import { sendEmailViaGoogleAppsScript } from '../../../../lib/notificationEngine';
 
 const CORS = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
@@ -77,7 +78,17 @@ export async function POST(req: NextRequest) {
       });
       if (!res.ok) return NextResponse.json({ success: false, error: await res.text() }, { status: res.status, headers: cors(req) });
       const rows = await res.json();
-      return NextResponse.json({ success: true, data: Array.isArray(rows) ? rows[0] : rows }, { headers: cors(req) });
+      const created = Array.isArray(rows) ? rows[0] : rows;
+      if (role === 'scorer' && username.includes('@')) {
+        sendEmailViaGoogleAppsScript({
+          to: username,
+          subject: `Scorer Access Assigned: ${tournamentName} 🏏`,
+          title: 'Official Ground Scorer Access Granted',
+          message: `Hello ${name},\n\nYou have been assigned as an Official Ground Scorer for "${tournamentName}" on CricketMitra.\n\nLogin ID: ${username}\nDownload the CricketMitra Android App to score matches ball-by-ball and launch the Live TV Overlay.`,
+          matchUrl: 'https://cricketmitra.vercel.app/download',
+        }).catch(() => {});
+      }
+      return NextResponse.json({ success: true, data: created }, { headers: cors(req) });
     }
 
     if (!id) return NextResponse.json({ success: false, error: 'Account id is required' }, { status: 400, headers: cors(req) });

@@ -18,6 +18,7 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
   List<TournamentModel> _tournaments = [];
   List<ManagedAccountModel> _accounts = [];
   List<MatchModel> _matches = [];
+  List<Map<String, dynamic>> _emailLogs = [];
 
   @override
   void initState() {
@@ -31,12 +32,14 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
       SupabaseService.instance.fetchTournaments(includeDrafts: true),
       SupabaseService.instance.fetchManagedAccounts(),
       SupabaseService.instance.fetchMatches(),
+      SupabaseService.instance.fetchEmailLogs(),
     ]);
     if (!mounted) return;
     setState(() {
       _tournaments = res[0] as List<TournamentModel>;
       _accounts = res[1] as List<ManagedAccountModel>;
       _matches = res[2] as List<MatchModel>;
+      _emailLogs = res[3] as List<Map<String, dynamic>>;
       _loading = false;
     });
   }
@@ -306,6 +309,62 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
               trailing: Text('${_matches.length}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: AppColors.info)),
             ),
           ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Email Delivery Logs',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: AppColors.emeraldDark),
+                ),
+              ),
+              OutlinedButton.icon(
+                onPressed: () async {
+                  final res = await SupabaseService.instance.sendTestEmail(SupabaseConfig.adminEmail);
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(res.ok ? 'Test email sent to ${SupabaseConfig.adminEmail}!' : (res.error ?? 'Failed')),
+                    ),
+                  );
+                  _load();
+                },
+                icon: const Icon(Icons.mark_email_read_outlined, size: 15),
+                label: const Text('Test Email', style: TextStyle(fontSize: 11)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (_emailLogs.isEmpty)
+            const Card(
+              child: Padding(
+                padding: EdgeInsets.all(14),
+                child: Text('No email logs recorded yet.', style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+              ),
+            )
+          else
+            ..._emailLogs.take(10).map((log) {
+              final ok = log['status']?.toString() == 'sent';
+              return Card(
+                margin: const EdgeInsets.only(bottom: 6),
+                child: ListTile(
+                  dense: true,
+                  title: Text(log['subject']?.toString() ?? 'Email', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  subtitle: Text('${log['recipient_email'] ?? ''} • ${log['provider_message_id'] ?? ''}', style: const TextStyle(fontSize: 10), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  trailing: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: ok ? AppColors.emeraldLight : const Color(0xFFFEE2E2),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      (log['status']?.toString() ?? 'sent').toUpperCase(),
+                      style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: ok ? AppColors.emeraldDark : AppColors.danger),
+                    ),
+                  ),
+                ),
+              );
+            }),
         ],
       ),
     );

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../core/supabase_config.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
@@ -375,6 +376,14 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                     );
                   },
                   icon: Icon(Icons.tv_rounded, color: hc ? AppColors.gold : AppColors.emeraldDark),
+                ),
+                IconButton(
+                  tooltip: 'Preview Live TV Overlay',
+                  onPressed: () {
+                    final url = '${SupabaseConfig.webBaseUrl}/match/${_active!.id}/overlay?transparent=1';
+                    launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+                  },
+                  icon: Icon(Icons.open_in_new, size: 18, color: hc ? AppColors.gold : AppColors.emeraldDark),
                 ),
               ],
             ),

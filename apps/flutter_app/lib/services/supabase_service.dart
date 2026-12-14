@@ -1067,4 +1067,45 @@ class SupabaseService {
       return false;
     }
   }
+
+  Future<List<Map<String, dynamic>>> fetchEmailLogs() async {
+    try {
+      final res = await http.get(
+        Uri.parse('${SupabaseConfig.url}/rest/v1/email_message_logs?select=*&order=created_at.desc&limit=20'),
+        headers: _headers,
+      );
+      if (res.statusCode == 200) {
+        final rows = jsonDecode(res.body);
+        if (rows is List) {
+          return rows.whereType<Map<String, dynamic>>().toList();
+        }
+      }
+    } catch (_) {}
+    return [];
+  }
+
+  Future<ActionResult<bool>> sendTestEmail(String toEmail) async {
+    try {
+      final res = await http.post(
+        Uri.parse('${SupabaseConfig.webBaseUrl}/api/notifications/send-email'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'to': toEmail.trim(),
+          'subject': 'CricketMitra Email Webhook Test 🏏',
+          'title': 'Email Webhook Active!',
+          'message': 'Your new script.new Google Apps Script webhook is connected and delivering emails from CricketMitra.',
+          'matchUrl': SupabaseConfig.webBaseUrl,
+        }),
+      );
+      final data = jsonDecode(res.body);
+      final ok = res.statusCode < 300 && data['success'] == true;
+      return ActionResult(
+        ok: ok,
+        data: ok,
+        error: ok ? null : (data['error']?.toString() ?? 'Email send failed'),
+      );
+    } catch (e) {
+      return ActionResult(ok: false, error: 'Network error: $e');
+    }
+  }
 }

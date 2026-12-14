@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from '../../../../lib/serverSession';
+import { sendEmailViaGoogleAppsScript } from '../../../../lib/notificationEngine';
 
 function getAllowedOrigin(req: NextRequest) {
   const origin = req.headers.get('origin') || '';
@@ -275,6 +276,15 @@ export async function POST(req: NextRequest) {
           details: { actor: actor || 'official', role: role || 'user' },
         }),
       }).catch(() => {});
+      if (entity === 'tournament_registrations' && created) {
+        sendEmailViaGoogleAppsScript({
+          to: 'cricketmitraofficial@gmail.com',
+          subject: `New Team Registration: ${created.team_name || 'Team'} 🏏`,
+          title: 'New Team Registration Received',
+          message: `Team "${created.team_name || ''}" (Captain: ${created.captain_name || ''}, Phone: ${created.captain_phone || ''}) applied for a tournament.\n\nReview and approve in the CricketMitra Android App.`,
+          matchUrl: 'https://cricketmitra.vercel.app/tournaments',
+        }).catch(() => {});
+      }
       return NextResponse.json({ success: true, data: created }, { headers: corsHeaders(req) });
     }
 
@@ -380,8 +390,45 @@ export async function POST(req: NextRequest) {
         );
       }
       const rows = await res.json();
+      const updated = Array.isArray(rows) ? rows[0] : rows;
+      if (entity === 'tournament_registrations' && updated && (clean.status === 'approved' || clean.status === 'rejected')) {
+        (async () => {
+          try {
+            const phoneTail = String(updated.captain_phone || '').replace(/\D/g, '').slice(-10);
+            let capEmail: string | null = null;
+            if (phoneTail.length >= 10) {
+              const accRes = await fetch(
+                `${cfg.url}/rest/v1/organizer_managed_accounts?phone=ilike.*${encodeURIComponent(phoneTail)}*&select=username&limit=1`,
+                { headers, cache: 'no-store' }
+              );
+              if (accRes.ok) {
+                const accs = await accRes.json();
+                if (Array.isArray(accs) && accs[0]?.username?.includes('@')) {
+                  capEmail = accs[0].username;
+                }
+              }
+            }
+            if (capEmail) {
+              const isApproved = clean.status === 'approved';
+              await sendEmailViaGoogleAppsScript({
+                to: capEmail,
+                subject: isApproved
+                  ? `Team Approved: ${updated.team_name || 'Your Team'} 🏏`
+                  : `Team Registration Update: ${updated.team_name || 'Your Team'}`,
+                title: isApproved ? 'Team Approved & Confirmed!' : 'Team Registration Rejected',
+                message: isApproved
+                  ? `Congratulations ${updated.captain_name || 'Captain'}!\n\nYour team "${updated.team_name}" has been approved. Manage your Playing XI, Captain (C), Vice-Captain (VC), and player profiles in the CricketMitra Android App.`
+                  : `Hello ${updated.captain_name || 'Captain'},\n\nYour registration for "${updated.team_name}" was not approved. Please contact the Tournament Organizer for details.`,
+                matchUrl: 'https://cricketmitra.vercel.app/tournaments',
+              });
+            }
+          } catch {
+            // Non-blocking
+          }
+        })();
+      }
       return NextResponse.json(
-        { success: true, data: Array.isArray(rows) ? rows[0] : rows },
+        { success: true, data: updated },
         { headers: corsHeaders(req) }
       );
     }

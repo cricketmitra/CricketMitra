@@ -185,8 +185,18 @@ export async function POST(req: NextRequest) {
         );
       }
       const rows = await res.json();
+      const created = Array.isArray(rows) ? rows[0] : rows;
+      if (created && session.role !== 'admin') {
+        sendEmailViaGoogleAppsScript({
+          to: 'cricketmitraofficial@gmail.com',
+          subject: `New Tournament Pending Approval: ${created.name || 'Tournament'} 🏏`,
+          title: 'New Tournament Submitted for Review',
+          message: `Organizer (${session.username}) hosted a new tournament "${created.name || ''}" at ${created.venue_name || 'Ground'}.\n\nPlease open the CricketMitra Android App to review and approve/reject it.`,
+          matchUrl: 'https://cricketmitra.vercel.app/tournaments',
+        }).catch(() => {});
+      }
       return NextResponse.json(
-        { success: true, data: Array.isArray(rows) ? rows[0] : rows },
+        { success: true, data: created },
         { headers: corsHeaders(req) }
       );
     }
