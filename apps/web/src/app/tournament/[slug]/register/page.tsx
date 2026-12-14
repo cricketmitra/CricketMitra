@@ -78,6 +78,9 @@ export default function TournamentTeamRegisterPage() {
   const [managerPhone, setManagerPhone] = useState('');
 
   // Team Manager Account Credentials
+  const [authMode, setAuthMode] = useState<'register' | 'login'>('register');
+  const [loginLoading, setLoginLoading] = useState(false);
+  const [loggedInUser, setLoggedInUser] = useState<UserSession | null>(null);
   const [teamLoginId, setTeamLoginId] = useState('');
   const [teamPassword, setTeamPassword] = useState('');
   const [confirmTeamPassword, setConfirmTeamPassword] = useState('');
@@ -186,13 +189,20 @@ export default function TournamentTeamRegisterPage() {
       setFormError('Please enter Captain WhatsApp / Contact Number.');
       return;
     }
-    if (!teamPassword.trim() || teamPassword.length < 6) {
-      setFormError('Please create an account password for your Team Manager account (minimum 6 characters).');
-      return;
-    }
-    if (teamPassword !== confirmTeamPassword) {
-      setFormError('Account Password and Confirm Password do not match.');
-      return;
+    if (authMode === 'login') {
+      if (!loggedInUser) {
+        setFormError('Please sign in with your existing account in Section 3 first.');
+        return;
+      }
+    } else {
+      if (!teamPassword.trim() || teamPassword.length < 6) {
+        setFormError('Please create an account password for your Team Manager account (minimum 6 characters).');
+        return;
+      }
+      if (teamPassword !== confirmTeamPassword) {
+        setFormError('Account Password and Confirm Password do not match.');
+        return;
+      }
     }
     if (paymentMethod === 'upi' && (tournament?.entry_fee || 0) > 0 && utrNumber.trim().length < 8) {
       setFormError('Please enter a valid 12-digit UPI UTR / Transaction Reference Number (min 8 chars).');
@@ -350,22 +360,24 @@ export default function TournamentTeamRegisterPage() {
       return;
     }
 
-    // 1. Create Team Manager Account in Supabase & LocalStorage
+    // 1. Create Team Manager Account (only if registering new account)
     try {
-      await saveManagedAccount({
-        role: 'team_manager',
-        name: captainName.trim(),
-        username: cleanTeamLoginId.toLowerCase(),
-        password: teamPassword.trim(),
-        phone: captainPhone.trim(),
-        tournament_name: tournament?.name || 'Tournament',
-        tournament_id: tournament?.id,
-        assigned_match: 'Team Captain / Squad Manager',
-        status: 'active',
-      });
+      if (authMode === 'register') {
+        await saveManagedAccount({
+          role: 'team_manager',
+          name: captainName.trim(),
+          username: cleanTeamLoginId.toLowerCase(),
+          password: teamPassword.trim(),
+          phone: captainPhone.trim(),
+          tournament_name: tournament?.name || 'Tournament',
+          tournament_id: tournament?.id,
+          assigned_match: 'Team Captain / Squad Manager',
+          status: 'active',
+        });
+      }
 
       // 2. Establish active session
-      const session: UserSession = {
+      const session: UserSession = loggedInUser || {
         id: `usr-tm-${Date.now()}`,
         loginId: cleanTeamLoginId.toLowerCase(),
         name: captainName.trim(),
@@ -816,19 +828,126 @@ export default function TournamentTeamRegisterPage() {
 
         {/* Section 3: Team Manager Account & Login Credentials */}
         <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6">
-          <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-            <div className="w-8 h-8 rounded-xl bg-emerald-50 text-[#16A36A] flex items-center justify-center font-black text-sm">
-              3
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+            <div className="flex items-center gap-2">
+              <div className="w-8 h-8 rounded-xl bg-emerald-50 text-[#16A36A] flex items-center justify-center font-black text-sm">
+                3
+              </div>
+              <div>
+                <h2 className="text-base sm:text-lg font-black text-[#102D24]">
+                  Account &amp; Credentials
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Use your existing account or create a new one
+                </p>
+              </div>
             </div>
-            <div>
-              <h2 className="text-base sm:text-lg font-black text-[#102D24]">
-                Team Manager Account & Login Credentials
-              </h2>
-              <p className="text-xs text-slate-500">
-                Your team account is created automatically to manage all players and Playing XI
-              </p>
+            <div className="flex rounded-xl bg-slate-100 p-1 text-xs font-bold">
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthMode('register');
+                  setLoggedInUser(null);
+                }}
+                className={`px-3 py-1.5 rounded-lg transition-colors ${
+                  authMode === 'register' ? 'bg-white text-[#102D24] shadow-xs' : 'text-slate-600'
+                }`}
+              >
+                New Account
+              </button>
+              <button
+                type="button"
+                onClick={() => setAuthMode('login')}
+                className={`px-3 py-1.5 rounded-lg transition-colors ${
+                  authMode === 'login' ? 'bg-[#16A36A] text-white shadow-xs' : 'text-slate-600'
+                }`}
+              >
+                Already Have Account
+              </button>
             </div>
           </div>
+
+          {authMode === 'login' && (
+            <div className="p-4 rounded-2xl border border-emerald-200 bg-emerald-50/70 space-y-3">
+              {loggedInUser ? (
+                <div className="flex items-center justify-between gap-2 text-xs font-bold text-emerald-900">
+                  <span>Signed in as: {loggedInUser.name} ({loggedInUser.loginId})</span>
+                  <button
+                    type="button"
+                    onClick={() => setLoggedInUser(null)}
+                    className="text-red-600 underline"
+                  >
+                    Change
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
+                      Email ID or Mobile *
+                    </label>
+                    <input
+                      type="text"
+                      value={teamLoginId}
+                      onChange={(e) => setTeamLoginId(e.target.value)}
+                      placeholder="Email or Mobile"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
+                      Password *
+                    </label>
+                    <input
+                      type="password"
+                      value={teamPassword}
+                      onChange={(e) => setTeamPassword(e.target.value)}
+                      placeholder="Password"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-white"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    disabled={loginLoading}
+                    onClick={async () => {
+                      setFormError(null);
+                      if (!teamLoginId.trim() || !teamPassword.trim()) {
+                        setFormError('Enter your Login ID and Password.');
+                        return;
+                      }
+                      setLoginLoading(true);
+                      try {
+                        const res = await fetch('/api/auth/login', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            loginId: teamLoginId.trim(),
+                            password: teamPassword.trim(),
+                          }),
+                        });
+                        const data = await res.json();
+                        if (!res.ok || !data.success || !data.session) {
+                          setFormError(data.message || 'Invalid credentials.');
+                        } else {
+                          setLoggedInUser(data.session);
+                          if (!captainName.trim() && data.session.name) setCaptainName(data.session.name);
+                          if (!captainPhone.trim() && data.session.phone) setCaptainPhone(data.session.phone);
+                          if (data.session.loginId) setTeamLoginId(data.session.loginId);
+                        }
+                      } catch {
+                        setFormError('Login failed. Please try again.');
+                      } finally {
+                        setLoginLoading(false);
+                      }
+                    }}
+                    className="px-4 py-2.5 rounded-xl bg-[#16A36A] hover:bg-emerald-600 text-white text-xs font-extrabold"
+                  >
+                    {loginLoading ? 'Verifying...' : 'Sign In & Verify'}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="p-4 bg-emerald-50/80 rounded-2xl border border-emerald-200 text-xs text-emerald-950 space-y-1">
             <div className="flex items-center gap-1.5 font-bold text-emerald-900">
@@ -840,7 +959,8 @@ export default function TournamentTeamRegisterPage() {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {authMode === 'register' && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="sm:col-span-2">
               <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
                 Captain Email ID (Optional - defaults to Captain Mobile)
@@ -900,6 +1020,7 @@ export default function TournamentTeamRegisterPage() {
               </div>
             </div>
           </div>
+          )}
         </div>
 
         {/* Section 4: Playing Squad (Dynamic Roster) */}
