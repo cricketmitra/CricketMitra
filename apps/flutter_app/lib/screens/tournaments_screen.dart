@@ -1063,8 +1063,10 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
                     color: const Color(0xFF091E16),
                     child: Image.network(
                       t.bannerUrl!,
-                      fit: BoxFit.contain,
-                      cacheWidth: 1080,
+                      width: double.infinity,
+                      height: double.infinity,
+                      fit: BoxFit.cover,
+                      cacheWidth: 1280,
                       errorBuilder: (_, __, ___) => const SizedBox.shrink(),
                     ),
                   ),
@@ -1339,8 +1341,10 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
                                                       onTap: () => _showFullPosterDialog(t.name, t.bannerUrl!),
                                                       child: Image.network(
                                                         t.bannerUrl!,
-                                                        fit: BoxFit.contain,
-                                                        cacheWidth: 900,
+                                                        width: double.infinity,
+                                                        height: double.infinity,
+                                                        fit: BoxFit.cover,
+                                                        cacheWidth: 960,
                                                         errorBuilder: (_, __, ___) => const SizedBox.shrink(),
                                                       ),
                                                     )

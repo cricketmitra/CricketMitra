@@ -1013,7 +1013,7 @@ export default function UnifiedDashboardPage() {
                                 alt={t.name}
                                 loading="lazy"
                                 decoding="async"
-                                className="w-full h-full object-contain"
+                                className="w-full h-full object-cover"
                               />
                             </div>
                           )}

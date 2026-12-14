@@ -606,7 +606,16 @@ class _AppShellState extends State<AppShell> {
                     _openRoute('scorer_console');
                   },
                 ),
-              if (isAdmin)
+              if (isAdmin) ...[
+                _drawerTile(
+                  icon: Icons.live_tv_rounded,
+                  label: 'YouTube Channel',
+                  selected: _activeRoute == 'admin_overview',
+                  onTap: () {
+                    Navigator.pop(context);
+                    _openRoute('admin_overview');
+                  },
+                ),
                 _drawerTile(
                   icon: Icons.manage_accounts_outlined,
                   label: 'Users & Roles',
@@ -616,6 +625,7 @@ class _AppShellState extends State<AppShell> {
                     _openRoute('admin_users');
                   },
                 ),
+              ],
               _drawerTile(
                 icon: Icons.sensors_rounded,
                 label: 'Matches',

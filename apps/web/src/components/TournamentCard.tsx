@@ -81,7 +81,7 @@ export default function TournamentCard({ tournament }: TournamentCardProps) {
                 alt={`${tournament.name} poster`}
                 loading="lazy"
                 decoding="async"
-                className="w-full h-full object-contain"
+                className="w-full h-full object-cover"
               />
             </button>
           ) : (

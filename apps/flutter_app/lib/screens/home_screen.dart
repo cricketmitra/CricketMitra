@@ -283,6 +283,20 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Row(
                 children: [
                   if (role == UserRole.admin || role == UserRole.organizer) ...[
+                    if (role == UserRole.admin) ...[
+                      ActionChip(
+                        avatar: const Icon(Icons.live_tv_rounded, size: 15, color: AppColors.danger),
+                        label: const Text('YouTube Channel', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                        onPressed: () => widget.onOpenRoute('admin_overview'),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                    ActionChip(
+                      avatar: const Icon(Icons.podcasts_rounded, size: 15, color: AppColors.danger),
+                      label: const Text('Go Live', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                      onPressed: () => widget.onOpenRoute('org_matches'),
+                    ),
+                    const SizedBox(width: 8),
                     ActionChip(
                       avatar: const Icon(Icons.verified_user_outlined, size: 15, color: AppColors.warning),
                       label: Text('Approvals ($pendingRegsCount)', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
@@ -643,8 +657,10 @@ class _HomeScreenState extends State<HomeScreen> {
                                             onTap: () => _showFullPosterDialog(t.name, t.bannerUrl!),
                                             child: Image.network(
                                               t.bannerUrl!,
-                                              fit: BoxFit.contain,
-                                              cacheWidth: 900,
+                                              width: double.infinity,
+                                              height: double.infinity,
+                                              fit: BoxFit.cover,
+                                              cacheWidth: 960,
                                               errorBuilder: (_, __, ___) => const SizedBox.shrink(),
                                             ),
                                           )
