@@ -220,6 +220,30 @@ export default function TournamentTeamRegisterPage() {
     }
 
     setSubmitting(true);
+    if (isSupabaseConfigured && supabase && tournament?.id) {
+      try {
+        const { data: existingRegs } = await supabase
+          .from('tournament_registrations')
+          .select('team_name, captain_phone, status')
+          .eq('tournament_id', tournament.id)
+          .neq('status', 'rejected');
+        const normTeam = teamName.trim().toLowerCase();
+        const tailPhone = captainPhone.replace(/\D/g, '').slice(-10);
+        const dup = (existingRegs || []).find((r: any) => {
+          const sameTeam = String(r.team_name || '').trim().toLowerCase() === normTeam;
+          const rTail = String(r.captain_phone || '').replace(/\D/g, '').slice(-10);
+          const samePhone = tailPhone.length === 10 && rTail === tailPhone;
+          return sameTeam || samePhone;
+        });
+        if (dup) {
+          setSubmitting(false);
+          setFormError(`Team "${teamName.trim()}" or this captain mobile is already registered for this tournament.`);
+          return;
+        }
+      } catch {
+        // Proceed if duplicate check fails
+      }
+    }
     const regId = `REG-${Date.now().toString(36).toUpperCase()}`;
 
     const cleanTeamLoginId =

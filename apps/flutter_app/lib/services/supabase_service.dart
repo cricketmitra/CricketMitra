@@ -819,6 +819,48 @@ class SupabaseService {
     }
   }
 
+  Future<void> recordMatchPlayerStats({
+    required String strikerName,
+    required String bowlerName,
+    required int teamRuns,
+    required int teamWickets,
+  }) async {
+    final names = <String>{
+      if (strikerName.trim().isNotEmpty && strikerName != 'Batter 1' && strikerName != 'Striker') strikerName.trim(),
+      if (bowlerName.trim().isNotEmpty && bowlerName != 'Bowler 1' && bowlerName != 'Bowler') bowlerName.trim(),
+    };
+    for (final name in names) {
+      try {
+        final res = await http.get(
+          Uri.parse('${SupabaseConfig.url}/rest/v1/players?full_name=ilike.${Uri.encodeComponent(name)}&select=id,matches,runs,wickets&limit=1'),
+          headers: _headers,
+        );
+        if (res.statusCode == 200) {
+          final rows = jsonDecode(res.body);
+          if (rows is List && rows.isNotEmpty) {
+            final row = rows.first as Map<String, dynamic>;
+            final pid = row['id']?.toString() ?? '';
+            if (pid.isNotEmpty) {
+              final curM = (row['matches'] as num?)?.toInt() ?? 0;
+              final curR = (row['runs'] as num?)?.toInt() ?? 0;
+              final curW = (row['wickets'] as num?)?.toInt() ?? 0;
+              await http.patch(
+                Uri.parse('${SupabaseConfig.url}/rest/v1/players?id=eq.${Uri.encodeComponent(pid)}'),
+                headers: _headers,
+                body: jsonEncode({
+                  'matches': curM + 1,
+                  if (name == strikerName.trim()) 'runs': curR + teamRuns,
+                  if (name == bowlerName.trim()) 'wickets': curW + teamWickets,
+                  'updated_at': DateTime.now().toIso8601String(),
+                }),
+              );
+            }
+          }
+        }
+      } catch (_) {}
+    }
+  }
+
   Future<bool> syncScoreSnapshot({
     required String matchId,
     required int runs,

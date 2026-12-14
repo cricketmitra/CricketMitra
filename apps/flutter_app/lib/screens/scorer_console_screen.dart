@@ -410,6 +410,14 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                       'status': 'completed',
                       'win_margin': fullResult,
                     });
+                    if (ok) {
+                      await SupabaseService.instance.recordMatchPlayerStats(
+                        strikerName: _strikerCtrl.text,
+                        bowlerName: _bowlerCtrl.text,
+                        teamRuns: _runs,
+                        teamWickets: _wickets,
+                      );
+                    }
                     if (!mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(content: Text(ok ? 'Match Result Saved: $fullResult' : 'Could not update match')),
