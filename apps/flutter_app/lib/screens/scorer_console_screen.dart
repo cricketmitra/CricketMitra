@@ -7,6 +7,7 @@ import '../core/supabase_config.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
 import '../services/supabase_service.dart';
+import '../widgets/skeleton_loader.dart';
 
 class ScorerConsoleScreen extends StatefulWidget {
   final MatchModel? initialMatch;
@@ -29,6 +30,14 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
   int _balls = 0;
   int _innings = 1;
   int? _target;
+  int _strikerRuns = 0;
+  int _strikerBalls = 0;
+  int _nonStrikerRuns = 0;
+  int _nonStrikerBalls = 0;
+  int _bowlerBalls = 0;
+  int _bowlerRuns = 0;
+  int _bowlerWickets = 0;
+  bool _isFreeHit = false;
   final List<String> _recentBalls = [];
   final List<Map<String, dynamic>> _history = [];
   final _strikerCtrl = TextEditingController(text: 'Batter 1');
@@ -172,22 +181,92 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     });
   }
 
-  Future<void> _recordBall({required int addRuns, bool isExtra = false, bool isWicket = false, required String tag}) async {
+  void _swapStrike() {
+    final tmpName = _strikerCtrl.text;
+    _strikerCtrl.text = _nonStrikerCtrl.text;
+    _nonStrikerCtrl.text = tmpName;
+    final tmpR = _strikerRuns;
+    final tmpB = _strikerBalls;
+    _strikerRuns = _nonStrikerRuns;
+    _strikerBalls = _nonStrikerBalls;
+    _nonStrikerRuns = tmpR;
+    _nonStrikerBalls = tmpB;
+  }
+
+  Future<void> _recordBall({
+    required int addRuns,
+    bool isExtra = false,
+    String extraType = 'none',
+    bool isWicket = false,
+    required String tag,
+  }) async {
     if (_active == null) return;
     _history.add({
       'runs': _runs,
       'wickets': _wickets,
       'balls': _balls,
+      'sRuns': _strikerRuns,
+      'sBalls': _strikerBalls,
+      'nsRuns': _nonStrikerRuns,
+      'nsBalls': _nonStrikerBalls,
+      'bBalls': _bowlerBalls,
+      'bRuns': _bowlerRuns,
+      'bWkts': _bowlerWickets,
+      'freeHit': _isFreeHit,
       'recent': List<String>.from(_recentBalls),
     });
+
+    final isByeOrLb = extraType == 'bye' || extraType == 'leg_bye';
+    final isLegal = !isExtra || isByeOrLb;
+    final runsOffBat = isExtra ? 0 : addRuns;
+    final extraRuns = isExtra ? addRuns : 0;
+
     setState(() {
       _runs += addRuns;
-      if (!isExtra) _balls += 1;
-      if (isWicket && _wickets < 10) _wickets += 1;
+      if (isLegal) {
+        _balls += 1;
+        _bowlerBalls += 1;
+        _strikerBalls += 1;
+      }
+      if (!isExtra) {
+        _strikerRuns += addRuns;
+      }
+      if (!isByeOrLb) {
+        _bowlerRuns += addRuns;
+      }
+      if (isWicket && _wickets < 10) {
+        _wickets += 1;
+        _bowlerWickets += 1;
+      }
+      if (extraType == 'no_ball') {
+        _isFreeHit = true;
+      } else if (isLegal) {
+        _isFreeHit = false;
+      }
+      if (addRuns % 2 == 1) {
+        _swapStrike();
+      }
+      if (isLegal && _balls % 6 == 0) {
+        _swapStrike();
+      }
       _recentBalls.insert(0, tag);
       if (_recentBalls.length > 12) _recentBalls.removeLast();
     });
-    await _syncCurrent();
+
+    await Future.wait([
+      _syncCurrent(),
+      SupabaseService.instance.insertBallEvent(
+        matchId: _active!.id,
+        innings: _innings,
+        legalBalls: _balls,
+        runsBat: runsOffBat,
+        extraType: extraType,
+        extraRuns: extraRuns,
+        isWicket: isWicket,
+        isLegal: isLegal,
+        commentary: '${_bowlerCtrl.text} to ${_strikerCtrl.text}: $tag',
+      ),
+    ]);
   }
 
   Future<void> _undoLastBall() async {
@@ -197,6 +276,14 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       _runs = prev['runs'] as int;
       _wickets = prev['wickets'] as int;
       _balls = prev['balls'] as int;
+      _strikerRuns = (prev['sRuns'] as int?) ?? 0;
+      _strikerBalls = (prev['sBalls'] as int?) ?? 0;
+      _nonStrikerRuns = (prev['nsRuns'] as int?) ?? 0;
+      _nonStrikerBalls = (prev['nsBalls'] as int?) ?? 0;
+      _bowlerBalls = (prev['bBalls'] as int?) ?? 0;
+      _bowlerRuns = (prev['bRuns'] as int?) ?? 0;
+      _bowlerWickets = (prev['bWkts'] as int?) ?? 0;
+      _isFreeHit = (prev['freeHit'] as bool?) ?? false;
       _recentBalls
         ..clear()
         ..addAll(prev['recent'] as List<String>);
@@ -220,6 +307,14 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       maxOvers: _active!.overs,
       innings: _innings,
       targetRuns: _target,
+      strikerRuns: _strikerRuns,
+      strikerBalls: _strikerBalls,
+      nonStrikerRuns: _nonStrikerRuns,
+      nonStrikerBalls: _nonStrikerBalls,
+      bowlerRuns: _bowlerRuns,
+      bowlerWickets: _bowlerWickets,
+      bowlerBalls: _bowlerBalls,
+      isFreeHit: _isFreeHit,
     );
     final prefs = await SharedPreferences.getInstance();
     if (!ok) {
@@ -411,12 +506,22 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                       'win_margin': fullResult,
                     });
                     if (ok) {
-                      await SupabaseService.instance.recordMatchPlayerStats(
-                        strikerName: _strikerCtrl.text,
-                        bowlerName: _bowlerCtrl.text,
-                        teamRuns: _runs,
-                        teamWickets: _wickets,
-                      );
+                      final loser = winner == m.teamAName ? m.teamBName : m.teamAName;
+                      await Future.wait([
+                        SupabaseService.instance.recordMatchPlayerStats(
+                          strikerName: _strikerCtrl.text,
+                          nonStrikerName: _nonStrikerCtrl.text,
+                          bowlerName: _bowlerCtrl.text,
+                          teamRuns: _strikerRuns,
+                          nonStrikerRuns: _nonStrikerRuns,
+                          teamWickets: _bowlerWickets,
+                        ),
+                        if (winner != 'Match Tied')
+                          SupabaseService.instance.updateTeamResultStats(
+                            winnerName: winner,
+                            loserName: loser,
+                          ),
+                      ]);
                     }
                     if (!mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
@@ -531,6 +636,20 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                     'Innings $_innings • Overs: ${_balls ~/ 6}.${_balls % 6} / ${_active!.overs}',
                     style: const TextStyle(color: AppColors.gold, fontWeight: FontWeight.w800, fontSize: 14),
                   ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '★ ${_strikerCtrl.text}: $_strikerRuns($_strikerBalls) • ${_nonStrikerCtrl.text}: $_nonStrikerRuns($_nonStrikerBalls) • 🎯 ${_bowlerCtrl.text}: $_bowlerWickets/$_bowlerRuns',
+                    style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w700),
+                    textAlign: TextAlign.center,
+                  ),
+                  if (_isFreeHit) ...[
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                      decoration: BoxDecoration(color: AppColors.gold, borderRadius: BorderRadius.circular(6)),
+                      child: const Text('⚡ FREE HIT BALL', style: TextStyle(color: AppColors.emeraldDark, fontSize: 11, fontWeight: FontWeight.w900)),
+                    ),
+                  ],
                   if (_target != null) ...[
                     const SizedBox(height: 6),
                     Text(
@@ -659,7 +778,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
-                  onPressed: () => _recordBall(addRuns: 1, isExtra: true, tag: 'WD'),
+                  onPressed: () => _recordBall(addRuns: 1, isExtra: true, extraType: 'wide', tag: 'WD'),
                   child: Text('WD', style: TextStyle(fontSize: hc ? 17 : 15, fontWeight: FontWeight.w900)),
                 ),
                 ElevatedButton(
@@ -668,7 +787,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
-                  onPressed: () => _recordBall(addRuns: 1, isExtra: true, tag: 'NB'),
+                  onPressed: () => _recordBall(addRuns: 1, isExtra: true, extraType: 'no_ball', tag: 'NB'),
                   child: Text('NB', style: TextStyle(fontSize: hc ? 17 : 15, fontWeight: FontWeight.w900)),
                 ),
                 ElevatedButton(
@@ -679,6 +798,33 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                   ),
                   onPressed: _openWicketSheet,
                   child: Text('OUT', style: TextStyle(fontSize: hc ? 17 : 15, fontWeight: FontWeight.w900)),
+                ),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF475569),
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  onPressed: () => _recordBall(addRuns: 1, isExtra: true, extraType: 'bye', tag: 'B1'),
+                  child: Text('BYE', style: TextStyle(fontSize: hc ? 16 : 14, fontWeight: FontWeight.w900)),
+                ),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF334155),
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  onPressed: () => _recordBall(addRuns: 1, isExtra: true, extraType: 'leg_bye', tag: 'LB1'),
+                  child: Text('LB', style: TextStyle(fontSize: hc ? 16 : 14, fontWeight: FontWeight.w900)),
+                ),
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: hc ? AppColors.gold : AppColors.emeraldDark,
+                    side: BorderSide(color: hc ? AppColors.gold : AppColors.emeraldDark),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  onPressed: () => setState(_swapStrike),
+                  child: const Text('SWAP ★', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
                 ),
               ],
             ),
@@ -711,17 +857,27 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                     if (_innings == 1) {
                       _target = _runs + 1;
                       _innings = 2;
-                      _runs = 0;
-                      _wickets = 0;
-                      _balls = 0;
-                      _recentBalls.clear();
-                      _history.clear();
+                    } else {
+                      _innings += 1;
                     }
+                    _runs = 0;
+                    _wickets = 0;
+                    _balls = 0;
+                    _strikerRuns = 0;
+                    _strikerBalls = 0;
+                    _nonStrikerRuns = 0;
+                    _nonStrikerBalls = 0;
+                    _bowlerBalls = 0;
+                    _bowlerRuns = 0;
+                    _bowlerWickets = 0;
+                    _isFreeHit = false;
+                    _recentBalls.clear();
+                    _history.clear();
                   });
                   _syncCurrent();
                 },
                 icon: const Icon(Icons.swap_horiz_rounded, size: 16),
-                label: const Text('2nd Innings'),
+                label: Text(_innings == 1 ? '2nd Innings' : 'Super Over'),
               ),
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(foregroundColor: AppColors.emeraldDark),
@@ -739,7 +895,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     return RefreshIndicator(
       onRefresh: _load,
       child: _loading && _matches.isEmpty
-          ? const Center(child: CircularProgressIndicator(color: AppColors.emerald))
+          ? const BoxySkeletonList()
           : ListView(
               padding: const EdgeInsets.all(16),
               children: _matches.isEmpty

@@ -14,8 +14,23 @@ interface OtpRecord {
 const OTP_TTL_MS = 10 * 60 * 1000; // 10 minutes
 const RESEND_COOLDOWN_MS = 60 * 1000; // 60 seconds
 const MAX_ATTEMPTS = 5;
+const RATE_WINDOW_MS = 15 * 60 * 1000;
+const MAX_OTP_PER_WINDOW = 6;
 
 const otpStore = new Map<string, OtpRecord>();
+const otpRateMap = new Map<string, number[]>();
+
+function checkOtpRateLimit(key: string): boolean {
+  const now = Date.now();
+  const list = (otpRateMap.get(key) || []).filter((t) => now - t < RATE_WINDOW_MS);
+  if (list.length >= MAX_OTP_PER_WINDOW) {
+    otpRateMap.set(key, list);
+    return false;
+  }
+  list.push(now);
+  otpRateMap.set(key, list);
+  return true;
+}
 
 function hashOtp(identifier: string, otp: string): string {
   const secret =
@@ -190,6 +205,13 @@ export async function POST(req: Request) {
       const email = String(body?.email || '').trim();
       const accountName = String(body?.name || 'Account Holder').trim().slice(0, 80);
       const purpose = body?.purpose === 'login' ? 'login' : 'reset';
+
+      if (!checkOtpRateLimit(`req:${key}`) || (email && !checkOtpRateLimit(`email:${email.toLowerCase()}`))) {
+        return NextResponse.json(
+          { success: false, error: 'Too many OTP requests. Please wait 15 minutes before trying again.' },
+          { status: 429 }
+        );
+      }
 
       if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         return NextResponse.json({ success: false, error: 'A valid recipient email is required.' }, { status: 400 });

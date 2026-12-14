@@ -342,11 +342,22 @@ class _AppShellState extends State<AppShell> {
                   icon: const Icon(Icons.notifications_outlined, size: 22),
                   tooltip: 'Notifications',
                   onPressed: () async {
-                    final tournaments = await SupabaseService.instance.fetchTournaments(includeDrafts: false);
-                    final matches = await SupabaseService.instance.fetchMatches();
+                    final canAudit = role == UserRole.admin || role == UserRole.organizer;
+                    final res = await Future.wait([
+                      SupabaseService.instance.fetchTournaments(includeDrafts: canAudit),
+                      SupabaseService.instance.fetchMatches(),
+                      if (canAudit) SupabaseService.instance.fetchRegistrations() else Future.value(<RegistrationModel>[]),
+                      if (role == UserRole.admin) SupabaseService.instance.fetchEmailLogs() else Future.value(<Map<String, dynamic>>[]),
+                    ]);
+                    final tournaments = res[0] as List<TournamentModel>;
+                    final matches = res[1] as List<MatchModel>;
+                    final regs = res[2] as List<RegistrationModel>;
+                    final emailLogs = res[3] as List<Map<String, dynamic>>;
+                    final pendingRegs = regs.where((r) => r.status != 'approved' && r.status != 'rejected').toList();
                     if (!context.mounted) return;
                     showModalBottomSheet<void>(
                       context: context,
+                      isScrollControlled: true,
                       shape: const RoundedRectangleBorder(
                         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
                       ),
@@ -356,9 +367,21 @@ class _AppShellState extends State<AppShell> {
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text('Live Activity & Updates', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+                            const Text('Live Activity & Notifications', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
                             const SizedBox(height: 10),
-                            if (tournaments.isEmpty && matches.isEmpty)
+                            if (pendingRegs.isNotEmpty) ...[
+                              ListTile(
+                                dense: true,
+                                leading: const Icon(Icons.pending_actions, color: AppColors.warning),
+                                title: Text('${pendingRegs.length} Team Approvals Pending', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                                subtitle: Text(pendingRegs.map((r) => r.teamName).take(3).join(', '), style: const TextStyle(fontSize: 11)),
+                                onTap: () {
+                                  Navigator.pop(context);
+                                  _openRoute('org_approvals');
+                                },
+                              ),
+                            ],
+                            if (tournaments.isEmpty && matches.isEmpty && pendingRegs.isEmpty && emailLogs.isEmpty)
                               const Padding(
                                 padding: EdgeInsets.symmetric(vertical: 20),
                                 child: Text('Abhi koi naya notification nahi hai.', style: TextStyle(color: AppColors.textMuted)),

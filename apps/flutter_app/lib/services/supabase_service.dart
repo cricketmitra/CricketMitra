@@ -821,12 +821,15 @@ class SupabaseService {
 
   Future<void> recordMatchPlayerStats({
     required String strikerName,
+    String nonStrikerName = '',
     required String bowlerName,
     required int teamRuns,
+    int nonStrikerRuns = 0,
     required int teamWickets,
   }) async {
     final names = <String>{
       if (strikerName.trim().isNotEmpty && strikerName != 'Batter 1' && strikerName != 'Striker') strikerName.trim(),
+      if (nonStrikerName.trim().isNotEmpty && nonStrikerName != 'Batter 2' && nonStrikerName != 'Non-Striker') nonStrikerName.trim(),
       if (bowlerName.trim().isNotEmpty && bowlerName != 'Bowler 1' && bowlerName != 'Bowler') bowlerName.trim(),
     };
     for (final name in names) {
@@ -844,13 +847,16 @@ class SupabaseService {
               final curM = (row['matches'] as num?)?.toInt() ?? 0;
               final curR = (row['runs'] as num?)?.toInt() ?? 0;
               final curW = (row['wickets'] as num?)?.toInt() ?? 0;
+              final addRuns = name == strikerName.trim()
+                  ? teamRuns
+                  : (name == nonStrikerName.trim() ? nonStrikerRuns : 0);
               await http.patch(
                 Uri.parse('${SupabaseConfig.url}/rest/v1/players?id=eq.${Uri.encodeComponent(pid)}'),
                 headers: _headers,
                 body: jsonEncode({
                   'matches': curM + 1,
-                  if (name == strikerName.trim()) 'runs': curR + teamRuns,
-                  if (name == bowlerName.trim()) 'wickets': curW + teamWickets,
+                  if (addRuns > 0) 'runs': curR + addRuns,
+                  if (name == bowlerName.trim() && teamWickets > 0) 'wickets': curW + teamWickets,
                   'updated_at': DateTime.now().toIso8601String(),
                 }),
               );
@@ -859,6 +865,79 @@ class SupabaseService {
         }
       } catch (_) {}
     }
+  }
+
+  Future<void> updateTeamResultStats({
+    required String winnerName,
+    required String loserName,
+  }) async {
+    for (final entry in [(winnerName, true), (loserName, false)]) {
+      final tName = entry.$1.trim();
+      final isWin = entry.$2;
+      if (tName.isEmpty) continue;
+      try {
+        final res = await http.get(
+          Uri.parse('${SupabaseConfig.url}/rest/v1/teams?name=ilike.${Uri.encodeComponent(tName)}&select=id,matches_played,matches_won,matches_lost&limit=1'),
+          headers: _headers,
+        );
+        if (res.statusCode == 200) {
+          final rows = jsonDecode(res.body);
+          if (rows is List && rows.isNotEmpty) {
+            final row = rows.first as Map<String, dynamic>;
+            final tid = row['id']?.toString() ?? '';
+            if (tid.isNotEmpty) {
+              await http.patch(
+                Uri.parse('${SupabaseConfig.url}/rest/v1/teams?id=eq.${Uri.encodeComponent(tid)}'),
+                headers: _headers,
+                body: jsonEncode({
+                  'matches_played': ((row['matches_played'] as num?)?.toInt() ?? 0) + 1,
+                  if (isWin) 'matches_won': ((row['matches_won'] as num?)?.toInt() ?? 0) + 1,
+                  if (!isWin) 'matches_lost': ((row['matches_lost'] as num?)?.toInt() ?? 0) + 1,
+                  'updated_at': DateTime.now().toIso8601String(),
+                }),
+              );
+            }
+          }
+        }
+      } catch (_) {}
+    }
+  }
+
+  Future<void> insertBallEvent({
+    required String matchId,
+    required int innings,
+    required int legalBalls,
+    required int runsBat,
+    required String extraType,
+    required int extraRuns,
+    required bool isWicket,
+    required bool isLegal,
+    required String commentary,
+  }) async {
+    try {
+      const nilUuid = '00000000-0000-0000-0000-000000000000';
+      await http.post(
+        Uri.parse('${SupabaseConfig.url}/rest/v1/match_ball_events'),
+        headers: _headers,
+        body: jsonEncode({
+          'match_id': matchId,
+          'innings': innings,
+          'over_number': legalBalls ~/ 6,
+          'ball_number_in_over': (legalBalls % 6) + 1,
+          'bowler_id': nilUuid,
+          'striker_id': nilUuid,
+          'non_striker_id': nilUuid,
+          'runs_bat': runsBat,
+          'extra_type': extraType,
+          'extra_runs': extraRuns,
+          'is_wicket': isWicket,
+          'is_legal_delivery': isLegal,
+          'commentary': commentary,
+          'timestamp': DateTime.now().toIso8601String(),
+          'idempotency_key': '${matchId}_${innings}_${legalBalls}_${DateTime.now().microsecondsSinceEpoch}',
+        }),
+      );
+    } catch (_) {}
   }
 
   Future<bool> syncScoreSnapshot({
@@ -875,6 +954,14 @@ class SupabaseService {
     int maxOvers = 10,
     int innings = 1,
     int? targetRuns,
+    int strikerRuns = 0,
+    int strikerBalls = 0,
+    int nonStrikerRuns = 0,
+    int nonStrikerBalls = 0,
+    int bowlerRuns = 0,
+    int bowlerWickets = 0,
+    int bowlerBalls = 0,
+    bool isFreeHit = false,
   }) async {
     try {
       final oversFormatted = '${balls ~/ 6}.${balls % 6}';
@@ -902,6 +989,7 @@ class SupabaseService {
             'overs_formatted': oversFormatted,
             'max_overs': maxOvers,
             'current_run_rate': crr,
+            'is_free_hit': isFreeHit,
             if (targetRuns != null) ...{
               'target_runs': targetRuns,
               'runs_needed': runsNeeded,
@@ -911,30 +999,30 @@ class SupabaseService {
             'current_striker': {
               'player_id': '',
               'player_name': striker,
-              'runs': 0,
-              'balls': 0,
+              'runs': strikerRuns,
+              'balls': strikerBalls,
               'fours': 0,
               'sixes': 0,
-              'strike_rate': 0,
+              'strike_rate': strikerBalls > 0 ? double.parse(((strikerRuns * 100) / strikerBalls).toStringAsFixed(1)) : 0,
             },
             'current_non_striker': {
               'player_id': '',
               'player_name': nonStriker,
-              'runs': 0,
-              'balls': 0,
+              'runs': nonStrikerRuns,
+              'balls': nonStrikerBalls,
               'fours': 0,
               'sixes': 0,
-              'strike_rate': 0,
+              'strike_rate': nonStrikerBalls > 0 ? double.parse(((nonStrikerRuns * 100) / nonStrikerBalls).toStringAsFixed(1)) : 0,
             },
             'current_bowler': {
               'player_id': '',
               'player_name': bowler,
-              'overs_formatted': oversFormatted,
-              'legal_balls': balls,
+              'overs_formatted': '${bowlerBalls ~/ 6}.${bowlerBalls % 6}',
+              'legal_balls': bowlerBalls,
               'maidens': 0,
-              'runs_conceded': runs,
-              'wickets': wickets,
-              'economy': crr,
+              'runs_conceded': bowlerRuns,
+              'wickets': bowlerWickets,
+              'economy': bowlerBalls > 0 ? double.parse(((bowlerRuns * 6) / bowlerBalls).toStringAsFixed(2)) : crr,
             },
             'partnership': {'runs': runs, 'balls': balls},
             'recent_balls': recentBalls,

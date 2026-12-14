@@ -146,7 +146,7 @@ export default async function TournamentDetailPage({
             </div>
             <div className="flex items-center gap-2">
               <Calendar size={18} className="text-[#16A36A] shrink-0" />
-              <span>{formatDateDMY(tournament.start_date)} – {formatDateDMY(tournament.end_date)}</span>
+              <span>Start: {formatDateDMY(tournament.start_date)} • End: {formatDateDMY(tournament.end_date)}</span>
             </div>
             <div className="flex items-center gap-2">
               <Users size={18} className="text-[#16A36A] shrink-0" />

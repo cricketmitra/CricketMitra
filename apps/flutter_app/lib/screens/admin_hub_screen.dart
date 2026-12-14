@@ -3,6 +3,7 @@ import '../core/supabase_config.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
 import '../services/supabase_service.dart';
+import '../widgets/skeleton_loader.dart';
 
 class AdminHubScreen extends StatefulWidget {
   final String section; // admin_overview | admin_tournaments | admin_users | admin_matches
@@ -134,7 +135,7 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
   @override
   Widget build(BuildContext context) {
     if (_loading && _tournaments.isEmpty && _accounts.isEmpty) {
-      return const Center(child: CircularProgressIndicator(color: AppColors.emerald));
+      return const BoxySkeletonList();
     }
 
     final visibleAccounts = _accounts

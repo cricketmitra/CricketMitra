@@ -1,4 +1,23 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+final ValueNotifier<ThemeMode> appThemeMode = ValueNotifier<ThemeMode>(ThemeMode.light);
+
+Future<void> hydrateThemeMode() async {
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    final isDark = prefs.getBool('cm_dark_mode') ?? false;
+    appThemeMode.value = isDark ? ThemeMode.dark : ThemeMode.light;
+  } catch (_) {}
+}
+
+Future<void> toggleAppTheme(bool dark) async {
+  appThemeMode.value = dark ? ThemeMode.dark : ThemeMode.light;
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('cm_dark_mode', dark);
+  } catch (_) {}
+}
 
 class AppColors {
   static const Color emeraldDark = Color(0xFF102D24);
@@ -56,6 +75,63 @@ ThemeData buildCricketMitraTheme() {
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
         borderSide: const BorderSide(color: AppColors.emerald, width: 1.5),
+      ),
+    ),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: ElevatedButton.styleFrom(
+        backgroundColor: AppColors.emerald,
+        foregroundColor: Colors.white,
+        elevation: 0,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+      ),
+    ),
+  );
+}
+
+ThemeData buildCricketMitraDarkTheme() {
+  return ThemeData(
+    useMaterial3: true,
+    brightness: Brightness.dark,
+    colorScheme: ColorScheme.fromSeed(
+      brightness: Brightness.dark,
+      seedColor: AppColors.emerald,
+      primary: AppColors.emerald,
+      secondary: AppColors.gold,
+      surface: const Color(0xFF0E241C),
+    ),
+    scaffoldBackgroundColor: const Color(0xFF07140F),
+    appBarTheme: const AppBarTheme(
+      backgroundColor: Color(0xFF091A13),
+      foregroundColor: Colors.white,
+      elevation: 0,
+      centerTitle: false,
+    ),
+    cardTheme: CardThemeData(
+      color: const Color(0xFF0E241C),
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: Color(0xFF1E4438)),
+      ),
+      margin: EdgeInsets.zero,
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: const Color(0xFF102D24),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Color(0xFF1E4438)),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Color(0xFF1E4438)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: AppColors.gold, width: 1.5),
       ),
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(

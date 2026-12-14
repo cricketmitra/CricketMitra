@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
 import '../services/supabase_service.dart';
+import '../widgets/skeleton_loader.dart';
 
 class RankingsScreen extends StatefulWidget {
   const RankingsScreen({super.key});
@@ -184,7 +185,7 @@ class _RankingsScreenState extends State<RankingsScreen> {
           child: RefreshIndicator(
             onRefresh: _load,
             child: _loading && _players.isEmpty && _teams.isEmpty
-                ? const Center(child: CircularProgressIndicator(color: AppColors.emerald))
+                ? const BoxySkeletonList()
                 : _tab == 2
                     ? _teams.isEmpty
                         ? ListView(

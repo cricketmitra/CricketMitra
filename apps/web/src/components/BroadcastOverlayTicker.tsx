@@ -209,8 +209,13 @@ export default function BroadcastOverlayTicker({
 
   return (
     <div className="fixed inset-0 pointer-events-none flex flex-col justify-end p-4 sm:p-6 bg-transparent">
-      {(eventBanner || milestoneBanner) && (
+      {(eventBanner || milestoneBanner || (snapshot as any)?.is_free_hit) && (
         <div className="w-full max-w-6xl mx-auto mb-2 flex justify-center gap-2">
+          {(snapshot as any)?.is_free_hit && (
+            <span className="bg-amber-500 text-[#102D24] text-sm font-black px-5 py-1.5 rounded-full shadow-lg tracking-widest animate-pulse">
+              ⚡ FREE HIT
+            </span>
+          )}
           {eventBanner && (
             <span
               className={`${eventBanner.bg} text-white text-sm font-black px-5 py-1.5 rounded-full shadow-lg tracking-widest animate-pulse`}
@@ -228,7 +233,7 @@ export default function BroadcastOverlayTicker({
       <div className="w-full max-w-6xl mx-auto rounded-2xl overflow-hidden shadow-2xl border-2 border-[#F4B942] bg-[#0b1f19]/95 text-white">
         <div className="px-4 py-1 bg-[#102D24] border-b border-emerald-800 flex items-center justify-between text-[11px] font-black">
           <span className="text-[#F4B942] uppercase tracking-wider">
-            CricketMitra Live Broadcast
+            CricketMitra Live Broadcast • {customSponsorText || sponsors[sponsorIndex]}
           </span>
           <span className="text-emerald-200">
             {match.team_a_name} vs {match.team_b_name} • {match.venue}

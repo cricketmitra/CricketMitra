@@ -502,11 +502,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ],
 
         ListTile(
-          tileColor: Colors.white,
+          tileColor: Theme.of(context).cardTheme.color ?? Colors.white,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           leading: const Icon(Icons.system_update, color: AppColors.info),
           title: const Text('Check for App Updates', style: TextStyle(fontWeight: FontWeight.w800)),
           onTap: _checkUpdate,
+        ),
+        const SizedBox(height: 10),
+        ValueListenableBuilder<ThemeMode>(
+          valueListenable: appThemeMode,
+          builder: (_, mode, __) => SwitchListTile(
+            tileColor: Theme.of(context).cardTheme.color ?? Colors.white,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            secondary: const Icon(Icons.dark_mode_outlined, color: AppColors.emeraldDark),
+            title: const Text('Dark / Pitch Theme', style: TextStyle(fontWeight: FontWeight.w800)),
+            subtitle: const Text('Night & outdoor readability mode', style: TextStyle(fontSize: 11)),
+            value: mode == ThemeMode.dark,
+            onChanged: (v) => toggleAppTheme(v),
+          ),
         ),
 
         if (user.role != UserRole.spectator) ...[

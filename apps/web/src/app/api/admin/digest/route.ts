@@ -8,6 +8,10 @@ function getSupabaseAdminConfig() {
   return { url, key };
 }
 
+export async function GET() {
+  return POST();
+}
+
 export async function POST() {
   try {
     const cfg = getSupabaseAdminConfig();

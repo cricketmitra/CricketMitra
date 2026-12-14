@@ -1307,11 +1307,17 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
   }
 
   Widget _buildLedger() {
+    final activeRegs = _regs.where((r) => r.status != 'rejected').toList();
     final approvedSum = _regs.where((r) => r.status == 'approved').fold<int>(0, (s, r) => s + r.amountPaid);
     final pendingSum = _regs.where((r) => r.status != 'approved' && r.status != 'rejected').fold<int>(0, (s, r) => s + r.amountPaid);
     final expSum = _expenses
         .where((e) => (e['type']?.toString() ?? 'expense') == 'expense')
         .fold<int>(0, (s, e) => s + ((e['amount'] as num?)?.toInt() ?? 0));
+    int feeForReg(RegistrationModel r) {
+      final t = _tournaments.where((x) => x.id == r.tournamentId).firstOrNull;
+      return t?.entryFee ?? 0;
+    }
+    final totalDue = activeRegs.fold<int>(0, (s, r) => s + (feeForReg(r) - r.amountPaid).clamp(0, 999999));
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -1324,11 +1330,108 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
           crossAxisSpacing: 10,
           childAspectRatio: 1.6,
           children: [
-            _kpiCard('Approved Fees', '₹$approvedSum', AppColors.emerald),
+            _kpiCard('Fees Collected', '₹$approvedSum', AppColors.emerald),
+            _kpiCard('Total Due', '₹$totalDue', totalDue > 0 ? AppColors.danger : AppColors.emeraldDark),
             _kpiCard('Pending UTR', '₹$pendingSum', AppColors.warning),
-            _kpiCard('Expenses', '₹$expSum', AppColors.danger),
             _kpiCard('Net Balance', '₹${approvedSum - expSum}', AppColors.emeraldDark),
           ],
+        ),
+        const SizedBox(height: 14),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Team-by-Team Entry Fee Ledger (${activeRegs.length})',
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: AppColors.emeraldDark),
+                ),
+                const SizedBox(height: 8),
+                if (activeRegs.isEmpty)
+                  const Text('No active team registrations yet.', style: TextStyle(fontSize: 12, color: AppColors.textMuted))
+                else
+                  ...activeRegs.map((r) {
+                    final fee = feeForReg(r);
+                    final due = (fee - r.amountPaid).clamp(0, 999999);
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: due == 0 ? const Color(0xFFF0FDF4) : const Color(0xFFFFFBEB),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: due == 0 ? AppColors.emerald.withValues(alpha: 0.4) : AppColors.warning.withValues(alpha: 0.4)),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(r.teamName, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
+                                Text(
+                                  'Fee: ₹$fee • Paid: ₹${r.amountPaid} • Due: ₹$due',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w800,
+                                    color: due == 0 ? AppColors.emeraldDark : AppColors.danger,
+                                  ),
+                                ),
+                                Text(
+                                  'Capt: ${r.captainName} • ${r.utrNumber.isEmpty ? 'Cash on Ground' : 'UTR: ${r.utrNumber}'}',
+                                  style: const TextStyle(fontSize: 10, color: AppColors.textMuted),
+                                ),
+                              ],
+                            ),
+                          ),
+                          OutlinedButton(
+                            onPressed: () {
+                              final amtCtrl = TextEditingController(text: '${due > 0 ? fee : r.amountPaid}');
+                              showModalBottomSheet<void>(
+                                context: context,
+                                isScrollControlled: true,
+                                shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+                                builder: (ctx) => Padding(
+                                  padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.of(ctx).viewInsets.bottom + 20),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                                    children: [
+                                      Text('Update Fee: ${r.teamName}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+                                      const SizedBox(height: 10),
+                                      TextField(
+                                        controller: amtCtrl,
+                                        keyboardType: TextInputType.number,
+                                        decoration: InputDecoration(labelText: 'Total Amount Paid (₹) — Entry Fee: ₹$fee'),
+                                      ),
+                                      const SizedBox(height: 12),
+                                      ElevatedButton(
+                                        onPressed: () async {
+                                          final paid = int.tryParse(amtCtrl.text.trim()) ?? r.amountPaid;
+                                          Navigator.pop(ctx);
+                                          await SupabaseService.instance.updateRegistration(r.id, {
+                                            'amount_paid': paid,
+                                            'payment_status': paid >= fee ? 'verified' : 'pay_on_ground',
+                                          });
+                                          _snack('Updated payment for ${r.teamName}: ₹$paid');
+                                          _load(silent: true);
+                                        },
+                                        child: const Text('Save Payment'),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                            child: Text(due > 0 ? 'Collect Due' : 'Edit', style: const TextStyle(fontSize: 11)),
+                          ),
+                        ],
+                      ),
+                    );
+                  }),
+              ],
+            ),
+          ),
         ),
         const SizedBox(height: 14),
         Card(
@@ -1564,6 +1667,136 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                   },
                   icon: const Icon(Icons.person_add_outlined, size: 16),
                   label: const Text('Add Player to Squad'),
+                ),
+                const SizedBox(height: 6),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    final allPlayers = await SupabaseService.instance.fetchPlayers();
+                    if (!context.mounted) return;
+                    final searchCtrl = TextEditingController();
+                    showModalBottomSheet<void>(
+                      context: context,
+                      isScrollControlled: true,
+                      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+                      builder: (sCtx) => StatefulBuilder(
+                        builder: (sCtx, setSheet) {
+                          final q = searchCtrl.text.trim().toLowerCase();
+                          final filtered = q.isEmpty
+                              ? allPlayers
+                              : allPlayers.where((pl) => pl.fullName.toLowerCase().contains(q) || pl.city.toLowerCase().contains(q)).toList();
+                          return SizedBox(
+                            height: MediaQuery.of(sCtx).size.height * 0.7,
+                            child: Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: Column(
+                                children: [
+                                  const Text('Pick Existing Platform Player', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+                                  const SizedBox(height: 8),
+                                  TextField(
+                                    controller: searchCtrl,
+                                    onChanged: (_) => setSheet(() {}),
+                                    decoration: const InputDecoration(
+                                      prefixIcon: Icon(Icons.search),
+                                      hintText: 'Search player name or city...',
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Expanded(
+                                    child: filtered.isEmpty
+                                        ? const Center(child: Text('No existing players found. Add as new player!'))
+                                        : ListView.builder(
+                                            itemCount: filtered.length,
+                                            itemBuilder: (_, idx) {
+                                              final pl = filtered[idx];
+                                              final alreadyAdded = squad.any((e) => e['name']?.toString().toLowerCase() == pl.fullName.toLowerCase());
+                                              return ListTile(
+                                                dense: true,
+                                                title: Text(pl.fullName, style: const TextStyle(fontWeight: FontWeight.w800)),
+                                                subtitle: Text('${pl.playingRole} • ${pl.city} • ${pl.runs}R / ${pl.wickets}W', style: const TextStyle(fontSize: 11)),
+                                                trailing: alreadyAdded
+                                                    ? const Text('Added', style: TextStyle(color: AppColors.emerald, fontWeight: FontWeight.w800, fontSize: 11))
+                                                    : const Icon(Icons.add_circle_outline, color: AppColors.emerald),
+                                                onTap: alreadyAdded
+                                                    ? null
+                                                    : () {
+                                                        setDlg(() {
+                                                          squad.add({
+                                                            'player_id': pl.id,
+                                                            'name': pl.fullName,
+                                                            'role': pl.playingRole,
+                                                            'batting_style': pl.battingStyle,
+                                                            'bowling_style': pl.bowlingStyle,
+                                                            'is_playing_xi': squad.where((e) => e['is_playing_xi'] == true).length < 11,
+                                                            'is_captain': false,
+                                                            'is_vice_captain': false,
+                                                            if (pl.profilePhotoUrl != null && pl.profilePhotoUrl!.isNotEmpty) 'photo_url': pl.profilePhotoUrl,
+                                                          });
+                                                        });
+                                                        Navigator.pop(sCtx);
+                                                      },
+                                              );
+                                            },
+                                          ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.person_search_outlined, size: 16),
+                  label: const Text('Pick Existing Player'),
+                ),
+                const SizedBox(height: 6),
+                OutlinedButton.icon(
+                  onPressed: () {
+                    final pasteCtrl = TextEditingController();
+                    showDialog<void>(
+                      context: context,
+                      builder: (pCtx) => AlertDialog(
+                        title: const Text('Paste Squad List (1 per line)', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
+                        content: TextField(
+                          controller: pasteCtrl,
+                          maxLines: 6,
+                          decoration: const InputDecoration(
+                            hintText: '1. Rahul - Batsman\n2. Rohit - Bowler\n3. Virat',
+                          ),
+                        ),
+                        actions: [
+                          TextButton(onPressed: () => Navigator.pop(pCtx), child: const Text('Cancel')),
+                          ElevatedButton(
+                            onPressed: () {
+                              final lines = pasteCtrl.text.split('\n').map((l) => l.trim()).where((l) => l.isNotEmpty);
+                              setDlg(() {
+                                for (final raw in lines) {
+                                  final cleaned = raw.replaceFirst(RegExp(r'^\d+[\.\)\-\s]+'), '').trim();
+                                  final parts = cleaned.split(RegExp(r'\s*[-–|]\s*'));
+                                  final nm = parts.first.trim();
+                                  if (nm.isEmpty) continue;
+                                  final roleHint = parts.length > 1 ? parts[1].trim() : pRole;
+                                  squad.add({
+                                    'name': nm,
+                                    'role': roleHint,
+                                    'batting_style': pBat,
+                                    'bowling_style': pBowl,
+                                    'is_playing_xi': squad.where((e) => e['is_playing_xi'] == true).length < 11,
+                                    'is_captain': false,
+                                    'is_vice_captain': false,
+                                  });
+                                }
+                              });
+                              Navigator.pop(pCtx);
+                            },
+                            child: const Text('Import Players'),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.content_paste_go_rounded, size: 16),
+                  label: const Text('Paste Squad List'),
                 ),
                 const SizedBox(height: 10),
                 Row(

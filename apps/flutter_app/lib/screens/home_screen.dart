@@ -277,6 +277,47 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           const SizedBox(height: 14),
+          if (role != UserRole.spectator) ...[
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  if (role == UserRole.admin || role == UserRole.organizer) ...[
+                    ActionChip(
+                      avatar: const Icon(Icons.verified_user_outlined, size: 15, color: AppColors.warning),
+                      label: Text('Approvals ($pendingRegsCount)', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                      onPressed: () => widget.onOpenRoute('org_approvals'),
+                    ),
+                    const SizedBox(width: 8),
+                    ActionChip(
+                      avatar: const Icon(Icons.calendar_month_outlined, size: 15, color: AppColors.emerald),
+                      label: const Text('Fixtures', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                      onPressed: () => widget.onOpenRoute('org_matches'),
+                    ),
+                    const SizedBox(width: 8),
+                    ActionChip(
+                      avatar: const Icon(Icons.account_balance_wallet_outlined, size: 15, color: AppColors.emeraldDark),
+                      label: const Text('Entry Fee Ledger', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                      onPressed: () => widget.onOpenRoute('org_ledger'),
+                    ),
+                  ] else if (role == UserRole.scorer) ...[
+                    ActionChip(
+                      avatar: const Icon(Icons.scoreboard_outlined, size: 15, color: AppColors.emerald),
+                      label: const Text('Open Scorer Console', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                      onPressed: () => widget.onOpenRoute('scorer_console'),
+                    ),
+                  ] else if (role == UserRole.captain || role == UserRole.player) ...[
+                    ActionChip(
+                      avatar: const Icon(Icons.groups_outlined, size: 15, color: AppColors.emerald),
+                      label: const Text('Manage Playing XI & Squad', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                      onPressed: () => widget.onOpenRoute('captain_teams'),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
 
           // Role-Specific Live Statistics & Widgets
           GridView.count(

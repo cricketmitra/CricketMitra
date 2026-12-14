@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
 import '../services/supabase_service.dart';
+import '../widgets/skeleton_loader.dart';
 
 class LiveScreen extends StatefulWidget {
   final MatchModel? initialMatch;
@@ -225,7 +226,7 @@ class _LiveScreenState extends State<LiveScreen> {
           child: RefreshIndicator(
             onRefresh: _load,
             child: _loading && _matches.isEmpty
-                ? const Center(child: CircularProgressIndicator(color: AppColors.emerald))
+                ? const BoxySkeletonList()
                 : filtered.isEmpty
                     ? ListView(
                         children: const [

@@ -7,7 +7,10 @@ import 'services/push_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await AuthService.instance.hydrate();
+  await Future.wait([
+    AuthService.instance.hydrate(),
+    hydrateThemeMode(),
+  ]);
   PushService.init(userId: AuthService.instance.user.id);
   runApp(const CricketMitraApp());
 }
@@ -17,11 +20,16 @@ class CricketMitraApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Cricket Mitra',
-      debugShowCheckedModeBanner: false,
-      theme: buildCricketMitraTheme(),
-      home: const AppShell(),
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: appThemeMode,
+      builder: (_, mode, __) => MaterialApp(
+        title: 'Cricket Mitra',
+        debugShowCheckedModeBanner: false,
+        theme: buildCricketMitraTheme(),
+        darkTheme: buildCricketMitraDarkTheme(),
+        themeMode: mode,
+        home: const AppShell(),
+      ),
     );
   }
 }

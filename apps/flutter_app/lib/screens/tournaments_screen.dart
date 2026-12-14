@@ -10,6 +10,7 @@ import '../core/theme.dart';
 import '../models/models.dart';
 import '../services/auth_service.dart';
 import '../services/supabase_service.dart';
+import '../widgets/skeleton_loader.dart';
 
 class TournamentsScreen extends StatefulWidget {
   final TournamentModel? initialTournament;
@@ -1079,7 +1080,7 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
                         children: [
                           Text(t.name, style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900)),
                           const SizedBox(height: 4),
-                          Text('${t.venueName} • ${formatDateRangeDMY(t.startDate, t.endDate)}', style: const TextStyle(color: Color(0xFFA7F3D0), fontSize: 12)),
+                          Text('${t.venueName} • Start: ${formatDateDMY(t.startDate)} • End: ${formatDateDMY(t.endDate)}', style: const TextStyle(color: Color(0xFFA7F3D0), fontSize: 12)),
                         ],
                       ),
                     ),
@@ -1100,6 +1101,25 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
                   const SizedBox(height: 8),
                   Text('🏆 ${t.trophySummary}', style: const TextStyle(color: AppColors.gold, fontSize: 12, fontWeight: FontWeight.w700)),
                 ],
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: AppColors.gold)),
+                  onPressed: () {
+                    final teamsTxt = approvedTeams.isEmpty ? 'Registrations Open' : approvedTeams.map((e) => '• ${e.teamName}').join('\n');
+                    final rulesTxt = activeRules.take(5).map((r) => '- $r').join('\n');
+                    Share.share(
+                      '🏏 *${t.name} — Official Tournament Pack*\n'
+                      '📍 Venue: ${t.venueName}\n'
+                      '📅 Start: ${formatDateDMY(t.startDate)} | End: ${formatDateDMY(t.endDate)}\n'
+                      '🥇 1st Prize: ₹${t.prizeFirst} | 🥈 2nd Prize: ₹${t.prizeSecond}\n\n'
+                      'Approved Teams (${approvedTeams.length}):\n$teamsTxt\n\n'
+                      'Key Rules:\n$rulesTxt\n\n'
+                      'Portal: https://cricketmitra.vercel.app/tournament/${t.slug}',
+                    );
+                  },
+                  icon: const Icon(Icons.picture_as_pdf_outlined, size: 15, color: AppColors.gold),
+                  label: const Text('Share Fixtures & Rules Pack', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                ),
               ],
             ),
           ),
@@ -1254,7 +1274,7 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
           child: RefreshIndicator(
             onRefresh: _load,
             child: _loading && _tournaments.isEmpty
-                ? const Center(child: CircularProgressIndicator(color: AppColors.emerald))
+                ? const BoxySkeletonList()
                 : filtered.isEmpty
                     ? ListView(
                         children: const [
@@ -1458,7 +1478,7 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
                                               style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF92400E)),
                                             ),
                                           ),
-                                        Text('📍 ${t.venueName} • ${formatDateRangeDMY(t.startDate, t.endDate)}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.textMuted)),
+                                        Text('📍 ${t.venueName}\n📅 Start: ${formatDateDMY(t.startDate)} • End: ${formatDateDMY(t.endDate)}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.textMuted)),
                                         if (isAdmin || isOwner) ...[
                                           const SizedBox(height: 10),
                                           Wrap(
