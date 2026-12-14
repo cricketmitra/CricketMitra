@@ -824,6 +824,7 @@ class SupabaseService {
       final strikerObj = snap['current_striker'];
       final nonStrikerObj = snap['current_non_striker'];
       final bowlerObj = snap['current_bowler'];
+      int parseNum(dynamic v, int fb) => v is num ? v.toInt() : (int.tryParse(v?.toString() ?? '') ?? fb);
       return MatchModel(
         id: current.id,
         tournamentId: current.tournamentId,
@@ -835,9 +836,9 @@ class SupabaseService {
         teamAName: current.teamAName,
         teamBName: current.teamBName,
         youtubeLiveUrl: current.youtubeLiveUrl,
-        runs: _parseInt(snap['total_runs'] ?? snap['runs'], current.runs),
-        wickets: _parseInt(snap['total_wickets'] ?? snap['wickets'], current.wickets),
-        balls: _parseInt(snap['legal_balls'] ?? snap['balls'], current.balls),
+        runs: parseNum(snap['total_runs'] ?? snap['runs'], current.runs),
+        wickets: parseNum(snap['total_wickets'] ?? snap['wickets'], current.wickets),
+        balls: parseNum(snap['legal_balls'] ?? snap['balls'], current.balls),
         strikerName: (strikerObj is Map ? strikerObj['player_name'] : snap['striker'])?.toString() ?? current.strikerName,
         nonStrikerName: (nonStrikerObj is Map ? nonStrikerObj['player_name'] : snap['non_striker'])?.toString() ?? current.nonStrikerName,
         bowlerName: (bowlerObj is Map ? bowlerObj['player_name'] : snap['bowler'])?.toString() ?? current.bowlerName,

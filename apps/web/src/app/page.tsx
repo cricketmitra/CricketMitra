@@ -7,7 +7,6 @@ import TournamentCard from '../components/TournamentCard';
 import MatchCountdownBadge from '../components/MatchCountdownBadge';
 import PointsTable from '../components/PointsTable';
 import HomeHeroRoleActions from '../components/HomeHeroRoleActions';
-import HomeRoleWidgets from '../components/HomeRoleWidgets';
 import {
   getTournaments,
   getAllMatches,
@@ -148,8 +147,6 @@ export default async function HomePage() {
 
       {/* Main Content */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 space-y-12">
-        <HomeRoleWidgets />
-
         {/* Live & Upcoming Matches Strip */}
         {(liveMatches.length > 0 || upcomingMatches.length > 0) && (
           <section className="space-y-4">
