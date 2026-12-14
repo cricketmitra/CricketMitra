@@ -5,6 +5,7 @@ import { LiveMatchAutoRefresh } from '../../components/LiveMatchAutoRefresh';
 import { getAllMatches, getScoreSnapshot, getTournaments } from '../../lib/supabaseClient';
 import { Calendar, Trophy, ArrowRight } from 'lucide-react';
 
+export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 export default async function MatchesPage() {

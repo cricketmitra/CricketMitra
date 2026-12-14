@@ -114,7 +114,7 @@ export default function Navbar() {
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold transition-colors ${
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs lg:text-sm font-semibold whitespace-nowrap transition-colors ${
                     active
                       ? 'bg-emerald-800/80 text-[#F4B942]'
                       : 'text-emerald-100/85 hover:bg-emerald-800/40 hover:text-white'

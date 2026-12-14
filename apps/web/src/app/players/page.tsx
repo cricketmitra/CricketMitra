@@ -2,6 +2,7 @@ import React from 'react';
 import { getPlayers } from '../../lib/supabaseClient';
 import PlayersSearchGrid from '../../components/PlayersSearchGrid';
 
+export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 export default async function PlayersPage() {
