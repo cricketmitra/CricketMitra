@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from '../../../../lib/serverSession';
+import { sendEmailViaGoogleAppsScript } from '../../../../lib/notificationEngine';
 
 function corsHeaders(req: NextRequest) {
   const origin = req.headers.get('origin') || '';
@@ -296,7 +297,36 @@ export async function POST(req: NextRequest) {
           { status: 404, headers: corsHeaders(req) }
         );
       }
-      return NextResponse.json({ success: true, data: rows[0] }, { headers: corsHeaders(req) });
+      const updated = rows[0];
+      if (updated?.organizer_id && (normalizedStatus === 'registration_open' || normalizedStatus === 'cancelled')) {
+        try {
+          const accRes = await fetch(
+            `${cfg.url}/rest/v1/organizer_managed_accounts?id=eq.${encodeURIComponent(updated.organizer_id)}&select=username,name`,
+            { headers, cache: 'no-store' }
+          );
+          if (accRes.ok) {
+            const accs = await accRes.json();
+            const orgEmail = Array.isArray(accs) && accs[0]?.username?.includes('@') ? accs[0].username : null;
+            if (orgEmail) {
+              const isApproved = normalizedStatus === 'registration_open';
+              await sendEmailViaGoogleAppsScript({
+                to: orgEmail,
+                subject: isApproved
+                  ? `Tournament Approved: ${updated.name} 🏏`
+                  : `Tournament Update: ${updated.name}`,
+                title: isApproved ? 'Tournament Approved & Live!' : 'Tournament Status Updated',
+                message: isApproved
+                  ? `Congratulations ${accs[0]?.name || 'Organizer'}!\n\nYour tournament "${updated.name}" has been approved by CricketMitra Admin and is now open for team registrations.\n\nShare your tournament link with captains and manage squads in the CricketMitra Android App.`
+                  : `Hello ${accs[0]?.name || 'Organizer'},\n\nYour tournament "${updated.name}" status was updated to Rejected/Cancelled. Contact cricketmitraofficial@gmail.com for details.`,
+                matchUrl: `https://cricketmitra.vercel.app/tournament/${updated.slug || ''}`,
+              });
+            }
+          }
+        } catch {
+          // Non-blocking email notification
+        }
+      }
+      return NextResponse.json({ success: true, data: updated }, { headers: corsHeaders(req) });
     }
 
     if (action === 'update') {

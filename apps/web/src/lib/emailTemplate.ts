@@ -94,6 +94,8 @@ export function buildCricketMitraEmailHtml(params: {
               </div>
               <div style="font-size:11px;color:#64748B;line-height:1.5;">
                 Need help? Contact us at <a href="mailto:cricketmitraofficial@gmail.com" style="color:#16A36A;font-weight:700;text-decoration:none;">cricketmitraofficial@gmail.com</a>
+                <br/>
+                <a href="https://cricketmitra.vercel.app/notifications/consent" style="color:#64748B;text-decoration:underline;">Manage Email Preferences</a>
               </div>
             </td>
           </tr>

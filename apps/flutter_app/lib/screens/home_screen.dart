@@ -160,7 +160,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   final m = featuredMatches[i];
                   final isLive = liveMatches.contains(m);
                   return InkWell(
-                    onTap: () => widget.onNavigate('live'),
+                    onTap: () => widget.onOpenMatch(m),
                     borderRadius: BorderRadius.circular(10),
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),

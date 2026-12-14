@@ -290,7 +290,6 @@ class SupabaseService {
       if (res.statusCode >= 300) {
         return ActionResult(ok: false, error: 'Failed (${res.statusCode}): ${res.body}');
       }
-      await syncSquadPlayersToDb(squad, cityVillage.trim());
       return const ActionResult(ok: true, data: true);
     } catch (e) {
       return ActionResult(ok: false, error: 'Network error: $e');
@@ -447,7 +446,6 @@ class SupabaseService {
       if (res.statusCode >= 300) {
         return ActionResult(ok: false, error: 'Failed (${res.statusCode}): ${res.body}');
       }
-      await syncSquadPlayersToDb(squad, cityVillage.trim());
       return const ActionResult(ok: true, data: true);
     } catch (e) {
       return ActionResult(ok: false, error: 'Network error: $e');
@@ -798,7 +796,6 @@ class SupabaseService {
       if (res.statusCode >= 300) {
         return ActionResult(ok: false, error: 'Failed (${res.statusCode}): ${res.body}');
       }
-      await syncSquadPlayersToDb(squad, cityVillage.trim());
       return const ActionResult(ok: true, data: true);
     } catch (e) {
       return ActionResult(ok: false, error: 'Network error: $e');
@@ -1007,7 +1004,6 @@ class SupabaseService {
       if (res.statusCode >= 300) {
         return ActionResult(ok: false, error: 'Failed (${res.statusCode}): ${res.body}');
       }
-      await syncSquadPlayersToDb(squad, cityVillage.trim());
       return const ActionResult(ok: true, data: true);
     } catch (e) {
       return ActionResult(ok: false, error: 'Network error: $e');

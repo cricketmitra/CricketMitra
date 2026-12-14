@@ -300,6 +300,7 @@ class MatchModel {
   final String strikerName;
   final String nonStrikerName;
   final String bowlerName;
+  final String winMargin;
 
   const MatchModel({
     required this.id,
@@ -318,6 +319,7 @@ class MatchModel {
     this.strikerName = 'Striker',
     this.nonStrikerName = 'Non-Striker',
     this.bowlerName = 'Bowler',
+    this.winMargin = '',
   });
 
   String get oversFormatted => '${balls ~/ 6}.${balls % 6}';
@@ -362,6 +364,7 @@ class MatchModel {
       strikerName: (strikerObj is Map ? strikerObj['player_name'] : snap['striker'])?.toString() ?? 'Striker',
       nonStrikerName: (nonStrikerObj is Map ? nonStrikerObj['player_name'] : snap['non_striker'])?.toString() ?? 'Non-Striker',
       bowlerName: (bowlerObj is Map ? bowlerObj['player_name'] : snap['bowler'])?.toString() ?? 'Bowler',
+      winMargin: j['win_margin']?.toString() ?? '',
     );
   }
 }

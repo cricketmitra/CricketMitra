@@ -170,6 +170,36 @@ export class NotificationEngine {
 
 export const OFFICIAL_SENDER_EMAIL = 'cricketmitraofficial@gmail.com';
 
+async function logEmailDeliveryToSupabase(params: {
+  recipientEmail: string;
+  subject: string;
+  status: 'sent' | 'failed';
+  providerMessageId?: string;
+}) {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !key) return;
+  try {
+    await fetch(`${url}/rest/v1/email_message_logs`, {
+      method: 'POST',
+      headers: {
+        apikey: key,
+        Authorization: `Bearer ${key}`,
+        'Content-Type': 'application/json',
+        Prefer: 'return=minimal',
+      },
+      body: JSON.stringify({
+        recipient_email: params.recipientEmail,
+        subject: params.subject.slice(0, 200),
+        status: params.status,
+        provider_message_id: params.providerMessageId || null,
+      }),
+    });
+  } catch {
+    // Non-blocking audit log
+  }
+}
+
 /**
  * Dispatch an email notification using the Google Apps Script Webhook
  * deployed under cricketmitraofficial@gmail.com.
@@ -180,9 +210,15 @@ export async function sendEmailViaGoogleAppsScript(params: {
   title: string;
   message: string;
   matchUrl?: string;
-}): Promise<{ success: boolean; error?: string }> {
+}): Promise<{ success: boolean; error?: string; remainingDailyQuota?: number }> {
   const webhookUrl = process.env.GOOGLE_APPS_SCRIPT_WEBHOOK_URL;
   if (!webhookUrl || webhookUrl.includes('YOUR_DEPLOYED_SCRIPT_ID')) {
+    await logEmailDeliveryToSupabase({
+      recipientEmail: params.to,
+      subject: params.subject,
+      status: 'failed',
+      providerMessageId: 'unconfigured_webhook',
+    });
     return {
       success: false,
       error: 'GOOGLE_APPS_SCRIPT_WEBHOOK_URL is not configured.',
@@ -216,12 +252,37 @@ export async function sendEmailViaGoogleAppsScript(params: {
       }),
     });
     if (!res.ok) {
+      await logEmailDeliveryToSupabase({
+        recipientEmail: params.to,
+        subject: params.subject,
+        status: 'failed',
+        providerMessageId: `http_${res.status}`,
+      });
       return { success: false, error: `Webhook HTTP ${res.status}` };
     }
     const result = await res.json();
-    return { success: result.status === 'success', error: result.error };
+    const ok = result.status === 'success';
+    await logEmailDeliveryToSupabase({
+      recipientEmail: params.to,
+      subject: params.subject,
+      status: ok ? 'sent' : 'failed',
+      providerMessageId: ok
+        ? `gas_quota_${result.remainingDailyQuota ?? 'ok'}`
+        : String(result.error || 'gas_error').slice(0, 120),
+    });
+    return {
+      success: ok,
+      error: result.error,
+      remainingDailyQuota: typeof result.remainingDailyQuota === 'number' ? result.remainingDailyQuota : undefined,
+    };
   } catch (err: any) {
     console.error('[NotificationEngine] Google Apps Script webhook error:', err);
+    await logEmailDeliveryToSupabase({
+      recipientEmail: params.to,
+      subject: params.subject,
+      status: 'failed',
+      providerMessageId: String(err?.message || 'network_error').slice(0, 120),
+    });
     return { success: false, error: err.message };
   }
 }
