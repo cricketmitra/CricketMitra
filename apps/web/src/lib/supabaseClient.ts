@@ -110,6 +110,17 @@ export async function getLiveMatches(): Promise<Match[]> {
   return [];
 }
 
+function normalizeMatchRow(row: any): Match {
+  const m = { ...(row || {}) };
+  const round = String(m.round_name || '').trim();
+  if ((!m.team_a_name || !m.team_b_name) && round.toLowerCase().includes(' vs ')) {
+    const parts = round.split(/\s+vs\s+/i);
+    if (!m.team_a_name && parts[0]) m.team_a_name = parts[0].trim();
+    if (!m.team_b_name && parts[1]) m.team_b_name = parts[1].trim();
+  }
+  return m as Match;
+}
+
 export async function getAllMatches(): Promise<Match[]> {
   if (isSupabaseConfigured && supabase) {
     try {
@@ -119,7 +130,7 @@ export async function getAllMatches(): Promise<Match[]> {
         .order('match_date', { ascending: false });
 
       if (!error && data) {
-        return data as Match[];
+        return (data as any[]).map(normalizeMatchRow);
       }
     } catch (err) {
       console.warn('Supabase getAllMatches error:', err);
@@ -139,7 +150,7 @@ export async function getMatchById(id: string): Promise<Match | null> {
         .single();
 
       if (!error && data) {
-        return data as Match;
+        return normalizeMatchRow(data);
       }
     } catch (err) {
       console.warn('Supabase getMatchById error:', err);

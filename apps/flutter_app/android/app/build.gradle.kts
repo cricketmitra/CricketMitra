@@ -63,5 +63,5 @@ flutter {
 }
 
 dependencies {
-    implementation("com.github.pedroSG94.RootEncoder:library:2.8.2")
+    implementation("com.github.pedroSG94.RootEncoder:library:2.5.4")
 }

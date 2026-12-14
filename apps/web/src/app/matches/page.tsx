@@ -93,7 +93,7 @@ export default async function MatchesPage() {
                   </span>
                 </div>
                 <div className="text-base font-bold text-[#102D24]">
-                  {m.team_a_name || m.round_name || 'Team A'} <span className="text-slate-400 font-normal">vs</span> {m.team_b_name || 'Team B'}
+                  {m.team_a_name || 'Team A'} <span className="text-slate-400 font-normal">vs</span> {m.team_b_name || 'Team B'}
                 </div>
                 <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs gap-2">
                   <span className="text-slate-500 truncate">{m.venue || 'Cricket Ground'}</span>

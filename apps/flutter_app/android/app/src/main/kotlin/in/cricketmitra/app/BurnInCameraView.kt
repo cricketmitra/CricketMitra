@@ -12,7 +12,7 @@ import android.os.Looper
 import android.view.SurfaceHolder
 import android.view.View
 import com.pedro.common.ConnectChecker
-import com.pedro.encoder.input.gl.render.filters.`object`.ImageFilterRender
+import com.pedro.encoder.input.gl.render.filters.`object`.ImageObjectFilterRender
 import com.pedro.encoder.input.video.CameraHelper
 import com.pedro.encoder.utils.gl.TranslateTo
 import com.pedro.library.rtmp.RtmpCamera2
@@ -40,7 +40,7 @@ class BurnInCameraView(
     private val rtmpCamera2: RtmpCamera2
     private val channel: MethodChannel = MethodChannel(messenger, "in.cricketmitra.app/burnin_camera")
     private val mainHandler = Handler(Looper.getMainLooper())
-    private var imageFilter: ImageFilterRender? = null
+    private var imageFilter: ImageObjectFilterRender? = null
     private var surfaceReady = false
     private var overlayVisible = true
     private var lastScoreArgs: Map<String, Any?> = emptyMap()
@@ -78,7 +78,7 @@ class BurnInCameraView(
 
     private fun attachScoreFilter() {
         try {
-            val filter = ImageFilterRender()
+            val filter = ImageObjectFilterRender()
             filter.setScale(76f, 16f)
             filter.setPosition(TranslateTo.BOTTOM)
             rtmpCamera2.glInterface.setFilter(filter)

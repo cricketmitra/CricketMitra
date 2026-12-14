@@ -194,7 +194,7 @@ export default async function HomePage() {
                     </span>
                   </div>
                   <p className="font-black text-slate-900 text-base">
-                    {(m as any).team_a?.name || m.team_a_name || m.round_name || 'Team A'} vs {(m as any).team_b?.name || m.team_b_name || 'Team B'}
+                    {(m as any).team_a?.name || m.team_a_name || 'Team A'} vs {(m as any).team_b?.name || m.team_b_name || 'Team B'}
                   </p>
                   <p className="text-xs text-slate-500">{m.venue || 'Ground'}</p>
                 </Link>
