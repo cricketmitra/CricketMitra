@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../core/supabase_config.dart';
 import '../core/theme.dart';
@@ -173,27 +174,41 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
   }
 
   void _openDigitalToss() {
-    final result = Random().nextBool() ? 'HEADS' : 'TAILS';
+    var result = Random().nextBool() ? 'HEADS' : 'TAILS';
     showDialog<void>(
       context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Digital Coin Toss', style: TextStyle(fontWeight: FontWeight.w900)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.monetization_on_rounded, size: 56, color: AppColors.gold),
-            const SizedBox(height: 12),
-            Text(
-              result,
-              style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: AppColors.emeraldDark),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          title: const Text('Digital Coin Toss', style: TextStyle(fontWeight: FontWeight.w900)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.monetization_on_rounded, size: 56, color: AppColors.gold),
+              const SizedBox(height: 12),
+              Text(
+                result,
+                style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: adaptiveHeading(context)),
+              ),
+              const SizedBox(height: 6),
+              const Text('Winner chooses Bat or Bowl first.', style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => setDlg(() => result = Random().nextBool() ? 'HEADS' : 'TAILS'),
+              child: const Text('Flip Again'),
             ),
-            const SizedBox(height: 6),
-            const Text('Winner chooses Bat or Bowl first.', style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+            if (_matches.isNotEmpty && widget.onOpenScorerMatch != null)
+              ElevatedButton(
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  widget.onOpenScorerMatch!(_matches.first);
+                },
+                child: const Text('Start Match'),
+              ),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
           ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close')),
-        ],
       ),
     );
   }
@@ -948,6 +963,23 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
               ),
             ],
           ),
+          if (_matches.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () {
+                  final lines = _matches.take(15).toList().asMap().entries.map((e) {
+                    final m = e.value;
+                    return '${e.key + 1}. ${m.teamAName} vs ${m.teamBName} (${m.overs} Ov) • ${m.status.toUpperCase()}';
+                  }).join('\n');
+                  Share.share('🏏 *MATCH SCHEDULE — CricketMitra*\n\n$lines\n\nLive Scores: ${SupabaseConfig.webBaseUrl}/matches');
+                },
+                icon: const Icon(Icons.share_rounded, size: 15),
+                label: const Text('Share Match Schedule on WhatsApp', style: TextStyle(fontSize: 12)),
+              ),
+            ),
+          ],
           if (_showMatchForm) ...[
             const SizedBox(height: 10),
             Card(

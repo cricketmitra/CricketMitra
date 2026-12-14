@@ -235,7 +235,25 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
         _strikerBalls += 1;
       }
       if (!isExtra) {
+        final prevRuns = _strikerRuns;
         _strikerRuns += addRuns;
+        if (prevRuns < 50 && _strikerRuns >= 50) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('🏏 FIFTY! ${_strikerCtrl.text} reached $_strikerRuns* runs!')),
+              );
+            }
+          });
+        } else if (prevRuns < 100 && _strikerRuns >= 100) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('💯 CENTURY! ${_strikerCtrl.text} reached $_strikerRuns* runs!')),
+              );
+            }
+          });
+        }
       }
       if (!isByeOrLb) {
         _bowlerRuns += addRuns;
@@ -754,6 +772,20 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                     onPressed: () => _recordBall(addRuns: 0, isExtra: true, tag: 'SYNC'),
                   ),
                 ],
+                IconButton(
+                  tooltip: 'Share Live Score Summary',
+                  onPressed: () {
+                    final m = _active!;
+                    Share.share(
+                      '🏏 *${m.teamAName} vs ${m.teamBName}*\n'
+                      'Score: $_runs/$_wickets (${_balls ~/ 6}.${_balls % 6}/${m.overs} Ov)\n'
+                      'Batting: ${_strikerCtrl.text} $_strikerRuns* • ${_nonStrikerCtrl.text} $_nonStrikerRuns\n'
+                      'Bowling: ${_bowlerCtrl.text} $_bowlerWickets/$_bowlerRuns\n'
+                      'Live Scorecard: ${SupabaseConfig.webBaseUrl}/match/${m.id}',
+                    );
+                  },
+                  icon: Icon(Icons.share_rounded, size: 18, color: hc ? AppColors.gold : adaptiveHeading(context)),
+                ),
                 IconButton(
                   tooltip: 'Go Live on YouTube',
                   onPressed: _openYouTubeLiveSheet,

@@ -179,6 +179,28 @@ class _LiveScreenState extends State<LiveScreen> {
                 label: const Text('Watch YouTube Live Stream'),
               ),
             ],
+            const SizedBox(height: 12),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  alignment: WrapAlignment.center,
+                  children: [
+                    for (final rx in const ['👏 Clap!', '🔥 Six!', '⚡ Wicket!', '🏆 Great Match'])
+                      ActionChip(
+                        label: Text(rx, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                        onPressed: () {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(duration: const Duration(seconds: 1), content: Text('Sent reaction: $rx')),
+                          );
+                        },
+                      ),
+                  ],
+                ),
+              ),
+            ),
           ],
         ),
       );
