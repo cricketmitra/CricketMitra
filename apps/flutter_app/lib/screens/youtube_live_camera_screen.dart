@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'package:apivideo_live_stream/apivideo_live_stream.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
@@ -32,15 +31,15 @@ class YouTubeLiveCameraScreen extends StatefulWidget {
   State<YouTubeLiveCameraScreen> createState() => _YouTubeLiveCameraScreenState();
 }
 
-class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with WidgetsBindingObserver {
+class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
   static const _broadcastChannel = MethodChannel('in.cricketmitra.app/broadcast');
+  static const _cameraChannel = MethodChannel('in.cricketmitra.app/burnin_camera');
 
-  ApiVideoLiveStreamController? _controller;
   bool _ready = false;
   bool _streaming = false;
   bool _muted = false;
   bool _isLandscape = true;
-  bool _is1080p = false; // 720p 2.8Mbps default for rock-solid zero-blink 30fps stream
+  bool _is1080p = false;
   bool _showScoreOverlay = true;
   bool _dndActive = false;
   bool _uploadingThumb = false;
@@ -52,7 +51,7 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
   String _netLabel = 'Checking Net...';
   bool _netGood = true;
 
-  late final ValueNotifier<MatchModel> _liveMatchNotifier;
+  late MatchModel _liveMatch;
   final ValueNotifier<int> _elapsedNotifier = ValueNotifier<int>(0);
   Timer? _scoreTimer;
   Timer? _durationTimer;
@@ -60,22 +59,78 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    _liveMatchNotifier = ValueNotifier<MatchModel>(widget.match);
+    _liveMatch = widget.match;
+    _cameraChannel.setMethodCallHandler(_handleNativeCameraEvent);
     _applyLandscapeMode(true);
     _setKeepScreenOn(true);
-    _initCamera();
+    _requestPermissions();
     _runSpeedCheck();
     _scoreTimer = Timer.periodic(const Duration(seconds: 4), (_) => _refreshScore());
   }
 
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    final ctrl = _controller;
-    if (ctrl == null || !_ready) return;
-    if (state == AppLifecycleState.resumed) {
-      ctrl.startPreview().catchError((_) {});
+  Future<dynamic> _handleNativeCameraEvent(MethodCall call) async {
+    if (!mounted) return;
+    switch (call.method) {
+      case 'onConnectionSuccess':
+        _reconnectAttempts = 0;
+        _elapsedNotifier.value = 0;
+        setState(() => _streaming = true);
+        _durationTimer?.cancel();
+        _durationTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+          if (mounted && _streaming) {
+            _elapsedNotifier.value = _elapsedNotifier.value + 1;
+          }
+        });
+        _toggleDndMode(true, promptIfDenied: true);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('LIVE on YouTube with Burn-In Scoreboard!')),
+        );
+        break;
+      case 'onConnectionFailed':
+        final reason = (call.arguments as Map?)?['reason']?.toString() ?? 'Connection failed';
+        _durationTimer?.cancel();
+        setState(() => _streaming = false);
+        _attemptAutoReconnect(reason);
+        break;
+      case 'onDisconnection':
+        _durationTimer?.cancel();
+        setState(() => _streaming = false);
+        if (!_userStopped) {
+          _attemptAutoReconnect('Network dropped');
+        } else {
+          _toggleDndMode(false, promptIfDenied: false);
+        }
+        break;
     }
+  }
+
+  Future<void> _requestPermissions() async {
+    final cam = await Permission.camera.request();
+    final mic = await Permission.microphone.request();
+    if (!mounted) return;
+    if (!cam.isGranted || !mic.isGranted) {
+      setState(() => _error = 'Camera and Microphone permissions are required to broadcast live.');
+      return;
+    }
+    setState(() => _ready = true);
+    Future.delayed(const Duration(milliseconds: 500), _pushScoreToBurnIn);
+  }
+
+  Future<void> _pushScoreToBurnIn() async {
+    final m = _liveMatch;
+    final crr = _crrText(m);
+    final proj = m.balls > 0 ? 'Proj ${(m.runs / (m.balls / 6.0) * m.overs).round()}' : '';
+    try {
+      await _cameraChannel.invokeMethod('updateScoreboard', {
+        'round': m.roundName.isNotEmpty ? m.roundName : 'LIVE',
+        'teams': '${m.teamAName} vs ${m.teamBName}',
+        'score': '${m.runs}/${m.wickets}',
+        'overs': '(${m.oversFormatted}/${m.overs} ov)',
+        'crr': 'CRR $crr',
+        'proj': proj,
+        'crease': '${m.strikerName}* • ${m.nonStrikerName}  |  Bowler: ${m.bowlerName}',
+      });
+    } catch (_) {}
   }
 
   Future<void> _runSpeedCheck() async {
@@ -161,82 +216,8 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
     if (!mounted) return;
     final found = rows.where((m) => m.id == widget.match.id).firstOrNull;
     if (found != null) {
-      _liveMatchNotifier.value = found;
-    }
-  }
-
-  Future<void> _initCamera() async {
-    final cam = await Permission.camera.request();
-    final mic = await Permission.microphone.request();
-    if (!cam.isGranted || !mic.isGranted) {
-      if (mounted) {
-        setState(() => _error = 'Camera and Microphone permissions are required to broadcast live.');
-      }
-      return;
-    }
-
-    final ctrl = ApiVideoLiveStreamController(
-      initialAudioConfig: AudioConfig(
-        bitrate: 128000,
-        channel: Channel.stereo,
-        sampleRate: SampleRate.kHz_44_1,
-        enableEchoCanceler: true,
-        enableNoiseSuppressor: true,
-      ),
-      initialVideoConfig: VideoConfig(
-        bitrate: 2800000,
-        resolution: Resolution.RESOLUTION_720,
-        fps: 30,
-      ),
-      onConnectionSuccess: () {
-        if (mounted) {
-          _reconnectAttempts = 0;
-          _elapsedNotifier.value = 0;
-          setState(() => _streaming = true);
-          _durationTimer?.cancel();
-          _durationTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-            if (mounted && _streaming) {
-              _elapsedNotifier.value = _elapsedNotifier.value + 1;
-            }
-          });
-          _toggleDndMode(true, promptIfDenied: true);
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Connected to YouTube Live! Screen will stay awake.')),
-          );
-        }
-      },
-      onConnectionFailed: (reason) {
-        if (mounted) {
-          _durationTimer?.cancel();
-          setState(() => _streaming = false);
-          _attemptAutoReconnect('Connection failed: $reason');
-        }
-      },
-      onDisconnection: () {
-        if (mounted) {
-          _durationTimer?.cancel();
-          setState(() => _streaming = false);
-          if (!_userStopped) {
-            _attemptAutoReconnect('Network dropped');
-          } else {
-            _toggleDndMode(false, promptIfDenied: false);
-          }
-        }
-      },
-    );
-
-    try {
-      await ctrl.initialize();
-      if (!mounted) {
-        ctrl.dispose();
-        return;
-      }
-      setState(() {
-        _controller = ctrl;
-        _ready = true;
-      });
-    } catch (e) {
-      if (mounted) setState(() => _error = 'Camera init failed: $e');
+      _liveMatch = found;
+      await _pushScoreToBurnIn();
     }
   }
 
@@ -256,19 +237,35 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
       );
     }
     Future.delayed(const Duration(seconds: 3), () async {
-      if (!mounted || _userStopped || _streaming || _controller == null) return;
-      try {
-        await _controller!.startStreaming(streamKey: widget.streamKey, url: widget.rtmpUrl);
-      } catch (_) {}
+      if (!mounted || _userStopped || _streaming) return;
+      await _startNativeStream();
     });
   }
 
+  Future<void> _startNativeStream() async {
+    try {
+      await _pushScoreToBurnIn();
+      await _cameraChannel.invokeMethod('startStream', {
+        'rtmpUrl': widget.rtmpUrl,
+        'streamKey': widget.streamKey,
+        'width': _is1080p ? 1920 : 1280,
+        'height': _is1080p ? 1080 : 720,
+        'bitrate': _is1080p ? 3800000 : 2800000,
+        'rotation': _isLandscape ? 0 : 90,
+      });
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Stream start error: $e')));
+      }
+    }
+  }
+
   Future<void> _toggleStream() async {
-    final ctrl = _controller;
-    if (ctrl == null) return;
     if (_streaming) {
       _userStopped = true;
-      await ctrl.stopStreaming();
+      try {
+        await _cameraChannel.invokeMethod('stopStream');
+      } catch (_) {}
       _durationTimer?.cancel();
       await _toggleDndMode(false, promptIfDenied: false);
       if (mounted) setState(() => _streaming = false);
@@ -281,37 +278,21 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
       }
       _userStopped = false;
       _reconnectAttempts = 0;
-      await ctrl.startStreaming(streamKey: widget.streamKey, url: widget.rtmpUrl);
+      await _startNativeStream();
     }
   }
 
   Future<void> _toggleQuality() async {
-    final ctrl = _controller;
-    if (ctrl == null) return;
     if (_streaming) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Stop stream first before changing resolution to avoid video flicker.')),
+        const SnackBar(content: Text('Stop stream first before changing resolution.')),
       );
       return;
     }
-    final next1080 = !_is1080p;
-    try {
-      await ctrl.setVideoConfig(
-        next1080
-            ? VideoConfig(bitrate: 3800000, resolution: Resolution.RESOLUTION_1080, fps: 30)
-            : VideoConfig(bitrate: 2800000, resolution: Resolution.RESOLUTION_720, fps: 30),
-      );
-      if (mounted) {
-        setState(() => _is1080p = next1080);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Video quality set to ${next1080 ? "1080p Full HD (3.8 Mbps)" : "720p HD (2.8 Mbps)"}')),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Quality switch failed: $e')));
-      }
-    }
+    setState(() => _is1080p = !_is1080p);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Video quality set to ${_is1080p ? "1080p Full HD (3.8 Mbps)" : "720p HD (2.8 Mbps)"}')),
+    );
   }
 
   Future<void> _pickAndUploadThumbnail() async {
@@ -411,10 +392,9 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
+    _cameraChannel.setMethodCallHandler(null);
     _scoreTimer?.cancel();
     _durationTimer?.cancel();
-    _liveMatchNotifier.dispose();
     _elapsedNotifier.dispose();
     _setKeepScreenOn(false);
     _toggleDndMode(false, promptIfDenied: false);
@@ -423,7 +403,6 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
       DeviceOrientation.portraitUp,
       DeviceOrientation.portraitDown,
     ]);
-    _controller?.dispose();
     super.dispose();
   }
 
@@ -441,12 +420,14 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
                 child: Text(_error!, style: const TextStyle(color: Colors.white, fontSize: 15), textAlign: TextAlign.center),
               ),
             )
-          else if (!_ready || _controller == null)
+          else if (!_ready)
             const Center(child: CircularProgressIndicator(color: AppColors.emerald))
           else
-            RepaintBoundary(
-              key: const ValueKey('yt_cam_preview'),
-              child: ApiVideoCameraPreview(controller: _controller!),
+            const RepaintBoundary(
+              key: ValueKey('yt_burnin_cam'),
+              child: AndroidView(
+                viewType: 'in.cricketmitra.app/burnin_camera_view',
+              ),
             ),
 
           // Top Broadcast Toolbar
@@ -500,7 +481,6 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
                     onTap: _runSpeedCheck,
                   ),
                   const Spacer(),
-                  const SizedBox(width: 6),
                   _topIconBtn(
                     icon: _touchLocked ? Icons.lock_rounded : Icons.lock_open_rounded,
                     tooltip: _touchLocked ? 'Unlock Touch Controls' : 'Lock Screen Touches',
@@ -511,9 +491,15 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
                     const SizedBox(width: 6),
                     _topIconBtn(
                       icon: _showScoreOverlay ? Icons.scoreboard_rounded : Icons.scoreboard_outlined,
-                      tooltip: 'Toggle Score Overlay',
+                      tooltip: 'Toggle Burn-In Score Overlay',
                       active: _showScoreOverlay,
-                      onTap: () => setState(() => _showScoreOverlay = !_showScoreOverlay),
+                      onTap: () async {
+                        final next = !_showScoreOverlay;
+                        setState(() => _showScoreOverlay = next);
+                        try {
+                          await _cameraChannel.invokeMethod('setOverlayVisible', {'visible': next});
+                        } catch (_) {}
+                      },
                     ),
                     const SizedBox(width: 6),
                     _topIconBtn(
@@ -539,7 +525,7 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
                       _topIconBtn(
                         icon: Icons.share_rounded,
                         tooltip: 'Share Live Link',
-                        onTap: () => Share.share('Watch ${_liveMatchNotifier.value.teamAName} vs ${_liveMatchNotifier.value.teamBName} LIVE on CricketMitra:\n${widget.watchUrl}'),
+                        onTap: () => Share.share('Watch ${_liveMatch.teamAName} vs ${_liveMatch.teamBName} LIVE on CricketMitra:\n${widget.watchUrl}'),
                       ),
                     ],
                   ],
@@ -578,144 +564,56 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
               ),
             ),
 
-          // Transparent Bottom-Center Cricket Scoreboard Overlay
-          if (_showScoreOverlay)
+          // Compact Floating Camera / Mic / Go Live Controls (Right Side)
+          if (!_touchLocked)
             Positioned(
-              left: 16,
-              right: 16,
-              bottom: 12,
+              right: 12,
+              bottom: 16,
               child: SafeArea(
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 460),
-                    child: ValueListenableBuilder<MatchModel>(
-                      valueListenable: _liveMatchNotifier,
-                      builder: (_, m, __) => Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.36),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: Colors.white.withValues(alpha: 0.22), width: 1.2),
-                        ),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFF59E0B).withValues(alpha: 0.9),
-                                    borderRadius: BorderRadius.circular(4),
-                                  ),
-                                  child: Text(
-                                    m.roundName.isNotEmpty ? m.roundName.toUpperCase() : 'LIVE',
-                                    style: const TextStyle(color: Colors.black, fontSize: 9, fontWeight: FontWeight.w900),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Flexible(
-                                  child: Text(
-                                    '${m.teamAName} vs ${m.teamBName}',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 3),
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.baseline,
-                              textBaseline: TextBaseline.alphabetic,
-                              children: [
-                                Text(
-                                  '${m.runs}/${m.wickets}',
-                                  style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900),
-                                ),
-                                const SizedBox(width: 6),
-                                Text(
-                                  '(${m.oversFormatted}/${m.overs} ov)',
-                                  style: const TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w700),
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  'CRR ${_crrText(m)}',
-                                  style: const TextStyle(color: Color(0xFF6EE7B7), fontSize: 11, fontWeight: FontWeight.w800),
-                                ),
-                                if (m.balls > 0) ...[
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    'Proj ${(m.runs / (m.balls / 6.0) * m.overs).round()}',
-                                    style: const TextStyle(color: Color(0xFFFDE68A), fontSize: 11, fontWeight: FontWeight.w800),
-                                  ),
-                                ],
-                              ],
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              '🏏 ${m.strikerName}* • ${m.nonStrikerName}  |  ⚾ ${m.bowlerName}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w600),
-                            ),
-                          ],
-                        ),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.45),
+                    borderRadius: BorderRadius.circular(28),
+                    border: Border.all(color: Colors.white24),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: 'Switch Camera',
+                        onPressed: () {
+                          _cameraChannel.invokeMethod('switchCamera').catchError((_) {});
+                        },
+                        icon: const Icon(Icons.cameraswitch_rounded, color: Colors.white, size: 20),
                       ),
-                    ),
+                      IconButton(
+                        tooltip: _muted ? 'Unmute Mic' : 'Mute Mic',
+                        onPressed: () async {
+                          final nextMuted = !_muted;
+                          setState(() => _muted = nextMuted);
+                          try {
+                            await _cameraChannel.invokeMethod('setMuted', {'muted': nextMuted});
+                          } catch (_) {}
+                        },
+                        icon: Icon(_muted ? Icons.mic_off_rounded : Icons.mic_rounded, color: _muted ? AppColors.danger : Colors.white, size: 20),
+                      ),
+                      const SizedBox(height: 4),
+                      ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: _streaming ? AppColors.danger : AppColors.emerald,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                        ),
+                        onPressed: _toggleStream,
+                        child: Text(_streaming ? 'STOP' : 'LIVE', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
+                      ),
+                    ],
                   ),
                 ),
               ),
             ),
-
-          // Compact Floating Camera / Mic / Go Live Controls (Right Side)
-          if (!_touchLocked)
-          Positioned(
-            right: 12,
-            bottom: 16,
-            child: SafeArea(
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.45),
-                  borderRadius: BorderRadius.circular(28),
-                  border: Border.all(color: Colors.white24),
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      tooltip: 'Switch Camera',
-                      onPressed: () => _controller?.switchCamera(),
-                      icon: const Icon(Icons.cameraswitch_rounded, color: Colors.white, size: 20),
-                    ),
-                    IconButton(
-                      tooltip: _muted ? 'Unmute Mic' : 'Mute Mic',
-                      onPressed: () async {
-                        await _controller?.toggleMute();
-                        if (mounted) setState(() => _muted = !_muted);
-                      },
-                      icon: Icon(_muted ? Icons.mic_off_rounded : Icons.mic_rounded, color: _muted ? AppColors.danger : Colors.white, size: 20),
-                    ),
-                    const SizedBox(height: 4),
-                    ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: _streaming ? AppColors.danger : AppColors.emerald,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                      ),
-                      onPressed: _toggleStream,
-                      child: Text(_streaming ? 'STOP' : 'LIVE', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
         ],
       ),
     );
