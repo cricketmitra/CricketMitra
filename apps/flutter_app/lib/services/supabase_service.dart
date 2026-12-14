@@ -284,7 +284,7 @@ class SupabaseService {
           Uri.parse('${SupabaseConfig.url}/rest/v1/organizer_managed_accounts?username=ilike.${Uri.encodeComponent(clean)}'),
           headers: _headers,
           body: jsonEncode({
-            'password': _hashPassword(newPassword.trim()),
+            'password': hashPasswordSha256(newPassword.trim()),
             'updated_at': DateTime.now().toIso8601String(),
           }),
         );
@@ -316,7 +316,7 @@ class SupabaseService {
         Uri.parse('${SupabaseConfig.url}/rest/v1/organizer_managed_accounts?username=ilike.${Uri.encodeComponent(username.trim())}'),
         headers: _headers,
         body: jsonEncode({
-          'password': _hashPassword(newPassword.trim()),
+          'password': hashPasswordSha256(newPassword.trim()),
           'updated_at': DateTime.now().toIso8601String(),
         }),
       );
