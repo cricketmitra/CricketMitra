@@ -44,6 +44,9 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
   bool _showScoreOverlay = true;
   bool _dndActive = false;
   bool _uploadingThumb = false;
+  bool _touchLocked = false;
+  bool _userStopped = false;
+  int _reconnectAttempts = 0;
   Uint8List? _thumbPreview;
   String? _error;
   String _netLabel = 'Checking Net...';
@@ -187,6 +190,7 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
       ),
       onConnectionSuccess: () {
         if (mounted) {
+          _reconnectAttempts = 0;
           _elapsedNotifier.value = 0;
           setState(() => _streaming = true);
           _durationTimer?.cancel();
@@ -205,16 +209,18 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
         if (mounted) {
           _durationTimer?.cancel();
           setState(() => _streaming = false);
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Stream connection failed: $reason')),
-          );
+          _attemptAutoReconnect('Connection failed: $reason');
         }
       },
       onDisconnection: () {
         if (mounted) {
           _durationTimer?.cancel();
           setState(() => _streaming = false);
-          _toggleDndMode(false, promptIfDenied: false);
+          if (!_userStopped) {
+            _attemptAutoReconnect('Network dropped');
+          } else {
+            _toggleDndMode(false, promptIfDenied: false);
+          }
         }
       },
     );
@@ -234,10 +240,34 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
     }
   }
 
+  void _attemptAutoReconnect(String reason) {
+    if (_userStopped || _reconnectAttempts >= 3 || widget.streamKey.isEmpty) {
+      _toggleDndMode(false, promptIfDenied: false);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(reason)));
+      }
+      return;
+    }
+    _reconnectAttempts++;
+    final attempt = _reconnectAttempts;
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$reason — Auto-reconnecting ($attempt/3)...')),
+      );
+    }
+    Future.delayed(const Duration(seconds: 3), () async {
+      if (!mounted || _userStopped || _streaming || _controller == null) return;
+      try {
+        await _controller!.startStreaming(streamKey: widget.streamKey, url: widget.rtmpUrl);
+      } catch (_) {}
+    });
+  }
+
   Future<void> _toggleStream() async {
     final ctrl = _controller;
     if (ctrl == null) return;
     if (_streaming) {
+      _userStopped = true;
       await ctrl.stopStreaming();
       _durationTimer?.cancel();
       await _toggleDndMode(false, promptIfDenied: false);
@@ -249,6 +279,8 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
         );
         return;
       }
+      _userStopped = false;
+      _reconnectAttempts = 0;
       await ctrl.startStreaming(streamKey: widget.streamKey, url: widget.rtmpUrl);
     }
   }
@@ -440,38 +472,48 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
                     onTap: _runSpeedCheck,
                   ),
                   const Spacer(),
-                  _topIconBtn(
-                    icon: _showScoreOverlay ? Icons.scoreboard_rounded : Icons.scoreboard_outlined,
-                    tooltip: 'Toggle Score Overlay',
-                    active: _showScoreOverlay,
-                    onTap: () => setState(() => _showScoreOverlay = !_showScoreOverlay),
-                  ),
                   const SizedBox(width: 6),
                   _topIconBtn(
-                    icon: _dndActive ? Icons.notifications_off_rounded : Icons.notifications_active_outlined,
-                    tooltip: _dndActive ? 'Calls/SMS Silenced (DND On)' : 'Silence Calls & SMS',
-                    active: _dndActive,
-                    onTap: () => _toggleDndMode(!_dndActive, promptIfDenied: true),
+                    icon: _touchLocked ? Icons.lock_rounded : Icons.lock_open_rounded,
+                    tooltip: _touchLocked ? 'Unlock Touch Controls' : 'Lock Screen Touches',
+                    active: _touchLocked,
+                    onTap: () => setState(() => _touchLocked = !_touchLocked),
                   ),
-                  const SizedBox(width: 6),
-                  _topIconBtn(
-                    icon: _isLandscape ? Icons.screen_rotation_rounded : Icons.stay_current_landscape_rounded,
-                    tooltip: _isLandscape ? 'Switch to Portrait' : 'Switch to Landscape',
-                    onTap: () => _applyLandscapeMode(!_isLandscape),
-                  ),
-                  const SizedBox(width: 6),
-                  _topIconBtn(
-                    icon: _uploadingThumb ? Icons.hourglass_top_rounded : Icons.image_rounded,
-                    tooltip: 'Set YouTube Thumbnail',
-                    onTap: _uploadingThumb ? null : _pickAndUploadThumbnail,
-                  ),
-                  if (widget.watchUrl.isNotEmpty) ...[
+                  if (!_touchLocked) ...[
                     const SizedBox(width: 6),
                     _topIconBtn(
-                      icon: Icons.share_rounded,
-                      tooltip: 'Share Live Link',
-                      onTap: () => Share.share('Watch ${_liveMatchNotifier.value.teamAName} vs ${_liveMatchNotifier.value.teamBName} LIVE on CricketMitra:\n${widget.watchUrl}'),
+                      icon: _showScoreOverlay ? Icons.scoreboard_rounded : Icons.scoreboard_outlined,
+                      tooltip: 'Toggle Score Overlay',
+                      active: _showScoreOverlay,
+                      onTap: () => setState(() => _showScoreOverlay = !_showScoreOverlay),
                     ),
+                    const SizedBox(width: 6),
+                    _topIconBtn(
+                      icon: _dndActive ? Icons.notifications_off_rounded : Icons.notifications_active_outlined,
+                      tooltip: _dndActive ? 'Calls/SMS Silenced (DND On)' : 'Silence Calls & SMS',
+                      active: _dndActive,
+                      onTap: () => _toggleDndMode(!_dndActive, promptIfDenied: true),
+                    ),
+                    const SizedBox(width: 6),
+                    _topIconBtn(
+                      icon: _isLandscape ? Icons.screen_rotation_rounded : Icons.stay_current_landscape_rounded,
+                      tooltip: _isLandscape ? 'Switch to Portrait' : 'Switch to Landscape',
+                      onTap: () => _applyLandscapeMode(!_isLandscape),
+                    ),
+                    const SizedBox(width: 6),
+                    _topIconBtn(
+                      icon: _uploadingThumb ? Icons.hourglass_top_rounded : Icons.image_rounded,
+                      tooltip: 'Set YouTube Thumbnail',
+                      onTap: _uploadingThumb ? null : _pickAndUploadThumbnail,
+                    ),
+                    if (widget.watchUrl.isNotEmpty) ...[
+                      const SizedBox(width: 6),
+                      _topIconBtn(
+                        icon: Icons.share_rounded,
+                        tooltip: 'Share Live Link',
+                        onTap: () => Share.share('Watch ${_liveMatchNotifier.value.teamAName} vs ${_liveMatchNotifier.value.teamBName} LIVE on CricketMitra:\n${widget.watchUrl}'),
+                      ),
+                    ],
                   ],
                 ],
               ),
@@ -575,6 +617,13 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
                                   'CRR ${_crrText(m)}',
                                   style: const TextStyle(color: Color(0xFF6EE7B7), fontSize: 11, fontWeight: FontWeight.w800),
                                 ),
+                                if (m.balls > 0) ...[
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    'Proj ${(m.runs / (m.balls / 6.0) * m.overs).round()}',
+                                    style: const TextStyle(color: Color(0xFFFDE68A), fontSize: 11, fontWeight: FontWeight.w800),
+                                  ),
+                                ],
                               ],
                             ),
                             const SizedBox(height: 2),
@@ -595,6 +644,7 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
             ),
 
           // Compact Floating Camera / Mic / Go Live Controls (Right Side)
+          if (!_touchLocked)
           Positioned(
             right: 12,
             bottom: 16,
