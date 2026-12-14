@@ -18,6 +18,7 @@ import TournamentLeaderboardSection from '../../../components/TournamentLeaderbo
 import TournamentEnhancements from '../../../components/TournamentEnhancements';
 import ParticipatingTeamsGrid from '../../../components/ParticipatingTeamsGrid';
 import TournamentPosterModal from '../../../components/TournamentPosterModal';
+import MatchCountdownBadge from '../../../components/MatchCountdownBadge';
 import { formatDateDMY } from '../../../lib/dateUtils';
 import {
   Trophy,
@@ -341,12 +342,31 @@ export default async function TournamentDetailPage({
                   </span>
                 </div>
 
-                <div className="space-y-1">
-                  <div className="text-base font-bold text-[#102D24]">
-                    {m.team_a_name} <span className="text-slate-400 font-normal">vs</span> {m.team_b_name}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2 bg-slate-50 rounded-xl px-3 py-2 border border-slate-100">
+                    <div className="flex items-center gap-2 min-w-0 flex-1">
+                      <span className="w-6 h-6 rounded-full bg-[#16A36A] text-white text-[11px] font-black flex items-center justify-center shrink-0">
+                        {(m.team_a_name || 'A')[0].toUpperCase()}
+                      </span>
+                      <span className="font-black text-xs sm:text-sm text-[#102D24] truncate">
+                        {m.team_a_name || 'Team A'}
+                      </span>
+                    </div>
+                    <span className="px-1.5 py-0.5 rounded bg-[#F4B942] text-[#102D24] text-[9px] font-black shrink-0">
+                      VS
+                    </span>
+                    <div className="flex items-center justify-end gap-2 min-w-0 flex-1">
+                      <span className="font-black text-xs sm:text-sm text-[#102D24] truncate text-right">
+                        {m.team_b_name || 'Team B'}
+                      </span>
+                      <span className="w-6 h-6 rounded-full bg-blue-900 text-white text-[11px] font-black flex items-center justify-center shrink-0">
+                        {(m.team_b_name || 'B')[0].toUpperCase()}
+                      </span>
+                    </div>
                   </div>
+                  <MatchCountdownBadge matchDate={m.match_date} status={m.status} />
                   {m.win_margin && (
-                    <div className="text-xs font-semibold text-[#16A36A]">
+                    <div className="text-xs font-semibold text-[#16A36A] mt-1">
                       ✓ {m.win_margin}
                     </div>
                   )}

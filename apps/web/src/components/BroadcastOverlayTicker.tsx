@@ -78,11 +78,12 @@ export default function BroadcastOverlayTicker({
     return () => clearInterval(sponsorTimer);
   }, [sponsors.length]);
 
-  // Supabase Realtime (<200ms) + 10s fallback refresh
+  // Supabase Realtime (<200ms) + 20s fallback refresh when visible
   useEffect(() => {
     const id = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       router.refresh();
-    }, 10000);
+    }, 20000);
 
     if (!isSupabaseConfigured || !supabase) {
       return () => clearInterval(id);

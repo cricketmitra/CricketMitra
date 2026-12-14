@@ -65,7 +65,7 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
     _setKeepScreenOn(true);
     _requestPermissions();
     _runSpeedCheck();
-    _scoreTimer = Timer.periodic(const Duration(seconds: 4), (_) => _refreshScore());
+    _scoreTimer = Timer.periodic(const Duration(seconds: 6), (_) => _refreshScore());
   }
 
   Future<dynamic> _handleNativeCameraEvent(MethodCall call) async {
@@ -212,13 +212,10 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
   }
 
   Future<void> _refreshScore() async {
-    final rows = await SupabaseService.instance.fetchMatches();
-    if (!mounted) return;
-    final found = rows.where((m) => m.id == widget.match.id).firstOrNull;
-    if (found != null) {
-      _liveMatch = found;
-      await _pushScoreToBurnIn();
-    }
+    final updated = await SupabaseService.instance.fetchSingleMatchSnapshot(_liveMatch);
+    if (!mounted || updated == null) return;
+    _liveMatch = updated;
+    await _pushScoreToBurnIn();
   }
 
   void _attemptAutoReconnect(String reason) {

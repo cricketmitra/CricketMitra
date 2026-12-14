@@ -4,6 +4,7 @@ import '../core/theme.dart';
 import '../models/models.dart';
 import '../services/auth_service.dart';
 import '../services/supabase_service.dart';
+import '../widgets/match_vs_card.dart';
 
 class HomeScreen extends StatefulWidget {
   final void Function(int tabIndex) onNavigateTab;
@@ -360,7 +361,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     _statBox(
                       label: 'Registered Users',
                       value: '$usersCount',
-                      accent: AppColors.emeraldDark,
+                      accent: adaptiveHeading(context),
                       icon: Icons.manage_accounts_outlined,
                       onTap: () => widget.onOpenRoute('admin_users'),
                     ),
@@ -377,7 +378,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         _statBox(
                           label: 'Tournaments',
                           value: '${_tournaments.length}',
-                          accent: AppColors.emeraldDark,
+                          accent: adaptiveHeading(context),
                           icon: Icons.emoji_events_outlined,
                           onTap: () => widget.onOpenTournamentsFilter('all'),
                         ),
@@ -422,7 +423,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             _statBox(
                               label: 'Total Fixtures',
                               value: '${_matches.length}',
-                              accent: AppColors.emeraldDark,
+                              accent: adaptiveHeading(context),
                               icon: Icons.scoreboard_outlined,
                               onTap: () => widget.onOpenRoute('scorer_console'),
                             ),
@@ -439,7 +440,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 _statBox(
                                   label: 'My Entries',
                                   value: '${myCaptainRegs.length}',
-                                  accent: AppColors.emeraldDark,
+                                  accent: adaptiveHeading(context),
                                   icon: Icons.shield_outlined,
                                   onTap: () => widget.onOpenRoute('captain_teams'),
                                 ),
@@ -549,9 +550,9 @@ class _HomeScreenState extends State<HomeScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
+              Text(
                 'Live & Upcoming Matches',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.emeraldDark),
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: adaptiveHeading(context)),
               ),
               TextButton(
                 onPressed: () => widget.onNavigateTab(2),
@@ -581,25 +582,44 @@ class _HomeScreenState extends State<HomeScreen> {
               return Padding(
                 padding: const EdgeInsets.only(bottom: 10),
                 child: Card(
-                  child: ListTile(
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(16),
                     onTap: () => role == UserRole.scorer
                         ? widget.onOpenScorerMatch(m)
                         : widget.onOpenMatch(m),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                    leading: CircleAvatar(
-                      backgroundColor: isLive ? const Color(0xFFFEE2E2) : AppColors.emeraldLight,
-                      child: Icon(
-                        Icons.sports_cricket,
-                        color: isLive ? AppColors.danger : AppColors.emerald,
-                        size: 20,
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: isLive ? const Color(0xFFFEE2E2) : AppColors.emeraldLight,
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  isLive ? '● LIVE' : 'UPCOMING',
+                                  style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: isLive ? AppColors.danger : AppColors.emeraldDark),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text('${m.venue} • ${m.overs} Ov', style: const TextStyle(fontSize: 11, color: AppColors.textMuted), overflow: TextOverflow.ellipsis),
+                              ),
+                              Text(
+                                '${m.runs}/${m.wickets} (${m.oversFormatted})',
+                                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: adaptiveHeading(context)),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          MatchVsHeader(match: m),
+                          MatchCountdownBadge(match: m),
+                        ],
                       ),
-                    ),
-                    title: Text('${m.teamAName} vs ${m.teamBName}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
-                    subtitle: Text('${m.venue} • ${m.overs} Ov • ${isLive ? '● LIVE' : 'UPCOMING'}', style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
-                    trailing: Text(
-                      '${m.runs}/${m.wickets}\n(${m.oversFormatted})',
-                      textAlign: TextAlign.right,
-                      style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: AppColors.emeraldDark),
                     ),
                   ),
                 ),
@@ -612,9 +632,9 @@ class _HomeScreenState extends State<HomeScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
+              Text(
                 'Tournaments',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.emeraldDark),
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: adaptiveHeading(context)),
               ),
               TextButton(
                 onPressed: () => widget.onOpenTournamentsFilter('all'),

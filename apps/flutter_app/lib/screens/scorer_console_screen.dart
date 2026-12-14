@@ -498,7 +498,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Record Wicket', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.emeraldDark)),
+                Text('Record Wicket', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: adaptiveHeading(context))),
                 const SizedBox(height: 10),
                 const Text('Out Batter', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.textMuted)),
                 const SizedBox(height: 6),
@@ -611,7 +611,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Complete & Publish Match Result', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.emeraldDark)),
+              Text('Complete & Publish Match Result', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: adaptiveHeading(context))),
               const SizedBox(height: 10),
               const Text('Winning Team', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.textMuted)),
               const SizedBox(height: 6),
@@ -774,7 +774,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('YouTube Live Stream Ready!', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.emeraldDark)),
+                Text('YouTube Live Stream Ready!', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: adaptiveHeading(context))),
                 const SizedBox(height: 8),
                 SelectableText('Watch URL: ${data['watchUrl'] ?? ''}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
                 if (isAdmin) ...[

@@ -91,7 +91,7 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
     _showHostForm = widget.openHostFormOnInit;
     _tPhoneCtrl.text = AuthService.instance.user.phone;
     _load();
-    _timer = Timer.periodic(const Duration(seconds: 15), (_) => _load(silent: true));
+    _timer = Timer.periodic(const Duration(seconds: 30), (_) => _load(silent: true));
   }
 
   @override

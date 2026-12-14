@@ -807,6 +807,48 @@ class SupabaseService {
     }
   }
 
+  /// Lightweight single-match snapshot fetch for low-bandwidth live broadcast HUD
+  Future<MatchModel?> fetchSingleMatchSnapshot(MatchModel current) async {
+    try {
+      final res = await http.get(
+        Uri.parse('${SupabaseConfig.url}/rest/v1/match_score_snapshots?match_id=eq.${Uri.encodeComponent(current.id)}&select=snapshot,state&limit=1'),
+        headers: _headers,
+      );
+      if (res.statusCode != 200) return null;
+      final list = jsonDecode(res.body);
+      if (list is! List || list.isEmpty) return null;
+      final row = list.first as Map<String, dynamic>;
+      final snap = row['snapshot'] is Map<String, dynamic>
+          ? row['snapshot'] as Map<String, dynamic>
+          : (row['state'] is Map<String, dynamic> ? row['state'] as Map<String, dynamic> : const <String, dynamic>{});
+      final strikerObj = snap['current_striker'];
+      final nonStrikerObj = snap['current_non_striker'];
+      final bowlerObj = snap['current_bowler'];
+      return MatchModel(
+        id: current.id,
+        tournamentId: current.tournamentId,
+        roundName: current.roundName,
+        matchType: current.matchType,
+        venue: current.venue,
+        overs: current.overs,
+        status: current.status,
+        teamAName: current.teamAName,
+        teamBName: current.teamBName,
+        youtubeLiveUrl: current.youtubeLiveUrl,
+        runs: _parseInt(snap['total_runs'] ?? snap['runs'], current.runs),
+        wickets: _parseInt(snap['total_wickets'] ?? snap['wickets'], current.wickets),
+        balls: _parseInt(snap['legal_balls'] ?? snap['balls'], current.balls),
+        strikerName: (strikerObj is Map ? strikerObj['player_name'] : snap['striker'])?.toString() ?? current.strikerName,
+        nonStrikerName: (nonStrikerObj is Map ? nonStrikerObj['player_name'] : snap['non_striker'])?.toString() ?? current.nonStrikerName,
+        bowlerName: (bowlerObj is Map ? bowlerObj['player_name'] : snap['bowler'])?.toString() ?? current.bowlerName,
+        winMargin: current.winMargin,
+        matchDate: current.matchDate,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<String?> _resolveOrCreateTeamId(String teamName) async {
     final clean = teamName.trim();
     if (clean.isEmpty) return null;

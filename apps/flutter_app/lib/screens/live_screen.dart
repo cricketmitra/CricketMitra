@@ -29,7 +29,7 @@ class _LiveScreenState extends State<LiveScreen> {
     super.initState();
     _selectedMatch = widget.initialMatch;
     _load();
-    _timer = Timer.periodic(const Duration(seconds: 12), (_) => _load(silent: true));
+    _timer = Timer.periodic(const Duration(seconds: 20), (_) => _load(silent: true));
   }
 
   @override

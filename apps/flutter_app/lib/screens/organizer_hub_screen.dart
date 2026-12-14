@@ -92,7 +92,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
     super.initState();
     _tPhoneCtrl.text = AuthService.instance.user.phone;
     _load();
-    _syncTimer = Timer.periodic(const Duration(seconds: 15), (_) => _load(silent: true));
+    _syncTimer = Timer.periodic(const Duration(seconds: 30), (_) => _load(silent: true));
   }
 
   @override
@@ -373,7 +373,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
             crossAxisSpacing: 10,
             childAspectRatio: 1.5,
             children: [
-              _kpiCard('Tournaments', '${_tournaments.length}', AppColors.emeraldDark),
+              _kpiCard('Tournaments', '${_tournaments.length}', adaptiveHeading(context)),
               _kpiCard('Pending Approvals', '$pending', AppColors.warning),
               _kpiCard('Scheduled Matches', '${_matches.length}', AppColors.info),
               _kpiCard('Ground Scorers', '$scorers', AppColors.emerald),
@@ -1284,6 +1284,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                               final teamBCtrl = TextEditingController(text: m.teamBName);
                               final oversCtrl = TextEditingController(text: '${m.overs}');
                               String stVal = ['scheduled', 'in_progress', 'completed'].contains(m.status) ? m.status : 'scheduled';
+                              DateTime editDate = m.matchDateTime ?? DateTime.now().add(const Duration(hours: 1));
                               showDialog<void>(
                                 context: context,
                                 builder: (ctx) => StatefulBuilder(
@@ -1297,6 +1298,31 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                                         TextField(controller: teamBCtrl, decoration: const InputDecoration(labelText: 'Team B')),
                                         const SizedBox(height: 8),
                                         TextField(controller: oversCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Overs')),
+                                        const SizedBox(height: 8),
+                                        OutlinedButton.icon(
+                                          onPressed: () async {
+                                            final d = await showDatePicker(
+                                              context: ctx,
+                                              initialDate: editDate,
+                                              firstDate: DateTime.now().subtract(const Duration(days: 30)),
+                                              lastDate: DateTime.now().add(const Duration(days: 365)),
+                                            );
+                                            if (d == null || !ctx.mounted) return;
+                                            final t = await showTimePicker(
+                                              context: ctx,
+                                              initialTime: TimeOfDay.fromDateTime(editDate),
+                                            );
+                                            if (!ctx.mounted) return;
+                                            setDlg(() {
+                                              editDate = DateTime(d.year, d.month, d.day, t?.hour ?? editDate.hour, t?.minute ?? editDate.minute);
+                                            });
+                                          },
+                                          icon: const Icon(Icons.event_rounded, size: 15),
+                                          label: Text(
+                                            '${editDate.day.toString().padLeft(2, '0')}/${editDate.month.toString().padLeft(2, '0')}/${editDate.year} • ${(editDate.hour % 12 == 0 ? 12 : editDate.hour % 12).toString().padLeft(2, '0')}:${editDate.minute.toString().padLeft(2, '0')} ${editDate.hour >= 12 ? "PM" : "AM"}',
+                                            style: const TextStyle(fontSize: 11),
+                                          ),
+                                        ),
                                         const SizedBox(height: 8),
                                         DropdownButtonFormField<String>(
                                           value: stVal,
@@ -1320,6 +1346,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                                             'round_name': '${teamACtrl.text.trim()} vs ${teamBCtrl.text.trim()}',
                                             'overs': int.tryParse(oversCtrl.text.trim()) ?? m.overs,
                                             'status': stVal,
+                                            'match_date': editDate.toIso8601String(),
                                           });
                                           if (!ctx.mounted) return;
                                           Navigator.pop(ctx);
@@ -1672,9 +1699,9 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
           childAspectRatio: 1.6,
           children: [
             _kpiCard('Fees Collected', '₹$approvedSum', AppColors.emerald),
-            _kpiCard('Total Due', '₹$totalDue', totalDue > 0 ? AppColors.danger : AppColors.emeraldDark),
+            _kpiCard('Total Due', '₹$totalDue', totalDue > 0 ? AppColors.danger : adaptiveHeading(context)),
             _kpiCard('Pending UTR', '₹$pendingSum', AppColors.warning),
-            _kpiCard('Net Balance', '₹${approvedSum - expSum}', AppColors.emeraldDark),
+            _kpiCard('Net Balance', '₹${approvedSum - expSum}', adaptiveHeading(context)),
           ],
         ),
         const SizedBox(height: 14),
@@ -1686,7 +1713,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
               children: [
                 Text(
                   'Team-by-Team Entry Fee Ledger (${activeRegs.length})',
-                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: AppColors.emeraldDark),
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: adaptiveHeading(context)),
                 ),
                 const SizedBox(height: 8),
                 if (activeRegs.isEmpty)
@@ -1695,11 +1722,14 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                   ...activeRegs.map((r) {
                     final fee = feeForReg(r);
                     final due = (fee - r.amountPaid).clamp(0, 999999);
+                    final isDark = Theme.of(context).brightness == Brightness.dark;
                     return Container(
                       margin: const EdgeInsets.only(bottom: 8),
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: due == 0 ? const Color(0xFFF0FDF4) : const Color(0xFFFFFBEB),
+                        color: due == 0
+                            ? (isDark ? const Color(0xFF103022) : const Color(0xFFF0FDF4))
+                            : (isDark ? const Color(0xFF2C2210) : const Color(0xFFFFFBEB)),
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(color: due == 0 ? AppColors.emerald.withValues(alpha: 0.4) : AppColors.warning.withValues(alpha: 0.4)),
                       ),
@@ -1715,7 +1745,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                                   style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w800,
-                                    color: due == 0 ? AppColors.emeraldDark : AppColors.danger,
+                                    color: due == 0 ? adaptiveHeading(context) : AppColors.danger,
                                   ),
                                 ),
                                 Text(
