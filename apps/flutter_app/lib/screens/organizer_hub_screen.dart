@@ -740,6 +740,14 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                         OutlinedButton.icon(
                           style: OutlinedButton.styleFrom(foregroundColor: AppColors.danger),
                           onPressed: () async {
+                            final okConfirm = await showConfirmDialog(
+                              context,
+                              title: 'Delete Tournament?',
+                              message: 'Remove "${t.name}" permanently? This cannot be undone.',
+                              confirmLabel: 'Delete',
+                              isDanger: true,
+                            );
+                            if (!okConfirm) return;
                             final ok = await SupabaseService.instance.deleteTournament(t.id);
                             if (ok) {
                               _snack('Tournament deleted');
@@ -900,6 +908,14 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                                 IconButton(
                                   tooltip: 'Delete Team Entry',
                                   onPressed: () async {
+                                    final okConfirm = await showConfirmDialog(
+                                      context,
+                                      title: 'Delete Team Entry?',
+                                      message: 'Remove "${r.teamName}" from this tournament?',
+                                      confirmLabel: 'Delete',
+                                      isDanger: true,
+                                    );
+                                    if (!okConfirm) return;
                                     await SupabaseService.instance.deleteRegistration(r.id);
                                     _snack('Team registration removed');
                                     _load(silent: true);
@@ -1202,6 +1218,14 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                           if (isLive)
                             OutlinedButton.icon(
                               onPressed: () async {
+                                final okConfirm = await showConfirmDialog(
+                                  context,
+                                  title: 'End Match?',
+                                  message: 'Mark "${m.teamAName} vs ${m.teamBName}" as completed and stop any active YouTube Live stream?',
+                                  confirmLabel: 'End Match',
+                                  isDanger: true,
+                                );
+                                if (!okConfirm) return;
                                 await SupabaseService.instance.updateMatch(m.id, {'status': 'completed'});
                                 http.post(
                                   Uri.parse('${SupabaseConfig.webBaseUrl}/api/youtube/stop'),
@@ -1217,6 +1241,82 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                               icon: const Icon(Icons.flag_outlined, size: 14),
                               label: const Text('End Match'),
                             ),
+                          OutlinedButton.icon(
+                            onPressed: () {
+                              final teamACtrl = TextEditingController(text: m.teamAName);
+                              final teamBCtrl = TextEditingController(text: m.teamBName);
+                              final oversCtrl = TextEditingController(text: '${m.overs}');
+                              String stVal = ['scheduled', 'in_progress', 'completed'].contains(m.status) ? m.status : 'scheduled';
+                              showDialog<void>(
+                                context: context,
+                                builder: (ctx) => StatefulBuilder(
+                                  builder: (ctx, setDlg) => AlertDialog(
+                                    title: const Text('Edit Fixture', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+                                    content: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        TextField(controller: teamACtrl, decoration: const InputDecoration(labelText: 'Team A')),
+                                        const SizedBox(height: 8),
+                                        TextField(controller: teamBCtrl, decoration: const InputDecoration(labelText: 'Team B')),
+                                        const SizedBox(height: 8),
+                                        TextField(controller: oversCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Overs')),
+                                        const SizedBox(height: 8),
+                                        DropdownButtonFormField<String>(
+                                          value: stVal,
+                                          decoration: const InputDecoration(labelText: 'Status'),
+                                          items: const [
+                                            DropdownMenuItem(value: 'scheduled', child: Text('Scheduled')),
+                                            DropdownMenuItem(value: 'in_progress', child: Text('Live / In Progress')),
+                                            DropdownMenuItem(value: 'completed', child: Text('Completed')),
+                                          ],
+                                          onChanged: (v) {
+                                            if (v != null) setDlg(() => stVal = v);
+                                          },
+                                        ),
+                                      ],
+                                    ),
+                                    actions: [
+                                      TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+                                      ElevatedButton(
+                                        onPressed: () async {
+                                          final ok = await SupabaseService.instance.updateMatch(m.id, {
+                                            'round_name': '${teamACtrl.text.trim()} vs ${teamBCtrl.text.trim()}',
+                                            'overs': int.tryParse(oversCtrl.text.trim()) ?? m.overs,
+                                            'status': stVal,
+                                          });
+                                          if (!ctx.mounted) return;
+                                          Navigator.pop(ctx);
+                                          _snack(ok ? 'Fixture updated!' : 'Update failed.');
+                                          if (ok) _load(silent: true);
+                                        },
+                                        child: const Text('Save'),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                            icon: const Icon(Icons.edit_outlined, size: 14),
+                            label: const Text('Edit'),
+                          ),
+                          OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(foregroundColor: AppColors.danger),
+                            onPressed: () async {
+                              final okConfirm = await showConfirmDialog(
+                                context,
+                                title: 'Delete Fixture?',
+                                message: 'Delete "${m.teamAName} vs ${m.teamBName}" permanently?',
+                                confirmLabel: 'Delete',
+                                isDanger: true,
+                              );
+                              if (!okConfirm) return;
+                              final ok = await SupabaseService.instance.deleteMatch(m.id);
+                              _snack(ok ? 'Fixture deleted!' : 'Could not delete fixture.');
+                              if (ok) _load(silent: true);
+                            },
+                            icon: const Icon(Icons.delete_outline, size: 14),
+                            label: const Text('Delete'),
+                          ),
                           ElevatedButton.icon(
                             style: ElevatedButton.styleFrom(backgroundColor: AppColors.danger),
                             onPressed: () => _launchInAppYouTubeLive(m),
@@ -1400,6 +1500,14 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                         const SizedBox(width: 8),
                         OutlinedButton(
                           onPressed: () async {
+                            final okConfirm = await showConfirmDialog(
+                              context,
+                              title: 'Revoke Scorer Access?',
+                              message: 'Remove "${s.name}" (${s.username}) from Ground Scorers?',
+                              confirmLabel: 'Revoke',
+                              isDanger: true,
+                            );
+                            if (!okConfirm) return;
                             await SupabaseService.instance.deleteAccount(s.id);
                             _load(silent: true);
                           },

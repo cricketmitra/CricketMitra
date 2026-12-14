@@ -30,6 +30,34 @@ Color adaptiveHeading(BuildContext context) {
   return Theme.of(context).brightness == Brightness.dark ? AppColors.gold : AppColors.emeraldDark;
 }
 
+Future<bool> showConfirmDialog(
+  BuildContext context, {
+  required String title,
+  required String message,
+  String confirmLabel = 'Confirm',
+  bool isDanger = false,
+}) async {
+  final res = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+      content: Text(message, style: const TextStyle(fontSize: 13)),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, false),
+          child: const Text('Cancel'),
+        ),
+        ElevatedButton(
+          style: isDanger ? ElevatedButton.styleFrom(backgroundColor: AppColors.danger) : null,
+          onPressed: () => Navigator.pop(ctx, true),
+          child: Text(confirmLabel),
+        ),
+      ],
+    ),
+  );
+  return res == true;
+}
+
 class AppColors {
   static const Color emeraldDark = Color(0xFF102D24);
   static const Color emerald = Color(0xFF16A36A);

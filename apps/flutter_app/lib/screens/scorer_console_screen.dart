@@ -1046,7 +1046,17 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                 label: const Text('Undo Ball'),
               ),
               OutlinedButton.icon(
-                onPressed: () {
+                onPressed: () async {
+                  final nextLabel = _innings == 1 ? 'Start 2nd Innings' : 'Start Super Over';
+                  final confirmed = await showConfirmDialog(
+                    context,
+                    title: '$nextLabel?',
+                    message: _innings == 1
+                        ? 'This will close the 1st innings at $_runs/$_wickets and set target ${_runs + 1}.'
+                        : 'This will start a Super Over for this match.',
+                    confirmLabel: nextLabel,
+                  );
+                  if (!confirmed || !mounted) return;
                   setState(() {
                     if (_innings == 1) {
                       _target = _runs + 1;

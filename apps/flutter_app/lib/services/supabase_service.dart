@@ -564,6 +564,18 @@ class SupabaseService {
     }
   }
 
+  Future<bool> deleteMatch(String id) async {
+    try {
+      final res = await http.delete(
+        Uri.parse('${SupabaseConfig.url}/rest/v1/matches?id=eq.${Uri.encodeComponent(id)}'),
+        headers: _headers,
+      );
+      return res.statusCode < 300;
+    } catch (_) {
+      return false;
+    }
+  }
+
   // ==================== REGISTRATIONS ====================
 
   Future<List<RegistrationModel>> fetchRegistrations() async {

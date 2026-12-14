@@ -247,6 +247,14 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                         if (!t.isRejected)
                           OutlinedButton(
                             onPressed: () async {
+                              final okConfirm = await showConfirmDialog(
+                                context,
+                                title: 'Reject Tournament?',
+                                message: 'Mark "${t.name}" as Rejected / Cancelled?',
+                                confirmLabel: 'Reject',
+                                isDanger: true,
+                              );
+                              if (!okConfirm) return;
                               final nextDetails = Map<String, dynamic>.from(t.prizeDetails)..['approval_state'] = 'rejected';
                               await SupabaseService.instance.updateTournament(t.id, {'status': 'cancelled', 'prize_details': nextDetails});
                               _load();
@@ -259,6 +267,14 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                         ),
                         OutlinedButton(
                           onPressed: () async {
+                            final okConfirm = await showConfirmDialog(
+                              context,
+                              title: 'Delete Tournament?',
+                              message: 'Permanently delete "${t.name}"?',
+                              confirmLabel: 'Delete',
+                              isDanger: true,
+                            );
+                            if (!okConfirm) return;
                             await SupabaseService.instance.deleteTournament(t.id);
                             _load();
                           },
@@ -362,6 +378,14 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                           ),
                         OutlinedButton(
                           onPressed: () async {
+                            final okConfirm = await showConfirmDialog(
+                              context,
+                              title: 'Delete Account?',
+                              message: 'Permanently delete "${acc.name}" (${acc.username})?',
+                              confirmLabel: 'Delete',
+                              isDanger: true,
+                            );
+                            if (!okConfirm) return;
                             await SupabaseService.instance.deleteAccount(acc.id);
                             _load();
                           },
@@ -458,7 +482,18 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                       ),
                       if (_ytConnected)
                         OutlinedButton.icon(
-                          onPressed: _ytLoading ? null : _disconnectYouTube,
+                          onPressed: _ytLoading
+                              ? null
+                              : () async {
+                                  final okConfirm = await showConfirmDialog(
+                                    context,
+                                    title: 'Disconnect YouTube Channel?',
+                                    message: 'Organizers & Admins will not be able to Go Live until you reconnect a YouTube channel.',
+                                    confirmLabel: 'Disconnect',
+                                    isDanger: true,
+                                  );
+                                  if (okConfirm) _disconnectYouTube();
+                                },
                           icon: const Icon(Icons.link_off_rounded, size: 16, color: AppColors.danger),
                           label: const Text('Disconnect', style: TextStyle(color: AppColors.danger)),
                         ),
@@ -485,6 +520,14 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                                   ),
                                   OutlinedButton.icon(
                                     onPressed: () async {
+                                      final okConfirm = await showConfirmDialog(
+                                        context,
+                                        title: 'Force Stop Live Stream?',
+                                        message: 'Immediately end the YouTube Live broadcast for "${m.teamAName} vs ${m.teamBName}"?',
+                                        confirmLabel: 'Force Stop',
+                                        isDanger: true,
+                                      );
+                                      if (!okConfirm) return;
                                       await http.post(
                                         Uri.parse('${SupabaseConfig.webBaseUrl}/api/youtube/stop'),
                                         headers: {'Content-Type': 'application/json'},
