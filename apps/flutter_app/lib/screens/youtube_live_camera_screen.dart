@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 import 'package:apivideo_live_stream/apivideo_live_stream.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -485,7 +484,7 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                   decoration: BoxDecoration(
-                                    color: AppColors.amber,
+                                    color: const Color(0xFFF59E0B),
                                     borderRadius: BorderRadius.circular(4),
                                   ),
                                   child: Text(
