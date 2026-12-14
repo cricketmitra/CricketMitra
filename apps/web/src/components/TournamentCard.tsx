@@ -1,9 +1,9 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import { Tournament } from '@cricketmitra/shared';
-import { Calendar, MapPin, Trophy, Users, ArrowRight, Award } from 'lucide-react';
+import { Calendar, MapPin, Users, ArrowRight, Award, Maximize2, X } from 'lucide-react';
 import { formatDateDMY } from '../lib/dateUtils';
 
 interface TournamentCardProps {
@@ -11,6 +11,7 @@ interface TournamentCardProps {
 }
 
 export default function TournamentCard({ tournament }: TournamentCardProps) {
+  const [posterOpen, setPosterOpen] = useState(false);
   const getStatusBadge = (status: Tournament['status']) => {
     switch (status) {
       case 'ongoing':
@@ -66,37 +67,93 @@ export default function TournamentCard({ tournament }: TournamentCardProps) {
   return (
     <div className="bg-white rounded-xl border-2 border-slate-200 shadow-sm hover:shadow-lg hover:border-[#16A36A] transition-all duration-200 overflow-hidden flex flex-col justify-between group">
       <div>
-        {/* Boxy Top Banner */}
-        <Link href={`/tournament/${tournament.slug}`} className="block relative h-36 bg-gradient-to-br from-[#091E16] via-[#102D24] to-[#163F33] overflow-hidden border-b border-slate-200">
-          {hasBanner && (
-            <img
-              src={tournament.banner_url!}
-              alt={`${tournament.name} banner`}
-              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-            />
+        {/* Responsive Full Poster Container (object-contain, no text overlap) */}
+        <div className="relative aspect-[16/9] w-full bg-[#091E16] overflow-hidden border-b border-slate-200">
+          {hasBanner ? (
+            <button
+              type="button"
+              onClick={() => setPosterOpen(true)}
+              aria-label={`Preview ${tournament.name} poster`}
+              className="w-full h-full block cursor-zoom-in focus:outline-none"
+            >
+              <img
+                src={tournament.banner_url!}
+                alt={`${tournament.name} poster`}
+                loading="lazy"
+                decoding="async"
+                className="w-full h-full object-contain"
+              />
+            </button>
+          ) : (
+            <Link
+              href={`/tournament/${tournament.slug}`}
+              className="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#091E16] via-[#102D24] to-[#163F33]"
+            >
+              <span className="text-xs font-extrabold uppercase tracking-widest text-emerald-200/70">
+                CricketMitra Tournament
+              </span>
+            </Link>
           )}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-transparent" />
-          <div className="absolute top-3 left-3">{getStatusBadge(tournament.status)}</div>
-          <div className="absolute top-3 right-3 bg-black/70 backdrop-blur-xs text-white text-[10px] font-extrabold px-2.5 py-1 rounded border border-white/15">
+          <div className="absolute top-2.5 left-2.5 pointer-events-none">{getStatusBadge(tournament.status)}</div>
+          <div className="absolute top-2.5 right-2.5 bg-black/75 backdrop-blur-xs text-white text-[10px] font-extrabold px-2.5 py-1 rounded border border-white/15 pointer-events-none">
             {tournament.overs || 10} Ov • {ballLabel}
           </div>
-          <div className="absolute bottom-3 left-3 right-3 flex items-center gap-2.5">
-            {hasLogo ? (
-              <img
-                src={tournament.logo_url!}
-                alt={`${tournament.name} logo`}
-                className="w-10 h-10 rounded-lg object-cover border-2 border-[#F4B942] bg-white shrink-0 shadow"
-              />
-            ) : (
-              <div className="w-10 h-10 rounded-lg bg-[#F4B942] text-[#102D24] font-black text-sm flex items-center justify-center shrink-0 border-2 border-white shadow">
-                {(tournament.name || 'T')[0]}
-              </div>
-            )}
-            <h3 className="text-base font-black text-white drop-shadow line-clamp-1">
-              {tournament.name}
-            </h3>
-          </div>
+          {hasBanner && (
+            <button
+              type="button"
+              onClick={() => setPosterOpen(true)}
+              aria-label="Expand poster"
+              className="absolute bottom-2 right-2 p-1.5 rounded-lg bg-black/65 hover:bg-black/85 text-white border border-white/20 transition-colors"
+            >
+              <Maximize2 size={13} />
+            </button>
+          )}
+        </div>
+
+        {/* Tournament Heading Immediately Below Poster */}
+        <Link
+          href={`/tournament/${tournament.slug}`}
+          className="px-4 py-3 border-b border-slate-200 flex items-center gap-2.5 hover:bg-slate-50 transition-colors"
+        >
+          {hasLogo ? (
+            <img
+              src={tournament.logo_url!}
+              alt={`${tournament.name} logo`}
+              loading="lazy"
+              decoding="async"
+              className="w-10 h-10 rounded-lg object-cover border-2 border-[#F4B942] bg-white shrink-0 shadow-xs"
+            />
+          ) : (
+            <div className="w-10 h-10 rounded-lg bg-[#F4B942] text-[#102D24] font-black text-sm flex items-center justify-center shrink-0 border-2 border-emerald-900/10 shadow-xs">
+              {(tournament.name || 'T')[0]}
+            </div>
+          )}
+          <h3 className="text-base font-black text-[#102D24] leading-snug line-clamp-2">
+            {tournament.name}
+          </h3>
         </Link>
+
+        {posterOpen && hasBanner && (
+          <div
+            className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4"
+            onClick={() => setPosterOpen(false)}
+          >
+            <button
+              type="button"
+              onClick={() => setPosterOpen(false)}
+              aria-label="Close poster preview"
+              className="absolute top-4 right-4 p-2 rounded-full bg-white/15 hover:bg-white/25 text-white"
+            >
+              <X size={20} />
+            </button>
+            <img
+              src={tournament.banner_url!}
+              alt={`${tournament.name} full poster`}
+              className="max-w-full max-h-[90vh] object-contain rounded-lg shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            />
+          </div>
+        )}
 
         {/* Boxy 3-Cell Prize & Entry Grid */}
         <div className="grid grid-cols-3 border-b border-slate-200 bg-slate-50/80 text-center">

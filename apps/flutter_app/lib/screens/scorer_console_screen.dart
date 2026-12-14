@@ -550,6 +550,14 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                       SnackBar(content: Text(ok ? 'Match Result Saved: $fullResult' : 'Could not update match')),
                     );
                     if (ok) {
+                      http.post(
+                        Uri.parse('${SupabaseConfig.webBaseUrl}/api/youtube/stop'),
+                        headers: {'Content-Type': 'application/json'},
+                        body: jsonEncode({
+                          'matchId': m.id,
+                          'stoppedBy': AuthService.instance.user.username,
+                        }),
+                      ).catchError((_) => http.Response('', 500));
                       setState(() => _active = null);
                       _load();
                     }
@@ -572,18 +580,21 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       const SnackBar(content: Text('Connecting to YouTube Live Broadcast API...')),
     );
     try {
+      final user = AuthService.instance.user;
+      final isAdmin = user.role == UserRole.admin;
       final res = await http.post(
         Uri.parse('${SupabaseConfig.webBaseUrl}/api/youtube/broadcast'),
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({
           'matchId': m.id,
           'title': '${m.teamAName} vs ${m.teamBName} • Live Cricket',
+          'startedByEmail': user.username,
+          'startedByRole': user.role.name,
         }),
       );
       final data = jsonDecode(res.body);
       if (!mounted) return;
       if (data['needsConnect'] == true && data['connectUrl'] != null) {
-        final isAdmin = AuthService.instance.user.role == UserRole.admin;
         if (isAdmin) {
           launchUrl(Uri.parse(data['connectUrl'].toString()), mode: LaunchMode.externalApplication);
         } else {
@@ -615,10 +626,12 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                 const Text('YouTube Live Stream Ready!', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.emeraldDark)),
                 const SizedBox(height: 8),
                 SelectableText('Watch URL: ${data['watchUrl'] ?? ''}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 6),
-                SelectableText('RTMP URL: ${data['rtmpUrl'] ?? ''}', style: const TextStyle(fontSize: 11)),
-                const SizedBox(height: 6),
-                SelectableText('Stream Key: ${data['streamKey'] ?? ''}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                if (isAdmin) ...[
+                  const SizedBox(height: 6),
+                  SelectableText('RTMP URL: ${data['rtmpUrl'] ?? ''}', style: const TextStyle(fontSize: 11)),
+                  const SizedBox(height: 6),
+                  SelectableText('Stream Key: ${data['streamKey'] ?? ''}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                ],
                 const SizedBox(height: 12),
                 SizedBox(
                   width: double.infinity,
@@ -643,16 +656,18 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                     label: const Text('Open In-App Live Camera'),
                   ),
                 ),
-                const SizedBox(height: 8),
-                OutlinedButton.icon(
-                  onPressed: () {
-                    Clipboard.setData(ClipboardData(text: data['streamKey']?.toString() ?? ''));
-                    Navigator.pop(ctx);
-                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Stream Key copied!')));
-                  },
-                  icon: const Icon(Icons.copy, size: 16),
-                  label: const Text('Copy Stream Key'),
-                ),
+                if (isAdmin) ...[
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      Clipboard.setData(ClipboardData(text: data['streamKey']?.toString() ?? ''));
+                      Navigator.pop(ctx);
+                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Stream Key copied!')));
+                    },
+                    icon: const Icon(Icons.copy, size: 16),
+                    label: const Text('Copy Stream Key'),
+                  ),
+                ],
               ],
             ),
           ),

@@ -27,6 +27,7 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
   bool _ytLoading = false;
   bool _ytConnected = false;
   String _ytChannelTitle = '';
+  Set<String> _ytBlockedUsers = {};
 
   @override
   void initState() {
@@ -58,13 +59,25 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
   Future<void> _loadYouTubeStatus() async {
     if (mounted) setState(() => _ytLoading = true);
     try {
-      final res = await http.get(Uri.parse('${SupabaseConfig.webBaseUrl}/api/youtube/status'));
-      if (res.statusCode < 300) {
-        final data = jsonDecode(res.body);
+      final results = await Future.wait([
+        http.get(Uri.parse('${SupabaseConfig.webBaseUrl}/api/youtube/status')),
+        http.get(Uri.parse('${SupabaseConfig.webBaseUrl}/api/youtube/permissions')),
+      ]);
+      if (results[0].statusCode < 300) {
+        final data = jsonDecode(results[0].body);
         if (mounted) {
           setState(() {
             _ytConnected = data['connected'] == true;
             _ytChannelTitle = data['channelTitle']?.toString() ?? '';
+          });
+        }
+      }
+      if (results[1].statusCode < 300) {
+        final pData = jsonDecode(results[1].body);
+        final list = pData['blocked'];
+        if (mounted && list is List) {
+          setState(() {
+            _ytBlockedUsers = list.map((e) => e.toString().toLowerCase()).toSet();
           });
         }
       }
@@ -311,6 +324,42 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                           },
                           child: Text(acc.status == 'active' ? 'Deactivate' : 'Activate'),
                         ),
+                        if (['organizer', 'scorer'].contains(acc.role))
+                          OutlinedButton.icon(
+                            onPressed: () async {
+                              final uname = acc.username.toLowerCase();
+                              final currentlyBlocked = _ytBlockedUsers.contains(uname);
+                              final nextAllowed = currentlyBlocked;
+                              await http.post(
+                                Uri.parse('${SupabaseConfig.webBaseUrl}/api/youtube/permissions'),
+                                headers: {'Content-Type': 'application/json'},
+                                body: jsonEncode({'username': uname, 'allowed': nextAllowed}),
+                              );
+                              if (!mounted) return;
+                              setState(() {
+                                if (nextAllowed) {
+                                  _ytBlockedUsers.remove(uname);
+                                } else {
+                                  _ytBlockedUsers.add(uname);
+                                }
+                              });
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text('${acc.name}: YouTube Live ${nextAllowed ? "Allowed" : "Blocked"}')),
+                              );
+                            },
+                            icon: Icon(
+                              _ytBlockedUsers.contains(acc.username.toLowerCase()) ? Icons.videocam_off_outlined : Icons.live_tv_rounded,
+                              size: 14,
+                              color: _ytBlockedUsers.contains(acc.username.toLowerCase()) ? AppColors.danger : AppColors.emerald,
+                            ),
+                            label: Text(
+                              _ytBlockedUsers.contains(acc.username.toLowerCase()) ? 'YT: Blocked' : 'YT: Allowed',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: _ytBlockedUsers.contains(acc.username.toLowerCase()) ? AppColors.danger : AppColors.emeraldDark,
+                              ),
+                            ),
+                          ),
                         OutlinedButton(
                           onPressed: () async {
                             await SupabaseService.instance.deleteAccount(acc.id);
@@ -413,6 +462,45 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                         ),
                     ],
                   ),
+                  if (_matches.any((m) => m.status == 'live' && (m.youtubeLiveUrl ?? '').isNotEmpty)) ...[
+                    const SizedBox(height: 10),
+                    const Divider(),
+                    const Text('Active YouTube Live Streams', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 6),
+                    ..._matches
+                        .where((m) => m.status == 'live' && (m.youtubeLiveUrl ?? '').isNotEmpty)
+                        .map((m) => Padding(
+                              padding: const EdgeInsets.only(bottom: 6),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      '${m.teamAName} vs ${m.teamBName}',
+                                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  OutlinedButton.icon(
+                                    onPressed: () async {
+                                      await http.post(
+                                        Uri.parse('${SupabaseConfig.webBaseUrl}/api/youtube/stop'),
+                                        headers: {'Content-Type': 'application/json'},
+                                        body: jsonEncode({'matchId': m.id, 'stoppedBy': 'admin'}),
+                                      );
+                                      if (!context.mounted) return;
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(content: Text('Force stopped YouTube Live for ${m.teamAName} vs ${m.teamBName}')),
+                                      );
+                                      _load();
+                                    },
+                                    icon: const Icon(Icons.stop_circle_outlined, size: 14, color: AppColors.danger),
+                                    label: const Text('Force Stop', style: TextStyle(fontSize: 11, color: AppColors.danger)),
+                                  ),
+                                ],
+                              ),
+                            )),
+                  ],
                 ],
               ),
             ),

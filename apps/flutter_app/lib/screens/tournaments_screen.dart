@@ -1053,9 +1053,23 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
           ),
           if (_hasValidImg(t.bannerUrl)) ...[
             const SizedBox(height: 8),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(16),
-              child: Image.network(t.bannerUrl!, height: 170, width: double.infinity, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+            GestureDetector(
+              onTap: () => _showFullPosterDialog(t.name, t.bannerUrl!),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: AspectRatio(
+                  aspectRatio: 16 / 9,
+                  child: Container(
+                    color: const Color(0xFF091E16),
+                    child: Image.network(
+                      t.bannerUrl!,
+                      fit: BoxFit.contain,
+                      cacheWidth: 1080,
+                      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                    ),
+                  ),
+                ),
+              ),
             ),
           ],
           const SizedBox(height: 10),
@@ -1313,80 +1327,93 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
                                   // Boxy Top Banner + Logo Crest
                                   Stack(
                                     children: [
-                                      Container(
-                                        height: 126,
-                                        width: double.infinity,
-                                        decoration: const BoxDecoration(
-                                          gradient: LinearGradient(
-                                            colors: [AppColors.emeraldDark, Color(0xFF163F33)],
-                                            begin: Alignment.topLeft,
-                                            end: Alignment.bottomRight,
-                                          ),
-                                        ),
-                                        child: _hasValidImg(t.bannerUrl)
-                                            ? Image.network(
-                                                t.bannerUrl!,
-                                                fit: BoxFit.cover,
-                                                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                                              )
-                                            : null,
-                                      ),
-                                      Container(
-                                        height: 126,
-                                        decoration: const BoxDecoration(
-                                          gradient: LinearGradient(
-                                            colors: [Colors.transparent, Colors.black87],
-                                            begin: Alignment.topCenter,
-                                            end: Alignment.bottomCenter,
-                                          ),
-                                        ),
-                                      ),
-                                      Positioned(
-                                        top: 10,
-                                        left: 10,
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                          decoration: BoxDecoration(
-                                            color: t.isPendingApproval
-                                                ? const Color(0xFFFEF3C7)
-                                                : t.isRejected
-                                                    ? const Color(0xFFFEE2E2)
-                                                    : AppColors.gold,
-                                            borderRadius: BorderRadius.circular(6),
-                                          ),
-                                          child: Text(
-                                            t.statusLabel,
-                                            style: TextStyle(
-                                              fontSize: 9,
-                                              fontWeight: FontWeight.w900,
-                                              color: t.isPendingApproval
-                                                  ? AppColors.warning
-                                                  : t.isRejected
-                                                      ? AppColors.danger
-                                                      : AppColors.emeraldDark,
+                                      Stack(
+                                        children: [
+                                          AspectRatio(
+                                            aspectRatio: 16 / 9,
+                                            child: Container(
+                                              width: double.infinity,
+                                              color: const Color(0xFF091E16),
+                                              child: _hasValidImg(t.bannerUrl)
+                                                  ? GestureDetector(
+                                                      onTap: () => _showFullPosterDialog(t.name, t.bannerUrl!),
+                                                      child: Image.network(
+                                                        t.bannerUrl!,
+                                                        fit: BoxFit.contain,
+                                                        cacheWidth: 900,
+                                                        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                                                      ),
+                                                    )
+                                                  : const Center(
+                                                      child: Text(
+                                                        'CRICKETMITRA TOURNAMENT',
+                                                        style: TextStyle(color: Colors.white54, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.2),
+                                                      ),
+                                                    ),
                                             ),
                                           ),
-                                        ),
-                                      ),
-                                      Positioned(
-                                        top: 10,
-                                        right: 10,
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                          decoration: BoxDecoration(
-                                            color: Colors.black.withValues(alpha: 0.7),
-                                            borderRadius: BorderRadius.circular(6),
+                                          Positioned(
+                                            top: 10,
+                                            left: 10,
+                                            child: Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                              decoration: BoxDecoration(
+                                                color: t.isPendingApproval
+                                                    ? const Color(0xFFFEF3C7)
+                                                    : t.isRejected
+                                                        ? const Color(0xFFFEE2E2)
+                                                        : AppColors.gold,
+                                                borderRadius: BorderRadius.circular(6),
+                                              ),
+                                              child: Text(
+                                                t.statusLabel,
+                                                style: TextStyle(
+                                                  fontSize: 9,
+                                                  fontWeight: FontWeight.w900,
+                                                  color: t.isPendingApproval
+                                                      ? AppColors.warning
+                                                      : t.isRejected
+                                                          ? AppColors.danger
+                                                          : AppColors.emeraldDark,
+                                                ),
+                                              ),
+                                            ),
                                           ),
-                                          child: Text(
-                                            '${t.overs} Ov',
-                                            style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Colors.white),
+                                          Positioned(
+                                            top: 10,
+                                            right: 10,
+                                            child: Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                              decoration: BoxDecoration(
+                                                color: Colors.black.withValues(alpha: 0.75),
+                                                borderRadius: BorderRadius.circular(6),
+                                              ),
+                                              child: Text(
+                                                '${t.overs} Ov',
+                                                style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Colors.white),
+                                              ),
+                                            ),
                                           ),
-                                        ),
+                                          if (_hasValidImg(t.bannerUrl))
+                                            Positioned(
+                                              bottom: 8,
+                                              right: 8,
+                                              child: GestureDetector(
+                                                onTap: () => _showFullPosterDialog(t.name, t.bannerUrl!),
+                                                child: Container(
+                                                  padding: const EdgeInsets.all(5),
+                                                  decoration: BoxDecoration(
+                                                    color: Colors.black.withValues(alpha: 0.65),
+                                                    borderRadius: BorderRadius.circular(6),
+                                                  ),
+                                                  child: const Icon(Icons.fullscreen_rounded, color: Colors.white, size: 16),
+                                                ),
+                                              ),
+                                            ),
+                                        ],
                                       ),
-                                      Positioned(
-                                        bottom: 10,
-                                        left: 10,
-                                        right: 10,
+                                      Padding(
+                                        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
                                         child: Row(
                                           children: [
                                             Container(
@@ -1395,20 +1422,20 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
                                               decoration: BoxDecoration(
                                                 color: AppColors.gold,
                                                 borderRadius: BorderRadius.circular(8),
-                                                border: Border.all(color: Colors.white, width: 1.5),
+                                                border: Border.all(color: AppColors.emeraldDark.withValues(alpha: 0.15), width: 1.5),
                                               ),
                                               clipBehavior: Clip.antiAlias,
                                               child: _hasValidImg(t.logoUrl)
-                                                  ? Image.network(t.logoUrl!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Center(child: Text(t.name.isNotEmpty ? t.name[0] : 'T', style: const TextStyle(fontWeight: FontWeight.w900, color: AppColors.emeraldDark))))
+                                                  ? Image.network(t.logoUrl!, fit: BoxFit.cover, cacheWidth: 160, errorBuilder: (_, __, ___) => Center(child: Text(t.name.isNotEmpty ? t.name[0] : 'T', style: const TextStyle(fontWeight: FontWeight.w900, color: AppColors.emeraldDark))))
                                                   : Center(child: Text(t.name.isNotEmpty ? t.name[0].toUpperCase() : 'T', style: const TextStyle(fontWeight: FontWeight.w900, color: AppColors.emeraldDark))),
                                             ),
                                             const SizedBox(width: 10),
                                             Expanded(
                                               child: Text(
                                                 t.name,
-                                                maxLines: 1,
+                                                maxLines: 2,
                                                 overflow: TextOverflow.ellipsis,
-                                                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: Colors.white),
+                                                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: adaptiveHeading(context)),
                                               ),
                                             ),
                                           ],
@@ -1539,6 +1566,49 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  void _showFullPosterDialog(String title, String imageUrl) {
+    showDialog<void>(
+      context: context,
+      barrierColor: Colors.black87,
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.all(12),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            InteractiveViewer(
+              minScale: 0.8,
+              maxScale: 4.0,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Image.network(imageUrl, fit: BoxFit.contain),
+              ),
+            ),
+            Positioned(
+              top: 6,
+              right: 6,
+              child: IconButton(
+                style: IconButton.styleFrom(backgroundColor: Colors.black54),
+                icon: const Icon(Icons.close_rounded, color: Colors.white),
+                onPressed: () => Navigator.pop(ctx),
+              ),
+            ),
+            Positioned(
+              bottom: 10,
+              left: 16,
+              right: 16,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(8)),
+                child: Text(title, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13)),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

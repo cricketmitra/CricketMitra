@@ -12,6 +12,10 @@ export async function POST(req: Request) {
     const body = await req.json();
     const matchId = String(body?.matchId || '').trim();
     const title = String(body?.title || 'CricketMitra Live Match').trim().slice(0, 95);
+    const startedByEmail = String(body?.startedByEmail || '').trim().toLowerCase();
+    const startedByRole = String(body?.startedByRole || '').trim().toLowerCase();
+    const tournamentNameInput = String(body?.tournamentName || '').trim();
+
     if (!matchId) {
       return NextResponse.json({ success: false, error: 'matchId is required' }, { status: 400 });
     }
@@ -40,6 +44,27 @@ export async function POST(req: Request) {
       'Content-Type': 'application/json',
     };
 
+    // Check Admin-controlled YouTube Live permission for non-admin users
+    if (startedByRole !== 'admin' && startedByEmail) {
+      const permRes = await fetch(
+        `${cfg.url}/rest/v1/platform_settings?key=eq.youtube_blocked_organizers&select=value&limit=1`,
+        { headers, cache: 'no-store' }
+      );
+      const permRows = permRes.ok ? await permRes.json() : [];
+      const blockedList: string[] = Array.isArray(permRows) && Array.isArray(permRows[0]?.value?.blocked)
+        ? permRows[0].value.blocked.map((x: any) => String(x).toLowerCase())
+        : [];
+      if (blockedList.includes(startedByEmail)) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: 'Your YouTube Live broadcast permission is currently disabled by Admin.',
+          },
+          { status: 403 }
+        );
+      }
+    }
+
     const tokRowRes = await fetch(
       `${cfg.url}/rest/v1/platform_settings?key=eq.youtube_oauth_tokens&select=value&limit=1`,
       { headers, cache: 'no-store' }
@@ -52,11 +77,53 @@ export async function POST(req: Request) {
           success: false,
           needsConnect: true,
           connectUrl: `${process.env.NEXT_PUBLIC_SITE_URL || 'https://cricketmitra.vercel.app'}/api/youtube/auth`,
-          error: 'YouTube channel not connected yet. Connect your YouTube channel once first.',
+          error: 'YouTube channel not connected yet. Only Admin can connect the official YouTube channel.',
         },
         { status: 401 }
       );
     }
+
+    // Fetch match & tournament info for auto-description
+    let tournamentName = tournamentNameInput;
+    let venueName = '';
+    try {
+      const mRes = await fetch(
+        `${cfg.url}/rest/v1/matches?id=eq.${encodeURIComponent(matchId)}&select=venue,tournament_id&limit=1`,
+        { headers, cache: 'no-store' }
+      );
+      const mRows = mRes.ok ? await mRes.json() : [];
+      if (Array.isArray(mRows) && mRows[0]) {
+        venueName = String(mRows[0].venue || '').trim();
+        if (!tournamentName && mRows[0].tournament_id) {
+          const tRes = await fetch(
+            `${cfg.url}/rest/v1/tournaments?id=eq.${encodeURIComponent(mRows[0].tournament_id)}&select=name&limit=1`,
+            { headers, cache: 'no-store' }
+          );
+          const tRows = tRes.ok ? await tRes.json() : [];
+          if (Array.isArray(tRows) && tRows[0]?.name) {
+            tournamentName = String(tRows[0].name).trim();
+          }
+        }
+      }
+    } catch {
+      // Ignore metadata enrichment failure
+    }
+
+    const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://cricketmitra.vercel.app').split(',')[0].trim();
+    const fullTitle = tournamentName
+      ? `${title.replace(' • Live Cricket', '')} | ${tournamentName}`.slice(0, 95)
+      : title;
+    const description = [
+      `Watch ${title} LIVE on CricketMitra!`,
+      tournamentName ? `Tournament: ${tournamentName}` : '',
+      venueName ? `Venue: ${venueName}` : '',
+      '',
+      `Live Ball-by-Ball Scorecard: ${siteUrl}/match/${matchId}`,
+      '',
+      '#CricketMitra #LiveCricket #LocalCricket #TennisBallCricket',
+    ]
+      .filter((line, idx, arr) => line !== '' || (idx > 0 && arr[idx - 1] !== ''))
+      .join('\n');
 
     // 1. Exchange refresh_token for access_token
     const refreshRes = await fetch('https://oauth2.googleapis.com/token', {
@@ -72,7 +139,7 @@ export async function POST(req: Request) {
     const refreshData = await refreshRes.json();
     const accessToken = refreshData.access_token;
     if (!refreshRes.ok || !accessToken) {
-      return NextResponse.json({ success: false, error: 'YouTube token expired. Reconnect YouTube channel.' }, { status: 401 });
+      return NextResponse.json({ success: false, error: 'YouTube token expired. Admin must reconnect YouTube channel.' }, { status: 401 });
     }
 
     const ytHeaders = {
@@ -88,7 +155,8 @@ export async function POST(req: Request) {
         headers: ytHeaders,
         body: JSON.stringify({
           snippet: {
-            title,
+            title: fullTitle,
+            description,
             scheduledStartTime: new Date().toISOString(),
           },
           status: {
@@ -117,7 +185,7 @@ export async function POST(req: Request) {
         method: 'POST',
         headers: ytHeaders,
         body: JSON.stringify({
-          snippet: { title: `${title} Stream` },
+          snippet: { title: `${fullTitle} Stream`.slice(0, 95) },
           cdn: {
             frameRate: '30fps',
             ingestionType: 'rtmp',
@@ -145,16 +213,32 @@ export async function POST(req: Request) {
     const rtmpUrl = ingestion.ingestionAddress || 'rtmp://a.rtmp.youtube.com/live2';
     const streamKey = ingestion.streamName || '';
 
-    // 5. Auto-save watchUrl on the match row
-    await fetch(`${cfg.url}/rest/v1/matches?id=eq.${encodeURIComponent(matchId)}`, {
-      method: 'PATCH',
-      headers,
-      body: JSON.stringify({
-        youtube_live_url: watchUrl,
-        youtube_stream_url: watchUrl,
-        updated_at: new Date().toISOString(),
+    // 5. Auto-save watchUrl on the match row & record audit log
+    await Promise.all([
+      fetch(`${cfg.url}/rest/v1/matches?id=eq.${encodeURIComponent(matchId)}`, {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify({
+          youtube_live_url: watchUrl,
+          youtube_stream_url: watchUrl,
+          updated_at: new Date().toISOString(),
+        }),
       }),
-    });
+      fetch(`${cfg.url}/rest/v1/audit_logs`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          action: 'YOUTUBE_BROADCAST_STARTED',
+          entity_type: 'match',
+          entity_id: matchId,
+          metadata: {
+            broadcastId: broadcast.id,
+            watchUrl,
+            startedBy: startedByEmail || startedByRole || 'official',
+          },
+        }),
+      }).catch(() => null),
+    ]);
 
     return NextResponse.json({
       success: true,

@@ -11,8 +11,6 @@ Future<void> hydrateThemeMode() async {
       appThemeMode.value = ThemeMode.dark;
     } else if (saved == 'light') {
       appThemeMode.value = ThemeMode.light;
-    } else if (prefs.containsKey('cm_dark_mode')) {
-      appThemeMode.value = (prefs.getBool('cm_dark_mode') ?? false) ? ThemeMode.dark : ThemeMode.light;
     } else {
       appThemeMode.value = ThemeMode.system;
     }

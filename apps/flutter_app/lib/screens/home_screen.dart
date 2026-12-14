@@ -633,28 +633,27 @@ class _HomeScreenState extends State<HomeScreen> {
                           children: [
                             Stack(
                               children: [
-                                Container(
-                                  height: 112,
-                                  width: double.infinity,
-                                  decoration: const BoxDecoration(
-                                    gradient: LinearGradient(
-                                      colors: [AppColors.emeraldDark, Color(0xFF163F33)],
-                                      begin: Alignment.topLeft,
-                                      end: Alignment.bottomRight,
-                                    ),
-                                  ),
-                                  child: _hasValidImg(t.bannerUrl)
-                                      ? Image.network(t.bannerUrl!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink())
-                                      : null,
-                                ),
-                                Container(
-                                  height: 112,
-                                  decoration: const BoxDecoration(
-                                    gradient: LinearGradient(
-                                      colors: [Colors.transparent, Colors.black87],
-                                      begin: Alignment.topCenter,
-                                      end: Alignment.bottomCenter,
-                                    ),
+                                AspectRatio(
+                                  aspectRatio: 16 / 9,
+                                  child: Container(
+                                    width: double.infinity,
+                                    color: const Color(0xFF091E16),
+                                    child: _hasValidImg(t.bannerUrl)
+                                        ? GestureDetector(
+                                            onTap: () => _showFullPosterDialog(t.name, t.bannerUrl!),
+                                            child: Image.network(
+                                              t.bannerUrl!,
+                                              fit: BoxFit.contain,
+                                              cacheWidth: 900,
+                                              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                                            ),
+                                          )
+                                        : const Center(
+                                            child: Text(
+                                              'CRICKETMITRA TOURNAMENT',
+                                              style: TextStyle(color: Colors.white54, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.1),
+                                            ),
+                                          ),
                                   ),
                                 ),
                                 Positioned(
@@ -675,33 +674,52 @@ class _HomeScreenState extends State<HomeScreen> {
                                     child: Text('${t.overs} Ov', style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: Colors.white)),
                                   ),
                                 ),
-                                Positioned(
-                                  bottom: 8,
-                                  left: 10,
-                                  right: 10,
-                                  child: Row(
-                                    children: [
-                                      Container(
-                                        width: 34,
-                                        height: 34,
+                                if (_hasValidImg(t.bannerUrl))
+                                  Positioned(
+                                    bottom: 8,
+                                    right: 8,
+                                    child: GestureDetector(
+                                      onTap: () => _showFullPosterDialog(t.name, t.bannerUrl!),
+                                      child: Container(
+                                        padding: const EdgeInsets.all(5),
                                         decoration: BoxDecoration(
-                                          color: AppColors.gold,
-                                          borderRadius: BorderRadius.circular(7),
-                                          border: Border.all(color: Colors.white, width: 1.4),
+                                          color: Colors.black.withValues(alpha: 0.65),
+                                          borderRadius: BorderRadius.circular(6),
                                         ),
-                                        clipBehavior: Clip.antiAlias,
-                                        child: _hasValidImg(t.logoUrl)
-                                            ? Image.network(t.logoUrl!, fit: BoxFit.cover)
-                                            : Center(child: Text(t.name.isNotEmpty ? t.name[0].toUpperCase() : 'T', style: const TextStyle(fontWeight: FontWeight.w900, color: AppColors.emeraldDark))),
+                                        child: const Icon(Icons.fullscreen_rounded, color: Colors.white, size: 15),
                                       ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: Text(t.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: Colors.white)),
-                                      ),
-                                    ],
+                                    ),
                                   ),
-                                ),
                               ],
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 34,
+                                    height: 34,
+                                    decoration: BoxDecoration(
+                                      color: AppColors.gold,
+                                      borderRadius: BorderRadius.circular(7),
+                                      border: Border.all(color: AppColors.emeraldDark.withValues(alpha: 0.15), width: 1.4),
+                                    ),
+                                    clipBehavior: Clip.antiAlias,
+                                    child: _hasValidImg(t.logoUrl)
+                                        ? Image.network(t.logoUrl!, fit: BoxFit.cover, cacheWidth: 140)
+                                        : Center(child: Text(t.name.isNotEmpty ? t.name[0].toUpperCase() : 'T', style: const TextStyle(fontWeight: FontWeight.w900, color: AppColors.emeraldDark))),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      t.name,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: adaptiveHeading(context)),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                             Container(
                               color: const Color(0xFFF8FAFC),
@@ -773,6 +791,49 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
         ],
+      ),
+    );
+  }
+
+  void _showFullPosterDialog(String title, String imageUrl) {
+    showDialog<void>(
+      context: context,
+      barrierColor: Colors.black87,
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.all(12),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            InteractiveViewer(
+              minScale: 0.8,
+              maxScale: 4.0,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Image.network(imageUrl, fit: BoxFit.contain),
+              ),
+            ),
+            Positioned(
+              top: 6,
+              right: 6,
+              child: IconButton(
+                style: IconButton.styleFrom(backgroundColor: Colors.black54),
+                icon: const Icon(Icons.close_rounded, color: Colors.white),
+                onPressed: () => Navigator.pop(ctx),
+              ),
+            ),
+            Positioned(
+              bottom: 10,
+              left: 16,
+              right: 16,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(8)),
+                child: Text(title, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13)),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

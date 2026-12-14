@@ -258,6 +258,7 @@ export default function UnifiedDashboardPage() {
   }
 
   const isOrganizerOrAdmin = session.role === 'organizer' || session.role === 'admin';
+  const isDualOrganizerCaptain = (session.assignedMatch || '').toLowerCase().includes('dual');
   const scorers = accounts.filter(
     (a) =>
       a.role === 'scorer' &&
@@ -670,19 +671,30 @@ export default function UnifiedDashboardPage() {
                           Web & Android App dono live database se sync hain.
                         </p>
                       </div>
-                      {isOrganizerOrAdmin && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSection('tournaments');
-                            setShowHostForm(true);
-                          }}
-                          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#16A36A] hover:bg-[#128254] text-white text-xs font-extrabold"
-                        >
-                          <Plus className="w-4 h-4" />
-                          <span>Host Tournament</span>
-                        </button>
-                      )}
+                      <div className="flex flex-wrap items-center gap-2">
+                        {(isDualOrganizerCaptain || session.role === 'team_manager') && (
+                          <Link
+                            href="/dashboard/team"
+                            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-[#102D24] text-xs font-extrabold"
+                          >
+                            <Users className="w-4 h-4" />
+                            <span>My Team &amp; Squad (Captain)</span>
+                          </Link>
+                        )}
+                        {isOrganizerOrAdmin && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSection('tournaments');
+                              setShowHostForm(true);
+                            }}
+                            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#16A36A] hover:bg-[#128254] text-white text-xs font-extrabold"
+                          >
+                            <Plus className="w-4 h-4" />
+                            <span>Host Tournament</span>
+                          </button>
+                        )}
+                      </div>
                     </div>
 
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -995,7 +1007,15 @@ export default function UnifiedDashboardPage() {
                           className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm flex flex-col justify-between gap-3"
                         >
                           {hasImg(t.banner_url) && (
-                            <img src={t.banner_url} alt={t.name} className="w-full h-28 object-cover border-b border-slate-100" />
+                            <div className="aspect-[16/9] w-full bg-[#091E16] border-b border-slate-100 overflow-hidden">
+                              <img
+                                src={t.banner_url}
+                                alt={t.name}
+                                loading="lazy"
+                                decoding="async"
+                                className="w-full h-full object-contain"
+                              />
+                            </div>
                           )}
                           <div className="p-5 pb-0 flex items-start gap-3">
                             {hasImg(t.logo_url) && (

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../core/supabase_config.dart';
@@ -10,6 +11,7 @@ import '../core/theme.dart';
 import '../models/models.dart';
 import '../services/auth_service.dart';
 import '../services/supabase_service.dart';
+import 'youtube_live_camera_screen.dart';
 
 class OrganizerHubScreen extends StatefulWidget {
   final String section; // org_overview | org_tournaments | org_approvals | org_matches | org_scorers | org_rules | org_ledger
@@ -1094,12 +1096,26 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                             OutlinedButton.icon(
                               onPressed: () async {
                                 await SupabaseService.instance.updateMatch(m.id, {'status': 'completed'});
+                                http.post(
+                                  Uri.parse('${SupabaseConfig.webBaseUrl}/api/youtube/stop'),
+                                  headers: {'Content-Type': 'application/json'},
+                                  body: jsonEncode({
+                                    'matchId': m.id,
+                                    'stoppedBy': AuthService.instance.user.username,
+                                  }),
+                                ).catchError((_) => http.Response('', 500));
                                 _snack('Match completed!');
                                 _load(silent: true);
                               },
                               icon: const Icon(Icons.flag_outlined, size: 14),
                               label: const Text('End Match'),
                             ),
+                          ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(backgroundColor: AppColors.danger),
+                            onPressed: () => _launchInAppYouTubeLive(m),
+                            icon: const Icon(Icons.live_tv_rounded, size: 14),
+                            label: const Text('Go Live'),
+                          ),
                           OutlinedButton.icon(
                             onPressed: () {
                               final url = '${SupabaseConfig.webBaseUrl}/match/${m.id}/overlay?transparent=1';
@@ -1126,6 +1142,52 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
         ],
       ),
     );
+  }
+
+  Future<void> _launchInAppYouTubeLive(MatchModel m) async {
+    _snack('Preparing YouTube Live broadcast...');
+    try {
+      final user = AuthService.instance.user;
+      final isAdmin = user.role == UserRole.admin;
+      final res = await http.post(
+        Uri.parse('${SupabaseConfig.webBaseUrl}/api/youtube/broadcast'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'matchId': m.id,
+          'title': '${m.teamAName} vs ${m.teamBName} • Live Cricket',
+          'startedByEmail': user.username,
+          'startedByRole': user.role.name,
+        }),
+      );
+      final data = jsonDecode(res.body);
+      if (!mounted) return;
+      if (data['needsConnect'] == true && data['connectUrl'] != null) {
+        if (isAdmin) {
+          launchUrl(Uri.parse(data['connectUrl'].toString()), mode: LaunchMode.externalApplication);
+        } else {
+          _snack('Only Admin can connect the official YouTube channel first.');
+        }
+        return;
+      }
+      if (res.statusCode < 300 && data['success'] == true) {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => YouTubeLiveCameraScreen(
+              match: m,
+              broadcastId: data['broadcastId']?.toString() ?? '',
+              rtmpUrl: data['rtmpUrl']?.toString() ?? 'rtmp://a.rtmp.youtube.com/live2',
+              streamKey: data['streamKey']?.toString() ?? '',
+              watchUrl: data['watchUrl']?.toString() ?? '',
+            ),
+          ),
+        );
+      } else {
+        _snack(data['error']?.toString() ?? 'Could not start YouTube Live.');
+      }
+    } catch (e) {
+      _snack('YouTube Live error: $e');
+    }
   }
 
   Widget _buildScorers() {

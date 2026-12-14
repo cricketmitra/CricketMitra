@@ -539,10 +539,10 @@ class _AppShellState extends State<AppShell> {
                   _navigateTab(1);
                 },
               ),
-              if (role == UserRole.captain || role == UserRole.player)
+              if (role == UserRole.captain || role == UserRole.player || user.hasDualRole)
                 _drawerTile(
                   icon: Icons.groups_rounded,
-                  label: 'My Teams',
+                  label: user.hasDualRole && role == UserRole.organizer ? 'My Team & Squad (Captain)' : 'My Teams',
                   selected: _activeRoute == 'captain_teams',
                   onTap: () {
                     Navigator.pop(context);

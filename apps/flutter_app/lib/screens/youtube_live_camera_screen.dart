@@ -46,6 +46,8 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
   bool _uploadingThumb = false;
   Uint8List? _thumbPreview;
   String? _error;
+  String _netLabel = 'Checking Net...';
+  bool _netGood = true;
 
   late MatchModel _liveMatch;
   Timer? _scoreTimer;
@@ -59,7 +61,36 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
     _applyLandscapeMode(true);
     _setKeepScreenOn(true);
     _initCamera();
+    _runSpeedCheck();
     _scoreTimer = Timer.periodic(const Duration(seconds: 4), (_) => _refreshScore());
+  }
+
+  Future<void> _runSpeedCheck() async {
+    if (mounted) setState(() => _netLabel = 'Checking Net...');
+    final sw = Stopwatch()..start();
+    try {
+      await http.get(Uri.parse('${SupabaseConfig.webBaseUrl}/api/youtube/status')).timeout(const Duration(seconds: 4));
+      sw.stop();
+      final ms = sw.elapsedMilliseconds;
+      final weak = ms > 1200;
+      if (mounted) {
+        setState(() {
+          _netGood = !weak;
+          _netLabel = weak ? 'Slow Net (${ms}ms) • 720p' : 'Fast Net (${ms}ms)';
+        });
+        if (weak && _is1080p && _controller != null) {
+          await _controller!.setVideoConfig(VideoConfig(bitrate: 2500000, resolution: Resolution.RESOLUTION_720, fps: 30));
+          if (mounted) setState(() => _is1080p = false);
+        }
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _netGood = false;
+          _netLabel = 'Weak Net';
+        });
+      }
+    }
   }
 
   Future<void> _applyLandscapeMode(bool landscape) async {
@@ -379,6 +410,13 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
                     icon: Icons.hd_rounded,
                     active: _is1080p,
                     onTap: _toggleQuality,
+                  ),
+                  const SizedBox(width: 6),
+                  _pillBtn(
+                    label: _netLabel,
+                    icon: _netGood ? Icons.network_check_rounded : Icons.signal_cellular_alt_1_bar_rounded,
+                    active: _netGood,
+                    onTap: _runSpeedCheck,
                   ),
                   const Spacer(),
                   _topIconBtn(
