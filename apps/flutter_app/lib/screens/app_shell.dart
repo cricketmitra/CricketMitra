@@ -86,23 +86,6 @@ class _AppShellState extends State<AppShell> {
     });
   }
 
-  String _roleLabel(UserRole role) {
-    switch (role) {
-      case UserRole.admin:
-        return 'ADMIN';
-      case UserRole.organizer:
-        return 'ORGANIZER';
-      case UserRole.scorer:
-        return 'SCORER';
-      case UserRole.captain:
-        return 'CAPTAIN';
-      case UserRole.player:
-        return 'PLAYER';
-      case UserRole.spectator:
-        return 'GUEST';
-    }
-  }
-
   String _pageTitle() {
     switch (_activeRoute) {
       case 'org_approvals':
