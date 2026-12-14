@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
+import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../core/supabase_config.dart';
@@ -547,7 +548,23 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                     }
                     if (!mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(ok ? 'Match Result Saved: $fullResult' : 'Could not update match')),
+                      SnackBar(
+                        content: Text(ok ? 'Match Result Saved: $fullResult' : 'Could not update match'),
+                        action: ok
+                            ? SnackBarAction(
+                                label: 'Share',
+                                onPressed: () {
+                                  final mom = _motmCtrl.text.trim();
+                                  Share.share(
+                                    '🏆 *MATCH RESULT — ${m.teamAName} vs ${m.teamBName}*\n'
+                                    '✅ $fullResult\n'
+                                    '${mom.isNotEmpty ? "⭐ Man of the Match: $mom\n" : ""}'
+                                    '📊 Scorecard: ${SupabaseConfig.webBaseUrl}/match/${m.id}',
+                                  );
+                                },
+                              )
+                            : null,
+                      ),
                     );
                     if (ok) {
                       http.post(

@@ -971,6 +971,83 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                       ),
                       const SizedBox(height: 10),
                     ],
+                    if (approvedTeams.length >= 2) ...[
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        children: [
+                          OutlinedButton.icon(
+                            onPressed: _savingMatch
+                                ? null
+                                : () async {
+                                    setState(() => _savingMatch = true);
+                                    final tid = _mTournamentId ?? (_tournaments.isNotEmpty ? _tournaments.first.id : '');
+                                    final tObj = _tournaments.where((t) => t.id == tid).firstOrNull;
+                                    final oversVal = int.tryParse(_mOversCtrl.text.trim()) ?? (tObj?.overs ?? 10);
+                                    int created = 0;
+                                    for (int i = 0; i < approvedTeams.length; i++) {
+                                      for (int j = i + 1; j < approvedTeams.length; j++) {
+                                        final a = approvedTeams[i];
+                                        final b = approvedTeams[j];
+                                        final exists = _matches.any((m) =>
+                                            m.tournamentId == tid &&
+                                            ((m.teamAName == a && m.teamBName == b) || (m.teamAName == b && m.teamBName == a)));
+                                        if (!exists) {
+                                          final res = await SupabaseService.instance.createMatch(
+                                            tournamentId: tid,
+                                            teamA: a,
+                                            teamB: b,
+                                            venue: tObj?.venueName ?? '',
+                                            overs: oversVal,
+                                            youtubeStreamUrl: '',
+                                          );
+                                          if (res.ok) created++;
+                                        }
+                                      }
+                                    }
+                                    if (!mounted) return;
+                                    setState(() => _savingMatch = false);
+                                    _snack(created > 0 ? 'Generated $created League fixtures!' : 'All league fixtures already exist.');
+                                    _load(silent: true);
+                                  },
+                            icon: const Icon(Icons.auto_fix_high_rounded, size: 15),
+                            label: const Text('Auto League Fixtures', style: TextStyle(fontSize: 11)),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: _savingMatch
+                                ? null
+                                : () async {
+                                    setState(() => _savingMatch = true);
+                                    final tid = _mTournamentId ?? (_tournaments.isNotEmpty ? _tournaments.first.id : '');
+                                    final tObj = _tournaments.where((t) => t.id == tid).firstOrNull;
+                                    final oversVal = int.tryParse(_mOversCtrl.text.trim()) ?? (tObj?.overs ?? 10);
+                                    final shuffled = List<String>.from(approvedTeams)..shuffle();
+                                    int created = 0;
+                                    for (int i = 0; i + 1 < shuffled.length; i += 2) {
+                                      final res = await SupabaseService.instance.createMatch(
+                                        tournamentId: tid,
+                                        teamA: shuffled[i],
+                                        teamB: shuffled[i + 1],
+                                        venue: tObj?.venueName ?? '',
+                                        overs: oversVal,
+                                        youtubeStreamUrl: '',
+                                      );
+                                      if (res.ok) created++;
+                                    }
+                                    if (!mounted) return;
+                                    setState(() => _savingMatch = false);
+                                    _snack('Generated $created Knockout Round-1 fixtures!');
+                                    _load(silent: true);
+                                  },
+                            icon: const Icon(Icons.account_tree_outlined, size: 15),
+                            label: const Text('Auto Knockout Bracket', style: TextStyle(fontSize: 11)),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      const Text('Or Create Manual Fixture:', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 6),
+                    ],
                     if (approvedTeams.isNotEmpty) ...[
                       const Text('Tap Approved Teams:', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
                       const SizedBox(height: 6),

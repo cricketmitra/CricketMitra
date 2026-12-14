@@ -15,6 +15,47 @@
   --brand-border: #E2E8F0;
 }
 
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0B1914;
+    --foreground: #ECFDF5;
+    --brand-surface: #13251E;
+    --brand-border: #1F3B30;
+  }
+
+  body {
+    background: #0B1914;
+    color: #ECFDF5;
+  }
+
+  .bg-white {
+    background-color: #13251E !important;
+    color: #ECFDF5;
+  }
+
+  .bg-slate-50,
+  .bg-slate-50\/80,
+  .bg-slate-100 {
+    background-color: #193027 !important;
+  }
+
+  .border-slate-200,
+  .border-slate-100 {
+    border-color: #244337 !important;
+  }
+
+  .text-slate-900,
+  .text-slate-800,
+  .text-\[\#102D24\] {
+    color: #ECFDF5 !important;
+  }
+
+  .text-slate-600,
+  .text-slate-500 {
+    color: #A7F3D0 !important;
+  }
+}
+
 * {
   -webkit-tap-highlight-color: transparent;
 }

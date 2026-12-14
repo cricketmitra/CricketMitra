@@ -1137,6 +1137,54 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
             ),
           ),
           const SizedBox(height: 14),
+          if (approvedTeams.isNotEmpty) ...[
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Points Table', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: adaptiveHeading(context))),
+                    const SizedBox(height: 8),
+                    ...(() {
+                      final tMatches = _matches.where((m) => m.tournamentId == t.id && m.status == 'completed').toList();
+                      final rows = approvedTeams.map((r) {
+                        int played = 0;
+                        int won = 0;
+                        for (final m in tMatches) {
+                          if (m.teamAName == r.teamName || m.teamBName == r.teamName) {
+                            played++;
+                            if (m.winMargin.toLowerCase().contains(r.teamName.toLowerCase())) {
+                              won++;
+                            }
+                          }
+                        }
+                        final lost = (played - won).clamp(0, played);
+                        final pts = won * 2;
+                        return (name: r.teamName, p: played, w: won, l: lost, pts: pts);
+                      }).toList()
+                        ..sort((a, b) => b.pts.compareTo(a.pts));
+                      return rows.map((row) => Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 4),
+                            child: Row(
+                              children: [
+                                Expanded(child: Text(row.name, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800), overflow: TextOverflow.ellipsis)),
+                                Text('M:${row.p}  W:${row.w}  L:${row.l}  ', style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                  decoration: BoxDecoration(color: AppColors.emeraldLight, borderRadius: BorderRadius.circular(5)),
+                                  child: Text('${row.pts} pts', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: AppColors.emeraldDark)),
+                                ),
+                              ],
+                            ),
+                          ));
+                    })(),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+          ],
           Card(
             child: Padding(
               padding: const EdgeInsets.all(14),
