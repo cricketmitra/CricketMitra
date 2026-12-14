@@ -643,6 +643,19 @@ class SupabaseService {
     }
   }
 
+  Future<bool> updateRegistration(String id, Map<String, dynamic> patch) async {
+    try {
+      final res = await http.patch(
+        Uri.parse('${SupabaseConfig.url}/rest/v1/tournament_registrations?id=eq.${Uri.encodeComponent(id)}'),
+        headers: _headers,
+        body: jsonEncode({...patch, 'updated_at': DateTime.now().toIso8601String()}),
+      );
+      return res.statusCode < 300;
+    } catch (_) {
+      return false;
+    }
+  }
+
   // ==================== MATCHES & LIVE SCORING ====================
 
   Future<bool> deleteRegistration(String id) async {
