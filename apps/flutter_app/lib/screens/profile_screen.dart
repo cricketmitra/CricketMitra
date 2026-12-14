@@ -206,7 +206,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       _otpCtrl.clear();
                       _mode = 'otp_login';
                     }),
-                    child: const Text('Login with Email OTP (No Password)'),
+                    child: const Text('Login with OTP'),
                   ),
                   TextButton(
                     onPressed: () => setState(() {
@@ -214,11 +214,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       _otpCtrl.clear();
                       _mode = 'forgot';
                     }),
-                    child: const Text('Forgot Password? Reset via Email OTP'),
+                    child: const Text('Forgot Password'),
                   ),
                   TextButton(
                     onPressed: () => setState(() => _mode = 'register'),
-                    child: const Text('New Organizer or Team Captain? Register'),
+                    child: const Text('Create Account'),
                   ),
                 ],
               ),
@@ -240,7 +240,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 label: const Text('Back'),
               ),
               const SizedBox(width: 10),
-              const Text('Login with Email OTP', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+              const Text('Login with OTP', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
             ],
           ),
           const SizedBox(height: 16),
@@ -254,8 +254,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     controller: _emailCtrl,
                     keyboardType: TextInputType.emailAddress,
                     decoration: const InputDecoration(
-                      labelText: 'Registered Email ID *',
-                      hintText: 'OTP is sent to Email ID only',
+                      labelText: 'Email ID',
                     ),
                   ),
                   if (_otpSent) ...[
@@ -263,7 +262,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     TextField(
                       controller: _otpCtrl,
                       keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(labelText: '6-Digit Email OTP *'),
+                      decoration: const InputDecoration(labelText: 'OTP'),
                     ),
                   ],
                   const SizedBox(height: 16),
@@ -311,7 +310,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           },
                     child: Text(_busy
                         ? 'Please wait...'
-                        : (_otpSent ? 'Verify OTP & Sign In' : 'Send Email OTP')),
+                        : (_otpSent ? 'Verify & Sign In' : 'Send OTP')),
                   ),
                 ],
               ),
@@ -347,8 +346,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     controller: _emailCtrl,
                     keyboardType: TextInputType.emailAddress,
                     decoration: const InputDecoration(
-                      labelText: 'Registered Email ID *',
-                      hintText: 'OTP is sent to Email ID only',
+                      labelText: 'Email ID',
                     ),
                   ),
                   if (_otpSent) ...[
@@ -356,13 +354,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     TextField(
                       controller: _otpCtrl,
                       keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(labelText: '6-Digit Email OTP *'),
+                      decoration: const InputDecoration(labelText: 'OTP'),
                     ),
                     const SizedBox(height: 10),
                     TextField(
                       controller: _newPassCtrl,
                       obscureText: true,
-                      decoration: const InputDecoration(labelText: 'New Password (min 6 chars) *'),
+                      decoration: const InputDecoration(labelText: 'New Password'),
                     ),
                   ],
                   const SizedBox(height: 16),
@@ -410,7 +408,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           },
                     child: Text(_busy
                         ? 'Please wait...'
-                        : (_otpSent ? 'Verify OTP & Update Password' : 'Send OTP')),
+                        : (_otpSent ? 'Reset Password' : 'Send OTP')),
                   ),
                 ],
               ),
@@ -442,31 +440,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text('I am registering as:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      for (final opt in const [
-                        ('organizer', 'Organizer'),
-                        ('team_manager', 'Team Captain'),
-                        ('both', 'Both'),
-                      ])
-                        ChoiceChip(
-                          label: Text(opt.$2),
-                          selected: _regRole == opt.$1,
-                          onSelected: (_) => setState(() => _regRole = opt.$1),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(controller: _nameCtrl, decoration: const InputDecoration(labelText: 'Full Name *')),
+                  TextField(controller: _nameCtrl, decoration: const InputDecoration(labelText: 'Full Name')),
                   const SizedBox(height: 10),
-                  TextField(controller: _emailCtrl, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email ID *')),
+                  TextField(controller: _emailCtrl, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email ID')),
                   const SizedBox(height: 10),
-                  TextField(controller: _phoneCtrl, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: '10-Digit Mobile *')),
+                  TextField(controller: _phoneCtrl, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Mobile Number')),
                   const SizedBox(height: 10),
-                  TextField(controller: _passCtrl, obscureText: true, decoration: const InputDecoration(labelText: 'Password (min 6 chars) *')),
+                  TextField(controller: _passCtrl, obscureText: true, decoration: const InputDecoration(labelText: 'Password')),
                   const SizedBox(height: 16),
                   ElevatedButton(
                     onPressed: _busy ? null : _handleRegister,

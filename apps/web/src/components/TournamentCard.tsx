@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
 import Link from 'next/link';
 import { Tournament } from '@cricketmitra/shared';
-import { Calendar, MapPin, Users, ArrowRight, Award, Maximize2, X } from 'lucide-react';
+import { Calendar, MapPin, Users, ArrowRight, Award } from 'lucide-react';
 import { formatDateDMY } from '../lib/dateUtils';
 
 interface TournamentCardProps {
@@ -11,31 +11,30 @@ interface TournamentCardProps {
 }
 
 export default function TournamentCard({ tournament }: TournamentCardProps) {
-  const [posterOpen, setPosterOpen] = useState(false);
   const getStatusBadge = (status: Tournament['status']) => {
     switch (status) {
       case 'ongoing':
         return (
-          <span className="bg-red-600 text-white text-[10px] font-black px-2.5 py-1 rounded flex items-center gap-1.5 uppercase tracking-wider shadow-xs">
+          <span className="bg-red-600 text-white text-[10px] font-black px-2 py-0.5 rounded flex items-center gap-1 uppercase tracking-wider">
             <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>
             LIVE
           </span>
         );
       case 'registration_open':
         return (
-          <span className="bg-[#F4B942] text-[#102D24] text-[10px] font-black px-2.5 py-1 rounded uppercase tracking-wider shadow-xs">
+          <span className="bg-[#F4B942] text-[#102D24] text-[10px] font-black px-2 py-0.5 rounded uppercase tracking-wider">
             ENTRIES OPEN
           </span>
         );
       case 'completed':
         return (
-          <span className="bg-slate-800 text-white text-[10px] font-black px-2.5 py-1 rounded uppercase tracking-wider">
+          <span className="bg-slate-800 text-white text-[10px] font-black px-2 py-0.5 rounded uppercase tracking-wider">
             COMPLETED
           </span>
         );
       default:
         return (
-          <span className="bg-[#16A36A] text-white text-[10px] font-black px-2.5 py-1 rounded uppercase tracking-wider">
+          <span className="bg-[#16A36A] text-white text-[10px] font-black px-2 py-0.5 rounded uppercase tracking-wider">
             APPROVED
           </span>
         );
@@ -67,53 +66,32 @@ export default function TournamentCard({ tournament }: TournamentCardProps) {
   return (
     <div className="bg-white rounded-xl border-2 border-slate-200 shadow-sm hover:shadow-lg hover:border-[#16A36A] transition-all duration-200 overflow-hidden flex flex-col justify-between group">
       <div>
-        {/* Responsive Full Poster Container (object-contain, no text overlap) */}
-        <div className="relative aspect-[16/9] w-full bg-[#091E16] overflow-hidden border-b border-slate-200">
-          {hasBanner ? (
-            <button
-              type="button"
-              onClick={() => setPosterOpen(true)}
-              aria-label={`Preview ${tournament.name} poster`}
-              className="w-full h-full block cursor-zoom-in focus:outline-none"
-            >
-              <img
-                src={tournament.banner_url!}
-                alt={`${tournament.name} poster`}
-                loading="lazy"
-                decoding="async"
-                className="w-full h-full object-cover"
-              />
-            </button>
-          ) : (
-            <Link
-              href={`/tournament/${tournament.slug}`}
-              className="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#091E16] via-[#102D24] to-[#163F33]"
-            >
-              <span className="text-xs font-extrabold uppercase tracking-widest text-emerald-200/70">
-                CricketMitra Tournament
-              </span>
-            </Link>
-          )}
-          <div className="absolute top-2.5 left-2.5 pointer-events-none">{getStatusBadge(tournament.status)}</div>
-          <div className="absolute top-2.5 right-2.5 bg-black/75 backdrop-blur-xs text-white text-[10px] font-extrabold px-2.5 py-1 rounded border border-white/15 pointer-events-none">
-            {tournament.overs || 10} Ov • {ballLabel}
-          </div>
-          {hasBanner && (
-            <button
-              type="button"
-              onClick={() => setPosterOpen(true)}
-              aria-label="Expand poster"
-              className="absolute bottom-2 right-2 p-1.5 rounded-lg bg-black/65 hover:bg-black/85 text-white border border-white/20 transition-colors"
-            >
-              <Maximize2 size={13} />
-            </button>
-          )}
-        </div>
-
-        {/* Tournament Heading Immediately Below Poster */}
+        {/* Clean 16:9 YouTube-Thumbnail Poster (Zero text/badges/logos on poster; click opens Tournament) */}
         <Link
           href={`/tournament/${tournament.slug}`}
-          className="px-4 py-3 border-b border-slate-200 flex items-center gap-2.5 hover:bg-slate-50 transition-colors"
+          className="block relative aspect-[16/9] w-full bg-[#091E16] overflow-hidden border-b border-slate-200"
+        >
+          {hasBanner ? (
+            <img
+              src={tournament.banner_url!}
+              alt={tournament.name}
+              loading="lazy"
+              decoding="async"
+              className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300"
+            />
+          ) : (
+            <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#091E16] via-[#102D24] to-[#163F33]">
+              <span className="text-xs font-extrabold uppercase tracking-widest text-emerald-200/75">
+                CricketMitra Tournament
+              </span>
+            </div>
+          )}
+        </Link>
+
+        {/* Tournament Heading & Badges Immediately Below Poster */}
+        <Link
+          href={`/tournament/${tournament.slug}`}
+          className="px-4 py-3 border-b border-slate-200 flex items-start gap-2.5 hover:bg-slate-50 transition-colors"
         >
           {hasLogo ? (
             <img
@@ -128,32 +106,18 @@ export default function TournamentCard({ tournament }: TournamentCardProps) {
               {(tournament.name || 'T')[0]}
             </div>
           )}
-          <h3 className="text-base font-black text-[#102D24] leading-snug line-clamp-2">
-            {tournament.name}
-          </h3>
-        </Link>
-
-        {posterOpen && hasBanner && (
-          <div
-            className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4"
-            onClick={() => setPosterOpen(false)}
-          >
-            <button
-              type="button"
-              onClick={() => setPosterOpen(false)}
-              aria-label="Close poster preview"
-              className="absolute top-4 right-4 p-2 rounded-full bg-white/15 hover:bg-white/25 text-white"
-            >
-              <X size={20} />
-            </button>
-            <img
-              src={tournament.banner_url!}
-              alt={`${tournament.name} full poster`}
-              className="max-w-full max-h-[90vh] object-contain rounded-lg shadow-2xl"
-              onClick={(e) => e.stopPropagation()}
-            />
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <h3 className="text-base font-black text-[#102D24] leading-snug line-clamp-2">
+              {tournament.name}
+            </h3>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {getStatusBadge(tournament.status)}
+              <span className="bg-slate-100 text-slate-700 text-[10px] font-extrabold px-2 py-0.5 rounded border border-slate-200">
+                {tournament.overs || 10} Ov • {ballLabel}
+              </span>
+            </div>
           </div>
-        )}
+        </Link>
 
         {/* Boxy 3-Cell Prize & Entry Grid */}
         <div className="grid grid-cols-3 border-b border-slate-200 bg-slate-50/80 text-center">
@@ -237,17 +201,17 @@ export default function TournamentCard({ tournament }: TournamentCardProps) {
             </Link>
             <Link
               href={`/tournament/${tournament.slug}`}
-              className="bg-[#102D24] hover:bg-slate-800 text-white font-bold py-2.5 px-3 rounded-lg text-xs flex items-center justify-center gap-1.5 transition-all min-h-[42px]"
+              className="bg-[#102D24] hover:bg-emerald-950 text-white font-extrabold py-2.5 px-3 rounded-lg text-xs flex items-center justify-center transition-all min-h-[42px]"
             >
-              <span>View Details</span>
+              View Details
             </Link>
           </div>
         ) : (
           <Link
             href={`/tournament/${tournament.slug}`}
-            className="w-full bg-[#102D24] hover:bg-[#16A36A] text-white font-bold py-2.5 px-4 rounded-lg text-xs flex items-center justify-center gap-2 transition-all min-h-[42px]"
+            className="w-full bg-[#102D24] hover:bg-emerald-950 text-white font-extrabold py-2.5 px-4 rounded-lg text-xs flex items-center justify-center gap-1.5 transition-all min-h-[42px]"
           >
-            <span>View Fixtures &amp; Rules</span>
+            <span>View Tournament</span>
             <ArrowRight size={14} />
           </Link>
         )}

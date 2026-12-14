@@ -356,7 +356,7 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                               _ytBlockedUsers.contains(acc.username.toLowerCase()) ? 'YT: Blocked' : 'YT: Allowed',
                               style: TextStyle(
                                 fontSize: 11,
-                                color: _ytBlockedUsers.contains(acc.username.toLowerCase()) ? AppColors.danger : AppColors.emeraldDark,
+                                color: _ytBlockedUsers.contains(acc.username.toLowerCase()) ? AppColors.danger : adaptiveHeading(context),
                               ),
                             ),
                           ),
@@ -393,7 +393,7 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
           Card(
             child: ListTile(
               title: const Text('Registered Users & Officials', style: TextStyle(fontWeight: FontWeight.w800)),
-              trailing: Text('${visibleAccounts.length}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: AppColors.emeraldDark)),
+              trailing: Text('${visibleAccounts.length}', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: adaptiveHeading(context))),
             ),
           ),
           const SizedBox(height: 10),
@@ -414,10 +414,10 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                     children: [
                       const Icon(Icons.live_tv_rounded, color: AppColors.danger, size: 20),
                       const SizedBox(width: 8),
-                      const Expanded(
+                      Expanded(
                         child: Text(
                           'YouTube Broadcast Channel (Admin)',
-                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: AppColors.emeraldDark),
+                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: adaptiveHeading(context)),
                         ),
                       ),
                       IconButton(
@@ -436,8 +436,10 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                             : 'Not connected. Connect your YouTube channel so Organizers & Admins can go live.',
                     style: TextStyle(
                       fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: _ytConnected ? AppColors.emeraldDark : AppColors.textMuted,
+                      fontWeight: FontWeight.w700,
+                      color: _ytConnected
+                          ? (Theme.of(context).brightness == Brightness.dark ? const Color(0xFF6EE7B7) : AppColors.emeraldDark)
+                          : Theme.of(context).textTheme.bodySmall?.color,
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -508,10 +510,10 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
           const SizedBox(height: 16),
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Email Delivery Logs',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: AppColors.emeraldDark),
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: adaptiveHeading(context)),
                 ),
               ),
               OutlinedButton.icon(
@@ -562,9 +564,9 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
               );
             }),
           const SizedBox(height: 16),
-          const Text(
+          Text(
             'Recent Platform Audit Logs',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: AppColors.emeraldDark),
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: adaptiveHeading(context)),
           ),
           const SizedBox(height: 8),
           if (_auditLogs.isEmpty)

@@ -996,11 +996,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                     const SizedBox(height: 8),
                     TextField(controller: _mTeamBCtrl, decoration: const InputDecoration(labelText: 'Team B *')),
                     const SizedBox(height: 8),
-                    TextField(controller: _mVenueCtrl, decoration: const InputDecoration(labelText: 'Ground / Venue')),
-                    const SizedBox(height: 8),
                     TextField(controller: _mOversCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Overs')),
-                    const SizedBox(height: 8),
-                    TextField(controller: _mYoutubeCtrl, decoration: const InputDecoration(labelText: 'YouTube Live URL (Optional)', hintText: 'https://youtube.com/live/...')),
                     const SizedBox(height: 12),
                     ElevatedButton(
                       onPressed: _savingMatch
@@ -1011,13 +1007,15 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                                 return;
                               }
                               setState(() => _savingMatch = true);
+                              final tid = _mTournamentId ?? (_tournaments.isNotEmpty ? _tournaments.first.id : '');
+                              final tObj = _tournaments.where((t) => t.id == tid).firstOrNull;
                               final res = await SupabaseService.instance.createMatch(
-                                tournamentId: _mTournamentId ?? (_tournaments.isNotEmpty ? _tournaments.first.id : ''),
+                                tournamentId: tid,
                                 teamA: _mTeamACtrl.text,
                                 teamB: _mTeamBCtrl.text,
-                                venue: _mVenueCtrl.text,
+                                venue: tObj?.venueName ?? _mVenueCtrl.text,
                                 overs: int.tryParse(_mOversCtrl.text.trim()) ?? 10,
-                                youtubeStreamUrl: _mYoutubeCtrl.text,
+                                youtubeStreamUrl: '',
                               );
                               if (!mounted) return;
                               setState(() => _savingMatch = false);

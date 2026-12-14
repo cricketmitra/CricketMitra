@@ -645,80 +645,40 @@ class _HomeScreenState extends State<HomeScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Stack(
-                              children: [
-                                AspectRatio(
-                                  aspectRatio: 16 / 9,
-                                  child: Container(
-                                    width: double.infinity,
-                                    color: const Color(0xFF091E16),
-                                    child: _hasValidImg(t.bannerUrl)
-                                        ? GestureDetector(
-                                            onTap: () => _showFullPosterDialog(t.name, t.bannerUrl!),
-                                            child: Image.network(
-                                              t.bannerUrl!,
-                                              width: double.infinity,
-                                              height: double.infinity,
-                                              fit: BoxFit.cover,
-                                              cacheWidth: 960,
-                                              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                                            ),
-                                          )
-                                        : const Center(
-                                            child: Text(
-                                              'CRICKETMITRA TOURNAMENT',
-                                              style: TextStyle(color: Colors.white54, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.1),
-                                            ),
-                                          ),
-                                  ),
-                                ),
-                                Positioned(
-                                  top: 8,
-                                  left: 8,
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                                    decoration: BoxDecoration(color: AppColors.gold, borderRadius: BorderRadius.circular(5)),
-                                    child: Text(t.statusLabel, style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: AppColors.emeraldDark)),
-                                  ),
-                                ),
-                                Positioned(
-                                  top: 8,
-                                  right: 8,
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                                    decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(5)),
-                                    child: Text('${t.overs} Ov', style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: Colors.white)),
-                                  ),
-                                ),
-                                if (_hasValidImg(t.bannerUrl))
-                                  Positioned(
-                                    bottom: 8,
-                                    right: 8,
-                                    child: GestureDetector(
-                                      onTap: () => _showFullPosterDialog(t.name, t.bannerUrl!),
-                                      child: Container(
-                                        padding: const EdgeInsets.all(5),
-                                        decoration: BoxDecoration(
-                                          color: Colors.black.withValues(alpha: 0.65),
-                                          borderRadius: BorderRadius.circular(6),
+                            AspectRatio(
+                              aspectRatio: 16 / 9,
+                              child: Container(
+                                width: double.infinity,
+                                color: const Color(0xFF091E16),
+                                child: _hasValidImg(t.bannerUrl)
+                                    ? Image.network(
+                                        t.bannerUrl!,
+                                        width: double.infinity,
+                                        height: double.infinity,
+                                        fit: BoxFit.cover,
+                                        cacheWidth: 960,
+                                        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                                      )
+                                    : const Center(
+                                        child: Text(
+                                          'CRICKETMITRA TOURNAMENT',
+                                          style: TextStyle(color: Colors.white54, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.1),
                                         ),
-                                        child: const Icon(Icons.fullscreen_rounded, color: Colors.white, size: 15),
                                       ),
-                                    ),
-                                  ),
-                              ],
+                              ),
                             ),
                             Padding(
-                              padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+                              padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
                               child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Container(
-                                    width: 34,
-                                    height: 34,
+                                    width: 36,
+                                    height: 36,
                                     decoration: BoxDecoration(
                                       color: AppColors.gold,
                                       borderRadius: BorderRadius.circular(7),
-                                      border: Border.all(color: AppColors.emeraldDark.withValues(alpha: 0.15), width: 1.4),
+                                      border: Border.all(color: AppColors.emerald.withValues(alpha: 0.25), width: 1.4),
                                     ),
                                     clipBehavior: Clip.antiAlias,
                                     child: _hasValidImg(t.logoUrl)
@@ -727,27 +687,59 @@ class _HomeScreenState extends State<HomeScreen> {
                                   ),
                                   const SizedBox(width: 8),
                                   Expanded(
-                                    child: Text(
-                                      t.name,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: adaptiveHeading(context)),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          t.name,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: adaptiveHeading(context)),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Wrap(
+                                          spacing: 6,
+                                          runSpacing: 4,
+                                          children: [
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                              decoration: BoxDecoration(color: AppColors.gold, borderRadius: BorderRadius.circular(5)),
+                                              child: Text(t.statusLabel, style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: AppColors.emeraldDark)),
+                                            ),
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                              decoration: BoxDecoration(
+                                                color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF233A30) : const Color(0xFFF1F5F9),
+                                                borderRadius: BorderRadius.circular(5),
+                                              ),
+                                              child: Text(
+                                                '${t.overs} Ov',
+                                                style: TextStyle(
+                                                  fontSize: 9,
+                                                  fontWeight: FontWeight.w800,
+                                                  color: Theme.of(context).brightness == Brightness.dark ? Colors.white : AppColors.textPrimary,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
                                     ),
                                   ),
                                 ],
                               ),
                             ),
                             Container(
-                              color: const Color(0xFFF8FAFC),
+                              color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF1A2D24) : const Color(0xFFF8FAFC),
                               child: Row(
                                 children: [
                                   Expanded(
                                     child: Container(
                                       padding: const EdgeInsets.symmetric(vertical: 7),
-                                      decoration: const BoxDecoration(border: Border(right: BorderSide(color: Color(0xFFE2E8F0)))),
+                                      decoration: BoxDecoration(border: Border(right: BorderSide(color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF284236) : const Color(0xFFE2E8F0)))),
                                       child: Column(
                                         children: [
-                                          const Text('🥇 1ST PRIZE', style: TextStyle(fontSize: 8, fontWeight: FontWeight.w900, color: Color(0xFFB45309))),
+                                          const Text('🥇 1ST PRIZE', style: TextStyle(fontSize: 8, fontWeight: FontWeight.w900, color: Color(0xFFF59E0B))),
                                           Text('₹${t.prizeFirst}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: adaptiveHeading(context))),
                                         ],
                                       ),
@@ -756,7 +748,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   Expanded(
                                     child: Container(
                                       padding: const EdgeInsets.symmetric(vertical: 7),
-                                      decoration: const BoxDecoration(border: Border(right: BorderSide(color: Color(0xFFE2E8F0)))),
+                                      decoration: BoxDecoration(border: Border(right: BorderSide(color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF284236) : const Color(0xFFE2E8F0)))),
                                       child: Column(
                                         children: [
                                           const Text('🥈 2ND PRIZE', style: TextStyle(fontSize: 8, fontWeight: FontWeight.w900, color: AppColors.textMuted)),
