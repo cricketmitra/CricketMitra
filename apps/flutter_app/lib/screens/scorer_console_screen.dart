@@ -19,7 +19,9 @@ class ScorerConsoleScreen extends StatefulWidget {
 class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
   bool _loading = true;
   bool _hasPendingSync = false;
+  bool _highContrastMode = false;
   List<MatchModel> _matches = [];
+  List<RegistrationModel> _regs = [];
   MatchModel? _active;
   int _runs = 0;
   int _wickets = 0;
@@ -51,12 +53,76 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
 
   Future<void> _load() async {
     setState(() => _loading = true);
-    final rows = await SupabaseService.instance.fetchMatches();
+    final res = await Future.wait([
+      SupabaseService.instance.fetchMatches(),
+      SupabaseService.instance.fetchRegistrations(),
+    ]);
     if (!mounted) return;
     setState(() {
-      _matches = rows;
+      _matches = res[0] as List<MatchModel>;
+      _regs = res[1] as List<RegistrationModel>;
       _loading = false;
     });
+  }
+
+  List<String> _matchSquadNames() {
+    if (_active == null) return [];
+    final a = _active!.teamAName.toLowerCase();
+    final b = _active!.teamBName.toLowerCase();
+    final matched = _regs.where((r) {
+      final t = r.teamName.toLowerCase();
+      return t == a || t == b;
+    }).toList();
+    final xiNames = <String>[];
+    final restNames = <String>[];
+    for (final r in matched) {
+      for (final p in r.squad) {
+        if (p is Map) {
+          final nm = p['name']?.toString().trim() ?? '';
+          if (nm.isEmpty) continue;
+          if (p['is_playing_xi'] == true) {
+            xiNames.add(nm);
+          } else {
+            restNames.add(nm);
+          }
+        } else {
+          final nm = p.toString().trim();
+          if (nm.isNotEmpty) restNames.add(nm);
+        }
+      }
+    }
+    return [...xiNames, ...restNames].toSet().toList();
+  }
+
+  void _pickSquadPlayer(TextEditingController ctrl, String title) {
+    final names = _matchSquadNames();
+    if (names.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No squad players found for these teams yet.')),
+      );
+      return;
+    }
+    showModalBottomSheet<void>(
+      context: context,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text('Pick $title', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 8),
+          ...names.map((n) => ListTile(
+                dense: true,
+                leading: const Icon(Icons.person_outline, color: AppColors.emerald),
+                title: Text(n, style: const TextStyle(fontWeight: FontWeight.w700)),
+                onTap: () {
+                  setState(() => ctrl.text = n);
+                  Navigator.pop(ctx);
+                },
+              )),
+        ],
+      ),
+    );
   }
 
   void _openMatch(MatchModel m) {
@@ -141,110 +207,346 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    if (_active != null) {
-      return ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Row(
-            children: [
-              OutlinedButton.icon(
-                onPressed: () => setState(() => _active = null),
-                icon: const Icon(Icons.arrow_back, size: 16),
-                label: const Text('Matches'),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  '${_active!.teamAName} vs ${_active!.teamBName}',
-                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              if (_hasPendingSync)
-                ActionChip(
-                  backgroundColor: const Color(0xFFFEF3C7),
-                  label: const Text('Offline • Sync', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: AppColors.warning)),
-                  onPressed: () => _recordBall(addRuns: 0, isExtra: true, tag: 'SYNC'),
-                ),
-              IconButton(
-                tooltip: 'Copy Live TV Overlay URL (OBS / Prism)',
-                onPressed: () {
-                  final url = '${SupabaseConfig.webBaseUrl}/match/${_active!.id}/overlay?transparent=1';
-                  Clipboard.setData(ClipboardData(text: url));
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('TV Broadcast Overlay URL copied! Paste in OBS / Prism Live.')),
-                  );
-                },
-                icon: const Icon(Icons.tv_rounded, color: AppColors.emeraldDark),
-              ),
-            ],
+  Future<void> _openWicketSheet() async {
+    String outTarget = 'striker';
+    String wicketType = 'Bowled';
+    final nextCtrl = TextEditingController();
+    final squadNames = _matchSquadNames();
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModal) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            16,
+            16,
+            16,
+            MediaQuery.of(ctx).viewInsets.bottom + 20,
           ),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: AppColors.emeraldDark,
-              borderRadius: BorderRadius.circular(18),
-            ),
+          child: SingleChildScrollView(
             child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  '$_runs/$_wickets',
-                  style: const TextStyle(color: Colors.white, fontSize: 40, fontWeight: FontWeight.w900),
+                const Text('Record Wicket', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.emeraldDark)),
+                const SizedBox(height: 10),
+                const Text('Out Batter', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.textMuted)),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    ChoiceChip(
+                      label: Text('Striker (${_strikerCtrl.text})'),
+                      selected: outTarget == 'striker',
+                      onSelected: (_) => setModal(() => outTarget = 'striker'),
+                    ),
+                    ChoiceChip(
+                      label: Text('Non-Striker (${_nonStrikerCtrl.text})'),
+                      selected: outTarget == 'non_striker',
+                      onSelected: (_) => setModal(() => outTarget = 'non_striker'),
+                    ),
+                  ],
                 ),
-                Text(
-                  'Innings $_innings • Overs: ${_balls ~/ 6}.${_balls % 6} / ${_active!.overs}',
-                  style: const TextStyle(color: AppColors.gold, fontWeight: FontWeight.w800, fontSize: 14),
+                const SizedBox(height: 10),
+                const Text('Dismissal Type', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.textMuted)),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: ['Bowled', 'Caught', 'Run Out', 'Stumped', 'Hit Wicket']
+                      .map((t) => ChoiceChip(
+                            label: Text(t, style: const TextStyle(fontSize: 11)),
+                            selected: wicketType == t,
+                            onSelected: (_) => setModal(() => wicketType = t),
+                          ))
+                      .toList(),
                 ),
-                if (_target != null) ...[
-                  const SizedBox(height: 6),
-                  Text(
-                    'Target: $_target • Need ${(_target! - _runs).clamp(0, 999)} in ${((_active!.overs * 6) - _balls).clamp(0, 999)} balls',
-                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: nextCtrl,
+                  decoration: const InputDecoration(labelText: 'New Batter Name (Optional)'),
+                ),
+                if (squadNames.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: squadNames.take(8).map((n) {
+                      return ActionChip(
+                        label: Text(n, style: const TextStyle(fontSize: 11)),
+                        onPressed: () => setModal(() => nextCtrl.text = n),
+                      );
+                    }).toList(),
                   ),
                 ],
+                const SizedBox(height: 14),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(backgroundColor: AppColors.danger),
+                    onPressed: () {
+                      final newName = nextCtrl.text.trim();
+                      if (newName.isNotEmpty) {
+                        if (outTarget == 'striker') {
+                          _strikerCtrl.text = newName;
+                        } else {
+                          _nonStrikerCtrl.text = newName;
+                        }
+                      }
+                      Navigator.pop(ctx);
+                      _recordBall(addRuns: 0, isWicket: true, tag: 'W');
+                    },
+                    icon: const Icon(Icons.sports_cricket, size: 16),
+                    label: Text('Confirm OUT ($wicketType)'),
+                  ),
+                ),
               ],
             ),
           ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(child: TextField(controller: _strikerCtrl, decoration: const InputDecoration(labelText: 'Striker'))),
-              const SizedBox(width: 8),
-              Expanded(child: TextField(controller: _nonStrikerCtrl, decoration: const InputDecoration(labelText: 'Non-Striker'))),
-            ],
-          ),
-          const SizedBox(height: 8),
-          TextField(controller: _bowlerCtrl, decoration: const InputDecoration(labelText: 'Bowler')),
-          const SizedBox(height: 14),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final r in [0, 1, 2, 3, 4, 6])
-                ElevatedButton(
-                  onPressed: () => _recordBall(addRuns: r, tag: '$r'),
-                  child: Text('$r'),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_active != null) {
+      final hc = _highContrastMode;
+      final fg = hc ? Colors.white : AppColors.textPrimary;
+      return Container(
+        color: hc ? const Color(0xFF07140F) : Colors.transparent,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Row(
+              children: [
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: hc ? AppColors.gold : null,
+                    side: hc ? const BorderSide(color: AppColors.gold) : null,
+                  ),
+                  onPressed: () => setState(() => _active = null),
+                  icon: const Icon(Icons.arrow_back, size: 16),
+                  label: const Text('Matches'),
                 ),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: AppColors.warning),
-                onPressed: () => _recordBall(addRuns: 1, isExtra: true, tag: 'WD'),
-                child: const Text('WD'),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    '${_active!.teamAName} vs ${_active!.teamBName}',
+                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: fg),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                ActionChip(
+                  backgroundColor: hc ? AppColors.gold : const Color(0xFFF1F5F9),
+                  avatar: Icon(
+                    hc ? Icons.wb_sunny : Icons.contrast,
+                    size: 14,
+                    color: hc ? AppColors.emeraldDark : AppColors.textPrimary,
+                  ),
+                  label: Text(
+                    hc ? 'Sun Mode ON' : 'Sun Mode',
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w900,
+                      color: hc ? AppColors.emeraldDark : AppColors.textPrimary,
+                    ),
+                  ),
+                  onPressed: () => setState(() => _highContrastMode = !_highContrastMode),
+                ),
+                if (_hasPendingSync) ...[
+                  const SizedBox(width: 6),
+                  ActionChip(
+                    backgroundColor: const Color(0xFFFEF3C7),
+                    label: const Text('Offline • Sync', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: AppColors.warning)),
+                    onPressed: () => _recordBall(addRuns: 0, isExtra: true, tag: 'SYNC'),
+                  ),
+                ],
+                IconButton(
+                  tooltip: 'Copy Live TV Overlay URL (OBS / Prism)',
+                  onPressed: () {
+                    final url = '${SupabaseConfig.webBaseUrl}/match/${_active!.id}/overlay?transparent=1';
+                    Clipboard.setData(ClipboardData(text: url));
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('TV Broadcast Overlay URL copied! Paste in OBS / Prism Live.')),
+                    );
+                  },
+                  icon: Icon(Icons.tv_rounded, color: hc ? AppColors.gold : AppColors.emeraldDark),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: AppColors.emeraldDark,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: hc ? AppColors.gold : AppColors.emerald, width: hc ? 2 : 1),
               ),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: AppColors.info),
-                onPressed: () => _recordBall(addRuns: 1, isExtra: true, tag: 'NB'),
-                child: const Text('NB'),
+              child: Column(
+                children: [
+                  Text(
+                    '$_runs/$_wickets',
+                    style: const TextStyle(color: Colors.white, fontSize: 44, fontWeight: FontWeight.w900),
+                  ),
+                  Text(
+                    'Innings $_innings • Overs: ${_balls ~/ 6}.${_balls % 6} / ${_active!.overs}',
+                    style: const TextStyle(color: AppColors.gold, fontWeight: FontWeight.w800, fontSize: 14),
+                  ),
+                  if (_target != null) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      'Target: $_target • Need ${(_target! - _runs).clamp(0, 999)} in ${((_active!.overs * 6) - _balls).clamp(0, 999)} balls',
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12),
+                    ),
+                  ],
+                  if (_recentBalls.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      alignment: WrapAlignment.center,
+                      children: _recentBalls.reversed.take(6).toList().reversed.map((b) {
+                        final isW = b.contains('W');
+                        final isSix = b == '6';
+                        final isFour = b == '4';
+                        return Container(
+                          width: 30,
+                          height: 30,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: isW
+                                ? AppColors.danger
+                                : isSix
+                                    ? const Color(0xFF7E22CE)
+                                    : isFour
+                                        ? const Color(0xFF2563EB)
+                                        : Colors.white12,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: Colors.white24),
+                          ),
+                          child: Text(
+                            b == '0' ? '•' : b,
+                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 11),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ],
+                ],
               ),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: AppColors.danger),
-                onPressed: () => _recordBall(addRuns: 0, isWicket: true, tag: 'W'),
-                child: const Text('WICKET'),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _strikerCtrl,
+                    style: TextStyle(color: fg, fontWeight: FontWeight.w700),
+                    decoration: InputDecoration(
+                      labelText: 'Striker',
+                      labelStyle: TextStyle(color: hc ? AppColors.gold : null),
+                      filled: hc,
+                      fillColor: hc ? const Color(0xFF102D24) : null,
+                      suffixIcon: IconButton(
+                        icon: Icon(Icons.groups_outlined, size: 18, color: hc ? AppColors.gold : null),
+                        onPressed: () => _pickSquadPlayer(_strikerCtrl, 'Striker'),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    controller: _nonStrikerCtrl,
+                    style: TextStyle(color: fg, fontWeight: FontWeight.w700),
+                    decoration: InputDecoration(
+                      labelText: 'Non-Striker',
+                      labelStyle: TextStyle(color: hc ? AppColors.gold : null),
+                      filled: hc,
+                      fillColor: hc ? const Color(0xFF102D24) : null,
+                      suffixIcon: IconButton(
+                        icon: Icon(Icons.groups_outlined, size: 18, color: hc ? AppColors.gold : null),
+                        onPressed: () => _pickSquadPlayer(_nonStrikerCtrl, 'Non-Striker'),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _bowlerCtrl,
+              style: TextStyle(color: fg, fontWeight: FontWeight.w700),
+              decoration: InputDecoration(
+                labelText: 'Bowler',
+                labelStyle: TextStyle(color: hc ? AppColors.gold : null),
+                filled: hc,
+                fillColor: hc ? const Color(0xFF102D24) : null,
+                suffixIcon: IconButton(
+                  icon: Icon(Icons.groups_outlined, size: 18, color: hc ? AppColors.gold : null),
+                  onPressed: () => _pickSquadPlayer(_bowlerCtrl, 'Bowler'),
+                ),
               ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 14),
+            GridView.count(
+              crossAxisCount: 3,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+              childAspectRatio: hc ? 1.85 : 2.15,
+              children: [
+                for (final r in [0, 1, 2, 3, 4, 6])
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: r == 4
+                          ? const Color(0xFF2563EB)
+                          : r == 6
+                              ? const Color(0xFF7E22CE)
+                              : (hc ? const Color(0xFF102D24) : AppColors.emeraldDark),
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        side: BorderSide(color: hc ? AppColors.gold : Colors.transparent, width: hc ? 1.5 : 0),
+                      ),
+                    ),
+                    onPressed: () => _recordBall(addRuns: r, tag: '$r'),
+                    child: Text('$r', style: TextStyle(fontSize: hc ? 20 : 17, fontWeight: FontWeight.w900)),
+                  ),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.warning,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  onPressed: () => _recordBall(addRuns: 1, isExtra: true, tag: 'WD'),
+                  child: Text('WD', style: TextStyle(fontSize: hc ? 17 : 15, fontWeight: FontWeight.w900)),
+                ),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.info,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  onPressed: () => _recordBall(addRuns: 1, isExtra: true, tag: 'NB'),
+                  child: Text('NB', style: TextStyle(fontSize: hc ? 17 : 15, fontWeight: FontWeight.w900)),
+                ),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.danger,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  onPressed: _openWicketSheet,
+                  child: Text('OUT', style: TextStyle(fontSize: hc ? 17 : 15, fontWeight: FontWeight.w900)),
+                ),
+              ],
+            ),
           const SizedBox(height: 14),
           Wrap(
             spacing: 8,
@@ -305,6 +607,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
             ],
           ),
         ],
+      ),
       );
     }
 

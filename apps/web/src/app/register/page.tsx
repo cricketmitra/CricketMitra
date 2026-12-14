@@ -147,7 +147,6 @@ export default function RegisterPage() {
       };
       saveSession(session);
 
-      const destination = accountRole === 'team_manager' ? '/dashboard/team' : '/dashboard';
       const roleSuccessLabel =
         accountRole === 'both'
           ? 'Organizer & Team Captain'
@@ -155,10 +154,10 @@ export default function RegisterPage() {
           ? 'Team Captain'
           : 'Tournament Organizer';
 
-      setSuccessMessage(`🎉 ${roleSuccessLabel} account created successfully! Redirecting to your Dashboard...`);
-      setTimeout(() => {
-        router.push(destination);
-      }, 1200);
+      setIsSubmitting(false);
+      setSuccessMessage(
+        `🎉 ${roleSuccessLabel} ID create ho gayi hai! Ab Android App download karein (Team Approvals, Squads, Match Schedule & Live Scoring ke liye) ya Web par aage badhein.`
+      );
     } catch (err: any) {
       setErrorMessage(err?.message || 'Failed to create account. Please try again.');
       setIsSubmitting(false);
@@ -228,9 +227,35 @@ export default function RegisterPage() {
         )}
 
         {successMessage && (
-          <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-center gap-2 text-xs font-bold text-emerald-900 animate-fadeIn">
-            <CheckCircle2 size={18} className="text-[#16A36A] shrink-0" />
-            <span>{successMessage}</span>
+          <div className="p-5 bg-emerald-50 border-2 border-[#16A36A] rounded-2xl space-y-3 text-xs font-bold text-emerald-950">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 size={20} className="text-[#16A36A] shrink-0" />
+              <span>{successMessage}</span>
+            </div>
+            <div className="flex flex-wrap gap-2.5 pt-1">
+              <Link
+                href="/download"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#102D24] text-[#F4B942] font-black text-xs shadow"
+              >
+                <span>Download CricketMitra Android App</span>
+                <ArrowRight size={14} />
+              </Link>
+              {accountRole !== 'team_manager' ? (
+                <Link
+                  href="/dashboard?section=tournaments&host=1"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#16A36A] text-white font-black text-xs shadow"
+                >
+                  <span>Host Tournament Now</span>
+                </Link>
+              ) : (
+                <Link
+                  href="/tournaments"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#16A36A] text-white font-black text-xs shadow"
+                >
+                  <span>Join a Tournament</span>
+                </Link>
+              )}
+            </div>
           </div>
         )}
 

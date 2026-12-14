@@ -149,6 +149,64 @@ class _HomeScreenState extends State<HomeScreen> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          if (featuredMatches.isNotEmpty) ...[
+            SizedBox(
+              height: 40,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: featuredMatches.length.clamp(0, 8),
+                separatorBuilder: (_, __) => const SizedBox(width: 8),
+                itemBuilder: (_, i) {
+                  final m = featuredMatches[i];
+                  final isLive = liveMatches.contains(m);
+                  return InkWell(
+                    onTap: () => widget.onNavigate('live'),
+                    borderRadius: BorderRadius.circular(10),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: isLive ? AppColors.emeraldDark : Colors.white,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: isLive ? AppColors.gold : AppColors.border,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: isLive ? AppColors.danger : const Color(0xFFFEF3C7),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              isLive ? 'LIVE' : 'NEXT',
+                              style: TextStyle(
+                                color: isLive ? Colors.white : AppColors.warning,
+                                fontSize: 9,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            '${m.teamAName} vs ${m.teamBName}',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              color: isLive ? Colors.white : AppColors.textPrimary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
           // Clean Branded Hero Banner (NO redundant console buttons)
           Container(
             padding: const EdgeInsets.all(18),
@@ -519,59 +577,151 @@ class _HomeScreenState extends State<HomeScreen> {
           else
             ...homeTournaments.take(4).map(
                   (t) => Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.only(bottom: 12),
                     child: Card(
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        side: const BorderSide(color: Color(0xFFD1D5DB), width: 1.2),
+                      ),
                       clipBehavior: Clip.antiAlias,
                       child: InkWell(
                         onTap: () => widget.onOpenTournament(t),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            if (_hasValidImg(t.bannerUrl))
-                              Image.network(
-                                t.bannerUrl!,
-                                height: 95,
-                                width: double.infinity,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                              ),
-                            Padding(
-                              padding: const EdgeInsets.all(14),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
+                            Stack(
+                              children: [
+                                Container(
+                                  height: 112,
+                                  width: double.infinity,
+                                  decoration: const BoxDecoration(
+                                    gradient: LinearGradient(
+                                      colors: [AppColors.emeraldDark, Color(0xFF163F33)],
+                                      begin: Alignment.topLeft,
+                                      end: Alignment.bottomRight,
+                                    ),
+                                  ),
+                                  child: _hasValidImg(t.bannerUrl)
+                                      ? Image.network(t.bannerUrl!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink())
+                                      : null,
+                                ),
+                                Container(
+                                  height: 112,
+                                  decoration: const BoxDecoration(
+                                    gradient: LinearGradient(
+                                      colors: [Colors.transparent, Colors.black87],
+                                      begin: Alignment.topCenter,
+                                      end: Alignment.bottomCenter,
+                                    ),
+                                  ),
+                                ),
+                                Positioned(
+                                  top: 8,
+                                  left: 8,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                    decoration: BoxDecoration(color: AppColors.gold, borderRadius: BorderRadius.circular(5)),
+                                    child: Text(t.statusLabel, style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: AppColors.emeraldDark)),
+                                  ),
+                                ),
+                                Positioned(
+                                  top: 8,
+                                  right: 8,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                    decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(5)),
+                                    child: Text('${t.overs} Ov', style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: Colors.white)),
+                                  ),
+                                ),
+                                Positioned(
+                                  bottom: 8,
+                                  left: 10,
+                                  right: 10,
+                                  child: Row(
                                     children: [
-                                      if (_hasValidImg(t.logoUrl)) ...[
-                                        ClipRRect(
-                                          borderRadius: BorderRadius.circular(10),
-                                          child: Image.network(t.logoUrl!, width: 36, height: 36, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
-                                        ),
-                                        const SizedBox(width: 10),
-                                      ],
-                                      Expanded(
-                                        child: Text(
-                                          t.name,
-                                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: AppColors.emeraldDark),
-                                        ),
-                                      ),
                                       Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                        decoration: BoxDecoration(color: AppColors.emeraldLight, borderRadius: BorderRadius.circular(12)),
-                                        child: Text(
-                                          t.statusLabel,
-                                          style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: AppColors.emerald),
+                                        width: 34,
+                                        height: 34,
+                                        decoration: BoxDecoration(
+                                          color: AppColors.gold,
+                                          borderRadius: BorderRadius.circular(7),
+                                          border: Border.all(color: Colors.white, width: 1.4),
                                         ),
+                                        clipBehavior: Clip.antiAlias,
+                                        child: _hasValidImg(t.logoUrl)
+                                            ? Image.network(t.logoUrl!, fit: BoxFit.cover)
+                                            : Center(child: Text(t.name.isNotEmpty ? t.name[0].toUpperCase() : 'T', style: const TextStyle(fontWeight: FontWeight.w900, color: AppColors.emeraldDark))),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(t.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: Colors.white)),
                                       ),
                                     ],
                                   ),
-                                  const SizedBox(height: 4),
-                                  Text('${t.venueName} • ${t.overs} Ov • Entry ₹${t.entryFee}', style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    '1st Prize ₹${t.prizeFirst} • 2nd Prize ₹${t.prizeSecond}${t.trophySummary.isNotEmpty ? ' • 🏆 ${t.trophySummary}' : ''}',
-                                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.emeraldDark),
+                                ),
+                              ],
+                            ),
+                            Container(
+                              color: const Color(0xFFF8FAFC),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(vertical: 7),
+                                      decoration: const BoxDecoration(border: Border(right: BorderSide(color: Color(0xFFE2E8F0)))),
+                                      child: Column(
+                                        children: [
+                                          const Text('🥇 1ST PRIZE', style: TextStyle(fontSize: 8, fontWeight: FontWeight.w900, color: Color(0xFFB45309))),
+                                          Text('₹${t.prizeFirst}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: AppColors.emeraldDark)),
+                                        ],
+                                      ),
+                                    ),
                                   ),
+                                  Expanded(
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(vertical: 7),
+                                      decoration: const BoxDecoration(border: Border(right: BorderSide(color: Color(0xFFE2E8F0)))),
+                                      child: Column(
+                                        children: [
+                                          const Text('🥈 2ND PRIZE', style: TextStyle(fontSize: 8, fontWeight: FontWeight.w900, color: AppColors.textMuted)),
+                                          Text(t.prizeSecond > 0 ? '₹${t.prizeSecond}' : 'Trophy', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: AppColors.textPrimary)),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(vertical: 7),
+                                      child: Column(
+                                        children: [
+                                          const Text('ENTRY', style: TextStyle(fontSize: 8, fontWeight: FontWeight.w900, color: AppColors.emerald)),
+                                          Text(t.entryFee > 0 ? '₹${t.entryFee}' : 'FREE', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: AppColors.emerald)),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  if (t.trophySummary.isNotEmpty)
+                                    Container(
+                                      width: double.infinity,
+                                      margin: const EdgeInsets.only(bottom: 6),
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFFFFBEB),
+                                        borderRadius: BorderRadius.circular(5),
+                                        border: Border.all(color: const Color(0xFFFDE68A)),
+                                      ),
+                                      child: Text('🏆 ${t.trophySummary}', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF92400E))),
+                                    ),
+                                  Text('📍 ${t.venueName}', style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
                                 ],
                               ),
                             ),

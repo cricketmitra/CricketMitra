@@ -46,7 +46,11 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
   final _utrCtrl = TextEditingController();
   final _amountCtrl = TextEditingController();
   final _squadPlayerCtrl = TextEditingController();
-  final List<String> _squadPlayers = [];
+  final List<Map<String, dynamic>> _squadPlayers = [];
+  String _squadRole = 'Batsman';
+  String _squadBat = 'Right-Handed';
+  String _squadBowl = 'None';
+  String? _squadPhoto;
   String _paymentMethod = 'upi';
   String? _teamLogoUrl;
   bool _submitting = false;
@@ -180,7 +184,7 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
       amountPaid: int.tryParse(_amountCtrl.text.trim()) ?? 0,
       paymentMethod: _paymentMethod,
       logoUrl: _teamLogoUrl,
-      squad: _squadPlayers.map((name) => {'name': name, 'role': 'Player'}).toList(),
+      squad: _squadPlayers,
     );
     if (!mounted) return;
     setState(() => _submitting = false);
@@ -781,31 +785,110 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
                   const SizedBox(height: 10),
                   TextField(controller: _amountCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Amount Paid (₹)', hintText: '0 if paying on ground')),
                   const SizedBox(height: 12),
+                  const Text('Add Squad Players (Captain Manages Players)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 8),
+                  TextField(controller: _squadPlayerCtrl, decoration: const InputDecoration(labelText: 'Player Full Name', hintText: 'Enter player name')),
+                  const SizedBox(height: 8),
                   Row(
                     children: [
-                      Expanded(child: TextField(controller: _squadPlayerCtrl, decoration: const InputDecoration(labelText: 'Add Squad Player', hintText: 'Player full name'))),
+                      Expanded(
+                        child: DropdownButtonFormField<String>(
+                          value: _squadRole,
+                          decoration: const InputDecoration(labelText: 'Role'),
+                          items: const [
+                            DropdownMenuItem(value: 'Batsman', child: Text('Batsman', style: TextStyle(fontSize: 12))),
+                            DropdownMenuItem(value: 'Bowler', child: Text('Bowler', style: TextStyle(fontSize: 12))),
+                            DropdownMenuItem(value: 'All-Rounder', child: Text('All-Rounder', style: TextStyle(fontSize: 12))),
+                            DropdownMenuItem(value: 'Wicket-Keeper', child: Text('Keeper', style: TextStyle(fontSize: 12))),
+                          ],
+                          onChanged: (v) {
+                            if (v != null) setState(() => _squadRole = v);
+                          },
+                        ),
+                      ),
                       const SizedBox(width: 8),
-                      OutlinedButton(
-                        onPressed: () {
-                          final p = _squadPlayerCtrl.text.trim();
-                          if (p.isNotEmpty && !_squadPlayers.contains(p)) {
-                            setState(() {
-                              _squadPlayers.add(p);
-                              _squadPlayerCtrl.clear();
-                            });
-                          }
-                        },
-                        child: const Text('+ Add'),
+                      Expanded(
+                        child: DropdownButtonFormField<String>(
+                          value: _squadBat,
+                          decoration: const InputDecoration(labelText: 'Batting'),
+                          items: const [
+                            DropdownMenuItem(value: 'Right-Handed', child: Text('Right-Hand', style: TextStyle(fontSize: 12))),
+                            DropdownMenuItem(value: 'Left-Handed', child: Text('Left-Hand', style: TextStyle(fontSize: 12))),
+                          ],
+                          onChanged: (v) {
+                            if (v != null) setState(() => _squadBat = v);
+                          },
+                        ),
                       ),
                     ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: DropdownButtonFormField<String>(
+                          value: _squadBowl,
+                          decoration: const InputDecoration(labelText: 'Bowling'),
+                          items: const [
+                            DropdownMenuItem(value: 'None', child: Text('None', style: TextStyle(fontSize: 12))),
+                            DropdownMenuItem(value: 'Right-Arm Fast', child: Text('Right Fast', style: TextStyle(fontSize: 12))),
+                            DropdownMenuItem(value: 'Right-Arm Spin', child: Text('Right Spin', style: TextStyle(fontSize: 12))),
+                            DropdownMenuItem(value: 'Left-Arm Fast', child: Text('Left Fast', style: TextStyle(fontSize: 12))),
+                            DropdownMenuItem(value: 'Left-Arm Spin', child: Text('Left Spin', style: TextStyle(fontSize: 12))),
+                          ],
+                          onChanged: (v) {
+                            if (v != null) setState(() => _squadBowl = v);
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      OutlinedButton.icon(
+                        onPressed: () async {
+                          final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 70, maxWidth: 500);
+                          if (picked == null) return;
+                          final up = await SupabaseService.instance.uploadImage(
+                            fileName: 'player_${DateTime.now().millisecondsSinceEpoch}.jpg',
+                            base64Data: base64Encode(await picked.readAsBytes()),
+                            folder: 'players',
+                          );
+                          if (up.ok && up.data != null) setState(() => _squadPhoto = up.data);
+                        },
+                        icon: const Icon(Icons.camera_alt_outlined, size: 15),
+                        label: Text(_squadPhoto != null ? 'Photo ✓' : 'Photo', style: const TextStyle(fontSize: 11)),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      final p = _squadPlayerCtrl.text.trim();
+                      if (p.isNotEmpty) {
+                        setState(() {
+                          _squadPlayers.add({
+                            'name': p,
+                            'role': _squadRole,
+                            'batting_style': _squadBat,
+                            'bowling_style': _squadBowl,
+                            if (_squadPhoto != null) 'photo_url': _squadPhoto,
+                          });
+                          _squadPlayerCtrl.clear();
+                          _squadPhoto = null;
+                        });
+                      }
+                    },
+                    icon: const Icon(Icons.person_add_outlined, size: 16),
+                    label: const Text('+ Add Player to Squad'),
                   ),
                   if (_squadPlayers.isNotEmpty) ...[
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 6,
                       runSpacing: 6,
-                      children: _squadPlayers
-                          .map((p) => InputChip(label: Text(p, style: const TextStyle(fontSize: 11)), onDeleted: () => setState(() => _squadPlayers.remove(p))))
+                      children: _squadPlayers.asMap().entries
+                          .map((e) => InputChip(
+                                label: Text('${e.value['name']} (${e.value['role']})', style: const TextStyle(fontSize: 11)),
+                                onDeleted: () => setState(() => _squadPlayers.removeAt(e.key)),
+                              ))
                           .toList(),
                     ),
                   ],
@@ -1003,6 +1086,19 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
       if (isAdmin) ('rejected', 'Rejected'),
     ];
 
+    int countForFilter(String key) {
+      return _tournaments.where((t) {
+        if (!isAdmin && !isOrganizer && !t.isApprovedPublic) return false;
+        if (key == 'all') return true;
+        if (key == 'pending') return t.isPendingApproval;
+        if (key == 'approved') return t.isApprovedPublic && t.status != 'completed';
+        if (key == 'rejected') return t.isRejected;
+        if (key == 'registration_open') return t.status == 'registration_open' || t.status == 'published';
+        if (key == 'ongoing') return t.status == 'ongoing' || t.status == 'in_progress';
+        return t.status == key;
+      }).length;
+    }
+
     final filtered = _tournaments.where((t) {
       if (!isAdmin && !isOrganizer && !t.isApprovedPublic) return false;
       if (_statusFilter == 'all') return true;
@@ -1036,7 +1132,7 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
                 .map((f) => Padding(
                       padding: const EdgeInsets.only(right: 8),
                       child: ChoiceChip(
-                        label: Text(f.$2),
+                        label: Text('${f.$2} (${countForFilter(f.$1)})'),
                         selected: _statusFilter == f.$1,
                         selectedColor: AppColors.emeraldDark,
                         labelStyle: TextStyle(
@@ -1071,76 +1167,194 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
                           final t = filtered[i];
                           final isOwner = isOrganizer && t.organizerId == user.id;
                           return Card(
-                            margin: const EdgeInsets.only(bottom: 12),
+                            margin: const EdgeInsets.only(bottom: 14),
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              side: const BorderSide(color: Color(0xFFD1D5DB), width: 1.2),
+                            ),
                             clipBehavior: Clip.antiAlias,
                             child: InkWell(
                               onTap: () => setState(() => _selected = t),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  if (_hasValidImg(t.bannerUrl))
-                                    Image.network(
-                                      t.bannerUrl!,
-                                      height: 110,
-                                      width: double.infinity,
-                                      fit: BoxFit.cover,
-                                      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                                    ),
-                                  Padding(
-                                    padding: const EdgeInsets.all(14),
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Row(
+                                  // Boxy Top Banner + Logo Crest
+                                  Stack(
+                                    children: [
+                                      Container(
+                                        height: 126,
+                                        width: double.infinity,
+                                        decoration: const BoxDecoration(
+                                          gradient: LinearGradient(
+                                            colors: [AppColors.emeraldDark, Color(0xFF163F33)],
+                                            begin: Alignment.topLeft,
+                                            end: Alignment.bottomRight,
+                                          ),
+                                        ),
+                                        child: _hasValidImg(t.bannerUrl)
+                                            ? Image.network(
+                                                t.bannerUrl!,
+                                                fit: BoxFit.cover,
+                                                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                                              )
+                                            : null,
+                                      ),
+                                      Container(
+                                        height: 126,
+                                        decoration: const BoxDecoration(
+                                          gradient: LinearGradient(
+                                            colors: [Colors.transparent, Colors.black87],
+                                            begin: Alignment.topCenter,
+                                            end: Alignment.bottomCenter,
+                                          ),
+                                        ),
+                                      ),
+                                      Positioned(
+                                        top: 10,
+                                        left: 10,
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                          decoration: BoxDecoration(
+                                            color: t.isPendingApproval
+                                                ? const Color(0xFFFEF3C7)
+                                                : t.isRejected
+                                                    ? const Color(0xFFFEE2E2)
+                                                    : AppColors.gold,
+                                            borderRadius: BorderRadius.circular(6),
+                                          ),
+                                          child: Text(
+                                            t.statusLabel,
+                                            style: TextStyle(
+                                              fontSize: 9,
+                                              fontWeight: FontWeight.w900,
+                                              color: t.isPendingApproval
+                                                  ? AppColors.warning
+                                                  : t.isRejected
+                                                      ? AppColors.danger
+                                                      : AppColors.emeraldDark,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      Positioned(
+                                        top: 10,
+                                        right: 10,
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                          decoration: BoxDecoration(
+                                            color: Colors.black.withValues(alpha: 0.7),
+                                            borderRadius: BorderRadius.circular(6),
+                                          ),
+                                          child: Text(
+                                            '${t.overs} Ov',
+                                            style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Colors.white),
+                                          ),
+                                        ),
+                                      ),
+                                      Positioned(
+                                        bottom: 10,
+                                        left: 10,
+                                        right: 10,
+                                        child: Row(
                                           children: [
-                                            if (_hasValidImg(t.logoUrl)) ...[
-                                              ClipRRect(
-                                                borderRadius: BorderRadius.circular(10),
-                                                child: Image.network(t.logoUrl!, width: 38, height: 38, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                                            Container(
+                                              width: 38,
+                                              height: 38,
+                                              decoration: BoxDecoration(
+                                                color: AppColors.gold,
+                                                borderRadius: BorderRadius.circular(8),
+                                                border: Border.all(color: Colors.white, width: 1.5),
                                               ),
-                                              const SizedBox(width: 10),
-                                            ],
+                                              clipBehavior: Clip.antiAlias,
+                                              child: _hasValidImg(t.logoUrl)
+                                                  ? Image.network(t.logoUrl!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Center(child: Text(t.name.isNotEmpty ? t.name[0] : 'T', style: const TextStyle(fontWeight: FontWeight.w900, color: AppColors.emeraldDark))))
+                                                  : Center(child: Text(t.name.isNotEmpty ? t.name[0].toUpperCase() : 'T', style: const TextStyle(fontWeight: FontWeight.w900, color: AppColors.emeraldDark))),
+                                            ),
+                                            const SizedBox(width: 10),
                                             Expanded(
                                               child: Text(
                                                 t.name,
-                                                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: AppColors.emeraldDark),
-                                              ),
-                                            ),
-                                            Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                              decoration: BoxDecoration(
-                                                color: t.isPendingApproval
-                                                    ? const Color(0xFFFEF3C7)
-                                                    : t.isRejected
-                                                        ? const Color(0xFFFEE2E2)
-                                                        : AppColors.emeraldLight,
-                                                borderRadius: BorderRadius.circular(10),
-                                              ),
-                                              child: Text(
-                                                t.statusLabel,
-                                                style: TextStyle(
-                                                  fontSize: 9,
-                                                  fontWeight: FontWeight.w900,
-                                                  color: t.isPendingApproval
-                                                      ? AppColors.warning
-                                                      : t.isRejected
-                                                          ? AppColors.danger
-                                                          : AppColors.emerald,
-                                                ),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: Colors.white),
                                               ),
                                             ),
                                           ],
                                         ),
-                                        const SizedBox(height: 6),
-                                        Text('${t.venueName} • ${t.overs} Ov', style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
-                                        const SizedBox(height: 8),
-                                        Row(
-                                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                          children: [
-                                            Text('Entry: ₹${t.entryFee}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
-                                            Text('1st Prize: ₹${t.prizeFirst}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: AppColors.emerald)),
-                                          ],
+                                      ),
+                                    ],
+                                  ),
+                                  // Boxy 3-Cell Prize & Entry Grid
+                                  Container(
+                                    decoration: const BoxDecoration(
+                                      color: Color(0xFFF8FAFC),
+                                      border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+                                            decoration: const BoxDecoration(border: Border(right: BorderSide(color: Color(0xFFE2E8F0)))),
+                                            child: Column(
+                                              children: [
+                                                const Text('🥇 1ST PRIZE', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: Color(0xFFB45309))),
+                                                const SizedBox(height: 2),
+                                                Text('₹${t.prizeFirst}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: AppColors.emeraldDark)),
+                                              ],
+                                            ),
+                                          ),
                                         ),
+                                        Expanded(
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+                                            decoration: const BoxDecoration(border: Border(right: BorderSide(color: Color(0xFFE2E8F0)))),
+                                            child: Column(
+                                              children: [
+                                                const Text('🥈 2ND PRIZE', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: AppColors.textMuted)),
+                                                const SizedBox(height: 2),
+                                                Text(t.prizeSecond > 0 ? '₹${t.prizeSecond}' : 'Trophy', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: AppColors.textPrimary)),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                        Expanded(
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+                                            child: Column(
+                                              children: [
+                                                const Text('ENTRY FEE', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: AppColors.emerald)),
+                                                const SizedBox(height: 2),
+                                                Text(t.entryFee > 0 ? '₹${t.entryFee}' : 'FREE', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: AppColors.emerald)),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Padding(
+                                    padding: const EdgeInsets.all(12),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        if (t.trophySummary.isNotEmpty)
+                                          Container(
+                                            width: double.infinity,
+                                            margin: const EdgeInsets.only(bottom: 8),
+                                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFFFFFBEB),
+                                              borderRadius: BorderRadius.circular(6),
+                                              border: Border.all(color: const Color(0xFFFDE68A)),
+                                            ),
+                                            child: Text(
+                                              '🏆 ${t.trophySummary}',
+                                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF92400E)),
+                                            ),
+                                          ),
+                                        Text('📍 ${t.venueName} • ${t.startDate}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.textMuted)),
                                         if (isAdmin || isOwner) ...[
                                           const SizedBox(height: 10),
                                           Wrap(

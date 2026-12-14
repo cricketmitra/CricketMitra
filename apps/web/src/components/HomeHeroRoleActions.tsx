@@ -53,11 +53,11 @@ export default function HomeHeroRoleActions() {
 
       {session && session.role === 'team_manager' && (
         <Link
-          href="/dashboard/team"
+          href="/tournaments"
           className="bg-amber-400 hover:bg-amber-300 active:scale-95 text-[#102D24] font-black px-4 py-2 rounded-xl text-xs shadow transition-all flex items-center gap-1.5"
         >
           <Users size={14} />
-          <span>Manage Team Squad</span>
+          <span>Join Tournament</span>
         </Link>
       )}
 

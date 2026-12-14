@@ -1,6 +1,8 @@
 import React from 'react';
 import Link from 'next/link';
 import LiveMatchCard from '../components/LiveMatchCard';
+import LiveMatchTicker from '../components/LiveMatchTicker';
+import { LiveMatchAutoRefresh } from '../components/LiveMatchAutoRefresh';
 import TournamentCard from '../components/TournamentCard';
 import PointsTable from '../components/PointsTable';
 import HomeHeroRoleActions from '../components/HomeHeroRoleActions';
@@ -47,6 +49,7 @@ export default async function HomePage() {
 
   return (
     <div className="min-h-screen bg-[#F4F7F5]">
+      <LiveMatchTicker liveMatches={liveMatches} upcomingMatches={upcomingMatches} />
       {/* Hero */}
       <section className="bg-gradient-to-br from-[#091E16] via-[#102D24] to-[#143D30] text-white border-b border-emerald-900/50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
@@ -95,12 +98,15 @@ export default async function HomePage() {
                       <span className="w-2 h-2 rounded-full bg-red-500 animate-ping" />
                       Live Match Center
                     </span>
-                    <Link
-                      href="/live"
-                      className="text-xs font-bold text-[#F4B942] hover:underline"
-                    >
-                      All Live →
-                    </Link>
+                    <div className="flex items-center gap-2">
+                      <LiveMatchAutoRefresh isLive={liveMatches.length > 0} />
+                      <Link
+                        href="/live"
+                        className="text-xs font-bold text-[#F4B942] hover:underline"
+                      >
+                        All Live →
+                      </Link>
+                    </div>
                   </div>
                   <LiveMatchCard
                     snapshot={snapshot}

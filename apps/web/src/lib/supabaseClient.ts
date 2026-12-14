@@ -39,10 +39,29 @@ export async function getTournaments(options?: { includeDrafts?: boolean }): Pro
         query = query.neq('status', 'draft');
       }
 
-      const { data, error } = await query.order('created_at', { ascending: false });
+      const [{ data, error }, { data: regRows, error: regError }] = await Promise.all([
+        query.order('created_at', { ascending: false }),
+        supabase
+          .from('tournament_registrations')
+          .select('tournament_id')
+          .eq('status', 'approved'),
+      ]);
 
       if (!error && data) {
-        return data as Tournament[];
+        const countByTournament: Record<string, number> = {};
+        if (!regError && Array.isArray(regRows)) {
+          for (const row of regRows as Array<{ tournament_id?: string }>) {
+            if (row.tournament_id) {
+              countByTournament[row.tournament_id] = (countByTournament[row.tournament_id] || 0) + 1;
+            }
+          }
+        }
+        return (data as Tournament[]).map((t) => ({
+          ...t,
+          registered_teams_count: !regError
+            ? (countByTournament[t.id] ?? 0)
+            : Number(t.registered_teams_count || 0),
+        }));
       }
     } catch (err) {
       console.warn('Supabase getTournaments error:', err);

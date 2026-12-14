@@ -59,6 +59,7 @@ export default function Navbar() {
     { href: '/', label: 'Home', icon: Home },
     { href: '/tournaments', label: 'Tournaments', icon: Trophy },
     { href: '/live', label: 'Live', icon: Activity, isLive: true },
+    { href: '/players', label: 'Players', icon: User },
     { href: '/rankings', label: 'Rankings', icon: BarChart2 },
     { href: '/download', label: 'Get App', icon: Smartphone },
   ];
@@ -161,23 +162,21 @@ export default function Navbar() {
                       </p>
                     </div>
                     <Link
-                      href={dashboardHref}
+                      href={currentSession.role === 'team_manager' ? '/tournaments' : '/dashboard?section=tournaments&host=1'}
                       onClick={() => setUserDropdownOpen(false)}
                       className="flex items-center gap-2.5 px-3.5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-emerald-50 hover:text-emerald-800"
                     >
                       <LayoutDashboard className="w-4 h-4 text-emerald-600" />
-                      Dashboard Console
+                      {currentSession.role === 'team_manager' ? 'Join Tournament' : 'Host Tournament'}
                     </Link>
-                    {currentSession.role === 'admin' && (
-                      <Link
-                        href="/admin"
-                        onClick={() => setUserDropdownOpen(false)}
-                        className="flex items-center gap-2.5 px-3.5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-emerald-50 hover:text-emerald-800"
-                      >
-                        <Shield className="w-4 h-4 text-amber-600" />
-                        Super Admin
-                      </Link>
-                    )}
+                    <Link
+                      href="/download"
+                      onClick={() => setUserDropdownOpen(false)}
+                      className="flex items-center gap-2.5 px-3.5 py-2.5 text-sm font-semibold text-emerald-700 hover:bg-emerald-50"
+                    >
+                      <Smartphone className="w-4 h-4 text-amber-600" />
+                      Open Android App
+                    </Link>
                     <button
                       type="button"
                       onClick={() => {
@@ -259,51 +258,31 @@ export default function Navbar() {
             ) : (
               <div className="space-y-1">
                 <Link
-                  href="/"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-semibold text-emerald-50 hover:bg-emerald-800/50"
-                >
-                  <Home className="w-4 h-4 text-[#F4B942]" />
-                  <span>Dashboard</span>
-                </Link>
-                <Link
-                  href={dashboardHref}
+                  href="/download"
                   onClick={() => setMobileMenuOpen(false)}
                   className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold bg-[#16A36A] text-white"
                 >
-                  <LayoutDashboard className="w-4 h-4" />
-                  <span>Manage</span>
+                  <Smartphone className="w-4 h-4" />
+                  <span>Get Android App (Full Management)</span>
                 </Link>
-                {(currentSession.role === 'organizer' || currentSession.role === 'admin') && (
-                  <>
-                    <Link
-                      href="/dashboard?section=tournaments"
-                      onClick={() => setMobileMenuOpen(false)}
-                      className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-semibold text-emerald-50 hover:bg-emerald-800/50"
-                    >
-                      <Trophy className="w-4 h-4 text-[#F4B942]" />
-                      <span>Tournaments</span>
-                    </Link>
-                    <Link
-                      href="/dashboard?section=approvals"
-                      onClick={() => setMobileMenuOpen(false)}
-                      className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-semibold text-emerald-50 hover:bg-emerald-800/50"
-                    >
-                      <Activity className="w-4 h-4 text-emerald-300" />
-                      <span>Team Approvals</span>
-                    </Link>
-                  </>
-                )}
-                {currentSession.role === 'admin' && (
+                {currentSession.role !== 'team_manager' && (
                   <Link
-                    href="/admin"
+                    href="/dashboard?section=tournaments&host=1"
                     onClick={() => setMobileMenuOpen(false)}
                     className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-semibold text-emerald-50 hover:bg-emerald-800/50"
                   >
-                    <Shield className="w-4 h-4 text-[#F4B942]" />
-                    <span>Users &amp; Approvals</span>
+                    <Trophy className="w-4 h-4 text-[#F4B942]" />
+                    <span>Host Tournament</span>
                   </Link>
                 )}
+                <Link
+                  href="/tournaments"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-semibold text-emerald-50 hover:bg-emerald-800/50"
+                >
+                  <Trophy className="w-4 h-4 text-emerald-300" />
+                  <span>Browse Tournaments</span>
+                </Link>
                 <button
                   type="button"
                   onClick={() => {
@@ -329,58 +308,24 @@ export default function Navbar() {
         )}
       </header>
 
-      {/* Role-Based Mobile Bottom Navigation */}
+      {/* Public Mobile Bottom Navigation */}
       <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 safe-area-bottom">
         <div className="grid grid-cols-5 h-14">
-          {(!currentSession
-            ? [
-                { href: '/', label: 'Home', icon: Home },
-                { href: '/tournaments', label: 'Events', icon: Trophy },
-                { href: '/live', label: 'Matches', icon: Activity },
-                { href: '/rankings', label: 'Rankings', icon: BarChart2 },
-                { href: '/login', label: 'Login', icon: User },
-              ]
-            : currentSession.role === 'admin'
-            ? [
-                { href: '/', label: 'Home', icon: Home },
-                { href: '/admin', label: 'Approve', icon: Shield },
-                { href: '/dashboard?section=approvals', label: 'Teams', icon: Trophy },
-                { href: '/live', label: 'Matches', icon: Activity },
-                { href: '/dashboard?section=profile', label: 'Profile', icon: User },
-              ]
-            : currentSession.role === 'organizer'
-            ? [
-                { href: '/', label: 'Home', icon: Home },
-                { href: '/dashboard?section=tournaments', label: 'Events', icon: Trophy },
-                { href: '/dashboard?section=approvals', label: 'Approvals', icon: LayoutDashboard },
-                { href: '/live', label: 'Matches', icon: Activity },
-                { href: '/dashboard?section=profile', label: 'Profile', icon: User },
-              ]
-            : currentSession.role === 'scorer'
-            ? [
-                { href: '/', label: 'Home', icon: Home },
-                { href: '/dashboard/scorer', label: 'Scorer', icon: Activity },
-                { href: '/live', label: 'Matches', icon: BarChart2 },
-                { href: '/tournaments', label: 'Events', icon: Trophy },
-                { href: '/login', label: 'Profile', icon: User },
-              ]
-            : [
-                { href: '/', label: 'Home', icon: Home },
-                { href: '/tournaments', label: 'Events', icon: Trophy },
-                { href: '/dashboard/team', label: 'My Team', icon: LayoutDashboard },
-                { href: '/live', label: 'Matches', icon: Activity },
-                { href: '/dashboard?section=profile', label: 'Profile', icon: User },
-              ]
-          ).map((item) => {
-            const baseHref = item.href.split('?')[0];
+          {[
+            { href: '/', label: 'Home', icon: Home },
+            { href: '/tournaments', label: 'Events', icon: Trophy },
+            { href: '/live', label: 'Live', icon: Activity },
+            { href: '/players', label: 'Players', icon: User },
+            { href: '/download', label: 'App', icon: Smartphone },
+          ].map((item) => {
             const active =
               item.href === '/'
                 ? pathname === '/'
-                : pathname?.startsWith(baseHref);
+                : pathname?.startsWith(item.href);
             const Icon = item.icon;
             return (
               <Link
-                key={`${item.href}-${item.label}`}
+                key={item.href}
                 href={item.href}
                 className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold ${
                   active ? 'text-[#16A36A]' : 'text-slate-500'

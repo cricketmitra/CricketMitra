@@ -70,26 +70,41 @@ export default function LiveMatchCard({
       <div className="p-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
           {/* Batting Team (Chasing or Setting) */}
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded">
-                Batting
-              </span>
-              <span className="text-xs text-slate-500">2nd Innings</span>
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-xl bg-[#102D24] text-[#F4B942] font-black text-sm flex items-center justify-center shrink-0 border-2 border-[#16A36A] shadow-xs">
+              {(snapshot.batting_team_name || 'TM').slice(0, 2).toUpperCase()}
             </div>
-            <h3 className="text-xl sm:text-2xl font-black text-[#102D24] mt-1">
-              {snapshot.batting_team_name}
-            </h3>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] bg-emerald-100 text-emerald-800 font-black px-2 py-0.5 rounded uppercase">
+                  Batting • {snapshot.current_innings === 2 ? '2nd Inn' : '1st Inn'}
+                </span>
+                <span className="text-[11px] font-bold text-slate-500">
+                  vs {snapshot.bowling_team_name || 'Opponent'}
+                </span>
+              </div>
+              <h3 className="text-xl sm:text-2xl font-black text-[#102D24] mt-0.5">
+                {snapshot.batting_team_name}
+              </h3>
+            </div>
           </div>
 
           {/* Big Score Display */}
-          <div className="flex items-baseline gap-2">
-            <span className="text-4xl sm:text-5xl font-black text-[#16A36A] tracking-tight">
+          <div className="flex items-baseline gap-2.5 bg-slate-50 px-3.5 py-2 rounded-xl border border-slate-200">
+            <span className="text-3xl sm:text-4xl font-black text-[#16A36A] tracking-tight">
               {snapshot.total_runs}/{snapshot.total_wickets}
             </span>
-            <span className="text-sm sm:text-base font-semibold text-slate-500">
-              ({snapshot.overs_formatted} / {snapshot.max_overs} ov)
-            </span>
+            <div className="text-right">
+              <div className="text-xs sm:text-sm font-black text-slate-700">
+                {snapshot.overs_formatted} / {snapshot.max_overs} ov
+              </div>
+              <div className="text-[10px] font-bold text-slate-500">
+                CRR {Number(snapshot.current_run_rate || 0).toFixed(2)}
+                {snapshot.required_run_rate !== undefined && snapshot.required_run_rate > 0
+                  ? ` • RRR ${Number(snapshot.required_run_rate).toFixed(2)}`
+                  : ''}
+              </div>
+            </div>
           </div>
         </div>
 
@@ -219,36 +234,37 @@ export default function LiveMatchCard({
         <div className="my-4">
           <FanCheerMeter
             teamAName={snapshot.batting_team_name}
-            teamBName="Sarotiya Super Kings"
+            teamBName={snapshot.bowling_team_name || 'Bowling Team'}
           />
         </div>
 
         {/* Recent Balls Reel */}
         <div className="flex items-center justify-between gap-2 mt-3 pt-3 border-t border-slate-100">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-600">
-            <span>Recent Balls:</span>
-            <div className="flex items-center gap-1 flex-wrap">
-              {snapshot.recent_balls.map((ball, idx) => {
+          <div className="flex items-center gap-2 text-xs font-bold text-slate-600">
+            <span className="uppercase tracking-wider text-[11px]">Last Balls:</span>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {(snapshot.recent_balls.length > 0 ? snapshot.recent_balls.slice(-6) : ['•']).map((ball, idx) => {
                 const isWicket = ball.includes('W');
                 const isSix = ball === '6';
                 const isFour = ball === '4';
-                const isExtra = ball.includes('wd') || ball.includes('nb');
+                const isExtra = ball.toLowerCase().includes('wd') || ball.toLowerCase().includes('nb');
+                const display = ball === '0' ? '•' : ball;
                 return (
                   <span
                     key={idx}
-                    className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-black ${
+                    className={`inline-flex items-center justify-center w-7 h-7 rounded-lg text-xs font-black border ${
                       isWicket
-                        ? 'bg-red-600 text-white'
+                        ? 'bg-red-600 text-white border-red-700'
                         : isSix
-                        ? 'bg-purple-600 text-white'
+                        ? 'bg-purple-600 text-white border-purple-700'
                         : isFour
-                        ? 'bg-blue-600 text-white'
+                        ? 'bg-blue-600 text-white border-blue-700'
                         : isExtra
-                        ? 'bg-amber-100 text-amber-900 border border-amber-300'
-                        : 'bg-slate-200 text-slate-700'
+                        ? 'bg-amber-100 text-amber-900 border-amber-300'
+                        : 'bg-slate-100 text-slate-700 border-slate-200'
                     }`}
                   >
-                    {ball}
+                    {display}
                   </span>
                 );
               })}

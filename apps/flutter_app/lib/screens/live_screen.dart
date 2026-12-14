@@ -113,6 +113,44 @@ class _LiveScreenState extends State<LiveScreen> {
               ),
             ),
             const SizedBox(height: 12),
+            if (m.status.toLowerCase() == 'completed') ...[
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: AppColors.emeraldDark,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppColors.gold, width: 1.5),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('🏆 MATCH RESULT', style: TextStyle(color: AppColors.gold, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 0.8)),
+                    const SizedBox(height: 4),
+                    Text(
+                      m.winMargin.isNotEmpty ? m.winMargin : '${m.teamAName} vs ${m.teamBName} • Completed',
+                      style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w900),
+                    ),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(backgroundColor: AppColors.emerald),
+                        onPressed: () {
+                          final msg = '🏆 *Match Result — CricketMitra*\n'
+                              '${m.teamAName} vs ${m.teamBName}\n'
+                              '${m.winMargin.isNotEmpty ? m.winMargin : 'Score: ${m.runs}/${m.wickets} (${m.oversFormatted} ov)'}\n'
+                              'View Scorecard: https://cricketmitra.vercel.app/match/${m.id}';
+                          launchUrl(Uri.parse('https://wa.me/?text=${Uri.encodeComponent(msg)}'), mode: LaunchMode.externalApplication);
+                        },
+                        icon: const Icon(Icons.chat_outlined, size: 16),
+                        label: const Text('Share Result on WhatsApp'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(14),

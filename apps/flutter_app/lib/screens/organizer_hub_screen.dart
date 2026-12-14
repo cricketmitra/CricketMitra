@@ -1387,6 +1387,332 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
     );
   }
 
+  void _openCaptainSquadManager(RegistrationModel r) {
+    final teamCtrl = TextEditingController(text: r.teamName);
+    final cityCtrl = TextEditingController(text: r.cityVillage);
+    String? logoUrl = r.logoUrl;
+    final squad = r.squad.map((item) {
+      if (item is Map) {
+        return Map<String, dynamic>.from(item);
+      }
+      return <String, dynamic>{
+        'name': item.toString(),
+        'role': 'All-Rounder',
+        'batting_style': 'Right-Handed',
+        'bowling_style': 'None',
+      };
+    }).toList();
+
+    final pNameCtrl = TextEditingController();
+    String pRole = 'Batsman';
+    String pBat = 'Right-Handed';
+    String pBowl = 'None';
+    String? pPhoto;
+    bool saving = false;
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => Padding(
+          padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.of(ctx).viewInsets.bottom + 20),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Manage Team & Squad',
+                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AppColors.emeraldDark),
+                      ),
+                    ),
+                    IconButton(onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.close)),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    if (logoUrl != null && logoUrl!.startsWith('http')) ...[
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: Image.network(logoUrl!, width: 44, height: 44, fit: BoxFit.cover),
+                      ),
+                      const SizedBox(width: 10),
+                    ],
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () async {
+                          final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 70, maxWidth: 600);
+                          if (picked == null) return;
+                          final up = await SupabaseService.instance.uploadImage(
+                            fileName: 'team_${DateTime.now().millisecondsSinceEpoch}.jpg',
+                            base64Data: base64Encode(await picked.readAsBytes()),
+                            folder: 'teams',
+                          );
+                          if (up.ok && up.data != null) setDlg(() => logoUrl = up.data);
+                        },
+                        icon: const Icon(Icons.shield_outlined, size: 16),
+                        label: Text(logoUrl != null && logoUrl!.startsWith('http') ? 'Team Logo ✓' : 'Upload Team Logo'),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                TextField(controller: teamCtrl, decoration: const InputDecoration(labelText: 'Team Name *')),
+                const SizedBox(height: 8),
+                TextField(controller: cityCtrl, decoration: const InputDecoration(labelText: 'City / Village')),
+                const Divider(height: 24),
+                const Text('Add Squad Player (No Player Login Needed)', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
+                const SizedBox(height: 8),
+                TextField(controller: pNameCtrl, decoration: const InputDecoration(labelText: 'Player Full Name *')),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: DropdownButtonFormField<String>(
+                        value: pRole,
+                        decoration: const InputDecoration(labelText: 'Role'),
+                        items: const [
+                          DropdownMenuItem(value: 'Batsman', child: Text('Batsman', style: TextStyle(fontSize: 12))),
+                          DropdownMenuItem(value: 'Bowler', child: Text('Bowler', style: TextStyle(fontSize: 12))),
+                          DropdownMenuItem(value: 'All-Rounder', child: Text('All-Rounder', style: TextStyle(fontSize: 12))),
+                          DropdownMenuItem(value: 'Wicket-Keeper', child: Text('Keeper', style: TextStyle(fontSize: 12))),
+                        ],
+                        onChanged: (v) {
+                          if (v != null) setDlg(() => pRole = v);
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: DropdownButtonFormField<String>(
+                        value: pBat,
+                        decoration: const InputDecoration(labelText: 'Batting'),
+                        items: const [
+                          DropdownMenuItem(value: 'Right-Handed', child: Text('Right-Hand', style: TextStyle(fontSize: 12))),
+                          DropdownMenuItem(value: 'Left-Handed', child: Text('Left-Hand', style: TextStyle(fontSize: 12))),
+                        ],
+                        onChanged: (v) {
+                          if (v != null) setDlg(() => pBat = v);
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: DropdownButtonFormField<String>(
+                        value: pBowl,
+                        decoration: const InputDecoration(labelText: 'Bowling'),
+                        items: const [
+                          DropdownMenuItem(value: 'None', child: Text('None', style: TextStyle(fontSize: 12))),
+                          DropdownMenuItem(value: 'Right-Arm Fast', child: Text('Right Fast', style: TextStyle(fontSize: 12))),
+                          DropdownMenuItem(value: 'Right-Arm Spin', child: Text('Right Spin', style: TextStyle(fontSize: 12))),
+                          DropdownMenuItem(value: 'Left-Arm Fast', child: Text('Left Fast', style: TextStyle(fontSize: 12))),
+                          DropdownMenuItem(value: 'Left-Arm Spin', child: Text('Left Spin', style: TextStyle(fontSize: 12))),
+                        ],
+                        onChanged: (v) {
+                          if (v != null) setDlg(() => pBowl = v);
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 70, maxWidth: 500);
+                        if (picked == null) return;
+                        final up = await SupabaseService.instance.uploadImage(
+                          fileName: 'player_${DateTime.now().millisecondsSinceEpoch}.jpg',
+                          base64Data: base64Encode(await picked.readAsBytes()),
+                          folder: 'players',
+                        );
+                        if (up.ok && up.data != null) setDlg(() => pPhoto = up.data);
+                      },
+                      icon: const Icon(Icons.camera_alt_outlined, size: 16),
+                      label: Text(pPhoto != null ? 'Photo ✓' : 'Photo', style: const TextStyle(fontSize: 12)),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: () {
+                    final nm = pNameCtrl.text.trim();
+                    if (nm.isEmpty) return;
+                    setDlg(() {
+                      squad.add({
+                        'name': nm,
+                        'role': pRole,
+                        'batting_style': pBat,
+                        'bowling_style': pBowl,
+                        'is_playing_xi': squad.where((e) => e['is_playing_xi'] == true).length < 11,
+                        'is_captain': false,
+                        'is_vice_captain': false,
+                        if (pPhoto != null) 'photo_url': pPhoto,
+                      });
+                      pNameCtrl.clear();
+                      pPhoto = null;
+                    });
+                  },
+                  icon: const Icon(Icons.person_add_outlined, size: 16),
+                  label: const Text('Add Player to Squad'),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: AppColors.emeraldLight,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: AppColors.emerald),
+                      ),
+                      child: Text(
+                        'Playing XI: ${squad.where((e) => e['is_playing_xi'] == true).length}/11',
+                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: AppColors.emeraldDark),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: Text(
+                        'Bench: ${squad.where((e) => e['is_playing_xi'] != true).length}',
+                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.textMuted),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                ...squad.asMap().entries.map((entry) {
+                  final idx = entry.key;
+                  final p = entry.value;
+                  final ph = p['photo_url']?.toString();
+                  final isXi = p['is_playing_xi'] == true;
+                  final isCap = p['is_captain'] == true;
+                  final isVc = p['is_vice_captain'] == true;
+                  return Card(
+                    color: isXi ? const Color(0xFFF0FDF4) : const Color(0xFFF8FAFC),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      side: BorderSide(color: isXi ? AppColors.emerald.withValues(alpha: 0.45) : AppColors.border),
+                    ),
+                    margin: const EdgeInsets.only(bottom: 6),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      child: Column(
+                        children: [
+                          Row(
+                            children: [
+                              (ph != null && ph.startsWith('http'))
+                                  ? ClipRRect(
+                                      borderRadius: BorderRadius.circular(8),
+                                      child: Image.network(ph, width: 34, height: 34, fit: BoxFit.cover),
+                                    )
+                                  : CircleAvatar(
+                                      radius: 17,
+                                      backgroundColor: AppColors.emeraldLight,
+                                      child: Text('${idx + 1}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: AppColors.emeraldDark)),
+                                    ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(p['name']?.toString() ?? 'Player', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                                    Text(
+                                      '${p['role'] ?? 'Player'} • ${p['batting_style'] ?? 'Right-Handed'}${(p['bowling_style'] != null && p['bowling_style'] != 'None') ? ' • ${p['bowling_style']}' : ''}',
+                                      style: const TextStyle(fontSize: 10, color: AppColors.textMuted),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.delete_outline, color: AppColors.danger, size: 18),
+                                onPressed: () => setDlg(() => squad.removeAt(idx)),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              FilterChip(
+                                label: const Text('Playing XI', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800)),
+                                selected: isXi,
+                                selectedColor: AppColors.emeraldLight,
+                                onSelected: (v) => setDlg(() => p['is_playing_xi'] = v),
+                              ),
+                              const SizedBox(width: 6),
+                              FilterChip(
+                                label: const Text('C', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900)),
+                                selected: isCap,
+                                selectedColor: AppColors.gold.withValues(alpha: 0.4),
+                                onSelected: (v) => setDlg(() {
+                                  for (final item in squad) {
+                                    item['is_captain'] = false;
+                                  }
+                                  p['is_captain'] = v;
+                                }),
+                              ),
+                              const SizedBox(width: 6),
+                              FilterChip(
+                                label: const Text('VC', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900)),
+                                selected: isVc,
+                                selectedColor: AppColors.gold.withValues(alpha: 0.25),
+                                onSelected: (v) => setDlg(() {
+                                  for (final item in squad) {
+                                    item['is_vice_captain'] = false;
+                                  }
+                                  p['is_vice_captain'] = v;
+                                }),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }),
+                const SizedBox(height: 12),
+                ElevatedButton(
+                  onPressed: saving
+                      ? null
+                      : () async {
+                          setDlg(() => saving = true);
+                          final ok = await SupabaseService.instance.updateRegistrationTeamAndSquad(
+                            id: r.id,
+                            teamName: teamCtrl.text,
+                            cityVillage: cityCtrl.text,
+                            logoUrl: logoUrl,
+                            squad: squad,
+                          );
+                          if (!ctx.mounted) return;
+                          Navigator.pop(ctx);
+                          _snack(ok ? 'Team & Squad synced live!' : 'Could not update squad');
+                          if (ok) _load(silent: true);
+                        },
+                  child: Text(saving ? 'Saving...' : 'Save Team & Squad'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildCaptainTeams() {
     final user = AuthService.instance.user;
     final myRegs = _regs.where((r) {
@@ -1424,7 +1750,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                               if (r.logoUrl != null && r.logoUrl!.startsWith('http')) ...[
                                 ClipRRect(
                                   borderRadius: BorderRadius.circular(10),
-                                  child: Image.network(r.logoUrl!, width: 38, height: 38, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                                  child: Image.network(r.logoUrl!, width: 40, height: 40, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
                                 ),
                                 const SizedBox(width: 10),
                               ],
@@ -1434,11 +1760,21 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                               ),
                             ],
                           ),
+                          const SizedBox(height: 4),
                           Text('Captain: ${r.captainName} • Paid: ₹${r.amountPaid} • UTR: ${r.utrNumber.isEmpty ? 'Cash' : r.utrNumber}', style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
                           if (r.squad.isNotEmpty) ...[
                             const SizedBox(height: 6),
                             Text('Squad (${r.squad.length}): ${r.squad.map((p) => p is Map ? (p['name'] ?? '') : p.toString()).join(', ')}', style: const TextStyle(fontSize: 11)),
                           ],
+                          const SizedBox(height: 10),
+                          SizedBox(
+                            width: double.infinity,
+                            child: ElevatedButton.icon(
+                              onPressed: () => _openCaptainSquadManager(r),
+                              icon: const Icon(Icons.groups_rounded, size: 16),
+                              label: const Text('Manage Team, Logo & Squad'),
+                            ),
+                          ),
                         ],
                       ),
                     ),

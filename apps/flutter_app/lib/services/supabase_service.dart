@@ -290,6 +290,7 @@ class SupabaseService {
       if (res.statusCode >= 300) {
         return ActionResult(ok: false, error: 'Failed (${res.statusCode}): ${res.body}');
       }
+      await syncSquadPlayersToDb(squad, cityVillage.trim());
       return const ActionResult(ok: true, data: true);
     } catch (e) {
       return ActionResult(ok: false, error: 'Network error: $e');
@@ -446,6 +447,7 @@ class SupabaseService {
       if (res.statusCode >= 300) {
         return ActionResult(ok: false, error: 'Failed (${res.statusCode}): ${res.body}');
       }
+      await syncSquadPlayersToDb(squad, cityVillage.trim());
       return const ActionResult(ok: true, data: true);
     } catch (e) {
       return ActionResult(ok: false, error: 'Network error: $e');
@@ -541,9 +543,91 @@ class SupabaseService {
       if (res.statusCode >= 300) {
         return ActionResult(ok: false, error: 'Failed (${res.statusCode}): ${res.body}');
       }
+      await syncSquadPlayersToDb(squad, cityVillage.trim());
       return const ActionResult(ok: true, data: true);
     } catch (e) {
       return ActionResult(ok: false, error: 'Network error: $e');
+    }
+  }
+
+  Future<void> syncSquadPlayersToDb(List<Map<String, dynamic>> squad, String city) async {
+    for (final p in squad) {
+      final name = p['name']?.toString().trim() ?? '';
+      if (name.isEmpty) continue;
+      final role = p['role']?.toString() ?? 'All-Rounder';
+      final bat = p['batting_style']?.toString() ?? 'Right-Handed';
+      final bowl = p['bowling_style']?.toString() ?? 'None';
+      final photo = p['photo_url']?.toString();
+      try {
+        final existing = await http.get(
+          Uri.parse('${SupabaseConfig.url}/rest/v1/players?full_name=ilike.${Uri.encodeComponent(name)}&select=id&limit=1'),
+          headers: _headers,
+        );
+        if (existing.statusCode == 200) {
+          final rows = jsonDecode(existing.body);
+          if (rows is List && rows.isNotEmpty) {
+            final pid = rows.first['id']?.toString() ?? '';
+            if (pid.isNotEmpty) {
+              await http.patch(
+                Uri.parse('${SupabaseConfig.url}/rest/v1/players?id=eq.${Uri.encodeComponent(pid)}'),
+                headers: _headers,
+                body: jsonEncode({
+                  'playing_role': role,
+                  'batting_style': bat,
+                  'bowling_style': bowl,
+                  if (photo != null && photo.isNotEmpty) 'profile_photo_url': photo,
+                  if (city.isNotEmpty) 'city': city,
+                  'updated_at': DateTime.now().toIso8601String(),
+                }),
+              );
+            }
+            continue;
+          }
+        }
+        final slug = '${name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-')}-${DateTime.now().millisecondsSinceEpoch.toString().substring(9)}';
+        await http.post(
+          Uri.parse('${SupabaseConfig.url}/rest/v1/players'),
+          headers: _headers,
+          body: jsonEncode({
+            'full_name': name,
+            'slug': slug,
+            'playing_role': role,
+            'batting_style': bat,
+            'bowling_style': bowl,
+            if (photo != null && photo.isNotEmpty) 'profile_photo_url': photo,
+            'city': city.isEmpty ? 'Local' : city,
+          }),
+        );
+      } catch (_) {}
+    }
+  }
+
+  Future<bool> updateRegistrationTeamAndSquad({
+    required String id,
+    required String teamName,
+    required String cityVillage,
+    String? logoUrl,
+    required List<Map<String, dynamic>> squad,
+  }) async {
+    try {
+      final res = await http.patch(
+        Uri.parse('${SupabaseConfig.url}/rest/v1/tournament_registrations?id=eq.${Uri.encodeComponent(id)}'),
+        headers: _headers,
+        body: jsonEncode({
+          'team_name': teamName.trim(),
+          'city_village': cityVillage.trim(),
+          if (logoUrl != null && logoUrl.isNotEmpty) 'logo_url': logoUrl,
+          'squad': squad,
+          'updated_at': DateTime.now().toIso8601String(),
+        }),
+      );
+      if (res.statusCode < 300) {
+        await syncSquadPlayersToDb(squad, cityVillage.trim());
+        return true;
+      }
+      return false;
+    } catch (_) {
+      return false;
     }
   }
 
@@ -714,6 +798,7 @@ class SupabaseService {
       if (res.statusCode >= 300) {
         return ActionResult(ok: false, error: 'Failed (${res.statusCode}): ${res.body}');
       }
+      await syncSquadPlayersToDb(squad, cityVillage.trim());
       return const ActionResult(ok: true, data: true);
     } catch (e) {
       return ActionResult(ok: false, error: 'Network error: $e');
@@ -922,6 +1007,7 @@ class SupabaseService {
       if (res.statusCode >= 300) {
         return ActionResult(ok: false, error: 'Failed (${res.statusCode}): ${res.body}');
       }
+      await syncSquadPlayersToDb(squad, cityVillage.trim());
       return const ActionResult(ok: true, data: true);
     } catch (e) {
       return ActionResult(ok: false, error: 'Network error: $e');

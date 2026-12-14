@@ -16,6 +16,9 @@ import TournamentExportActions from '../../../components/TournamentExportActions
 import { TournamentRulesTabs } from '../../../components/TournamentRulesTabs';
 import TournamentLeaderboardSection from '../../../components/TournamentLeaderboardSection';
 import TournamentEnhancements from '../../../components/TournamentEnhancements';
+import ParticipatingTeamsGrid from '../../../components/ParticipatingTeamsGrid';
+import TournamentPosterModal from '../../../components/TournamentPosterModal';
+import { formatDateDMY } from '../../../lib/dateUtils';
 import {
   Trophy,
   Calendar,
@@ -71,7 +74,7 @@ export default async function TournamentDetailPage({
   const approvedTeams = registrations.filter(
     (r) => r.tournament_id === tournament.id && r.status === 'approved'
   );
-  const joinedCount = Math.max(approvedTeams.length, tournament.registered_teams_count || 0);
+  const joinedCount = approvedTeams.length;
   const teamLimit = tournament.team_limit || 16;
   const slotsLeft = Math.max(0, teamLimit - joinedCount);
   const joinedPct = Math.min(100, Math.round((joinedCount / Math.max(1, teamLimit)) * 100));
@@ -143,11 +146,11 @@ export default async function TournamentDetailPage({
             </div>
             <div className="flex items-center gap-2">
               <Calendar size={18} className="text-[#16A36A] shrink-0" />
-              <span>{tournament.start_date} to {tournament.end_date}</span>
+              <span>{formatDateDMY(tournament.start_date)} – {formatDateDMY(tournament.end_date)}</span>
             </div>
             <div className="flex items-center gap-2">
               <Users size={18} className="text-[#16A36A] shrink-0" />
-              <span>{tournament.registered_teams_count} / {tournament.team_limit} Teams</span>
+              <span>{joinedCount} / {tournament.team_limit} Teams Joined</span>
             </div>
             <div className="flex items-center gap-2">
               <Phone size={18} className="text-[#F4B942] shrink-0" />
@@ -205,6 +208,23 @@ export default async function TournamentDetailPage({
               >
                 Register Your Team
               </Link>
+              <TournamentPosterModal
+                name={tournament.name}
+                slug={tournament.slug}
+                venue={tournament.venue_name}
+                startDate={tournament.start_date}
+                endDate={tournament.end_date}
+                overs={tournament.overs || 10}
+                entryFee={Number(tournament.entry_fee || 0)}
+                prizeFirst={Number(tournament.prize_first || 0)}
+                prizeSecond={Number(tournament.prize_second || 0)}
+                trophyText={
+                  tournament.prize_details?.winner_trophy ||
+                  (tournament.prize_details as any)?.trophy_details ||
+                  tournament.prize_details?.man_of_the_series
+                }
+                logoUrl={tournament.logo_url}
+              />
               <a
                 href={`https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(`https://cricketmitra.vercel.app/tournament/${tournament.slug}/register`)}`}
                 target="_blank"
@@ -261,34 +281,7 @@ export default async function TournamentDetailPage({
             <div className="h-full bg-[#16A36A] transition-all" style={{ width: `${joinedPct}%` }} />
           </div>
           {approvedTeams.length > 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs pt-1">
-              {approvedTeams.map((reg) => (
-                <div key={reg.id} className="p-3.5 rounded-2xl bg-[#F4F7F5] border border-slate-200 flex items-center justify-between gap-2.5">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    {hasValidMedia(reg.logo_url) ? (
-                      <img
-                        src={reg.logo_url!}
-                        alt={reg.team_name}
-                        className="w-10 h-10 rounded-xl object-cover border border-emerald-200 bg-white shrink-0"
-                      />
-                    ) : (
-                      <div className="w-10 h-10 rounded-xl bg-[#102D24] text-[#F4B942] font-black text-xs flex items-center justify-center shrink-0">
-                        {(reg.team_name || 'TM').slice(0, 2).toUpperCase()}
-                      </div>
-                    )}
-                    <div className="min-w-0">
-                      <div className="font-black text-[#102D24] truncate">{reg.team_name}</div>
-                      <div className="text-[11px] text-slate-500 truncate">
-                        Capt: {reg.captain_name}{reg.city_village ? ` • ${reg.city_village}` : ''}
-                      </div>
-                    </div>
-                  </div>
-                  <span className="px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-800 font-black text-[10px] shrink-0">
-                    {reg.squad?.length || 11} Players
-                  </span>
-                </div>
-              ))}
-            </div>
+            <ParticipatingTeamsGrid teams={approvedTeams as any} />
           ) : (
             <div className="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-xl p-3">
               Approved teams will appear here as soon as the Tournament Host approves incoming applications.
@@ -427,6 +420,24 @@ export default async function TournamentDetailPage({
             ))}
           </ul>
         </div>
+      </div>
+
+      {/* Mobile Sticky Bottom Register CTA */}
+      <div className="sm:hidden fixed bottom-0 inset-x-0 z-40 bg-[#102D24] border-t border-emerald-800 px-4 py-3 flex items-center justify-between gap-3 shadow-2xl">
+        <div className="min-w-0">
+          <div className="text-xs font-black text-white truncate">
+            {Number(tournament.entry_fee || 0) > 0 ? `Entry ₹${tournament.entry_fee}` : 'FREE Entry'} • 1st ₹{tournament.prize_first.toLocaleString('en-IN')}
+          </div>
+          <div className="text-[11px] font-bold text-[#F4B942]">
+            {slotsLeft > 0 ? `${slotsLeft} Slots Left (${joinedCount}/${teamLimit})` : 'Slots Full'}
+          </div>
+        </div>
+        <Link
+          href={`/tournament/${tournament.slug}/register`}
+          className="shrink-0 bg-[#16A36A] hover:bg-emerald-500 text-white font-black px-4 py-2.5 rounded-xl text-xs shadow"
+        >
+          Join Now →
+        </Link>
       </div>
     </div>
   );

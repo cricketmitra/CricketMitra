@@ -370,6 +370,9 @@ class PlayerModel {
   final String id;
   final String fullName;
   final String playingRole;
+  final String battingStyle;
+  final String bowlingStyle;
+  final String? profilePhotoUrl;
   final String city;
   final String phone;
   final int matches;
@@ -380,6 +383,9 @@ class PlayerModel {
     required this.id,
     required this.fullName,
     required this.playingRole,
+    this.battingStyle = 'Right-Handed',
+    this.bowlingStyle = 'None',
+    this.profilePhotoUrl,
     required this.city,
     this.phone = '',
     this.matches = 0,
@@ -393,6 +399,9 @@ class PlayerModel {
         id: j['id']?.toString() ?? '',
         fullName: j['full_name']?.toString() ?? j['name']?.toString() ?? 'Player',
         playingRole: j['playing_role']?.toString() ?? j['role']?.toString() ?? 'All-Rounder',
+        battingStyle: j['batting_style']?.toString() ?? 'Right-Handed',
+        bowlingStyle: j['bowling_style']?.toString() ?? 'None',
+        profilePhotoUrl: j['profile_photo_url']?.toString(),
         city: j['city']?.toString() ?? '',
         phone: j['phone']?.toString() ?? '',
         matches: _parseInt(j['matches']),

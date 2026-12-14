@@ -37,7 +37,14 @@ export default function PointsTable({
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {standings.map((row, index) => {
+            {standings.length === 0 ? (
+              <tr>
+                <td colSpan={7} className="py-8 px-4 text-center text-xs text-slate-500 font-semibold">
+                  Points table will update automatically as soon as tournament matches are completed.
+                </td>
+              </tr>
+            ) : (
+            standings.map((row, index) => {
               const isTopTwo = index < 2;
               const isQualified = isTopTwo && row.played > 0;
               const isEliminated =
@@ -94,7 +101,8 @@ export default function PointsTable({
                   </td>
                 </tr>
               );
-            })}
+            })
+            )}
           </tbody>
         </table>
       </div>

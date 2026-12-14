@@ -35,6 +35,9 @@ import { sendNewTeamRegisteredAlertToHost } from '../../../../lib/emailAlerts';
 interface SquadMember {
   name: string;
   role: 'Batsman' | 'Bowler' | 'All-Rounder' | 'Wicket-Keeper';
+  batting_style?: 'Right-Handed' | 'Left-Handed';
+  bowling_style?: string;
+  photo_url?: string;
   phone?: string;
   locality?: string;
 }
@@ -281,6 +284,28 @@ export default function TournamentTeamRegisterPage() {
           setFormError(`Database Error: Could not submit registration (${insertError.message}).`);
           return;
         }
+        // Sync squad players to public players directory (managed by Captain, no separate player login)
+        for (const p of validPlayers) {
+          const pName = p.name.trim();
+          const slugVal = `${pName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${Date.now().toString(36).slice(-4)}`;
+          const { data: existingP } = await supabase
+            .from('players')
+            .select('id')
+            .ilike('full_name', pName)
+            .limit(1);
+          if (!existingP || existingP.length === 0) {
+            await supabase.from('players').insert([
+              {
+                full_name: pName,
+                slug: slugVal,
+                playing_role: p.role || 'All-Rounder',
+                batting_style: p.batting_style || 'Right-Handed',
+                bowling_style: p.bowling_style || 'None',
+                city: villageLocality.trim() || 'Local',
+              },
+            ]);
+          }
+        }
       }
     } catch (err: any) {
       setFormError(`Registration failed: ${err?.message || 'Unable to reach Supabase.'}`);
@@ -422,17 +447,17 @@ export default function TournamentTeamRegisterPage() {
           <div className="p-4 bg-amber-50 rounded-2xl border border-amber-200 text-xs text-amber-900 flex items-start gap-2.5 text-left">
             <ShieldCheck size={18} className="text-amber-700 shrink-0 mt-0.5" />
             <div>
-              <strong>Next Steps:</strong> The tournament organizers will review your squad eligibility. You can manage your Starting XI and squad players anytime from your Team Dashboard.
+              <strong>Next Steps:</strong> Aapki Team aur Captain ID ban gayi hai! Squad players, player photos, batting/bowling styles aur match updates manage karne ke liye CricketMitra Android App download karein.
             </div>
           </div>
 
           <div className="flex flex-col sm:flex-row gap-3">
             <Link
-              href="/dashboard/team"
-              className="flex-1 bg-[#16A36A] hover:bg-emerald-600 text-white font-bold py-3.5 px-4 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 shadow"
+              href="/download"
+              className="flex-1 bg-[#16A36A] hover:bg-emerald-600 text-white font-black py-3.5 px-4 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 shadow"
             >
               <UserCheck size={16} />
-              <span>Open Team Dashboard to Manage Squad →</span>
+              <span>Download Android App</span>
             </Link>
             <Link
               href={`/tournament/${slug}`}
@@ -868,7 +893,7 @@ export default function TournamentTeamRegisterPage() {
                 <div className="sm:col-span-1 text-center font-black text-xs text-slate-400">
                   #{idx + 1}
                 </div>
-                <div className="sm:col-span-5">
+                <div className="sm:col-span-3">
                   <input
                     type="text"
                     placeholder={`Player ${idx + 1} Name`}
@@ -877,13 +902,13 @@ export default function TournamentTeamRegisterPage() {
                     className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
                   />
                 </div>
-                <div className="sm:col-span-3">
+                <div className="sm:col-span-2">
                   <select
                     value={player.role}
                     onChange={(e) =>
                       updatePlayer(idx, 'role', e.target.value as SquadMember['role'])
                     }
-                    className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
+                    className="w-full px-2.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
                   >
                     <option value="Batsman">Batsman</option>
                     <option value="Bowler">Bowler</option>
@@ -891,14 +916,28 @@ export default function TournamentTeamRegisterPage() {
                     <option value="Wicket-Keeper">Wicket-Keeper</option>
                   </select>
                 </div>
+                <div className="sm:col-span-3">
+                  <select
+                    value={player.batting_style || 'Right-Handed'}
+                    onChange={(e) => updatePlayer(idx, 'batting_style', e.target.value)}
+                    className="w-full px-2.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
+                  >
+                    <option value="Right-Handed">Right-Hand Bat</option>
+                    <option value="Left-Handed">Left-Hand Bat</option>
+                  </select>
+                </div>
                 <div className="sm:col-span-2">
-                  <input
-                    type="text"
-                    placeholder="Village / Locality"
-                    value={player.locality || ''}
-                    onChange={(e) => updatePlayer(idx, 'locality', e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
-                  />
+                  <select
+                    value={player.bowling_style || 'None'}
+                    onChange={(e) => updatePlayer(idx, 'bowling_style', e.target.value)}
+                    className="w-full px-2.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
+                  >
+                    <option value="None">No Bowl</option>
+                    <option value="Right-Arm Fast">Right Fast</option>
+                    <option value="Right-Arm Spin">Right Spin</option>
+                    <option value="Left-Arm Fast">Left Fast</option>
+                    <option value="Left-Arm Spin">Left Spin</option>
+                  </select>
                 </div>
                 <div className="sm:col-span-1 text-center">
                   {squad.length > 4 && (

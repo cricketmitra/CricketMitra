@@ -89,7 +89,7 @@ const ADMIN_EMAIL = 'cricketmitraofficial@gmail.com';
 export default function UnifiedDashboardPage() {
   const [session, setSession] = useState<UserSession | null>(null);
   const [hydrated, setHydrated] = useState(false);
-  const [section, setSection] = useState<SectionKey>('overview');
+  const [section, setSection] = useState<SectionKey>('tournaments');
   const [loading, setLoading] = useState(true);
 
   const [tournaments, setTournaments] = useState<any[]>([]);
@@ -530,14 +530,8 @@ export default function UnifiedDashboardPage() {
   };
 
   const navItems: { key: SectionKey; label: string; icon: any; badge?: number; orgOnly?: boolean }[] = [
-    { key: 'overview', label: 'Overview', icon: LayoutDashboard },
-    { key: 'tournaments', label: 'Tournaments', icon: Trophy, badge: tournaments.length },
-    { key: 'approvals', label: 'Team Approvals', icon: CheckCircle2, badge: pendingRegs.length, orgOnly: true },
-    { key: 'matches', label: 'Match Schedule', icon: Calendar, badge: matches.length, orgOnly: true },
-    { key: 'scorers', label: 'Ground Scorers', icon: Users, badge: scorers.length, orgOnly: true },
-    { key: 'rules', label: 'Tournament Rules', icon: Gavel, orgOnly: true },
-    { key: 'ledger', label: 'Fees & Ledger', icon: Wallet, orgOnly: true },
-    { key: 'profile', label: 'Profile & Settings', icon: User },
+    { key: 'tournaments', label: 'Host Tournament', icon: Trophy, badge: tournaments.length },
+    { key: 'profile', label: 'Account & App', icon: User },
   ];
 
   const visibleNav = navItems.filter((n) => !n.orgOnly || isOrganizerOrAdmin);
@@ -640,6 +634,22 @@ export default function UnifiedDashboardPage() {
 
           {/* Main Content Area */}
           <main className="flex-1 min-w-0 space-y-6">
+            <div className="bg-[#102D24] text-white rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 border border-emerald-800">
+              <div className="space-y-0.5">
+                <p className="text-xs font-black text-[#F4B942] uppercase tracking-wider">
+                  CricketMitra Android App
+                </p>
+                <p className="text-xs text-emerald-100">
+                  Team approvals, Squad &amp; Player management, Match scheduling, Live scoring aur TV broadcast sirf Android App me available hain.
+                </p>
+              </div>
+              <Link
+                href="/download"
+                className="px-4 py-2 rounded-xl bg-[#16A36A] hover:bg-emerald-600 text-white text-xs font-black shrink-0"
+              >
+                Download Android App
+              </Link>
+            </div>
             {loading && tournaments.length === 0 ? (
               <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center">
                 <RefreshCw className="w-6 h-6 text-[#16A36A] animate-spin mx-auto" />

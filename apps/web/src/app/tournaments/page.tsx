@@ -31,7 +31,7 @@ export default async function TournamentsPage({
   const hasActiveFilters =
     ballFilter !== 'all' || cityFilter !== 'all' || feeFilter !== 'all' || timingFilter !== 'all' || Boolean(query);
 
-  const filteredTournaments = allTournaments.filter((t) => {
+  const publicTournaments = allTournaments.filter((t) => {
     const isHiddenFromPublic =
       t.status === 'draft' ||
       (t.status as string) === 'pending_approval' ||
@@ -39,7 +39,18 @@ export default async function TournamentsPage({
       (t.status as string) === 'rejected' ||
       t.status === 'hidden' ||
       t.status === 'suspended';
-    if (isHiddenFromPublic) return false;
+    return !isHiddenFromPublic;
+  });
+
+  const tabCounts = {
+    all: publicTournaments.length,
+    live: publicTournaments.filter((t) => t.status === 'ongoing').length,
+    registration_open: publicTournaments.filter((t) => t.status === 'registration_open').length,
+    published: publicTournaments.filter((t) => t.status === 'published').length,
+    completed: publicTournaments.filter((t) => t.status === 'completed').length,
+  };
+
+  const filteredTournaments = publicTournaments.filter((t) => {
     const matchesStatus =
       statusFilter === 'all'
         ? true
@@ -92,14 +103,39 @@ export default async function TournamentsPage({
         <TournamentsHeaderHostButton />
       </div>
 
+      {/* Live Search Bar */}
+      <form action="/tournaments" method="GET" className="flex items-center gap-2">
+        <input type="hidden" name="status" value={statusFilter} />
+        <input type="hidden" name="ball" value={ballFilter} />
+        <input type="hidden" name="city" value={cityFilter} />
+        <input type="hidden" name="fee" value={feeFilter} />
+        <input type="hidden" name="timing" value={timingFilter} />
+        <div className="relative flex-1">
+          <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input
+            type="text"
+            name="q"
+            defaultValue={params?.q || ''}
+            placeholder="Search by tournament name, ground, or city..."
+            className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm font-medium text-slate-800 focus:outline-none focus:border-[#16A36A] shadow-xs"
+          />
+        </div>
+        <button
+          type="submit"
+          className="px-4 py-2.5 rounded-xl bg-[#102D24] hover:bg-[#163F33] text-white text-xs sm:text-sm font-black transition-colors shrink-0"
+        >
+          Search
+        </button>
+      </form>
+
       {/* Mobile-Friendly Horizontal Filter Tabs */}
       <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-3 -mx-4 px-4 sm:mx-0 sm:px-0 border-b border-slate-200">
         {[
-          { label: 'All Tournaments', value: 'all', href: '/tournaments' },
-          { label: 'Live / Ongoing', value: 'live', href: '/tournaments?status=live' },
-          { label: 'Registration Open', value: 'registration_open', href: '/tournaments?status=registration_open' },
-          { label: 'Upcoming', value: 'published', href: '/tournaments?status=published' },
-          { label: 'Completed', value: 'completed', href: '/tournaments?status=completed' },
+          { label: `All Tournaments (${tabCounts.all})`, value: 'all', href: '/tournaments' },
+          { label: `Live / Ongoing (${tabCounts.live})`, value: 'live', href: '/tournaments?status=live' },
+          { label: `Registration Open (${tabCounts.registration_open})`, value: 'registration_open', href: '/tournaments?status=registration_open' },
+          { label: `Upcoming (${tabCounts.published})`, value: 'published', href: '/tournaments?status=published' },
+          { label: `Completed (${tabCounts.completed})`, value: 'completed', href: '/tournaments?status=completed' },
         ].map((tab) => {
           const isActive = statusFilter === tab.value;
           return (

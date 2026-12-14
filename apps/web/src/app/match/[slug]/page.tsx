@@ -164,6 +164,40 @@ export default async function MatchDetailPage({
           </div>
 
           {/* Teams and Score Breakdown */}
+          {(match.toss_winner_team_id || snapshot.status === 'completed' || match.status === 'completed') && (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              {match.toss_winner_team_id && (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs font-extrabold">
+                  🪙 Toss: {match.toss_winner_team_id === match.team_a_id ? match.team_a_name : match.team_b_name}
+                  {(match as any).toss_decision ? ` (${String((match as any).toss_decision)})` : ''}
+                </span>
+              )}
+            </div>
+          )}
+
+          {(snapshot.status === 'completed' || match.status === 'completed') && (
+            <div className="p-4 rounded-2xl bg-gradient-to-r from-[#102D24] to-[#163F33] border-2 border-[#F4B942] text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <div className="text-[10px] font-black uppercase tracking-wider text-[#F4B942]">
+                  🏆 Match Result
+                </div>
+                <div className="text-base sm:text-lg font-black mt-0.5">
+                  {match.win_margin || `${snapshot.batting_team_name} • ${snapshot.total_runs}/${snapshot.total_wickets} (${snapshot.overs_formatted} ov)`}
+                </div>
+              </div>
+              <a
+                href={`https://wa.me/?text=${encodeURIComponent(
+                  `🏆 *Match Result — CricketMitra*\n${match.team_a_name} vs ${match.team_b_name}\n${match.win_margin || `Score: ${snapshot.total_runs}/${snapshot.total_wickets} (${snapshot.overs_formatted} ov)`}\nView Scorecard: https://cricketmitra.vercel.app/match/${match.id}`
+                )}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="shrink-0 bg-[#16A36A] hover:bg-emerald-500 text-white font-black text-xs px-4 py-2 rounded-xl text-center"
+              >
+                Share Result on WhatsApp
+              </a>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
             {/* Team A */}
             <div className="p-4 rounded-2xl bg-[#F4F7F5] border border-slate-200 flex justify-between items-center">
@@ -193,9 +227,38 @@ export default async function MatchDetailPage({
               </div>
               <div className="text-right">
                 <div className="text-2xl font-black text-slate-700">
-                  {snapshot.target_runs ? `${snapshot.target_runs - 1}/7` : '164/7'}
+                  {snapshot.target_runs ? `Target ${snapshot.target_runs}` : 'Yet to bat'}
                 </div>
-                <div className="text-xs font-bold text-slate-500">(20.0 ov)</div>
+                <div className="text-xs font-bold text-slate-500">
+                  {snapshot.target_runs ? `(${match.overs}.0 ov)` : `${match.overs} Ov Match`}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Boxy Match Insights & Top Performer Strip */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <div className="text-[10px] font-black uppercase text-slate-500">Run Rate &amp; Projection</div>
+              <div className="text-sm font-black text-[#102D24] mt-0.5">
+                CRR: {Number(snapshot.current_run_rate || 0).toFixed(2)}
+                {!snapshot.target_runs && (
+                  <span className="text-xs font-bold text-[#16A36A] ml-2">
+                    • Proj: {Math.round(Number(snapshot.current_run_rate || 0) * (match.overs || 10))}
+                  </span>
+                )}
+              </div>
+            </div>
+            <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200">
+              <div className="text-[10px] font-black uppercase text-emerald-700">Striker Spotlight</div>
+              <div className="text-sm font-black text-[#102D24] mt-0.5 truncate">
+                {snapshot.current_striker.player_name} — {snapshot.current_striker.runs} ({snapshot.current_striker.balls}b)
+              </div>
+            </div>
+            <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200">
+              <div className="text-[10px] font-black uppercase text-amber-800">Bowler Spotlight</div>
+              <div className="text-sm font-black text-[#102D24] mt-0.5 truncate">
+                {snapshot.current_bowler.player_name} — {snapshot.current_bowler.wickets}/{snapshot.current_bowler.runs_conceded} ({snapshot.current_bowler.overs_formatted})
               </div>
             </div>
           </div>
