@@ -4,6 +4,7 @@ import LiveMatchCard from '../../components/LiveMatchCard';
 import { LiveMatchAutoRefresh } from '../../components/LiveMatchAutoRefresh';
 import { getAllMatches, getScoreSnapshot, getTournaments } from '../../lib/supabaseClient';
 import { Calendar, Trophy, ArrowRight } from 'lucide-react';
+import MatchCountdownBadge from '../../components/MatchCountdownBadge';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -92,9 +93,24 @@ export default async function MatchesPage() {
                     Scheduled • {m.overs || 10} Ov
                   </span>
                 </div>
-                <div className="text-base font-bold text-[#102D24]">
-                  {m.team_a_name || 'Team A'} <span className="text-slate-400 font-normal">vs</span> {m.team_b_name || 'Team B'}
+                <div className="flex items-center justify-between gap-2 bg-slate-50 rounded-xl px-3.5 py-2.5 border border-slate-100">
+                  <div className="flex items-center gap-2 min-w-0 flex-1">
+                    <span className="w-7 h-7 rounded-full bg-[#16A36A] text-white text-xs font-black flex items-center justify-center shrink-0">
+                      {(m.team_a_name || 'A')[0].toUpperCase()}
+                    </span>
+                    <span className="font-black text-sm text-[#102D24] truncate">{m.team_a_name || 'Team A'}</span>
+                  </div>
+                  <span className="px-2 py-0.5 rounded-md bg-[#F4B942] text-[#102D24] text-[10px] font-black shrink-0">
+                    VS
+                  </span>
+                  <div className="flex items-center justify-end gap-2 min-w-0 flex-1">
+                    <span className="font-black text-sm text-[#102D24] truncate text-right">{m.team_b_name || 'Team B'}</span>
+                    <span className="w-7 h-7 rounded-full bg-blue-900 text-white text-xs font-black flex items-center justify-center shrink-0">
+                      {(m.team_b_name || 'B')[0].toUpperCase()}
+                    </span>
+                  </div>
                 </div>
+                <MatchCountdownBadge matchDate={m.match_date} status={m.status} />
                 <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs gap-2">
                   <span className="text-slate-500 truncate">{m.venue || 'Cricket Ground'}</span>
                   <Link

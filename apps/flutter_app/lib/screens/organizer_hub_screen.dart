@@ -12,6 +12,7 @@ import '../core/theme.dart';
 import '../models/models.dart';
 import '../services/auth_service.dart';
 import '../services/supabase_service.dart';
+import '../widgets/match_vs_card.dart';
 import 'youtube_live_camera_screen.dart';
 
 class OrganizerHubScreen extends StatefulWidget {
@@ -66,6 +67,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
   final _mVenueCtrl = TextEditingController();
   final _mOversCtrl = TextEditingController(text: '10');
   final _mYoutubeCtrl = TextEditingController();
+  DateTime _mMatchDate = DateTime.now().add(const Duration(hours: 1));
 
   // Ground Scorer inline state
   bool _showScorerForm = false;
@@ -1122,6 +1124,37 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                     TextField(controller: _mTeamBCtrl, decoration: const InputDecoration(labelText: 'Team B *')),
                     const SizedBox(height: 8),
                     TextField(controller: _mOversCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Overs')),
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        final pickedDate = await showDatePicker(
+                          context: context,
+                          initialDate: _mMatchDate,
+                          firstDate: DateTime.now().subtract(const Duration(days: 1)),
+                          lastDate: DateTime.now().add(const Duration(days: 365)),
+                        );
+                        if (pickedDate == null || !mounted) return;
+                        final pickedTime = await showTimePicker(
+                          context: context,
+                          initialTime: TimeOfDay.fromDateTime(_mMatchDate),
+                        );
+                        if (!mounted) return;
+                        setState(() {
+                          _mMatchDate = DateTime(
+                            pickedDate.year,
+                            pickedDate.month,
+                            pickedDate.day,
+                            pickedTime?.hour ?? _mMatchDate.hour,
+                            pickedTime?.minute ?? _mMatchDate.minute,
+                          );
+                        });
+                      },
+                      icon: const Icon(Icons.event_rounded, size: 16),
+                      label: Text(
+                        'Match Date & Time: ${_mMatchDate.day.toString().padLeft(2, '0')}/${_mMatchDate.month.toString().padLeft(2, '0')}/${_mMatchDate.year} • ${(_mMatchDate.hour % 12 == 0 ? 12 : _mMatchDate.hour % 12).toString().padLeft(2, '0')}:${_mMatchDate.minute.toString().padLeft(2, '0')} ${_mMatchDate.hour >= 12 ? "PM" : "AM"}',
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                    ),
                     const SizedBox(height: 12),
                     ElevatedButton(
                       onPressed: _savingMatch
@@ -1141,6 +1174,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                                 venue: tObj?.venueName ?? _mVenueCtrl.text,
                                 overs: int.tryParse(_mOversCtrl.text.trim()) ?? 10,
                                 youtubeStreamUrl: '',
+                                matchDate: _mMatchDate,
                               );
                               if (!mounted) return;
                               setState(() => _savingMatch = false);
@@ -1177,9 +1211,6 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                     children: [
                       Row(
                         children: [
-                          Expanded(
-                            child: Text('${m.teamAName} vs ${m.teamBName}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
-                          ),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                             decoration: BoxDecoration(
@@ -1191,10 +1222,16 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                               style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: isLive ? AppColors.danger : AppColors.emeraldDark),
                             ),
                           ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text('${m.venue} • ${m.overs} Ov', style: const TextStyle(fontSize: 11, color: AppColors.textMuted), overflow: TextOverflow.ellipsis),
+                          ),
+                          Text('Score: ${m.runs}/${m.wickets}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: adaptiveHeading(context))),
                         ],
                       ),
-                      const SizedBox(height: 4),
-                      Text('${m.venue} • ${m.overs} Ov • Score: ${m.runs}/${m.wickets} (${m.oversFormatted})', style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+                      const SizedBox(height: 8),
+                      MatchVsHeader(match: m),
+                      MatchCountdownBadge(match: m),
                       const SizedBox(height: 10),
                       Wrap(
                         spacing: 8,

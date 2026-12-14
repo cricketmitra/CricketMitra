@@ -300,7 +300,9 @@ class MatchModel {
   final String strikerName;
   final String nonStrikerName;
   final String bowlerName;
+  final String bowStylePlaceholder = '';
   final String winMargin;
+  final String? matchDate;
 
   const MatchModel({
     required this.id,
@@ -320,9 +322,25 @@ class MatchModel {
     this.nonStrikerName = 'Non-Striker',
     this.bowlerName = 'Bowler',
     this.winMargin = '',
+    this.matchDate,
   });
 
   String get oversFormatted => '${balls ~/ 6}.${balls % 6}';
+
+  DateTime? get matchDateTime =>
+      (matchDate != null && matchDate!.isNotEmpty) ? DateTime.tryParse(matchDate!)?.toLocal() : null;
+
+  String get formattedDateTime {
+    final dt = matchDateTime;
+    if (dt == null) return '';
+    final d = dt.day.toString().padLeft(2, '0');
+    final m = dt.month.toString().padLeft(2, '0');
+    final y = dt.year.toString();
+    final hour12 = dt.hour % 12 == 0 ? 12 : dt.hour % 12;
+    final min = dt.minute.toString().padLeft(2, '0');
+    final ampm = dt.hour >= 12 ? 'PM' : 'AM';
+    return '$d/$m/$y • ${hour12.toString().padLeft(2, '0')}:$min $ampm';
+  }
 
   factory MatchModel.fromJson(
     Map<String, dynamic> j, {
@@ -365,6 +383,7 @@ class MatchModel {
       nonStrikerName: (nonStrikerObj is Map ? nonStrikerObj['player_name'] : snap['non_striker'])?.toString() ?? 'Non-Striker',
       bowlerName: (bowlerObj is Map ? bowlerObj['player_name'] : snap['bowler'])?.toString() ?? 'Bowler',
       winMargin: j['win_margin']?.toString() ?? '',
+      matchDate: j['match_date']?.toString(),
     );
   }
 }

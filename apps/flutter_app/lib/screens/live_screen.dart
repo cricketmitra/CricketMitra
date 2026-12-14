@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
 import '../services/supabase_service.dart';
+import '../widgets/match_vs_card.dart';
 import '../widgets/skeleton_loader.dart';
 
 class LiveScreen extends StatefulWidget {
@@ -308,23 +309,16 @@ class _LiveScreenState extends State<LiveScreen> {
                                     ],
                                   ),
                                   const SizedBox(height: 10),
+                                  MatchVsHeader(match: m),
+                                  MatchCountdownBadge(match: m),
+                                  const SizedBox(height: 8),
                                   Row(
                                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                     children: [
-                                      Expanded(
-                                        child: Text(
-                                          '${m.teamAName} vs ${m.teamBName}',
-                                          style: const TextStyle(
-                                            fontSize: 15,
-                                            fontWeight: FontWeight.w900,
-                                            color: AppColors.emeraldDark,
-                                          ),
-                                        ),
-                                      ),
                                       Text(
-                                        '${m.runs}/${m.wickets} (${m.oversFormatted})',
+                                        'Score: ${m.runs}/${m.wickets} (${m.oversFormatted})',
                                         style: const TextStyle(
-                                          fontSize: 16,
+                                          fontSize: 14,
                                           fontWeight: FontWeight.w900,
                                           color: AppColors.emerald,
                                         ),

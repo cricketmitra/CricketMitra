@@ -4,6 +4,7 @@ import LiveMatchCard from '../components/LiveMatchCard';
 import LiveMatchTicker from '../components/LiveMatchTicker';
 import { LiveMatchAutoRefresh } from '../components/LiveMatchAutoRefresh';
 import TournamentCard from '../components/TournamentCard';
+import MatchCountdownBadge from '../components/MatchCountdownBadge';
 import PointsTable from '../components/PointsTable';
 import HomeHeroRoleActions from '../components/HomeHeroRoleActions';
 import HomeRoleWidgets from '../components/HomeRoleWidgets';
@@ -193,9 +194,28 @@ export default async function HomePage() {
                       {m.overs || 10} Overs
                     </span>
                   </div>
-                  <p className="font-black text-slate-900 text-base">
-                    {(m as any).team_a?.name || m.team_a_name || 'Team A'} vs {(m as any).team_b?.name || m.team_b_name || 'Team B'}
-                  </p>
+                  <div className="flex items-center justify-between gap-2 bg-slate-50 rounded-xl px-3 py-2 border border-slate-100">
+                    <div className="flex items-center gap-2 min-w-0 flex-1">
+                      <span className="w-6 h-6 rounded-full bg-[#16A36A] text-white text-[11px] font-black flex items-center justify-center shrink-0">
+                        {((m as any).team_a?.name || m.team_a_name || 'A')[0].toUpperCase()}
+                      </span>
+                      <span className="font-black text-xs sm:text-sm text-slate-900 truncate">
+                        {(m as any).team_a?.name || m.team_a_name || 'Team A'}
+                      </span>
+                    </div>
+                    <span className="px-1.5 py-0.5 rounded bg-[#F4B942] text-[#102D24] text-[9px] font-black shrink-0">
+                      VS
+                    </span>
+                    <div className="flex items-center justify-end gap-2 min-w-0 flex-1">
+                      <span className="font-black text-xs sm:text-sm text-slate-900 truncate text-right">
+                        {(m as any).team_b?.name || m.team_b_name || 'Team B'}
+                      </span>
+                      <span className="w-6 h-6 rounded-full bg-blue-900 text-white text-[11px] font-black flex items-center justify-center shrink-0">
+                        {((m as any).team_b?.name || m.team_b_name || 'B')[0].toUpperCase()}
+                      </span>
+                    </div>
+                  </div>
+                  <MatchCountdownBadge matchDate={m.match_date} status={m.status} />
                   <p className="text-xs text-slate-500">{m.venue || 'Ground'}</p>
                 </Link>
               );

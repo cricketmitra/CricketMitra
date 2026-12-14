@@ -849,6 +849,7 @@ class SupabaseService {
     String? matchType,
     String? youtubeStreamUrl,
     String? scorerId,
+    DateTime? matchDate,
   }) async {
     if (tournamentId.trim().isEmpty) {
       return const ActionResult(ok: false, error: 'Create or select a tournament first.');
@@ -902,7 +903,7 @@ class SupabaseService {
           'venue': venue.trim().isEmpty ? 'Cricket Ground' : venue.trim(),
           'overs': overs,
           'status': 'scheduled',
-          'match_date': DateTime.now().toIso8601String(),
+          'match_date': (matchDate ?? DateTime.now()).toIso8601String(),
           if (cleanYt != null) ...{
             'youtube_stream_url': cleanYt,
             'youtube_live_url': cleanYt,
