@@ -562,6 +562,18 @@ class SupabaseService {
 
   // ==================== MATCHES & LIVE SCORING ====================
 
+  Future<bool> deleteRegistration(String id) async {
+    try {
+      final res = await http.delete(
+        Uri.parse('${SupabaseConfig.url}/rest/v1/tournament_registrations?id=eq.${Uri.encodeComponent(id)}'),
+        headers: _headers,
+      );
+      return res.statusCode < 300;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<List<MatchModel>> fetchMatches() async {
     try {
       final results = await Future.wait([
@@ -638,6 +650,7 @@ class SupabaseService {
     required String teamB,
     required String venue,
     required int overs,
+    int? matchNumber,
     String? matchType,
     String? youtubeStreamUrl,
     String? scorerId,
@@ -646,6 +659,35 @@ class SupabaseService {
       return const ActionResult(ok: false, error: 'Create or select a tournament first.');
     }
     try {
+      var nextMatchNumber = matchNumber ?? 1;
+      if (matchNumber == null) {
+        try {
+          final existingRes = await http.get(
+            Uri.parse('${SupabaseConfig.url}/rest/v1/matches?tournament_id=eq.${Uri.encodeComponent(tournamentId)}&select=match_number&order=match_number.desc&limit=1'),
+            headers: _headers,
+          );
+          if (existingRes.statusCode == 200) {
+            final rows = jsonDecode(existingRes.body);
+            if (rows is List && rows.isNotEmpty) {
+              final prev = int.tryParse(rows.first['match_number']?.toString() ?? '0') ?? 0;
+              nextMatchNumber = prev + 1;
+            }
+          }
+        } catch (_) {}
+      }
+
+      String? cleanYt;
+      final rawYt = youtubeStreamUrl?.trim() ?? '';
+      if (rawYt.isNotEmpty) {
+        if (rawYt.startsWith('//')) {
+          cleanYt = 'https:$rawYt';
+        } else if (!rawYt.startsWith('http://') && !rawYt.startsWith('https://')) {
+          cleanYt = 'https://$rawYt';
+        } else {
+          cleanYt = rawYt;
+        }
+      }
+
       final teamIds = await Future.wait([
         _resolveOrCreateTeamId(teamA),
         _resolveOrCreateTeamId(teamB),
@@ -656,16 +698,17 @@ class SupabaseService {
         headers: {..._headers, 'Prefer': 'return=representation'},
         body: jsonEncode({
           'tournament_id': tournamentId,
+          'match_number': nextMatchNumber,
           if (teamIds[0] != null) 'team_a_id': teamIds[0],
           if (teamIds[1] != null) 'team_b_id': teamIds[1],
           'round_name': '${teamA.trim()} vs ${teamB.trim()}',
           'match_type': matchType ?? normalizedType,
+          'ball_type': 'green_tennis',
           'venue': venue.trim().isEmpty ? 'Cricket Ground' : venue.trim(),
           'overs': overs,
           'status': 'scheduled',
           'match_date': DateTime.now().toIso8601String(),
-          if (youtubeStreamUrl != null && youtubeStreamUrl.trim().isNotEmpty)
-            'youtube_stream_url': youtubeStreamUrl.trim(),
+          if (cleanYt != null) 'youtube_stream_url': cleanYt,
         }),
       );
       if (res.statusCode >= 300) {

@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../core/supabase_config.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
 import '../services/supabase_service.dart';
@@ -166,6 +168,17 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                   label: const Text('Offline • Sync', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: AppColors.warning)),
                   onPressed: () => _recordBall(addRuns: 0, isExtra: true, tag: 'SYNC'),
                 ),
+              IconButton(
+                tooltip: 'Copy Live TV Overlay URL (OBS / Prism)',
+                onPressed: () {
+                  final url = '${SupabaseConfig.webBaseUrl}/match/${_active!.id}/overlay?transparent=1';
+                  Clipboard.setData(ClipboardData(text: url));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('TV Broadcast Overlay URL copied! Paste in OBS / Prism Live.')),
+                  );
+                },
+                icon: const Icon(Icons.tv_rounded, color: AppColors.emeraldDark),
+              ),
             ],
           ),
           const SizedBox(height: 12),
@@ -237,6 +250,19 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
             spacing: 8,
             runSpacing: 8,
             children: [
+              if (_active!.status.toLowerCase() == 'scheduled')
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(backgroundColor: AppColors.emerald),
+                  onPressed: () async {
+                    await _syncCurrent();
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Match Started & Live on Scoreboard!')),
+                    );
+                  },
+                  icon: const Icon(Icons.play_arrow_rounded, size: 16),
+                  label: const Text('Start Match'),
+                ),
               OutlinedButton.icon(
                 onPressed: _history.isEmpty ? null : _undoLastBall,
                 icon: const Icon(Icons.undo_rounded, size: 16),

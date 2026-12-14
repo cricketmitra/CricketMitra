@@ -185,7 +185,10 @@ class _AppShellState extends State<AppShell> {
     if (_activeRoute != null) {
       final r = _activeRoute!;
       if (r.startsWith('org_') || r == 'captain_teams') {
-        return OrganizerHubScreen(section: r);
+        return OrganizerHubScreen(
+          section: r,
+          onOpenScorerMatch: (m) => _openRoute('scorer_console', scorerMatch: m),
+        );
       }
       if (r == 'scorer_console') {
         return ScorerConsoleScreen(initialMatch: _focusedScorerMatch);
@@ -343,7 +346,7 @@ class _AppShellState extends State<AppShell> {
                       _pageTitle(),
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 17,
+                        fontSize: 15.5,
                         fontWeight: FontWeight.w800,
                         letterSpacing: -0.2,
                       ),
@@ -352,27 +355,8 @@ class _AppShellState extends State<AppShell> {
                 ],
               ),
               actions: [
-                if (role != UserRole.spectator)
-                  Container(
-                    margin: const EdgeInsets.only(right: 6),
-                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: AppColors.gold.withValues(alpha: 0.18),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: AppColors.gold.withValues(alpha: 0.5)),
-                    ),
-                    child: Text(
-                      _roleLabel(role),
-                      style: const TextStyle(
-                        color: AppColors.gold,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.6,
-                      ),
-                    ),
-                  ),
                 IconButton(
-                  icon: const Icon(Icons.notifications_outlined, size: 20),
+                  icon: const Icon(Icons.notifications_outlined, size: 22),
                   tooltip: 'Notifications',
                   onPressed: () async {
                     final tournaments = await SupabaseService.instance.fetchTournaments(includeDrafts: false);
@@ -422,25 +406,6 @@ class _AppShellState extends State<AppShell> {
                         ),
                       ),
                     );
-                  },
-                ),
-                IconButton(
-                  icon: const Icon(Icons.system_update_rounded, size: 20),
-                  tooltip: 'Check App Update',
-                  onPressed: () async {
-                    final remote = await UpdaterService.checkForUpdate();
-                    if (!context.mounted) return;
-                    if (remote != null) {
-                      showDialog<void>(
-                        context: context,
-                        barrierDismissible: true,
-                        builder: (_) => UpdateDialog(version: remote),
-                      );
-                    } else {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Aapka app latest version par hai!')),
-                      );
-                    }
                   },
                 ),
               ],
@@ -497,7 +462,7 @@ class _AppShellState extends State<AppShell> {
                         Text(
                           role == UserRole.spectator
                               ? 'Login to manage events & teams'
-                              : '${_roleLabel(role)}${user.tournamentName.isNotEmpty ? ' • ${user.tournamentName}' : ''}',
+                              : (user.username.isNotEmpty ? user.username : user.phone),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(color: Colors.white70, fontSize: 12),

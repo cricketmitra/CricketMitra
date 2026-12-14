@@ -171,9 +171,9 @@ class _HomeScreenState extends State<HomeScreen> {
                         color: AppColors.gold.withValues(alpha: 0.2),
                         borderRadius: BorderRadius.circular(20),
                       ),
-                      child: Text(
-                        role == UserRole.spectator ? 'CRICKETMITRA' : role.name.toUpperCase(),
-                        style: const TextStyle(color: AppColors.gold, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 0.6),
+                      child: const Text(
+                        'CRICKETMITRA',
+                        style: TextStyle(color: AppColors.gold, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 0.6),
                       ),
                     ),
                     const Spacer(),

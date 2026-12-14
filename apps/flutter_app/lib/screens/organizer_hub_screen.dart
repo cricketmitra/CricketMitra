@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../core/supabase_config.dart';
@@ -12,8 +13,9 @@ import '../services/supabase_service.dart';
 
 class OrganizerHubScreen extends StatefulWidget {
   final String section; // org_overview | org_tournaments | org_approvals | org_matches | org_scorers | org_rules | org_ledger
+  final void Function(MatchModel match)? onOpenScorerMatch;
 
-  const OrganizerHubScreen({super.key, required this.section});
+  const OrganizerHubScreen({super.key, required this.section, this.onOpenScorerMatch});
 
   @override
   State<OrganizerHubScreen> createState() => _OrganizerHubScreenState();
@@ -760,84 +762,113 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
               ]
             : _regs
                 .map(
-                  (r) => Card(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              if (r.logoUrl != null && r.logoUrl!.startsWith('http')) ...[
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(10),
-                                  child: Image.network(r.logoUrl!, width: 40, height: 40, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                  (r) {
+                    final st = r.status.toLowerCase();
+                    final isApproved = st == 'approved';
+                    final isRejected = st == 'rejected';
+                    final badgeLabel = isApproved ? 'APPROVED' : isRejected ? 'REJECTED' : 'PENDING';
+                    final badgeBg = isApproved
+                        ? AppColors.emeraldLight
+                        : isRejected
+                            ? const Color(0xFFFEE2E2)
+                            : const Color(0xFFFEF3C7);
+                    final badgeFg = isApproved
+                        ? AppColors.emerald
+                        : isRejected
+                            ? AppColors.danger
+                            : AppColors.warning;
+                    return Card(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                if (r.logoUrl != null && r.logoUrl!.startsWith('http')) ...[
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(10),
+                                    child: Image.network(r.logoUrl!, width: 40, height: 40, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                                  ),
+                                  const SizedBox(width: 10),
+                                ],
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(r.teamName, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
+                                      const SizedBox(height: 2),
+                                      Text('Captain: ${r.captainName} (${r.captainPhone}) • UTR: ${r.utrNumber.isEmpty ? 'Cash' : r.utrNumber}', style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+                                    ],
+                                  ),
                                 ),
-                                const SizedBox(width: 10),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                  decoration: BoxDecoration(color: badgeBg, borderRadius: BorderRadius.circular(10)),
+                                  child: Text(badgeLabel, style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: badgeFg)),
+                                ),
                               ],
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(r.teamName, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
-                                    const SizedBox(height: 2),
-                                    Text('Captain: ${r.captainName} (${r.captainPhone}) • UTR: ${r.utrNumber.isEmpty ? 'Cash' : r.utrNumber}', style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
-                                  ],
+                            ),
+                            const SizedBox(height: 10),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 6,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                if (!isApproved)
+                                  ElevatedButton(
+                                    onPressed: () async {
+                                      await SupabaseService.instance.updateRegistrationStatus(r.id, 'approved');
+                                      _load(silent: true);
+                                    },
+                                    child: const Text('Approve'),
+                                  ),
+                                if (!isRejected)
+                                  OutlinedButton(
+                                    onPressed: () async {
+                                      await SupabaseService.instance.updateRegistrationStatus(r.id, 'rejected');
+                                      _load(silent: true);
+                                    },
+                                    child: const Text('Reject'),
+                                  ),
+                                OutlinedButton.icon(
+                                  onPressed: () {
+                                    final digits = r.captainPhone.replaceAll(RegExp(r'\D'), '');
+                                    final phone = digits.length == 10 ? '91$digits' : digits;
+                                    final msg = '🏏 *CricketMitra Team Update*\n\n'
+                                        'Team: ${r.teamName}\n'
+                                        'Captain: ${r.captainName}\n'
+                                        'Status: $badgeLabel\n'
+                                        'Paid: ₹${r.amountPaid}\n'
+                                        'UTR: ${r.utrNumber.isEmpty ? 'Cash on Ground' : r.utrNumber}\n'
+                                        'Portal: https://cricketmitra.vercel.app/tournaments';
+                                    final uri = Uri.parse(
+                                      phone.isNotEmpty
+                                          ? 'https://wa.me/$phone?text=${Uri.encodeComponent(msg)}'
+                                          : 'https://wa.me/?text=${Uri.encodeComponent(msg)}',
+                                    );
+                                    launchUrl(uri, mode: LaunchMode.externalApplication);
+                                  },
+                                  icon: const Icon(Icons.chat_outlined, size: 14),
+                                  label: const Text('WhatsApp'),
                                 ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 6,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              OutlinedButton.icon(
-                                onPressed: () {
-                                  final digits = r.captainPhone.replaceAll(RegExp(r'\D'), '');
-                                  final phone = digits.length == 10 ? '91$digits' : digits;
-                                  final msg = '🏏 *CricketMitra Team Update*\n\n'
-                                      'Team: ${r.teamName}\n'
-                                      'Captain: ${r.captainName}\n'
-                                      'Status: ${r.status.toUpperCase()}\n'
-                                      'Paid: ₹${r.amountPaid}\n'
-                                      'UTR: ${r.utrNumber.isEmpty ? 'Cash on Ground' : r.utrNumber}\n'
-                                      'Portal: https://cricketmitra.vercel.app/tournaments';
-                                  final uri = Uri.parse(
-                                    phone.isNotEmpty
-                                        ? 'https://wa.me/$phone?text=${Uri.encodeComponent(msg)}'
-                                        : 'https://wa.me/?text=${Uri.encodeComponent(msg)}',
-                                  );
-                                  launchUrl(uri, mode: LaunchMode.externalApplication);
-                                },
-                                icon: const Icon(Icons.share_outlined, size: 15),
-                                label: const Text('WhatsApp Captain'),
-                              ),
-                              if (r.status != 'approved')
-                                ElevatedButton(
+                                IconButton(
+                                  tooltip: 'Delete Team Entry',
                                   onPressed: () async {
-                                    await SupabaseService.instance.updateRegistrationStatus(r.id, 'approved');
+                                    await SupabaseService.instance.deleteRegistration(r.id);
+                                    _snack('Team registration removed');
                                     _load(silent: true);
                                   },
-                                  child: const Text('Approve'),
+                                  icon: const Icon(Icons.delete_outline, color: AppColors.danger, size: 20),
                                 ),
-                              if (r.status != 'rejected')
-                                OutlinedButton(
-                                  onPressed: () async {
-                                    await SupabaseService.instance.updateRegistrationStatus(r.id, 'rejected');
-                                    _load(silent: true);
-                                  },
-                                  child: const Text('Reject'),
-                                ),
-                              Text(r.status.toUpperCase(), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
-                            ],
-                          ),
-                        ],
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  ),
+                    );
+                  },
                 )
                 .toList(),
       ),
@@ -981,14 +1012,89 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
           ],
           const SizedBox(height: 12),
           ..._matches.map(
-            (m) => Card(
-              margin: const EdgeInsets.only(bottom: 10),
-              child: ListTile(
-                title: Text('${m.teamAName} vs ${m.teamBName}', style: const TextStyle(fontWeight: FontWeight.w800)),
-                subtitle: Text('${m.venue} • ${m.overs} Ov • ${m.status.toUpperCase()}', style: const TextStyle(fontSize: 11)),
-                trailing: Text('${m.runs}/${m.wickets}', style: const TextStyle(fontWeight: FontWeight.w900)),
-              ),
-            ),
+            (m) {
+              final st = m.status.toLowerCase();
+              final isLive = st == 'in_progress' || st == 'live';
+              final isDone = st == 'completed';
+              return Card(
+                margin: const EdgeInsets.only(bottom: 10),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text('${m.teamAName} vs ${m.teamBName}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: isLive ? const Color(0xFFFEE2E2) : AppColors.emeraldLight,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Text(
+                              isLive ? '● LIVE' : m.status.toUpperCase(),
+                              style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: isLive ? AppColors.danger : AppColors.emeraldDark),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text('${m.venue} • ${m.overs} Ov • Score: ${m.runs}/${m.wickets} (${m.oversFormatted})', style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        children: [
+                          if (!isDone)
+                            ElevatedButton.icon(
+                              onPressed: () async {
+                                if (!isLive) {
+                                  await SupabaseService.instance.updateMatch(m.id, {'status': 'in_progress'});
+                                }
+                                if (widget.onOpenScorerMatch != null) {
+                                  widget.onOpenScorerMatch!(m);
+                                } else {
+                                  _load(silent: true);
+                                }
+                              },
+                              icon: const Icon(Icons.play_arrow_rounded, size: 15),
+                              label: Text(isLive ? 'Score Live' : 'Start Match'),
+                            ),
+                          if (isLive)
+                            OutlinedButton.icon(
+                              onPressed: () async {
+                                await SupabaseService.instance.updateMatch(m.id, {'status': 'completed'});
+                                _snack('Match completed!');
+                                _load(silent: true);
+                              },
+                              icon: const Icon(Icons.flag_outlined, size: 14),
+                              label: const Text('End Match'),
+                            ),
+                          OutlinedButton.icon(
+                            onPressed: () {
+                              final url = '${SupabaseConfig.webBaseUrl}/match/${m.id}/overlay?transparent=1';
+                              Clipboard.setData(ClipboardData(text: url));
+                              _snack('TV Broadcast Overlay URL copied for OBS / Prism Live!');
+                            },
+                            icon: const Icon(Icons.tv_rounded, size: 14),
+                            label: const Text('TV Overlay'),
+                          ),
+                          if (m.youtubeLiveUrl != null && m.youtubeLiveUrl!.isNotEmpty)
+                            OutlinedButton.icon(
+                              onPressed: () => launchUrl(Uri.parse(m.youtubeLiveUrl!), mode: LaunchMode.externalApplication),
+                              icon: const Icon(Icons.play_circle_outline, size: 14, color: AppColors.danger),
+                              label: const Text('YouTube'),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
           ),
         ],
       ),
