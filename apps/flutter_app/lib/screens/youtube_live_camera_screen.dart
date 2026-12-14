@@ -32,7 +32,7 @@ class YouTubeLiveCameraScreen extends StatefulWidget {
   State<YouTubeLiveCameraScreen> createState() => _YouTubeLiveCameraScreenState();
 }
 
-class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
+class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with WidgetsBindingObserver {
   static const _broadcastChannel = MethodChannel('in.cricketmitra.app/broadcast');
 
   ApiVideoLiveStreamController? _controller;
@@ -40,7 +40,7 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
   bool _streaming = false;
   bool _muted = false;
   bool _isLandscape = true;
-  bool _is1080p = true;
+  bool _is1080p = false; // 720p 2.8Mbps default for rock-solid zero-blink 30fps stream
   bool _showScoreOverlay = true;
   bool _dndActive = false;
   bool _uploadingThumb = false;
@@ -49,20 +49,30 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
   String _netLabel = 'Checking Net...';
   bool _netGood = true;
 
-  late MatchModel _liveMatch;
+  late final ValueNotifier<MatchModel> _liveMatchNotifier;
+  final ValueNotifier<int> _elapsedNotifier = ValueNotifier<int>(0);
   Timer? _scoreTimer;
   Timer? _durationTimer;
-  int _elapsedSeconds = 0;
 
   @override
   void initState() {
     super.initState();
-    _liveMatch = widget.match;
+    WidgetsBinding.instance.addObserver(this);
+    _liveMatchNotifier = ValueNotifier<MatchModel>(widget.match);
     _applyLandscapeMode(true);
     _setKeepScreenOn(true);
     _initCamera();
     _runSpeedCheck();
     _scoreTimer = Timer.periodic(const Duration(seconds: 4), (_) => _refreshScore());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final ctrl = _controller;
+    if (ctrl == null || !_ready) return;
+    if (state == AppLifecycleState.resumed) {
+      ctrl.startPreview().catchError((_) {});
+    }
   }
 
   Future<void> _runSpeedCheck() async {
@@ -76,12 +86,8 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
       if (mounted) {
         setState(() {
           _netGood = !weak;
-          _netLabel = weak ? 'Slow Net (${ms}ms) • 720p' : 'Fast Net (${ms}ms)';
+          _netLabel = weak ? 'Slow Net (${ms}ms)' : 'Good Net (${ms}ms)';
         });
-        if (weak && _is1080p && _controller != null) {
-          await _controller!.setVideoConfig(VideoConfig(bitrate: 2500000, resolution: Resolution.RESOLUTION_720, fps: 30));
-          if (mounted) setState(() => _is1080p = false);
-        }
       }
     } catch (_) {
       if (mounted) {
@@ -152,7 +158,7 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
     if (!mounted) return;
     final found = rows.where((m) => m.id == widget.match.id).firstOrNull;
     if (found != null) {
-      setState(() => _liveMatch = found);
+      _liveMatchNotifier.value = found;
     }
   }
 
@@ -168,26 +174,26 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
 
     final ctrl = ApiVideoLiveStreamController(
       initialAudioConfig: AudioConfig(
-        bitrate: 192000,
+        bitrate: 128000,
         channel: Channel.stereo,
         sampleRate: SampleRate.kHz_44_1,
         enableEchoCanceler: true,
         enableNoiseSuppressor: true,
       ),
       initialVideoConfig: VideoConfig(
-        bitrate: 4500000,
-        resolution: Resolution.RESOLUTION_1080,
+        bitrate: 2800000,
+        resolution: Resolution.RESOLUTION_720,
         fps: 30,
       ),
       onConnectionSuccess: () {
         if (mounted) {
-          setState(() {
-            _streaming = true;
-            _elapsedSeconds = 0;
-          });
+          _elapsedNotifier.value = 0;
+          setState(() => _streaming = true);
           _durationTimer?.cancel();
           _durationTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-            if (mounted && _streaming) setState(() => _elapsedSeconds++);
+            if (mounted && _streaming) {
+              _elapsedNotifier.value = _elapsedNotifier.value + 1;
+            }
           });
           _toggleDndMode(true, promptIfDenied: true);
           ScaffoldMessenger.of(context).showSnackBar(
@@ -250,17 +256,23 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
   Future<void> _toggleQuality() async {
     final ctrl = _controller;
     if (ctrl == null) return;
+    if (_streaming) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Stop stream first before changing resolution to avoid video flicker.')),
+      );
+      return;
+    }
     final next1080 = !_is1080p;
     try {
       await ctrl.setVideoConfig(
         next1080
-            ? VideoConfig(bitrate: 4500000, resolution: Resolution.RESOLUTION_1080, fps: 30)
-            : VideoConfig(bitrate: 2500000, resolution: Resolution.RESOLUTION_720, fps: 30),
+            ? VideoConfig(bitrate: 3800000, resolution: Resolution.RESOLUTION_1080, fps: 30)
+            : VideoConfig(bitrate: 2800000, resolution: Resolution.RESOLUTION_720, fps: 30),
       );
       if (mounted) {
         setState(() => _is1080p = next1080);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Video quality switched to ${next1080 ? "1080p Full HD (4.5 Mbps)" : "720p HD (2.5 Mbps)"}')),
+          SnackBar(content: Text('Video quality set to ${next1080 ? "1080p Full HD (3.8 Mbps)" : "720p HD (2.8 Mbps)"}')),
         );
       }
     } catch (e) {
@@ -331,16 +343,19 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
     return h == '00' ? '$m:$s' : '$h:$m:$s';
   }
 
-  String _crrText() {
-    if (_liveMatch.balls <= 0) return '0.00';
-    final overs = _liveMatch.balls / 6.0;
-    return (_liveMatch.runs / overs).toStringAsFixed(2);
+  String _crrText(MatchModel m) {
+    if (m.balls <= 0) return '0.00';
+    final overs = m.balls / 6.0;
+    return (m.runs / overs).toStringAsFixed(2);
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _scoreTimer?.cancel();
     _durationTimer?.cancel();
+    _liveMatchNotifier.dispose();
+    _elapsedNotifier.dispose();
     _setKeepScreenOn(false);
     _toggleDndMode(false, promptIfDenied: false);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
@@ -369,11 +384,14 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
           else if (!_ready || _controller == null)
             const Center(child: CircularProgressIndicator(color: AppColors.emerald))
           else
-            ApiVideoCameraPreview(controller: _controller!),
+            RepaintBoundary(
+              key: const ValueKey('yt_cam_preview'),
+              child: ApiVideoCameraPreview(controller: _controller!),
+            ),
 
           // Top Broadcast Toolbar
           Positioned(
-            top: 12,
+            top: 10,
             left: 14,
             right: 14,
             child: SafeArea(
@@ -385,28 +403,31 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
                     onTap: () => Navigator.pop(context),
                   ),
                   const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: _streaming ? AppColors.danger : Colors.black.withValues(alpha: 0.65),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: Colors.white24),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.circle, size: 10, color: _streaming ? Colors.white : Colors.white54),
-                        const SizedBox(width: 6),
-                        Text(
-                          _streaming ? 'LIVE ${_formatDuration(_elapsedSeconds)}' : 'PREVIEW',
-                          style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w900),
-                        ),
-                      ],
+                  ValueListenableBuilder<int>(
+                    valueListenable: _elapsedNotifier,
+                    builder: (_, elapsed, __) => Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: _streaming ? AppColors.danger : Colors.black.withValues(alpha: 0.5),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: Colors.white24),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.circle, size: 10, color: _streaming ? Colors.white : Colors.white54),
+                          const SizedBox(width: 6),
+                          Text(
+                            _streaming ? 'LIVE ${_formatDuration(elapsed)}' : 'PREVIEW',
+                            style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w900),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 6),
                   _pillBtn(
-                    label: _is1080p ? '1080p HD' : '720p',
+                    label: _is1080p ? '1080p' : '720p HD',
                     icon: Icons.hd_rounded,
                     active: _is1080p,
                     onTap: _toggleQuality,
@@ -449,7 +470,7 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
                     _topIconBtn(
                       icon: Icons.share_rounded,
                       tooltip: 'Share Live Link',
-                      onTap: () => Share.share('Watch ${_liveMatch.teamAName} vs ${_liveMatch.teamBName} LIVE on CricketMitra:\n${widget.watchUrl}'),
+                      onTap: () => Share.share('Watch ${_liveMatchNotifier.value.teamAName} vs ${_liveMatchNotifier.value.teamBName} LIVE on CricketMitra:\n${widget.watchUrl}'),
                     ),
                   ],
                 ],
@@ -457,15 +478,15 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
             ),
           ),
 
-          // Selected Thumbnail Mini Badge (top-right under toolbar)
+          // Selected Thumbnail Mini Badge
           if (_thumbPreview != null)
             Positioned(
-              top: 66,
+              top: 64,
               right: 16,
               child: Container(
                 padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(
-                  color: Colors.black87,
+                  color: Colors.black54,
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(color: AppColors.emerald, width: 1.5),
                 ),
@@ -487,136 +508,133 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
               ),
             ),
 
-          // Broadcast Live Scoreboard Overlay + Bottom Controls
-          Positioned(
-            left: 14,
-            right: 14,
-            bottom: 14,
-            child: SafeArea(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  if (_showScoreOverlay)
-                    Expanded(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          // Transparent Bottom-Center Cricket Scoreboard Overlay
+          if (_showScoreOverlay)
+            Positioned(
+              left: 16,
+              right: 16,
+              bottom: 12,
+              child: SafeArea(
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 460),
+                    child: ValueListenableBuilder<MatchModel>(
+                      valueListenable: _liveMatchNotifier,
+                      builder: (_, m, __) => Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                         decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [
-                              const Color(0xFF062C1E).withValues(alpha: 0.92),
-                              const Color(0xFF0B4631).withValues(alpha: 0.92),
-                            ],
-                          ),
+                          color: Colors.black.withValues(alpha: 0.36),
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: AppColors.emerald.withValues(alpha: 0.7), width: 1.5),
-                          boxShadow: [
-                            BoxShadow(color: Colors.black.withValues(alpha: 0.5), blurRadius: 12),
-                          ],
+                          border: Border.all(color: Colors.white.withValues(alpha: 0.22), width: 1.2),
                         ),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Row(
+                              mainAxisSize: MainAxisSize.min,
                               children: [
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFFF59E0B),
+                                    color: const Color(0xFFF59E0B).withValues(alpha: 0.9),
                                     borderRadius: BorderRadius.circular(4),
                                   ),
                                   child: Text(
-                                    _liveMatch.roundName.isNotEmpty ? _liveMatch.roundName.toUpperCase() : 'LIVE CRICKET',
+                                    m.roundName.isNotEmpty ? m.roundName.toUpperCase() : 'LIVE',
                                     style: const TextStyle(color: Colors.black, fontSize: 9, fontWeight: FontWeight.w900),
                                   ),
                                 ),
                                 const SizedBox(width: 8),
-                                Expanded(
+                                Flexible(
                                   child: Text(
-                                    '${_liveMatch.teamAName} vs ${_liveMatch.teamBName}',
+                                    '${m.teamAName} vs ${m.teamBName}',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w700),
+                                    style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800),
                                   ),
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 5),
+                            const SizedBox(height: 3),
                             Row(
+                              mainAxisSize: MainAxisSize.min,
                               crossAxisAlignment: CrossAxisAlignment.baseline,
                               textBaseline: TextBaseline.alphabetic,
                               children: [
                                 Text(
-                                  '${_liveMatch.runs}/${_liveMatch.wickets}',
-                                  style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900),
+                                  '${m.runs}/${m.wickets}',
+                                  style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900),
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  '(${m.oversFormatted}/${m.overs} ov)',
+                                  style: const TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w700),
                                 ),
                                 const SizedBox(width: 8),
                                 Text(
-                                  '(${_liveMatch.oversFormatted}/${_liveMatch.overs} ov)',
-                                  style: const TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w700),
-                                ),
-                                const SizedBox(width: 10),
-                                Text(
-                                  'CRR ${_crrText()}',
+                                  'CRR ${_crrText(m)}',
                                   style: const TextStyle(color: Color(0xFF6EE7B7), fontSize: 11, fontWeight: FontWeight.w800),
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 4),
+                            const SizedBox(height: 2),
                             Text(
-                              '🏏 ${_liveMatch.strikerName}* • ${_liveMatch.nonStrikerName}   |   ⚾ ${_liveMatch.bowlerName}',
+                              '🏏 ${m.strikerName}* • ${m.nonStrikerName}  |  ⚾ ${m.bowlerName}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600),
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w600),
                             ),
                           ],
                         ),
                       ),
-                    )
-                  else
-                    const Spacer(),
-                  const SizedBox(width: 12),
-                  // Camera, Mic & Go Live Controls
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.72),
-                      borderRadius: BorderRadius.circular(28),
-                      border: Border.all(color: Colors.white24),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          tooltip: _muted ? 'Unmute Mic' : 'Mute Mic',
-                          onPressed: () async {
-                            await _controller?.toggleMute();
-                            if (mounted) setState(() => _muted = !_muted);
-                          },
-                          icon: Icon(_muted ? Icons.mic_off_rounded : Icons.mic_rounded, color: _muted ? AppColors.danger : Colors.white),
-                        ),
-                        const SizedBox(width: 4),
-                        ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: _streaming ? AppColors.danger : AppColors.emerald,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-                          ),
-                          onPressed: _toggleStream,
-                          icon: Icon(_streaming ? Icons.stop_rounded : Icons.podcasts_rounded, size: 20),
-                          label: Text(_streaming ? 'STOP LIVE' : 'GO LIVE', style: const TextStyle(fontWeight: FontWeight.w900)),
-                        ),
-                        const SizedBox(width: 4),
-                        IconButton(
-                          tooltip: 'Switch Camera',
-                          onPressed: () => _controller?.switchCamera(),
-                          icon: const Icon(Icons.cameraswitch_rounded, color: Colors.white),
-                        ),
-                      ],
                     ),
                   ),
-                ],
+                ),
+              ),
+            ),
+
+          // Compact Floating Camera / Mic / Go Live Controls (Right Side)
+          Positioned(
+            right: 12,
+            bottom: 16,
+            child: SafeArea(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.45),
+                  borderRadius: BorderRadius.circular(28),
+                  border: Border.all(color: Colors.white24),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      tooltip: 'Switch Camera',
+                      onPressed: () => _controller?.switchCamera(),
+                      icon: const Icon(Icons.cameraswitch_rounded, color: Colors.white, size: 20),
+                    ),
+                    IconButton(
+                      tooltip: _muted ? 'Unmute Mic' : 'Mute Mic',
+                      onPressed: () async {
+                        await _controller?.toggleMute();
+                        if (mounted) setState(() => _muted = !_muted);
+                      },
+                      icon: Icon(_muted ? Icons.mic_off_rounded : Icons.mic_rounded, color: _muted ? AppColors.danger : Colors.white, size: 20),
+                    ),
+                    const SizedBox(height: 4),
+                    ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _streaming ? AppColors.danger : AppColors.emerald,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                      ),
+                      onPressed: _toggleStream,
+                      child: Text(_streaming ? 'STOP' : 'LIVE', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -639,7 +657,7 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
         child: Container(
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
-            color: active ? AppColors.emerald.withValues(alpha: 0.85) : Colors.black.withValues(alpha: 0.6),
+            color: active ? AppColors.emerald.withValues(alpha: 0.85) : Colors.black.withValues(alpha: 0.48),
             shape: BoxShape.circle,
             border: Border.all(color: active ? AppColors.emerald : Colors.white24),
           ),
@@ -661,7 +679,7 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: active ? AppColors.emerald.withValues(alpha: 0.85) : Colors.black.withValues(alpha: 0.6),
+          color: active ? AppColors.emerald.withValues(alpha: 0.85) : Colors.black.withValues(alpha: 0.48),
           borderRadius: BorderRadius.circular(18),
           border: Border.all(color: active ? AppColors.emerald : Colors.white24),
         ),
