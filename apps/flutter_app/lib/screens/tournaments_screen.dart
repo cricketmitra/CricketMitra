@@ -32,6 +32,7 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
   bool _loading = true;
   List<TournamentModel> _tournaments = [];
   List<RegistrationModel> _registrations = [];
+  List<MatchModel> _matches = [];
   String _statusFilter = 'all';
   TournamentModel? _selected;
   bool _showJoinForm = false;
@@ -145,11 +146,13 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
     final results = await Future.wait([
       SupabaseService.instance.fetchTournaments(includeDrafts: canSeeAll),
       SupabaseService.instance.fetchRegistrations(),
+      SupabaseService.instance.fetchMatches(),
     ]);
     if (!mounted) return;
     setState(() {
       _tournaments = results[0] as List<TournamentModel>;
       _registrations = results[1] as List<RegistrationModel>;
+      _matches = results[2] as List<MatchModel>;
       _loading = false;
     });
   }
