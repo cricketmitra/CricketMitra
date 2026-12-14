@@ -9,6 +9,7 @@ import '../core/theme.dart';
 import '../models/models.dart';
 import '../services/supabase_service.dart';
 import '../widgets/skeleton_loader.dart';
+import 'youtube_live_camera_screen.dart';
 
 class ScorerConsoleScreen extends StatefulWidget {
   final MatchModel? initialMatch;
@@ -602,7 +603,30 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                 const SizedBox(height: 6),
                 SelectableText('Stream Key: ${data['streamKey'] ?? ''}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 12),
-                ElevatedButton.icon(
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(backgroundColor: AppColors.danger),
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => YouTubeLiveCameraScreen(
+                            match: m,
+                            rtmpUrl: data['rtmpUrl']?.toString() ?? 'rtmp://a.rtmp.youtube.com/live2',
+                            streamKey: data['streamKey']?.toString() ?? '',
+                            watchUrl: data['watchUrl']?.toString() ?? '',
+                          ),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.videocam_rounded, size: 18),
+                    label: const Text('Open In-App Live Camera'),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
                   onPressed: () {
                     Clipboard.setData(ClipboardData(text: data['streamKey']?.toString() ?? ''));
                     Navigator.pop(ctx);
