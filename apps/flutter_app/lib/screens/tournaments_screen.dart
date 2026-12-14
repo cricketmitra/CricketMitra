@@ -1170,7 +1170,14 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
                     children: [
                       const Text('Official Rules', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
                       if (hiRules.isNotEmpty)
-                        ChoiceChip(label: Text(_rulesHi ? 'Hindi' : 'English'), selected: _rulesHi, onSelected: (v) => setState(() => _rulesHi = v)),
+                        OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                            minimumSize: const Size(0, 32),
+                          ),
+                          onPressed: () => setState(() => _rulesHi = !_rulesHi),
+                          child: Text(_rulesHi ? 'English' : 'Hindi', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                        ),
                     ],
                   ),
                   const SizedBox(height: 8),

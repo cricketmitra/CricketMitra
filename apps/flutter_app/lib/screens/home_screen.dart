@@ -248,7 +248,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  role == UserRole.spectator ? 'Welcome to CricketMitra' : 'Namaste, ${user.name}',
+                  role == UserRole.spectator ? 'Welcome to CricketMitra' : 'Welcome, ${user.name}',
                   style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900),
                 ),
                 const SizedBox(height: 6),

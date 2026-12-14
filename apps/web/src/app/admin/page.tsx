@@ -16,10 +16,10 @@ export default function AdminAppOnlyPage() {
             App-First Management
           </span>
           <h1 className="text-2xl font-black text-[#102D24]">
-            Admin &amp; Ground Management Sirf Android App Me Hai
+            Admin &amp; Ground Management in Android App
           </h1>
           <p className="text-sm text-slate-600 leading-relaxed">
-            Tournament approvals, Team approvals, Match scheduling, Live ball-by-ball scoring aur TV broadcast controls sabhi CricketMitra Android App ke andar milte hain. Website par sirf public scores, tournaments, players aur onboarding available hai.
+            Tournament approvals, team approvals, match scheduling, live ball-by-ball scoring, and TV broadcast controls are all available inside the CricketMitra Android App. The website serves public scores, tournaments, players, and onboarding.
           </p>
         </div>
 

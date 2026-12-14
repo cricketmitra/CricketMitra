@@ -384,7 +384,7 @@ class _AppShellState extends State<AppShell> {
                             if (tournaments.isEmpty && matches.isEmpty && pendingRegs.isEmpty && emailLogs.isEmpty)
                               const Padding(
                                 padding: EdgeInsets.symmetric(vertical: 20),
-                                child: Text('Abhi koi naya notification nahi hai.', style: TextStyle(color: AppColors.textMuted)),
+                                child: Text('No new notifications right now.', style: TextStyle(color: AppColors.textMuted)),
                               )
                             else ...[
                               ...tournaments.take(3).map((t) => ListTile(

@@ -202,13 +202,13 @@ export default function ForgotPasswordPage() {
           <form onSubmit={handleRequestOtp} className="space-y-4 text-xs">
             <div>
               <label className="block font-bold text-slate-700 uppercase mb-1">
-                Registered Email ID or Mobile Number *
+                Registered Email ID *
               </label>
               <div className="relative">
                 <input
-                  type="text"
+                  type="email"
                   required
-                  placeholder="Enter registered email or mobile number"
+                  placeholder="Enter your registered Email ID"
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
                   className="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
@@ -216,7 +216,7 @@ export default function ForgotPasswordPage() {
                 <Mail size={18} className="absolute right-3.5 top-3.5 text-slate-400" />
               </div>
               <p className="text-[11px] text-slate-400 mt-1">
-                Enter your registered Email ID or 10-digit WhatsApp mobile number.
+                Enter your registered Email ID to receive a 6-digit verification code (Email OTP only).
               </p>
             </div>
 

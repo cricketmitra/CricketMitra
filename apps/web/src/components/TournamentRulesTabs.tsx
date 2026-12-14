@@ -63,31 +63,14 @@ export function TournamentRulesTabs({
           </p>
         </div>
 
-        {/* Separate English (Default) & Hindi Rules Tabs */}
-        <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs font-bold self-start sm:self-auto">
-          <button
-            type="button"
-            onClick={() => setActiveTab('en')}
-            className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-              activeTab === 'en'
-                ? 'bg-[#102D24] text-white shadow-xs font-black'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            English Rules
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('hi')}
-            className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-              activeTab === 'hi'
-                ? 'bg-[#16A36A] text-white shadow-xs font-black'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Hindi Rules
-          </button>
-        </div>
+        {/* Single Toggle Button: English Default -> Hindi -> English */}
+        <button
+          type="button"
+          onClick={() => setActiveTab((prev) => (prev === 'en' ? 'hi' : 'en'))}
+          className="px-3.5 py-1.5 rounded-xl bg-[#102D24] hover:bg-[#16A36A] text-white text-xs font-black transition-colors cursor-pointer self-start sm:self-auto"
+        >
+          {activeTab === 'en' ? 'Hindi' : 'English'}
+        </button>
       </div>
 
       {/* Governance Rule Chips */}

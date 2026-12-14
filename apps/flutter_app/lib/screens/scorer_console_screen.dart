@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../core/supabase_config.dart';
@@ -562,6 +563,69 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     );
   }
 
+  Future<void> _openYouTubeLiveSheet() async {
+    if (_active == null) return;
+    final m = _active!;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Connecting to YouTube Live Broadcast API...')),
+    );
+    try {
+      final res = await http.post(
+        Uri.parse('${SupabaseConfig.webBaseUrl}/api/youtube/broadcast'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'matchId': m.id,
+          'title': '${m.teamAName} vs ${m.teamBName} • Live Cricket',
+        }),
+      );
+      final data = jsonDecode(res.body);
+      if (!mounted) return;
+      if (data['needsConnect'] == true && data['connectUrl'] != null) {
+        launchUrl(Uri.parse(data['connectUrl'].toString()), mode: LaunchMode.externalApplication);
+        return;
+      }
+      if (res.statusCode < 300 && data['success'] == true) {
+        showModalBottomSheet<void>(
+          context: context,
+          shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+          builder: (ctx) => Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('YouTube Live Stream Ready!', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.emeraldDark)),
+                const SizedBox(height: 8),
+                SelectableText('Watch URL: ${data['watchUrl'] ?? ''}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 6),
+                SelectableText('RTMP URL: ${data['rtmpUrl'] ?? ''}', style: const TextStyle(fontSize: 11)),
+                const SizedBox(height: 6),
+                SelectableText('Stream Key: ${data['streamKey'] ?? ''}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 12),
+                ElevatedButton.icon(
+                  onPressed: () {
+                    Clipboard.setData(ClipboardData(text: data['streamKey']?.toString() ?? ''));
+                    Navigator.pop(ctx);
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Stream Key copied!')));
+                  },
+                  icon: const Icon(Icons.copy, size: 16),
+                  label: const Text('Copy Stream Key'),
+                ),
+              ],
+            ),
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(data['error']?.toString() ?? 'YouTube setup required in Vercel')),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_active != null) {
@@ -616,6 +680,11 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                     onPressed: () => _recordBall(addRuns: 0, isExtra: true, tag: 'SYNC'),
                   ),
                 ],
+                IconButton(
+                  tooltip: 'Go Live on YouTube',
+                  onPressed: _openYouTubeLiveSheet,
+                  icon: const Icon(Icons.live_tv_rounded, color: AppColors.danger),
+                ),
                 IconButton(
                   tooltip: 'Copy Live TV Overlay URL (OBS / Prism)',
                   onPressed: () {

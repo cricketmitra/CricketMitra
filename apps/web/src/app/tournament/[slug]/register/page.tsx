@@ -485,7 +485,7 @@ export default function TournamentTeamRegisterPage() {
           <div className="p-4 bg-amber-50 rounded-2xl border border-amber-200 text-xs text-amber-900 flex items-start gap-2.5 text-left">
             <ShieldCheck size={18} className="text-amber-700 shrink-0 mt-0.5" />
             <div>
-              <strong>Next Steps:</strong> Aapki Team aur Captain ID ban gayi hai! Squad players, player photos, batting/bowling styles aur match updates manage karne ke liye CricketMitra Android App download karein.
+              <strong>Next Steps:</strong> Your Team &amp; Captain account is ready! Download the CricketMitra Android App to manage squad players, player photos, batting/bowling styles, and match updates.
             </div>
           </div>
 

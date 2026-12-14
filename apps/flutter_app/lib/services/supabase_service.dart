@@ -194,22 +194,65 @@ class SupabaseService {
     }
   }
 
-  Future<ActionResult<bool>> requestPasswordOtp(String identifier) async {
+  Future<ActionResult<bool>> requestPasswordOtp(String email, {String purpose = 'reset'}) async {
+    final clean = email.trim().toLowerCase();
+    if (!clean.contains('@') || !clean.contains('.')) {
+      return const ActionResult(ok: false, error: 'Please enter a valid Email ID. OTP is sent to Email only.');
+    }
     try {
       final res = await http.post(
         Uri.parse('${SupabaseConfig.webBaseUrl}/api/auth/otp'),
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({
           'action': 'request',
-          'purpose': 'reset_password',
-          'identifier': identifier.trim().toLowerCase(),
+          'purpose': purpose,
+          'identifier': clean,
+          'email': clean,
         }),
       );
       final data = jsonDecode(res.body);
       if (res.statusCode < 300 && data['success'] == true) {
         return const ActionResult(ok: true, data: true);
       }
-      return ActionResult(ok: false, error: data['message']?.toString() ?? 'Could not send OTP');
+      return ActionResult(ok: false, error: data['error']?.toString() ?? data['message']?.toString() ?? 'Could not send OTP');
+    } catch (e) {
+      return ActionResult(ok: false, error: 'Network error: $e');
+    }
+  }
+
+  Future<ActionResult<UserSession>> verifyEmailOtpLogin({
+    required String email,
+    required String code,
+  }) async {
+    final clean = email.trim().toLowerCase();
+    try {
+      final res = await http.post(
+        Uri.parse('${SupabaseConfig.webBaseUrl}/api/auth/otp'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'action': 'verify',
+          'purpose': 'login',
+          'identifier': clean,
+          'otp': code.trim(),
+        }),
+      );
+      final data = jsonDecode(res.body);
+      if (res.statusCode < 300 && data['success'] == true && data['user'] is Map) {
+        final u = data['user'] as Map<String, dynamic>;
+        return ActionResult(
+          ok: true,
+          data: UserSession(
+            id: u['id']?.toString() ?? '',
+            username: u['loginId']?.toString() ?? clean,
+            name: u['name']?.toString() ?? 'User',
+            phone: u['phone']?.toString() ?? '',
+            role: parseRole(u['role']?.toString()),
+            tournamentName: u['tournamentName']?.toString() ?? '',
+            assignedMatch: u['assignedMatch']?.toString() ?? '',
+          ),
+        );
+      }
+      return ActionResult(ok: false, error: data['error']?.toString() ?? data['message']?.toString() ?? 'Invalid or expired OTP');
     } catch (e) {
       return ActionResult(ok: false, error: 'Network error: $e');
     }
@@ -220,23 +263,67 @@ class SupabaseService {
     required String code,
     required String newPassword,
   }) async {
+    final clean = identifier.trim().toLowerCase();
+    if (newPassword.trim().length < 6) {
+      return const ActionResult(ok: false, error: 'New password must be at least 6 characters.');
+    }
     try {
       final res = await http.post(
         Uri.parse('${SupabaseConfig.webBaseUrl}/api/auth/otp'),
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({
           'action': 'verify',
-          'purpose': 'reset_password',
-          'identifier': identifier.trim().toLowerCase(),
-          'code': code.trim(),
-          'newPassword': newPassword.trim(),
+          'purpose': 'reset',
+          'identifier': clean,
+          'otp': code.trim(),
         }),
       );
       final data = jsonDecode(res.body);
       if (res.statusCode < 300 && data['success'] == true) {
+        final patchRes = await http.patch(
+          Uri.parse('${SupabaseConfig.url}/rest/v1/organizer_managed_accounts?username=ilike.${Uri.encodeComponent(clean)}'),
+          headers: _headers,
+          body: jsonEncode({
+            'password': _hashPassword(newPassword.trim()),
+            'updated_at': DateTime.now().toIso8601String(),
+          }),
+        );
+        if (patchRes.statusCode < 300) {
+          return const ActionResult(ok: true, data: true);
+        }
+        return ActionResult(ok: false, error: 'OTP verified, but password update failed (${patchRes.statusCode})');
+      }
+      return ActionResult(ok: false, error: data['error']?.toString() ?? data['message']?.toString() ?? 'Invalid or expired OTP');
+    } catch (e) {
+      return ActionResult(ok: false, error: 'Network error: $e');
+    }
+  }
+
+  Future<ActionResult<bool>> changePassword({
+    required String username,
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    if (newPassword.trim().length < 6) {
+      return const ActionResult(ok: false, error: 'New password must be at least 6 characters.');
+    }
+    final check = await login(username, currentPassword);
+    if (!check.ok) {
+      return const ActionResult(ok: false, error: 'Current password is incorrect.');
+    }
+    try {
+      final res = await http.patch(
+        Uri.parse('${SupabaseConfig.url}/rest/v1/organizer_managed_accounts?username=ilike.${Uri.encodeComponent(username.trim())}'),
+        headers: _headers,
+        body: jsonEncode({
+          'password': _hashPassword(newPassword.trim()),
+          'updated_at': DateTime.now().toIso8601String(),
+        }),
+      );
+      if (res.statusCode < 300) {
         return const ActionResult(ok: true, data: true);
       }
-      return ActionResult(ok: false, error: data['message']?.toString() ?? 'Invalid or expired OTP');
+      return ActionResult(ok: false, error: 'Failed to update password (${res.statusCode})');
     } catch (e) {
       return ActionResult(ok: false, error: 'Network error: $e');
     }

@@ -147,7 +147,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
 
   Future<void> _generateKnockoutFixtures(List<String> approvedTeams) async {
     if (approvedTeams.length < 2) {
-      _snack('Kam se kam 2 approved teams honi chahiye.');
+      _snack('At least 2 approved teams are required.');
       return;
     }
     final tId = _tournaments.isNotEmpty
@@ -1992,7 +1992,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                 Card(
                   child: Padding(
                     padding: EdgeInsets.all(18),
-                    child: Text('Koi team entry nahi mili. Events tab se apni team register karein.', style: TextStyle(color: AppColors.textMuted)),
+                    child: Text('No team entries found. Register your team from the Events tab.', style: TextStyle(color: AppColors.textMuted)),
                   ),
                 ),
               ]

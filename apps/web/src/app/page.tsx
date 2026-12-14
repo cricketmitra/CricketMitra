@@ -122,7 +122,7 @@ export default async function HomePage() {
                     <span>Live Match Center</span>
                   </div>
                   <p className="text-sm text-emerald-100/80 leading-relaxed">
-                    Abhi koi live match progress me nahi hai. Upcoming tournaments explore karein ya apna naya tournament host karein.
+                    No live matches are in progress right now. Explore upcoming tournaments or host a new tournament.
                   </p>
                   <div className="grid grid-cols-3 gap-2 pt-2">
                     <div className="rounded-2xl bg-emerald-950/60 border border-emerald-800/50 p-3 text-center">
@@ -226,7 +226,7 @@ export default async function HomePage() {
             <div className="bg-white rounded-3xl border border-slate-200 p-10 text-center space-y-3">
               <Trophy className="w-10 h-10 text-slate-300 mx-auto" />
               <p className="text-sm font-bold text-slate-700">
-                Abhi koi tournament listed nahi hai.
+                No tournaments listed yet.
               </p>
               <Link
                 href="/register"
