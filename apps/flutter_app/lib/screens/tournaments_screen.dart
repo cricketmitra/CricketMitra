@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../core/date_format.dart';
 import '../core/supabase_config.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
@@ -975,7 +976,7 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
                         children: [
                           Text(t.name, style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900)),
                           const SizedBox(height: 4),
-                          Text('${t.venueName} • ${t.startDate} to ${t.endDate}', style: const TextStyle(color: Color(0xFFA7F3D0), fontSize: 12)),
+                          Text('${t.venueName} • ${formatDateRangeDMY(t.startDate, t.endDate)}', style: const TextStyle(color: Color(0xFFA7F3D0), fontSize: 12)),
                         ],
                       ),
                     ),
@@ -1354,7 +1355,7 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
                                               style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF92400E)),
                                             ),
                                           ),
-                                        Text('📍 ${t.venueName} • ${t.startDate}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.textMuted)),
+                                        Text('📍 ${t.venueName} • ${formatDateRangeDMY(t.startDate, t.endDate)}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.textMuted)),
                                         if (isAdmin || isOwner) ...[
                                           const SizedBox(height: 10),
                                           Wrap(

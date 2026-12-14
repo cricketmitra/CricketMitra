@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { formatDateTimeDMY } from '@/lib/dateUtils';
 
 function getSupabaseAdminConfig() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -46,7 +47,7 @@ export async function POST() {
 
     const html = `<div style="font-family:sans-serif;padding:20px;color:#0f172a">
       <h2 style="color:#102D24">CricketMitra Daily Platform Health Digest</h2>
-      <p>Generated on ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</p>
+      <p>Generated on ${formatDateTimeDMY(new Date())}</p>
       <ul>
         <li><strong>Total Tournaments:</strong> ${Array.isArray(tournaments) ? tournaments.length : 0}</li>
         <li><strong>Total Matches:</strong> ${Array.isArray(matches) ? matches.length : 0} (${liveMatches} Live)</li>

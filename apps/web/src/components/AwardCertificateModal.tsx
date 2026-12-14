@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { Award, Printer, X, Download } from 'lucide-react';
+import { formatDateDMY } from '../lib/dateUtils';
 
 interface AwardCertificateModalProps {
   matchTitle: string;
@@ -93,7 +94,7 @@ export default function AwardCertificateModal({
                 For outstanding performance in <strong>{matchTitle}</strong>
               </p>
               <div className="text-[11px] text-emerald-300">
-                Venue: {venue} • {new Date().toLocaleDateString('en-IN')}
+                Venue: {venue} • {formatDateDMY(new Date().toISOString())}
               </div>
             </div>
 
@@ -109,7 +110,7 @@ export default function AwardCertificateModal({
                     `Winner    : ${winnerName || 'Star Player'}`,
                     `Match     : ${matchTitle}`,
                     `Venue     : ${venue}`,
-                    `Date      : ${new Date().toLocaleDateString('en-IN')}`,
+                    `Date      : ${formatDateDMY(new Date().toISOString())}`,
                     '==============================================',
                   ].join('\n');
                   navigator.clipboard?.writeText(certText);

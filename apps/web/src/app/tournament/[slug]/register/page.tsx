@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
+import { formatDateRangeDMY, formatDateTimeDMY } from '../../../../lib/dateUtils';
 import {
   Trophy,
   ArrowLeft,
@@ -362,7 +363,7 @@ export default function TournamentTeamRegisterPage() {
       utrNumber: utrNumber.trim() || 'CASH_ON_GROUND',
       tournamentName: tournament?.name || 'Tournament',
       amountPaid: tournament?.entry_fee || 0,
-      submittedAt: new Date().toLocaleString('en-IN'),
+      submittedAt: formatDateTimeDMY(new Date()),
     });
 
     setSubmitting(false);
@@ -542,7 +543,7 @@ export default function TournamentTeamRegisterPage() {
           </div>
           <div>
             <div className="text-slate-400 font-bold uppercase text-[10px]">Dates</div>
-            <div className="font-semibold text-white">{tournament?.start_date} to {tournament?.end_date}</div>
+            <div className="font-semibold text-white">{formatDateRangeDMY(tournament?.start_date, tournament?.end_date)}</div>
           </div>
           <div>
             <div className="text-slate-400 font-bold uppercase text-[10px]">1st Prize</div>

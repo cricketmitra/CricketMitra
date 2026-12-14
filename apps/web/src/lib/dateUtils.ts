@@ -37,3 +37,17 @@ export function formatDateRangeDMY(start?: string | null, end?: string | null): 
   if (e === 'TBD' || s === e) return s;
   return `${s} – ${e}`;
 }
+
+export function formatDateTimeDMY(value?: string | Date | null): string {
+  if (!value) return 'TBD';
+  const parsed = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(parsed.getTime())) return formatDateDMY(String(value));
+  const day = String(parsed.getDate()).padStart(2, '0');
+  const month = MONTHS_SHORT[parsed.getMonth()];
+  const year = parsed.getFullYear();
+  let hours = parsed.getHours();
+  const minutes = String(parsed.getMinutes()).padStart(2, '0');
+  const ampm = hours >= 12 ? 'PM' : 'AM';
+  hours = hours % 12 || 12;
+  return `${day} ${month} ${year}, ${hours}:${minutes} ${ampm}`;
+}

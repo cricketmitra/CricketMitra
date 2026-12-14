@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { getPlayers } from '../../lib/supabaseClient';
+import { formatDateDMY } from '../../lib/dateUtils';
 import { Player } from '@cricketmitra/shared';
 import PlayerHeadToHead from '../../components/PlayerHeadToHead';
 import SeasonHonorsCardButton from '../../components/SeasonHonorsCardButton';
@@ -126,7 +127,7 @@ export default function RankingsPage() {
           title: 'Most Matches Played (Top 10 Grassroots Veterans)',
           primaryMetric: 'Matches',
           metricKey: (p: Player) => `${p.matches} matches`,
-          secondaryKey: (p: Player) => `${p.runs} runs | ${p.wickets} wkts | Last: ${p.last_match_date || 'Recent'}`,
+          secondaryKey: (p: Player) => `${p.runs} runs | ${p.wickets} wkts | Last: ${p.last_match_date ? formatDateDMY(p.last_match_date) : 'Recent'}`,
           data: top10Matches,
         };
       case 'milestones':
@@ -329,7 +330,7 @@ export default function RankingsPage() {
                     {p.last_match_date && (
                       <>
                         <span>•</span>
-                        <span className="text-slate-400">Last: {p.last_match_date}</span>
+                        <span className="text-slate-400">Last: {formatDateDMY(p.last_match_date)}</span>
                       </>
                     )}
                   </div>

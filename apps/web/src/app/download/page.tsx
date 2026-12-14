@@ -1,5 +1,6 @@
 import React from 'react';
 import Link from 'next/link';
+import { formatDateDMY } from '../../lib/dateUtils';
 import {
   Smartphone,
   Download,
@@ -101,7 +102,7 @@ export default async function DownloadAppPage() {
               )}
               {latest.updatedAt && (
                 <span className="bg-emerald-950/90 border border-emerald-700 px-2.5 py-0.5 rounded-full">
-                  Updated: {new Date(latest.updatedAt).toLocaleDateString('en-IN')}
+                  Updated: {formatDateDMY(latest.updatedAt)}
                 </span>
               )}
             </div>

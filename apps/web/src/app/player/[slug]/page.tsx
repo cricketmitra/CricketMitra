@@ -2,6 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getPlayers } from '../../../lib/supabaseClient';
+import { formatDateDMY } from '../../../lib/dateUtils';
 import { classifyPlayerArchetypes } from '../../../shared/scoring/analyticsEngine';
 import QrPassBadge from '../../../components/QrPassBadge';
 import {
@@ -98,7 +99,7 @@ export default async function PlayerDetailPage({
             <div className="text-[11px] text-emerald-300 font-bold uppercase tracking-wider">Career Matches</div>
             {player.last_match_date && (
               <div className="text-[10px] text-slate-300 mt-1">
-                Last Played: <span className="text-white font-bold">{player.last_match_date}</span>
+                Last Played: <span className="text-white font-bold">{formatDateDMY(player.last_match_date)}</span>
               </div>
             )}
           </div>
@@ -321,7 +322,7 @@ export default async function PlayerDetailPage({
           {player.last_match_date ? (
             <div className="bg-[#F4F7F5] p-4 rounded-2xl space-y-2.5">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-emerald-800">{player.last_match_date}</span>
+                <span className="text-xs font-bold text-emerald-800">{formatDateDMY(player.last_match_date)}</span>
                 <span className="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded-full">
                   Recent Match
                 </span>
