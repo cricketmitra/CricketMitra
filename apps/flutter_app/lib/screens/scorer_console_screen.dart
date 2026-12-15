@@ -201,9 +201,10 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                     ? {'balls': _bowlerBalls, 'runs': _bowlerRuns, 'wickets': _bowlerWickets}
                     : _bowlerStats[n])
                 : null;
+            final isLastBowler = isBowler && title.contains('Last: $n)');
             final bSub = bStat != null
-                ? '${_formatOvers(bStat['balls'] ?? 0)} Ov • ${bStat['runs'] ?? 0} R • ${bStat['wickets'] ?? 0} W'
-                : null;
+                ? '${_formatOvers(bStat['balls'] ?? 0)} Ov • ${bStat['runs'] ?? 0} R • ${bStat['wickets'] ?? 0} W${isLastBowler ? ' • (Last Over)' : ''}'
+                : (isLastBowler ? 'Bowled Last Over' : null);
             return ListTile(
               dense: true,
               leading: Icon(isBowler ? Icons.sports_baseball_outlined : Icons.person_outline, color: AppColors.emerald),
@@ -738,7 +739,13 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                         }
                       });
                       Navigator.pop(ctx);
-                      _recordBall(addRuns: 0, isWicket: true, tag: 'W ($wicketType)');
+                      await _recordBall(addRuns: 0, isWicket: true, tag: 'W ($wicketType)');
+                      if (newName.isEmpty && squadNames.isNotEmpty && mounted) {
+                        _pickSquadPlayer(
+                          outTarget == 'striker' ? _strikerCtrl : _nonStrikerCtrl,
+                          'New Batter',
+                        );
+                      }
                     },
                     icon: const Icon(Icons.sports_cricket, size: 16),
                     label: Text('Confirm OUT ($wicketType)'),
