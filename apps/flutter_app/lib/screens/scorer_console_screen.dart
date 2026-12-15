@@ -49,6 +49,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
   final Set<String> _dismissedBatters = {};
   final Map<String, Map<String, int>> _bowlerStats = {};
   final List<Map<String, dynamic>> _battingCard = [];
+  Map<String, dynamic>? _innings1Card;
   final List<String> _recentBalls = [];
   final List<Map<String, dynamic>> _history = [];
   final _strikerCtrl = TextEditingController(text: 'Batter 1');
@@ -481,6 +482,43 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
             onPressed: () {
               Navigator.pop(ctx);
               setState(() {
+                final fullBat = List<Map<String, dynamic>>.from(_battingCard);
+                if (_strikerCtrl.text.trim().isNotEmpty) {
+                  fullBat.add({
+                    'player_name': _strikerCtrl.text.trim(),
+                    'runs': _strikerRuns,
+                    'balls': _strikerBalls,
+                    'fours': _strikerFours,
+                    'sixes': _strikerSixes,
+                    'dismissal': 'Not Out',
+                  });
+                }
+                if (_nonStrikerCtrl.text.trim().isNotEmpty) {
+                  fullBat.add({
+                    'player_name': _nonStrikerCtrl.text.trim(),
+                    'runs': _nonStrikerRuns,
+                    'balls': _nonStrikerBalls,
+                    'fours': _nonStrikerFours,
+                    'sixes': _nonStrikerSixes,
+                    'dismissal': 'Not Out',
+                  });
+                }
+                _innings1Card = {
+                  'batting_team_name': _active?.teamAName ?? 'Team A',
+                  'bowling_team_name': _active?.teamBName ?? 'Team B',
+                  'total_runs': _runs,
+                  'total_wickets': _wickets,
+                  'overs_formatted': _formatOvers(_balls),
+                  'batting_card': fullBat,
+                  'bowling_card': _bowlerStats.entries
+                      .map((e) => {
+                            'player_name': e.key,
+                            'balls': e.value['balls'] ?? 0,
+                            'runs': e.value['runs'] ?? 0,
+                            'wickets': e.value['wickets'] ?? 0,
+                          })
+                      .toList(),
+                };
                 _innings = 2;
                 _target = target;
                 _runs = 0;
@@ -648,6 +686,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                 'wickets': e.value['wickets'] ?? 0,
               })
           .toList(),
+      innings1Card: _innings1Card,
     );
     final prefs = await SharedPreferences.getInstance();
     if (!ok) {

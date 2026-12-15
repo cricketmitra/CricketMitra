@@ -113,6 +113,22 @@ export default function MatchCenterTabs({
     return computeInningsChartSeries([], [], snapshot.target_runs, match.overs || 20);
   }, [snapshot.current_innings, snapshot.total_runs, snapshot.total_wickets, snapshot.target_runs, match.overs]);
 
+  const [selectedInnings, setSelectedInnings] = useState<1 | 2>(
+    snapshot.current_innings === 2 ? 2 : 1
+  );
+  const innings1Card = (snapshot as any).innings_1_card as
+    | {
+        batting_team_name?: string;
+        bowling_team_name?: string;
+        total_runs?: number;
+        total_wickets?: number;
+        overs_formatted?: string;
+        batting_card?: any[];
+        bowling_card?: any[];
+      }
+    | undefined;
+  const showingArchived1st = Boolean(innings1Card && selectedInnings === 1 && snapshot.current_innings === 2);
+
   const runDistribution = useMemo(() => {
     const fours = (snapshot.current_striker?.fours || 0) + (snapshot.current_non_striker?.fours || 0);
     const sixes = (snapshot.current_striker?.sixes || 0) + (snapshot.current_non_striker?.sixes || 0);
@@ -747,9 +763,101 @@ export default function MatchCenterTabs({
         <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
             <h3 className="text-lg font-black text-[#102D24]">
-              🏏 Batting Scorecard ({snapshot.batting_team_name})
+              🏏 Batting Scorecard ({showingArchived1st ? innings1Card?.batting_team_name : snapshot.batting_team_name})
             </h3>
+            {innings1Card && (
+              <div className="inline-flex rounded-xl bg-[#F4F7F5] p-1 border border-slate-200 text-xs font-black">
+                <button
+                  type="button"
+                  onClick={() => setSelectedInnings(1)}
+                  className={`px-3 py-1.5 rounded-lg transition-colors ${
+                    selectedInnings === 1 ? 'bg-[#102D24] text-white' : 'text-slate-600 hover:text-[#102D24]'
+                  }`}
+                >
+                  1st Innings ({innings1Card.total_runs}/{innings1Card.total_wickets})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedInnings(2)}
+                  className={`px-3 py-1.5 rounded-lg transition-colors ${
+                    selectedInnings === 2 ? 'bg-[#102D24] text-white' : 'text-slate-600 hover:text-[#102D24]'
+                  }`}
+                >
+                  2nd Innings ({snapshot.total_runs}/{snapshot.total_wickets})
+                </button>
+              </div>
+            )}
           </div>
+
+          {showingArchived1st && innings1Card ? (
+            <div className="space-y-5">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-[11px] sm:text-sm">
+                  <thead className="bg-[#F4F7F5] text-slate-600 font-bold border-b border-slate-200 uppercase text-[10px] sm:text-[11px]">
+                    <tr>
+                      <th className="py-2 px-1.5 sm:px-3">Batsman</th>
+                      <th className="py-2 px-1.5 sm:px-3">Dismissal</th>
+                      <th className="py-2 px-1.5 sm:px-2 text-center font-black">R</th>
+                      <th className="py-2 px-1.5 sm:px-2 text-center">B</th>
+                      <th className="py-2 px-1.5 sm:px-2 text-center">4s</th>
+                      <th className="py-2 px-1.5 sm:px-2 text-center">6s</th>
+                      <th className="py-2 px-1.5 sm:px-3 text-right whitespace-nowrap">SR</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {(innings1Card.batting_card || []).map((bat: any, idx: number) => {
+                      const bName = bat.player_name || `Batter ${idx + 1}`;
+                      const bRuns = Number(bat.runs || 0);
+                      const bBalls = Number(bat.balls || 0);
+                      const bSr = bBalls > 0 ? ((bRuns * 100) / bBalls).toFixed(1) : '0.0';
+                      return (
+                        <tr key={`${bName}-${idx}`} className="font-semibold">
+                          <td className="py-2 px-1.5 sm:px-3 text-[#102D24] font-bold">{bName}</td>
+                          <td className="py-2 px-1.5 sm:px-3 text-slate-600 text-[11px]">{bat.dismissal || 'Not Out'}</td>
+                          <td className="py-2 px-1.5 sm:px-2 text-center font-black text-slate-900">{bRuns}</td>
+                          <td className="py-2 px-1.5 sm:px-2 text-center text-slate-600">{bBalls}</td>
+                          <td className="py-2 px-1.5 sm:px-2 text-center">{Number(bat.fours || 0)}</td>
+                          <td className="py-2 px-1.5 sm:px-2 text-center">{Number(bat.sixes || 0)}</td>
+                          <td className="py-2 px-1.5 sm:px-3 text-right font-mono whitespace-nowrap">{bSr}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-[11px] sm:text-sm">
+                  <thead className="bg-[#F4F7F5] text-slate-600 font-bold border-b border-slate-200 uppercase text-[10px] sm:text-[11px]">
+                    <tr>
+                      <th className="py-2 px-1.5 sm:px-3">Bowler</th>
+                      <th className="py-2 px-1.5 sm:px-2 text-center">O</th>
+                      <th className="py-2 px-1.5 sm:px-2 text-center">R</th>
+                      <th className="py-2 px-1.5 sm:px-2 text-center font-black">W</th>
+                      <th className="py-2 px-1.5 sm:px-3 text-right whitespace-nowrap">Econ</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {(innings1Card.bowling_card || []).map((bw: any, idx: number) => {
+                      const bwBalls = Number(bw.balls || 0);
+                      const bwRuns = Number(bw.runs || 0);
+                      const bwOvers = `${Math.floor(bwBalls / 6)}.${bwBalls % 6}`;
+                      const bwEcon = bwBalls > 0 ? ((bwRuns * 6) / bwBalls).toFixed(2) : '0.00';
+                      return (
+                        <tr key={`${bw.player_name}-${idx}`} className="font-medium">
+                          <td className="py-2 px-1.5 sm:px-3 font-bold text-[#102D24]">{bw.player_name}</td>
+                          <td className="py-2 px-1.5 sm:px-2 text-center">{bwOvers}</td>
+                          <td className="py-2 px-1.5 sm:px-2 text-center">{bwRuns}</td>
+                          <td className="py-2 px-1.5 sm:px-2 text-center font-black text-purple-700">{Number(bw.wickets || 0)}</td>
+                          <td className="py-2 px-1.5 sm:px-3 text-right font-mono font-bold whitespace-nowrap">{bwEcon}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ) : (
+            <>
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-[11px] sm:text-sm">
@@ -914,6 +1022,8 @@ export default function MatchCenterTabs({
               </table>
             </div>
           </div>
+            </>
+          )}
         </div>
       )}
 
