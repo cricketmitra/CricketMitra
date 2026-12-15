@@ -1,26 +1,33 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
+import { RefreshCw } from 'lucide-react';
 
 export function LiveMatchAutoRefresh({ isLive }: { isLive: boolean }) {
   const router = useRouter();
-
-  useEffect(() => {
-    if (!isLive) return;
-    const timer = setInterval(() => {
-      if (typeof document !== 'undefined' && document.hidden) return;
-      router.refresh();
-    }, 15000);
-    return () => clearInterval(timer);
-  }, [isLive, router]);
+  const [isPending, startTransition] = useTransition();
+  const [refreshedAt, setRefreshedAt] = useState<string | null>(null);
 
   if (!isLive) return null;
 
+  const handleManualRefresh = () => {
+    startTransition(() => {
+      router.refresh();
+      setRefreshedAt(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+    });
+  };
+
   return (
-    <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider bg-red-600/20 text-red-200 border border-red-400/40 px-2.5 py-1 rounded-full">
-      <span className="w-1.5 h-1.5 rounded-full bg-red-400 animate-ping" />
-      <span>Live Sync (15s)</span>
-    </span>
+    <button
+      type="button"
+      onClick={handleManualRefresh}
+      disabled={isPending}
+      className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider bg-emerald-600/90 hover:bg-emerald-500 text-white border border-emerald-400/50 px-3 py-1.5 rounded-xl transition-colors disabled:opacity-60"
+      title={refreshedAt ? `Last refreshed at ${refreshedAt}` : 'Refresh live scoreboard'}
+    >
+      <RefreshCw size={13} className={isPending ? 'animate-spin' : ''} />
+      <span>{isPending ? 'Refreshing...' : 'Refresh Score'}</span>
+    </button>
   );
 }

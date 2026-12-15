@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getMatchById, getScoreSnapshot, supabase, isSupabaseConfigured } from '../../../lib/supabaseClient';
 import { getYouTubeEmbedUrl } from '../../../shared/scoring/youtubeHelper';
+import { LiveMatchAutoRefresh } from '../../../components/LiveMatchAutoRefresh';
 import MatchShareButton from '../../../components/MatchShareButton';
 import MatchCenterTabs from '../../../components/MatchCenterTabs';
 import {
@@ -98,6 +99,7 @@ export default async function MatchDetailPage({
           </Link>
 
           <div className="flex items-center gap-2">
+            <LiveMatchAutoRefresh isLive={snapshot.status === 'in_progress'} />
             <MatchShareButton
               matchId={match.id}
               teamA={match.team_a_name}

@@ -92,7 +92,7 @@ export default async function PlayerDetailPage({
           </div>
         </div>
 
-        {/* Quick Highlights + Match Day QR Pass */}
+        {/* Quick Highlights */}
         <div className="flex flex-col sm:flex-row lg:flex-col gap-3 shrink-0">
           <div className="bg-emerald-950/70 border border-emerald-800/70 rounded-2xl p-4 text-center sm:text-right">
             <div className="text-2xl font-black text-[#F4B942]">{player.matches}</div>
@@ -103,7 +103,6 @@ export default async function PlayerDetailPage({
               </div>
             )}
           </div>
-          <QrPassBadge code={`CM-${player.id.slice(0, 8).toUpperCase()}`} label={player.full_name} />
         </div>
       </div>
 
@@ -132,7 +131,7 @@ export default async function PlayerDetailPage({
         <div className="bg-white p-3.5 rounded-2xl border border-slate-200 text-center shadow-sm">
           <span className="text-xs text-slate-400 font-bold block uppercase">Milestones</span>
           <span className="text-2xl font-black text-[#F4B942]">
-            {player.hundreds > 0 ? `${player.hundreds}C ` : ''}{player.fifties}F
+            {player.hundreds > 0 ? `${player.hundreds}×100 ` : ''}{player.fifties}×50
           </span>
           <span className="text-[10px] text-slate-400 block mt-0.5">{player.sixes} Sixes</span>
         </div>
