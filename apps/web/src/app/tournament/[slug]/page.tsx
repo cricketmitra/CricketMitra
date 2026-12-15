@@ -11,10 +11,8 @@ import {
 } from '../../../lib/supabaseClient';
 import type { Metadata } from 'next';
 import PointsTable from '../../../components/PointsTable';
-import KnockoutBracket from '../../../components/KnockoutBracket';
 import { TournamentRulesTabs } from '../../../components/TournamentRulesTabs';
 import TournamentLeaderboardSection from '../../../components/TournamentLeaderboardSection';
-import TournamentEnhancements from '../../../components/TournamentEnhancements';
 import ParticipatingTeamsGrid from '../../../components/ParticipatingTeamsGrid';
 import TournamentPosterModal from '../../../components/TournamentPosterModal';
 import MatchCountdownBadge from '../../../components/MatchCountdownBadge';
@@ -311,13 +309,6 @@ export default async function TournamentDetailPage({
           <PointsTable standings={standings} tournamentName={tournament.name} />
         </div>
 
-        {/* Section: Knockout Bracket, NRR Scenario, Rain Split & Gallery */}
-        <TournamentEnhancements
-          tournamentName={tournament.name}
-          standings={standings}
-          matches={tournamentMatches}
-        />
-
         {/* Section: Free Orange Cap, Purple Cap & MVP Leaderboard */}
         <TournamentLeaderboardSection players={players} tournamentName={tournament.name} />
 
@@ -393,15 +384,6 @@ export default async function TournamentDetailPage({
         </div>
 
         {/* Section: Tournament Rules */}
-        <KnockoutBracket
-          standings={standings.map((s) => ({
-            team_id: s.team_id,
-            team_name: s.team_name,
-            points: s.points,
-            net_run_rate: s.net_run_rate,
-          }))}
-        />
-
         <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-4">
           <h2 className="text-xl font-black text-[#102D24] flex items-center gap-2">
             <FileText size={20} className="text-[#16A36A]" />
