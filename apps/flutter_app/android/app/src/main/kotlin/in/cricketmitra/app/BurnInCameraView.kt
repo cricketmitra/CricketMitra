@@ -56,7 +56,8 @@ class BurnInCameraView(
     override fun surfaceCreated(holder: SurfaceHolder) {
         surfaceReady = true
         try {
-            rtmpCamera2.startPreview(CameraHelper.Facing.BACK, 1280, 720)
+            val rot = CameraHelper.getCameraOrientation(context)
+            rtmpCamera2.startPreview(CameraHelper.Facing.BACK, 1280, 720, rot)
             attachScoreFilter()
             renderScoreBitmap()
         } catch (_: Exception) {
@@ -64,7 +65,15 @@ class BurnInCameraView(
     }
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
-        // Preview handled by OpenGlView
+        try {
+            val rot = CameraHelper.getCameraOrientation(context)
+            rtmpCamera2.glInterface.setRotation(0)
+            if (!rtmpCamera2.isStreaming && rtmpCamera2.isOnPreview) {
+                rtmpCamera2.stopPreview()
+                rtmpCamera2.startPreview(CameraHelper.Facing.BACK, 1280, 720, rot)
+            }
+        } catch (_: Exception) {
+        }
     }
 
     override fun surfaceDestroyed(holder: SurfaceHolder) {

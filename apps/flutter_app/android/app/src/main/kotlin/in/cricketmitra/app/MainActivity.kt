@@ -1,12 +1,16 @@
 package `in`.cricketmitra.app
 
+import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
+import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.view.WindowManager
+import androidx.core.app.NotificationCompat
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -23,6 +27,35 @@ class MainActivity : FlutterActivity() {
             "in.cricketmitra.app/burnin_camera_view",
             BurnInCameraViewFactory(flutterEngine.dartExecutor.binaryMessenger)
         )
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "in.cricketmitra.app/notify")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "showLocalNotification") {
+                    val title = call.argument<String>("title") ?: "Cricket Mitra"
+                    val body = call.argument<String>("body") ?: ""
+                    val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                    val channelId = "cricketmitra_alerts"
+                    val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        val ch = NotificationChannel(channelId, "Match & Tournament Alerts", NotificationManager.IMPORTANCE_HIGH).apply {
+                            enableVibration(true)
+                            setSound(soundUri, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build())
+                        }
+                        nm.createNotificationChannel(ch)
+                    }
+                    val notif = NotificationCompat.Builder(this, channelId)
+                        .setSmallIcon(applicationInfo.icon)
+                        .setContentTitle(title)
+                        .setContentText(body)
+                        .setAutoCancel(true)
+                        .setPriority(NotificationCompat.PRIORITY_HIGH)
+                        .setSound(soundUri)
+                        .build()
+                    nm.notify((System.currentTimeMillis() % 100000).toInt(), notif)
+                    result.success(true)
+                } else {
+                    result.notImplemented()
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
             .setMethodCallHandler { call, result ->
                 when (call.method) {

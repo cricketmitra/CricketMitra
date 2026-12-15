@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import '../core/supabase_config.dart';
 
@@ -14,6 +15,13 @@ Future<void> _firebaseBgHandler(RemoteMessage message) async {
 
 class PushService {
   static bool _initialized = false;
+  static const _notifyChannel = MethodChannel('in.cricketmitra.app/notify');
+
+  static Future<void> showLocalNotification(String title, String body) async {
+    try {
+      await _notifyChannel.invokeMethod('showLocalNotification', {'title': title, 'body': body});
+    } catch (_) {}
+  }
 
   static Future<void> init({String? userId}) async {
     if (_initialized) return;
@@ -32,6 +40,11 @@ class PushService {
       }
       messaging.onTokenRefresh.listen((newToken) {
         _saveTokenToSupabase(newToken, userId: userId);
+      });
+      FirebaseMessaging.onMessage.listen((msg) {
+        final t = msg.notification?.title ?? 'Cricket Mitra';
+        final b = msg.notification?.body ?? '';
+        if (b.isNotEmpty) showLocalNotification(t, b);
       });
     } catch (e) {
       if (kDebugMode) {

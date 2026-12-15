@@ -620,7 +620,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ElevatedButton.icon(
             onPressed: () => setState(() => _mode = 'login'),
             icon: const Icon(Icons.login),
-            label: const Text('Sign In (Admin / Organizer / Captain / Scorer)'),
+            label: const Text('Login'),
           ),
           const SizedBox(height: 10),
           OutlinedButton.icon(

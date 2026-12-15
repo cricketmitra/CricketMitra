@@ -64,6 +64,9 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
   void initState() {
     super.initState();
     _liveMatch = widget.match;
+    _lastBurnRuns = _liveMatch.runs;
+    _lastBurnWickets = _liveMatch.wickets;
+    _lastBurnBalls = _liveMatch.balls;
     _cameraChannel.setMethodCallHandler(_handleNativeCameraEvent);
     _applyLandscapeMode(true);
     _setKeepScreenOn(true);
@@ -155,6 +158,21 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
         'crease': '${m.strikerName}* • ${m.nonStrikerName}  |  Bowler: ${m.bowlerName}',
         'flash': flash,
       });
+      if (flash.isNotEmpty) {
+        Future.delayed(const Duration(seconds: 3), () {
+          if (!mounted) return;
+          _cameraChannel.invokeMethod('updateScoreboard', {
+            'round': roundTag,
+            'teams': '${m.teamAName} vs ${m.teamBName}',
+            'score': '${m.runs}/${m.wickets}',
+            'overs': '(${m.oversFormatted}/${m.overs} ov)',
+            'crr': 'CRR $crr',
+            'proj': proj,
+            'crease': '${m.strikerName}* • ${m.nonStrikerName}  |  Bowler: ${m.bowlerName}',
+            'flash': '',
+          }).catchError((_) {});
+        });
+      }
     } catch (_) {}
   }
 
@@ -590,7 +608,7 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
           if (!_touchLocked)
             Positioned(
               right: 12,
-              bottom: 16,
+              bottom: 78,
               child: SafeArea(
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),

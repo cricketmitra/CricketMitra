@@ -50,11 +50,54 @@ class _AppShellState extends State<AppShell> {
   MatchModel? _focusedScorerMatch;
   DateTime? _lastBackPress;
   bool _checkedUpdate = false;
+  int _notifCount = 0;
+  bool _notifCleared = false;
+  UserRole _lastRole = AuthService.instance.user.role;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _checkAppUpdate());
+    AuthService.instance.addListener(_onAuthChanged);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checkAppUpdate();
+      _loadNotifCount();
+    });
+  }
+
+  @override
+  void dispose() {
+    AuthService.instance.removeListener(_onAuthChanged);
+    super.dispose();
+  }
+
+  void _onAuthChanged() {
+    final newRole = AuthService.instance.user.role;
+    if (_lastRole == UserRole.spectator && newRole != UserRole.spectator) {
+      setState(() {
+        _tabIndex = 0;
+        _activeRoute = null;
+        _notifCleared = false;
+      });
+    }
+    _lastRole = newRole;
+    _loadNotifCount();
+  }
+
+  Future<void> _loadNotifCount() async {
+    if (_notifCleared) return;
+    final role = AuthService.instance.user.role;
+    final canAudit = role == UserRole.admin || role == UserRole.organizer;
+    try {
+      final matches = await SupabaseService.instance.fetchMatches();
+      final liveCount = matches.where((m) => m.status == 'in_progress').length;
+      int pendingCount = 0;
+      if (canAudit) {
+        final regs = await SupabaseService.instance.fetchRegistrations();
+        pendingCount = regs.where((r) => r.status != 'approved' && r.status != 'rejected').length;
+      }
+      final total = liveCount + pendingCount;
+      if (mounted) setState(() => _notifCount = total);
+    } catch (_) {}
   }
 
   Future<void> _checkAppUpdate() async {
@@ -339,7 +382,28 @@ class _AppShellState extends State<AppShell> {
               ),
               actions: [
                 IconButton(
-                  icon: const Icon(Icons.notifications_outlined, size: 22),
+                  icon: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      const Icon(Icons.notifications_outlined, size: 22),
+                      if (_notifCount > 0 && !_notifCleared)
+                        Positioned(
+                          right: -4,
+                          top: -4,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                            decoration: BoxDecoration(
+                              color: AppColors.danger,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Text(
+                              '$_notifCount',
+                              style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                   tooltip: 'Notifications',
                   onPressed: () async {
                     final canAudit = role == UserRole.admin || role == UserRole.organizer;
@@ -367,7 +431,22 @@ class _AppShellState extends State<AppShell> {
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text('Live Activity & Notifications', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                const Text('Live Activity & Notifications', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+                                TextButton(
+                                  onPressed: () {
+                                    setState(() {
+                                      _notifCleared = true;
+                                      _notifCount = 0;
+                                    });
+                                    Navigator.pop(context);
+                                  },
+                                  child: const Text('Clear All', style: TextStyle(fontWeight: FontWeight.w800)),
+                                ),
+                              ],
+                            ),
                             const SizedBox(height: 10),
                             if (pendingRegs.isNotEmpty) ...[
                               ListTile(

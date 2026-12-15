@@ -379,30 +379,28 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
               _kpiCard('Ground Scorers', '$scorers', AppColors.emerald),
             ],
           ),
-          if (AuthService.instance.user.hasDualRole) ...[
-            const SizedBox(height: 12),
-            Card(
-              child: ListTile(
-                leading: const CircleAvatar(
-                  backgroundColor: AppColors.emeraldLight,
-                  child: Icon(Icons.groups_rounded, color: AppColors.emerald),
-                ),
-                title: const Text('My Team & Squad (Captain)', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
-                subtitle: const Text('Add, edit, or remove players in your own tournament team', style: TextStyle(fontSize: 11)),
-                trailing: ElevatedButton(
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => Scaffold(
-                        appBar: AppBar(title: const Text('My Team & Squad')),
-                        body: OrganizerHubScreen(section: 'captain_teams', onOpenScorerMatch: widget.onOpenScorerMatch),
-                      ),
+          const SizedBox(height: 12),
+          Card(
+            child: ListTile(
+              leading: const CircleAvatar(
+                backgroundColor: AppColors.emeraldLight,
+                child: Icon(Icons.groups_rounded, color: AppColors.emerald),
+              ),
+              title: const Text('My Team & Squad (Home Team)', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+              subtitle: const Text('Add, edit, or remove players in your own team', style: TextStyle(fontSize: 11)),
+              trailing: ElevatedButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => Scaffold(
+                      appBar: AppBar(title: const Text('My Team & Squad')),
+                      body: OrganizerHubScreen(section: 'captain_teams', onOpenScorerMatch: widget.onOpenScorerMatch),
                     ),
                   ),
-                  child: const Text('Manage'),
                 ),
+                child: const Text('Manage'),
               ),
             ),
-          ],
+          ),
         ],
       ),
     );
