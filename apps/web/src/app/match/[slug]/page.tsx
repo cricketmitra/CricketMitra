@@ -3,15 +3,9 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getMatchById, getScoreSnapshot, supabase, isSupabaseConfigured } from '../../../lib/supabaseClient';
-import MatchHeaderScorerButton from '../../../components/MatchHeaderScorerButton';
-import { LiveMatchAutoRefresh } from '../../../components/LiveMatchAutoRefresh';
 import { getYouTubeEmbedUrl } from '../../../shared/scoring/youtubeHelper';
 import MatchShareButton from '../../../components/MatchShareButton';
-import MatchPrintButton from '../../../components/MatchPrintButton';
-import AwardCertificateModal from '../../../components/AwardCertificateModal';
 import MatchCenterTabs from '../../../components/MatchCenterTabs';
-import MatchTossAndSponsorBar from '../../../components/MatchTossAndSponsorBar';
-import FanMatchPoll from '../../../components/FanMatchPoll';
 import {
   Trophy,
   Activity,
@@ -104,20 +98,6 @@ export default async function MatchDetailPage({
           </Link>
 
           <div className="flex items-center gap-2">
-            <LiveMatchAutoRefresh isLive={snapshot.status === 'in_progress'} />
-            {snapshot.status === 'completed' && (
-              <Link
-                href="/dashboard"
-                className="bg-[#16A36A] hover:bg-emerald-500 text-white text-xs font-black px-3 py-1.5 rounded-xl transition-colors"
-              >
-                Schedule Next Round
-              </Link>
-            )}
-            <AwardCertificateModal
-              matchTitle={`${match.team_a_name} vs ${match.team_b_name}`}
-              venue={match.venue}
-            />
-            <MatchPrintButton />
             <MatchShareButton
               matchId={match.id}
               teamA={match.team_a_name}
@@ -126,7 +106,6 @@ export default async function MatchDetailPage({
               statusLabel={snapshot.status === 'in_progress' ? 'LIVE' : snapshot.status.toUpperCase()}
               venue={match.venue}
             />
-            <MatchHeaderScorerButton matchId={match.id} />
           </div>
         </div>
       </div>
@@ -319,12 +298,6 @@ export default async function MatchDetailPage({
             </div>
           </div>
         </div>
-
-        {/* Digital Toss & Sponsor Banner */}
-        <MatchTossAndSponsorBar match={match} />
-
-        {/* Fan Match Prediction Poll */}
-        <FanMatchPoll matchId={match.id} teamA={match.team_a_name} teamB={match.team_b_name} />
 
         {/* CricHeroes-Style Tabbed Match Center */}
         <MatchCenterTabs match={match} snapshot={snapshot} />

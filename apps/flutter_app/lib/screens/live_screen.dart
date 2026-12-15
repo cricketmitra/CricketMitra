@@ -153,7 +153,8 @@ class _LiveScreenState extends State<LiveScreen> {
               ),
               const SizedBox(height: 12),
             ],
-            Card(
+            if (m.status != 'completed')
+              Card(
               child: Padding(
                 padding: const EdgeInsets.all(14),
                 child: Column(
@@ -181,8 +182,9 @@ class _LiveScreenState extends State<LiveScreen> {
               ),
             ],
             const SizedBox(height: 12),
-            Card(
-              child: Padding(
+            if (m.status != 'completed')
+              Card(
+                child: Padding(
                 padding: const EdgeInsets.all(12),
                 child: Wrap(
                   spacing: 8,

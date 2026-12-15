@@ -12,7 +12,6 @@ import {
 import type { Metadata } from 'next';
 import PointsTable from '../../../components/PointsTable';
 import KnockoutBracket from '../../../components/KnockoutBracket';
-import TournamentExportActions from '../../../components/TournamentExportActions';
 import { TournamentRulesTabs } from '../../../components/TournamentRulesTabs';
 import TournamentLeaderboardSection from '../../../components/TournamentLeaderboardSection';
 import TournamentEnhancements from '../../../components/TournamentEnhancements';
@@ -226,14 +225,6 @@ export default async function TournamentDetailPage({
                 }
                 logoUrl={tournament.logo_url}
               />
-              <a
-                href={`https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(`https://cricketmitra.vercel.app/tournament/${tournament.slug}/register`)}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full text-center bg-emerald-950/70 hover:bg-emerald-900 text-emerald-200 border border-emerald-700/60 font-bold py-2 px-3 rounded-xl text-[11px] transition-colors"
-              >
-                Download Registration QR
-              </a>
             </div>
           </div>
         </div>
@@ -321,7 +312,6 @@ export default async function TournamentDetailPage({
             <h2 className="text-2xl font-black text-[#102D24]">
               Matches &amp; Fixtures
             </h2>
-            <TournamentExportActions tournament={tournament} matches={tournamentMatches} />
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {tournamentMatches.map((m) => (
@@ -384,35 +374,6 @@ export default async function TournamentDetailPage({
                 </div>
               </div>
             ))}
-          </div>
-        </div>
-
-        {/* Ground Sponsors & Media Showcase */}
-        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-xl font-black text-[#102D24] flex items-center gap-2">
-              <Award size={20} className="text-[#16A36A]" />
-              <span>Ground Sponsors &amp; Media</span>
-            </h2>
-            <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full">
-              Official Local Partners
-            </span>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
-            <div className="p-4 rounded-2xl bg-[#F4F7F5] border border-slate-200">
-              <div className="font-black text-[#102D24]">Title Ground Partner</div>
-              <div className="text-slate-600 mt-1">{tournament.venue_name}</div>
-            </div>
-            <div className="p-4 rounded-2xl bg-[#F4F7F5] border border-slate-200">
-              <div className="font-black text-[#102D24]">Prize Pool Sponsor</div>
-              <div className="text-emerald-700 font-bold mt-1">
-                1st Prize ₹{tournament.prize_first.toLocaleString('en-IN')}
-              </div>
-            </div>
-            <div className="p-4 rounded-2xl bg-[#F4F7F5] border border-slate-200">
-              <div className="font-black text-[#102D24]">Media &amp; Live Broadcast</div>
-              <div className="text-slate-600 mt-1">CricketMitra Cloud Drive &amp; Live Overlay</div>
-            </div>
           </div>
         </div>
 
