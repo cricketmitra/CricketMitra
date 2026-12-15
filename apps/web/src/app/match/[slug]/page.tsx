@@ -175,6 +175,32 @@ export default async function MatchDetailPage({
                 <div className="text-base sm:text-lg font-black mt-0.5">
                   {match.win_margin || `${snapshot.batting_team_name} • ${snapshot.total_runs}/${snapshot.total_wickets} (${snapshot.overs_formatted} ov)`}
                 </div>
+                {(() => {
+                  const snapAny = snapshot as any;
+                  const batCard = Array.isArray(snapAny.batting_card) ? snapAny.batting_card : [];
+                  const bowlCard = Array.isArray(snapAny.bowling_card) ? snapAny.bowling_card : [];
+                  const batTop = [...batCard].sort((a: any, b: any) => (b.runs || 0) - (a.runs || 0))[0];
+                  const bowlTop = [...bowlCard].sort((a: any, b: any) => (b.wickets || 0) - (a.wickets || 0))[0];
+                  const batPts = batTop ? Number(batTop.runs || 0) : Number(snapAny.striker_runs || 0);
+                  const bowlPts = bowlTop ? Number(bowlTop.wickets || 0) * 25 : 0;
+                  const mvpName =
+                    batPts >= bowlPts
+                      ? (batTop?.name || snapAny.striker_name)
+                      : bowlTop?.name;
+                  const mvpStat =
+                    batPts >= bowlPts && (batTop || snapAny.striker_name)
+                      ? `${batTop?.runs ?? snapAny.striker_runs ?? 0} runs (${batTop?.balls ?? snapAny.striker_balls ?? 0}b)`
+                      : bowlTop
+                      ? `${bowlTop.wickets} wkts (${bowlTop.runs} runs)`
+                      : null;
+                  if (!mvpName) return null;
+                  return (
+                    <div className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-bold text-[#F4B942]">
+                      <span>🏅 Man of the Match: {mvpName}</span>
+                      {mvpStat && <span className="text-emerald-200 font-semibold">• {mvpStat}</span>}
+                    </div>
+                  );
+                })()}
               </div>
               <a
                 href={`https://wa.me/?text=${encodeURIComponent(

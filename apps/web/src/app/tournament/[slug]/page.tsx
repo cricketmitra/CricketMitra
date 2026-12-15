@@ -245,6 +245,21 @@ export default async function TournamentDetailPage({
                   Runner-Up: {standings[1].team_name} • {standings[0].points} Points (NRR {standings[0].net_run_rate})
                 </div>
               )}
+              {(() => {
+                const topSeries = [...players].sort(
+                  (a, b) =>
+                    b.runs + b.wickets * 25 + (b.catches || 0) * 10 -
+                    (a.runs + a.wickets * 25 + (a.catches || 0) * 10)
+                )[0];
+                if (!topSeries) return null;
+                const pts = topSeries.runs + topSeries.wickets * 25 + (topSeries.catches || 0) * 10;
+                if (pts <= 0) return null;
+                return (
+                  <div className="text-xs text-[#F4B942] font-bold pt-1">
+                    🌟 Man of the Series (MVP): {(topSeries as any).full_name || (topSeries as any).name}{((topSeries as any).team_name ? ` (${(topSeries as any).team_name})` : '')} • {pts} pts
+                  </div>
+                );
+              })()}
             </div>
             <span className="bg-[#F4B942] text-[#102D24] text-xs font-black px-4 py-2 rounded-xl self-start sm:self-auto">
               1st Prize ₹{tournament.prize_first.toLocaleString('en-IN')}
