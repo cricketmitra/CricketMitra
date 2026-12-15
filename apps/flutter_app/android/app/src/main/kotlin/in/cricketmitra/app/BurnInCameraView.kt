@@ -43,6 +43,7 @@ class BurnInCameraView(
     private var imageFilter: ImageObjectFilterRender? = null
     private var surfaceReady = false
     private var overlayVisible = true
+    private var streamPaused = false
     private var lastScoreArgs: Map<String, Any?> = emptyMap()
 
     init {
@@ -66,12 +67,10 @@ class BurnInCameraView(
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
         try {
-            val rot = CameraHelper.getCameraOrientation(context)
-            rtmpCamera2.glInterface.setRotation(0)
-            if (!rtmpCamera2.isStreaming && rtmpCamera2.isOnPreview) {
-                rtmpCamera2.stopPreview()
-                rtmpCamera2.startPreview(CameraHelper.Facing.BACK, 1280, 720, rot)
+            if (imageFilter == null) {
+                attachScoreFilter()
             }
+            renderScoreBitmap()
         } catch (_: Exception) {
         }
     }
@@ -115,7 +114,7 @@ class BurnInCameraView(
         val crr = (lastScoreArgs["crr"] as? String) ?: "CRR 0.00"
         val proj = (lastScoreArgs["proj"] as? String) ?: ""
         val crease = (lastScoreArgs["crease"] as? String) ?: ""
-        val flash = (lastScoreArgs["flash"] as? String) ?: ""
+        val flash = if (streamPaused) "STREAM PAUSED" else ((lastScoreArgs["flash"] as? String) ?: "")
 
         val teamParts = teams.split(Regex("\\s+vs\\s+", RegexOption.IGNORE_CASE))
         val teamA = (teamParts.getOrNull(0) ?: "TEAM A").trim().take(12).uppercase()
@@ -220,15 +219,38 @@ class BurnInCameraView(
                     result.error("INVALID_ARGS", "Missing RTMP URL or Stream Key", null)
                     return
                 }
-                val videoOk = rtmpCamera2.prepareVideo(width, height, 30, bitrate, rotation)
+                val rot = CameraHelper.getCameraOrientation(context)
+                val safeW = if (width >= height) width else height
+                val safeH = if (width >= height) height else width
+                val videoOk = rtmpCamera2.prepareVideo(safeW, safeH, 30, bitrate, rot)
                 val audioOk = rtmpCamera2.prepareAudio(128000, 44100, true, true, true)
                 if (videoOk && audioOk) {
                     val fullUrl = if (rtmpUrl.endsWith("/")) "$rtmpUrl$streamKey" else "$rtmpUrl/$streamKey"
                     rtmpCamera2.startStream(fullUrl)
+                    attachScoreFilter()
+                    renderScoreBitmap()
                     result.success(true)
                 } else {
                     result.error("PREPARE_FAILED", "Could not prepare video/audio encoder", null)
                 }
+            }
+            "pauseStream" -> {
+                streamPaused = true
+                try {
+                    rtmpCamera2.disableAudio()
+                    renderScoreBitmap()
+                } catch (_: Exception) {
+                }
+                result.success(true)
+            }
+            "resumeStream" -> {
+                streamPaused = false
+                try {
+                    rtmpCamera2.enableAudio()
+                    renderScoreBitmap()
+                } catch (_: Exception) {
+                }
+                result.success(true)
             }
             "stopStream" -> {
                 try {

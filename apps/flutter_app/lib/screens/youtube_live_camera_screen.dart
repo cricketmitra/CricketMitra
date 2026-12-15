@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
@@ -37,6 +38,8 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
 
   bool _ready = false;
   bool _streaming = false;
+  bool _paused = false;
+  bool _connectingYouTube = false;
   bool _muted = false;
   bool _isLandscape = true;
   bool _is1080p = false;
@@ -81,17 +84,13 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
       case 'onConnectionSuccess':
         _reconnectAttempts = 0;
         _elapsedNotifier.value = 0;
-        setState(() => _streaming = true);
-        _durationTimer?.cancel();
-        _durationTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-          if (mounted && _streaming) {
-            _elapsedNotifier.value = _elapsedNotifier.value + 1;
-          }
-        });
-        _toggleDndMode(true, promptIfDenied: true);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('LIVE on YouTube with Burn-In Scoreboard!')),
-        );
+        _paused = false;
+        if (widget.broadcastId.isNotEmpty) {
+          setState(() => _connectingYouTube = true);
+          _waitForYouTubeLive();
+        } else {
+          _markLiveActive();
+        }
         break;
       case 'onConnectionFailed':
         final reason = (call.arguments as Map?)?['reason']?.toString() ?? 'Connection failed';
@@ -109,6 +108,45 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
         }
         break;
     }
+  }
+
+  void _markLiveActive() {
+    if (!mounted) return;
+    setState(() {
+      _connectingYouTube = false;
+      _streaming = true;
+    });
+    _durationTimer?.cancel();
+    _durationTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted && _streaming && !_paused) {
+        _elapsedNotifier.value = _elapsedNotifier.value + 1;
+      }
+    });
+    _toggleDndMode(true, promptIfDenied: true);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('LIVE on YouTube with Burn-In Scoreboard!')),
+    );
+  }
+
+  Future<void> _waitForYouTubeLive() async {
+    for (int i = 0; i < 10; i++) {
+      if (!mounted || _userStopped) return;
+      try {
+        final res = await http
+            .get(Uri.parse('${SupabaseConfig.webBaseUrl}/api/youtube/status?broadcastId=${Uri.encodeComponent(widget.broadcastId)}'))
+            .timeout(const Duration(seconds: 4));
+        if (res.statusCode == 200) {
+          final data = jsonDecode(res.body);
+          final status = (data['lifeCycleStatus'] ?? '').toString().toLowerCase();
+          if (status == 'live') {
+            _markLiveActive();
+            return;
+          }
+        }
+      } catch (_) {}
+      await Future.delayed(const Duration(seconds: 2));
+    }
+    _markLiveActive();
   }
 
   Future<void> _requestPermissions() async {
@@ -342,7 +380,7 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
       );
       return;
     }
-    final source = await showModalBottomSheet<ImageSource>(
+    final action = await showModalBottomSheet<String>(
       context: context,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
       builder: (ctx) => SafeArea(
@@ -354,32 +392,46 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
               const Text('Set YouTube Live Thumbnail', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
               const SizedBox(height: 10),
               ListTile(
+                leading: const Icon(Icons.auto_awesome_rounded, color: AppColors.gold),
+                title: const Text('Auto-Generate Match Thumbnail', style: TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: Text('${_liveMatch.teamAName} vs ${_liveMatch.teamBName} • ${_liveMatch.overs} Ov', style: const TextStyle(fontSize: 11)),
+                onTap: () => Navigator.pop(ctx, 'auto'),
+              ),
+              ListTile(
                 leading: const Icon(Icons.camera_alt_rounded, color: AppColors.emerald),
                 title: const Text('Click Photo with Camera', style: TextStyle(fontWeight: FontWeight.w700)),
-                onTap: () => Navigator.pop(ctx, ImageSource.camera),
+                onTap: () => Navigator.pop(ctx, 'camera'),
               ),
               ListTile(
                 leading: const Icon(Icons.photo_library_rounded, color: AppColors.emerald),
                 title: const Text('Choose from Gallery', style: TextStyle(fontWeight: FontWeight.w700)),
-                onTap: () => Navigator.pop(ctx, ImageSource.gallery),
+                onTap: () => Navigator.pop(ctx, 'gallery'),
               ),
             ],
           ),
         ),
       ),
     );
-    if (source == null) return;
+    if (action == null) return;
 
-    final picker = ImagePicker();
-    final picked = await picker.pickImage(
-      source: source,
-      maxWidth: 1280,
-      maxHeight: 720,
-      imageQuality: 90,
-    );
-    if (picked == null) return;
+    Uint8List bytes;
+    String mime = 'image/jpeg';
+    if (action == 'auto') {
+      bytes = await _buildAutoMatchThumbnailBytes();
+      mime = 'image/png';
+    } else {
+      final picker = ImagePicker();
+      final picked = await picker.pickImage(
+        source: action == 'camera' ? ImageSource.camera : ImageSource.gallery,
+        maxWidth: 1280,
+        maxHeight: 720,
+        imageQuality: 90,
+      );
+      if (picked == null) return;
+      bytes = await picked.readAsBytes();
+      if (picked.path.toLowerCase().endsWith('.png')) mime = 'image/png';
+    }
 
-    final bytes = await picked.readAsBytes();
     if (!mounted) return;
     setState(() {
       _thumbPreview = bytes;
@@ -387,7 +439,6 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
     });
 
     try {
-      final mime = picked.path.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg';
       final res = await http.post(
         Uri.parse('${SupabaseConfig.webBaseUrl}/api/youtube/thumbnail'),
         headers: {'Content-Type': 'application/json'},
@@ -446,6 +497,38 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
     super.dispose();
   }
 
+  Future<Uint8List> _buildAutoMatchThumbnailBytes() async {
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder, const Rect.fromLTWH(0, 0, 1280, 720));
+    final bg = Paint()..color = const Color(0xFF102D24);
+    canvas.drawRect(const Rect.fromLTWH(0, 0, 1280, 720), bg);
+    final accent = Paint()..color = const Color(0xFFF4B942);
+    canvas.drawRect(const Rect.fromLTWH(0, 0, 1280, 14), accent);
+    canvas.drawRect(const Rect.fromLTWH(0, 706, 1280, 14), accent);
+
+    void drawCenteredText(String text, double y, double size, Color color) {
+      final tp = TextPainter(
+        text: TextSpan(
+          text: text,
+          style: TextStyle(color: color, fontSize: size, fontWeight: FontWeight.w900),
+        ),
+        textDirection: TextDirection.ltr,
+        textAlign: TextAlign.center,
+      )..layout(maxWidth: 1160);
+      tp.paint(canvas, Offset((1280 - tp.width) / 2, y));
+    }
+
+    drawCenteredText('🔴 LIVE CRICKET • CRICKETMITRA', 120, 34, const Color(0xFFF4B942));
+    drawCenteredText(_liveMatch.teamAName.toUpperCase(), 240, 64, Colors.white);
+    drawCenteredText('VS', 330, 42, const Color(0xFF16A36A));
+    drawCenteredText(_liveMatch.teamBName.toUpperCase(), 400, 64, Colors.white);
+    drawCenteredText('${_liveMatch.overs} Overs • ${_liveMatch.venue}', 540, 30, Colors.white70);
+
+    final img = await recorder.endRecording().toImage(1280, 720);
+    final data = await img.toByteData(format: ui.ImageByteFormat.png);
+    return data!.buffer.asUint8List();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -499,7 +582,9 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
                           Icon(Icons.circle, size: 10, color: _streaming ? Colors.white : Colors.white54),
                           const SizedBox(width: 6),
                           Text(
-                            _streaming ? 'LIVE ${_formatDuration(elapsed)}' : 'PREVIEW',
+                            _streaming
+                                ? (_paused ? 'PAUSED' : 'LIVE ${_formatDuration(elapsed)}')
+                                : (_connectingYouTube ? 'GOING LIVE...' : 'PREVIEW'),
                             style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w900),
                           ),
                         ],
@@ -638,6 +723,18 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
                         },
                         icon: Icon(_muted ? Icons.mic_off_rounded : Icons.mic_rounded, color: _muted ? AppColors.danger : Colors.white, size: 20),
                       ),
+                      if (_streaming)
+                        IconButton(
+                          tooltip: _paused ? 'Resume Stream' : 'Pause Stream',
+                          onPressed: () async {
+                            final nextPaused = !_paused;
+                            setState(() => _paused = nextPaused);
+                            try {
+                              await _cameraChannel.invokeMethod(nextPaused ? 'pauseStream' : 'resumeStream');
+                            } catch (_) {}
+                          },
+                          icon: Icon(_paused ? Icons.play_arrow_rounded : Icons.pause_rounded, color: _paused ? AppColors.gold : Colors.white, size: 22),
+                        ),
                       const SizedBox(height: 4),
                       ElevatedButton(
                         style: ElevatedButton.styleFrom(

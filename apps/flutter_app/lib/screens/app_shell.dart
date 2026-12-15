@@ -460,7 +460,12 @@ class _AppShellState extends State<AppShell> {
                                 },
                               ),
                             ],
-                            if (tournaments.isEmpty && matches.isEmpty && pendingRegs.isEmpty && emailLogs.isEmpty)
+                            if (_notifCleared)
+                              const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 20),
+                                child: Text('All notifications cleared.', style: TextStyle(color: AppColors.textMuted)),
+                              )
+                            else if (tournaments.isEmpty && matches.isEmpty && pendingRegs.isEmpty && emailLogs.isEmpty)
                               const Padding(
                                 padding: EdgeInsets.symmetric(vertical: 20),
                                 child: Text('No new notifications right now.', style: TextStyle(color: AppColors.textMuted)),
