@@ -445,7 +445,6 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     ]);
 
     if (!mounted) return;
-    final maxBalls = (_active!.overs > 0 ? _active!.overs : 10) * 6;
     if (_innings == 2 && _target != null && _runs >= _target!) {
       _showMatchFinishedPrompt('${_active!.teamBName} won by ${10 - _wickets} wickets!');
       return;
@@ -537,9 +536,9 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
             onPressed: () async {
               Navigator.pop(ctx);
               if (_active != null) {
-                await SupabaseService.instance.endMatch(
-                  matchId: _active!.id,
-                  winMargin: resultSummary,
+                await SupabaseService.instance.updateMatch(
+                  _active!.id,
+                  {'status': 'completed', 'win_margin': resultSummary},
                 );
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
