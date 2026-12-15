@@ -1176,8 +1176,6 @@ class SupabaseService {
               'balls': nonStrikerBalls,
               'fours': nonStrikerFours,
               'sixes': nonStrikerSixes,
-              'fours': 0,
-              'sixes': 0,
               'strike_rate': nonStrikerBalls > 0 ? double.parse(((nonStrikerRuns * 100) / nonStrikerBalls).toStringAsFixed(1)) : 0,
             },
             'current_bowler': {
