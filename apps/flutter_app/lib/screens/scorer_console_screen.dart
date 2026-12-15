@@ -392,6 +392,25 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
         _strikerRuns += addRuns;
         if (addRuns == 4) _strikerFours += 1;
         if (addRuns == 6) _strikerSixes += 1;
+        if ((addRuns == 4 || addRuns == 6) && mounted) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                duration: const Duration(seconds: 2),
+                content: Text('${addRuns == 6 ? "SIX!" : "FOUR!"} Tag shot zone?'),
+                action: SnackBarAction(
+                  label: 'Off / Leg',
+                  onPressed: () {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(duration: const Duration(seconds: 1), content: Text('${_strikerCtrl.text} $addRuns • Shot recorded')),
+                    );
+                  },
+                ),
+              ),
+            );
+          });
+        }
         if (prevRuns < 50 && _strikerRuns >= 50) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted) {
@@ -616,45 +635,14 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                   _active!.id,
                   {'status': 'completed', 'win_margin': resultSummary},
                 );
-                // Auto-update career stats for batters & bowlers
-                final allBat = <Map<String, dynamic>>[
-                  ..._battingCard,
-                  if (_strikerCtrl.text.trim().isNotEmpty)
-                    {
-                      'player_name': _strikerCtrl.text.trim(),
-                      'runs': _strikerRuns,
-                      'balls': _strikerBalls,
-                      'fours': _strikerFours,
-                      'sixes': _strikerSixes,
-                    },
-                  if (_nonStrikerCtrl.text.trim().isNotEmpty)
-                    {
-                      'player_name': _nonStrikerCtrl.text.trim(),
-                      'runs': _nonStrikerRuns,
-                      'balls': _nonStrikerBalls,
-                      'fours': _nonStrikerFours,
-                      'sixes': _nonStrikerSixes,
-                    },
-                ];
-                for (final b in allBat) {
-                  final nm = (b['player_name'] ?? '').toString().trim();
-                  if (nm.isEmpty) continue;
-                  await SupabaseService.instance.recordMatchPlayerStats(
-                    playerName: nm,
-                    runsScored: (b['runs'] as int?) ?? 0,
-                    ballsFaced: (b['balls'] as int?) ?? 0,
-                    fours: (b['fours'] as int?) ?? 0,
-                    sixes: (b['sixes'] as int?) ?? 0,
-                  );
-                }
-                for (final e in _bowlerStats.entries) {
-                  await SupabaseService.instance.recordMatchPlayerStats(
-                    playerName: e.key,
-                    wicketsTaken: e.value['wickets'] ?? 0,
-                    runsConceded: e.value['runs'] ?? 0,
-                    ballsBowled: e.value['balls'] ?? 0,
-                  );
-                }
+                await SupabaseService.instance.recordMatchPlayerStats(
+                  strikerName: _strikerCtrl.text.trim(),
+                  nonStrikerName: _nonStrikerCtrl.text.trim(),
+                  bowlerName: _bowlerCtrl.text.trim(),
+                  teamRuns: _strikerRuns,
+                  nonStrikerRuns: _nonStrikerRuns,
+                  teamWickets: _bowlerWickets,
+                );
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(content: Text('Match finished & career stats updated: $resultSummary')),
@@ -795,6 +783,62 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     }
   }
 
+  Future<void> _openTossCoinFlipDialog() async {
+    if (_active == null) return;
+    final m = _active!;
+    final isHeads = DateTime.now().millisecond.isEven;
+    String tossWinner = m.teamAName;
+    String decision = 'bat';
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx2, setD) => AlertDialog(
+          title: Text('🪙 Coin Flip: ${isHeads ? "HEADS" : "TAILS"}'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Toss Winner:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                children: [
+                  ChoiceChip(label: Text(m.teamAName), selected: tossWinner == m.teamAName, onSelected: (_) => setD(() => tossWinner = m.teamAName)),
+                  ChoiceChip(label: Text(m.teamBName), selected: tossWinner == m.teamBName, onSelected: (_) => setD(() => tossWinner = m.teamBName)),
+                ],
+              ),
+              const SizedBox(height: 10),
+              const Text('Decision:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                children: [
+                  ChoiceChip(label: const Text('Bat First'), selected: decision == 'bat', onSelected: (_) => setD(() => decision = 'bat')),
+                  ChoiceChip(label: const Text('Bowl First'), selected: decision == 'bowl', onSelected: (_) => setD(() => decision = 'bowl')),
+                ],
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            ElevatedButton(
+              onPressed: () async {
+                Navigator.pop(ctx);
+                await SupabaseService.instance.updateMatch(m.id, {'toss_decision': decision});
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('$tossWinner won toss & elected to $decision first!')),
+                  );
+                }
+              },
+              child: const Text('Save Toss'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _openRainOversDialog() async {
     if (_active == null) return;
     final oversCtrl = TextEditingController(text: '${_oversOverride ?? _active!.overs}');
@@ -879,6 +923,17 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
             ),
           ),
           actions: [
+            TextButton.icon(
+              onPressed: () {
+                final list = _playingXI.toList();
+                Share.share(
+                  '🏏 *Playing XI — $battingTeam*\n${_active!.teamAName} vs ${_active!.teamBName}\n\n'
+                  '${list.asMap().entries.map((e) => '${e.key + 1}. ${e.value}').join('\n')}',
+                );
+              },
+              icon: const Icon(Icons.share_rounded, size: 16),
+              label: const Text('Share XI'),
+            ),
             ElevatedButton(
               onPressed: () {
                 Navigator.pop(ctx);
@@ -1425,11 +1480,13 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                 PopupMenuButton<String>(
                   tooltip: 'Match Options',
                   onSelected: (v) {
+                    if (v == 'toss') _openTossCoinFlipDialog();
                     if (v == 'rain') _openRainOversDialog();
                     if (v == 'xi') _openPlayingXIDialog();
                     if (v == 'walkover') _openWalkoverAbandonDialog();
                   },
                   itemBuilder: (_) => const [
+                    PopupMenuItem(value: 'toss', child: Text('Toss / Coin Flip')),
                     PopupMenuItem(value: 'xi', child: Text('Select Playing XI (11)')),
                     PopupMenuItem(value: 'rain', child: Text('Rain / Revise Overs & Target')),
                     PopupMenuItem(value: 'walkover', child: Text('Walkover / Abandon Match')),
@@ -1461,7 +1518,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                     style: const TextStyle(color: Colors.white, fontSize: 44, fontWeight: FontWeight.w900),
                   ),
                   Text(
-                    'Innings $_innings • Overs: ${_balls ~/ 6}.${_balls % 6} / ${_active!.overs}',
+                    'Innings $_innings • Overs: ${_balls ~/ 6}.${_balls % 6} / ${_oversOverride ?? _active!.overs}${_balls < ((_oversOverride ?? _active!.overs) <= 10 ? 18 : 36) ? ' • P1' : ''}',
                     style: const TextStyle(color: AppColors.gold, fontWeight: FontWeight.w800, fontSize: 14),
                   ),
                   const SizedBox(height: 4),

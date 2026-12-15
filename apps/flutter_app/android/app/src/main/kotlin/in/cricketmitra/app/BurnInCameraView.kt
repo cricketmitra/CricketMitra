@@ -79,7 +79,7 @@ class BurnInCameraView(
     private fun attachScoreFilter() {
         try {
             val filter = ImageObjectFilterRender()
-            filter.setScale(76f, 16f)
+            filter.setScale(100f, 9f)
             filter.setPosition(TranslateTo.BOTTOM)
             rtmpCamera2.glInterface.setFilter(filter)
             imageFilter = filter
@@ -94,7 +94,7 @@ class BurnInCameraView(
             return
         }
         filter.setAlpha(1f)
-        val w = 1160
+        val w = 1280
         val h = 92
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
@@ -143,8 +143,8 @@ class BurnInCameraView(
         val centerBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.rgb(16, 45, 36)
         }
-        val centerRect = RectF(410f, 6f, 750f, (h - 6).toFloat())
-        canvas.drawRoundRect(centerRect, 16f, 16f, centerBg)
+        val centerRect = RectF(460f, 6f, 820f, (h - 6).toFloat())
+        canvas.drawRoundRect(centerRect, 14f, 14f, centerBg)
 
         val vsPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.rgb(244, 185, 66)
@@ -152,7 +152,7 @@ class BurnInCameraView(
             typeface = Typeface.DEFAULT_BOLD
             textAlign = Paint.Align.CENTER
         }
-        canvas.drawText("${teamA.take(5)} v ${teamB.take(5)}", 580f, 28f, vsPaint)
+        canvas.drawText("${teamA.take(5)} v ${teamB.take(5)}", 640f, 28f, vsPaint)
 
         val scorePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
@@ -163,15 +163,15 @@ class BurnInCameraView(
         if (flash.isNotEmpty()) {
             val flashBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = when {
-                    flash.contains("WICKET", ignoreCase = true) -> Color.rgb(220, 38, 38)
+                    flash.contains("WICKET", ignoreCase = true) || flash.contains("HAT-TRICK", ignoreCase = true) -> Color.rgb(220, 38, 38)
                     flash.contains("SIX", ignoreCase = true) -> Color.rgb(217, 119, 6)
                     else -> Color.rgb(22, 163, 106)
                 }
             }
-            canvas.drawRoundRect(centerRect, 16f, 16f, flashBg)
-            canvas.drawText(flash.uppercase().take(12), 580f, 58f, scorePaint)
+            canvas.drawRoundRect(centerRect, 14f, 14f, flashBg)
+            canvas.drawText(flash.uppercase().take(12), 640f, 58f, scorePaint)
         } else {
-            canvas.drawText("$score  $overs", 580f, 64f, scorePaint)
+            canvas.drawText("$score  $overs", 640f, 64f, scorePaint)
         }
 
         // Left batters / crease text
@@ -186,14 +186,14 @@ class BurnInCameraView(
             typeface = Typeface.DEFAULT_BOLD
         }
         val creaseParts = crease.split("•").map { it.trim() }
-        val battersLine = creaseParts.getOrNull(0)?.take(26) ?: roundName
-        val bowlerLine = creaseParts.getOrNull(1)?.take(24) ?: crr
+        val battersLine = creaseParts.getOrNull(0)?.take(28) ?: roundName
+        val bowlerLine = creaseParts.getOrNull(1)?.take(26) ?: crr
         canvas.drawText(battersLine, 154f, 40f, darkTextPaint)
-        canvas.drawText("$crr${if (proj.isNotEmpty()) " • $proj" else ""}".take(28), 154f, 66f, subDarkPaint)
+        canvas.drawText("$crr${if (proj.isNotEmpty()) " • $proj" else ""}".take(30), 154f, 66f, subDarkPaint)
 
         // Right bowler & status
-        canvas.drawText(bowlerLine, 766f, 40f, darkTextPaint)
-        canvas.drawText(roundName.uppercase().take(20), 766f, 66f, subDarkPaint)
+        canvas.drawText(bowlerLine, 836f, 40f, darkTextPaint)
+        canvas.drawText(roundName.uppercase().take(22), 836f, 66f, subDarkPaint)
 
         filter.setImage(bmp)
     }

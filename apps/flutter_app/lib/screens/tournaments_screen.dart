@@ -697,6 +697,7 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
     if (_selected != null && _showJoinForm) {
       final t = _selected!;
       return ListView(
+        key: ValueKey('join_form_${t.id}'),
         padding: const EdgeInsets.all(16),
         children: [
           Row(

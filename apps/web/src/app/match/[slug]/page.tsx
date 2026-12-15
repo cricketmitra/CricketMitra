@@ -48,10 +48,22 @@ export async function generateMetadata({
   }
   const title = `${match.team_a_name} vs ${match.team_b_name} — ${snapshot.total_runs}/${snapshot.total_wickets} (${snapshot.overs_formatted} ov)`;
   const description = `${match.match_type} (${match.overs} Overs) at ${match.venue} • Live Scorecard on CricketMitra`;
+  let posterImg = '';
+  if (match.tournament_id && isSupabaseConfigured && supabase) {
+    const { data: tRow } = await supabase
+      .from('tournaments')
+      .select('banner_url, logo_url')
+      .eq('id', match.tournament_id)
+      .limit(1)
+      .single();
+    posterImg = (tRow as any)?.banner_url || (tRow as any)?.logo_url || '';
+  }
+  const images = posterImg ? [{ url: posterImg, width: 1200, height: 630, alt: title }] : undefined;
   return {
     title,
     description,
-    openGraph: { title, description, type: 'article' },
+    openGraph: { title, description, type: 'article', ...(images ? { images } : {}) },
+    twitter: { card: 'summary_large_image', title, description, ...(posterImg ? { images: [posterImg] } : {}) },
   };
 }
 

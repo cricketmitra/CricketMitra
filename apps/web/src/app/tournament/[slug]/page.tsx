@@ -42,10 +42,13 @@ export async function generateMetadata({
   if (!tournament) return { title: 'Tournament | CricketMitra' };
   const title = `${tournament.name} | CricketMitra`;
   const description = `${tournament.format.toUpperCase()} (${tournament.overs} Overs) at ${tournament.venue_name} • 1st Prize ₹${tournament.prize_first.toLocaleString('en-IN')}`;
+  const posterImg = tournament.banner_url || tournament.logo_url || '';
+  const images = posterImg ? [{ url: posterImg, width: 1200, height: 630, alt: tournament.name }] : undefined;
   return {
     title,
     description,
-    openGraph: { title, description, type: 'website' },
+    openGraph: { title, description, type: 'website', ...(images ? { images } : {}) },
+    twitter: { card: 'summary_large_image', title, description, ...(posterImg ? { images: [posterImg] } : {}) },
   };
 }
 
@@ -312,6 +315,38 @@ export default async function TournamentDetailPage({
 
         {/* Section: Free Orange Cap, Purple Cap & MVP Leaderboard */}
         <TournamentLeaderboardSection players={players} tournamentName={tournament.name} />
+
+        {/* Section: Read-Only Knockout Bracket Tree (for Knockout Tournaments) */}
+        {tournament.format === 'knockout' && tournamentMatches.length > 0 && (
+          <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
+            <h2 className="text-xl font-black text-[#102D24] flex items-center gap-2">
+              <Trophy size={20} className="text-[#F4B942]" />
+              <span>Knockout Bracket Tree</span>
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {tournamentMatches.map((km, idx) => (
+                <Link
+                  key={km.id}
+                  href={`/match/${km.id}`}
+                  className="p-4 rounded-2xl bg-[#F4F7F5] border border-slate-200 hover:border-[#16A36A] transition-colors space-y-1.5"
+                >
+                  <div className="flex items-center justify-between text-[10px] font-black uppercase text-slate-500">
+                    <span>Match #{km.match_number || idx + 1}</span>
+                    <span className={km.status === 'completed' ? 'text-emerald-700' : 'text-amber-600'}>
+                      {km.status.replace('_', ' ')}
+                    </span>
+                  </div>
+                  <div className="text-sm font-black text-[#102D24]">
+                    {km.team_a_name} <span className="text-slate-400">vs</span> {km.team_b_name}
+                  </div>
+                  {km.win_margin && (
+                    <div className="text-xs font-bold text-[#16A36A]">{km.win_margin}</div>
+                  )}
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Section: Matches / Fixtures */}
         <div className="space-y-4">

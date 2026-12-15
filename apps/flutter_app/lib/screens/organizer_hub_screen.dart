@@ -379,6 +379,30 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
               _kpiCard('Ground Scorers', '$scorers', AppColors.emerald),
             ],
           ),
+          if (AuthService.instance.user.hasDualRole) ...[
+            const SizedBox(height: 12),
+            Card(
+              child: ListTile(
+                leading: const CircleAvatar(
+                  backgroundColor: AppColors.emeraldLight,
+                  child: Icon(Icons.groups_rounded, color: AppColors.emerald),
+                ),
+                title: const Text('My Team & Squad (Captain)', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+                subtitle: const Text('Add, edit, or remove players in your own tournament team', style: TextStyle(fontSize: 11)),
+                trailing: ElevatedButton(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => Scaffold(
+                        appBar: AppBar(title: const Text('My Team & Squad')),
+                        body: OrganizerHubScreen(section: 'captain_teams', onOpenScorerMatch: widget.onOpenScorerMatch),
+                      ),
+                    ),
+                  ),
+                  child: const Text('Manage'),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -879,26 +903,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                                     child: const Text('Approve'),
                                   ),
                                 if (!isRejected)
-                                  IconButton(
-                            tooltip: due == 0 ? 'Send Fee Receipt on WhatsApp' : 'Send Due Reminder on WhatsApp',
-                            icon: Icon(
-                              due == 0 ? Icons.receipt_long_rounded : Icons.notifications_active_outlined,
-                              size: 18,
-                              color: due == 0 ? AppColors.emerald : AppColors.gold,
-                            ),
-                            onPressed: () {
-                              final tName = _selectedTournament?.name ?? 'Tournament';
-                              final msg = due == 0
-                                  ? '✅ *CricketMitra Entry Fee Receipt*\nTeam: *${r.teamName}*\nTournament: *$tName*\nPaid: *₹${r.amountPaid}* (Full Paid)\nThank you & All the Best!'
-                                  : '📌 *CricketMitra Entry Fee Reminder*\nTeam: *${r.teamName}*\nTournament: *$tName*\nTotal Fee: ₹$fee\nPaid: ₹${r.amountPaid}\n*Balance Due: ₹$due*\nPlease clear the balance before your match.';
-                              final cleanPhone = r.captainPhone.replaceAll(RegExp(r'[^0-9]'), '');
-                              final waUrl = cleanPhone.isNotEmpty
-                                  ? 'https://wa.me/91$cleanPhone?text=${Uri.encodeComponent(msg)}'
-                                  : 'https://wa.me/?text=${Uri.encodeComponent(msg)}';
-                              launchUrl(Uri.parse(waUrl), mode: LaunchMode.externalApplication);
-                            },
-                          ),
-                          OutlinedButton(
+                                  OutlinedButton(
                                     onPressed: () async {
                                       await SupabaseService.instance.updateRegistrationStatus(r.id, 'rejected');
                                       _load(silent: true);
@@ -1115,7 +1120,8 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                             onPressed: _savingMatch
                                 ? null
                                 : () async {
-                                    final t = _selectedTournament;
+                                    final tid = _mTournamentId ?? (_tournaments.isNotEmpty ? _tournaments.first.id : '');
+                                    final t = _tournaments.where((x) => x.id == tid).firstOrNull;
                                     if (t == null) return;
                                     final completed = _matches
                                         .where((m) => m.tournamentId == t.id && m.status == 'completed' && m.winMargin.isNotEmpty)
@@ -1134,6 +1140,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                                       _snack('Need at least 2 completed match winners for Next Knockout Round.');
                                       return;
                                     }
+                                    final byeTeam = uniqueWinners.length.isOdd ? uniqueWinners.last : null;
                                     final roundLabel = uniqueWinners.length == 2
                                         ? 'Grand Final'
                                         : uniqueWinners.length <= 4
@@ -1142,7 +1149,8 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                                     final ok = await showConfirmDialog(
                                       context,
                                       title: 'Generate $roundLabel?',
-                                      message: 'Pair ${uniqueWinners.length} winners (${uniqueWinners.join(", ")}) into $roundLabel fixtures?',
+                                      message:
+                                          'Pair ${uniqueWinners.length} winners (${uniqueWinners.join(", ")}) into $roundLabel fixtures?${byeTeam != null ? "\n\nBye: $byeTeam advances automatically." : ""}',
                                       confirmLabel: 'Generate',
                                     );
                                     if (!ok) return;
@@ -1154,15 +1162,14 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                                         teamA: uniqueWinners[i],
                                         teamB: uniqueWinners[i + 1],
                                         venue: t.venueName,
-                                        overs: t.oversPerInnings,
-                                        roundName: roundLabel,
+                                        overs: t.overs,
                                         matchNumber: _matches.where((m) => m.tournamentId == t.id).length + created + 1,
                                       );
                                       if (res.ok) created++;
                                     }
                                     if (!mounted) return;
                                     setState(() => _savingMatch = false);
-                                    _snack('Generated $created $roundLabel fixture(s)!');
+                                    _snack('Generated $created $roundLabel fixture(s)!${byeTeam != null ? " (Bye: $byeTeam)" : ""}');
                                     _load(silent: true);
                                   },
                             icon: const Icon(Icons.emoji_events_outlined, size: 15),
@@ -1353,6 +1360,23 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                               },
                               icon: const Icon(Icons.flag_outlined, size: 14),
                               label: const Text('End Match'),
+                            ),
+                          if (!isLive && !isDone)
+                            OutlinedButton.icon(
+                              onPressed: () {
+                                final dt = m.matchDateTime;
+                                final timeStr = dt != null
+                                    ? '${dt.day.toString().padLeft(2, '0')}/${dt.month.toString().padLeft(2, '0')}/${dt.year} at ${(dt.hour % 12 == 0 ? 12 : dt.hour % 12).toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')} ${dt.hour >= 12 ? "PM" : "AM"}'
+                                    : 'Today';
+                                final msg = '🏏 *Match Reminder — CricketMitra*\n'
+                                    '*${m.teamAName} vs ${m.teamBName}* (${m.overs} Ov)\n'
+                                    '📍 Ground: ${m.venue}\n'
+                                    '🗓️ Time: $timeStr\n'
+                                    'Both Captains please report 15 mins before toss!';
+                                launchUrl(Uri.parse('https://wa.me/?text=${Uri.encodeComponent(msg)}'), mode: LaunchMode.externalApplication);
+                              },
+                              icon: const Icon(Icons.notifications_active_outlined, size: 14),
+                              label: const Text('Remind Captains'),
                             ),
                           OutlinedButton.icon(
                             onPressed: () {
@@ -1839,7 +1863,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                               color: due == 0 ? AppColors.emerald : AppColors.gold,
                             ),
                             onPressed: () {
-                              final tName = _selectedTournament?.name ?? 'Tournament';
+                              final tName = _tournaments.where((x) => x.id == r.tournamentId).firstOrNull?.name ?? 'Tournament';
                               final msg = due == 0
                                   ? '✅ *CricketMitra Entry Fee Receipt*\nTeam: *${r.teamName}*\nTournament: *$tName*\nPaid: *₹${r.amountPaid}* (Full Paid)\nThank you & All the Best!'
                                   : '📌 *CricketMitra Entry Fee Reminder*\nTeam: *${r.teamName}*\nTournament: *$tName*\nTotal Fee: ₹$fee\nPaid: ₹${r.amountPaid}\n*Balance Due: ₹$due*\nPlease clear the balance before your match.';
@@ -2001,6 +2025,49 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                         'Manage Team & Squad',
                         style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AppColors.emeraldDark),
                       ),
+                    ),
+                    TextButton.icon(
+                      onPressed: () async {
+                        final otherRegs = _regs.where((x) => x.id != r.id && x.squad.isNotEmpty).toList();
+                        if (otherRegs.isEmpty) {
+                          _snack('No previous team squads found to import.');
+                          return;
+                        }
+                        final pickedReg = await showDialog<RegistrationModel>(
+                          context: ctx,
+                          builder: (dCtx) => SimpleDialog(
+                            title: const Text('Import Squad From Team'),
+                            children: otherRegs
+                                .map((ot) => SimpleDialogOption(
+                                      onPressed: () => Navigator.pop(dCtx, ot),
+                                      child: Text('${ot.teamName} (${ot.squad.length} players)', style: const TextStyle(fontWeight: FontWeight.w700)),
+                                    ))
+                                .toList(),
+                          ),
+                        );
+                        if (pickedReg == null) return;
+                        int added = 0;
+                        setDlg(() {
+                          for (final item in pickedReg.squad) {
+                            final map = item is Map
+                                ? Map<String, dynamic>.from(item)
+                                : <String, dynamic>{
+                                    'name': item.toString(),
+                                    'role': 'All-Rounder',
+                                    'batting_style': 'Right-Handed',
+                                    'bowling_style': 'None',
+                                  };
+                            final nm = (map['name'] ?? '').toString().trim();
+                            if (nm.isNotEmpty && !squad.any((s) => (s['name'] ?? '').toString().toLowerCase() == nm.toLowerCase())) {
+                              squad.add(map);
+                              added++;
+                            }
+                          }
+                        });
+                        _snack('Imported $added player(s) from ${pickedReg.teamName}! Tap Save to confirm.');
+                      },
+                      icon: const Icon(Icons.download_rounded, size: 15),
+                      label: const Text('Import', style: TextStyle(fontSize: 11)),
                     ),
                     IconButton(onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.close)),
                   ],

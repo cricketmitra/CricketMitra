@@ -46,6 +46,10 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
   bool _touchLocked = false;
   bool _userStopped = false;
   int _reconnectAttempts = 0;
+  int _lastBurnRuns = 0;
+  int _lastBurnWickets = 0;
+  int _lastBurnBalls = 0;
+  int _consecutiveBurnWickets = 0;
   Uint8List? _thumbPreview;
   String? _error;
   String _netLabel = 'Checking Net...';
@@ -120,17 +124,29 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
     final m = _liveMatch;
     final crr = _crrText(m);
     final proj = m.balls > 0 ? 'Proj ${(m.runs / (m.balls / 6.0) * m.overs).round()}' : '';
-    final lastBall = m.recentBalls.isNotEmpty ? m.recentBalls.first.toUpperCase() : '';
-    final flash = lastBall == '6'
-        ? 'SIX! 6'
-        : lastBall == '4'
-            ? 'FOUR! 4'
-            : (lastBall.startsWith('W') && lastBall != 'WD')
-                ? 'WICKET!'
-                : '';
+    final runsDelta = m.runs - _lastBurnRuns;
+    final wktDelta = m.wickets - _lastBurnWickets;
+    if (wktDelta > 0) {
+      _consecutiveBurnWickets += wktDelta;
+    } else if (m.balls != _lastBurnBalls) {
+      _consecutiveBurnWickets = 0;
+    }
+    String flash = '';
+    if (wktDelta > 0) {
+      flash = _consecutiveBurnWickets >= 3 ? 'HAT-TRICK!' : 'WICKET!';
+    } else if (runsDelta == 6) {
+      flash = 'SIX! 6';
+    } else if (runsDelta == 4) {
+      flash = 'FOUR! 4';
+    }
+    _lastBurnRuns = m.runs;
+    _lastBurnWickets = m.wickets;
+    _lastBurnBalls = m.balls;
+    final isPp = m.balls < (m.overs <= 10 ? 18 : 36);
+    final roundTag = '${m.roundName.isNotEmpty ? m.roundName : 'LIVE'}${isPp ? ' • P1' : ''}';
     try {
       await _cameraChannel.invokeMethod('updateScoreboard', {
-        'round': m.roundName.isNotEmpty ? m.roundName : 'LIVE',
+        'round': roundTag,
         'teams': '${m.teamAName} vs ${m.teamBName}',
         'score': '${m.runs}/${m.wickets}',
         'overs': '(${m.oversFormatted}/${m.overs} ov)',
