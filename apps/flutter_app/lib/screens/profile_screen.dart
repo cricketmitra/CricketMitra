@@ -631,7 +631,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ] else ...[
           if (user.hasDualRole) ...[
             ListTile(
-              tileColor: Colors.white,
+              tileColor: Theme.of(context).cardTheme.color,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
               leading: const Icon(Icons.swap_horiz, color: AppColors.warning),
               title: Text(

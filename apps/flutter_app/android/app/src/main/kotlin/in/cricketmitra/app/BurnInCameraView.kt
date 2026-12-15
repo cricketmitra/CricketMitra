@@ -44,6 +44,7 @@ class BurnInCameraView(
     private var surfaceReady = false
     private var overlayVisible = true
     private var streamPaused = false
+    private var previewStartedLandscape = false
     private var lastScoreArgs: Map<String, Any?> = emptyMap()
 
     init {
@@ -56,20 +57,30 @@ class BurnInCameraView(
 
     override fun surfaceCreated(holder: SurfaceHolder) {
         surfaceReady = true
-        try {
-            val rot = CameraHelper.getCameraOrientation(context)
-            rtmpCamera2.startPreview(CameraHelper.Facing.BACK, 1280, 720, rot)
-            attachScoreFilter()
-            renderScoreBitmap()
-        } catch (_: Exception) {
+        if (openGlView.width > openGlView.height && openGlView.width > 0) {
+            startLandscapePreview()
         }
     }
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
-        try {
-            if (imageFilter == null) {
-                attachScoreFilter()
+        if (width >= height && !previewStartedLandscape) {
+            startLandscapePreview()
+        } else {
+            try {
+                if (imageFilter == null) attachScoreFilter()
+                renderScoreBitmap()
+            } catch (_: Exception) {
             }
+        }
+    }
+
+    private fun startLandscapePreview() {
+        try {
+            if (rtmpCamera2.isOnPreview) rtmpCamera2.stopPreview()
+            val rot = CameraHelper.getCameraOrientation(context)
+            rtmpCamera2.startPreview(CameraHelper.Facing.BACK, 1280, 720, rot)
+            previewStartedLandscape = true
+            attachScoreFilter()
             renderScoreBitmap()
         } catch (_: Exception) {
         }
@@ -77,6 +88,7 @@ class BurnInCameraView(
 
     override fun surfaceDestroyed(holder: SurfaceHolder) {
         surfaceReady = false
+        previewStartedLandscape = false
         try {
             if (rtmpCamera2.isStreaming) rtmpCamera2.stopStream()
             rtmpCamera2.stopPreview()
@@ -219,10 +231,9 @@ class BurnInCameraView(
                     result.error("INVALID_ARGS", "Missing RTMP URL or Stream Key", null)
                     return
                 }
-                val rot = CameraHelper.getCameraOrientation(context)
                 val safeW = if (width >= height) width else height
                 val safeH = if (width >= height) height else width
-                val videoOk = rtmpCamera2.prepareVideo(safeW, safeH, 30, bitrate, rot)
+                val videoOk = rtmpCamera2.prepareVideo(safeW, safeH, 30, bitrate, 0)
                 val audioOk = rtmpCamera2.prepareAudio(128000, 44100, true, true, true)
                 if (videoOk && audioOk) {
                     val fullUrl = if (rtmpUrl.endsWith("/")) "$rtmpUrl$streamKey" else "$rtmpUrl/$streamKey"

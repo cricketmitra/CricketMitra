@@ -688,9 +688,14 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
   Future<void> _undoLastBall() async {
     if (_history.isEmpty || _active == null) return;
     final prev = _history.removeLast();
+    final prevWkts = prev['wickets'] as int;
     setState(() {
+      if (prevWkts < _wickets && _battingCard.isNotEmpty) {
+        final removed = _battingCard.removeLast();
+        _dismissedBatters.remove((removed['player_name'] ?? '').toString());
+      }
       _runs = prev['runs'] as int;
-      _wickets = prev['wickets'] as int;
+      _wickets = prevWkts;
       _balls = prev['balls'] as int;
       _strikerRuns = (prev['sRuns'] as int?) ?? 0;
       _strikerBalls = (prev['sBalls'] as int?) ?? 0;
@@ -707,6 +712,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       _recentBalls
         ..clear()
         ..addAll(prev['recent'] as List<String>);
+      _saveCurrentBowlerStats();
     });
     await Future.wait([
       _syncCurrent(),
