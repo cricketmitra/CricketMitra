@@ -58,7 +58,6 @@ export function MatchPosterModal({
     performance: '68 runs (28b, 4x6, 5x4) & 1 catch',
     points: 113,
   },
-  sponsorName = 'Mahagama Auto & Sarotiya Traders',
 }: MatchPosterProps) {
   const [copied, setCopied] = useState(false);
   const [downloading, setDownloading] = useState(false);
@@ -97,7 +96,6 @@ export function MatchPosterModal({
 🏅 *${manOfTheMatch.name}* (${manOfTheMatch.team})
 📊 Performance: ${manOfTheMatch.performance} (MVP Points: ${manOfTheMatch.points})
 
-Powered by: ${sponsorName}
 🔗 View full scorecard & ball-by-ball replay:
 https://cricketmitra.in/live`;
 
@@ -215,13 +213,9 @@ https://cricketmitra.in/live`;
               <Sparkles className="w-5 h-5 text-amber-400 shrink-0" />
             </div>
 
-            {/* Footer / Sponsor Attribution */}
-            <div className="flex items-center justify-between pt-3 border-t border-slate-800 text-[11px] text-slate-400">
-              <div>
-                <span>Official Tournament Sponsor: </span>
-                <span className="font-semibold text-slate-200">{sponsorName}</span>
-              </div>
-              <span className="text-emerald-400 font-mono text-[10px]">cricketmitra.in</span>
+            {/* Footer */}
+            <div className="flex items-center justify-end pt-3 border-t border-slate-800 text-[11px] text-slate-400">
+              <span className="text-emerald-400 font-mono text-[10px]">cricketmitra.vercel.app</span>
             </div>
           </div>
         </div>

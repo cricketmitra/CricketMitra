@@ -908,7 +908,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                   icon: const Icon(Icons.live_tv_rounded, color: AppColors.danger),
                 ),
                 IconButton(
-                  tooltip: 'Copy Live TV Overlay URL (OBS / Prism)',
+                  tooltip: 'Copy Live Overlay URL (OBS / Prism)',
                   onPressed: () {
                     final url = '${SupabaseConfig.webBaseUrl}/match/${_active!.id}/overlay?transparent=1';
                     Clipboard.setData(ClipboardData(text: url));
@@ -919,7 +919,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                   icon: Icon(Icons.tv_rounded, color: hc ? AppColors.gold : AppColors.emeraldDark),
                 ),
                 IconButton(
-                  tooltip: 'Preview Live TV Overlay',
+                  tooltip: 'Preview Live Overlay',
                   onPressed: () {
                     final url = '${SupabaseConfig.webBaseUrl}/match/${_active!.id}/overlay?transparent=1';
                     launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);

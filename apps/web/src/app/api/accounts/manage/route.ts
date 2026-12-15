@@ -84,7 +84,7 @@ export async function POST(req: NextRequest) {
           to: username,
           subject: `Scorer Access Assigned: ${tournamentName} 🏏`,
           title: 'Official Ground Scorer Access Granted',
-          message: `Hello ${name},\n\nYou have been assigned as an Official Ground Scorer for "${tournamentName}" on CricketMitra.\n\nLogin ID: ${username}\nDownload the CricketMitra Android App to score matches ball-by-ball and launch the Live TV Overlay.`,
+          message: `Hello ${name},\n\nYou have been assigned as an Official Ground Scorer for "${tournamentName}" on CricketMitra.\n\nLogin ID: ${username}\nDownload the CricketMitra Android App to score matches ball-by-ball and launch the Live Overlay.`,
           matchUrl: 'https://cricketmitra.vercel.app/download',
         }).catch(() => {});
       }

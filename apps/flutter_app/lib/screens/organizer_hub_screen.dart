@@ -1394,7 +1394,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                               _snack('TV Broadcast Overlay URL copied for OBS / Prism Live!');
                             },
                             icon: const Icon(Icons.tv_rounded, size: 14),
-                            label: const Text('TV Overlay'),
+                            label: const Text('Overlay'),
                           ),
                           if (m.youtubeLiveUrl != null && m.youtubeLiveUrl!.isNotEmpty)
                             OutlinedButton.icon(

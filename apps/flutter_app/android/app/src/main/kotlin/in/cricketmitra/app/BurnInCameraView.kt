@@ -94,91 +94,93 @@ class BurnInCameraView(
             return
         }
         filter.setAlpha(1f)
-        val w = 960
-        val h = 160
+        val w = 1160
+        val h = 92
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
 
-        val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(130, 8, 22, 16) // Transparent dark emerald glass
-        }
-        val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = 3f
-            color = Color.argb(135, 255, 255, 255)
-        }
-        val rect = RectF(6f, 6f, (w - 6).toFloat(), (h - 6).toFloat())
-        canvas.drawRoundRect(rect, 22f, 22f, bgPaint)
-        canvas.drawRoundRect(rect, 22f, 22f, borderPaint)
-
         val roundName = (lastScoreArgs["round"] as? String)?.ifEmpty { "LIVE" } ?: "LIVE"
-        val teams = (lastScoreArgs["teams"] as? String) ?: "CricketMitra Live"
+        val teams = (lastScoreArgs["teams"] as? String) ?: "TEAM A vs TEAM B"
         val score = (lastScoreArgs["score"] as? String) ?: "0/0"
-        val overs = (lastScoreArgs["overs"] as? String) ?: "(0.0/10 ov)"
+        val overs = (lastScoreArgs["overs"] as? String) ?: "(0.0/10)"
         val crr = (lastScoreArgs["crr"] as? String) ?: "CRR 0.00"
         val proj = (lastScoreArgs["proj"] as? String) ?: ""
         val crease = (lastScoreArgs["crease"] as? String) ?: ""
 
-        // Gold badge
-        val badgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(245, 158, 11)
-        }
-        val badgeRect = RectF(26f, 20f, 160f, 52f)
-        canvas.drawRoundRect(badgeRect, 10f, 10f, badgePaint)
+        val teamParts = teams.split(Regex("\\s+vs\\s+", RegexOption.IGNORE_CASE))
+        val teamA = (teamParts.getOrNull(0) ?: "TEAM A").trim().take(12).uppercase()
+        val teamB = (teamParts.getOrNull(1) ?: "TEAM B").trim().take(12).uppercase()
 
-        val badgeTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.BLACK
-            textSize = 20f
+        // Main compact horizontal strip (white/light glass with emerald & gold accents)
+        val stripBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(232, 248, 250, 252)
+        }
+        val stripRect = RectF(8f, 10f, (w - 8).toFloat(), (h - 10).toFloat())
+        canvas.drawRoundRect(stripRect, 14f, 14f, stripBg)
+
+        // Left Team A emerald tag
+        val leftTagPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(16, 45, 36)
+        }
+        canvas.drawRoundRect(RectF(8f, 10f, 140f, (h - 10).toFloat()), 14f, 14f, leftTagPaint)
+        val tagTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textSize = 18f
             typeface = Typeface.DEFAULT_BOLD
             textAlign = Paint.Align.CENTER
         }
-        canvas.drawText(roundName.uppercase().take(10), 93f, 43f, badgeTextPaint)
+        canvas.drawText(teamA.take(8), 74f, 52f, tagTextPaint)
 
-        val teamsPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
-            textSize = 24f
-            typeface = Typeface.DEFAULT_BOLD
+        // Right Team B gold/amber tag
+        val rightTagPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(217, 119, 6)
         }
-        canvas.drawText(teams.take(44), 178f, 44f, teamsPaint)
+        canvas.drawRoundRect(RectF((w - 140).toFloat(), 10f, (w - 8).toFloat(), (h - 10).toFloat()), 14f, 14f, rightTagPaint)
+        canvas.drawText(teamB.take(8), (w - 74).toFloat(), 52f, tagTextPaint)
+
+        // Center Emerald Score Pill
+        val centerBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(16, 45, 36)
+        }
+        val centerRect = RectF(410f, 6f, 750f, (h - 6).toFloat())
+        canvas.drawRoundRect(centerRect, 16f, 16f, centerBg)
+
+        val vsPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(244, 185, 66)
+            textSize = 17f
+            typeface = Typeface.DEFAULT_BOLD
+            textAlign = Paint.Align.CENTER
+        }
+        canvas.drawText("${teamA.take(5)} v ${teamB.take(5)}", 580f, 28f, vsPaint)
 
         val scorePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
-            textSize = 46f
+            textSize = 30f
+            typeface = Typeface.DEFAULT_BOLD
+            textAlign = Paint.Align.CENTER
+        }
+        canvas.drawText("$score  $overs", 580f, 64f, scorePaint)
+
+        // Left batters / crease text
+        val darkTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(15, 23, 42)
+            textSize = 18f
             typeface = Typeface.DEFAULT_BOLD
         }
-        canvas.drawText(score, 26f, 104f, scorePaint)
-
-        val oversPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(230, 226, 232, 240)
-            textSize = 26f
+        val subDarkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(71, 85, 105)
+            textSize = 16f
             typeface = Typeface.DEFAULT_BOLD
         }
-        val scoreWidth = scorePaint.measureText(score)
-        canvas.drawText(overs, 38f + scoreWidth, 102f, oversPaint)
+        val creaseParts = crease.split("•").map { it.trim() }
+        val battersLine = creaseParts.getOrNull(0)?.take(26) ?: roundName
+        val bowlerLine = creaseParts.getOrNull(1)?.take(24) ?: crr
+        canvas.drawText(battersLine, 154f, 40f, darkTextPaint)
+        canvas.drawText("$crr${if (proj.isNotEmpty()) " • $proj" else ""}".take(28), 154f, 66f, subDarkPaint)
 
-        val crrPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(110, 231, 183)
-            textSize = 24f
-            typeface = Typeface.DEFAULT_BOLD
-        }
-        val oversWidth = oversPaint.measureText(overs)
-        canvas.drawText(crr, 56f + scoreWidth + oversWidth, 102f, crrPaint)
-
-        if (proj.isNotEmpty()) {
-            val projPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(253, 230, 138)
-                textSize = 24f
-                typeface = Typeface.DEFAULT_BOLD
-            }
-            val crrWidth = crrPaint.measureText(crr)
-            canvas.drawText(proj, 74f + scoreWidth + oversWidth + crrWidth, 102f, projPaint)
-        }
-
-        val creasePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(235, 255, 255, 255)
-            textSize = 21f
-        }
-        canvas.drawText(crease.take(72), 26f, 140f, creasePaint)
+        // Right bowler & status
+        canvas.drawText(bowlerLine, 766f, 40f, darkTextPaint)
+        canvas.drawText(roundName.uppercase().take(20), 766f, 66f, subDarkPaint)
 
         filter.setImage(bmp)
     }
