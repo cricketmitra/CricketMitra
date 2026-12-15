@@ -719,7 +719,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                   width: double.infinity,
                   child: ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(backgroundColor: AppColors.danger),
-                    onPressed: () {
+                    onPressed: () async {
                       final newName = nextCtrl.text.trim();
                       final outName = outTarget == 'striker' ? _strikerCtrl.text.trim() : _nonStrikerCtrl.text.trim();
                       setState(() {
@@ -963,7 +963,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                   width: double.infinity,
                   child: ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(backgroundColor: AppColors.danger),
-                    onPressed: () {
+                    onPressed: () async {
                       Navigator.pop(ctx);
                       Navigator.push(
                         context,
