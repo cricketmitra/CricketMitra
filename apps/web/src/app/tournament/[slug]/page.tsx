@@ -94,19 +94,19 @@ export default async function TournamentDetailPage({
 
   return (
     <div className="space-y-8 pb-16">
-      {/* Tournament Hero Banner */}
-      <div className="relative bg-[#102D24] text-white pt-10 pb-12 px-4 sm:px-6 lg:px-8 border-b border-emerald-900 overflow-hidden">
-        {hasBanner && (
-          <div className="absolute inset-0 opacity-25">
-            <img
-              src={tournament.banner_url!}
-              alt={tournament.name}
-              className="w-full h-full object-cover"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#102D24] via-[#102D24]/70 to-transparent" />
-          </div>
-        )}
-        <div className="relative max-w-7xl mx-auto space-y-4">
+      {/* Tournament Hero Banner (clean 16:9 without text overlay) */}
+      <div className="bg-[#102D24] text-white pt-6 pb-10 px-4 sm:px-6 lg:px-8 border-b border-emerald-900">
+        <div className="max-w-7xl mx-auto space-y-6">
+          {hasBanner && (
+            <div className="w-full max-w-5xl mx-auto aspect-video rounded-3xl overflow-hidden border border-emerald-800/80 shadow-2xl bg-emerald-950">
+              <img
+                src={tournament.banner_url!}
+                alt={tournament.name}
+                className="w-full h-full object-cover"
+              />
+            </div>
+          )}
+          <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-2">
             <span className="bg-[#16A36A] text-white text-xs font-black px-2.5 py-0.5 rounded-full uppercase">
               {tournament.status.replace('_', ' ')}
@@ -154,6 +154,7 @@ export default async function TournamentDetailPage({
               <Phone size={18} className="text-[#F4B942] shrink-0" />
               <span>Organizer: {tournament.contact_number}</span>
             </div>
+          </div>
           </div>
         </div>
       </div>
