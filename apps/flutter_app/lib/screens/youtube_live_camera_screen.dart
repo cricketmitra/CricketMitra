@@ -120,6 +120,14 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
     final m = _liveMatch;
     final crr = _crrText(m);
     final proj = m.balls > 0 ? 'Proj ${(m.runs / (m.balls / 6.0) * m.overs).round()}' : '';
+    final lastBall = m.recentBalls.isNotEmpty ? m.recentBalls.first.toUpperCase() : '';
+    final flash = lastBall == '6'
+        ? 'SIX! 6'
+        : lastBall == '4'
+            ? 'FOUR! 4'
+            : (lastBall.startsWith('W') && lastBall != 'WD')
+                ? 'WICKET!'
+                : '';
     try {
       await _cameraChannel.invokeMethod('updateScoreboard', {
         'round': m.roundName.isNotEmpty ? m.roundName : 'LIVE',
@@ -129,6 +137,7 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
         'crr': 'CRR $crr',
         'proj': proj,
         'crease': '${m.strikerName}* • ${m.nonStrikerName}  |  Bowler: ${m.bowlerName}',
+        'flash': flash,
       });
     } catch (_) {}
   }

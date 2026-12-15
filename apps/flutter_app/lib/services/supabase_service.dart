@@ -1125,6 +1125,7 @@ class SupabaseService {
     List<Map<String, dynamic>> battingCard = const [],
     List<Map<String, dynamic>> bowlingCard = const [],
     Map<String, dynamic>? innings1Card,
+    List<String> yetToBat = const [],
   }) async {
     try {
       final oversFormatted = '${balls ~/ 6}.${balls % 6}';
@@ -1155,6 +1156,7 @@ class SupabaseService {
             'is_free_hit': isFreeHit,
             'batting_card': battingCard,
             'bowling_card': bowlingCard,
+            if (yetToBat.isNotEmpty) 'yet_to_bat': yetToBat,
             if (innings1Card != null) 'innings_1_card': innings1Card,
             if (targetRuns != null) ...{
               'target_runs': targetRuns,

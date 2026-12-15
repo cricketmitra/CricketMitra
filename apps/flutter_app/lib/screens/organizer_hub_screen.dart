@@ -879,7 +879,26 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                                     child: const Text('Approve'),
                                   ),
                                 if (!isRejected)
-                                  OutlinedButton(
+                                  IconButton(
+                            tooltip: due == 0 ? 'Send Fee Receipt on WhatsApp' : 'Send Due Reminder on WhatsApp',
+                            icon: Icon(
+                              due == 0 ? Icons.receipt_long_rounded : Icons.notifications_active_outlined,
+                              size: 18,
+                              color: due == 0 ? AppColors.emerald : AppColors.gold,
+                            ),
+                            onPressed: () {
+                              final tName = _selectedTournament?.name ?? 'Tournament';
+                              final msg = due == 0
+                                  ? '✅ *CricketMitra Entry Fee Receipt*\nTeam: *${r.teamName}*\nTournament: *$tName*\nPaid: *₹${r.amountPaid}* (Full Paid)\nThank you & All the Best!'
+                                  : '📌 *CricketMitra Entry Fee Reminder*\nTeam: *${r.teamName}*\nTournament: *$tName*\nTotal Fee: ₹$fee\nPaid: ₹${r.amountPaid}\n*Balance Due: ₹$due*\nPlease clear the balance before your match.';
+                              final cleanPhone = r.captainPhone.replaceAll(RegExp(r'[^0-9]'), '');
+                              final waUrl = cleanPhone.isNotEmpty
+                                  ? 'https://wa.me/91$cleanPhone?text=${Uri.encodeComponent(msg)}'
+                                  : 'https://wa.me/?text=${Uri.encodeComponent(msg)}';
+                              launchUrl(Uri.parse(waUrl), mode: LaunchMode.externalApplication);
+                            },
+                          ),
+                          OutlinedButton(
                                     onPressed: () async {
                                       await SupabaseService.instance.updateRegistrationStatus(r.id, 'rejected');
                                       _load(silent: true);
@@ -1091,6 +1110,63 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                                   },
                             icon: const Icon(Icons.account_tree_outlined, size: 15),
                             label: const Text('Auto Knockout Bracket', style: TextStyle(fontSize: 11)),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: _savingMatch
+                                ? null
+                                : () async {
+                                    final t = _selectedTournament;
+                                    if (t == null) return;
+                                    final completed = _matches
+                                        .where((m) => m.tournamentId == t.id && m.status == 'completed' && m.winMargin.isNotEmpty)
+                                        .toList();
+                                    final winners = <String>[];
+                                    for (final cm in completed) {
+                                      final wm = cm.winMargin.toLowerCase();
+                                      if (wm.contains(cm.teamAName.toLowerCase())) {
+                                        winners.add(cm.teamAName);
+                                      } else if (wm.contains(cm.teamBName.toLowerCase())) {
+                                        winners.add(cm.teamBName);
+                                      }
+                                    }
+                                    final uniqueWinners = winners.toSet().toList();
+                                    if (uniqueWinners.length < 2) {
+                                      _snack('Need at least 2 completed match winners for Next Knockout Round.');
+                                      return;
+                                    }
+                                    final roundLabel = uniqueWinners.length == 2
+                                        ? 'Grand Final'
+                                        : uniqueWinners.length <= 4
+                                            ? 'Semi-Final'
+                                            : 'Knockout Next';
+                                    final ok = await showConfirmDialog(
+                                      context,
+                                      title: 'Generate $roundLabel?',
+                                      message: 'Pair ${uniqueWinners.length} winners (${uniqueWinners.join(", ")}) into $roundLabel fixtures?',
+                                      confirmLabel: 'Generate',
+                                    );
+                                    if (!ok) return;
+                                    setState(() => _savingMatch = true);
+                                    int created = 0;
+                                    for (int i = 0; i + 1 < uniqueWinners.length; i += 2) {
+                                      final res = await SupabaseService.instance.createMatch(
+                                        tournamentId: t.id,
+                                        teamA: uniqueWinners[i],
+                                        teamB: uniqueWinners[i + 1],
+                                        venue: t.venueName,
+                                        overs: t.oversPerInnings,
+                                        roundName: roundLabel,
+                                        matchNumber: _matches.where((m) => m.tournamentId == t.id).length + created + 1,
+                                      );
+                                      if (res.ok) created++;
+                                    }
+                                    if (!mounted) return;
+                                    setState(() => _savingMatch = false);
+                                    _snack('Generated $created $roundLabel fixture(s)!');
+                                    _load(silent: true);
+                                  },
+                            icon: const Icon(Icons.emoji_events_outlined, size: 15),
+                            label: const Text('Next Knockout Round', style: TextStyle(fontSize: 11)),
                           ),
                         ],
                       ),
@@ -1754,6 +1830,25 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                                 ),
                               ],
                             ),
+                          ),
+                          IconButton(
+                            tooltip: due == 0 ? 'Send Fee Receipt on WhatsApp' : 'Send Due Reminder on WhatsApp',
+                            icon: Icon(
+                              due == 0 ? Icons.receipt_long_rounded : Icons.notifications_active_outlined,
+                              size: 18,
+                              color: due == 0 ? AppColors.emerald : AppColors.gold,
+                            ),
+                            onPressed: () {
+                              final tName = _selectedTournament?.name ?? 'Tournament';
+                              final msg = due == 0
+                                  ? '✅ *CricketMitra Entry Fee Receipt*\nTeam: *${r.teamName}*\nTournament: *$tName*\nPaid: *₹${r.amountPaid}* (Full Paid)\nThank you & All the Best!'
+                                  : '📌 *CricketMitra Entry Fee Reminder*\nTeam: *${r.teamName}*\nTournament: *$tName*\nTotal Fee: ₹$fee\nPaid: ₹${r.amountPaid}\n*Balance Due: ₹$due*\nPlease clear the balance before your match.';
+                              final cleanPhone = r.captainPhone.replaceAll(RegExp(r'[^0-9]'), '');
+                              final waUrl = cleanPhone.isNotEmpty
+                                  ? 'https://wa.me/91$cleanPhone?text=${Uri.encodeComponent(msg)}'
+                                  : 'https://wa.me/?text=${Uri.encodeComponent(msg)}';
+                              launchUrl(Uri.parse(waUrl), mode: LaunchMode.externalApplication);
+                            },
                           ),
                           OutlinedButton(
                             onPressed: () {

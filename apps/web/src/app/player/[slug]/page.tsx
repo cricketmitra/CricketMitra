@@ -89,6 +89,23 @@ export default async function PlayerDetailPage({
             <p className="text-xs text-emerald-200/90 font-medium">
               {player.city} • {player.batting_style} • {player.bowling_style}
             </p>
+            <div className="flex flex-wrap gap-1.5 pt-1">
+              {player.runs >= 100 && (
+                <span className="text-[10px] font-black bg-emerald-900/90 text-emerald-200 border border-emerald-700 px-2 py-0.5 rounded-full">
+                  🏏 {player.runs}+ Career Runs
+                </span>
+              )}
+              {player.wickets >= 5 && (
+                <span className="text-[10px] font-black bg-purple-900/80 text-purple-200 border border-purple-700 px-2 py-0.5 rounded-full">
+                  ⚡ {player.wickets} Wickets
+                </span>
+              )}
+              {(player.fifties > 0 || player.hundreds > 0) && (
+                <span className="text-[10px] font-black bg-amber-500/20 text-[#F4B942] border border-amber-400/40 px-2 py-0.5 rounded-full">
+                  🏅 {player.hundreds > 0 ? `${player.hundreds}×100 ` : ''}{player.fifties}×50
+                </span>
+              )}
+            </div>
           </div>
         </div>
 

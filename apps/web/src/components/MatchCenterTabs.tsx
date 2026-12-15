@@ -946,15 +946,55 @@ export default function MatchCenterTabs({
             </table>
           </div>
 
-          {/* Fall of Wickets */}
-          <div className="p-4 rounded-2xl bg-[#F4F7F5] border border-slate-200 text-xs space-y-1">
-            <div className="font-bold text-[#102D24]">Fall of Wickets</div>
-            <p className="text-slate-600">
-              {snapshot.total_wickets > 0
-                ? `${snapshot.total_wickets} wicket${snapshot.total_wickets > 1 ? 's' : ''} fallen (${snapshot.total_runs}/${snapshot.total_wickets} in ${snapshot.overs_formatted} ov)`
-                : 'No wickets fallen yet'}
-            </p>
+          {/* Fall of Wickets & Yet to Bat */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+            <div className="p-4 rounded-2xl bg-[#F4F7F5] border border-slate-200 space-y-1">
+              <div className="font-bold text-[#102D24]">Fall of Wickets</div>
+              <p className="text-slate-600">
+                {snapshot.total_wickets > 0
+                  ? `${snapshot.total_wickets} wicket${snapshot.total_wickets > 1 ? 's' : ''} fallen (${snapshot.total_runs}/${snapshot.total_wickets} in ${snapshot.overs_formatted} ov)`
+                  : 'No wickets fallen yet'}
+              </p>
+            </div>
+            {Array.isArray((snapshot as any).yet_to_bat) && (snapshot as any).yet_to_bat.length > 0 && (
+              <div className="p-4 rounded-2xl bg-[#F4F7F5] border border-slate-200 space-y-1">
+                <div className="font-bold text-[#102D24]">Yet to Bat</div>
+                <p className="text-slate-600">{(snapshot as any).yet_to_bat.join(', ')}</p>
+              </div>
+            )}
           </div>
+
+          {/* Over-by-Over Recent Runs Bar Chart */}
+          {Array.isArray(snapshot.recent_balls) && snapshot.recent_balls.length > 0 && (() => {
+            const balls = [...snapshot.recent_balls].reverse();
+            const chunks: number[] = [];
+            for (let i = 0; i < balls.length; i += 6) {
+              const slice = balls.slice(i, i + 6);
+              const sum = slice.reduce((acc, b) => {
+                const n = parseInt(String(b).replace(/[^0-9]/g, ''), 10);
+                return acc + (Number.isNaN(n) ? (String(b).toUpperCase().includes('WD') || String(b).toUpperCase().includes('NB') ? 1 : 0) : n);
+              }, 0);
+              chunks.push(sum);
+            }
+            const maxBar = Math.max(12, ...chunks);
+            return (
+              <div className="p-4 rounded-2xl bg-[#F4F7F5] border border-slate-200 space-y-2">
+                <div className="text-xs font-bold text-[#102D24]">Recent Overs Run Rate</div>
+                <div className="flex items-end gap-2 h-20 pt-2">
+                  {chunks.map((runs, idx) => (
+                    <div key={idx} className="flex-1 flex flex-col items-center gap-1 min-w-0">
+                      <span className="text-[10px] font-black text-[#102D24]">{runs}</span>
+                      <div
+                        className="w-full max-w-[28px] rounded-t-md bg-[#16A36A]"
+                        style={{ height: `${Math.max(12, Math.round((runs / maxBar) * 44))}px` }}
+                      />
+                      <span className="text-[9px] text-slate-500 font-bold">Ov {idx + 1}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Bowling Figures */}
           <div className="pt-2 border-t border-slate-200">

@@ -106,6 +106,7 @@ class BurnInCameraView(
         val crr = (lastScoreArgs["crr"] as? String) ?: "CRR 0.00"
         val proj = (lastScoreArgs["proj"] as? String) ?: ""
         val crease = (lastScoreArgs["crease"] as? String) ?: ""
+        val flash = (lastScoreArgs["flash"] as? String) ?: ""
 
         val teamParts = teams.split(Regex("\\s+vs\\s+", RegexOption.IGNORE_CASE))
         val teamA = (teamParts.getOrNull(0) ?: "TEAM A").trim().take(12).uppercase()
@@ -159,7 +160,19 @@ class BurnInCameraView(
             typeface = Typeface.DEFAULT_BOLD
             textAlign = Paint.Align.CENTER
         }
-        canvas.drawText("$score  $overs", 580f, 64f, scorePaint)
+        if (flash.isNotEmpty()) {
+            val flashBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = when {
+                    flash.contains("WICKET", ignoreCase = true) -> Color.rgb(220, 38, 38)
+                    flash.contains("SIX", ignoreCase = true) -> Color.rgb(217, 119, 6)
+                    else -> Color.rgb(22, 163, 106)
+                }
+            }
+            canvas.drawRoundRect(centerRect, 16f, 16f, flashBg)
+            canvas.drawText(flash.uppercase().take(12), 580f, 58f, scorePaint)
+        } else {
+            canvas.drawText("$score  $overs", 580f, 64f, scorePaint)
+        }
 
         // Left batters / crease text
         val darkTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {

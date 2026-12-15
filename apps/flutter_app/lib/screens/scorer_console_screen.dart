@@ -50,6 +50,9 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
   final Map<String, Map<String, int>> _bowlerStats = {};
   final List<Map<String, dynamic>> _battingCard = [];
   Map<String, dynamic>? _innings1Card;
+  int? _oversOverride;
+  bool _hasOfflinePending = false;
+  final Set<String> _playingXI = {};
   final List<String> _recentBalls = [];
   final List<Map<String, dynamic>> _history = [];
   final _strikerCtrl = TextEditingController(text: 'Batter 1');
@@ -336,8 +339,8 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     required String tag,
   }) async {
     if (_active == null) return;
-    final maxBalls = (_active!.overs > 0 ? _active!.overs : 10) * 6;
-    if (_innings == 2 && _target != null && _runs >= _target!) {
+    final maxBalls = (_oversOverride ?? (_active!.overs > 0 ? _active!.overs : 10)) * 6;
+    if (_innings >= 2 && _target != null && _runs >= _target!) {
       _showMatchFinishedPrompt('${_active!.teamBName} won by ${10 - _wickets} wickets!');
       return;
     }
@@ -556,19 +559,54 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
   }
 
   void _showMatchFinishedPrompt(String resultSummary) {
+    final isTie = resultSummary.toLowerCase().contains('tied');
     showDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
         title: const Text('🏆 Match Complete!'),
         content: Text(
-          '$resultSummary\n\nScore: $_runs/$_wickets (${_formatOvers(_balls)} ov)\nTap Finish Match to publish the official result.',
+          '$resultSummary\n\nScore: $_runs/$_wickets (${_formatOvers(_balls)} ov)\nTap Finish & Publish to save career stats & official result.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
             child: const Text('Review Score'),
           ),
+          if (isTie)
+            OutlinedButton.icon(
+              onPressed: () {
+                Navigator.pop(ctx);
+                setState(() {
+                  _innings = 3;
+                  _oversOverride = 1;
+                  _target = null;
+                  _runs = 0;
+                  _wickets = 0;
+                  _balls = 0;
+                  _strikerRuns = 0;
+                  _strikerBalls = 0;
+                  _strikerFours = 0;
+                  _strikerSixes = 0;
+                  _nonStrikerRuns = 0;
+                  _nonStrikerBalls = 0;
+                  _nonStrikerFours = 0;
+                  _nonStrikerSixes = 0;
+                  _bowlerBalls = 0;
+                  _bowlerRuns = 0;
+                  _bowlerWickets = 0;
+                  _recentBalls.clear();
+                  _dismissedBatters.clear();
+                  _bowlerStats.clear();
+                });
+                _syncCurrent();
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('⚡ Super Over (1 Over) Started!')),
+                );
+              },
+              icon: const Icon(Icons.bolt_rounded, size: 16),
+              label: const Text('Super Over'),
+            ),
           ElevatedButton.icon(
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.emerald),
             onPressed: () async {
@@ -578,9 +616,48 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                   _active!.id,
                   {'status': 'completed', 'win_margin': resultSummary},
                 );
+                // Auto-update career stats for batters & bowlers
+                final allBat = <Map<String, dynamic>>[
+                  ..._battingCard,
+                  if (_strikerCtrl.text.trim().isNotEmpty)
+                    {
+                      'player_name': _strikerCtrl.text.trim(),
+                      'runs': _strikerRuns,
+                      'balls': _strikerBalls,
+                      'fours': _strikerFours,
+                      'sixes': _strikerSixes,
+                    },
+                  if (_nonStrikerCtrl.text.trim().isNotEmpty)
+                    {
+                      'player_name': _nonStrikerCtrl.text.trim(),
+                      'runs': _nonStrikerRuns,
+                      'balls': _nonStrikerBalls,
+                      'fours': _nonStrikerFours,
+                      'sixes': _nonStrikerSixes,
+                    },
+                ];
+                for (final b in allBat) {
+                  final nm = (b['player_name'] ?? '').toString().trim();
+                  if (nm.isEmpty) continue;
+                  await SupabaseService.instance.recordMatchPlayerStats(
+                    playerName: nm,
+                    runsScored: (b['runs'] as int?) ?? 0,
+                    ballsFaced: (b['balls'] as int?) ?? 0,
+                    fours: (b['fours'] as int?) ?? 0,
+                    sixes: (b['sixes'] as int?) ?? 0,
+                  );
+                }
+                for (final e in _bowlerStats.entries) {
+                  await SupabaseService.instance.recordMatchPlayerStats(
+                    playerName: e.key,
+                    wicketsTaken: e.value['wickets'] ?? 0,
+                    runsConceded: e.value['runs'] ?? 0,
+                    ballsBowled: e.value['balls'] ?? 0,
+                  );
+                }
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Match finished: $resultSummary')),
+                    SnackBar(content: Text('Match finished & career stats updated: $resultSummary')),
                   );
                 }
               }
@@ -687,7 +764,16 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
               })
           .toList(),
       innings1Card: _innings1Card,
+      yetToBat: _playingXI
+          .where((n) =>
+              !_dismissedBatters.contains(n) &&
+              n != _strikerCtrl.text.trim() &&
+              n != _nonStrikerCtrl.text.trim())
+          .toList(),
     );
+    if (mounted && _hasOfflinePending != !ok) {
+      setState(() => _hasOfflinePending = !ok);
+    }
     final prefs = await SharedPreferences.getInstance();
     if (!ok) {
       await prefs.setString(
@@ -709,14 +795,150 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     }
   }
 
+  Future<void> _openRainOversDialog() async {
+    if (_active == null) return;
+    final oversCtrl = TextEditingController(text: '${_oversOverride ?? _active!.overs}');
+    final targetCtrl = TextEditingController(text: _target != null ? '$_target' : '');
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Rain / Revise Overs & Target'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: oversCtrl,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Revised Match Overs'),
+            ),
+            const SizedBox(height: 10),
+            if (_innings >= 2)
+              TextField(
+                controller: targetCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'Revised Target Runs (DLS)'),
+              ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () {
+              final revOvers = int.tryParse(oversCtrl.text.trim());
+              final revTarget = int.tryParse(targetCtrl.text.trim());
+              setState(() {
+                if (revOvers != null && revOvers > 0) _oversOverride = revOvers;
+                if (_innings >= 2 && revTarget != null && revTarget > 0) _target = revTarget;
+              });
+              Navigator.pop(ctx);
+              _syncCurrent();
+            },
+            child: const Text('Apply'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openPlayingXIDialog() async {
+    if (_active == null) return;
+    final battingTeam = _innings == 2 ? _active!.teamBName : _active!.teamAName;
+    final squad = _teamSquadNames(battingTeam);
+    if (squad.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No squad players found for this team yet.')),
+      );
+      return;
+    }
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx2, setD) => AlertDialog(
+          title: Text('Playing XI ($battingTeam • ${_playingXI.length}/11)'),
+          content: SizedBox(
+            width: 320,
+            height: 300,
+            child: ListView(
+              children: squad.map((name) {
+                final picked = _playingXI.contains(name);
+                return CheckboxListTile(
+                  dense: true,
+                  value: picked,
+                  title: Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  onChanged: (v) {
+                    setD(() {
+                      if (v == true && _playingXI.length < 11) {
+                        _playingXI.add(name);
+                      } else {
+                        _playingXI.remove(name);
+                      }
+                    });
+                  },
+                );
+              }).toList(),
+            ),
+          ),
+          actions: [
+            ElevatedButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                _syncCurrent();
+              },
+              child: const Text('Save Playing XI'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openWalkoverAbandonDialog() async {
+    if (_active == null) return;
+    final m = _active!;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Walkover / Abandon Match'),
+        content: const Text('Select official match decision (updates tournament standings immediately):'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () async {
+              Navigator.pop(ctx);
+              await SupabaseService.instance.updateMatch(m.id, {'status': 'completed', 'win_margin': '${m.teamAName} Won (Walkover)'});
+            },
+            child: Text('${m.teamAName} Walkover'),
+          ),
+          TextButton(
+            onPressed: () async {
+              Navigator.pop(ctx);
+              await SupabaseService.instance.updateMatch(m.id, {'status': 'completed', 'win_margin': '${m.teamBName} Won (Walkover)'});
+            },
+            child: Text('${m.teamBName} Walkover'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              Navigator.pop(ctx);
+              await SupabaseService.instance.updateMatch(m.id, {'status': 'completed', 'win_margin': 'Match Abandoned (1-1 Point Split)'});
+            },
+            child: const Text('Abandoned (1-1)'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _openWicketSheet() async {
     String outTarget = 'striker';
     String wicketType = 'Bowled';
+    String fielderName = '';
     final nextCtrl = TextEditingController();
     final battingTeam = _active == null ? '' : (_innings == 2 ? _active!.teamBName : _active!.teamAName);
+    final bowlingTeam = _active == null ? '' : (_innings == 2 ? _active!.teamAName : _active!.teamBName);
     final squadNames = _teamSquadNames(battingTeam)
         .where((n) => !_dismissedBatters.contains(n) && n != _strikerCtrl.text.trim() && n != _nonStrikerCtrl.text.trim())
         .toList();
+    final bowlingSquad = _teamSquadNames(bowlingTeam);
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -769,6 +991,22 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                           ))
                       .toList(),
                 ),
+                if ((wicketType == 'Caught' || wicketType == 'Run Out' || wicketType == 'Stumped') && bowlingSquad.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  const Text('Fielder (Optional)', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: bowlingSquad.take(8).map((fn) {
+                      return ChoiceChip(
+                        label: Text(fn, style: const TextStyle(fontSize: 11)),
+                        selected: fielderName == fn,
+                        onSelected: (_) => setModal(() => fielderName = fielderName == fn ? '' : fn),
+                      );
+                    }).toList(),
+                  ),
+                ],
                 const SizedBox(height: 10),
                 TextField(
                   controller: nextCtrl,
@@ -1184,8 +1422,30 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                   },
                   icon: Icon(Icons.open_in_new, size: 18, color: hc ? AppColors.gold : AppColors.emeraldDark),
                 ),
+                PopupMenuButton<String>(
+                  tooltip: 'Match Options',
+                  onSelected: (v) {
+                    if (v == 'rain') _openRainOversDialog();
+                    if (v == 'xi') _openPlayingXIDialog();
+                    if (v == 'walkover') _openWalkoverAbandonDialog();
+                  },
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: 'xi', child: Text('Select Playing XI (11)')),
+                    PopupMenuItem(value: 'rain', child: Text('Rain / Revise Overs & Target')),
+                    PopupMenuItem(value: 'walkover', child: Text('Walkover / Abandon Match')),
+                  ],
+                ),
               ],
             ),
+            if (_hasOfflinePending)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: ActionChip(
+                  avatar: const Icon(Icons.cloud_off_rounded, size: 14, color: AppColors.danger),
+                  label: const Text('Offline Queued • Tap to Sync', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                  onPressed: _syncCurrent,
+                ),
+              ),
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.all(20),
