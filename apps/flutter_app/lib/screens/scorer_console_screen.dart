@@ -36,8 +36,12 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
   int? _target;
   int _strikerRuns = 0;
   int _strikerBalls = 0;
+  int _strikerFours = 0;
+  int _strikerSixes = 0;
   int _nonStrikerRuns = 0;
   int _nonStrikerBalls = 0;
+  int _nonStrikerFours = 0;
+  int _nonStrikerSixes = 0;
   int _bowlerBalls = 0;
   int _bowlerRuns = 0;
   int _bowlerWickets = 0;
@@ -215,9 +219,13 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                     if (ctrl == _strikerCtrl) {
                       _strikerRuns = 0;
                       _strikerBalls = 0;
+                      _strikerFours = 0;
+                      _strikerSixes = 0;
                     } else if (ctrl == _nonStrikerCtrl) {
                       _nonStrikerRuns = 0;
                       _nonStrikerBalls = 0;
+                      _nonStrikerFours = 0;
+                      _nonStrikerSixes = 0;
                     }
                   });
                 }
@@ -281,10 +289,16 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     _nonStrikerCtrl.text = tmpName;
     final tmpR = _strikerRuns;
     final tmpB = _strikerBalls;
+    final tmp4 = _strikerFours;
+    final tmp6 = _strikerSixes;
     _strikerRuns = _nonStrikerRuns;
     _strikerBalls = _nonStrikerBalls;
+    _strikerFours = _nonStrikerFours;
+    _strikerSixes = _nonStrikerSixes;
     _nonStrikerRuns = tmpR;
     _nonStrikerBalls = tmpB;
+    _nonStrikerFours = tmp4;
+    _nonStrikerSixes = tmp6;
   }
 
   Future<void> _recordBall({
@@ -295,14 +309,35 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     required String tag,
   }) async {
     if (_active == null) return;
+    final maxBalls = (_active!.overs > 0 ? _active!.overs : 10) * 6;
+    if (_innings == 2 && _target != null && _runs >= _target!) {
+      _showMatchFinishedPrompt('${_active!.teamBName} won by ${10 - _wickets} wickets!');
+      return;
+    }
+    if (_innings == 2 && (_balls >= maxBalls || _wickets >= 10)) {
+      final margin = (_target ?? 0) - 1 - _runs;
+      final msg = margin > 0
+          ? '${_active!.teamAName} won by $margin runs!'
+          : (margin == 0 ? 'Match Tied!' : '${_active!.teamBName} won!');
+      _showMatchFinishedPrompt(msg);
+      return;
+    }
+    if (_innings == 1 && (_balls >= maxBalls || _wickets >= 10)) {
+      _showInningsOneCompletePrompt();
+      return;
+    }
     _history.add({
       'runs': _runs,
       'wickets': _wickets,
       'balls': _balls,
       'sRuns': _strikerRuns,
       'sBalls': _strikerBalls,
+      'sFours': _strikerFours,
+      'sSixes': _strikerSixes,
       'nsRuns': _nonStrikerRuns,
       'nsBalls': _nonStrikerBalls,
+      'nsFours': _nonStrikerFours,
+      'nsSixes': _nonStrikerSixes,
       'bBalls': _bowlerBalls,
       'bRuns': _bowlerRuns,
       'bWkts': _bowlerWickets,
@@ -325,6 +360,8 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       if (!isExtra) {
         final prevRuns = _strikerRuns;
         _strikerRuns += addRuns;
+        if (addRuns == 4) _strikerFours += 1;
+        if (addRuns == 6) _strikerSixes += 1;
         if (prevRuns < 50 && _strikerRuns >= 50) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted) {
@@ -381,21 +418,140 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       ),
     ]);
 
-    if (isLegal && _balls > 0 && _balls % 6 == 0 && mounted) {
+    if (!mounted) return;
+    final maxBalls = (_active!.overs > 0 ? _active!.overs : 10) * 6;
+    if (_innings == 2 && _target != null && _runs >= _target!) {
+      _showMatchFinishedPrompt('${_active!.teamBName} won by ${10 - _wickets} wickets!');
+      return;
+    }
+    if (_innings == 2 && (_balls >= maxBalls || _wickets >= 10)) {
+      final margin = (_target ?? 0) - 1 - _runs;
+      final msg = margin > 0
+          ? '${_active!.teamAName} won by $margin runs!'
+          : (margin == 0 ? 'Match Tied!' : '${_active!.teamBName} won!');
+      _showMatchFinishedPrompt(msg);
+      return;
+    }
+    if (_innings == 1 && (_balls >= maxBalls || _wickets >= 10)) {
+      _showInningsOneCompletePrompt();
+      return;
+    }
+    if (isLegal && _balls > 0 && _balls % 6 == 0) {
       _showOverCompleteBowlerPrompt();
     }
+  }
+
+  void _showInningsOneCompletePrompt() {
+    final target = _runs + 1;
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        title: const Text('1st Innings Complete!'),
+        content: Text(
+          '${_active?.teamAName ?? "Team A"} scored $_runs/$_wickets.\nTarget for ${_active?.teamBName ?? "Team B"}: $target runs.',
+        ),
+        actions: [
+          ElevatedButton.icon(
+            onPressed: () {
+              Navigator.pop(ctx);
+              setState(() {
+                _innings = 2;
+                _target = target;
+                _runs = 0;
+                _wickets = 0;
+                _balls = 0;
+                _strikerRuns = 0;
+                _strikerBalls = 0;
+                _strikerFours = 0;
+                _strikerSixes = 0;
+                _nonStrikerRuns = 0;
+                _nonStrikerBalls = 0;
+                _nonStrikerFours = 0;
+                _nonStrikerSixes = 0;
+                _bowlerBalls = 0;
+                _bowlerRuns = 0;
+                _bowlerWickets = 0;
+                _isFreeHit = false;
+                _recentBalls.clear();
+                _dismissedBatters.clear();
+                _bowlerStats.clear();
+                _strikerCtrl.text = 'Opener 1';
+                _nonStrikerCtrl.text = 'Opener 2';
+                _bowlerCtrl.text = 'Bowler 1';
+              });
+              _syncCurrent();
+              _pickSquadPlayer(_strikerCtrl, '2nd Innings Striker');
+            },
+            icon: const Icon(Icons.play_arrow_rounded, size: 18),
+            label: Text('Start 2nd Innings (Target $target)'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showMatchFinishedPrompt(String resultSummary) {
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        title: const Text('🏆 Match Complete!'),
+        content: Text(
+          '$resultSummary\n\nScore: $_runs/$_wickets (${_formatOvers(_balls)} ov)\nTap Finish Match to publish the official result.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Review Score'),
+          ),
+          ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.emerald),
+            onPressed: () async {
+              Navigator.pop(ctx);
+              if (_active != null) {
+                await SupabaseService.instance.endMatch(
+                  matchId: _active!.id,
+                  winMargin: resultSummary,
+                );
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Match finished: $resultSummary')),
+                  );
+                }
+              }
+            },
+            icon: const Icon(Icons.emoji_events_rounded, size: 18),
+            label: const Text('Finish & Publish'),
+          ),
+        ],
+      ),
+    );
   }
 
   void _showOverCompleteBowlerPrompt() {
     final completedOver = _balls ~/ 6;
     final lastBowler = _bowlerCtrl.text.trim();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Over $completedOver complete! Strike swapped — select next bowler.'),
-        action: SnackBarAction(
-          label: 'Pick Bowler',
-          onPressed: () => _pickSquadPlayer(_bowlerCtrl, 'Next Bowler (Last: $lastBowler)'),
-        ),
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        title: Text('Over $completedOver Complete!'),
+        content: Text('Last Bowler: $lastBowler\nStrike swapped. Select the next bowler to continue.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Keep Same'),
+          ),
+          ElevatedButton.icon(
+            onPressed: () {
+              Navigator.pop(ctx);
+              _pickSquadPlayer(_bowlerCtrl, 'Next Bowler (Last: $lastBowler)');
+            },
+            icon: const Icon(Icons.sports_baseball_outlined, size: 16),
+            label: const Text('Select Bowler'),
+          ),
+        ],
       ),
     );
   }
@@ -409,8 +565,12 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       _balls = prev['balls'] as int;
       _strikerRuns = (prev['sRuns'] as int?) ?? 0;
       _strikerBalls = (prev['sBalls'] as int?) ?? 0;
+      _strikerFours = (prev['sFours'] as int?) ?? 0;
+      _strikerSixes = (prev['sSixes'] as int?) ?? 0;
       _nonStrikerRuns = (prev['nsRuns'] as int?) ?? 0;
       _nonStrikerBalls = (prev['nsBalls'] as int?) ?? 0;
+      _nonStrikerFours = (prev['nsFours'] as int?) ?? 0;
+      _nonStrikerSixes = (prev['nsSixes'] as int?) ?? 0;
       _bowlerBalls = (prev['bBalls'] as int?) ?? 0;
       _bowlerRuns = (prev['bRuns'] as int?) ?? 0;
       _bowlerWickets = (prev['bWkts'] as int?) ?? 0;
@@ -443,8 +603,12 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       targetRuns: _target,
       strikerRuns: _strikerRuns,
       strikerBalls: _strikerBalls,
+      strikerFours: _strikerFours,
+      strikerSixes: _strikerSixes,
       nonStrikerRuns: _nonStrikerRuns,
       nonStrikerBalls: _nonStrikerBalls,
+      nonStrikerFours: _nonStrikerFours,
+      nonStrikerSixes: _nonStrikerSixes,
       bowlerRuns: _bowlerRuns,
       bowlerWickets: _bowlerWickets,
       bowlerBalls: _bowlerBalls,
@@ -563,10 +727,14 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                           _strikerCtrl.text = newName.isNotEmpty ? newName : 'Next Batter';
                           _strikerRuns = 0;
                           _strikerBalls = 0;
+                          _strikerFours = 0;
+                          _strikerSixes = 0;
                         } else {
                           _nonStrikerCtrl.text = newName.isNotEmpty ? newName : 'Next Batter';
                           _nonStrikerRuns = 0;
                           _nonStrikerBalls = 0;
+                          _nonStrikerFours = 0;
+                          _nonStrikerSixes = 0;
                         }
                       });
                       Navigator.pop(ctx);

@@ -302,14 +302,6 @@ export default function MatchCenterTabs({
             );
           })}
         </div>
-
-        <button
-          onClick={() => setBroadcastOpen(true)}
-          className="shrink-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-[#102D24] text-xs font-black transition-colors"
-        >
-          <Maximize2 size={14} />
-          <span>Broadcast Scoreboard</span>
-        </button>
       </div>
 
       {/* TAB 1: LIVE / SUMMARY */}
@@ -757,31 +749,24 @@ export default function MatchCenterTabs({
             <h3 className="text-lg font-black text-[#102D24]">
               🏏 Batting Scorecard ({snapshot.batting_team_name})
             </h3>
-            <button
-              onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700"
-            >
-              <Download size={14} />
-              <span>Download / Print Scorecard</span>
-            </button>
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs sm:text-sm">
-              <thead className="bg-[#F4F7F5] text-slate-600 font-bold border-b border-slate-200 uppercase text-[11px]">
+            <table className="w-full text-left text-[11px] sm:text-sm">
+              <thead className="bg-[#F4F7F5] text-slate-600 font-bold border-b border-slate-200 uppercase text-[10px] sm:text-[11px]">
                 <tr>
-                  <th className="py-2.5 px-3">Batsman</th>
-                  <th className="py-2.5 px-3">Dismissal</th>
-                  <th className="py-2.5 px-2 text-center font-black">R</th>
-                  <th className="py-2.5 px-2 text-center">B</th>
-                  <th className="py-2.5 px-2 text-center">4s</th>
-                  <th className="py-2.5 px-2 text-center">6s</th>
-                  <th className="py-2.5 px-3 text-right">SR</th>
+                  <th className="py-2 px-1.5 sm:px-3">Batsman</th>
+                  <th className="py-2 px-1.5 sm:px-3">Dismissal</th>
+                  <th className="py-2 px-1.5 sm:px-2 text-center font-black">R</th>
+                  <th className="py-2 px-1.5 sm:px-2 text-center">B</th>
+                  <th className="py-2 px-1.5 sm:px-2 text-center">4s</th>
+                  <th className="py-2 px-1.5 sm:px-2 text-center">6s</th>
+                  <th className="py-2 px-1.5 sm:px-3 text-right whitespace-nowrap">SR</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 <tr className="bg-emerald-50/40 font-semibold">
-                  <td className="py-2.5 px-3 text-[#102D24] font-bold">
+                  <td className="py-2 px-1.5 sm:px-3 text-[#102D24] font-bold">
                     <Link
                       href={`/player/${toPlayerSlug(snapshot.current_striker.player_name)}`}
                       className="hover:text-[#16A36A] hover:underline"
@@ -789,22 +774,22 @@ export default function MatchCenterTabs({
                       ★ {snapshot.current_striker.player_name}
                     </Link>
                   </td>
-                  <td className="py-2.5 px-3 text-emerald-800 text-xs font-bold">Not Out</td>
-                  <td className="py-2.5 px-2 text-center font-black text-[#16A36A] text-base">
+                  <td className="py-2 px-1.5 sm:px-3 text-emerald-800 text-[11px] font-bold">Not Out</td>
+                  <td className="py-2 px-1.5 sm:px-2 text-center font-black text-[#16A36A] text-sm sm:text-base">
                     {snapshot.current_striker.runs}
                   </td>
-                  <td className="py-2.5 px-2 text-center text-slate-600">
+                  <td className="py-2 px-1.5 sm:px-2 text-center text-slate-600">
                     {snapshot.current_striker.balls}
                   </td>
-                  <td className="py-2.5 px-2 text-center">{snapshot.current_striker.fours}</td>
-                  <td className="py-2.5 px-2 text-center">{snapshot.current_striker.sixes}</td>
-                  <td className="py-2.5 px-3 text-right font-mono">
+                  <td className="py-2 px-1.5 sm:px-2 text-center">{snapshot.current_striker.fours}</td>
+                  <td className="py-2 px-1.5 sm:px-2 text-center">{snapshot.current_striker.sixes}</td>
+                  <td className="py-2 px-1.5 sm:px-3 text-right font-mono whitespace-nowrap">
                     {snapshot.current_striker.strike_rate}
                   </td>
                 </tr>
 
                 <tr className="font-semibold">
-                  <td className="py-2.5 px-3 text-[#102D24] font-bold">
+                  <td className="py-2 px-1.5 sm:px-3 text-[#102D24] font-bold">
                     <Link
                       href={`/player/${toPlayerSlug(snapshot.current_non_striker.player_name)}`}
                       className="hover:text-[#16A36A] hover:underline"
@@ -812,16 +797,16 @@ export default function MatchCenterTabs({
                       {snapshot.current_non_striker.player_name}
                     </Link>
                   </td>
-                  <td className="py-2.5 px-3 text-slate-500 text-xs">Not Out</td>
-                  <td className="py-2.5 px-2 text-center font-black text-slate-900 text-base">
+                  <td className="py-2 px-1.5 sm:px-3 text-slate-500 text-[11px]">Not Out</td>
+                  <td className="py-2 px-1.5 sm:px-2 text-center font-black text-slate-900 text-sm sm:text-base">
                     {snapshot.current_non_striker.runs}
                   </td>
-                  <td className="py-2.5 px-2 text-center text-slate-600">
+                  <td className="py-2 px-1.5 sm:px-2 text-center text-slate-600">
                     {snapshot.current_non_striker.balls}
                   </td>
-                  <td className="py-2.5 px-2 text-center">{snapshot.current_non_striker.fours}</td>
-                  <td className="py-2.5 px-2 text-center">{snapshot.current_non_striker.sixes}</td>
-                  <td className="py-2.5 px-3 text-right font-mono">
+                  <td className="py-2 px-1.5 sm:px-2 text-center">{snapshot.current_non_striker.fours}</td>
+                  <td className="py-2 px-1.5 sm:px-2 text-center">{snapshot.current_non_striker.sixes}</td>
+                  <td className="py-2 px-1.5 sm:px-3 text-right font-mono whitespace-nowrap">
                     {snapshot.current_non_striker.strike_rate}
                   </td>
                 </tr>
@@ -829,20 +814,14 @@ export default function MatchCenterTabs({
             </table>
           </div>
 
-          {/* Extras, Fall of Wickets & Yet to Bat */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-            <div className="p-4 rounded-2xl bg-[#F4F7F5] border border-slate-200 space-y-1">
-              <div className="font-bold text-[#102D24]">Fall of Wickets</div>
-              <p className="text-slate-600">
-                28-1 (R. Sharma, 3.2 ov) • 64-2 (M. Verma, 7.5 ov) • 98-3 (S. Yadav, 11.1 ov)
-              </p>
-            </div>
-            <div className="p-4 rounded-2xl bg-[#F4F7F5] border border-slate-200 space-y-1">
-              <div className="font-bold text-[#102D24]">Yet to Bat</div>
-              <p className="text-slate-600">
-                K. Paswan (wk), R. Mandal, D. Yadav, A. Alam, P. Kumar, S. Jha
-              </p>
-            </div>
+          {/* Fall of Wickets */}
+          <div className="p-4 rounded-2xl bg-[#F4F7F5] border border-slate-200 text-xs space-y-1">
+            <div className="font-bold text-[#102D24]">Fall of Wickets</div>
+            <p className="text-slate-600">
+              {snapshot.total_wickets > 0
+                ? `${snapshot.total_wickets} wicket${snapshot.total_wickets > 1 ? 's' : ''} fallen (${snapshot.total_runs}/${snapshot.total_wickets} in ${snapshot.overs_formatted} ov)`
+                : 'No wickets fallen yet'}
+            </p>
           </div>
 
           {/* Bowling Figures */}
