@@ -48,6 +48,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
   bool _isFreeHit = false;
   final Set<String> _dismissedBatters = {};
   final Map<String, Map<String, int>> _bowlerStats = {};
+  final List<Map<String, dynamic>> _battingCard = [];
   final List<String> _recentBalls = [];
   final List<Map<String, dynamic>> _history = [];
   final _strikerCtrl = TextEditingController(text: 'Batter 1');
@@ -202,16 +203,40 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                     : _bowlerStats[n])
                 : null;
             final isLastBowler = isBowler && title.contains('Last: $n)');
+            final maxPerBowler = (_active != null && _active!.overs >= 5) ? (_active!.overs / 5).ceil() : 2;
+            final bowledOvers = (bStat?['balls'] ?? 0) ~/ 6;
+            final maxReached = isBowler && bowledOvers >= maxPerBowler;
             final bSub = bStat != null
-                ? '${_formatOvers(bStat['balls'] ?? 0)} Ov • ${bStat['runs'] ?? 0} R • ${bStat['wickets'] ?? 0} W${isLastBowler ? ' • (Last Over)' : ''}'
+                ? '${_formatOvers(bStat['balls'] ?? 0)} Ov • ${bStat['runs'] ?? 0} R • ${bStat['wickets'] ?? 0} W${isLastBowler ? ' • Last Over' : ''}${maxReached ? ' • Max $maxPerBowler Ov' : ''}'
                 : (isLastBowler ? 'Bowled Last Over' : null);
             return ListTile(
               dense: true,
-              leading: Icon(isBowler ? Icons.sports_baseball_outlined : Icons.person_outline, color: AppColors.emerald),
+              leading: Icon(
+                isBowler ? Icons.sports_baseball_outlined : Icons.person_outline,
+                color: (isLastBowler || maxReached) ? AppColors.gold : AppColors.emerald,
+              ),
               title: Text(n, style: const TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: bSub != null ? Text(bSub, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.emerald)) : null,
-              onTap: () {
-                Navigator.pop(ctx);
+              subtitle: bSub != null ? Text(bSub, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: (isLastBowler || maxReached) ? AppColors.gold : AppColors.emerald)) : null,
+              onTap: () async {
+                if (isLastBowler || maxReached) {
+                  final ok = await showDialog<bool>(
+                    context: context,
+                    builder: (dCtx) => AlertDialog(
+                      title: const Text('Bowler Over Rule'),
+                      content: Text(
+                        isLastBowler
+                            ? '$n bowled the previous over. Consecutive overs are normally not allowed. Still select?'
+                            : '$n has already bowled $bowledOvers/$maxPerBowler overs. Still select?',
+                      ),
+                      actions: [
+                        TextButton(onPressed: () => Navigator.pop(dCtx, false), child: const Text('Cancel')),
+                        ElevatedButton(onPressed: () => Navigator.pop(dCtx, true), child: const Text('Select Anyway')),
+                      ],
+                    ),
+                  );
+                  if (ok != true) return;
+                }
+                if (ctx.mounted) Navigator.pop(ctx);
                 if (isBowler) {
                   _selectBowler(n);
                 } else {
@@ -477,6 +502,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                 _recentBalls.clear();
                 _dismissedBatters.clear();
                 _bowlerStats.clear();
+                _battingCard.clear();
                 _strikerCtrl.text = 'Opener 1';
                 _nonStrikerCtrl.text = 'Opener 2';
                 _bowlerCtrl.text = 'Bowler 1';
@@ -614,6 +640,15 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       bowlerWickets: _bowlerWickets,
       bowlerBalls: _bowlerBalls,
       isFreeHit: _isFreeHit,
+      battingCard: _battingCard,
+      bowlingCard: _bowlerStats.entries
+          .map((e) => {
+                'player_name': e.key,
+                'balls': e.value['balls'] ?? 0,
+                'runs': e.value['runs'] ?? 0,
+                'wickets': e.value['wickets'] ?? 0,
+              })
+          .toList(),
     );
     final prefs = await SharedPreferences.getInstance();
     if (!ok) {
@@ -723,7 +758,17 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                       final newName = nextCtrl.text.trim();
                       final outName = outTarget == 'striker' ? _strikerCtrl.text.trim() : _nonStrikerCtrl.text.trim();
                       setState(() {
-                        if (outName.isNotEmpty) _dismissedBatters.add(outName);
+                        if (outName.isNotEmpty) {
+                          _dismissedBatters.add(outName);
+                          _battingCard.add({
+                            'player_name': outName,
+                            'runs': outTarget == 'striker' ? _strikerRuns : _nonStrikerRuns,
+                            'balls': outTarget == 'striker' ? _strikerBalls : _nonStrikerBalls,
+                            'fours': outTarget == 'striker' ? _strikerFours : _nonStrikerFours,
+                            'sixes': outTarget == 'striker' ? _strikerSixes : _nonStrikerSixes,
+                            'dismissal': wicketType,
+                          });
+                        }
                         if (outTarget == 'striker') {
                           _strikerCtrl.text = newName.isNotEmpty ? newName : 'Next Batter';
                           _strikerRuns = 0;

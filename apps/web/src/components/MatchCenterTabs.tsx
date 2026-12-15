@@ -810,6 +810,30 @@ export default function MatchCenterTabs({
                     {snapshot.current_non_striker.strike_rate}
                   </td>
                 </tr>
+                {Array.isArray((snapshot as any).batting_card) &&
+                  (snapshot as any).batting_card.map((bat: any, idx: number) => {
+                    const bName = bat.player_name || bat.name || `Batter ${idx + 1}`;
+                    const bRuns = Number(bat.runs || 0);
+                    const bBalls = Number(bat.balls || 0);
+                    const bSr = bBalls > 0 ? ((bRuns * 100) / bBalls).toFixed(1) : '0.0';
+                    return (
+                      <tr key={`${bName}-${idx}`} className="font-semibold">
+                        <td className="py-2 px-1.5 sm:px-3 text-[#102D24] font-bold">
+                          <Link href={`/player/${toPlayerSlug(bName)}`} className="hover:text-[#16A36A] hover:underline">
+                            {bName}
+                          </Link>
+                        </td>
+                        <td className="py-2 px-1.5 sm:px-3 text-rose-700 text-[11px] font-semibold">
+                          {bat.dismissal || 'Out'}
+                        </td>
+                        <td className="py-2 px-1.5 sm:px-2 text-center font-black text-slate-900 text-sm sm:text-base">{bRuns}</td>
+                        <td className="py-2 px-1.5 sm:px-2 text-center text-slate-600">{bBalls}</td>
+                        <td className="py-2 px-1.5 sm:px-2 text-center">{Number(bat.fours || 0)}</td>
+                        <td className="py-2 px-1.5 sm:px-2 text-center">{Number(bat.sixes || 0)}</td>
+                        <td className="py-2 px-1.5 sm:px-3 text-right font-mono whitespace-nowrap">{bSr}</td>
+                      </tr>
+                    );
+                  })}
               </tbody>
             </table>
           </div>
@@ -830,43 +854,62 @@ export default function MatchCenterTabs({
               Bowling Figures ({snapshot.bowling_team_name})
             </h4>
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs sm:text-sm">
-                <thead className="bg-[#F4F7F5] text-slate-600 font-bold border-b border-slate-200 uppercase text-[11px]">
+              <table className="w-full text-left text-[11px] sm:text-sm">
+                <thead className="bg-[#F4F7F5] text-slate-600 font-bold border-b border-slate-200 uppercase text-[10px] sm:text-[11px]">
                   <tr>
-                    <th className="py-2.5 px-3">Bowler</th>
-                    <th className="py-2.5 px-2 text-center">O</th>
-                    <th className="py-2.5 px-2 text-center">M</th>
-                    <th className="py-2.5 px-2 text-center">R</th>
-                    <th className="py-2.5 px-2 text-center font-black">W</th>
-                    <th className="py-2.5 px-2 text-center">0s</th>
-                    <th className="py-2.5 px-2 text-center">4s</th>
-                    <th className="py-2.5 px-2 text-center">6s</th>
-                    <th className="py-2.5 px-3 text-right">Econ</th>
+                    <th className="py-2 px-1.5 sm:px-3">Bowler</th>
+                    <th className="py-2 px-1.5 sm:px-2 text-center">O</th>
+                    <th className="py-2 px-1.5 sm:px-2 text-center">M</th>
+                    <th className="py-2 px-1.5 sm:px-2 text-center">R</th>
+                    <th className="py-2 px-1.5 sm:px-2 text-center font-black">W</th>
+                    <th className="py-2 px-1.5 sm:px-3 text-right whitespace-nowrap">Econ</th>
                   </tr>
                 </thead>
-                <tbody>
-                  <tr className="font-medium">
-                    <td className="py-2.5 px-3 font-bold text-[#102D24]">
-                      <Link
-                        href={`/player/${toPlayerSlug(snapshot.current_bowler.player_name)}`}
-                        className="hover:text-[#16A36A] hover:underline"
-                      >
-                        {snapshot.current_bowler.player_name}
-                      </Link>
-                    </td>
-                    <td className="py-2.5 px-2 text-center">{snapshot.current_bowler.overs_formatted}</td>
-                    <td className="py-2.5 px-2 text-center">{snapshot.current_bowler.maidens}</td>
-                    <td className="py-2.5 px-2 text-center">{snapshot.current_bowler.runs_conceded}</td>
-                    <td className="py-2.5 px-2 text-center font-black text-purple-700">
-                      {snapshot.current_bowler.wickets}
-                    </td>
-                    <td className="py-2.5 px-2 text-center">7</td>
-                    <td className="py-2.5 px-2 text-center">2</td>
-                    <td className="py-2.5 px-2 text-center">1</td>
-                    <td className="py-2.5 px-3 text-right font-mono font-bold">
-                      {snapshot.current_bowler.economy}
-                    </td>
-                  </tr>
+                <tbody className="divide-y divide-slate-100">
+                  {Array.isArray((snapshot as any).bowling_card) && (snapshot as any).bowling_card.length > 0 ? (
+                    (snapshot as any).bowling_card.map((bw: any, idx: number) => {
+                      const bwName = bw.player_name || bw.name || `Bowler ${idx + 1}`;
+                      const bwBalls = Number(bw.balls || 0);
+                      const bwRuns = Number(bw.runs || 0);
+                      const bwWkts = Number(bw.wickets || 0);
+                      const bwOvers = `${Math.floor(bwBalls / 6)}.${bwBalls % 6}`;
+                      const bwEcon = bwBalls > 0 ? ((bwRuns * 6) / bwBalls).toFixed(2) : '0.00';
+                      return (
+                        <tr key={`${bwName}-${idx}`} className="font-medium">
+                          <td className="py-2 px-1.5 sm:px-3 font-bold text-[#102D24]">
+                            <Link href={`/player/${toPlayerSlug(bwName)}`} className="hover:text-[#16A36A] hover:underline">
+                              {bwName}
+                            </Link>
+                          </td>
+                          <td className="py-2 px-1.5 sm:px-2 text-center">{bwOvers}</td>
+                          <td className="py-2 px-1.5 sm:px-2 text-center">0</td>
+                          <td className="py-2 px-1.5 sm:px-2 text-center">{bwRuns}</td>
+                          <td className="py-2 px-1.5 sm:px-2 text-center font-black text-purple-700">{bwWkts}</td>
+                          <td className="py-2 px-1.5 sm:px-3 text-right font-mono font-bold whitespace-nowrap">{bwEcon}</td>
+                        </tr>
+                      );
+                    })
+                  ) : (
+                    <tr className="font-medium">
+                      <td className="py-2 px-1.5 sm:px-3 font-bold text-[#102D24]">
+                        <Link
+                          href={`/player/${toPlayerSlug(snapshot.current_bowler.player_name)}`}
+                          className="hover:text-[#16A36A] hover:underline"
+                        >
+                          {snapshot.current_bowler.player_name}
+                        </Link>
+                      </td>
+                      <td className="py-2 px-1.5 sm:px-2 text-center">{snapshot.current_bowler.overs_formatted}</td>
+                      <td className="py-2 px-1.5 sm:px-2 text-center">{snapshot.current_bowler.maidens}</td>
+                      <td className="py-2 px-1.5 sm:px-2 text-center">{snapshot.current_bowler.runs_conceded}</td>
+                      <td className="py-2 px-1.5 sm:px-2 text-center font-black text-purple-700">
+                        {snapshot.current_bowler.wickets}
+                      </td>
+                      <td className="py-2 px-1.5 sm:px-3 text-right font-mono font-bold whitespace-nowrap">
+                        {snapshot.current_bowler.economy}
+                      </td>
+                    </tr>
+                  )}
                 </tbody>
               </table>
             </div>

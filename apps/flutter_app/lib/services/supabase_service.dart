@@ -1122,6 +1122,8 @@ class SupabaseService {
     int bowlerWickets = 0,
     int bowlerBalls = 0,
     bool isFreeHit = false,
+    List<Map<String, dynamic>> battingCard = const [],
+    List<Map<String, dynamic>> bowlingCard = const [],
   }) async {
     try {
       final oversFormatted = '${balls ~/ 6}.${balls % 6}';
@@ -1150,6 +1152,8 @@ class SupabaseService {
             'max_overs': maxOvers,
             'current_run_rate': crr,
             'is_free_hit': isFreeHit,
+            'batting_card': battingCard,
+            'bowling_card': bowlingCard,
             if (targetRuns != null) ...{
               'target_runs': targetRuns,
               'runs_needed': runsNeeded,
