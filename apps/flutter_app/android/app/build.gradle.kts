@@ -1,6 +1,3 @@
-import java.util.Properties
-import java.io.FileInputStream
-
 plugins {
     id("com.android.application")
     id("kotlin-android")
@@ -30,30 +27,55 @@ android {
         versionName = flutter.versionName
     }
 
-    val keystoreFile = file("release.keystore")
-    val hasReleaseKeystore = keystoreFile.exists() &&
-        !System.getenv("ANDROID_KEYSTORE_PASSWORD").isNullOrEmpty()
+    val keystorePath = System.getenv("ANDROID_KEYSTORE_PATH")?.trim().orEmpty()
+    val keystorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD").orEmpty()
+    val keyAliasEnv = System.getenv("ANDROID_KEY_ALIAS").orEmpty()
+    val keyPasswordEnv = System.getenv("ANDROID_KEY_PASSWORD").orEmpty()
+    val keystoreFile = if (keystorePath.isNotEmpty()) file(keystorePath) else null
+    val hasReleaseSigning = keystoreFile != null &&
+        keystoreFile.exists() &&
+        keystorePassword.isNotBlank() &&
+        keyAliasEnv.isNotBlank() &&
+        keyPasswordEnv.isNotBlank()
 
     signingConfigs {
-        if (hasReleaseKeystore) {
+        if (hasReleaseSigning) {
             create("release") {
                 storeFile = keystoreFile
-                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("ANDROID_KEY_ALIAS") ?: "cricketmitra"
-                keyPassword = System.getenv("ANDROID_KEY_PASSWORD") ?: System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                storePassword = keystorePassword
+                keyAlias = keyAliasEnv
+                keyPassword = keyPasswordEnv
             }
         }
     }
 
     buildTypes {
         release {
-            signingConfig = if (hasReleaseKeystore) {
-                signingConfigs.getByName("release")
-            } else {
-                signingConfigs.getByName("debug")
-            }
-            isMinifyEnabled = false
-            isShrinkResources = false
+            // Never fall back to debug signing for a release build.
+            signingConfig = if (hasReleaseSigning) signingConfigs.getByName("release") else null
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+        }
+    }
+}
+
+gradle.taskGraph.whenReady {
+    val buildingRelease = allTasks.any { it.name.contains("Release") }
+    if (buildingRelease) {
+        val path = System.getenv("ANDROID_KEYSTORE_PATH")?.trim().orEmpty()
+        val pw = System.getenv("ANDROID_KEYSTORE_PASSWORD").orEmpty()
+        val alias = System.getenv("ANDROID_KEY_ALIAS").orEmpty()
+        val keyPw = System.getenv("ANDROID_KEY_PASSWORD").orEmpty()
+        val keyFile = if (path.isNotEmpty()) file(path) else null
+        if (keyFile == null || !keyFile.exists() || pw.isBlank() || alias.isBlank() || keyPw.isBlank()) {
+            throw GradleException(
+                "Release signing is not configured. Provide ANDROID_KEYSTORE_PATH (outside the repository), " +
+                    "ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD."
+            )
         }
     }
 }

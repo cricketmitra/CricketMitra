@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from '../../../../lib/serverSession';
 import { sendEmailViaGoogleAppsScript } from '../../../../lib/notificationEngine';
+import { adminHeaders, getSupabaseAdminConfig, readSupabaseError, serverError } from '../../../../lib/apiAuth';
+import { getSiteUrl, getAdminNotificationEmail, getSupportEmail } from '../../../../lib/siteConfig';
 
 function corsHeaders(req: NextRequest) {
   const origin = req.headers.get('origin') || '';
-  const configured = (process.env.NEXT_PUBLIC_SITE_URL || 'https://cricketmitra.vercel.app')
+  const configured = (process.env.NEXT_PUBLIC_SITE_URL || getSiteUrl())
     .split(',')
     .map((item) => item.trim())
     .filter(Boolean);
@@ -45,13 +47,6 @@ const ALLOWED_TOURNAMENT_COLUMNS = new Set([
   'status',
   'updated_at',
 ]);
-
-function getSupabaseAdminConfig() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !key) return null;
-  return { url, key };
-}
 
 function normalizeTournamentStatus(raw?: string): string {
   const s = (raw || '').trim().toLowerCase();
@@ -121,7 +116,7 @@ export async function POST(req: NextRequest) {
         { status: 401, headers: corsHeaders(req) }
       );
     }
-    if (!new Set(['admin', 'organizer', 'host']).has(session.role)) {
+    if (!new Set(['admin', 'organizer']).has(session.role)) {
       return NextResponse.json(
         { success: false, error: 'Insufficient permissions' },
         { status: 403, headers: corsHeaders(req) }
@@ -153,12 +148,10 @@ export async function POST(req: NextRequest) {
       payload?: Record<string, any>;
     };
 
-    const headers = {
-      apikey: cfg.key,
-      Authorization: `Bearer ${cfg.key}`,
+    const headers = adminHeaders(cfg, {
       'Content-Type': 'application/json',
       Prefer: 'return=representation',
-    };
+    });
 
     if (action === 'create') {
       if (!payload || !payload.name) {
@@ -171,6 +164,7 @@ export async function POST(req: NextRequest) {
       delete cleanPayload.updated_at;
       if (session.role !== 'admin') {
         cleanPayload.organizer_id = session.sub;
+        cleanPayload.status = 'draft';
       }
       const res = await fetch(`${cfg.url}/rest/v1/tournaments`, {
         method: 'POST',
@@ -178,22 +172,23 @@ export async function POST(req: NextRequest) {
         body: JSON.stringify(cleanPayload),
       });
       if (!res.ok) {
-        const errText = await res.text().catch(() => `HTTP ${res.status}`);
         return NextResponse.json(
-          { success: false, error: errText },
-          { status: res.status, headers: corsHeaders(req) }
+          { success: false, error: await readSupabaseError(res, 'tournaments/manage create') },
+          { status: 409 === res.status ? 409 : 502, headers: corsHeaders(req) }
         );
       }
       const rows = await res.json();
       const created = Array.isArray(rows) ? rows[0] : rows;
       if (created && session.role !== 'admin') {
         sendEmailViaGoogleAppsScript({
-          to: 'cricketmitraofficial@gmail.com',
+          to: getAdminNotificationEmail(),
           subject: `New Tournament Pending Approval: ${created.name || 'Tournament'} 🏏`,
           title: 'New Tournament Submitted for Review',
           message: `Organizer (${session.username}) hosted a new tournament "${created.name || ''}" at ${created.venue_name || 'Ground'}.\n\nPlease open the CricketMitra Android App to review and approve/reject it.`,
-          matchUrl: 'https://cricketmitra.vercel.app/tournaments',
-        }).catch(() => {});
+          matchUrl: `${getSiteUrl()}/tournaments`,
+        }).catch((mailErr) => {
+          console.error('[tournaments/manage] admin notification failed', mailErr instanceof Error ? mailErr.message : 'unknown');
+        });
       }
       return NextResponse.json(
         { success: true, data: created },
@@ -211,7 +206,7 @@ export async function POST(req: NextRequest) {
     if (session.role !== 'admin') {
       const ownedRes = await fetch(
         `${cfg.url}/rest/v1/tournaments?id=eq.${encodeURIComponent(id)}&select=id,organizer_id,prize_details`,
-        { headers, cache: 'no-store' }
+        { headers: adminHeaders(cfg), cache: 'no-store' }
       );
       if (!ownedRes.ok) {
         return NextResponse.json(
@@ -242,16 +237,21 @@ export async function POST(req: NextRequest) {
         headers,
       });
       if (!res.ok) {
-        const errText = await res.text().catch(() => `HTTP ${res.status}`);
         return NextResponse.json(
-          { success: false, error: errText },
-          { status: res.status, headers: corsHeaders(req) }
+          { success: false, error: await readSupabaseError(res, 'tournaments/manage create') },
+          { status: 409 === res.status ? 409 : 502, headers: corsHeaders(req) }
         );
       }
       return NextResponse.json({ success: true }, { headers: corsHeaders(req) });
     }
 
     if (action === 'status') {
+      if (session.role !== 'admin') {
+        return NextResponse.json(
+          { success: false, error: 'Only administrators can change tournament approval status' },
+          { status: 403, headers: corsHeaders(req) }
+        );
+      }
       if (!status) {
         return NextResponse.json(
           { success: false, error: 'status is required' },
@@ -269,24 +269,28 @@ export async function POST(req: NextRequest) {
         `${cfg.url}/rest/v1/tournaments?id=eq.${encodeURIComponent(id)}&select=prize_details`,
         { headers, cache: 'no-store' }
       );
-      if (existingRes.ok) {
-        const existingRows = await existingRes.json();
-        const currentDetails =
-          Array.isArray(existingRows) && existingRows[0]?.prize_details
-            ? existingRows[0].prize_details
-            : {};
-        const derivedApproval =
-          normalizedStatus === 'draft'
-            ? 'pending_approval'
-            : normalizedStatus === 'cancelled'
-            ? 'rejected'
-            : 'approved';
-        updateBody.prize_details = {
-          ...currentDetails,
-          approval_state: derivedApproval,
-          ...(prize_details_patch && typeof prize_details_patch === 'object' ? prize_details_patch : {}),
-        };
+      if (!existingRes.ok) {
+        return NextResponse.json(
+          { success: false, error: await readSupabaseError(existingRes, 'tournaments/manage read existing') },
+          { status: 502, headers: corsHeaders(req) }
+        );
       }
+      const existingRows = await existingRes.json();
+      const currentDetails =
+        Array.isArray(existingRows) && existingRows[0]?.prize_details
+          ? existingRows[0].prize_details
+          : {};
+      const derivedApproval =
+        normalizedStatus === 'draft'
+          ? 'pending_approval'
+          : normalizedStatus === 'cancelled'
+          ? 'rejected'
+          : 'approved';
+      updateBody.prize_details = {
+        ...currentDetails,
+        approval_state: derivedApproval,
+        ...(prize_details_patch && typeof prize_details_patch === 'object' ? prize_details_patch : {}),
+      };
 
       const res = await fetch(`${cfg.url}/rest/v1/tournaments?id=eq.${encodeURIComponent(id)}`, {
         method: 'PATCH',
@@ -294,10 +298,9 @@ export async function POST(req: NextRequest) {
         body: JSON.stringify(updateBody),
       });
       if (!res.ok) {
-        const errText = await res.text().catch(() => `HTTP ${res.status}`);
         return NextResponse.json(
-          { success: false, error: errText },
-          { status: res.status, headers: corsHeaders(req) }
+          { success: false, error: await readSupabaseError(res, 'tournaments/manage create') },
+          { status: 409 === res.status ? 409 : 502, headers: corsHeaders(req) }
         );
       }
       const rows = await res.json();
@@ -327,13 +330,13 @@ export async function POST(req: NextRequest) {
                 title: isApproved ? 'Tournament Approved & Live!' : 'Tournament Status Updated',
                 message: isApproved
                   ? `Congratulations ${accs[0]?.name || 'Organizer'}!\n\nYour tournament "${updated.name}" has been approved by CricketMitra Admin and is now open for team registrations.\n\nShare your tournament link with captains and manage squads in the CricketMitra Android App.`
-                  : `Hello ${accs[0]?.name || 'Organizer'},\n\nYour tournament "${updated.name}" status was updated to Rejected/Cancelled. Contact cricketmitraofficial@gmail.com for details.`,
-                matchUrl: `https://cricketmitra.vercel.app/tournament/${updated.slug || ''}`,
+                  : `Hello ${accs[0]?.name || 'Organizer'},\n\nYour tournament "${updated.name}" status was updated to Rejected/Cancelled. Contact ${getSupportEmail()} for details.`,
+                matchUrl: `${getSiteUrl()}/tournament/${updated.slug || ''}`,
               });
             }
           }
-        } catch {
-          // Non-blocking email notification
+        } catch (mailErr) {
+          console.error('[tournaments/manage] status email failed', mailErr instanceof Error ? mailErr.message : 'unknown');
         }
       }
       return NextResponse.json({ success: true, data: updated }, { headers: corsHeaders(req) });
@@ -341,16 +344,20 @@ export async function POST(req: NextRequest) {
 
     if (action === 'update') {
       const cleanPatch = sanitizePatch(patch || {});
+      if (session.role !== 'admin') {
+        delete cleanPatch.status;
+        delete cleanPatch.organizer_id;
+        delete cleanPatch.prize_details;
+      }
       const res = await fetch(`${cfg.url}/rest/v1/tournaments?id=eq.${encodeURIComponent(id)}`, {
         method: 'PATCH',
         headers,
         body: JSON.stringify(cleanPatch),
       });
       if (!res.ok) {
-        const errText = await res.text().catch(() => `HTTP ${res.status}`);
         return NextResponse.json(
-          { success: false, error: errText },
-          { status: res.status, headers: corsHeaders(req) }
+          { success: false, error: await readSupabaseError(res, 'tournaments/manage create') },
+          { status: 409 === res.status ? 409 : 502, headers: corsHeaders(req) }
         );
       }
       const rows = await res.json();
@@ -367,9 +374,10 @@ export async function POST(req: NextRequest) {
       { success: false, error: 'Unsupported action' },
       { status: 400, headers: corsHeaders(req) }
     );
-  } catch (err: any) {
+  } catch (err: unknown) {
+    console.error('[tournaments/manage]', err instanceof Error ? err.message : 'Unexpected error');
     return NextResponse.json(
-      { success: false, error: err?.message || 'Internal server error' },
+      { success: false, error: 'Internal server error' },
       { status: 500, headers: corsHeaders(req) }
     );
   }

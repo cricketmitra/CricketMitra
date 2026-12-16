@@ -1,29 +1,23 @@
 import { NextResponse } from 'next/server';
 import { formatDateTimeDMY } from '@/lib/dateUtils';
+import { getSupabaseAdminConfig, adminHeaders, isCronOrAdmin, serverError } from '@/lib/apiAuth';
+import { getAdminNotificationEmail } from '@/lib/siteConfig';
 
-function getSupabaseAdminConfig() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !key) return null;
-  return { url, key };
+export async function GET(req: Request) {
+  return POST(req);
 }
 
-export async function GET() {
-  return POST();
-}
-
-export async function POST() {
+export async function POST(req: Request) {
   try {
+    if (!isCronOrAdmin(req)) {
+      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+    }
     const cfg = getSupabaseAdminConfig();
     if (!cfg) {
       return NextResponse.json({ success: false, error: 'Supabase not configured' }, { status: 500 });
     }
 
-    const headers = {
-      apikey: cfg.key,
-      Authorization: `Bearer ${cfg.key}`,
-      'Content-Type': 'application/json',
-    };
+    const headers = adminHeaders(cfg, { 'Content-Type': 'application/json' });
 
     const [tournamentsRes, matchesRes, regsRes, accountsRes] = await Promise.all([
       fetch(`${cfg.url}/rest/v1/tournaments?select=id,status`, { headers, cache: 'no-store' }),
@@ -32,10 +26,24 @@ export async function POST() {
       fetch(`${cfg.url}/rest/v1/organizer_managed_accounts?select=id,status`, { headers, cache: 'no-store' }),
     ]);
 
-    const tournaments = tournamentsRes.ok ? await tournamentsRes.json() : [];
-    const matches = matchesRes.ok ? await matchesRes.json() : [];
-    const regs = regsRes.ok ? await regsRes.json() : [];
-    const accounts = accountsRes.ok ? await accountsRes.json() : [];
+    const failedSources = [
+      ['tournaments', tournamentsRes],
+      ['matches', matchesRes],
+      ['tournament_registrations', regsRes],
+      ['organizer_managed_accounts', accountsRes],
+    ]
+      .filter(([, res]) => !(res as Response).ok)
+      .map(([name, res]) => `${name} HTTP ${(res as Response).status}`);
+    if (failedSources.length > 0) {
+      return NextResponse.json(
+        { success: false, error: 'Could not load all digest metrics', failedSources },
+        { status: 502 }
+      );
+    }
+    const tournaments = await tournamentsRes.json();
+    const matches = await matchesRes.json();
+    const regs = await regsRes.json();
+    const accounts = await accountsRes.json();
 
     const liveMatches = Array.isArray(matches) ? matches.filter((m: any) => m.status === 'in_progress').length : 0;
     const pendingUtrs = Array.isArray(regs) ? regs.filter((r: any) => r.payment_status === 'pending').length : 0;
@@ -66,7 +74,7 @@ export async function POST() {
       body: JSON.stringify({
         secret: scriptSecret,
         action: 'send_email',
-        to: 'cricketmitraofficial@gmail.com',
+        to: getAdminNotificationEmail(),
         subject: `CricketMitra Health Digest (${liveMatches} Live • ${pendingUtrs} Pending UTR)`,
         html,
       }),
@@ -86,7 +94,7 @@ export async function POST() {
         accounts: Array.isArray(accounts) ? accounts.length : 0,
       },
     });
-  } catch (err: any) {
-    return NextResponse.json({ success: false, error: err?.message || 'Digest failed' }, { status: 500 });
+  } catch (err: unknown) {
+    return serverError('admin/digest', err);
   }
 }

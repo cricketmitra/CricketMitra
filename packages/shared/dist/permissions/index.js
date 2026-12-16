@@ -8,7 +8,7 @@ exports.isAllowedLoginRole = isAllowedLoginRole;
 exports.normalizeRole = normalizeRole;
 exports.hasPermission = hasPermission;
 exports.canAccessSection = canAccessSection;
-exports.ALLOWED_LOGIN_ROLES = ['admin', 'organizer', 'team_manager', 'scorer'];
+exports.ALLOWED_LOGIN_ROLES = ['admin', 'organizer', 'team_manager', 'scorer', 'player'];
 function isAllowedLoginRole(role) {
     const canonical = normalizeRole(role);
     return exports.ALLOWED_LOGIN_ROLES.includes(canonical);

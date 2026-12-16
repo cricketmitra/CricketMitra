@@ -6,21 +6,38 @@ on:
     - cron: '0 3 */5 * *'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   ping-supabase:
     runs-on: ubuntu-latest
     steps:
-      - name: Ping Supabase REST endpoint
+      - name: Validate required configuration
         env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
-          if [ -n "$SUPABASE_ANON_KEY" ]; then
-            STATUS=$(curl -s -o /dev/null -w "%{http_code}" --max-time 15 -H "apikey: $SUPABASE_ANON_KEY" "https://lhecaldvnvlxaffjfcnh.supabase.co/rest/v1/tournaments?select=id&limit=1")
-          else
-            STATUS=$(curl -s -o /dev/null -w "%{http_code}" --max-time 15 "https://lhecaldvnvlxaffjfcnh.supabase.co/rest/v1/")
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "::error::SUPABASE_URL and SUPABASE_ANON_KEY repository secrets are required"
+            exit 1
           fi
+          case "$SUPABASE_URL" in
+            https://*) ;;
+            *) echo "::error::SUPABASE_URL must be an https URL"; exit 1 ;;
+          esac
+
+      - name: Ping Supabase REST endpoint
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          STATUS=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 15 \
+            -H "apikey: $SUPABASE_ANON_KEY" \
+            -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
+            "$SUPABASE_URL/rest/v1/tournaments?select=id&limit=1")
           echo "Supabase ping HTTP status: $STATUS"
-          if [ "$STATUS" = "000" ] || [ "$STATUS" -ge 500 ]; then
-            echo "Supabase unreachable or server error (HTTP $STATUS)"
+          if [ "$STATUS" -lt 200 ] || [ "$STATUS" -ge 400 ]; then
+            echo "Supabase unreachable or returned an error (HTTP $STATUS)"
             exit 1
           fi

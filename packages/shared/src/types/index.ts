@@ -276,6 +276,8 @@ export interface MatchScoreSnapshot {
     balls: number;
   };
   recent_balls: string[]; // e.g. ["1", "4", "W", "0", "1nb", "6"]
+  is_free_hit?: boolean;
+  current_over_runs?: number;
   status: MatchStatus;
   last_updated: string;
 }

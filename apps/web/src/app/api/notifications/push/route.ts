@@ -1,19 +1,26 @@
 import { NextResponse } from 'next/server';
 import { sendFcmPush } from '../../../../lib/fcmPush';
+import { isAdminOrServerSecret, serverError } from '../../../../lib/apiAuth';
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json().catch(() => ({}));
-    const title = String(body?.title || '').trim();
-    const message = String(body?.body || '').trim();
-    const topic = body?.topic ? String(body.topic) : 'all_users';
-    const token = body?.token ? String(body.token) : undefined;
+    if (!isAdminOrServerSecret(req)) {
+      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+    }
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== 'object') {
+      return NextResponse.json({ success: false, error: 'Invalid JSON body' }, { status: 400 });
+    }
+    const title = String(body?.title || '').trim().slice(0, 150);
+    const message = String(body?.body || '').trim().slice(0, 1000);
+    const topic = body?.topic ? String(body.topic).trim().slice(0, 100) : 'all_users';
+    const token = body?.token ? String(body.token).trim().slice(0, 512) : undefined;
 
     if (!title || !message) {
-      return NextResponse.json(
-        { success: false, error: 'title and body are required' },
-        { status: 400 }
-      );
+      return NextResponse.json({ success: false, error: 'title and body are required' }, { status: 400 });
+    }
+    if (!/^[A-Za-z0-9_.-]+$/.test(topic) && !token) {
+      return NextResponse.json({ success: false, error: 'Invalid topic name' }, { status: 400 });
     }
 
     const result = await sendFcmPush({
@@ -25,16 +32,10 @@ export async function POST(req: Request) {
     });
 
     if (!result.ok) {
-      return NextResponse.json(
-        { success: false, error: result.error },
-        { status: 500 }
-      );
+      return NextResponse.json({ success: false, error: result.error || 'Push send failed' }, { status: 502 });
     }
     return NextResponse.json({ success: true, messageId: result.id });
-  } catch (e: any) {
-    return NextResponse.json(
-      { success: false, error: e?.message || 'Internal error' },
-      { status: 500 }
-    );
+  } catch (err: unknown) {
+    return serverError('notifications/push', err);
   }
 }

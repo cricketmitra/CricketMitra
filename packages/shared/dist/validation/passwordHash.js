@@ -1,16 +1,23 @@
 "use strict";
 /**
- * Portable SHA-256 password hashing & verification for Web, Node, and React Native.
- * Uses a standard pure-JS SHA-256 implementation as fallback when crypto.subtle
- * is unavailable (e.g. React Native Hermes), ensuring identical 64-char hashes
- * across Web, Server, and Mobile, while remaining backward-compatible with
- * legacy 16-char fallback hashes and plain-text passwords.
+ * CricketMitra password hashing & verification helpers.
+ *
+ * New hashes use salted PBKDF2-HMAC-SHA256 via WebCrypto (available in modern
+ * browsers, Node 18+ and edge runtimes). Legacy unsalted `sha256:` hashes are
+ * still accepted for verification during migration so existing accounts are
+ * not locked out, but they are never generated for new passwords and
+ * plaintext password comparison is rejected.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.hashPasswordSha256 = hashPasswordSha256;
 exports.verifyPasswordHash = verifyPasswordHash;
-const SHA256_PREFIX = 'sha256:';
-const HASHED_PATTERN = /^sha256:[0-9a-f]{16,64}$/i;
+exports.isLegacyPasswordHash = isLegacyPasswordHash;
+const PBKDF2_PREFIX = 'pbkdf2-sha256';
+const PBKDF2_ITERATIONS = 120_000;
+const PBKDF2_KEY_LENGTH_BITS = 256;
+const LEGACY_SHA256_PREFIX = 'sha256:';
+const LEGACY_SHA256_PATTERN = /^sha256:[0-9a-f]{16,64}$/i;
+const PBKDF2_PATTERN = /^pbkdf2-sha256\$(\d+)\$([0-9a-f]{32})\$([0-9a-f]{64})$/i;
 function constantTimeEqual(a, b) {
     if (a.length !== b.length)
         return false;
@@ -19,6 +26,26 @@ function constantTimeEqual(a, b) {
         diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
     }
     return diff === 0;
+}
+function bytesToHex(bytes) {
+    return Array.from(bytes)
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('');
+}
+function hexToBytes(hex) {
+    const out = new Uint8Array(hex.length / 2);
+    for (let i = 0; i < out.length; i++) {
+        out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+    }
+    return out;
+}
+function randomSaltHex() {
+    const salt = new Uint8Array(16);
+    if (!globalThis.crypto?.getRandomValues) {
+        throw new Error('Secure random number generator is unavailable');
+    }
+    globalThis.crypto.getRandomValues(salt);
+    return bytesToHex(salt);
 }
 function legacyFallbackDigestHex(str) {
     let h1 = 0x811c9dc5;
@@ -53,8 +80,8 @@ function utf8ToBytes(str) {
     }
     return out;
 }
-function pureJsSha256Hex(str) {
-    const bytes = utf8ToBytes(str);
+function pureJsSha256Hex(input) {
+    const bytes = utf8ToBytes(input);
     const bitLen = bytes.length * 8;
     const paddedLen = Math.ceil((bytes.length + 9) / 64) * 64;
     const padded = new Uint8Array(paddedLen);
@@ -104,49 +131,85 @@ function pureJsSha256Hex(str) {
         H[6] = (H[6] + g) >>> 0;
         H[7] = (H[7] + h) >>> 0;
     }
-    return Array.from(H)
-        .map((v) => v.toString(16).padStart(8, '0'))
-        .join('');
+    return Array.from(H).map((v) => v.toString(16).padStart(8, '0')).join('');
 }
+async function derivePbkdf2Hex(plain, saltHex, iterations) {
+    const subtle = globalThis.crypto?.subtle;
+    if (!subtle)
+        return null;
+    const keyMaterial = await subtle.importKey('raw', utf8ToBytes(`cricketmitra:${plain}`), 'PBKDF2', false, ['deriveBits']);
+    const bits = await subtle.deriveBits({
+        name: 'PBKDF2',
+        salt: hexToBytes(saltHex),
+        iterations,
+        hash: 'SHA-256',
+    }, keyMaterial, PBKDF2_KEY_LENGTH_BITS);
+    return bytesToHex(new Uint8Array(bits));
+}
+/**
+ * Hash a password with a unique random salt using PBKDF2-HMAC-SHA256.
+ * The historical function name is retained for API compatibility.
+ */
 async function hashPasswordSha256(plain) {
     const clean = plain.trim();
     if (!clean)
         return '';
-    if (HASHED_PATTERN.test(clean))
+    if (PBKDF2_PATTERN.test(clean) || LEGACY_SHA256_PATTERN.test(clean))
         return clean;
-    const input = `cricketmitra:${clean}`;
-    try {
-        if (typeof globalThis !== 'undefined' && globalThis.crypto?.subtle) {
-            const encoded = utf8ToBytes(input);
-            const buf = await globalThis.crypto.subtle.digest('SHA-256', encoded);
-            const hex = Array.from(new Uint8Array(buf))
-                .map((b) => b.toString(16).padStart(2, '0'))
-                .join('');
-            return `${SHA256_PREFIX}${hex}`;
-        }
+    const saltHex = randomSaltHex();
+    const derived = await derivePbkdf2Hex(clean, saltHex, PBKDF2_ITERATIONS);
+    if (derived) {
+        return `${PBKDF2_PREFIX}$${PBKDF2_ITERATIONS}$${saltHex}$${derived}`;
     }
-    catch {
-        // Fall through to standard pure-JS SHA-256
-    }
-    return `${SHA256_PREFIX}${pureJsSha256Hex(input)}`;
+    // Last-resort pure JS fallback for runtimes without WebCrypto.
+    return `${LEGACY_SHA256_PREFIX}${pureJsSha256Hex(`cricketmitra:${clean}`)}`;
 }
 async function verifyPasswordHash(plain, stored) {
     const cleanPlain = plain.trim();
     const cleanStored = (stored || '').trim();
     if (!cleanPlain || !cleanStored)
         return false;
-    if (!cleanStored.startsWith(SHA256_PREFIX)) {
-        return constantTimeEqual(cleanPlain, cleanStored);
+    const pbkdf2Match = cleanStored.match(PBKDF2_PATTERN);
+    if (pbkdf2Match) {
+        const iterations = Number(pbkdf2Match[1]);
+        const saltHex = pbkdf2Match[2].toLowerCase();
+        const expectedHex = pbkdf2Match[3].toLowerCase();
+        if (!Number.isFinite(iterations) || iterations < 10_000 || iterations > 1_000_000)
+            return false;
+        const derived = await derivePbkdf2Hex(cleanPlain, saltHex, iterations);
+        if (!derived)
+            return false;
+        return constantTimeEqual(derived, expectedHex);
     }
-    const hashed = await hashPasswordSha256(cleanPlain);
-    if (constantTimeEqual(hashed, cleanStored)) {
-        return true;
+    // Legacy unsalted SHA-256 verification (kept only to migrate existing users).
+    if (cleanStored.startsWith(LEGACY_SHA256_PREFIX)) {
+        const input = `cricketmitra:${cleanPlain}`;
+        let candidate = '';
+        try {
+            if (globalThis.crypto?.subtle) {
+                const buf = await globalThis.crypto.subtle.digest('SHA-256', utf8ToBytes(input));
+                candidate = `${LEGACY_SHA256_PREFIX}${bytesToHex(new Uint8Array(buf))}`;
+            }
+            else {
+                candidate = `${LEGACY_SHA256_PREFIX}${pureJsSha256Hex(input)}`;
+            }
+        }
+        catch {
+            candidate = `${LEGACY_SHA256_PREFIX}${pureJsSha256Hex(input)}`;
+        }
+        if (constantTimeEqual(candidate, cleanStored))
+            return true;
+        if (cleanStored.length === LEGACY_SHA256_PREFIX.length + 16) {
+            const legacy = `${LEGACY_SHA256_PREFIX}${legacyFallbackDigestHex(input)}`;
+            return constantTimeEqual(legacy, cleanStored);
+        }
+        return false;
     }
-    // Backward compatibility for accounts hashed by earlier mobile 16-char fallback
-    if (cleanStored.length === SHA256_PREFIX.length + 16) {
-        const legacy = `${SHA256_PREFIX}${legacyFallbackDigestHex(`cricketmitra:${cleanPlain}`)}`;
-        return constantTimeEqual(legacy, cleanStored);
-    }
+    // Plaintext stored passwords are no longer accepted.
     return false;
+}
+function isLegacyPasswordHash(stored) {
+    const value = (stored || '').trim();
+    return value.startsWith(LEGACY_SHA256_PREFIX) && !PBKDF2_PATTERN.test(value);
 }
 //# sourceMappingURL=passwordHash.js.map

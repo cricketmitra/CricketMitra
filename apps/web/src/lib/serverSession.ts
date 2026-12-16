@@ -1,6 +1,7 @@
-import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import { createHmac, timingSafeEqual } from 'node:crypto';
 
-const SESSION_TTL_SECONDS = 12 * 60 * 60;
+export const SESSION_COOKIE_NAME = 'cricketmitra_session';
+const SESSION_TTL_SECONDS = 8 * 60 * 60;
 
 export type ServerSession = {
   sub: string;
@@ -9,16 +10,12 @@ export type ServerSession = {
   exp: number;
 };
 
-function getSecret() {
-  if (process.env.CRICKETMITRA_SESSION_SECRET) {
-    return process.env.CRICKETMITRA_SESSION_SECRET;
+function getSecret(): string {
+  const secret = process.env.CRICKETMITRA_SESSION_SECRET;
+  if (!secret || secret.length < 32) {
+    throw new Error('CRICKETMITRA_SESSION_SECRET must be configured with at least 32 characters');
   }
-  const seed =
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_URL ||
-    'cricketmitra-default-session-seed';
-  return createHash('sha256').update(`cm_session_v2:${seed}`).digest('hex');
+  return secret;
 }
 
 function encode(value: string) {
@@ -30,16 +27,14 @@ function decode(value: string) {
 }
 
 function sign(value: string) {
-  const secret = getSecret();
-  if (!secret) throw new Error('Server session secret is not configured');
-  return createHmac('sha256', secret).update(value).digest('base64url');
+  return createHmac('sha256', getSecret()).update(value).digest('base64url');
 }
 
 export function createServerSession(user: { id: string; username?: string; role?: string }) {
   const payload: ServerSession = {
     sub: String(user.id),
     username: String(user.username || ''),
-    role: String(user.role || '').toLowerCase(),
+    role: String(user.role || '').trim().toLowerCase(),
     exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS,
   };
   const encoded = encode(JSON.stringify(payload));
@@ -68,7 +63,24 @@ export function getServerSession(req: Request): ServerSession | null {
   if (bearer) return verifyServerSession(bearer);
 
   const cookie = req.headers.get('cookie') || '';
-  const match = cookie.split(';').map((item) => item.trim()).find((item) => item.startsWith('cricketmitra_session='));
+  const match = cookie
+    .split(';')
+    .map((item) => item.trim())
+    .find((item) => item.startsWith(`${SESSION_COOKIE_NAME}=`));
   if (!match) return null;
   return verifyServerSession(decodeURIComponent(match.slice(match.indexOf('=') + 1)));
+}
+
+export function sessionCookieOptions(maxAge = SESSION_TTL_SECONDS) {
+  return {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax' as const,
+    path: '/',
+    maxAge,
+  };
+}
+
+export function clearSessionCookie(response: { cookies: { set: (...args: any[]) => unknown } }) {
+  response.cookies.set(SESSION_COOKIE_NAME, '', { ...sessionCookieOptions(0), maxAge: 0 });
 }

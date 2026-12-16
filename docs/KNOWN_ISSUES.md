@@ -1,3 +1,5 @@
+> **Status note (2026-12-16):** This is a historical Phase 0/1 audit document. Some items below describe the old Expo app, offline SQLite sync, or pre-remediation gaps that have since been changed. See [`REMEDIATION_STATUS.md`](REMEDIATION_STATUS.md) for the current finding-by-finding status and honest verification limits.
+
 # CricketMitra – Known Issues & Gaps (Phase 0 & 1)
 
 **Date:** 2026-12-10

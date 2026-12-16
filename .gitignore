@@ -49,3 +49,6 @@ android/.gradle/
 # IDEs
 .vscode/
 .idea/
+
+# Firebase configuration contains project keys; provide via CI secret
+apps/flutter_app/android/app/google-services.json

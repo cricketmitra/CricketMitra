@@ -1,73 +1,70 @@
 import { NextResponse } from 'next/server';
+import { getServerSession } from '../../../../lib/serverSession';
+import { adminHeaders, getSupabaseAdminConfig, readSupabaseError, serverError } from '../../../../lib/apiAuth';
 
-function getSupabaseConfig() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !key) return null;
-  return { url, key };
-}
-
-export async function GET() {
+export async function GET(req: Request) {
   try {
-    const cfg = getSupabaseConfig();
-    if (!cfg) return NextResponse.json({ blocked: [] });
+    const session = getServerSession(req);
+    if (!session || session.role !== 'admin') {
+      return NextResponse.json({ success: false, error: 'Admin authentication required' }, { status: 401 });
+    }
+    const cfg = getSupabaseAdminConfig();
+    if (!cfg) return NextResponse.json({ success: false, error: 'Supabase service role not configured' }, { status: 500 });
     const res = await fetch(
       `${cfg.url}/rest/v1/platform_settings?key=eq.youtube_blocked_organizers&select=value&limit=1`,
-      {
-        headers: { apikey: cfg.key, Authorization: `Bearer ${cfg.key}` },
-        cache: 'no-store',
-      }
+      { headers: adminHeaders(cfg), cache: 'no-store' }
     );
-    const rows = res.ok ? await res.json() : [];
+    if (!res.ok) return NextResponse.json({ success: false, error: await readSupabaseError(res, 'youtube/permissions GET') }, { status: 502 });
+    const rows = await res.json();
     const blocked = Array.isArray(rows) && Array.isArray(rows[0]?.value?.blocked) ? rows[0].value.blocked : [];
-    return NextResponse.json({ blocked });
-  } catch {
-    return NextResponse.json({ blocked: [] });
+    return NextResponse.json({ success: true, blocked });
+  } catch (err: unknown) {
+    return serverError('youtube/permissions GET', err);
   }
 }
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json();
-    const username = String(body?.username || '').trim().toLowerCase();
-    const allowed = Boolean(body?.allowed);
-    if (!username) {
-      return NextResponse.json({ success: false, error: 'username is required' }, { status: 400 });
+    const session = getServerSession(req);
+    if (!session || session.role !== 'admin') {
+      return NextResponse.json({ success: false, error: 'Admin authentication required' }, { status: 401 });
     }
-    const cfg = getSupabaseConfig();
-    if (!cfg) return NextResponse.json({ success: false, error: 'Database not configured' }, { status: 500 });
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== 'object') {
+      return NextResponse.json({ success: false, error: 'Invalid JSON body' }, { status: 400 });
+    }
+    const username = String(body?.username || '').trim().toLowerCase().slice(0, 160);
+    const allowed = Boolean(body?.allowed);
+    if (!username || !/^[a-z0-9@._+-]+$/.test(username)) {
+      return NextResponse.json({ success: false, error: 'A valid username is required' }, { status: 400 });
+    }
+    const cfg = getSupabaseAdminConfig();
+    if (!cfg) return NextResponse.json({ success: false, error: 'Supabase service role not configured' }, { status: 500 });
 
-    const headers = {
-      apikey: cfg.key,
-      Authorization: `Bearer ${cfg.key}`,
-      'Content-Type': 'application/json',
-    };
+    const headers = adminHeaders(cfg, { 'Content-Type': 'application/json' });
     const res = await fetch(
       `${cfg.url}/rest/v1/platform_settings?key=eq.youtube_blocked_organizers&select=value&limit=1`,
-      { headers, cache: 'no-store' }
+      { headers: adminHeaders(cfg), cache: 'no-store' }
     );
-    const rows = res.ok ? await res.json() : [];
+    if (!res.ok) return NextResponse.json({ success: false, error: await readSupabaseError(res, 'youtube/permissions read') }, { status: 502 });
+    const rows = await res.json();
     const current: string[] = Array.isArray(rows) && Array.isArray(rows[0]?.value?.blocked)
-      ? rows[0].value.blocked.map((x: any) => String(x).toLowerCase())
+      ? rows[0].value.blocked.map((x: unknown) => String(x).toLowerCase())
       : [];
 
-    const next = allowed
-      ? current.filter((x) => x !== username)
-      : Array.from(new Set([...current, username]));
+    const next = allowed ? current.filter((x) => x !== username) : Array.from(new Set([...current, username]));
 
-    await fetch(`${cfg.url}/rest/v1/platform_settings?on_conflict=key`, {
+    const save = await fetch(`${cfg.url}/rest/v1/platform_settings?on_conflict=key`, {
       method: 'POST',
-      headers: { ...headers, Prefer: 'resolution=merge-duplicates' },
+      headers: { ...headers, Prefer: 'resolution=merge-duplicates,return=minimal' },
       body: JSON.stringify([
-        {
-          key: 'youtube_blocked_organizers',
-          value: { blocked: next, updated_at: new Date().toISOString() },
-        },
+        { key: 'youtube_blocked_organizers', value: { blocked: next, updated_at: new Date().toISOString() } },
       ]),
     });
+    if (!save.ok) return NextResponse.json({ success: false, error: await readSupabaseError(save, 'youtube/permissions save') }, { status: 502 });
 
     return NextResponse.json({ success: true, blocked: next });
-  } catch (err: any) {
-    return NextResponse.json({ success: false, error: err?.message || 'Permission update failed' }, { status: 500 });
+  } catch (err: unknown) {
+    return serverError('youtube/permissions POST', err);
   }
 }

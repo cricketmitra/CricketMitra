@@ -141,14 +141,23 @@ const NON_BOWLER_DISMISSALS = [
  */
 function applyBallEvent(currentState, event, options) {
     const maxWickets = options?.maxWickets ?? 10;
-    const isLegal = isDeliveryLegal(event.extra_type);
+    const isRetiredHurt = event.is_wicket && event.dismissal_type === 'retired_hurt';
+    const isLegal = isDeliveryLegal(event.extra_type) && !isRetiredHurt;
     const effectiveRunsBat = event.extra_type === 'wide' ? 0 : event.runs_bat;
     const totalBallRuns = effectiveRunsBat + (event.extra_type === 'none' ? 0 : event.extra_runs);
     // Extra run for wide and no ball rule
     const penaltyForIllegal = (event.extra_type === 'wide' || event.extra_type === 'no_ball') ? 1 : 0;
     const runsThisBall = totalBallRuns + penaltyForIllegal;
-    const isRetiredHurt = event.is_wicket && event.dismissal_type === 'retired_hurt';
-    const isCountableWicket = event.is_wicket && !isRetiredHurt;
+    // On a free hit only a run out (or other non-delivery dismissal handled elsewhere)
+    // can dismiss a batter; bowled/caught/lbw/stumped/hit-wicket are not out.
+    const wasFreeHit = currentState.is_free_hit === true;
+    const freeHitProtectedWicket = wasFreeHit &&
+        event.is_wicket &&
+        event.dismissal_type !== 'run_out' &&
+        event.dismissal_type !== 'obstructing_field' &&
+        event.dismissal_type !== 'handled_ball' &&
+        event.dismissal_type !== 'retired_hurt';
+    const isCountableWicket = event.is_wicket && !isRetiredHurt && !freeHitProtectedWicket;
     const newTotalRuns = currentState.total_runs + runsThisBall;
     const newLegalBalls = currentState.legal_balls + (isLegal ? 1 : 0);
     const newWickets = currentState.total_wickets + (isCountableWicket ? 1 : 0);
@@ -166,7 +175,7 @@ function applyBallEvent(currentState, event, options) {
         : 0;
     const bowlerRunsConceded = currentState.current_bowler.runs_conceded + runsThisBall - nonBowlerExtras;
     const bowlerWickets = currentState.current_bowler.wickets +
-        (event.is_wicket && (!event.dismissal_type || !NON_BOWLER_DISMISSALS.includes(event.dismissal_type))
+        (isCountableWicket && (!event.dismissal_type || !NON_BOWLER_DISMISSALS.includes(event.dismissal_type))
             ? 1
             : 0);
     const bowlerEconomy = bowlerLegalBalls > 0
@@ -178,6 +187,13 @@ function applyBallEvent(currentState, event, options) {
         : effectiveRunsBat + (event.extra_type === 'none' ? 0 : event.extra_runs);
     const oddRuns = crossedRuns % 2 !== 0;
     const isOverComplete = isLegal && newLegalBalls % 6 === 0;
+    const nextIsFreeHit = event.extra_type === 'no_ball'
+        ? true
+        : wasFreeHit && !isLegal
+            ? true
+            : false;
+    const overRuns = (currentState.current_over_runs ?? 0) + (runsThisBall - nonBowlerExtras);
+    const nextBowlerMaidens = currentState.current_bowler.maidens + (isOverComplete && overRuns === 0 ? 1 : 0);
     let striker = {
         ...currentState.current_striker,
         runs: strikerRuns,
@@ -217,8 +233,11 @@ function applyBallEvent(currentState, event, options) {
             // Chasing team won!
             isInningsComplete = true;
             isMatchComplete = true;
-            const wicketsLeft = Math.max(1, maxWickets - newWickets);
-            winMessage = `${currentState.batting_team_name} won by ${wicketsLeft} wicket${wicketsLeft > 1 ? 's' : ''}`;
+            const wicketsLeft = Math.max(0, maxWickets - newWickets);
+            winMessage =
+                wicketsLeft > 0
+                    ? `${currentState.batting_team_name} won by ${wicketsLeft} wicket${wicketsLeft > 1 ? 's' : ''}`
+                    : `${currentState.batting_team_name} won`;
         }
         else if (isInningsComplete) {
             // Innings finished without chasing down
@@ -250,10 +269,13 @@ function applyBallEvent(currentState, event, options) {
             ...currentState.current_bowler,
             legal_balls: bowlerLegalBalls,
             overs_formatted: formatOvers(bowlerLegalBalls),
+            maidens: nextBowlerMaidens,
             runs_conceded: bowlerRunsConceded,
             wickets: bowlerWickets,
             economy: bowlerEconomy,
         },
+        is_free_hit: nextIsFreeHit,
+        current_over_runs: isOverComplete ? 0 : overRuns,
         partnership: isCountableWicket
             ? { runs: 0, balls: 0 }
             : {
@@ -270,7 +292,13 @@ function applyBallEvent(currentState, event, options) {
     };
     // Commentary text generation
     let commentary = `${currentState.current_bowler.player_name} to ${currentState.current_striker.player_name}: `;
-    if (event.is_wicket) {
+    if (event.is_wicket && freeHitProtectedWicket) {
+        commentary += `Not out on Free Hit (${event.dismissal_type ?? 'wicket'} not allowed). Score: ${newTotalRuns}/${newWickets}`;
+    }
+    else if (event.is_wicket && isRetiredHurt) {
+        commentary += `Retired hurt. Score: ${newTotalRuns}/${newWickets}`;
+    }
+    else if (event.is_wicket) {
         commentary += `OUT! ${event.dismissal_type ?? 'Wicket'}. Score: ${newTotalRuns}/${newWickets}`;
     }
     else if (event.extra_type === 'penalty') {
@@ -349,6 +377,8 @@ function startSecondInnings(firstInningsState, nextStriker, nextNonStriker, next
         },
         partnership: { runs: 0, balls: 0 },
         recent_balls: [],
+        is_free_hit: false,
+        current_over_runs: 0,
         status: 'in_progress',
         last_updated: new Date().toISOString(),
     };

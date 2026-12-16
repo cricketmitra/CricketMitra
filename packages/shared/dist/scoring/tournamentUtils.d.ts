@@ -8,16 +8,21 @@ export interface DlsInput {
     wicketsLost?: number;
 }
 export interface DlsResult {
+    supported: boolean;
     revisedTarget: number;
     parScore: number;
     resourceFactor: number;
     summary: string;
 }
 /**
- * Computes a fair grassroots DLS / rain-revised target for limited-overs matches.
- * Uses remaining overs proportion adjusted for wickets in hand.
+ * Official DLS requires the ICC resource table and match-state inputs (wickets
+ * in hand at each interruption, overs remaining). The previous heuristic was
+ * not mathematically valid, so DLS calculation is intentionally disabled until
+ * a verified implementation is provided. Do not present heuristic output as an
+ * official revised target.
  */
-export declare function calculateDlsTarget(input: DlsInput): DlsResult;
+export declare const DLS_SUPPORTED = false;
+export declare function calculateDlsTarget(_input: DlsInput): DlsResult;
 export interface SuperOverConfig {
     overs: number;
     maxWickets: number;

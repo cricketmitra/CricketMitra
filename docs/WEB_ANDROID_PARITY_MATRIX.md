@@ -1,3 +1,5 @@
+> **Historical document:** This reflects an earlier audit/rebuild phase. See [`REMEDIATION_STATUS.md`](REMEDIATION_STATUS.md) for current remediation status and verification limits.
+
 # CricketMitra – Web vs Android Parity Matrix (Phase 1)
 
 **Date:** 2026-12-10

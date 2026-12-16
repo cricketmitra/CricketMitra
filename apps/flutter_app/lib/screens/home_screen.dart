@@ -132,7 +132,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final pendingRegsCount = _regs.where((r) => r.status != 'approved' && r.status != 'rejected').length;
     final approvedRegs = _regs.where((r) => r.status == 'approved').toList();
     final collectionsTotal = approvedRegs.fold<int>(0, (s, r) => s + r.amountPaid);
-    final usersCount = _accounts.where((a) => a.role != 'admin' && a.username.toLowerCase() != SupabaseConfig.adminEmail).length;
+    final usersCount = _accounts.where((a) => a.role != 'admin' && a.username.toLowerCase() != AuthService.instance.user.username).length;
 
     final phoneDigits = user.phone.replaceAll(RegExp(r'\D'), '');
     final myCaptainRegs = _regs.where((r) {

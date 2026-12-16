@@ -4,7 +4,6 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Player } from '@cricketmitra/shared';
 import {
   searchPlayersInRegistry,
-  findDuplicatePlayer,
   getOrCreatePlayer,
 } from '../lib/playerService';
 import {
@@ -60,10 +59,15 @@ export default function PlayerCombobox({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Real-time search query
+  // Real-time server search query
   useEffect(() => {
-    const results = searchPlayersInRegistry(query);
-    setSearchResults(results);
+    let active = true;
+    searchPlayersInRegistry(query).then((results) => {
+      if (active) setSearchResults(results);
+    });
+    return () => {
+      active = false;
+    };
   }, [query]);
 
   const handlePickExisting = (player: Player) => {
@@ -81,16 +85,25 @@ export default function PlayerCombobox({
     e.preventDefault();
     if (!newName.trim() || !newCity.trim()) return;
 
-    // Check duplicate
-    const res = await getOrCreatePlayer({
-      fullName: newName.trim(),
-      phone: newPhone.trim(),
-      city: newCity.trim(),
-      playingRole: newRole,
-      battingStyle: newBattingStyle,
-      bowlingStyle: newBowlingStyle,
-      teamName: teamName || 'Club Team',
-    });
+    let res: Awaited<ReturnType<typeof getOrCreatePlayer>>;
+    try {
+      res = await getOrCreatePlayer({
+        fullName: newName.trim(),
+        phone: newPhone.trim(),
+        city: newCity.trim(),
+        playingRole: newRole,
+        battingStyle: newBattingStyle,
+        bowlingStyle: newBowlingStyle,
+        teamName: teamName || '',
+      });
+    } catch (err) {
+      setNotice({
+        text: err instanceof Error ? err.message : 'Could not register player.',
+        type: 'warn',
+      });
+      setTimeout(() => setNotice(null), 5000);
+      return;
+    }
 
     onSelectPlayer(res.player);
     setShowNewPlayerModal(false);

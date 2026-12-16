@@ -13,12 +13,14 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build-android-apk:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
+    permissions:
+      contents: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -77,13 +79,31 @@ jobs:
             fs.writeFileSync(pubspecPath, pubspec);
           '
 
-      - name: Decode release keystore (if configured)
+      - name: Decode release keystore outside workspace
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
-          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > apps/flutter_app/android/app/release.keystore
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 repository secret is required for release builds"
+            exit 1
           fi
+          KEYSTORE_DIR="$RUNNER_TEMP/cricketmitra-signing"
+          mkdir -p "$KEYSTORE_DIR"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$KEYSTORE_DIR/release.keystore"
+          chmod 600 "$KEYSTORE_DIR/release.keystore"
+          echo "ANDROID_KEYSTORE_PATH=$KEYSTORE_DIR/release.keystore" >> "$GITHUB_ENV"
+
+      - name: Decode Firebase google-services.json
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          if [ -z "$GOOGLE_SERVICES_JSON_BASE64" ]; then
+            echo "::error::GOOGLE_SERVICES_JSON_BASE64 repository secret is required for Android release builds"
+            exit 1
+          fi
+          mkdir -p apps/flutter_app/android/app
+          printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | base64 -d > apps/flutter_app/android/app/google-services.json
+          chmod 600 apps/flutter_app/android/app/google-services.json
 
       - name: Build Flutter Android Release APK
         working-directory: apps/flutter_app
@@ -91,14 +111,32 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          CRICKETMITRA_WEB_URL: ${{ vars.CRICKETMITRA_WEB_URL }}
         run: |
+          if [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
+            echo "::error::Release signing secrets are required"
+            exit 1
+          fi
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "::error::NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY secrets are required"
+            exit 1
+          fi
           flutter pub get
           flutter analyze --no-fatal-infos
-          flutter build apk --release --target-platform android-arm64
+          if [ -d test ]; then flutter test; fi
+          flutter build apk --release --target-platform android-arm64 \
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
+            --dart-define=CRICKETMITRA_WEB_URL="${CRICKETMITRA_WEB_URL:-https://cricketmitra.vercel.app}"
           cp build/app/outputs/flutter-apk/app-release.apk "Cricket Mitra.apk"
 
+      - name: Clean up signing material
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/cricketmitra-signing"
+
       - name: Publish Public GitHub Release APK
-        continue-on-error: true
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
@@ -116,100 +154,97 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
+          if [ -z "$NEXT_PUBLIC_SUPABASE_URL" ] || [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+            echo "::error::NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY secrets are required to publish APK metadata"
+            exit 1
+          fi
           node -e '
+            const crypto = require("crypto");
             const fs = require("fs");
             async function run() {
-              const sbUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://lhecaldvnvlxaffjfcnh.supabase.co";
+              const sbUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
               const sbServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-              const sbAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-              const sbKey = sbServiceKey || sbAnonKey;
+              if (!/^https:\/\//i.test(sbUrl || "") || !sbServiceKey) {
+                throw new Error("Supabase URL/service role key configuration is invalid");
+              }
               const version = JSON.parse(fs.readFileSync("apps/flutter_app/version.json", "utf8"));
               const apkBuffer = fs.readFileSync("apps/flutter_app/Cricket Mitra.apk");
+              const apkSha256 = crypto.createHash("sha256").update(apkBuffer).digest("hex");
               let apkUrl = "";
               let driveUrl = "";
-              const fileId = null;
 
-              if (sbUrl && sbServiceKey) {
-                try {
-                  const objectPath = "Cricket%20Mitra.apk";
-                  const uploadRes = await fetch(`${sbUrl}/storage/v1/object/apk-releases/${objectPath}`, {
-                    method: "PUT",
-                    headers: {
-                      apikey: sbServiceKey,
-                      Authorization: `Bearer ${sbServiceKey}`,
-                      "Content-Type": "application/vnd.android.package-archive",
-                      "x-upsert": "true",
-                    },
-                    body: apkBuffer,
-                  });
-                  if (uploadRes.ok) {
-                    apkUrl = `${sbUrl}/storage/v1/object/public/apk-releases/Cricket%20Mitra.apk`;
-                    driveUrl = apkUrl;
-                    console.log("Uploaded APK to Supabase Storage:", apkUrl);
-                  } else {
-                    console.log("Supabase Storage upload skipped:", await uploadRes.text());
-                  }
-                } catch (storageError) {
-                  console.log("Supabase Storage upload unavailable:", storageError.message);
+              try {
+                const objectPath = "Cricket%20Mitra.apk";
+                const uploadRes = await fetch(`${sbUrl}/storage/v1/object/apk-releases/${objectPath}`, {
+                  method: "PUT",
+                  headers: {
+                    apikey: sbServiceKey,
+                    Authorization: `Bearer ${sbServiceKey}`,
+                    "Content-Type": "application/vnd.android.package-archive",
+                    "x-upsert": "true",
+                  },
+                  body: apkBuffer,
+                });
+                if (uploadRes.ok) {
+                  apkUrl = `${sbUrl}/storage/v1/object/public/apk-releases/Cricket%20Mitra.apk`;
+                  driveUrl = apkUrl;
+                  console.log("Uploaded APK to Supabase Storage");
+                } else {
+                  console.log("Supabase Storage upload failed with HTTP", uploadRes.status);
                 }
+              } catch (storageError) {
+                console.log("Supabase Storage upload unavailable:", storageError.message);
               }
 
               if (!apkUrl && process.env.GITHUB_REPOSITORY) {
-                try {
-                  const relRes = await fetch(`https://api.github.com/repos/${process.env.GITHUB_REPOSITORY}/releases/tags/latest`, {
-                    headers: {
-                      Authorization: `Bearer ${process.env.GITHUB_TOKEN}`,
-                      Accept: "application/vnd.github+json",
-                      "User-Agent": "CricketMitra-CI",
-                    },
-                  });
-                  if (relRes.ok) {
-                    const rel = await relRes.json();
-                    const apkAsset = Array.isArray(rel.assets)
-                      ? (rel.assets.find((a) => String(a.name || "").toLowerCase() === "cricket.mitra.apk" || String(a.name || "").toLowerCase() === "cricket mitra.apk") ||
-                         rel.assets.find((a) => String(a.name || "").toLowerCase().endsWith(".apk")))
-                      : null;
-                    if (apkAsset && apkAsset.browser_download_url) {
-                      apkUrl = apkAsset.browser_download_url;
-                      driveUrl = rel.html_url || apkUrl;
-                    }
+                const relRes = await fetch(`https://api.github.com/repos/${process.env.GITHUB_REPOSITORY}/releases/tags/latest`, {
+                  headers: {
+                    Authorization: `Bearer ${process.env.GITHUB_TOKEN}`,
+                    Accept: "application/vnd.github+json",
+                    "User-Agent": "CricketMitra-CI",
+                  },
+                });
+                if (relRes.ok) {
+                  const rel = await relRes.json();
+                  const apkAsset = Array.isArray(rel.assets)
+                    ? (rel.assets.find((a) => String(a.name || "").toLowerCase() === "cricket mitra.apk") ||
+                       rel.assets.find((a) => String(a.name || "").toLowerCase().endsWith(".apk")))
+                    : null;
+                  if (apkAsset && apkAsset.browser_download_url) {
+                    apkUrl = apkAsset.browser_download_url;
+                    driveUrl = rel.html_url || apkUrl;
                   }
-                } catch (ghErr) {
-                  console.log("GitHub release lookup failed:", ghErr.message);
                 }
-                if (!apkUrl) {
-                  apkUrl = `https://github.com/${process.env.GITHUB_REPOSITORY}/releases/latest/download/Cricket.Mitra.apk`;
-                  driveUrl = `https://github.com/${process.env.GITHUB_REPOSITORY}/releases/tag/latest`;
-                }
+              }
+              if (!apkUrl) {
+                throw new Error("APK release URL could not be determined");
               }
 
-              if (sbUrl && sbKey && apkUrl) {
-                const payload = {
-                  ...version,
-                  apkUrl,
-                  driveUrl: driveUrl || apkUrl,
-                  fileId,
-                  fileSize: `${(apkBuffer.length / (1024 * 1024)).toFixed(1)} MB`,
-                  updatedAt: new Date().toISOString(),
-                };
-                const sbRes = await fetch(`${sbUrl}/rest/v1/platform_settings?on_conflict=key`, {
-                  method: "POST",
-                  headers: {
-                    apikey: sbKey,
-                    Authorization: `Bearer ${sbKey}`,
-                    "Content-Type": "application/json",
-                    Prefer: "resolution=merge-duplicates",
-                  },
-                  body: JSON.stringify([{ key: "mobile_app_latest", value: payload }]),
-                });
-                if (!sbRes.ok) {
-                  throw new Error("Supabase platform_settings upsert failed: " + (await sbRes.text()));
-                }
-                console.log("Updated Supabase mobile_app_latest:", payload.versionName, apkUrl);
+              const payload = {
+                ...version,
+                apkUrl,
+                driveUrl: driveUrl || apkUrl,
+                fileId: null,
+                fileSize: `${(apkBuffer.length / (1024 * 1024)).toFixed(1)} MB`,
+                sha256: apkSha256,
+                updatedAt: new Date().toISOString(),
+              };
+              const sbRes = await fetch(`${sbUrl}/rest/v1/platform_settings?on_conflict=key`, {
+                method: "POST",
+                headers: {
+                  apikey: sbServiceKey,
+                  Authorization: `Bearer ${sbServiceKey}`,
+                  "Content-Type": "application/json",
+                  Prefer: "resolution=merge-duplicates",
+                },
+                body: JSON.stringify([{ key: "mobile_app_latest", value: payload }]),
+              });
+              if (!sbRes.ok) {
+                throw new Error("Supabase platform_settings upsert failed: " + (await sbRes.text()));
               }
+              console.log("Updated Supabase mobile_app_latest:", payload.versionName, payload.sha256);
             }
             run().catch((err) => { console.error(err); process.exit(1); });
           '

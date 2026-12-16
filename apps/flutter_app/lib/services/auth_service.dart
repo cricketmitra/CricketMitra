@@ -9,6 +9,7 @@ class AuthService extends ChangeNotifier {
   static final AuthService instance = AuthService._();
 
   static const _storageKey = 'cricketmitra_flutter_session';
+  static const _tokenKey = 'cricketmitra_flutter_session_token';
   UserSession _user = UserSession.guest();
   UserSession get user => _user;
 
@@ -17,23 +18,53 @@ class AuthService extends ChangeNotifier {
   Future<void> hydrate() async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString(_tokenKey);
+      if (token == null || token.isEmpty) {
+        await prefs.remove(_storageKey);
+        return;
+      }
+      SupabaseService.instance.setSessionToken(token);
+
       final raw = prefs.getString(_storageKey);
+      UserSession? stored;
       if (raw != null && raw.isNotEmpty) {
         final decoded = jsonDecode(raw);
         if (decoded is Map<String, dynamic>) {
-          _user = UserSession.fromJson(decoded);
-          notifyListeners();
-          if (_user.username.isNotEmpty && _user.role != UserRole.spectator) {
-            final fresh = await SupabaseService.instance.syncSession(_user);
-            if (fresh != null) {
-              await setUser(fresh);
-            }
-          }
+          stored = UserSession.fromJson(decoded);
         }
       }
+      if (stored == null) {
+        await _clearLocal(prefs);
+        return;
+      }
+
+      // Never trust a cached role/session: ask the server to validate the
+      // signed token and return the current account profile/role.
+      final fresh = await SupabaseService.instance.syncSession(stored);
+      if (fresh == null) {
+        await _clearLocal(prefs);
+        _user = UserSession.guest();
+        notifyListeners();
+        return;
+      }
+      await _persist(prefs, fresh, token);
+      _user = fresh;
+      notifyListeners();
     } catch (_) {
-      // Keep guest state on storage read errors
+      _user = UserSession.guest();
+      notifyListeners();
     }
+  }
+
+  Future<void> _clearLocal(SharedPreferences prefs) async {
+    SupabaseService.instance.setSessionToken(null);
+    await prefs.remove(_storageKey);
+    await prefs.remove(_tokenKey);
+  }
+
+  Future<void> _persist(SharedPreferences prefs, UserSession session, String token) async {
+    await prefs.setString(_storageKey, jsonEncode(session.toJson()));
+    await prefs.setString(_tokenKey, token);
   }
 
   Future<void> setUser(UserSession session) async {
@@ -41,7 +72,13 @@ class AuthService extends ChangeNotifier {
     notifyListeners();
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_storageKey, jsonEncode(session.toJson()));
+      final token = SupabaseService.instance.sessionToken;
+      if (token != null && token.isNotEmpty) {
+        await _persist(prefs, session, token);
+      } else {
+        await prefs.remove(_storageKey);
+        await prefs.remove(_tokenKey);
+      }
     } catch (_) {}
   }
 
@@ -53,11 +90,12 @@ class AuthService extends ChangeNotifier {
   }
 
   Future<void> logout() async {
+    await SupabaseService.instance.logout();
     _user = UserSession.guest();
     notifyListeners();
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.remove(_storageKey);
+      await _clearLocal(prefs);
     } catch (_) {}
   }
 }

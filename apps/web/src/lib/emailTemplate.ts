@@ -1,3 +1,4 @@
+import { getSiteUrl, getSupportEmail } from './siteConfig';
 /**
  * CricketMitra Branded HTML Email Template Generator
  * Produces responsive, email-client-safe HTML with deep emerald (#102D24),
@@ -20,10 +21,12 @@ export function buildCricketMitraEmailHtml(params: {
   actionLabel?: string;
 }): string {
   const safeTitle = escapeHtml(params.title || 'CricketMitra Official Update');
+  const siteUrl = getSiteUrl();
+  const supportEmail = getSupportEmail();
   const safeUrl =
     params.actionUrl && /^https?:\/\//i.test(params.actionUrl.trim())
       ? params.actionUrl.trim()
-      : 'https://cricketmitra.vercel.app';
+      : siteUrl;
   const safeLabel = escapeHtml(params.actionLabel || 'Open CricketMitra');
 
   // Detect a standalone 6-digit OTP code in the message to render a prominent OTP box
@@ -93,9 +96,9 @@ export function buildCricketMitraEmailHtml(params: {
                 CricketMitra &bull; Grassroots Cricket Platform
               </div>
               <div style="font-size:11px;color:#64748B;line-height:1.5;">
-                Need help? Contact us at <a href="mailto:cricketmitraofficial@gmail.com" style="color:#16A36A;font-weight:700;text-decoration:none;">cricketmitraofficial@gmail.com</a>
+                Need help? Contact us at <a href="mailto:${escapeHtml(supportEmail)}" style="color:#16A36A;font-weight:700;text-decoration:none;">${escapeHtml(supportEmail)}</a>
                 <br/>
-                <a href="https://cricketmitra.vercel.app/notifications/consent" style="color:#64748B;text-decoration:underline;">Manage Email Preferences</a>
+                <a href="${escapeHtml(siteUrl)}/notifications/consent" style="color:#64748B;text-decoration:underline;">Manage Email Preferences</a>
               </div>
             </td>
           </tr>

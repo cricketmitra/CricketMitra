@@ -16,13 +16,6 @@ export default function FanMatchPoll({ matchId, teamA, teamB }: FanMatchPollProp
   const [userVote, setUserVote] = useState<'A' | 'B' | null>(null);
 
   useEffect(() => {
-    try {
-      const savedChoice = localStorage.getItem(`cm_poll_vote_${matchId}`);
-      if (savedChoice === 'A' || savedChoice === 'B') {
-        setUserVote(savedChoice);
-      }
-    } catch {}
-
     if (isSupabaseConfigured && supabase) {
       supabase
         .from('platform_settings')
@@ -42,20 +35,22 @@ export default function FanMatchPoll({ matchId, teamA, teamB }: FanMatchPollProp
 
   const handleVote = async (choice: 'A' | 'B') => {
     if (userVote) return;
-    const nextA = choice === 'A' ? votesA + 1 : votesA;
-    const nextB = choice === 'B' ? votesB + 1 : votesB;
-    setVotesA(nextA);
-    setVotesB(nextB);
-    setUserVote(choice);
     try {
-      localStorage.setItem(`cm_poll_vote_${matchId}`, choice);
-    } catch {}
-
-    if (isSupabaseConfigured && supabase) {
-      await supabase.from('platform_settings').upsert({
-        key: `match_poll_${matchId}`,
-        value: { a: nextA, b: nextB, updated_at: new Date().toISOString() },
+      const res = await fetch('/api/polls/vote', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ matchId, choice }),
       });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || json?.success === false) {
+        return;
+      }
+      setVotesA(Number(json?.data?.a || 0));
+      setVotesB(Number(json?.data?.b || 0));
+      setUserVote(choice);
+    } catch {
+      // Vote not persisted; UI remains unchanged.
     }
   };
 

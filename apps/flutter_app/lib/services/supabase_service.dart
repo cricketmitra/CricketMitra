@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import '../core/supabase_config.dart';
 import '../models/models.dart';
@@ -12,104 +12,120 @@ class ActionResult<T> {
   const ActionResult({required this.ok, this.data, this.error});
 }
 
+/// Data access for the CricketMitra Android app.
+///
+/// Public tournament/team/match data is read through Supabase's read-only
+/// public RLS policies. Every privileged mutation goes through the
+/// authenticated Next.js API using a signed session bearer token; the app never
+/// writes directly with the publishable/anon key and never stores passwords or
+/// role decisions locally as authority.
 class SupabaseService {
   SupabaseService._();
   static final SupabaseService instance = SupabaseService._();
 
-  Map<String, String> get _headers => {
-        'apikey': SupabaseConfig.anonKey,
-        'Authorization': 'Bearer ${SupabaseConfig.anonKey}',
-        'Content-Type': 'application/json',
-      };
+  static String? _sessionToken;
 
-  static String hashPasswordSha256(String plain) {
-    final clean = plain.trim();
-    if (clean.startsWith('sha256:')) return clean;
-    final bytes = utf8.encode('cricketmitra:$clean');
-    return 'sha256:${sha256.convert(bytes).toString()}';
+  String? get sessionToken => _sessionToken;
+
+  void setSessionToken(String? token) {
+    _sessionToken = token;
   }
 
-  static bool verifyPassword(String plain, String stored) {
-    final cleanPlain = plain.trim();
-    final cleanStored = stored.trim();
-    if (cleanStored.isEmpty) return false;
-    if (cleanStored.startsWith('sha256:')) {
-      if (hashPasswordSha256(cleanPlain) == cleanStored) return true;
-      // Backward compatibility for unsalted sha256 hashes
-      final unsalted = 'sha256:${sha256.convert(utf8.encode(cleanPlain)).toString()}';
-      return unsalted == cleanStored;
-    }
-    return cleanPlain == cleanStored;
+  Map<String, String> get _publicHeaders {
+    if (!SupabaseConfig.isConfigured) return const {'Content-Type': 'application/json'};
+    return {
+      'apikey': SupabaseConfig.anonKey,
+      'Authorization': 'Bearer ${SupabaseConfig.anonKey}',
+      'Content-Type': 'application/json',
+    };
+  }
+
+  Map<String, String> get apiHeaders {
+    final token = _sessionToken;
+    return {
+      'Content-Type': 'application/json',
+      if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
+    };
+  }
+
+  Future<http.Response> _apiPost(String path, Map<String, dynamic> body) {
+    return http.post(
+      Uri.parse('${SupabaseConfig.webBaseUrl}$path'),
+      headers: apiHeaders,
+      body: jsonEncode(body),
+    );
+  }
+
+  Future<http.Response> _apiPatch(String path, Map<String, dynamic> body) {
+    return http.patch(
+      Uri.parse('${SupabaseConfig.webBaseUrl}$path'),
+      headers: apiHeaders,
+      body: jsonEncode(body),
+    );
+  }
+
+  Future<http.Response> _apiGet(String path) {
+    return http.get(
+      Uri.parse('${SupabaseConfig.webBaseUrl}$path'),
+      headers: apiHeaders,
+    );
+  }
+
+  String _apiError(http.Response res, String fallback) {
+    try {
+      final decoded = jsonDecode(res.body);
+      if (decoded is Map<String, dynamic>) {
+        final msg = decoded['error'] ?? decoded['message'];
+        if (msg != null && msg.toString().trim().isNotEmpty) return msg.toString();
+      }
+    } catch (_) {}
+    return fallback;
   }
 
   Future<ActionResult<UserSession>> login(String identifier, String password) async {
     final cleanId = identifier.trim().toLowerCase();
-    final cleanPass = password.trim();
-    if (cleanId.isEmpty || cleanPass.isEmpty) {
+    final cleanPass = password;
+    if (cleanId.isEmpty || cleanPass.trim().isEmpty) {
       return const ActionResult(ok: false, error: 'Enter your Email / Mobile and Password.');
     }
-
-    // Master Admin built-in check + DB sync
-    if (cleanId == SupabaseConfig.adminEmail &&
-        (cleanPass == 'Badsh@h06437' || cleanPass == 'Admin@2026')) {
-      return const ActionResult(
-        ok: true,
-        data: UserSession(
-          id: 'admin-master',
-          username: SupabaseConfig.adminEmail,
-          name: 'Muzaffar Iqbal Ishaati',
-          phone: '+91 9934215013',
-          role: UserRole.admin,
-        ),
-      );
+    if (!SupabaseConfig.isConfigured) {
+      return const ActionResult(ok: false, error: 'App is not configured with Supabase credentials.');
     }
-
     try {
-      final digits = cleanId.replaceAll(RegExp(r'\D'), '');
-      final query = digits.length >= 10 && !cleanId.contains('@')
-          ? 'phone=ilike.*${digits.substring(digits.length - 10)}*'
-          : 'username=ilike.${Uri.encodeComponent(cleanId)}';
-
-      final res = await http.get(
-        Uri.parse('${SupabaseConfig.url}/rest/v1/organizer_managed_accounts?$query&select=*&limit=1'),
-        headers: _headers,
+      final res = await http.post(
+        Uri.parse('${SupabaseConfig.webBaseUrl}/api/auth/login'),
+        headers: const {'Content-Type': 'application/json'},
+        body: jsonEncode({'identifier': cleanId, 'password': cleanPass}),
       );
-      if (res.statusCode != 200) {
-        return ActionResult(ok: false, error: 'Server error (${res.statusCode})');
+      final data = jsonDecode(res.body);
+      if (res.statusCode >= 300 || data is! Map<String, dynamic> || data['success'] != true) {
+        final msg = data is Map<String, dynamic>
+            ? (data['message'] ?? data['error'])?.toString()
+            : null;
+        return ActionResult(ok: false, error: msg ?? 'Invalid credentials.');
       }
-      final rows = jsonDecode(res.body);
-      if (rows is! List || rows.isEmpty) {
-        return const ActionResult(ok: false, error: 'No CricketMitra account found.');
+      final token = data['sessionToken']?.toString();
+      if (token == null || token.isEmpty) {
+        return const ActionResult(ok: false, error: 'Server did not return a valid session.');
       }
-      final row = rows.first as Map<String, dynamic>;
-      final status = row['status']?.toString() ?? 'active';
-      if (status == 'disabled' || status == 'suspended' || status == 'deactivated') {
-        return const ActionResult(ok: false, error: 'This account has been deactivated by Admin.');
-      }
-      if (!verifyPassword(cleanPass, row['password']?.toString() ?? '')) {
-        return const ActionResult(ok: false, error: 'Incorrect password. Please try again.');
-      }
-
-      final rawRole = row['role']?.toString() ?? '';
-      final assignedMatch = row['assigned_match']?.toString() ?? '';
-      final dual = assignedMatch.toLowerCase().contains('dual');
-
+      setSessionToken(token);
+      final u = data['user'] is Map<String, dynamic> ? data['user'] as Map<String, dynamic> : <String, dynamic>{};
       return ActionResult(
         ok: true,
         data: UserSession(
-          id: row['id']?.toString() ?? '',
-          username: row['username']?.toString() ?? cleanId,
-          name: row['name']?.toString() ?? 'User',
-          phone: row['phone']?.toString() ?? '',
-          role: parseRole(rawRole),
-          tournamentName: row['tournament_name']?.toString() ?? '',
-          assignedMatch: assignedMatch,
-          avatarUrl: row['avatar_url']?.toString(),
-          hasDualRole: dual,
+          id: u['id']?.toString() ?? '',
+          username: u['username']?.toString() ?? cleanId,
+          name: u['name']?.toString() ?? 'User',
+          phone: u['phone']?.toString() ?? '',
+          role: parseRole(u['role']?.toString()),
+          tournamentName: u['tournament_name']?.toString() ?? '',
+          assignedMatch: u['assigned_match']?.toString() ?? '',
+          avatarUrl: u['avatar_url']?.toString(),
+          hasDualRole: (u['assigned_match']?.toString() ?? '').toLowerCase().contains('dual'),
         ),
       );
-    } catch (e) {
-      return ActionResult(ok: false, error: 'Network error: $e');
+    } catch (_) {
+      return const ActionResult(ok: false, error: 'Network error. Please try again.');
     }
   }
 
@@ -118,79 +134,47 @@ class SupabaseService {
     required String email,
     required String phone,
     required String password,
-    required String roleChoice, // 'organizer' | 'team_manager' | 'both'
+    required String roleChoice,
   }) async {
     final cleanEmail = email.trim().toLowerCase();
     final digits = phone.replaceAll(RegExp(r'\D'), '');
-    if (name.trim().isEmpty || !cleanEmail.contains('@') || digits.length < 10 || password.trim().length < 6) {
-      return const ActionResult(ok: false, error: 'Fill valid Name, Email, 10-digit Mobile & 6+ char Password.');
+    if (name.trim().isEmpty || !cleanEmail.contains('@') || digits.length < 10 || password.trim().length < 8) {
+      return const ActionResult(ok: false, error: 'Fill valid Name, Email, 10-digit Mobile & 8+ character Password.');
     }
-
     try {
-      // Check duplicate email
-      final emailRes = await http.get(
-        Uri.parse('${SupabaseConfig.url}/rest/v1/organizer_managed_accounts?username=ilike.${Uri.encodeComponent(cleanEmail)}&select=id,status&limit=1'),
-        headers: _headers,
-      );
-      if (emailRes.statusCode == 200) {
-        final list = jsonDecode(emailRes.body);
-        if (list is List && list.isNotEmpty) {
-          final st = list.first['status']?.toString() ?? 'active';
-          if (st == 'disabled' || st == 'suspended') {
-            return const ActionResult(ok: false, error: 'This account was deactivated and cannot be re-registered.');
-          }
-          return const ActionResult(ok: false, error: 'Already Registered! This Email ID is already in use.');
-        }
-      }
-
-      // Check duplicate phone
-      final phoneRes = await http.get(
-        Uri.parse('${SupabaseConfig.url}/rest/v1/organizer_managed_accounts?phone=ilike.*${digits.substring(digits.length - 10)}*&select=id&limit=1'),
-        headers: _headers,
-      );
-      if (phoneRes.statusCode == 200) {
-        final list = jsonDecode(phoneRes.body);
-        if (list is List && list.isNotEmpty) {
-          return const ActionResult(ok: false, error: 'Already Registered! This mobile number is already in use.');
-        }
-      }
-
-      final dbRole = roleChoice == 'team_manager' ? 'team_manager' : 'organizer';
-      final isDual = roleChoice == 'both';
-      final insertRes = await http.post(
-        Uri.parse('${SupabaseConfig.url}/rest/v1/organizer_managed_accounts'),
-        headers: {..._headers, 'Prefer': 'return=representation'},
+      final res = await http.post(
+        Uri.parse('${SupabaseConfig.webBaseUrl}/api/auth/register'),
+        headers: const {'Content-Type': 'application/json'},
         body: jsonEncode({
-          'role': dbRole,
           'name': name.trim(),
-          'username': cleanEmail,
-          'password': hashPasswordSha256(password),
+          'email': cleanEmail,
           'phone': phone.trim(),
-          'organizer_name': name.trim(),
-          'tournament_name': '',
-          'assigned_match': isDual ? 'Dual Role (Organizer + Captain)' : 'Official',
-          'status': 'active',
+          'password': password,
+          'roleChoice': roleChoice,
         }),
       );
-      if (insertRes.statusCode >= 300) {
-        return ActionResult(ok: false, error: 'Registration failed: ${insertRes.body}');
+      final data = jsonDecode(res.body);
+      if (res.statusCode >= 300 || data is! Map<String, dynamic> || data['success'] != true) {
+        return ActionResult(ok: false, error: _apiError(res, 'Registration failed.'));
       }
-      final created = jsonDecode(insertRes.body);
-      final row = (created is List && created.isNotEmpty) ? created.first : <String, dynamic>{};
-
+      final token = data['sessionToken']?.toString();
+      if (token != null && token.isNotEmpty) setSessionToken(token);
+      final u = data['user'] is Map<String, dynamic> ? data['user'] as Map<String, dynamic> : <String, dynamic>{};
       return ActionResult(
         ok: true,
         data: UserSession(
-          id: row['id']?.toString() ?? cleanEmail,
-          username: cleanEmail,
-          name: name.trim(),
-          phone: phone.trim(),
-          role: parseRole(dbRole),
-          hasDualRole: isDual,
+          id: u['id']?.toString() ?? '',
+          username: u['username']?.toString() ?? cleanEmail,
+          name: u['name']?.toString() ?? name.trim(),
+          phone: u['phone']?.toString() ?? phone.trim(),
+          role: parseRole(u['role']?.toString()),
+          tournamentName: u['tournamentName']?.toString() ?? '',
+          assignedMatch: u['assignedMatch']?.toString() ?? '',
+          hasDualRole: u['hasDualRole'] == true,
         ),
       );
-    } catch (e) {
-      return ActionResult(ok: false, error: 'Network error: $e');
+    } catch (_) {
+      return const ActionResult(ok: false, error: 'Network error. Please try again.');
     }
   }
 
@@ -202,7 +186,7 @@ class SupabaseService {
     try {
       final res = await http.post(
         Uri.parse('${SupabaseConfig.webBaseUrl}/api/auth/otp'),
-        headers: {'Content-Type': 'application/json'},
+        headers: const {'Content-Type': 'application/json'},
         body: jsonEncode({
           'action': 'request',
           'purpose': purpose,
@@ -214,9 +198,9 @@ class SupabaseService {
       if (res.statusCode < 300 && data['success'] == true) {
         return const ActionResult(ok: true, data: true);
       }
-      return ActionResult(ok: false, error: data['error']?.toString() ?? data['message']?.toString() ?? 'Could not send OTP');
-    } catch (e) {
-      return ActionResult(ok: false, error: 'Network error: $e');
+      return ActionResult(ok: false, error: _apiError(res, 'Could not send OTP.'));
+    } catch (_) {
+      return const ActionResult(ok: false, error: 'Network error. Please try again.');
     }
   }
 
@@ -228,7 +212,7 @@ class SupabaseService {
     try {
       final res = await http.post(
         Uri.parse('${SupabaseConfig.webBaseUrl}/api/auth/otp'),
-        headers: {'Content-Type': 'application/json'},
+        headers: const {'Content-Type': 'application/json'},
         body: jsonEncode({
           'action': 'verify',
           'purpose': 'login',
@@ -238,6 +222,11 @@ class SupabaseService {
       );
       final data = jsonDecode(res.body);
       if (res.statusCode < 300 && data['success'] == true && data['user'] is Map) {
+        final token = data['sessionToken']?.toString();
+        if (token == null || token.isEmpty) {
+          return const ActionResult(ok: false, error: 'Server did not return a valid session.');
+        }
+        setSessionToken(token);
         final u = data['user'] as Map<String, dynamic>;
         return ActionResult(
           ok: true,
@@ -252,9 +241,9 @@ class SupabaseService {
           ),
         );
       }
-      return ActionResult(ok: false, error: data['error']?.toString() ?? data['message']?.toString() ?? 'Invalid or expired OTP');
-    } catch (e) {
-      return ActionResult(ok: false, error: 'Network error: $e');
+      return ActionResult(ok: false, error: _apiError(res, 'Invalid or expired OTP.'));
+    } catch (_) {
+      return const ActionResult(ok: false, error: 'Network error. Please try again.');
     }
   }
 
@@ -264,38 +253,28 @@ class SupabaseService {
     required String newPassword,
   }) async {
     final clean = identifier.trim().toLowerCase();
-    if (newPassword.trim().length < 6) {
-      return const ActionResult(ok: false, error: 'New password must be at least 6 characters.');
+    if (newPassword.trim().length < 8) {
+      return const ActionResult(ok: false, error: 'New password must be at least 8 characters.');
     }
     try {
       final res = await http.post(
         Uri.parse('${SupabaseConfig.webBaseUrl}/api/auth/otp'),
-        headers: {'Content-Type': 'application/json'},
+        headers: const {'Content-Type': 'application/json'},
         body: jsonEncode({
-          'action': 'verify',
+          'action': 'reset',
           'purpose': 'reset',
           'identifier': clean,
           'otp': code.trim(),
+          'newPassword': newPassword,
         }),
       );
       final data = jsonDecode(res.body);
       if (res.statusCode < 300 && data['success'] == true) {
-        final patchRes = await http.patch(
-          Uri.parse('${SupabaseConfig.url}/rest/v1/organizer_managed_accounts?username=ilike.${Uri.encodeComponent(clean)}'),
-          headers: _headers,
-          body: jsonEncode({
-            'password': hashPasswordSha256(newPassword.trim()),
-            'updated_at': DateTime.now().toIso8601String(),
-          }),
-        );
-        if (patchRes.statusCode < 300) {
-          return const ActionResult(ok: true, data: true);
-        }
-        return ActionResult(ok: false, error: 'OTP verified, but password update failed (${patchRes.statusCode})');
+        return const ActionResult(ok: true, data: true);
       }
-      return ActionResult(ok: false, error: data['error']?.toString() ?? data['message']?.toString() ?? 'Invalid or expired OTP');
-    } catch (e) {
-      return ActionResult(ok: false, error: 'Network error: $e');
+      return ActionResult(ok: false, error: _apiError(res, 'Password reset failed.'));
+    } catch (_) {
+      return const ActionResult(ok: false, error: 'Network error. Please try again.');
     }
   }
 
@@ -304,53 +283,57 @@ class SupabaseService {
     required String currentPassword,
     required String newPassword,
   }) async {
-    if (newPassword.trim().length < 6) {
-      return const ActionResult(ok: false, error: 'New password must be at least 6 characters.');
-    }
-    final check = await login(username, currentPassword);
-    if (!check.ok) {
-      return const ActionResult(ok: false, error: 'Current password is incorrect.');
+    if (newPassword.trim().length < 8) {
+      return const ActionResult(ok: false, error: 'New password must be at least 8 characters.');
     }
     try {
-      final res = await http.patch(
-        Uri.parse('${SupabaseConfig.url}/rest/v1/organizer_managed_accounts?username=ilike.${Uri.encodeComponent(username.trim())}'),
-        headers: _headers,
-        body: jsonEncode({
-          'password': hashPasswordSha256(newPassword.trim()),
-          'updated_at': DateTime.now().toIso8601String(),
-        }),
-      );
-      if (res.statusCode < 300) {
-        return const ActionResult(ok: true, data: true);
-      }
-      return ActionResult(ok: false, error: 'Failed to update password (${res.statusCode})');
-    } catch (e) {
-      return ActionResult(ok: false, error: 'Network error: $e');
+      final res = await _apiPost('/api/accounts/profile', {
+        'action': 'change_password',
+        'currentPassword': currentPassword,
+        'newPassword': newPassword,
+      });
+      if (res.statusCode < 300) return const ActionResult(ok: true, data: true);
+      return ActionResult(ok: false, error: _apiError(res, 'Could not update password.'));
+    } catch (_) {
+      return const ActionResult(ok: false, error: 'Network error. Please try again.');
     }
   }
 
   Future<UserSession?> syncSession(UserSession current) async {
-    if (current.username.isEmpty) return null;
+    final token = _sessionToken;
+    if (token == null || token.isEmpty) return null;
     try {
-      final res = await http.get(
-        Uri.parse(
-          '${SupabaseConfig.url}/rest/v1/organizer_managed_accounts?username=ilike.${Uri.encodeComponent(current.username)}&select=name,phone,avatar_url,tournament_name,assigned_match,status&limit=1',
-        ),
-        headers: _headers,
-      );
-      if (res.statusCode != 200) return null;
-      final rows = jsonDecode(res.body);
-      if (rows is! List || rows.isEmpty) return null;
-      final row = rows.first as Map<String, dynamic>;
+      final res = await _apiGet('/api/auth/session');
+      if (res.statusCode != 200) {
+        if (res.statusCode == 401 || res.statusCode == 403) setSessionToken(null);
+        return null;
+      }
+      final data = jsonDecode(res.body);
+      if (data is! Map<String, dynamic> || data['success'] == false) return null;
+      final u = data['user'] is Map<String, dynamic> ? data['user'] as Map<String, dynamic> : data;
       return current.copyWith(
-        name: row['name']?.toString() ?? current.name,
-        phone: row['phone']?.toString() ?? current.phone,
-        avatarUrl: row['avatar_url']?.toString() ?? current.avatarUrl,
-        tournamentName: row['tournament_name']?.toString() ?? current.tournamentName,
-        assignedMatch: row['assigned_match']?.toString() ?? current.assignedMatch,
+        name: u['name']?.toString() ?? current.name,
+        phone: u['phone']?.toString() ?? current.phone,
+        role: parseRole(u['role']?.toString()),
+        tournamentName: (u['tournamentName'] ?? u['tournament_name'])?.toString() ?? current.tournamentName,
+        assignedMatch: (u['assignedMatch'] ?? u['assigned_match'])?.toString() ?? current.assignedMatch,
+        avatarUrl: (u['avatarUrl'] ?? u['avatar_url'])?.toString() ?? current.avatarUrl,
       );
     } catch (_) {
       return null;
+    }
+  }
+
+  Future<void> logout() async {
+    try {
+      await http.delete(
+        Uri.parse('${SupabaseConfig.webBaseUrl}/api/auth/session'),
+        headers: apiHeaders,
+      );
+    } catch (_) {
+      // Local session is still cleared even if the network is unavailable.
+    } finally {
+      setSessionToken(null);
     }
   }
 
@@ -361,25 +344,19 @@ class SupabaseService {
     String? avatarUrl,
   }) async {
     try {
-      final patch = <String, dynamic>{
-        'name': name.trim(),
-        'phone': phone.trim(),
-        'updated_at': DateTime.now().toIso8601String(),
+      final body = <String, dynamic>{
+        if (name.trim().isNotEmpty) 'name': name.trim(),
+        if (phone.trim().isNotEmpty) 'phone': phone.trim(),
+        if (avatarUrl != null && avatarUrl.isNotEmpty) 'avatarUrl': avatarUrl,
       };
-      if (avatarUrl != null && avatarUrl.isNotEmpty) {
-        patch['avatar_url'] = avatarUrl;
+      if (body.isEmpty) {
+        return const ActionResult(ok: false, error: 'No profile changes supplied.');
       }
-      final res = await http.patch(
-        Uri.parse('${SupabaseConfig.url}/rest/v1/organizer_managed_accounts?username=ilike.${Uri.encodeComponent(username)}'),
-        headers: {..._headers, 'Prefer': 'return=representation'},
-        body: jsonEncode(patch),
-      );
-      if (res.statusCode >= 300) {
-        return ActionResult(ok: false, error: 'Failed (${res.statusCode}): ${res.body}');
-      }
-      return const ActionResult(ok: true, data: true);
-    } catch (e) {
-      return ActionResult(ok: false, error: 'Network error: $e');
+      final res = await _apiPatch('/api/accounts/profile', body);
+      if (res.statusCode < 300) return const ActionResult(ok: true, data: true);
+      return ActionResult(ok: false, error: _apiError(res, 'Could not update profile.'));
+    } catch (_) {
+      return const ActionResult(ok: false, error: 'Network error. Please try again.');
     }
   }
 
@@ -389,55 +366,31 @@ class SupabaseService {
     String folder = 'profiles',
   }) async {
     try {
-      final res = await http.post(
-        Uri.parse('${SupabaseConfig.webBaseUrl}/api/storage/upload'),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({
-          'fileName': fileName,
-          'mimeType': 'image/jpeg',
-          'folder': folder,
-          'base64Data': base64Data,
-        }),
-      );
+      final res = await _apiPost('/api/storage/upload', {
+        'fileName': fileName,
+        'mimeType': 'image/jpeg',
+        'folder': folder,
+        'base64Data': base64Data,
+      });
       final body = jsonDecode(res.body);
-      if (res.statusCode == 200 && body['success'] == true && body['url'] != null && body['url'].toString().startsWith('http')) {
+      if (res.statusCode == 200 && body['success'] == true && body['url'] != null) {
         return ActionResult(ok: true, data: body['url'].toString());
       }
-      // Direct fallback to Supabase Storage public 'media' bucket
-      final uniquePath = '$folder/${DateTime.now().millisecondsSinceEpoch}_$fileName';
-      final sbRes = await http.post(
-        Uri.parse('${SupabaseConfig.url}/storage/v1/object/media/$uniquePath'),
-        headers: {
-          'apikey': SupabaseConfig.anonKey,
-          'Authorization': 'Bearer ${SupabaseConfig.anonKey}',
-          'Content-Type': 'image/jpeg',
-          'x-upsert': 'true',
-        },
-        body: base64Decode(base64Data),
-      );
-      if (sbRes.statusCode < 300) {
-        return ActionResult(
-          ok: true,
-          data: '${SupabaseConfig.url}/storage/v1/object/public/media/$uniquePath',
-        );
-      }
-      if (body['url'] != null) {
-        return ActionResult(ok: true, data: body['url'].toString());
-      }
-      return ActionResult(ok: false, error: body['error']?.toString() ?? 'Upload failed');
-    } catch (e) {
-      return ActionResult(ok: false, error: 'Upload error: $e');
+      return ActionResult(ok: false, error: _apiError(res, 'Upload failed.'));
+    } catch (_) {
+      return const ActionResult(ok: false, error: 'Upload failed. Please try again.');
     }
   }
 
   // ==================== TOURNAMENTS ====================
 
   Future<List<TournamentModel>> fetchTournaments({bool includeDrafts = true}) async {
+    if (!SupabaseConfig.isConfigured) return [];
     try {
       final filter = includeDrafts ? '' : '&status=neq.draft';
       final res = await http.get(
         Uri.parse('${SupabaseConfig.url}/rest/v1/tournaments?select=*&order=created_at.desc$filter'),
-        headers: _headers,
+        headers: _publicHeaders,
       );
       if (res.statusCode != 200) return [];
       final list = jsonDecode(res.body);
@@ -480,19 +433,13 @@ class SupabaseService {
       final cleanSlug =
           '${name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-').replaceAll(RegExp(r'^-|-$'), '')}-${DateTime.now().millisecondsSinceEpoch.toString().substring(9)}';
       final today = DateTime.now().toIso8601String().split('T').first;
-      final isUuid = organizerId != null &&
-          RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$')
-              .hasMatch(organizerId);
       final normalizedBall = ballType == 'leather' ? 'leather_ball' : ballType;
       final normalizedMatchType = overs == 10 ? 'T10' : (overs == 20 ? 'T20' : 'CUSTOM');
-      final res = await http.post(
-        Uri.parse('${SupabaseConfig.url}/rest/v1/tournaments'),
-        headers: {..._headers, 'Prefer': 'return=representation'},
-        body: jsonEncode({
+      final res = await _apiPost('/api/tournaments/manage', {
+        'action': 'create',
+        'payload': {
           'name': name.trim(),
           'slug': cleanSlug,
-          'organizer_id': isUuid ? organizerId : '0c111111-1111-1111-1111-111111111111',
-          'locality_id': 'c1111111-1111-1111-1111-111111111111',
           'venue_name': venueName.trim(),
           'start_date': startDate.isEmpty ? today : startDate,
           'end_date': endDate.isEmpty ? today : endDate,
@@ -507,8 +454,8 @@ class SupabaseService {
           'overs': overs,
           'ball_type': normalizedBall,
           'team_limit': teamLimit,
-          if (bannerUrl != null && bannerUrl.isNotEmpty) 'banner_url': bannerUrl else if (logoUrl != null && logoUrl.isNotEmpty) 'banner_url': logoUrl,
-          if (logoUrl != null && logoUrl.isNotEmpty) 'logo_url': logoUrl else if (bannerUrl != null && bannerUrl.isNotEmpty) 'logo_url': bannerUrl,
+          if (bannerUrl != null && bannerUrl.isNotEmpty) 'banner_url': bannerUrl,
+          if (logoUrl != null && logoUrl.isNotEmpty) 'logo_url': logoUrl,
           'rules': rulesEn,
           'prize_details': {
             'first_prize': prizeFirst,
@@ -522,30 +469,29 @@ class SupabaseService {
             'last_man_batting': lastManBatting,
             'super_over_on_tie': superOverOnTie,
             'rules_hindi': rulesHi,
-            'approval_state': isAdmin ? 'approved' : 'pending_approval',
           },
           'description': '${name.trim()} at ${venueName.trim()}',
           'contact_number': contactNumber.trim(),
           'status': isAdmin ? 'registration_open' : 'draft',
           'registered_teams_count': 0,
-        }),
-      );
+        },
+      });
       if (res.statusCode >= 300) {
-        return ActionResult(ok: false, error: 'Failed (${res.statusCode}): ${res.body}');
+        return ActionResult(ok: false, error: _apiError(res, 'Could not create tournament.'));
       }
       return const ActionResult(ok: true, data: true);
-    } catch (e) {
-      return ActionResult(ok: false, error: 'Network error: $e');
+    } catch (_) {
+      return const ActionResult(ok: false, error: 'Network error. Please try again.');
     }
   }
 
   Future<bool> updateTournament(String id, Map<String, dynamic> patch) async {
     try {
-      final res = await http.patch(
-        Uri.parse('${SupabaseConfig.url}/rest/v1/tournaments?id=eq.${Uri.encodeComponent(id)}'),
-        headers: _headers,
-        body: jsonEncode({...patch, 'updated_at': DateTime.now().toIso8601String()}),
-      );
+      final res = await _apiPost('/api/tournaments/manage', {
+        'action': 'update',
+        'id': id,
+        'patch': patch,
+      });
       return res.statusCode < 300;
     } catch (_) {
       return false;
@@ -554,10 +500,7 @@ class SupabaseService {
 
   Future<bool> deleteTournament(String id) async {
     try {
-      final res = await http.delete(
-        Uri.parse('${SupabaseConfig.url}/rest/v1/tournaments?id=eq.${Uri.encodeComponent(id)}'),
-        headers: _headers,
-      );
+      final res = await _apiPost('/api/tournaments/manage', {'action': 'delete', 'id': id});
       return res.statusCode < 300;
     } catch (_) {
       return false;
@@ -566,10 +509,11 @@ class SupabaseService {
 
   Future<bool> deleteMatch(String id) async {
     try {
-      final res = await http.delete(
-        Uri.parse('${SupabaseConfig.url}/rest/v1/matches?id=eq.${Uri.encodeComponent(id)}'),
-        headers: _headers,
-      );
+      final res = await _apiPost('/api/entities/manage', {
+        'entity': 'matches',
+        'action': 'delete',
+        'id': id,
+      });
       return res.statusCode < 300;
     } catch (_) {
       return false;
@@ -579,15 +523,21 @@ class SupabaseService {
   // ==================== REGISTRATIONS ====================
 
   Future<List<RegistrationModel>> fetchRegistrations() async {
+    if (!SupabaseConfig.isConfigured) return [];
+    if (_sessionToken == null || _sessionToken!.isEmpty) return [];
     try {
-      final res = await http.get(
-        Uri.parse('${SupabaseConfig.url}/rest/v1/tournament_registrations?select=*&order=created_at.desc'),
-        headers: _headers,
-      );
+      final res = await _apiPost('/api/entities/manage', {
+        'entity': 'tournament_registrations',
+        'action': 'list',
+      });
       if (res.statusCode != 200) return [];
-      final list = jsonDecode(res.body);
+      final decoded = jsonDecode(res.body);
+      final list = decoded is Map<String, dynamic> ? decoded['data'] : null;
       if (list is! List) return [];
-      return list.map((e) => RegistrationModel.fromJson(e as Map<String, dynamic>)).toList();
+      return list
+          .whereType<Map<String, dynamic>>()
+          .map(RegistrationModel.fromJson)
+          .toList();
     } catch (_) {
       return [];
     }
@@ -606,23 +556,10 @@ class SupabaseService {
     List<Map<String, dynamic>> squad = const [],
   }) async {
     try {
-      final dupRes = await http.get(
-        Uri.parse(
-          '${SupabaseConfig.url}/rest/v1/tournament_registrations?select=id&tournament_id=eq.${Uri.encodeComponent(tournamentId)}&team_name=ilike.${Uri.encodeComponent(teamName.trim())}',
-        ),
-        headers: _headers,
-      );
-      if (dupRes.statusCode == 200) {
-        final dup = jsonDecode(dupRes.body);
-        if (dup is List && dup.isNotEmpty) {
-          return ActionResult(ok: false, error: 'Team "${teamName.trim()}" is already registered.');
-        }
-      }
-
-      final res = await http.post(
-        Uri.parse('${SupabaseConfig.url}/rest/v1/tournament_registrations'),
-        headers: {..._headers, 'Prefer': 'return=representation'},
-        body: jsonEncode({
+      final res = await _apiPost('/api/entities/manage', {
+        'entity': 'tournament_registrations',
+        'action': 'create',
+        'payload': {
           'tournament_id': tournamentId,
           'team_name': teamName.trim(),
           'captain_name': captainName.trim(),
@@ -631,23 +568,26 @@ class SupabaseService {
           'utr_number': utrNumber.trim(),
           'payment_method': paymentMethod,
           'amount_paid': amountPaid,
-          'payment_status': utrNumber.trim().isNotEmpty ? 'pending' : 'pay_on_ground',
           if (logoUrl != null && logoUrl.isNotEmpty) 'logo_url': logoUrl,
-          'status': 'pending_approval',
-          'squad': squad,
-        }),
-      );
+          'status': 'pending',
+          'payment_status': 'pending',
+        },
+      });
       if (res.statusCode >= 300) {
-        return ActionResult(ok: false, error: 'Failed (${res.statusCode}): ${res.body}');
+        return ActionResult(ok: false, error: _apiError(res, 'Could not register team.'));
       }
-      await syncSquadPlayersToDb(squad, cityVillage.trim());
+      final squadFailures = await syncSquadPlayersToDb(squad, cityVillage.trim());
+      if (squadFailures > 0) {
+        debugPrint('[registration] $squadFailures squad player(s) failed to sync; team registration was saved.');
+      }
       return const ActionResult(ok: true, data: true);
-    } catch (e) {
-      return ActionResult(ok: false, error: 'Network error: $e');
+    } catch (_) {
+      return const ActionResult(ok: false, error: 'Network error. Please try again.');
     }
   }
 
-  Future<void> syncSquadPlayersToDb(List<Map<String, dynamic>> squad, String city) async {
+  Future<int> syncSquadPlayersToDb(List<Map<String, dynamic>> squad, String city) async {
+    var failures = 0;
     for (final p in squad) {
       final name = p['name']?.toString().trim() ?? '';
       if (name.isEmpty) continue;
@@ -656,37 +596,12 @@ class SupabaseService {
       final bowl = p['bowling_style']?.toString() ?? 'None';
       final photo = p['photo_url']?.toString();
       try {
-        final existing = await http.get(
-          Uri.parse('${SupabaseConfig.url}/rest/v1/players?full_name=ilike.${Uri.encodeComponent(name)}&select=id&limit=1'),
-          headers: _headers,
-        );
-        if (existing.statusCode == 200) {
-          final rows = jsonDecode(existing.body);
-          if (rows is List && rows.isNotEmpty) {
-            final pid = rows.first['id']?.toString() ?? '';
-            if (pid.isNotEmpty) {
-              await http.patch(
-                Uri.parse('${SupabaseConfig.url}/rest/v1/players?id=eq.${Uri.encodeComponent(pid)}'),
-                headers: _headers,
-                body: jsonEncode({
-                  'playing_role': role,
-                  'batting_style': bat,
-                  'bowling_style': bowl,
-                  if (photo != null && photo.isNotEmpty) 'profile_photo_url': photo,
-                  if (city.isNotEmpty) 'city': city,
-                  'updated_at': DateTime.now().toIso8601String(),
-                }),
-              );
-            }
-            continue;
-          }
-        }
         final baseSlug = name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-').replaceAll(RegExp(r'^-|-$'), '');
         final slug = '${baseSlug.isEmpty ? 'player' : baseSlug}-${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}';
-        await http.post(
-          Uri.parse('${SupabaseConfig.url}/rest/v1/players'),
-          headers: _headers,
-          body: jsonEncode({
+        final res = await _apiPost('/api/entities/manage', {
+          'entity': 'players',
+          'action': 'create',
+          'payload': {
             'full_name': name,
             'slug': slug,
             'playing_role': role,
@@ -694,10 +609,18 @@ class SupabaseService {
             'bowling_style': bowl,
             if (photo != null && photo.isNotEmpty) 'profile_photo_url': photo,
             'city': city.isEmpty ? 'Local' : city,
-          }),
-        );
-      } catch (_) {}
+          },
+        });
+        if (res.statusCode >= 300) {
+          failures += 1;
+          debugPrint('[squad-sync] player "$name" could not be saved: HTTP ${res.statusCode}');
+        }
+      } catch (e) {
+        failures += 1;
+        debugPrint('[squad-sync] player "$name" sync error: $e');
+      }
     }
+    return failures;
   }
 
   Future<bool> updateRegistrationTeamAndSquad({
@@ -708,19 +631,22 @@ class SupabaseService {
     required List<Map<String, dynamic>> squad,
   }) async {
     try {
-      final res = await http.patch(
-        Uri.parse('${SupabaseConfig.url}/rest/v1/tournament_registrations?id=eq.${Uri.encodeComponent(id)}'),
-        headers: _headers,
-        body: jsonEncode({
+      final res = await _apiPost('/api/entities/manage', {
+        'entity': 'tournament_registrations',
+        'action': 'update',
+        'id': id,
+        'payload': {
           'team_name': teamName.trim(),
           'city_village': cityVillage.trim(),
           if (logoUrl != null && logoUrl.isNotEmpty) 'logo_url': logoUrl,
           'squad': squad,
-          'updated_at': DateTime.now().toIso8601String(),
-        }),
-      );
+        },
+      });
       if (res.statusCode < 300) {
-        await syncSquadPlayersToDb(squad, cityVillage.trim());
+        final failures = await syncSquadPlayersToDb(squad, cityVillage.trim());
+        if (failures > 0) {
+          debugPrint('[registration] $failures squad player(s) failed to sync after update.');
+        }
         return true;
       }
       return false;
@@ -730,25 +656,30 @@ class SupabaseService {
   }
 
   Future<bool> updateRegistrationStatus(String id, String status) async {
+    return updateRegistration(id, {'status': status});
+  }
+
+  Future<bool> updateRegistration(String id, Map<String, dynamic> patch) async {
     try {
-      final res = await http.patch(
-        Uri.parse('${SupabaseConfig.url}/rest/v1/tournament_registrations?id=eq.${Uri.encodeComponent(id)}'),
-        headers: _headers,
-        body: jsonEncode({'status': status}),
-      );
+      final res = await _apiPost('/api/entities/manage', {
+        'entity': 'tournament_registrations',
+        'action': 'update',
+        'id': id,
+        'payload': patch,
+      });
       return res.statusCode < 300;
     } catch (_) {
       return false;
     }
   }
 
-  Future<bool> updateRegistration(String id, Map<String, dynamic> patch) async {
+  Future<bool> deleteRegistration(String id) async {
     try {
-      final res = await http.patch(
-        Uri.parse('${SupabaseConfig.url}/rest/v1/tournament_registrations?id=eq.${Uri.encodeComponent(id)}'),
-        headers: _headers,
-        body: jsonEncode({...patch, 'updated_at': DateTime.now().toIso8601String()}),
-      );
+      final res = await _apiPost('/api/entities/manage', {
+        'entity': 'tournament_registrations',
+        'action': 'delete',
+        'id': id,
+      });
       return res.statusCode < 300;
     } catch (_) {
       return false;
@@ -757,24 +688,13 @@ class SupabaseService {
 
   // ==================== MATCHES & LIVE SCORING ====================
 
-  Future<bool> deleteRegistration(String id) async {
-    try {
-      final res = await http.delete(
-        Uri.parse('${SupabaseConfig.url}/rest/v1/tournament_registrations?id=eq.${Uri.encodeComponent(id)}'),
-        headers: _headers,
-      );
-      return res.statusCode < 300;
-    } catch (_) {
-      return false;
-    }
-  }
-
   Future<List<MatchModel>> fetchMatches() async {
+    if (!SupabaseConfig.isConfigured) return [];
     try {
       final results = await Future.wait([
-        http.get(Uri.parse('${SupabaseConfig.url}/rest/v1/matches?select=*&order=created_at.desc'), headers: _headers),
-        http.get(Uri.parse('${SupabaseConfig.url}/rest/v1/teams?select=id,name'), headers: _headers),
-        http.get(Uri.parse('${SupabaseConfig.url}/rest/v1/match_score_snapshots?select=*'), headers: _headers),
+        http.get(Uri.parse('${SupabaseConfig.url}/rest/v1/matches?select=*&order=created_at.desc'), headers: _publicHeaders),
+        http.get(Uri.parse('${SupabaseConfig.url}/rest/v1/teams?select=id,name'), headers: _publicHeaders),
+        http.get(Uri.parse('${SupabaseConfig.url}/rest/v1/match_score_snapshots?select=*'), headers: _publicHeaders),
       ]);
       if (results[0].statusCode != 200) return [];
       final mList = jsonDecode(results[0].body) as List<dynamic>;
@@ -807,13 +727,13 @@ class SupabaseService {
     }
   }
 
-  /// Lightweight single-match snapshot fetch for low-bandwidth live broadcast HUD
   Future<MatchModel?> fetchSingleMatchSnapshot(MatchModel current) async {
+    if (!SupabaseConfig.isConfigured) return null;
     try {
       final cb = DateTime.now().millisecondsSinceEpoch;
       final res = await http.get(
         Uri.parse('${SupabaseConfig.url}/rest/v1/match_score_snapshots?match_id=eq.${Uri.encodeComponent(current.id)}&select=snapshot,state&limit=1&_cb=$cb'),
-        headers: {..._headers, 'Cache-Control': 'no-cache, no-store', 'Pragma': 'no-cache'},
+        headers: {..._publicHeaders, 'Cache-Control': 'no-cache, no-store', 'Pragma': 'no-cache'},
       );
       if (res.statusCode != 200) return null;
       final list = jsonDecode(res.body);
@@ -851,22 +771,21 @@ class SupabaseService {
     }
   }
 
-  /// Fetch raw snapshot map for detailed broadcast overlay (batter runs/balls, bowler wickets/runs)
   Future<Map<String, dynamic>?> fetchRawScoreSnapshot(String matchId) async {
+    if (!SupabaseConfig.isConfigured) return null;
     try {
       final cb = DateTime.now().millisecondsSinceEpoch;
       final res = await http.get(
         Uri.parse('${SupabaseConfig.url}/rest/v1/match_score_snapshots?match_id=eq.${Uri.encodeComponent(matchId)}&select=snapshot,state&limit=1&_cb=$cb'),
-        headers: {..._headers, 'Cache-Control': 'no-cache, no-store', 'Pragma': 'no-cache'},
+        headers: {..._publicHeaders, 'Cache-Control': 'no-cache, no-store', 'Pragma': 'no-cache'},
       );
       if (res.statusCode != 200) return null;
       final list = jsonDecode(res.body);
       if (list is! List || list.isEmpty) return null;
       final row = list.first as Map<String, dynamic>;
-      final snap = row['snapshot'] is Map<String, dynamic>
+      return row['snapshot'] is Map<String, dynamic>
           ? row['snapshot'] as Map<String, dynamic>
           : (row['state'] is Map<String, dynamic> ? row['state'] as Map<String, dynamic> : null);
-      return snap;
     } catch (_) {
       return null;
     }
@@ -875,30 +794,35 @@ class SupabaseService {
   Future<String?> _resolveOrCreateTeamId(String teamName) async {
     final clean = teamName.trim();
     if (clean.isEmpty) return null;
+    if (SupabaseConfig.isConfigured) {
+      try {
+        final found = await http.get(
+          Uri.parse('${SupabaseConfig.url}/rest/v1/teams?name=ilike.${Uri.encodeComponent(clean)}&select=id&limit=1'),
+          headers: _publicHeaders,
+        );
+        if (found.statusCode == 200) {
+          final list = jsonDecode(found.body);
+          if (list is List && list.isNotEmpty) return list.first['id']?.toString();
+        }
+      } catch (_) {}
+    }
     try {
-      final found = await http.get(
-        Uri.parse('${SupabaseConfig.url}/rest/v1/teams?name=ilike.${Uri.encodeComponent(clean)}&select=id&limit=1'),
-        headers: _headers,
-      );
-      if (found.statusCode == 200) {
-        final list = jsonDecode(found.body);
-        if (list is List && list.isNotEmpty) return list.first['id']?.toString();
-      }
       final short = clean.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).map((w) => w[0]).join().toUpperCase();
       final slug = '${clean.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-')}-${DateTime.now().millisecondsSinceEpoch.toString().substring(9)}';
-      final created = await http.post(
-        Uri.parse('${SupabaseConfig.url}/rest/v1/teams'),
-        headers: {..._headers, 'Prefer': 'return=representation'},
-        body: jsonEncode({
+      final created = await _apiPost('/api/entities/manage', {
+        'entity': 'teams',
+        'action': 'create',
+        'payload': {
           'name': clean,
           'short_name': short.isEmpty ? 'TM' : short.substring(0, short.length > 4 ? 4 : short.length),
           'slug': slug,
           'city': 'Local Ground',
-        }),
-      );
+        },
+      });
       if (created.statusCode < 300) {
         final rows = jsonDecode(created.body);
-        if (rows is List && rows.isNotEmpty) return rows.first['id']?.toString();
+        final data = rows is Map<String, dynamic> ? rows['data'] : null;
+        if (data is Map<String, dynamic>) return data['id']?.toString();
       }
     } catch (_) {}
     return null;
@@ -921,11 +845,11 @@ class SupabaseService {
     }
     try {
       var nextMatchNumber = matchNumber ?? 1;
-      if (matchNumber == null) {
+      if (matchNumber == null && SupabaseConfig.isConfigured) {
         try {
           final existingRes = await http.get(
             Uri.parse('${SupabaseConfig.url}/rest/v1/matches?tournament_id=eq.${Uri.encodeComponent(tournamentId)}&select=match_number&order=match_number.desc&limit=1'),
-            headers: _headers,
+            headers: _publicHeaders,
           );
           if (existingRes.statusCode == 200) {
             final rows = jsonDecode(existingRes.body);
@@ -954,10 +878,10 @@ class SupabaseService {
         _resolveOrCreateTeamId(teamB),
       ]);
       final normalizedType = overs == 10 ? 'T10' : (overs == 20 ? 'T20' : 'CUSTOM');
-      final res = await http.post(
-        Uri.parse('${SupabaseConfig.url}/rest/v1/matches'),
-        headers: {..._headers, 'Prefer': 'return=representation'},
-        body: jsonEncode({
+      final res = await _apiPost('/api/entities/manage', {
+        'entity': 'matches',
+        'action': 'create',
+        'payload': {
           'tournament_id': tournamentId,
           'match_number': nextMatchNumber,
           if (teamIds[0] != null) 'team_a_id': teamIds[0],
@@ -973,30 +897,33 @@ class SupabaseService {
             'youtube_stream_url': cleanYt,
             'youtube_live_url': cleanYt,
           },
-        }),
-      );
+        },
+      });
       if (res.statusCode >= 300) {
-        return ActionResult(ok: false, error: 'Failed (${res.statusCode}): ${res.body}');
+        return ActionResult(ok: false, error: _apiError(res, 'Could not create match.'));
       }
       return const ActionResult(ok: true, data: true);
-    } catch (e) {
-      return ActionResult(ok: false, error: 'Network error: $e');
+    } catch (_) {
+      return const ActionResult(ok: false, error: 'Network error. Please try again.');
     }
   }
 
   Future<bool> updateMatch(String id, Map<String, dynamic> patch) async {
     try {
-      final res = await http.patch(
-        Uri.parse('${SupabaseConfig.url}/rest/v1/matches?id=eq.${Uri.encodeComponent(id)}'),
-        headers: _headers,
-        body: jsonEncode({...patch, 'updated_at': DateTime.now().toIso8601String()}),
-      );
+      final res = await _apiPost('/api/entities/manage', {
+        'entity': 'matches',
+        'action': 'update',
+        'id': id,
+        'payload': patch,
+      });
       return res.statusCode < 300;
     } catch (_) {
       return false;
     }
   }
 
+  /// Records the result of a physical, manual toss. A saved toss is required
+  /// before scoring; corrections require a reason and are audited server-side.
   Future<bool> recordMatchToss({
     required String matchId,
     required String tossWinnerTeamId,
@@ -1006,45 +933,69 @@ class SupabaseService {
     String? previousDecision,
     String? correctionReason,
   }) async {
-    final nowIso = DateTime.now().toUtc().toIso8601String();
-    var ok = await updateMatch(matchId, {
-      'toss_winner_team_id': tossWinnerTeamId,
-      'toss_decision': tossDecision,
-      'toss_recorded_by': recordedBy,
-      'toss_recorded_at': nowIso,
-      'status': 'in_progress',
-    });
-    if (!ok) {
-      ok = await updateMatch(matchId, {
-        'toss_winner_team_id': tossWinnerTeamId,
-        'toss_decision': tossDecision,
-        'status': 'in_progress',
+    try {
+      final res = await _apiPost('/api/scoring', {
+        'action': 'record_toss',
+        'matchId': matchId,
+        'winnerTeamId': tossWinnerTeamId,
+        'decision': tossDecision,
+        if (correctionReason != null && correctionReason.trim().isNotEmpty)
+          'reason': correctionReason.trim(),
       });
+      return res.statusCode < 300;
+    } catch (_) {
+      return false;
     }
-    if (ok &&
-        correctionReason != null &&
-        correctionReason.trim().isNotEmpty &&
-        previousWinnerTeamId != null &&
-        previousWinnerTeamId.isNotEmpty) {
-      try {
-        await http.post(
-          Uri.parse('${SupabaseConfig.url}/rest/v1/toss_audit_logs'),
-          headers: _headers,
-          body: jsonEncode({
-            'match_id': matchId,
-            'previous_winner_team_id': previousWinnerTeamId,
-            'previous_decision': previousDecision,
-            'new_winner_team_id': tossWinnerTeamId,
-            'new_decision': tossDecision,
-            'changed_by': recordedBy,
-            'reason': correctionReason.trim(),
-          }),
-        );
-      } catch (_) {}
-    }
-    return ok;
   }
 
+  Future<bool> completeMatch({
+    required String matchId,
+    required String winnerTeamName,
+    required String winMargin,
+    int winnerRuns = 0,
+    int loserRuns = 0,
+    double winnerOversDecimal = 0,
+    double loserOversDecimal = 0,
+    List<Map<String, dynamic>> playerUpdates = const [],
+  }) async {
+    try {
+      final res = await _apiPost('/api/scoring', {
+        'action': 'complete_match',
+        'matchId': matchId,
+        'winnerTeamName': winnerTeamName,
+        'winMargin': winMargin,
+        'winnerRuns': winnerRuns,
+        'loserRuns': loserRuns,
+        'winnerOversDecimal': winnerOversDecimal,
+        'loserOversDecimal': loserOversDecimal,
+        'playerUpdates': playerUpdates,
+      });
+      return res.statusCode < 300;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> recordWalkover({
+    required String matchId,
+    required String winnerTeamName,
+    String reason = 'opponent withdrew',
+  }) async {
+    try {
+      final res = await _apiPost('/api/scoring', {
+        'action': 'record_walkover',
+        'matchId': matchId,
+        'winnerTeamName': winnerTeamName,
+        'reason': reason,
+      });
+      return res.statusCode < 300;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Legacy career-stat helpers are intentionally no-ops. Match completion now
+  /// updates standings and career stats atomically through /api/scoring.
   Future<void> recordMatchPlayerStats({
     required String strikerName,
     String nonStrikerName = '',
@@ -1052,84 +1003,14 @@ class SupabaseService {
     required int teamRuns,
     int nonStrikerRuns = 0,
     required int teamWickets,
-  }) async {
-    final names = <String>{
-      if (strikerName.trim().isNotEmpty && strikerName != 'Batter 1' && strikerName != 'Striker') strikerName.trim(),
-      if (nonStrikerName.trim().isNotEmpty && nonStrikerName != 'Batter 2' && nonStrikerName != 'Non-Striker') nonStrikerName.trim(),
-      if (bowlerName.trim().isNotEmpty && bowlerName != 'Bowler 1' && bowlerName != 'Bowler') bowlerName.trim(),
-    };
-    for (final name in names) {
-      try {
-        final res = await http.get(
-          Uri.parse('${SupabaseConfig.url}/rest/v1/players?full_name=ilike.${Uri.encodeComponent(name)}&select=id,matches,runs,wickets&limit=1'),
-          headers: _headers,
-        );
-        if (res.statusCode == 200) {
-          final rows = jsonDecode(res.body);
-          if (rows is List && rows.isNotEmpty) {
-            final row = rows.first as Map<String, dynamic>;
-            final pid = row['id']?.toString() ?? '';
-            if (pid.isNotEmpty) {
-              final curM = (row['matches'] as num?)?.toInt() ?? 0;
-              final curR = (row['runs'] as num?)?.toInt() ?? 0;
-              final curW = (row['wickets'] as num?)?.toInt() ?? 0;
-              final addRuns = name == strikerName.trim()
-                  ? teamRuns
-                  : (name == nonStrikerName.trim() ? nonStrikerRuns : 0);
-              await http.patch(
-                Uri.parse('${SupabaseConfig.url}/rest/v1/players?id=eq.${Uri.encodeComponent(pid)}'),
-                headers: _headers,
-                body: jsonEncode({
-                  'matches': curM + 1,
-                  if (addRuns > 0) 'runs': curR + addRuns,
-                  if (name == bowlerName.trim() && teamWickets > 0) 'wickets': curW + teamWickets,
-                  'updated_at': DateTime.now().toIso8601String(),
-                }),
-              );
-            }
-          }
-        }
-      } catch (_) {}
-    }
-  }
+  }) async {}
 
   Future<void> updateTeamResultStats({
     required String winnerName,
     required String loserName,
-  }) async {
-    for (final entry in [(winnerName, true), (loserName, false)]) {
-      final tName = entry.$1.trim();
-      final isWin = entry.$2;
-      if (tName.isEmpty) continue;
-      try {
-        final res = await http.get(
-          Uri.parse('${SupabaseConfig.url}/rest/v1/teams?name=ilike.${Uri.encodeComponent(tName)}&select=id,matches_played,matches_won,matches_lost&limit=1'),
-          headers: _headers,
-        );
-        if (res.statusCode == 200) {
-          final rows = jsonDecode(res.body);
-          if (rows is List && rows.isNotEmpty) {
-            final row = rows.first as Map<String, dynamic>;
-            final tid = row['id']?.toString() ?? '';
-            if (tid.isNotEmpty) {
-              await http.patch(
-                Uri.parse('${SupabaseConfig.url}/rest/v1/teams?id=eq.${Uri.encodeComponent(tid)}'),
-                headers: _headers,
-                body: jsonEncode({
-                  'matches_played': ((row['matches_played'] as num?)?.toInt() ?? 0) + 1,
-                  if (isWin) 'matches_won': ((row['matches_won'] as num?)?.toInt() ?? 0) + 1,
-                  if (!isWin) 'matches_lost': ((row['matches_lost'] as num?)?.toInt() ?? 0) + 1,
-                  'updated_at': DateTime.now().toIso8601String(),
-                }),
-              );
-            }
-          }
-        }
-      } catch (_) {}
-    }
-  }
+  }) async {}
 
-  Future<void> insertBallEvent({
+  Future<bool> insertBallEvent({
     required String matchId,
     required int innings,
     required int legalBalls,
@@ -1139,31 +1020,31 @@ class SupabaseService {
     required bool isWicket,
     required bool isLegal,
     required String commentary,
+    String? idempotencyKey,
   }) async {
     try {
-      const nilUuid = '00000000-0000-0000-0000-000000000000';
-      await http.post(
-        Uri.parse('${SupabaseConfig.url}/rest/v1/match_ball_events'),
-        headers: _headers,
-        body: jsonEncode({
-          'match_id': matchId,
+      final key = (idempotencyKey != null && idempotencyKey.trim().isNotEmpty)
+          ? idempotencyKey.trim()
+          : '$matchId-$innings-$legalBalls-${DateTime.now().microsecondsSinceEpoch}';
+      final res = await _apiPost('/api/scoring', {
+        'action': 'record_event',
+        'matchId': matchId,
+        'event': {
           'innings': innings,
-          'over_number': legalBalls ~/ 6,
-          'ball_number_in_over': (legalBalls % 6) + 1,
-          'bowler_id': nilUuid,
-          'striker_id': nilUuid,
-          'non_striker_id': nilUuid,
+          'legal_balls': legalBalls,
           'runs_bat': runsBat,
           'extra_type': extraType,
           'extra_runs': extraRuns,
           'is_wicket': isWicket,
           'is_legal_delivery': isLegal,
           'commentary': commentary,
-          'timestamp': DateTime.now().toIso8601String(),
-          'idempotency_key': '${matchId}_${innings}_${legalBalls}_${DateTime.now().microsecondsSinceEpoch}',
-        }),
-      );
-    } catch (_) {}
+          'idempotency_key': key,
+        },
+      });
+      return res.statusCode < 300;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<bool> syncScoreSnapshot({
@@ -1205,76 +1086,68 @@ class SupabaseService {
       final rrr = (runsNeeded != null && ballsRemaining > 0)
           ? double.parse(((runsNeeded * 6.0) / ballsRemaining).toStringAsFixed(2))
           : 0.0;
-      final res = await http.post(
-        Uri.parse('${SupabaseConfig.url}/rest/v1/match_score_snapshots?on_conflict=match_id'),
-        headers: {..._headers, 'Prefer': 'resolution=merge-duplicates'},
-        body: jsonEncode({
+      final res = await _apiPost('/api/scoring', {
+        'action': 'save_snapshot',
+        'matchId': matchId,
+        'snapshot': {
           'match_id': matchId,
-          'snapshot': {
-            'match_id': matchId,
-            'current_innings': innings,
-            'batting_team_id': '',
-            'batting_team_name': battingTeam,
-            'bowling_team_id': '',
-            'bowling_team_name': bowlingTeam,
-            'total_runs': runs,
-            'total_wickets': wickets,
-            'legal_balls': balls,
-            'overs_formatted': oversFormatted,
-            'max_overs': maxOvers,
-            'current_run_rate': crr,
-            'is_free_hit': isFreeHit,
-            'batting_card': battingCard,
-            'bowling_card': bowlingCard,
-            if (yetToBat.isNotEmpty) 'yet_to_bat': yetToBat,
-            if (innings1Card != null) 'innings_1_card': innings1Card,
-            if (targetRuns != null) ...{
-              'target_runs': targetRuns,
-              'runs_needed': runsNeeded,
-              'balls_remaining': ballsRemaining,
-              'required_run_rate': rrr,
-            },
-            'current_striker': {
-              'player_id': '',
-              'player_name': striker,
-              'runs': strikerRuns,
-              'balls': strikerBalls,
-              'fours': strikerFours,
-              'sixes': strikerSixes,
-              'strike_rate': strikerBalls > 0 ? double.parse(((strikerRuns * 100) / strikerBalls).toStringAsFixed(1)) : 0,
-            },
-            'current_non_striker': {
-              'player_id': '',
-              'player_name': nonStriker,
-              'runs': nonStrikerRuns,
-              'balls': nonStrikerBalls,
-              'fours': nonStrikerFours,
-              'sixes': nonStrikerSixes,
-              'strike_rate': nonStrikerBalls > 0 ? double.parse(((nonStrikerRuns * 100) / nonStrikerBalls).toStringAsFixed(1)) : 0,
-            },
-            'current_bowler': {
-              'player_id': '',
-              'player_name': bowler,
-              'overs_formatted': '${bowlerBalls ~/ 6}.${bowlerBalls % 6}',
-              'legal_balls': bowlerBalls,
-              'maidens': 0,
-              'runs_conceded': bowlerRuns,
-              'wickets': bowlerWickets,
-              'economy': bowlerBalls > 0 ? double.parse(((bowlerRuns * 6) / bowlerBalls).toStringAsFixed(2)) : crr,
-            },
-            'partnership': {'runs': runs, 'balls': balls},
-            'recent_balls': recentBalls,
-            'status': 'in_progress',
-            'last_updated': DateTime.now().toIso8601String(),
+          'current_innings': innings,
+          'batting_team_id': '',
+          'batting_team_name': battingTeam,
+          'bowling_team_id': '',
+          'bowling_team_name': bowlingTeam,
+          'total_runs': runs,
+          'total_wickets': wickets,
+          'legal_balls': balls,
+          'overs_formatted': oversFormatted,
+          'max_overs': maxOvers,
+          'current_run_rate': crr,
+          'is_free_hit': isFreeHit,
+          'batting_card': battingCard,
+          'bowling_card': bowlingCard,
+          if (yetToBat.isNotEmpty) 'yet_to_bat': yetToBat,
+          if (innings1Card != null) 'innings_1_card': innings1Card,
+          if (targetRuns != null) ...{
+            'target_runs': targetRuns,
+            'runs_needed': runsNeeded,
+            'balls_remaining': ballsRemaining,
+            'required_run_rate': rrr,
           },
-          'updated_at': DateTime.now().toIso8601String(),
-        }),
-      );
-      if (res.statusCode < 300) {
-        await updateMatch(matchId, {'status': 'in_progress'});
-        return true;
-      }
-      return false;
+          'current_striker': {
+            'player_id': '',
+            'player_name': striker,
+            'runs': strikerRuns,
+            'balls': strikerBalls,
+            'fours': strikerFours,
+            'sixes': strikerSixes,
+            'strike_rate': strikerBalls > 0 ? double.parse(((strikerRuns * 100) / strikerBalls).toStringAsFixed(1)) : 0,
+          },
+          'current_non_striker': {
+            'player_id': '',
+            'player_name': nonStriker,
+            'runs': nonStrikerRuns,
+            'balls': nonStrikerBalls,
+            'fours': nonStrikerFours,
+            'sixes': nonStrikerSixes,
+            'strike_rate': nonStrikerBalls > 0 ? double.parse(((nonStrikerRuns * 100) / nonStrikerBalls).toStringAsFixed(1)) : 0,
+          },
+          'current_bowler': {
+            'player_id': '',
+            'player_name': bowler,
+            'overs_formatted': '${bowlerBalls ~/ 6}.${bowlerBalls % 6}',
+            'legal_balls': bowlerBalls,
+            'maidens': 0,
+            'runs_conceded': bowlerRuns,
+            'wickets': bowlerWickets,
+            'economy': bowlerBalls > 0 ? double.parse(((bowlerRuns * 6) / bowlerBalls).toStringAsFixed(2)) : crr,
+          },
+          'partnership': {'runs': runs, 'balls': balls},
+          'recent_balls': recentBalls,
+          'status': 'in_progress',
+          'last_updated': DateTime.now().toIso8601String(),
+        },
+      });
+      return res.statusCode < 300;
     } catch (_) {
       return false;
     }
@@ -1283,10 +1156,11 @@ class SupabaseService {
   // ==================== TEAMS, PLAYERS & ACCOUNTS ====================
 
   Future<List<TeamModel>> fetchTeams() async {
+    if (!SupabaseConfig.isConfigured) return [];
     try {
       final res = await http.get(
         Uri.parse('${SupabaseConfig.url}/rest/v1/teams?select=*&order=matches_won.desc'),
-        headers: _headers,
+        headers: _publicHeaders,
       );
       if (res.statusCode != 200) return [];
       final list = jsonDecode(res.body);
@@ -1298,10 +1172,11 @@ class SupabaseService {
   }
 
   Future<List<PlayerModel>> fetchPlayers() async {
+    if (!SupabaseConfig.isConfigured) return [];
     try {
       final res = await http.get(
         Uri.parse('${SupabaseConfig.url}/rest/v1/players?select=*&order=runs.desc'),
-        headers: _headers,
+        headers: _publicHeaders,
       );
       if (res.statusCode != 200) return [];
       final list = jsonDecode(res.body);
@@ -1314,12 +1189,10 @@ class SupabaseService {
 
   Future<List<ManagedAccountModel>> fetchManagedAccounts() async {
     try {
-      final res = await http.get(
-        Uri.parse('${SupabaseConfig.url}/rest/v1/organizer_managed_accounts?select=*&order=created_at.desc'),
-        headers: _headers,
-      );
+      final res = await _apiGet('/api/accounts/manage');
       if (res.statusCode != 200) return [];
-      final list = jsonDecode(res.body);
+      final data = jsonDecode(res.body);
+      final list = data is Map<String, dynamic> ? data['accounts'] : null;
       if (list is! List) return [];
       return list.whereType<Map<String, dynamic>>().map(ManagedAccountModel.fromJson).toList();
     } catch (_) {
@@ -1336,69 +1209,39 @@ class SupabaseService {
     required String assignedMatch,
   }) async {
     final cleanEmail = email.trim().toLowerCase();
-    final digits = phone.replaceAll(RegExp(r'\D'), '');
-    if (name.trim().isEmpty || !cleanEmail.contains('@') || password.trim().length < 6) {
-      return const ActionResult(ok: false, error: 'Enter scorer name, valid email & 6+ char password.');
+    if (name.trim().isEmpty || !cleanEmail.contains('@') || password.trim().length < 8) {
+      return const ActionResult(ok: false, error: 'Enter scorer name, valid email & 8+ character password.');
     }
-
     try {
-      final dupRes = await http.get(
-        Uri.parse('${SupabaseConfig.url}/rest/v1/organizer_managed_accounts?username=ilike.${Uri.encodeComponent(cleanEmail)}&select=id,status&limit=1'),
-        headers: _headers,
-      );
-      if (dupRes.statusCode == 200) {
-        final dup = jsonDecode(dupRes.body);
-        if (dup is List && dup.isNotEmpty) {
-          return const ActionResult(
-            ok: false,
-            error: 'Already Registered! This Email ID is already used by an Organizer or Account.',
-          );
-        }
-      }
-
-      if (digits.length >= 10) {
-        final phoneRes = await http.get(
-          Uri.parse('${SupabaseConfig.url}/rest/v1/organizer_managed_accounts?phone=ilike.*${digits.substring(digits.length - 10)}*&select=id&limit=1'),
-          headers: _headers,
-        );
-        if (phoneRes.statusCode == 200) {
-          final pDup = jsonDecode(phoneRes.body);
-          if (pDup is List && pDup.isNotEmpty) {
-            return const ActionResult(ok: false, error: 'Already Registered! Mobile number already in use.');
-          }
-        }
-      }
-
-      final res = await http.post(
-        Uri.parse('${SupabaseConfig.url}/rest/v1/organizer_managed_accounts'),
-        headers: {..._headers, 'Prefer': 'return=representation'},
-        body: jsonEncode({
-          'role': 'scorer',
-          'name': name.trim(),
-          'username': cleanEmail,
-          'password': hashPasswordSha256(password),
-          'phone': phone.trim(),
-          'tournament_name': tournamentName.trim(),
-          'assigned_match': assignedMatch.trim().isEmpty ? 'All Tournament Matches' : assignedMatch.trim(),
-          'status': 'active',
-        }),
-      );
+      final res = await _apiPost('/api/accounts/manage', {
+        'action': 'create',
+        'role': 'scorer',
+        'name': name.trim(),
+        'username': cleanEmail,
+        'password': password,
+        'phone': phone.trim(),
+        'tournamentName': tournamentName.trim(),
+        'assignedMatch': assignedMatch.trim().isEmpty ? 'All Tournament Matches' : assignedMatch.trim(),
+      });
       if (res.statusCode >= 300) {
-        return ActionResult(ok: false, error: 'Failed (${res.statusCode}): ${res.body}');
+        return ActionResult(ok: false, error: _apiError(res, 'Could not create scorer account.'));
       }
       return const ActionResult(ok: true, data: true);
-    } catch (e) {
-      return ActionResult(ok: false, error: 'Network error: $e');
+    } catch (_) {
+      return const ActionResult(ok: false, error: 'Network error. Please try again.');
     }
   }
 
   Future<bool> updateAccount(String id, Map<String, dynamic> patch) async {
     try {
-      final res = await http.patch(
-        Uri.parse('${SupabaseConfig.url}/rest/v1/organizer_managed_accounts?id=eq.${Uri.encodeComponent(id)}'),
-        headers: _headers,
-        body: jsonEncode({...patch, 'updated_at': DateTime.now().toIso8601String()}),
-      );
+      final action = patch.containsKey('role')
+          ? 'role'
+          : (patch.containsKey('status') ? 'status' : 'update');
+      final res = await _apiPost('/api/accounts/manage', {
+        'action': action,
+        'id': id,
+        ...patch,
+      });
       return res.statusCode < 300;
     } catch (_) {
       return false;
@@ -1407,10 +1250,7 @@ class SupabaseService {
 
   Future<bool> deleteAccount(String id) async {
     try {
-      final res = await http.delete(
-        Uri.parse('${SupabaseConfig.url}/rest/v1/organizer_managed_accounts?id=eq.${Uri.encodeComponent(id)}'),
-        headers: _headers,
-      );
+      final res = await _apiPost('/api/accounts/manage', {'action': 'delete', 'id': id});
       return res.statusCode < 300;
     } catch (_) {
       return false;
@@ -1419,17 +1259,15 @@ class SupabaseService {
 
   Future<List<Map<String, dynamic>>> fetchLedgerEntries() async {
     try {
-      final res = await http.get(
-        Uri.parse('${SupabaseConfig.url}/rest/v1/platform_settings?key=eq.host_ledger_entries&select=value&limit=1'),
-        headers: _headers,
-      );
+      final res = await _apiPost('/api/entities/manage', {
+        'entity': 'platform_settings',
+        'action': 'get_setting',
+        'key': 'organizer_ledger_expenses',
+      });
       if (res.statusCode == 200) {
-        final rows = jsonDecode(res.body);
-        if (rows is List && rows.isNotEmpty && rows.first['value'] is List) {
-          return (rows.first['value'] as List)
-              .whereType<Map<String, dynamic>>()
-              .toList();
-        }
+        final data = jsonDecode(res.body);
+        final value = data is Map<String, dynamic> ? data['data'] : null;
+        if (value is List) return value.whereType<Map<String, dynamic>>().toList();
       }
     } catch (_) {}
     return [];
@@ -1437,13 +1275,12 @@ class SupabaseService {
 
   Future<bool> saveLedgerEntries(List<Map<String, dynamic>> entries) async {
     try {
-      final res = await http.post(
-        Uri.parse('${SupabaseConfig.url}/rest/v1/platform_settings?on_conflict=key'),
-        headers: {..._headers, 'Prefer': 'resolution=merge-duplicates'},
-        body: jsonEncode([
-          {'key': 'host_ledger_entries', 'value': entries},
-        ]),
-      );
+      final res = await _apiPost('/api/entities/manage', {
+        'entity': 'platform_settings',
+        'action': 'save_setting',
+        'key': 'organizer_ledger_expenses',
+        'value': entries,
+      });
       return res.statusCode < 300;
     } catch (_) {
       return false;
@@ -1451,16 +1288,13 @@ class SupabaseService {
   }
 
   Future<List<Map<String, dynamic>>> fetchEmailLogs() async {
+    if (_sessionToken == null || _sessionToken!.isEmpty) return [];
     try {
-      final res = await http.get(
-        Uri.parse('${SupabaseConfig.url}/rest/v1/email_message_logs?select=*&order=created_at.desc&limit=20'),
-        headers: _headers,
-      );
+      final res = await _apiGet('/api/admin/logs');
       if (res.statusCode == 200) {
-        final rows = jsonDecode(res.body);
-        if (rows is List) {
-          return rows.whereType<Map<String, dynamic>>().toList();
-        }
+        final decoded = jsonDecode(res.body);
+        final rows = decoded is Map<String, dynamic> ? decoded['emailLogs'] : null;
+        if (rows is List) return rows.whereType<Map<String, dynamic>>().toList();
       }
     } catch (_) {}
     return [];
@@ -1468,58 +1302,46 @@ class SupabaseService {
 
   Future<ActionResult<bool>> sendTestEmail(String toEmail) async {
     try {
-      final res = await http.post(
-        Uri.parse('${SupabaseConfig.webBaseUrl}/api/notifications/send-email'),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({
-          'to': toEmail.trim(),
-          'subject': 'CricketMitra Email Webhook Test 🏏',
-          'title': 'Email Webhook Active!',
-          'message': 'Your new script.new Google Apps Script webhook is connected and delivering emails from CricketMitra.',
-          'matchUrl': SupabaseConfig.webBaseUrl,
-        }),
-      );
+      final res = await _apiPost('/api/notifications/send-email', {
+        'to': toEmail.trim(),
+        'subject': 'CricketMitra Email Webhook Test 🏏',
+        'title': 'Email Webhook Active!',
+        'message': 'Your Google Apps Script webhook is connected and delivering emails from CricketMitra.',
+        'matchUrl': SupabaseConfig.webBaseUrl,
+      });
       final data = jsonDecode(res.body);
       final ok = res.statusCode < 300 && data['success'] == true;
       return ActionResult(
         ok: ok,
         data: ok,
-        error: ok ? null : (data['error']?.toString() ?? 'Email send failed'),
+        error: ok ? null : _apiError(res, 'Email send failed.'),
       );
-    } catch (e) {
-      return ActionResult(ok: false, error: 'Network error: $e');
+    } catch (_) {
+      return const ActionResult(ok: false, error: 'Network error. Please try again.');
     }
   }
 
-  Future<void> deleteLastBallEvent(String matchId) async {
+  Future<bool> deleteLastBallEvent(String matchId, {String? idempotencyKey}) async {
     try {
-      final res = await http.get(
-        Uri.parse('${SupabaseConfig.url}/rest/v1/match_ball_events?match_id=eq.${Uri.encodeComponent(matchId)}&select=id&order=created_at.desc&limit=1'),
-        headers: _headers,
-      );
-      if (res.statusCode == 200) {
-        final rows = jsonDecode(res.body);
-        if (rows is List && rows.isNotEmpty) {
-          final bid = rows.first['id']?.toString() ?? '';
-          if (bid.isNotEmpty) {
-            await http.delete(
-              Uri.parse('${SupabaseConfig.url}/rest/v1/match_ball_events?id=eq.${Uri.encodeComponent(bid)}'),
-              headers: _headers,
-            );
-          }
-        }
-      }
-    } catch (_) {}
+      final res = await _apiPost('/api/scoring', {
+        'action': 'delete_last_event',
+        'matchId': matchId,
+        if (idempotencyKey != null && idempotencyKey.trim().isNotEmpty)
+          'idempotencyKey': idempotencyKey.trim(),
+      });
+      return res.statusCode < 300;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<List<Map<String, dynamic>>> fetchAuditLogs() async {
+    if (_sessionToken == null || _sessionToken!.isEmpty) return [];
     try {
-      final res = await http.get(
-        Uri.parse('${SupabaseConfig.url}/rest/v1/audit_logs?select=*&order=created_at.desc&limit=15'),
-        headers: _headers,
-      );
+      final res = await _apiGet('/api/admin/logs');
       if (res.statusCode == 200) {
-        final rows = jsonDecode(res.body);
+        final decoded = jsonDecode(res.body);
+        final rows = decoded is Map<String, dynamic> ? decoded['auditLogs'] : null;
         if (rows is List) return rows.whereType<Map<String, dynamic>>().toList();
       }
     } catch (_) {}

@@ -1,24 +1,34 @@
 import { NextResponse } from 'next/server';
+import { getServerSession } from '../../../../lib/serverSession';
+import { adminHeaders, getSupabaseAdminConfig, readSupabaseError, serverError } from '../../../../lib/apiAuth';
 
-function getSupabaseConfig() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !key) return null;
-  return { url, key };
-}
+const MAX_THUMBNAIL_BYTES = 2 * 1024 * 1024;
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json();
+    const session = getServerSession(req);
+    if (!session || !['admin', 'organizer', 'scorer'].includes(session.role)) {
+      return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
+    }
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== 'object') {
+      return NextResponse.json({ success: false, error: 'Invalid JSON body' }, { status: 400 });
+    }
     const broadcastId = String(body?.broadcastId || '').trim();
     const imageBase64 = String(body?.imageBase64 || '').trim();
-    const mimeType = String(body?.mimeType || 'image/jpeg').trim();
+    const mimeType = String(body?.mimeType || 'image/jpeg').trim().toLowerCase();
 
-    if (!broadcastId || !imageBase64) {
-      return NextResponse.json(
-        { success: false, error: 'broadcastId and imageBase64 are required' },
-        { status: 400 }
-      );
+    if (!broadcastId || !/^[A-Za-z0-9_-]{6,}$/.test(broadcastId) || !imageBase64) {
+      return NextResponse.json({ success: false, error: 'A valid broadcastId and imageBase64 are required' }, { status: 400 });
+    }
+    if (!['image/jpeg', 'image/png'].includes(mimeType)) {
+      return NextResponse.json({ success: false, error: 'Thumbnail must be JPEG or PNG' }, { status: 400 });
+    }
+
+    const cleanBase64 = imageBase64.includes(',') ? imageBase64.split(',').pop() || '' : imageBase64;
+    const imageBuffer = Buffer.from(cleanBase64, 'base64');
+    if (imageBuffer.length === 0 || imageBuffer.length > MAX_THUMBNAIL_BYTES) {
+      return NextResponse.json({ success: false, error: 'Thumbnail exceeds 2 MB limit' }, { status: 400 });
     }
 
     const clientId = process.env.GOOGLE_CLIENT_ID || process.env.YOUTUBE_CLIENT_ID;
@@ -26,29 +36,18 @@ export async function POST(req: Request) {
     if (!clientId || !clientSecret) {
       return NextResponse.json({ success: false, error: 'Google OAuth not configured' }, { status: 503 });
     }
-
-    const cfg = getSupabaseConfig();
-    if (!cfg) {
-      return NextResponse.json({ success: false, error: 'Database not configured' }, { status: 500 });
-    }
-
-    const headers = {
-      apikey: cfg.key,
-      Authorization: `Bearer ${cfg.key}`,
-      'Content-Type': 'application/json',
-    };
+    const cfg = getSupabaseAdminConfig();
+    if (!cfg) return NextResponse.json({ success: false, error: 'Database not configured' }, { status: 500 });
 
     const tokRowRes = await fetch(
       `${cfg.url}/rest/v1/platform_settings?key=eq.youtube_oauth_tokens&select=value&limit=1`,
-      { headers, cache: 'no-store' }
+      { headers: adminHeaders(cfg), cache: 'no-store' }
     );
-    const tokRows = tokRowRes.ok ? await tokRowRes.json() : [];
+    if (!tokRowRes.ok) return NextResponse.json({ success: false, error: await readSupabaseError(tokRowRes, 'youtube/thumbnail token') }, { status: 502 });
+    const tokRows = await tokRowRes.json();
     const refreshToken = Array.isArray(tokRows) && tokRows[0]?.value?.refresh_token;
     if (!refreshToken) {
-      return NextResponse.json(
-        { success: false, error: 'YouTube channel not connected yet.' },
-        { status: 401 }
-      );
+      return NextResponse.json({ success: false, error: 'YouTube channel not connected yet.' }, { status: 401 });
     }
 
     const refreshRes = await fetch('https://oauth2.googleapis.com/token', {
@@ -67,34 +66,21 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, error: 'YouTube token expired.' }, { status: 401 });
     }
 
-    const cleanBase64 = imageBase64.includes(',') ? imageBase64.split(',').pop() || '' : imageBase64;
-    const imageBuffer = Buffer.from(cleanBase64, 'base64');
-
     const uploadRes = await fetch(
       `https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId=${encodeURIComponent(broadcastId)}`,
       {
         method: 'POST',
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          'Content-Type': mimeType === 'image/png' ? 'image/png' : 'image/jpeg',
-        },
+        headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': mimeType },
         body: imageBuffer,
       }
     );
-
     const uploadData = await uploadRes.json().catch(() => ({}));
     if (!uploadRes.ok) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: uploadData?.error?.message || 'Failed to upload YouTube thumbnail (verify YouTube account is enabled for custom thumbnails).',
-        },
-        { status: 502 }
-      );
+      console.error('[youtube/thumbnail] upload failed', uploadRes.status);
+      return NextResponse.json({ success: false, error: 'Failed to upload YouTube thumbnail.' }, { status: 502 });
     }
-
     return NextResponse.json({ success: true, items: uploadData?.items || [] });
-  } catch (err: any) {
-    return NextResponse.json({ success: false, error: err?.message || 'Thumbnail upload failed' }, { status: 500 });
+  } catch (err: unknown) {
+    return serverError('youtube/thumbnail', err);
   }
 }

@@ -9,6 +9,8 @@ import {
   NotificationStatus,
 } from '@cricketmitra/shared';
 import { buildCricketMitraEmailHtml } from './emailTemplate';
+import { adminHeaders, getSupabaseAdminConfig } from './apiAuth';
+import { getSiteUrl } from './siteConfig';
 
 export interface AppNotificationPayload {
   eventType:
@@ -120,7 +122,7 @@ export class NotificationEngine {
             id: `job-email-${Date.now()}-${Math.random().toString(36).substr(2, 6)}`,
             channel: 'email',
             recipient: recipient.email,
-            status: 'sent', // Delivered via configured SMTP/Resend
+            status: 'pending', // Queued only; delivery is performed by an external worker/API
             idempotencyKey,
             payload: {
               title: payload.title,
@@ -168,7 +170,7 @@ export class NotificationEngine {
   }
 }
 
-export const OFFICIAL_SENDER_EMAIL = 'cricketmitraofficial@gmail.com';
+export const OFFICIAL_SENDER_EMAIL = (process.env.FROM_EMAIL || 'cricketmitraofficial@gmail.com').trim();
 
 async function logEmailDeliveryToSupabase(params: {
   recipientEmail: string;
@@ -176,18 +178,15 @@ async function logEmailDeliveryToSupabase(params: {
   status: 'sent' | 'failed';
   providerMessageId?: string;
 }) {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !key) return;
+  const cfg = getSupabaseAdminConfig();
+  if (!cfg) return;
   try {
-    await fetch(`${url}/rest/v1/email_message_logs`, {
+    await fetch(`${cfg.url}/rest/v1/email_message_logs`, {
       method: 'POST',
-      headers: {
-        apikey: key,
-        Authorization: `Bearer ${key}`,
+      headers: adminHeaders(cfg, {
         'Content-Type': 'application/json',
         Prefer: 'return=minimal',
-      },
+      }),
       body: JSON.stringify({
         recipient_email: params.recipientEmail,
         subject: params.subject.slice(0, 200),
@@ -195,8 +194,8 @@ async function logEmailDeliveryToSupabase(params: {
         provider_message_id: params.providerMessageId || null,
       }),
     });
-  } catch {
-    // Non-blocking audit log
+  } catch (err: unknown) {
+    console.error('[NotificationEngine] email log write failed:', err instanceof Error ? err.message : 'unknown');
   }
 }
 
@@ -212,7 +211,8 @@ export async function sendEmailViaGoogleAppsScript(params: {
   matchUrl?: string;
 }): Promise<{ success: boolean; error?: string; remainingDailyQuota?: number }> {
   const webhookUrl = process.env.GOOGLE_APPS_SCRIPT_WEBHOOK_URL;
-  if (!webhookUrl || webhookUrl.includes('YOUR_DEPLOYED_SCRIPT_ID')) {
+  const webhookSecret = process.env.GOOGLE_APPS_SCRIPT_SECRET;
+  if (!webhookUrl || webhookUrl.includes('YOUR_DEPLOYED_SCRIPT_ID') || !webhookSecret) {
     await logEmailDeliveryToSupabase({
       recipientEmail: params.to,
       subject: params.subject,
@@ -221,12 +221,12 @@ export async function sendEmailViaGoogleAppsScript(params: {
     });
     return {
       success: false,
-      error: 'GOOGLE_APPS_SCRIPT_WEBHOOK_URL is not configured.',
+      error: 'Email delivery is not configured on the server.',
     };
   }
 
   try {
-    const targetUrl = params.matchUrl || 'https://cricketmitra.vercel.app';
+    const targetUrl = params.matchUrl || getSiteUrl();
     const htmlBody = buildCricketMitraEmailHtml({
       title: params.title,
       message: params.message,
@@ -242,7 +242,7 @@ export async function sendEmailViaGoogleAppsScript(params: {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        secret: process.env.GOOGLE_APPS_SCRIPT_SECRET || undefined,
+        secret: webhookSecret,
         to: params.to,
         subject: params.subject,
         title: params.title,
@@ -268,22 +268,22 @@ export async function sendEmailViaGoogleAppsScript(params: {
       status: ok ? 'sent' : 'failed',
       providerMessageId: ok
         ? `gas_quota_${result.remainingDailyQuota ?? 'ok'}`
-        : String(result.error || 'gas_error').slice(0, 120),
+        : 'provider_error',
     });
     return {
       success: ok,
-      error: result.error,
+      error: ok ? undefined : 'Email provider rejected the request.',
       remainingDailyQuota: typeof result.remainingDailyQuota === 'number' ? result.remainingDailyQuota : undefined,
     };
-  } catch (err: any) {
-    console.error('[NotificationEngine] Google Apps Script webhook error:', err);
+  } catch (err: unknown) {
+    console.error('[NotificationEngine] Google Apps Script webhook error:', err instanceof Error ? err.message : 'unknown');
     await logEmailDeliveryToSupabase({
       recipientEmail: params.to,
       subject: params.subject,
       status: 'failed',
-      providerMessageId: String(err?.message || 'network_error').slice(0, 120),
+      providerMessageId: 'network_error',
     });
-    return { success: false, error: err.message };
+    return { success: false, error: 'Email delivery failed.' };
   }
 }
 

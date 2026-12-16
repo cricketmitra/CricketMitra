@@ -15,9 +15,11 @@ export default function YouTubeLiveBroadcastPlayer({
   match,
   snapshot,
 }: YouTubeLiveBroadcastPlayerProps) {
-  const storageKey = `cricketmitra_yt_${match.id}`;
-  const [streamInput, setStreamInput] = useState(match.youtube_stream_url || '');
-  const [savedUrl, setSavedUrl] = useState(match.youtube_stream_url || '');
+  const extraMatch = match as typeof match & { youtube_live_url?: string | null };
+  const initialUrl = match.youtube_stream_url || extraMatch.youtube_live_url || '';
+  const [streamInput, setStreamInput] = useState(initialUrl);
+  const [savedUrl, setSavedUrl] = useState(initialUrl);
+  const [streamError, setStreamError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [copiedOverlay, setCopiedOverlay] = useState(false);
 
@@ -33,51 +35,35 @@ export default function YouTubeLiveBroadcastPlayer({
   };
 
   useEffect(() => {
-    if (match.youtube_stream_url) {
-      setSavedUrl(match.youtube_stream_url);
-      setStreamInput(match.youtube_stream_url);
-      return;
-    }
-    try {
-      const stored = localStorage.getItem(storageKey);
-      if (stored) {
-        setSavedUrl(stored);
-        setStreamInput(stored);
-      }
-    } catch {
-      // Ignore storage errors
-    }
-  }, [storageKey, match.youtube_stream_url]);
+    const url = match.youtube_stream_url || extraMatch.youtube_live_url || '';
+    setSavedUrl(url);
+    setStreamInput(url);
+  }, [match.youtube_stream_url, match]);
 
   const embedUrl = getYouTubeEmbedUrl(savedUrl);
 
   const handleSaveStream = async () => {
     const trimmed = streamInput.trim();
-    if (!trimmed) {
-      setSavedUrl('');
-      try {
-        localStorage.removeItem(storageKey);
-      } catch {
-        // Ignore
-      }
-      await updateMatchStreamUrl(match.id, null);
-      setEditing(false);
+    setStreamError(null);
+    if (trimmed && !getYouTubeEmbedUrl(trimmed)) {
+      setStreamError('Please enter a valid YouTube live URL.');
       return;
     }
-    if (getYouTubeEmbedUrl(trimmed)) {
-      setSavedUrl(trimmed);
-      try {
-        localStorage.setItem(storageKey, trimmed);
-      } catch {
-        // Ignore
-      }
-      await updateMatchStreamUrl(match.id, trimmed);
-      setEditing(false);
+    const ok = await updateMatchStreamUrl(match.id, trimmed || null);
+    if (!ok) {
+      setStreamError('Could not save stream link. Sign in as the assigned scorer or admin.');
+      return;
     }
+    setSavedUrl(trimmed);
+    setEditing(false);
   };
 
   return (
     <div className="bg-[#0b1f19] rounded-3xl overflow-hidden border-2 border-emerald-800 shadow-xl text-white">
+      {/* streamError displayed below */}
+      {streamError && (
+        <div className="px-4 py-2 bg-red-950 text-red-200 text-xs font-bold">{streamError}</div>
+      )}
       {/* Top Broadcast Bar */}
       <div className="px-4 py-2.5 bg-[#102D24] border-b border-emerald-800/80 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-xs font-black">

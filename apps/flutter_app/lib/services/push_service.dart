@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import '../core/supabase_config.dart';
+import 'supabase_service.dart';
 
 @pragma('vm:entry-point')
 Future<void> _firebaseBgHandler(RemoteMessage message) async {
@@ -25,6 +26,8 @@ class PushService {
 
   static Future<void> init({String? userId}) async {
     if (_initialized) return;
+    final token = SupabaseService.instance.sessionToken;
+    if (token == null || token.isEmpty) return;
     _initialized = true;
     try {
       await Firebase.initializeApp();
@@ -55,20 +58,15 @@ class PushService {
 
   static Future<void> _saveTokenToSupabase(String token, {String? userId}) async {
     try {
+      final session = SupabaseService.instance.sessionToken;
+      if (session == null || session.isEmpty) return;
       await http.post(
-        Uri.parse('${SupabaseConfig.url}/rest/v1/user_devices'),
+        Uri.parse('${SupabaseConfig.webBaseUrl}/api/notifications/device'),
         headers: {
-          'apikey': SupabaseConfig.anonKey,
-          'Authorization': 'Bearer ${SupabaseConfig.anonKey}',
           'Content-Type': 'application/json',
-          'Prefer': 'resolution=merge-duplicates',
+          'Authorization': 'Bearer $session',
         },
-        body: jsonEncode({
-          'fcm_token': token,
-          'platform': 'android',
-          if (userId != null && userId.isNotEmpty) 'user_id': userId,
-          'updated_at': DateTime.now().toIso8601String(),
-        }),
+        body: jsonEncode({'token': token, 'platform': 'android'}),
       );
     } catch (_) {}
   }

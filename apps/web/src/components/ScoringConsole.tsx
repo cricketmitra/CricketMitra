@@ -12,7 +12,7 @@ import {
   createSuperOverConfig,
   calculatePlayerMVPPoints,
 } from '@cricketmitra/shared';
-import { updateScoreSnapshot, completeMatchAndStandingsInDb, supabase, isSupabaseConfigured } from '../lib/supabaseClient';
+import { updateScoreSnapshot, completeMatchAndStandingsInDb, updateMatchStreamUrl } from '../lib/supabaseClient';
 import {
   Wifi,
   WifiOff,
@@ -39,6 +39,36 @@ import {
 import Link from 'next/link';
 import { getCurrentSession, UserSession } from '../lib/authService';
 
+async function postScoring(payload: Record<string, unknown>): Promise<{ ok: boolean; data?: any; error?: string }> {
+  try {
+    const res = await fetch('/api/scoring', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const json = await res.json().catch(() => null);
+    if (!res.ok || json?.success === false) {
+      return { ok: false, error: json?.error || `Request failed (${res.status})` };
+    }
+    return { ok: true, data: json?.data };
+  } catch {
+    return { ok: false, error: 'Network request failed' };
+  }
+}
+
+function createUuid(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  }
+  throw new Error('Secure random UUID support is required');
+}
+
 interface ScoringConsoleProps {
   initialSnapshot: MatchScoreSnapshot;
 }
@@ -57,9 +87,9 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
   const [showTossModal, setShowTossModal] = useState(false);
   const [tossWinner, setTossWinner] = useState(initialSnapshot.batting_team_name);
   const [tossDecision, setTossDecision] = useState<'bat' | 'bowl'>('bat');
-  const [tossCoinSide, setTossCoinSide] = useState<'HEADS' | 'TAILS' | null>(null);
+  const [tossReason, setTossReason] = useState('');
+  const [tossSaving, setTossSaving] = useState(false);
   const [showDlsModal, setShowDlsModal] = useState(false);
-  const [dlsTargetPreview, setDlsTargetPreview] = useState<number | null>(null);
   const [dlsOversLost, setDlsOversLost] = useState('4');
   const [ballAuditLog, setBallAuditLog] = useState<string[]>([]);
   const [showMvpModal, setShowMvpModal] = useState(false);
@@ -80,56 +110,19 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
   const [deliveryTag, setDeliveryTag] = useState<'Yorker' | 'Bouncer' | 'Slower' | 'Overthrow' | null>(null);
   const [lastActionMessage, setLastActionMessage] = useState<string>('Console ready for scoring');
 
-  // Load initialized match data from local storage only if newer than server snapshot
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const saved = localStorage.getItem(`cricketmitra_match_${initialSnapshot.match_id}`);
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          if (
-            parsed &&
-            parsed.batting_team_name &&
-            (!initialSnapshot.last_updated ||
-              new Date(parsed.last_updated || 0).getTime() >
-                new Date(initialSnapshot.last_updated).getTime())
-          ) {
-            setSnapshot(parsed);
-            setHistory([parsed]);
-          }
-        }
-      } catch (e) {}
-      try {
-        const xiRaw = localStorage.getItem('cricketmitra_locked_xi');
-        if (xiRaw) {
-          const xiParsed = JSON.parse(xiRaw);
-          if (Array.isArray(xiParsed?.players)) {
-            setLockedPlayers(xiParsed.players);
-          }
-        }
-      } catch {
-        // ignore
-      }
-    }
-  }, [initialSnapshot.match_id, initialSnapshot.last_updated]);
+  // Server snapshot is authoritative; no localStorage score cache is loaded.
 
-  // Real-time browser Online/Offline listener + auto-flush queued balls
+  // Browser online/offline listener: offline scoring is not persisted locally.
   useEffect(() => {
     if (typeof window === 'undefined') return;
     setIsOnline(navigator.onLine);
     const handleOnline = () => {
       setIsOnline(true);
-      setPendingSyncCount((prev) => {
-        if (prev > 0) {
-          updateScoreSnapshot(snapshot.match_id, snapshot);
-          setLastActionMessage(`✅ Back Online! Synced ${prev} queued ball(s) to cloud.`);
-        }
-        return 0;
-      });
+      setLastActionMessage('Back online. Any unsaved ball must be recorded again.');
     };
     const handleOffline = () => {
       setIsOnline(false);
-      setLastActionMessage('🟡 Offline Mode — Balls are saved locally & queued for sync.');
+      setLastActionMessage('Offline: scoring is paused because ball saves require a live connection.');
     };
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
@@ -137,10 +130,14 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
     };
-  }, [snapshot]);
+  }, []);
 
   // Submit scoring delivery
-  const handleScoreBall = (runsBat: number, isWicket = false, overrideExtra?: ExtraType) => {
+  const handleScoreBall = async (runsBat: number, isWicket = false, overrideExtra?: ExtraType) => {
+    if (!isOnline) {
+      setLastActionMessage('Offline: ball not saved. Reconnect to score this delivery.');
+      return;
+    }
     const activeExtra = overrideExtra ?? extraType;
     const isLegal = activeExtra !== 'wide' && activeExtra !== 'no_ball' && activeExtra !== 'penalty';
     const isByeOrLegBye = activeExtra === 'bye' || activeExtra === 'leg_bye';
@@ -151,7 +148,8 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
     // and wides they live in `extra_runs`.
     const extraRunsForEvent =
       activeExtra === 'none' || activeExtra === 'no_ball' ? 0 : runsBat;
-    const eventId = `evt-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+    const eventId = createUuid();
+    const idempotencyKey = createUuid();
 
     const event: BallEventInput = {
       id: eventId,
@@ -170,7 +168,7 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
       dismissed_player_id: isWicket ? snapshot.current_striker.player_id : undefined,
       is_legal_delivery: isLegal,
       timestamp: new Date().toISOString(),
-      idempotency_key: `idemp-${eventId}`,
+      idempotency_key: `idemp-${idempotencyKey}`,
     };
 
     const result = applyBallEvent(snapshot, event);
@@ -193,9 +191,13 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
           }
         : result.nextState;
 
+    const saved = await updateScoreSnapshot(snapshot.match_id, nextState);
+    if (!saved) {
+      setLastActionMessage('Could not save ball to server (check toss recorded, scorer assignment and connection). Ball not recorded.');
+      return;
+    }
     setHistory((prev) => [...prev, snapshot]);
     setSnapshot(nextState);
-    updateScoreSnapshot(snapshot.match_id, nextState);
 
     // Reset extras selection
     setExtraType('none');
@@ -224,7 +226,7 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
       const winnerId = battingWon ? nextState.batting_team_id : nextState.bowling_team_id;
       const loserId = battingWon ? nextState.bowling_team_id : nextState.batting_team_id;
       const firstInningsRuns = nextState.target_runs ? nextState.target_runs - 1 : 0;
-      completeMatchAndStandingsInDb({
+      void completeMatchAndStandingsInDb({
         matchId: nextState.match_id,
         winnerTeamId: winnerId,
         loserTeamId: loserId,
@@ -249,7 +251,9 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
             wickets: nextState.current_bowler.wickets,
           },
         ],
-      }).catch(() => {});
+      }).then((ok) => {
+        if (!ok) setLastActionMessage('Match finished locally, but server completion/standings sync failed. Retry Finish Match.');
+      });
     } else if (result.isOverComplete) {
       setLastActionMessage('🔔 Over Completed! Please select the next bowler.');
       setPlayerEditTarget('bowler');
@@ -264,48 +268,56 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
 
     setBallAuditLog((prev) => [`${nextState.overs_formatted} ov: ${result.commentary}`, ...prev].slice(0, 6));
 
-    if (!isOnline) {
-      setPendingSyncCount((c) => c + 1);
-    }
   };
 
-  // Undo Last Ball (with confirmation & audit log)
-  const handleUndo = () => {
+  // Undo Last Ball (server-persisted snapshot revert)
+  const handleUndo = async () => {
     if (history.length <= 1) return;
-    if (typeof window !== 'undefined' && !window.confirm('Undo the last recorded ball? This will revert the score and update the live scorecard.')) {
+    if (typeof window !== 'undefined' && !window.confirm('Undo the last recorded ball? This will revert the server score snapshot and update the live scorecard.')) {
       return;
     }
     const previousSnapshot: MatchScoreSnapshot = {
       ...history[history.length - 1],
       last_updated: new Date().toISOString(),
     };
+    const ok = await updateScoreSnapshot(snapshot.match_id, previousSnapshot);
+    if (!ok) {
+      setLastActionMessage('Undo failed: could not save reverted snapshot to server.');
+      return;
+    }
     setHistory((prev) => prev.slice(0, -1));
     setSnapshot(previousSnapshot);
-    updateScoreSnapshot(snapshot.match_id, previousSnapshot);
     setBallAuditLog((prev) => [`↩️ UNDO applied at ${previousSnapshot.overs_formatted} ov`, ...prev].slice(0, 6));
     setLastActionMessage('Last ball reverted successfully (Undo)');
   };
 
   const handleManualSyncNow = async () => {
+    if (!isOnline) {
+      setLastActionMessage('Cannot sync while offline.');
+      return;
+    }
     setSyncingNow(true);
-    await updateScoreSnapshot(snapshot.match_id, snapshot);
+    const ok = await updateScoreSnapshot(snapshot.match_id, snapshot);
     setSyncingNow(false);
-    setIsOnline(true);
     setPendingSyncCount(0);
-    setLastActionMessage('✅ Live scorecard synced to Supabase!');
+    setLastActionMessage(ok ? 'Live scorecard synced to server.' : 'Sync failed: check connection and scoring permissions.');
   };
 
   // Swap striker and non-striker manually
-  const handleManualStrikeSwap = () => {
+  const handleManualStrikeSwap = async () => {
     const swappedState: MatchScoreSnapshot = {
       ...snapshot,
       current_striker: snapshot.current_non_striker,
       current_non_striker: snapshot.current_striker,
       last_updated: new Date().toISOString(),
     };
+    const ok = await updateScoreSnapshot(snapshot.match_id, swappedState);
+    if (!ok) {
+      setLastActionMessage('Could not save strike swap to server.');
+      return;
+    }
     setHistory((prev) => [...prev, snapshot]);
     setSnapshot(swappedState);
-    updateScoreSnapshot(snapshot.match_id, swappedState);
     setLastActionMessage('Strike swapped manually between batsmen');
   };
 
@@ -470,7 +482,9 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
             </button>
 
             <button
-              onClick={() => setIsOnline(!isOnline)}
+              type="button"
+              disabled
+              title="Connection status is detected from the browser"
               className={`flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-full border ${
                 isOnline
                   ? 'bg-emerald-950 text-emerald-300 border-emerald-700'
@@ -478,7 +492,7 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
               }`}
             >
               {isOnline ? <Wifi size={14} /> : <WifiOff size={14} />}
-              <span>{isOnline ? 'Online Sync' : 'Offline Mode (SQLite)'}</span>
+              <span>{isOnline ? 'Online' : 'Offline (not saving)'}</span>
             </button>
 
             <button
@@ -572,22 +586,30 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
+                  onClick={async () => {
                     if (!confirm(`Start 2nd Innings? Target will be ${snapshot.total_runs + 1} runs.`)) return;
-                    setSnapshot((prev) => ({
-                      ...prev,
+                    const secondInnings: MatchScoreSnapshot = {
+                      ...snapshot,
                       current_innings: 2,
-                      target_runs: prev.total_runs + 1,
-                      batting_team_id: prev.bowling_team_id,
-                      batting_team_name: prev.bowling_team_name,
-                      bowling_team_id: prev.batting_team_id,
-                      bowling_team_name: prev.batting_team_name,
+                      target_runs: snapshot.total_runs + 1,
+                      batting_team_id: snapshot.bowling_team_id,
+                      batting_team_name: snapshot.bowling_team_name,
+                      bowling_team_id: snapshot.batting_team_id,
+                      bowling_team_name: snapshot.batting_team_name,
                       total_runs: 0,
                       total_wickets: 0,
                       legal_balls: 0,
                       overs_formatted: '0.0',
                       recent_balls: [],
-                    }));
+                      last_updated: new Date().toISOString(),
+                    };
+                    const ok = await updateScoreSnapshot(snapshot.match_id, secondInnings);
+                    if (!ok) {
+                      setLastActionMessage('Could not start 2nd innings on server.');
+                      return;
+                    }
+                    setHistory((prev) => [...prev, snapshot]);
+                    setSnapshot(secondInnings);
                     setLastActionMessage(`2nd Innings Started! Target: ${snapshot.total_runs + 1}`);
                     setPlayerEditTarget('striker');
                     setPlayerNameInput('');
@@ -620,7 +642,7 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
                         ? snapshot.max_overs
                         : Math.max(0.1, snapshot.legal_balls / 6),
                     });
-                    alert(ok ? 'Match completed & Points Table/NRR updated!' : 'Match marked completed locally.');
+                    alert(ok ? 'Match completed and points table/NRR updated.' : 'Match completion failed on server. Nothing was marked complete.');
                   }}
                   className="flex items-center gap-1 text-[11px] bg-[#16A36A] hover:bg-emerald-700 text-white px-2.5 py-0.5 rounded font-bold"
                 >
@@ -628,18 +650,26 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    if (!confirm('Start 6-Ball Super Over (Tie-Breaker, max 2 wickets)?')) return;
-                    setSnapshot((prev) => ({
-                      ...prev,
+                  onClick={async () => {
+                    if (!confirm('Start 6-Ball Super Over (Tie-Breaker, max 2 wickets)? Only use after an official tie ruling.')) return;
+                    const superSnap: MatchScoreSnapshot = {
+                      ...snapshot,
                       max_overs: 1,
                       total_runs: 0,
                       total_wickets: 0,
                       legal_balls: 0,
                       overs_formatted: '0.0',
                       recent_balls: [],
-                    }));
-                    setLastActionMessage('🔥 SUPER OVER STARTED (1 Over, Max 2 Wickets)');
+                      last_updated: new Date().toISOString(),
+                    };
+                    const ok = await updateScoreSnapshot(snapshot.match_id, superSnap);
+                    if (!ok) {
+                      setLastActionMessage('Could not start Super Over on server.');
+                      return;
+                    }
+                    setHistory((prev) => [...prev, snapshot]);
+                    setSnapshot(superSnap);
+                    setLastActionMessage('SUPER OVER STARTED (1 Over, Max 2 Wickets)');
                   }}
                   className="text-[11px] bg-purple-100 hover:bg-purple-200 text-purple-900 px-2 py-0.5 rounded font-bold cursor-pointer"
                 >
@@ -1071,13 +1101,18 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  const nextName = incomingBatterName.trim() || 'New Batter';
-                  setSnapshot((prev) => ({
-                    ...prev,
+                onClick={async () => {
+                  const nextName = incomingBatterName.trim();
+                  if (!nextName) {
+                    setLastActionMessage('Enter the incoming batter name for retired hurt.');
+                    return;
+                  }
+                  const prevStrikerName = snapshot.current_striker.player_name;
+                  const next: MatchScoreSnapshot = {
+                    ...snapshot,
                     current_striker: {
-                      ...prev.current_striker,
-                      player_id: `p-ret-${Date.now()}`,
+                      ...snapshot.current_striker,
+                      player_id: `p-ret-${createUuid()}`,
                       player_name: nextName,
                       runs: 0,
                       balls: 0,
@@ -1085,8 +1120,16 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
                       sixes: 0,
                       strike_rate: 0,
                     },
-                  }));
-                  setLastActionMessage(`${snapshot.current_striker.player_name} Retired Hurt • New Striker: ${nextName}`);
+                    last_updated: new Date().toISOString(),
+                  };
+                  const ok = await updateScoreSnapshot(snapshot.match_id, next);
+                  if (!ok) {
+                    setLastActionMessage('Could not save retired hurt change to server.');
+                    return;
+                  }
+                  setHistory((prev) => [...prev, snapshot]);
+                  setSnapshot(next);
+                  setLastActionMessage(`${prevStrikerName} Retired Hurt • New Striker: ${nextName}`);
                   setIncomingBatterName('');
                   setShowWicketModal(false);
                 }}
@@ -1203,15 +1246,14 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
                 disabled={youtubeSaving || !youtubeUrlInput.trim()}
                 onClick={async () => {
                   setYoutubeSaving(true);
-                  if (isSupabaseConfigured && supabase) {
-                    await supabase.from('platform_settings').upsert({
-                      key: `match_stream_${snapshot.match_id}`,
-                      value: { url: youtubeUrlInput.trim(), updated_at: new Date().toISOString() },
-                    });
-                  }
+                  const ok = await updateMatchStreamUrl(snapshot.match_id, youtubeUrlInput.trim());
                   setYoutubeSaving(false);
+                  if (!ok) {
+                    setLastActionMessage('Could not save YouTube link to server.');
+                    return;
+                  }
                   setShowYouTubeModal(false);
-                  setLastActionMessage('📺 YouTube Live video attached to match page!');
+                  setLastActionMessage('YouTube Live video attached to match page.');
                 }}
                 className="flex-1 py-2.5 bg-red-600 text-white font-bold rounded-xl text-xs cursor-pointer"
               >
@@ -1222,20 +1264,14 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
         </div>
       )}
 
-      {/* Digital Toss Coin Flip Modal */}
+      {/* Physical Toss Manual Record Modal */}
       {showTossModal && (
         <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl p-6 max-w-md w-full space-y-4 shadow-2xl">
-            <h3 className="text-lg font-black text-[#102D24]">Digital Match Toss</h3>
-            <div className="text-center py-2">
-              <button
-                type="button"
-                onClick={() => setTossCoinSide(Math.random() < 0.5 ? 'HEADS' : 'TAILS')}
-                className="px-6 py-3 rounded-full bg-gradient-to-r from-amber-400 to-amber-500 text-[#102D24] font-black text-sm shadow-lg active:scale-95 cursor-pointer"
-              >
-                {tossCoinSide ? `🪙 ${tossCoinSide}! (Tap to Flip Again)` : '🪙 Flip Digital Coin'}
-              </button>
-            </div>
+            <h3 className="text-lg font-black text-[#102D24]">Record Physical Toss (Manual)</h3>
+            <p className="text-xs text-slate-600">
+              Conduct the coin toss physically on the ground. The app does not simulate or randomize a toss. Enter the actual winner and decision; corrections require a reason and are audited.
+            </p>
             <div className="space-y-2 text-xs">
               <label className="block font-bold text-slate-700">Toss Winner</label>
               <div className="grid grid-cols-2 gap-2">
@@ -1267,6 +1303,14 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
                   </button>
                 ))}
               </div>
+              <label className="block font-bold text-slate-700 pt-1">Correction reason (only if correcting an existing toss)</label>
+              <input
+                type="text"
+                value={tossReason}
+                onChange={(e) => setTossReason(e.target.value)}
+                placeholder="Required if changing the previously saved toss"
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
+              />
             </div>
             <div className="flex gap-2">
               <button
@@ -1278,20 +1322,28 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
               </button>
               <button
                 type="button"
+                disabled={tossSaving}
                 onClick={async () => {
-                  const summary = `${tossWinner} won the toss and elected to ${tossDecision}`;
-                  if (isSupabaseConfigured && supabase) {
-                    await supabase.from('platform_settings').upsert({
-                      key: `match_toss_${snapshot.match_id}`,
-                      value: { summary, coin: tossCoinSide, updated_at: new Date().toISOString() },
-                    });
+                  setTossSaving(true);
+                  const res = await postScoring({
+                    action: 'record_toss',
+                    matchId: snapshot.match_id,
+                    winnerTeamName: tossWinner,
+                    decision: tossDecision,
+                    reason: tossReason.trim(),
+                  });
+                  setTossSaving(false);
+                  if (!res.ok) {
+                    setLastActionMessage(`Toss not saved: ${res.error || 'request failed'}`);
+                    return;
                   }
                   setShowTossModal(false);
-                  setLastActionMessage(`🪙 ${summary}`);
+                  setTossReason('');
+                  setLastActionMessage(`Toss saved: ${tossWinner} elected to ${tossDecision}`);
                 }}
-                className="flex-1 py-2.5 bg-[#16A36A] text-white font-bold rounded-xl text-xs cursor-pointer"
+                className="flex-1 py-2.5 bg-[#16A36A] text-white font-bold rounded-xl text-xs cursor-pointer disabled:opacity-50"
               >
-                Publish Toss to Fans
+                {tossSaving ? 'Saving...' : 'Save Toss to Server'}
               </button>
             </div>
           </div>
@@ -1305,38 +1357,14 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
             <h3 className="text-lg font-black text-[#102D24]">Rain DLS &amp; Super Over</h3>
             <div className="p-3 bg-blue-50 border border-blue-200 rounded-xl space-y-2 text-xs">
               <div className="font-black text-blue-900">Quick DLS Target Calculator</div>
-              <div className="flex items-center gap-2">
-                <span>Overs Lost:</span>
-                <input
-                  type="number"
-                  min={1}
-                  max={snapshot.max_overs - 1}
-                  value={dlsOversLost}
-                  onChange={(e) => setDlsOversLost(e.target.value)}
-                  className="w-20 px-2 py-1 rounded-lg border border-blue-300 bg-white font-bold"
-                />
-                <button
-                  type="button"
-                  onClick={() => {
-                    const lost = Math.max(1, Number(dlsOversLost) || 1);
-                    const res = calculateDlsTarget({
-                      firstInningsRuns: snapshot.target_runs ? snapshot.target_runs - 1 : snapshot.total_runs,
-                      scheduledOvers: snapshot.max_overs,
-                      revisedOvers: Math.max(2, snapshot.max_overs - lost),
-                      wicketsLost: snapshot.total_wickets,
-                    });
-                    setDlsTargetPreview(res.revisedTarget);
-                  }}
-                  className="px-3 py-1 bg-blue-700 text-white font-bold rounded-lg cursor-pointer"
-                >
-                  Compute
-                </button>
+              <div className="font-bold text-blue-950">
+                {calculateDlsTarget({
+                  firstInningsRuns: snapshot.target_runs ? snapshot.target_runs - 1 : snapshot.total_runs,
+                  scheduledOvers: snapshot.max_overs,
+                  revisedOvers: Math.max(2, snapshot.max_overs - (Number(dlsOversLost) || 1)),
+                  wicketsLost: snapshot.total_wickets,
+                }).summary}
               </div>
-              {dlsTargetPreview !== null && (
-                <div className="font-black text-blue-950">
-                  Revised Target: {dlsTargetPreview} runs (in {Math.max(2, snapshot.max_overs - (Number(dlsOversLost) || 1))} ov)
-                </div>
-              )}
             </div>
             <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl space-y-2 text-xs">
               <div className="font-black text-amber-900 flex items-center gap-1">
@@ -1345,7 +1373,8 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
               </div>
               <button
                 type="button"
-                onClick={() => {
+                onClick={async () => {
+                  if (!confirm('Start a Super Over? Use only after an official tie ruling.')) return;
                   const cfg = createSuperOverConfig(
                     snapshot.batting_team_name,
                     snapshot.bowling_team_name
@@ -1361,11 +1390,15 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
                     target_runs: undefined,
                     last_updated: new Date().toISOString(),
                   };
+                  const ok = await updateScoreSnapshot(snapshot.match_id, superSnap);
+                  if (!ok) {
+                    setLastActionMessage('Could not start Super Over on server.');
+                    return;
+                  }
                   setHistory((prev) => [...prev, snapshot]);
                   setSnapshot(superSnap);
-                  updateScoreSnapshot(snapshot.match_id, superSnap);
                   setShowDlsModal(false);
-                  setLastActionMessage('🔥 Super Over started (1 Over per side)!');
+                  setLastActionMessage('Super Over started (1 Over per side).');
                 }}
                 className="w-full py-2 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-xl cursor-pointer"
               >
@@ -1452,15 +1485,19 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
                     key={c.name + idx}
                     type="button"
                     onClick={async () => {
-                      setSelectedMotm(c.name);
-                      if (isSupabaseConfigured && supabase) {
-                        await supabase.from('platform_settings').upsert({
-                          key: `match_motm_${snapshot.match_id}`,
-                          value: { player: c.name, team: c.team, points: c.mvp.totalPoints },
-                        });
+                      const res = await postScoring({
+                        action: 'save_setting',
+                        matchId: snapshot.match_id,
+                        key: `match_motm_${snapshot.match_id}`,
+                        value: { player: c.name, team: c.team, points: c.mvp.totalPoints },
+                      });
+                      if (!res.ok) {
+                        setLastActionMessage(`MOTM not saved: ${res.error || 'request failed'}`);
+                        return;
                       }
+                      setSelectedMotm(c.name);
                       setShowMvpModal(false);
-                      setLastActionMessage(`🏆 Man of the Match Awarded: ${c.name} (${c.mvp.totalPoints} MVP pts)`);
+                      setLastActionMessage(`Man of the Match awarded: ${c.name} (${c.mvp.totalPoints} MVP pts)`);
                     }}
                     className={`w-full p-3 rounded-2xl border text-left flex items-center justify-between cursor-pointer ${
                       selectedMotm === c.name ? 'bg-amber-50 border-amber-400' : 'bg-slate-50 border-slate-200 hover:border-emerald-400'
@@ -1525,18 +1562,24 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
               </button>
               <button
                 type="button"
-                onClick={() => {
+                onClick={async () => {
                   const clean = playerNameInput.trim();
                   if (!clean) return;
-                  setSnapshot((prev) => {
-                    if (playerEditTarget === 'striker') {
-                      return { ...prev, current_striker: { ...prev.current_striker, player_name: clean } };
-                    }
-                    if (playerEditTarget === 'non_striker') {
-                      return { ...prev, current_non_striker: { ...prev.current_non_striker, player_name: clean } };
-                    }
-                    return { ...prev, current_bowler: { ...prev.current_bowler, player_name: clean } };
-                  });
+                  let partial: MatchScoreSnapshot = snapshot;
+                  if (playerEditTarget === 'striker') {
+                    partial = { ...snapshot, current_striker: { ...snapshot.current_striker, player_name: clean } };
+                  } else if (playerEditTarget === 'non_striker') {
+                    partial = { ...snapshot, current_non_striker: { ...snapshot.current_non_striker, player_name: clean } };
+                  } else {
+                    partial = { ...snapshot, current_bowler: { ...snapshot.current_bowler, player_name: clean } };
+                  }
+                  const next: MatchScoreSnapshot = { ...partial, last_updated: new Date().toISOString() };
+                  const ok = await updateScoreSnapshot(snapshot.match_id, next);
+                  if (!ok) {
+                    setLastActionMessage('Could not save player update to server.');
+                    return;
+                  }
+                  setSnapshot(next);
                   setLastActionMessage(`Updated ${playerEditTarget.replace('_', ' ')} to ${clean}`);
                   setPlayerEditTarget(null);
                 }}

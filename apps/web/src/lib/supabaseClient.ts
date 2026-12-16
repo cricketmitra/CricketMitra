@@ -1,7 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { Tournament, Match, MatchScoreSnapshot, Player, Team, StandingsRow } from '@cricketmitra/shared';
 import { computeUpdatedStandingRow } from '../shared/scoring/cricketEngine';
-import { hashPasswordSha256, verifyPasswordHash } from '../shared/validation/passwordHash';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
@@ -209,21 +208,37 @@ function createEmptyScoreSnapshot(matchId: string): MatchScoreSnapshot {
   };
 }
 
-// In-memory score store for local live scorer sessions
+// In-memory cache only. Persistent score state is always written through
+// the authenticated /api/scoring endpoint and read from Supabase.
 const scoreSnapshotsMap: Record<string, MatchScoreSnapshot> = {};
 let dynamicScoreSnapshot: MatchScoreSnapshot = createEmptyScoreSnapshot('');
 
-export function setMatchSnapshot(matchId: string, snapshot: MatchScoreSnapshot): void {
-  scoreSnapshotsMap[matchId] = snapshot;
-  dynamicScoreSnapshot = snapshot;
-  if (typeof window !== 'undefined') {
-    try {
-      localStorage.setItem(`cricketmitra_match_${matchId}`, JSON.stringify(snapshot));
-      localStorage.setItem('cricketmitra_latest_live_id', matchId);
-    } catch (e) {
-      // storage quota or private browsing
+async function postJson(url: string, body: unknown): Promise<{ ok: boolean; data?: any; error?: string }> {
+  if (typeof window === 'undefined') return { ok: false, error: 'Browser context required' };
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const json = await res.json().catch(() => null);
+    if (!res.ok || json?.success === false) {
+      return { ok: false, error: json?.error || `Request failed (${res.status})` };
     }
+    return { ok: true, data: json };
+  } catch {
+    return { ok: false, error: 'Network request failed' };
   }
+}
+
+export async function setMatchSnapshot(matchId: string, snapshot: MatchScoreSnapshot): Promise<boolean> {
+  const ok = await updateScoreSnapshot(matchId, snapshot);
+  if (ok) {
+    scoreSnapshotsMap[matchId] = snapshot;
+    dynamicScoreSnapshot = snapshot;
+  }
+  return ok;
 }
 
 export async function getScoreSnapshot(matchId: string): Promise<MatchScoreSnapshot> {
@@ -239,76 +254,42 @@ export async function getScoreSnapshot(matchId: string): Promise<MatchScoreSnaps
         return data.snapshot as MatchScoreSnapshot;
       }
     } catch (err) {
-      console.warn('Supabase getScoreSnapshot fallback:', err);
+      console.warn('Supabase getScoreSnapshot error:', err);
     }
   }
 
-  // Check in-memory store by matchId
   if (scoreSnapshotsMap[matchId]) {
     return scoreSnapshotsMap[matchId];
   }
-
-  // Check client storage if running in browser
-  if (typeof window !== 'undefined') {
-    try {
-      const saved = localStorage.getItem(`cricketmitra_match_${matchId}`);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        scoreSnapshotsMap[matchId] = parsed;
-        return parsed;
-      }
-    } catch (e) {}
-  }
-
-  return dynamicScoreSnapshot;
+  return createEmptyScoreSnapshot(matchId);
 }
 
-export async function updateScoreSnapshot(matchId: string, nextState: MatchScoreSnapshot): Promise<void> {
+export async function updateScoreSnapshot(matchId: string, nextState: MatchScoreSnapshot): Promise<boolean> {
+  if (typeof window === 'undefined') return false;
+  const res = await postJson('/api/scoring', {
+    action: 'save_snapshot',
+    matchId,
+    snapshot: { ...nextState, match_id: matchId },
+  });
+  if (!res.ok) {
+    console.warn('Score snapshot save failed:', res.error);
+    return false;
+  }
   scoreSnapshotsMap[matchId] = nextState;
   dynamicScoreSnapshot = nextState;
-  if (typeof window !== 'undefined') {
-    try {
-      localStorage.setItem(`cricketmitra_match_${matchId}`, JSON.stringify(nextState));
-    } catch (e) {}
-  }
-  if (isSupabaseConfigured && supabase) {
-    try {
-      const { error } = await supabase
-        .from('match_score_snapshots')
-        .upsert({
-          match_id: matchId,
-          snapshot: nextState,
-          updated_at: new Date().toISOString(),
-        });
-      if (error) {
-        console.warn('Supabase updateScoreSnapshot error:', error.message);
-      }
-    } catch (err) {
-      console.warn('Supabase updateScoreSnapshot fallback:', err);
-    }
-  }
+  return true;
 }
 
 export async function updateMatchStreamUrl(
   matchId: string,
   youtubeStreamUrl: string | null
-): Promise<void> {
-  if (isSupabaseConfigured && supabase) {
-    try {
-      const { error } = await supabase
-        .from('matches')
-        .update({
-          youtube_stream_url: youtubeStreamUrl,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', matchId);
-      if (error) {
-        console.warn('Supabase updateMatchStreamUrl error:', error.message);
-      }
-    } catch (err) {
-      console.warn('Supabase updateMatchStreamUrl fallback:', err);
-    }
-  }
+): Promise<boolean> {
+  const res = await postJson('/api/scoring', {
+    action: 'save_stream',
+    matchId,
+    url: youtubeStreamUrl || '',
+  });
+  return res.ok;
 }
 
 export async function completeMatchAndStandingsInDb(params: {
@@ -328,106 +309,11 @@ export async function completeMatchAndStandingsInDb(params: {
     wickets?: number;
   }>;
 }): Promise<boolean> {
-  if (!isSupabaseConfigured || !supabase) return false;
-  try {
-    let resolvedTournamentId = params.tournamentId;
-    if (!resolvedTournamentId) {
-      const { data: matchRow } = await supabase
-        .from('matches')
-        .select('tournament_id')
-        .eq('id', params.matchId)
-        .single();
-      if (matchRow?.tournament_id) resolvedTournamentId = matchRow.tournament_id;
-    }
-
-    const { error: matchError } = await supabase
-      .from('matches')
-      .update({
-        status: 'completed',
-        winner_team_id: params.winnerTeamId,
-        win_margin: params.winMargin,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', params.matchId);
-
-    if (matchError) {
-      console.warn('completeMatchAndStandingsInDb match update error:', matchError.message);
-      return false;
-    }
-
-    if (resolvedTournamentId) {
-      const { data: rows, error: fetchError } = await supabase
-        .from('team_tournament_stats')
-        .select('*')
-        .eq('tournament_id', resolvedTournamentId)
-        .in('team_id', [params.winnerTeamId, params.loserTeamId]);
-
-      if (fetchError) {
-        console.warn('completeMatchAndStandingsInDb stats fetch error:', fetchError.message);
-        return false;
-      }
-
-      if (rows && rows.length > 0) {
-        for (const row of rows as StandingsRow[]) {
-          const isWinner = row.team_id === params.winnerTeamId;
-          const updated = computeUpdatedStandingRow(row, {
-            won: isWinner,
-            runsScored: isWinner ? params.winnerRuns : params.loserRuns,
-            oversFacedDecimal: isWinner ? params.winnerOversDecimal : params.loserOversDecimal,
-            runsConceded: isWinner ? params.loserRuns : params.winnerRuns,
-            oversBowledDecimal: isWinner ? params.loserOversDecimal : params.winnerOversDecimal,
-          });
-          const { error: updateError } = await supabase
-            .from('team_tournament_stats')
-            .update({
-              played: updated.played,
-              won: updated.won,
-              lost: updated.lost,
-              points: updated.points,
-              runs_scored: updated.runs_scored,
-              overs_faced: updated.overs_faced,
-              runs_conceded: updated.runs_conceded,
-              overs_bowled: updated.overs_bowled,
-              net_run_rate: updated.net_run_rate,
-            })
-            .eq('tournament_id', resolvedTournamentId)
-            .eq('team_id', row.team_id);
-
-          if (updateError) {
-            console.warn('completeMatchAndStandingsInDb stats update error:', updateError.message);
-            return false;
-          }
-        }
-      }
-    }
-
-    // Increment player career stats in Supabase players table
-    if (params.playerUpdates && params.playerUpdates.length > 0) {
-      for (const pu of params.playerUpdates) {
-        if (!pu.playerName) continue;
-        const { data: existingPlayer } = await supabase
-          .from('players')
-          .select('id, runs, wickets, matches')
-          .ilike('full_name', pu.playerName.trim())
-          .limit(1)
-          .single();
-        if (existingPlayer?.id) {
-          await supabase
-            .from('players')
-            .update({
-              runs: Number(existingPlayer.runs || 0) + Number(pu.runs || 0),
-              wickets: Number(existingPlayer.wickets || 0) + Number(pu.wickets || 0),
-              matches: Number(existingPlayer.matches || 0) + 1,
-            })
-            .eq('id', existingPlayer.id);
-        }
-      }
-    }
-    return true;
-  } catch (err) {
-    console.warn('completeMatchAndStandingsInDb error:', err);
-    return false;
-  }
+  const res = await postJson('/api/scoring', {
+    action: 'complete_match',
+    ...params,
+  });
+  return res.ok;
 }
 
 async function resolveOrCreateTeamId(teamName: string): Promise<string | null> {
@@ -467,10 +353,7 @@ export async function createFixturesInDb(
     ballType: string;
   }>
 ): Promise<string[]> {
-  if (!isSupabaseConfigured || !supabase) return [];
-  const validTournId = /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(tournamentId)
-    ? tournamentId
-    : 'c1111111-1111-1111-1111-111111111111';
+  if (!isSupabaseConfigured) return [];
   const insertedIds: string[] = [];
   for (const item of items) {
     try {
@@ -482,25 +365,22 @@ export async function createFixturesInDb(
         insertedIds.push('');
         continue;
       }
-      const { data } = await supabase
-        .from('matches')
-        .insert([
-          {
-            tournament_id: validTournId,
-            match_number: item.matchNumber,
-            round_name: item.roundName,
-            team_a_id: teamAId,
-            team_b_id: teamBId,
-            venue: item.venue || 'Main Ground',
-            match_date: item.matchDate || new Date().toISOString(),
-            overs: item.overs || 12,
-            ball_type: item.ballType || 'green_tennis',
-            status: 'scheduled',
-          },
-        ])
-        .select('id')
-        .single();
-      insertedIds.push(data?.id || '');
+      const res = await postJson('/api/entities/manage', {
+        entity: 'matches',
+        action: 'create',
+        payload: {
+          tournament_id: tournamentId,
+          match_number: item.matchNumber,
+          round_name: item.roundName,
+          team_a_id: teamAId,
+          team_b_id: teamBId,
+          venue: item.venue || 'Main Ground',
+          match_date: item.matchDate || new Date().toISOString(),
+          overs: item.overs || 12,
+          status: 'scheduled',
+        },
+      });
+      insertedIds.push(res.ok ? String(res.data?.data?.id || '') : '');
     } catch {
       insertedIds.push('');
     }
@@ -520,44 +400,36 @@ export async function createTournamentInDb(input: {
   status?: string;
   contact_number?: string;
 }): Promise<Tournament | null> {
-  if (!isSupabaseConfigured || !supabase) return null;
   const slug = `${input.name
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '')}-${Date.now().toString().slice(-4)}`;
   const today = new Date().toISOString().split('T')[0];
-  const { data, error } = await supabase
-    .from('tournaments')
-    .insert([
-      {
-        name: input.name,
-        slug,
-        organizer_id: '0c111111-1111-1111-1111-111111111111',
-        locality_id: 'c1111111-1111-1111-1111-111111111111',
-        venue_name: input.venue_name,
-        start_date: input.start_date || today,
-        end_date: input.end_date || today,
-        registration_start_date: today,
-        registration_end_date: input.start_date || today,
-        entry_fee: input.entry_fee ?? 1000,
-        prize_first: input.prize_first ?? 25000,
-        format: input.format || 'knockout',
-        match_type: 'T20',
-        overs: 20,
-        ball_type: input.ball_type || 'green_tennis',
-        team_limit: 16,
-        description: `${input.name} at ${input.venue_name}`,
-        contact_number: input.contact_number || '+91 98765 43210',
-        status: input.status || 'published',
-      },
-    ])
-    .select()
-    .single();
-  if (error) {
-    console.warn('createTournamentInDb error:', error.message);
+  const res = await postJson('/api/tournaments/manage', {
+    action: 'create',
+    payload: {
+      name: input.name,
+      slug,
+      venue_name: input.venue_name,
+      start_date: input.start_date || today,
+      end_date: input.end_date || today,
+      registration_start_date: today,
+      registration_end_date: input.start_date || today,
+      entry_fee: input.entry_fee ?? 0,
+      prize_first: input.prize_first ?? 0,
+      format: input.format || 'knockout',
+      overs: 20,
+      ball_type: input.ball_type || 'green_tennis',
+      team_limit: 16,
+      description: `${input.name} at ${input.venue_name}`,
+      contact_number: input.contact_number || '',
+    },
+  });
+  if (!res.ok) {
+    console.warn('createTournamentInDb error:', res.error);
     return null;
   }
-  return data as Tournament;
+  return (res.data?.data || null) as Tournament | null;
 }
 
 export async function updateTournamentStatusInDb(
@@ -565,97 +437,31 @@ export async function updateTournamentStatusInDb(
   status: string,
   prizeDetailsPatch?: Record<string, any>
 ): Promise<boolean> {
-  if (typeof window !== 'undefined') {
-    try {
-      const res = await fetch('/api/tournaments/manage', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'status',
-          id,
-          status,
-          prize_details_patch: prizeDetailsPatch,
-        }),
-      });
-      if (res.ok) {
-        const json = await res.json();
-        if (json?.success) return true;
-      }
-    } catch {
-      // Fallback to direct Supabase client below
-    }
-  }
-  if (!isSupabaseConfigured || !supabase) return false;
-  const { error } = await supabase
-    .from('tournaments')
-    .update({ status, updated_at: new Date().toISOString() })
-    .eq('id', id);
-  return !error;
+  const res = await postJson('/api/tournaments/manage', {
+    action: 'status',
+    id,
+    status,
+    prize_details_patch: prizeDetailsPatch,
+  });
+  return res.ok;
 }
 
 export async function updateTournamentInDb(
   id: string,
   patch: Record<string, any>
 ): Promise<{ success: boolean; error?: string; data?: Tournament }> {
-  if (typeof window !== 'undefined') {
-    try {
-      const res = await fetch('/api/tournaments/manage', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'update',
-          id,
-          patch,
-        }),
-      });
-      const json = await res.json().catch(() => null);
-      if (res.ok && json?.success) {
-        return { success: true, data: json.data as Tournament };
-      }
-      if (json?.error) {
-        // Still try direct Supabase client if API returned error (e.g. missing service key locally)
-        if (!isSupabaseConfigured || !supabase) {
-          return { success: false, error: json.error };
-        }
-      }
-    } catch {
-      // Fallback to direct Supabase client below
-    }
-  }
-  if (!isSupabaseConfigured || !supabase) {
-    return { success: false, error: 'Supabase not configured' };
-  }
-  const { data, error } = await supabase
-    .from('tournaments')
-    .update({ ...patch, updated_at: new Date().toISOString() })
-    .eq('id', id)
-    .select()
-    .single();
-  if (error) {
-    return { success: false, error: error.message };
-  }
-  return { success: true, data: data as Tournament };
+  const res = await postJson('/api/tournaments/manage', {
+    action: 'update',
+    id,
+    patch,
+  });
+  if (!res.ok) return { success: false, error: res.error || 'Failed to update tournament' };
+  return { success: true, data: res.data?.data as Tournament };
 }
 
 export async function deleteTournamentInDb(id: string): Promise<boolean> {
-  if (typeof window !== 'undefined') {
-    try {
-      const res = await fetch('/api/tournaments/manage', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'delete', id }),
-      });
-      if (res.ok) {
-        const json = await res.json();
-        if (json?.success) return true;
-      }
-    } catch {
-      // Fallback to direct Supabase client below
-    }
-  }
-  if (!isSupabaseConfigured || !supabase) return false;
-  const { error } = await supabase.from('tournaments').delete().eq('id', id);
-  return !error;
+  const res = await postJson('/api/tournaments/manage', { action: 'delete', id });
+  return res.ok;
 }
 
 export async function createTeamInDb(input: {
@@ -665,37 +471,32 @@ export async function createTeamInDb(input: {
   captain_name?: string;
   logo_url?: string;
 }): Promise<Team | null> {
-  if (!isSupabaseConfigured || !supabase) return null;
   const slug = `${input.name
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '')}-${Date.now().toString().slice(-4)}`;
-  const { data, error } = await supabase
-    .from('teams')
-    .insert([
-      {
-        name: input.name,
-        short_name: input.short_name,
-        slug,
-        city: input.city,
-        district: 'Godda',
-        captain_name: input.captain_name || 'Captain',
-        logo_url: input.logo_url || null,
-      },
-    ])
-    .select()
-    .single();
-  if (error) {
-    console.warn('createTeamInDb error:', error.message);
+  const res = await postJson('/api/entities/manage', {
+    entity: 'teams',
+    action: 'create',
+    payload: {
+      name: input.name,
+      short_name: input.short_name,
+      slug,
+      city: input.city,
+      district: 'Godda',
+      logo_url: input.logo_url || null,
+    },
+  });
+  if (!res.ok) {
+    console.warn('createTeamInDb error:', res.error);
     return null;
   }
-  return data as Team;
+  return (res.data?.data || null) as Team | null;
 }
 
 export async function deleteTeamInDb(id: string): Promise<boolean> {
-  if (!isSupabaseConfigured || !supabase) return false;
-  const { error } = await supabase.from('teams').delete().eq('id', id);
-  return !error;
+  const res = await postJson('/api/entities/manage', { entity: 'teams', action: 'delete', id });
+  return res.ok;
 }
 
 export async function createPlayerInDb(input: {
@@ -703,52 +504,48 @@ export async function createPlayerInDb(input: {
   city: string;
   playing_role?: string;
 }): Promise<Player | null> {
-  if (!isSupabaseConfigured || !supabase) return null;
   const slug = `${input.full_name
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '')}-${Date.now().toString().slice(-4)}`;
-  const { data, error } = await supabase
-    .from('players')
-    .insert([
-      {
-        full_name: input.full_name,
-        slug,
-        city: input.city,
-        playing_role: input.playing_role || 'Batsman',
-      },
-    ])
-    .select()
-    .single();
-  if (error) {
-    console.warn('createPlayerInDb error:', error.message);
+  const res = await postJson('/api/entities/manage', {
+    entity: 'players',
+    action: 'create',
+    payload: {
+      full_name: input.full_name,
+      slug,
+      city: input.city,
+      playing_role: input.playing_role || 'Batsman',
+    },
+  });
+  if (!res.ok) {
+    console.warn('createPlayerInDb error:', res.error);
     return null;
   }
-  return data as Player;
+  return (res.data?.data || null) as Player | null;
 }
 
 export async function deletePlayerInDb(id: string): Promise<boolean> {
-  if (!isSupabaseConfigured || !supabase) return false;
-  const { error } = await supabase.from('players').delete().eq('id', id);
-  return !error;
+  const res = await postJson('/api/entities/manage', { entity: 'players', action: 'delete', id });
+  return res.ok;
 }
 
 export async function deleteMatchInDb(id: string): Promise<boolean> {
-  if (!isSupabaseConfigured || !supabase) return false;
-  const { error } = await supabase.from('matches').delete().eq('id', id);
-  return !error;
+  const res = await postJson('/api/entities/manage', { entity: 'matches', action: 'delete', id });
+  return res.ok;
 }
 
 export async function updateTeamInDb(
   id: string,
   input: { name?: string; short_name?: string; city?: string; captain_name?: string }
 ): Promise<boolean> {
-  if (!isSupabaseConfigured || !supabase) return false;
-  const { error } = await supabase
-    .from('teams')
-    .update({ ...input, updated_at: new Date().toISOString() })
-    .eq('id', id);
-  return !error;
+  const res = await postJson('/api/entities/manage', {
+    entity: 'teams',
+    action: 'update',
+    id,
+    payload: input,
+  });
+  return res.ok;
 }
 
 export async function updateUserProfileInDb(input: {
@@ -760,56 +557,23 @@ export async function updateUserProfileInDb(input: {
   locality?: string;
   avatar_url?: string;
 }): Promise<boolean> {
-  if (!isSupabaseConfigured || !supabase) return false;
-  const cleanUser = (input.username || '').trim().toLowerCase();
-  if (cleanUser) {
-    const updatePayload: Record<string, any> = {
-      name: input.name,
-      phone: input.phone || null,
-      updated_at: new Date().toISOString(),
-    };
-    if (input.avatar_url) updatePayload.avatar_url = input.avatar_url;
-
-    const { data, error } = await supabase
-      .from('organizer_managed_accounts')
-      .update(updatePayload)
-      .ilike('username', cleanUser)
-      .select('id');
-    if (!error && data && data.length > 0) return true;
-    if (error && input.avatar_url) {
-      // Fallback if avatar_url column is missing in older schema
-      const retry = await supabase
-        .from('organizer_managed_accounts')
-        .update({ name: input.name, phone: input.phone || null, updated_at: new Date().toISOString() })
-        .ilike('username', cleanUser)
-        .select('id');
-      if (!retry.error && retry.data && retry.data.length > 0) return true;
-    }
-
-    const { error: insertError } = await supabase.from('organizer_managed_accounts').insert([
-      {
-        organizer_name: 'CricketMitra Official',
-        tournament_name: input.locality || 'All Tournaments',
-        role: input.role || 'admin',
-        name: input.name,
-        username: cleanUser,
-        password: '',
-        phone: input.phone || null,
-        assigned_match: 'All Matches',
-        status: 'active',
-      },
-    ]);
-    return !insertError;
+  try {
+    const body: Record<string, unknown> = {};
+    if (input.name && input.name.trim()) body.name = input.name.trim();
+    if (input.phone !== undefined) body.phone = input.phone || '';
+    if (input.avatar_url !== undefined) body.avatarUrl = input.avatar_url || '';
+    if (Object.keys(body).length === 0) return false;
+    const res = await fetch('/api/accounts/profile', {
+      method: 'PATCH',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const json = await res.json().catch(() => null);
+    return res.ok && json?.success !== false;
+  } catch {
+    return false;
   }
-
-  const { error } = await supabase
-    .from('organizer_managed_accounts')
-    .update({
-      name: input.name,
-      phone: input.phone || null,
-    })
-    .eq('id', input.id);
-  return !error;
 }
 
 export async function changeUserPasswordInDb(input: {
@@ -817,35 +581,15 @@ export async function changeUserPasswordInDb(input: {
   currentPassword: string;
   newPassword: string;
 }): Promise<{ ok: boolean; error?: string }> {
-  if (input.newPassword.trim().length < 6) {
-    return { ok: false, error: 'New password must be at least 6 characters.' };
+  if (input.newPassword.trim().length < 8) {
+    return { ok: false, error: 'New password must be at least 8 characters.' };
   }
-  if (!isSupabaseConfigured || !supabase) {
-    return { ok: true };
-  }
-  const { data, error: fetchError } = await supabase
-    .from('organizer_managed_accounts')
-    .select('id, password')
-    .eq('username', input.username)
-    .maybeSingle();
-
-  if (fetchError) {
-    return { ok: false, error: fetchError.message };
-  }
-  if (!data) {
-    return { ok: false, error: 'Account not found.' };
-  }
-  const validCurrent = await verifyPasswordHash(input.currentPassword, data.password);
-  if (!validCurrent) {
-    return { ok: false, error: 'Current password is incorrect.' };
-  }
-  const hashedNew = await hashPasswordSha256(input.newPassword);
-  const { error } = await supabase
-    .from('organizer_managed_accounts')
-    .update({ password: hashedNew })
-    .eq('id', data.id);
-  if (error) return { ok: false, error: error.message };
-  return { ok: true };
+  const res = await postJson('/api/accounts/profile', {
+    action: 'change_password',
+    currentPassword: input.currentPassword,
+    newPassword: input.newPassword,
+  });
+  return res.ok ? { ok: true } : { ok: false, error: res.error || 'Could not update password.' };
 }
 
 export async function getTeams(): Promise<Team[]> {
@@ -930,7 +674,7 @@ export const DEFAULT_SITE_BRANDING: SiteBranding = {
   logo_url: '/favicon.svg',
   favicon_url: '/favicon.ico',
   theme_color: '#102D24',
-  contact_email: 'cricketmitraofficial@gmail.com',
+  contact_email: (process.env.NEXT_PUBLIC_SUPPORT_EMAIL || 'cricketmitraofficial@gmail.com').trim(),
   contact_phone: '+91 98765 43210',
   contact_address: 'Official Headquarters / Ground Secretariat',
   hero_announcement: 'Live scores & grassroots cricket tournaments across all regions',
@@ -960,59 +704,42 @@ export async function getSiteBranding(): Promise<SiteBranding> {
 }
 
 export async function updateSiteBranding(branding: Partial<SiteBranding>): Promise<boolean> {
-  if (isSupabaseConfigured && supabase) {
-    try {
-      const current = await getSiteBranding();
-      const updated = { ...current, ...branding };
-      const { error } = await supabase.from('platform_settings').upsert({
-        key: 'site_branding',
-        value: updated,
-        description: 'Complete CMS site branding and platform metadata',
-        updated_at: new Date().toISOString(),
-      });
-      return !error;
-    } catch (err) {
-      console.warn('Supabase updateSiteBranding error:', err);
-      return false;
-    }
-  }
-  return true;
+  if (typeof window === 'undefined') return false;
+  const current = await getSiteBranding();
+  const updated = { ...current, ...branding };
+  const res = await postJson('/api/entities/manage', {
+    entity: 'platform_settings',
+    action: 'save_setting',
+    key: 'site_branding',
+    value: updated,
+  });
+  return res.ok;
 }
 
 export async function saveWebUserAvatar(usernameOrKey: string, avatarUrl: string): Promise<boolean> {
-  const cleanKey = usernameOrKey.trim().toLowerCase();
-  if (!cleanKey || !avatarUrl || !isSupabaseConfigured || !supabase) return false;
-  try {
-    const { data } = await supabase
-      .from('platform_settings')
-      .select('value')
-      .eq('key', 'user_avatars')
-      .maybeSingle();
-    const existing = (data?.value && typeof data.value === 'object' ? data.value : {}) as Record<string, string>;
-    const updated = { ...existing, [cleanKey]: avatarUrl };
-    const { error } = await supabase.from('platform_settings').upsert({
-      key: 'user_avatars',
-      value: updated,
-      description: 'Persistent user profile avatar URLs synced across web and mobile',
-      updated_at: new Date().toISOString(),
-    });
-    return !error;
-  } catch {
-    return false;
-  }
+  if (!usernameOrKey.trim() || !avatarUrl) return false;
+  return updateUserProfileInDb({
+    id: '',
+    username: usernameOrKey,
+    name: '',
+    avatar_url: avatarUrl,
+  });
 }
 
 export async function fetchWebUserAvatar(usernameOrKey: string): Promise<string | null> {
-  const cleanKey = usernameOrKey.trim().toLowerCase();
-  if (!cleanKey || !isSupabaseConfigured || !supabase) return null;
+  if (!usernameOrKey.trim() || typeof window === 'undefined') return null;
   try {
-    const { data } = await supabase
-      .from('platform_settings')
-      .select('value')
-      .eq('key', 'user_avatars')
-      .maybeSingle();
-    const map = (data?.value && typeof data.value === 'object' ? data.value : {}) as Record<string, string>;
-    return typeof map[cleanKey] === 'string' && map[cleanKey] ? map[cleanKey] : null;
+    const res = await fetch('/api/accounts/profile', { credentials: 'same-origin', cache: 'no-store' });
+    if (!res.ok) return null;
+    const data = await res.json().catch(() => null);
+    if (!data?.success || !data?.user?.avatarUrl) return null;
+    if (
+      String(data.user.username || '').toLowerCase() !== usernameOrKey.trim().toLowerCase() &&
+      String(data.user.name || '').toLowerCase() !== usernameOrKey.trim().toLowerCase()
+    ) {
+      return null;
+    }
+    return String(data.user.avatarUrl);
   } catch {
     return null;
   }
@@ -1038,21 +765,18 @@ export interface TournamentRegistrationItem {
 }
 
 export async function getTournamentRegistrations(): Promise<TournamentRegistrationItem[]> {
-  if (isSupabaseConfigured && supabase) {
-    try {
-      const { data, error } = await supabase
-        .from('tournament_registrations')
-        .select('*')
-        .order('created_at', { ascending: false });
-
-      if (!error && data) {
-        return data as TournamentRegistrationItem[];
-      }
-    } catch (err) {
-      console.warn('Supabase getTournamentRegistrations fallback:', err);
-    }
+  // Direct anonymous reads of registrations are blocked by RLS (PII: phones,
+  // payment UTRs). Public pages use the server-only approved projection; the
+  // authenticated Android/web management views use the authenticated API.
+  if (typeof window === 'undefined') return [];
+  try {
+    const res = await fetch('/api/public/tournament-registrations', { cache: 'no-store' });
+    if (!res.ok) return [];
+    const data = await res.json().catch(() => null);
+    return Array.isArray(data?.data) ? (data.data as TournamentRegistrationItem[]) : [];
+  } catch {
+    return [];
   }
-  return [];
 }
 
 export async function updateRegistrationStatus(
@@ -1060,21 +784,14 @@ export async function updateRegistrationStatus(
   status: 'pending_approval' | 'approved' | 'rejected',
   payment_status?: 'pending' | 'verified' | 'pay_on_ground'
 ): Promise<boolean> {
-  if (isSupabaseConfigured && supabase && /^[0-9a-f]{8}-/i.test(id)) {
-    try {
-      const payload: Record<string, any> = { status, updated_at: new Date().toISOString() };
-      if (payment_status) payload.payment_status = payment_status;
-
-      const { error } = await supabase
-        .from('tournament_registrations')
-        .update(payload)
-        .eq('id', id);
-
-      return !error;
-    } catch (err) {
-      console.warn('Supabase updateRegistrationStatus error:', err);
-      return false;
-    }
-  }
-  return true;
+  const res = await postJson('/api/entities/manage', {
+    entity: 'tournament_registrations',
+    action: 'update',
+    id,
+    payload: {
+      status,
+      ...(payment_status ? { payment_status } : {}),
+    },
+  });
+  return res.ok;
 }

@@ -28,14 +28,13 @@ interface DigitalTossModalProps {
 export function DigitalTossModal({
   isOpen,
   onClose,
-  team1Name = 'Sarotiya Super Kings',
-  team2Name = 'Godda Warriors',
-  matchTitle = 'SPL 2026 • Match 7',
+  team1Name = 'Team A',
+  team2Name = 'Team B',
+  matchTitle = 'Match Toss',
   onTossComplete,
 }: DigitalTossModalProps) {
   const [callingTeam, setCallingTeam] = useState<string>(team1Name);
   const [callChoice, setCallChoice] = useState<'heads' | 'tails'>('heads');
-  const [isFlipping, setIsFlipping] = useState(false);
   const [tossResult, setTossResult] = useState<'heads' | 'tails' | null>(null);
   const [winnerTeam, setWinnerTeam] = useState<string | null>(null);
   const [decision, setDecision] = useState<'bat' | 'bowl' | null>(null);
@@ -43,21 +42,14 @@ export function DigitalTossModal({
 
   if (!isOpen) return null;
 
-  const handleFlipCoin = () => {
-    setIsFlipping(true);
-    setTossResult(null);
+  // Physical toss only: the umpire/captains observe a real coin flip and enter the outcome.
+  const handleRecordPhysicalResult = (outcome: 'heads' | 'tails') => {
+    setTossResult(outcome);
     setWinnerTeam(null);
     setDecision(null);
-
-    setTimeout(() => {
-      const outcome: 'heads' | 'tails' = Math.random() < 0.5 ? 'heads' : 'tails';
-      setTossResult(outcome);
-      setIsFlipping(false);
-
-      const otherTeam = callingTeam === team1Name ? team2Name : team1Name;
-      const won = callChoice === outcome ? callingTeam : otherTeam;
-      setWinnerTeam(won);
-    }, 1800);
+    const otherTeam = callingTeam === team1Name ? team2Name : team1Name;
+    const won = callChoice === outcome ? callingTeam : otherTeam;
+    setWinnerTeam(won);
   };
 
   const handleSelectDecision = (dec: 'bat' | 'bowl') => {
@@ -74,13 +66,11 @@ export function DigitalTossModal({
   const getWhatsAppAnnouncement = (dec = decision) => {
     if (!winnerTeam || !dec) return '';
     return (
-      `🪙 *OFFICIAL TOSS UPDATE - ${matchTitle}* 🪙\n` +
-      `📍 Venue: Sarotiya High School Ground, Mahagama\n` +
+      `OFFICIAL TOSS UPDATE - ${matchTitle}\n` +
       `-----------------------------------------\n` +
-      `👑 *${winnerTeam}* won the toss and elected to *${dec.toUpperCase()} FIRST*!\n` +
-      `⚔️ Matchup: ${team1Name} vs ${team2Name}\n` +
-      `📲 Live Ball-by-Ball Scorecard: http://cricketmitra.in/live\n` +
-      `#CricketMitra #SPL2026`
+      `${winnerTeam} won the toss and elected to ${dec.toUpperCase()} FIRST.\n` +
+      `Matchup: ${team1Name} vs ${team2Name}\n` +
+      `Physical toss result recorded: ${tossResult?.toUpperCase() || '-'}`
     );
   };
 
@@ -100,7 +90,7 @@ export function DigitalTossModal({
               <Coins size={22} />
             </span>
             <div>
-              <h3 className="font-black text-base sm:text-lg">Ground Digital Coin Toss Room</h3>
+              <h3 className="font-black text-base sm:text-lg">Ground Toss Recording Room</h3>
               <p className="text-xs text-emerald-200">{matchTitle}</p>
             </div>
           </div>
@@ -181,38 +171,40 @@ export function DigitalTossModal({
           {/* 3D Animated Coin Arena */}
           <div className="bg-gradient-to-b from-slate-900 to-[#102D24] rounded-3xl p-6 sm:p-8 text-center flex flex-col items-center justify-center relative overflow-hidden shadow-inner min-h-[220px]">
             <div className="absolute top-2 right-3 text-[10px] font-mono text-emerald-400/80">
-              Umpire Verified RNG
+              Manual Entry
             </div>
 
-            {/* The Coin */}
-            <div
-              className={`w-28 h-28 rounded-full border-4 border-amber-300 bg-gradient-to-br from-amber-300 via-amber-400 to-amber-600 text-slate-950 shadow-2xl flex flex-col items-center justify-center transition-all ${
-                isFlipping
-                  ? 'animate-spin scale-110 duration-300'
-                  : 'hover:scale-105'
-              }`}
-            >
+            {/* Physical coin reference */}
+            <div className="w-28 h-28 rounded-full border-4 border-amber-300 bg-gradient-to-br from-amber-300 via-amber-400 to-amber-600 text-slate-950 shadow-2xl flex flex-col items-center justify-center">
               <div className="w-24 h-24 rounded-full border-2 border-dashed border-amber-600 flex flex-col items-center justify-center">
-                <span className="text-2xl font-black">
-                  {isFlipping ? '🪙' : tossResult ? (tossResult === 'heads' ? 'HEAD' : 'TAIL') : 'TOSS'}
-                </span>
-                <span className="text-[10px] font-black uppercase tracking-wider text-amber-900">
-                  {isFlipping ? 'Spinning...' : tossResult ? (tossResult === 'heads' ? 'HEADS' : 'TAILS') : 'SPL 2026'}
-                </span>
+                <span className="text-2xl font-black">{tossResult ? tossResult.toUpperCase() : 'TOSS'}</span>
+                <span className="text-[10px] font-black uppercase tracking-wider text-amber-900">PHYSICAL</span>
               </div>
             </div>
 
-            {/* Spin CTA */}
+            {/* Manual physical outcome entry */}
             {!winnerTeam && (
-              <button
-                type="button"
-                disabled={isFlipping}
-                onClick={handleFlipCoin}
-                className="mt-6 flex items-center gap-2 bg-[#16A36A] hover:bg-emerald-600 disabled:bg-slate-700 text-white font-black text-xs sm:text-sm px-6 py-2.5 rounded-2xl shadow-lg active:scale-95 transition-all"
-              >
-                <RefreshCw size={16} className={isFlipping ? 'animate-spin' : ''} />
-                <span>{isFlipping ? 'Spinning Coin in Air...' : 'SPIN COIN'}</span>
-              </button>
+              <div className="mt-6 space-y-2 text-center">
+                <p className="text-[11px] font-bold text-emerald-200">
+                  Flip a real coin on the ground, then select the observed result:
+                </p>
+                <div className="flex items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleRecordPhysicalResult('heads')}
+                    className="bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs px-4 py-2 rounded-xl"
+                  >
+                    Physical Result: HEADS
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleRecordPhysicalResult('tails')}
+                    className="bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs px-4 py-2 rounded-xl"
+                  >
+                    Physical Result: TAILS
+                  </button>
+                </div>
+              </div>
             )}
 
             {/* Winner Announcement inside Arena */}
@@ -293,12 +285,16 @@ export function DigitalTossModal({
 
                 <button
                   type="button"
-                  onClick={handleFlipCoin}
+                  onClick={() => {
+                    setTossResult(null);
+                    setWinnerTeam(null);
+                    setDecision(null);
+                  }}
                   className="px-3 py-2.5 rounded-xl border border-slate-300 text-slate-700 font-bold text-xs hover:bg-slate-100 flex items-center gap-1"
-                  title="Re-Toss"
+                  title="Re-record physical toss"
                 >
                   <RefreshCw size={13} />
-                  <span>Re-Toss</span>
+                  <span>Re-record</span>
                 </button>
 
                 <button

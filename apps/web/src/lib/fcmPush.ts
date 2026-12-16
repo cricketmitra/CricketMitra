@@ -39,7 +39,7 @@ async function getFirebaseAccessToken(sa: ServiceAccount): Promise<string> {
   });
   const data = await res.json();
   if (!res.ok || !data?.access_token) {
-    throw new Error(`FCM OAuth token failed: ${JSON.stringify(data)}`);
+    throw new Error(`FCM OAuth token failed with HTTP ${res.status}`);
   }
   return String(data.access_token);
 }
@@ -84,10 +84,12 @@ export async function sendFcmPush(opts: {
     );
     const out = await res.json().catch(() => ({}));
     if (!res.ok) {
-      return { ok: false, error: out?.error?.message || `HTTP ${res.status}` };
+      console.error('[fcmPush] FCM send failed', res.status, out?.error?.status || '');
+      return { ok: false, error: 'Push delivery failed' };
     }
     return { ok: true, id: out?.name };
-  } catch (e: any) {
-    return { ok: false, error: e?.message || 'Push send failed' };
+  } catch (e: unknown) {
+    console.error('[fcmPush] unexpected error', e instanceof Error ? e.message : 'unknown');
+    return { ok: false, error: 'Push delivery failed' };
   }
 }

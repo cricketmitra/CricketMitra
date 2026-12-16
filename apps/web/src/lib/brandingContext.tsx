@@ -86,7 +86,9 @@ export function BrandingProvider({ children }: { children: React.ReactNode }) {
           const parsed = JSON.parse(cached);
           setBranding(parsed);
           applyHeadElements(parsed);
-        } catch {}
+        } catch (err) {
+          console.warn('[branding] ignored invalid cached branding', err instanceof Error ? err.message : 'parse error');
+        }
       }
     };
 

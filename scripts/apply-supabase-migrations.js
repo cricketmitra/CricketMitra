@@ -4,7 +4,11 @@ const { Client } = require('pg');
 
 require('dotenv').config({ path: path.resolve(__dirname, '../.env.local') });
 
-const dbHost = process.env.SUPABASE_DB_HOST || 'db.lhecaldvnvlxaffjfcnh.supabase.co';
+const dbHost = process.env.SUPABASE_DB_HOST;
+if (!dbHost) {
+  console.error('SUPABASE_DB_HOST is required (set it explicitly; no project host is hardcoded).');
+  process.exit(1);
+}
 const dbPort = parseInt(process.env.SUPABASE_DB_PORT || '5432', 10);
 
 const client = new Client({

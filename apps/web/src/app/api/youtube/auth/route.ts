@@ -1,38 +1,66 @@
 import { NextRequest, NextResponse } from 'next/server';
+import crypto from 'node:crypto';
+import { getServerSession } from '../../../../lib/serverSession';
+import { adminHeaders, getSupabaseAdminConfig, serverError } from '../../../../lib/apiAuth';
 
 const YOUTUBE_SCOPE = 'https://www.googleapis.com/auth/youtube';
+const OAUTH_COOKIE = 'cm_yt_oauth';
 
 function getOAuthConfig() {
   const clientId = process.env.GOOGLE_CLIENT_ID || process.env.YOUTUBE_CLIENT_ID;
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET || process.env.YOUTUBE_CLIENT_SECRET;
-  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://cricketmitra.vercel.app').split(',')[0].trim();
-  const redirectUri = `${siteUrl}/api/youtube/auth`;
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || '').split(',')[0].trim();
+  const redirectUri = siteUrl ? `${siteUrl}/api/youtube/auth` : '';
   return { clientId, clientSecret, redirectUri, siteUrl };
 }
 
-function getSupabaseConfig() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !key) return null;
-  return { url, key };
+function cookieSecret(): string {
+  const secret = process.env.CRICKETMITRA_SESSION_SECRET || process.env.OTP_HMAC_SECRET;
+  if (!secret || secret.length < 32) throw new Error('Session secret not configured');
+  return secret;
+}
+
+function signState(payload: string): string {
+  return crypto.createHmac('sha256', cookieSecret()).update(payload).digest('base64url');
+}
+
+function timingSafeEquals(a: string, b: string): boolean {
+  const ab = Buffer.from(a);
+  const bb = Buffer.from(b);
+  return ab.length === bb.length && ab.length > 0 && crypto.timingSafeEqual(ab, bb);
+}
+
+function redirectWithError(siteUrl: string, code: string): NextResponse {
+  const target = siteUrl
+    ? `${siteUrl}/live?youtube=error&reason=${encodeURIComponent(code)}`
+    : '/live?youtube=error';
+  return NextResponse.redirect(target);
 }
 
 export async function GET(req: NextRequest) {
+  const session = getServerSession(req);
+  if (!session || session.role !== 'admin') {
+    return NextResponse.json({ success: false, error: 'Admin authentication required' }, { status: 401 });
+  }
   const { clientId, clientSecret, redirectUri, siteUrl } = getOAuthConfig();
-  const code = req.nextUrl.searchParams.get('code');
-
-  if (!clientId || !clientSecret) {
+  if (!clientId || !clientSecret || !redirectUri || !siteUrl) {
     return NextResponse.json(
-      {
-        success: false,
-        error: 'YouTube OAuth is not configured yet. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in Vercel Environment Variables.',
-      },
+      { success: false, error: 'YouTube OAuth is not configured on the server.' },
       { status: 503 }
     );
   }
 
-  // Step 1: Redirect user to Google Consent Screen
+  const code = req.nextUrl.searchParams.get('code');
+  const returnedState = req.nextUrl.searchParams.get('state') || '';
+
   if (!code) {
+    const state = crypto.randomBytes(24).toString('base64url');
+    const verifier = crypto.randomBytes(48).toString('base64url');
+    const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
+    const expires = Date.now() + 10 * 60 * 1000;
+    const payload = Buffer.from(JSON.stringify({ state, verifier, expires }), 'utf8').toString('base64url');
+    const cookieValue = `${payload}.${signState(payload)}`;
+
     const authUrl = new URL('https://accounts.google.com/o/oauth2/v2/auth');
     authUrl.searchParams.set('client_id', clientId);
     authUrl.searchParams.set('redirect_uri', redirectUri);
@@ -40,11 +68,43 @@ export async function GET(req: NextRequest) {
     authUrl.searchParams.set('scope', YOUTUBE_SCOPE);
     authUrl.searchParams.set('access_type', 'offline');
     authUrl.searchParams.set('prompt', 'consent');
-    return NextResponse.redirect(authUrl.toString());
+    authUrl.searchParams.set('state', state);
+    authUrl.searchParams.set('code_challenge', challenge);
+    authUrl.searchParams.set('code_challenge_method', 'S256');
+
+    const response = NextResponse.redirect(authUrl.toString());
+    response.cookies.set(OAUTH_COOKIE, cookieValue, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: '/api/youtube/auth',
+      maxAge: 10 * 60,
+    });
+    return response;
   }
 
-  // Step 2: Exchange code for refresh_token and store in Supabase platform_settings
   try {
+    const cookieRaw = req.cookies.get(OAUTH_COOKIE)?.value || '';
+    const [payload, signature] = cookieRaw.split('.');
+    if (!payload || !signature || !timingSafeEquals(signature, signState(payload))) {
+      return redirectWithError(siteUrl, 'invalid_state');
+    }
+    let stored: { state?: string; verifier?: string; expires?: number };
+    try {
+      stored = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    } catch {
+      return redirectWithError(siteUrl, 'invalid_state');
+    }
+    if (
+      !stored.state ||
+      !stored.verifier ||
+      !stored.expires ||
+      stored.expires < Date.now() ||
+      !timingSafeEquals(String(stored.state), returnedState)
+    ) {
+      return redirectWithError(siteUrl, 'invalid_state');
+    }
+
     const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -54,40 +114,43 @@ export async function GET(req: NextRequest) {
         client_secret: clientSecret,
         redirect_uri: redirectUri,
         grant_type: 'authorization_code',
+        code_verifier: stored.verifier,
       }).toString(),
     });
-    const tokenData = await tokenRes.json();
+    const tokenData = await tokenRes.json().catch(() => ({}));
     if (!tokenRes.ok || !tokenData.refresh_token) {
-      return NextResponse.json(
-        { success: false, error: tokenData.error_description || 'Could not obtain YouTube refresh_token. Ensure offline access consent is granted.' },
-        { status: 400 }
-      );
+      return redirectWithError(siteUrl, 'token_exchange_failed');
     }
 
-    const cfg = getSupabaseConfig();
-    if (cfg) {
-      await fetch(`${cfg.url}/rest/v1/platform_settings?on_conflict=key`, {
-        method: 'POST',
-        headers: {
-          apikey: cfg.key,
-          Authorization: `Bearer ${cfg.key}`,
-          'Content-Type': 'application/json',
-          Prefer: 'resolution=merge-duplicates',
-        },
-        body: JSON.stringify([
-          {
-            key: 'youtube_oauth_tokens',
-            value: {
-              refresh_token: tokenData.refresh_token,
-              connected_at: new Date().toISOString(),
-            },
+    const cfg = getSupabaseAdminConfig();
+    if (!cfg) return redirectWithError(siteUrl, 'server_not_configured');
+    const saveRes = await fetch(`${cfg.url}/rest/v1/platform_settings?on_conflict=key`, {
+      method: 'POST',
+      headers: adminHeaders(cfg, {
+        'Content-Type': 'application/json',
+        Prefer: 'resolution=merge-duplicates,return=minimal',
+      }),
+      body: JSON.stringify([
+        {
+          key: 'youtube_oauth_tokens',
+          value: {
+            refresh_token: tokenData.refresh_token,
+            connected_at: new Date().toISOString(),
+            connected_by: session.username,
           },
-        ]),
-      });
+        },
+      ]),
+    });
+    if (!saveRes.ok) {
+      console.error('[youtube/auth] token save failed', saveRes.status);
+      return redirectWithError(siteUrl, 'storage_failed');
     }
 
-    return NextResponse.redirect(`${siteUrl}/live?youtube=connected`);
-  } catch (err: any) {
-    return NextResponse.json({ success: false, error: err?.message || 'OAuth callback failed' }, { status: 500 });
+    const response = NextResponse.redirect(`${siteUrl}/live?youtube=connected`);
+    response.cookies.set(OAUTH_COOKIE, '', { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/api/youtube/auth', maxAge: 0 });
+    return response;
+  } catch (err: unknown) {
+    console.error('[youtube/auth] callback error', err instanceof Error ? err.message : 'unknown');
+    return redirectWithError(siteUrl, 'oauth_failed');
   }
 }

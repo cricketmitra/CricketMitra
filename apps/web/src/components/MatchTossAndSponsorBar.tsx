@@ -3,7 +3,6 @@
 import React, { useState } from 'react';
 import { Coins, Megaphone, CheckCircle2 } from 'lucide-react';
 import type { Match } from '../shared/types/index';
-import { supabase, isSupabaseConfigured } from '../lib/supabaseClient';
 
 interface MatchTossAndSponsorBarProps {
   match: Match;
@@ -12,37 +11,44 @@ interface MatchTossAndSponsorBarProps {
 export default function MatchTossAndSponsorBar({ match }: MatchTossAndSponsorBarProps) {
   const [tossWinnerId, setTossWinnerId] = useState<string | null>(match.toss_winner_team_id);
   const [tossDecision, setTossDecision] = useState<'bat' | 'bowl' | null>(match.toss_decision);
-  const [coinResult, setCoinResult] = useState<'HEADS' | 'TAILS' | null>(null);
-  const [flipping, setFlipping] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const handleFlipCoin = () => {
-    setFlipping(true);
-    setTimeout(() => {
-      setCoinResult(Math.random() < 0.5 ? 'HEADS' : 'TAILS');
-      setFlipping(false);
-    }, 500);
-  };
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   const handleSaveToss = async (winnerId: string, decision: 'bat' | 'bowl') => {
+    const winnerNameForApi =
+      winnerId === match.team_a_id ? match.team_a_name : winnerId === match.team_b_id ? match.team_b_name : '';
+    if (!winnerNameForApi) {
+      setStatusMessage('Could not identify the selected team.');
+      return;
+    }
     setSaving(true);
+    setStatusMessage(null);
     setTossWinnerId(winnerId);
     setTossDecision(decision);
-    if (isSupabaseConfigured && supabase) {
-      try {
-        await supabase
-          .from('matches')
-          .update({
-            toss_winner_team_id: winnerId,
-            toss_decision: decision,
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', match.id);
-      } catch {
-        // Ignore fallback
+    try {
+      const res = await fetch('/api/scoring', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'record_toss',
+          matchId: match.id,
+          winnerTeamName: winnerNameForApi,
+          decision,
+        }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || json?.success === false) {
+        setStatusMessage(json?.error || 'Toss was not saved. Sign in as the assigned scorer or admin.');
+      } else {
+        setStatusMessage('Toss saved to server.');
       }
+    } catch {
+      setStatusMessage('Toss was not saved due to a network error.');
+    } finally {
+      setSaving(false);
     }
-    setSaving(false);
   };
 
   const winnerName =
@@ -59,7 +65,7 @@ export default function MatchTossAndSponsorBar({ match }: MatchTossAndSponsorBar
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-xs font-black text-[#102D24] uppercase">
             <Coins size={16} className="text-[#F4B942]" />
-            <span>Digital Match Toss</span>
+            <span>Physical Match Toss (Manual)</span>
           </div>
           {winnerName && tossDecision && (
             <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#16A36A] bg-emerald-50 px-2.5 py-0.5 rounded-full">
@@ -72,14 +78,9 @@ export default function MatchTossAndSponsorBar({ match }: MatchTossAndSponsorBar
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={handleFlipCoin}
-            disabled={flipping}
-            className="px-3.5 py-2 rounded-xl bg-[#102D24] hover:bg-[#16A36A] text-white text-xs font-black transition-colors"
-          >
-            {flipping ? 'Flipping...' : coinResult ? `Coin: ${coinResult} (Flip Again)` : 'Flip Coin'}
-          </button>
+          <span className="text-[11px] font-semibold text-slate-500">
+            Physical toss only — record actual winner:
+          </span>
 
           <button
             type="button"
@@ -98,6 +99,9 @@ export default function MatchTossAndSponsorBar({ match }: MatchTossAndSponsorBar
             {match.team_b_name} Bat
           </button>
         </div>
+        {statusMessage && (
+          <div className="text-[11px] font-bold text-slate-700">{statusMessage}</div>
+        )}
       </div>
 
       {/* Local Ground Sponsor Banner */}

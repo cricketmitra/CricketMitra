@@ -7,8 +7,8 @@ import {
   getTeams,
   getAllMatches,
   getPlayers,
-  getTournamentRegistrations,
 } from '../../../lib/supabaseClient';
+import { getPublicApprovedRegistrations } from '../../../lib/serverPublicData';
 import type { Metadata } from 'next';
 import PointsTable from '../../../components/PointsTable';
 import { TournamentRulesTabs } from '../../../components/TournamentRulesTabs';
@@ -69,7 +69,7 @@ export default async function TournamentDetailPage({
     getTeams(),
     getAllMatches(),
     getPlayers(),
-    getTournamentRegistrations().catch(() => []),
+    getPublicApprovedRegistrations().catch(() => []),
   ]);
 
   const approvedTeams = registrations.filter(

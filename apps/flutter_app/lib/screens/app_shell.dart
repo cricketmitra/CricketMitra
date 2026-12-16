@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
 import '../services/auth_service.dart';
+import '../services/push_service.dart';
 import '../services/supabase_service.dart';
 import '../services/updater_service.dart';
 import '../widgets/update_dialog.dart';
@@ -73,6 +74,7 @@ class _AppShellState extends State<AppShell> {
   void _onAuthChanged() {
     final newRole = AuthService.instance.user.role;
     if (_lastRole == UserRole.spectator && newRole != UserRole.spectator) {
+      PushService.init(userId: AuthService.instance.user.id);
       setState(() {
         _tabIndex = 0;
         _activeRoute = null;

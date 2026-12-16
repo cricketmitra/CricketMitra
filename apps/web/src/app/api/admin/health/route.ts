@@ -1,9 +1,14 @@
 import { NextResponse } from 'next/server';
 import { sendEmailViaGoogleAppsScript } from '@/lib/notificationEngine';
+import { adminHeaders, getSupabaseAdminConfig, isAdminOrServerSecret, serverError } from '@/lib/apiAuth';
 
-export async function GET() {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+export async function GET(req: Request) {
+  if (!isAdminOrServerSecret(req)) {
+    return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+  }
+  const cfg = getSupabaseAdminConfig();
+  const supabaseUrl = cfg?.url;
+  const supabaseKey = cfg?.key;
   const webhookUrl = process.env.GOOGLE_APPS_SCRIPT_WEBHOOK_URL;
   const secretConfigured = Boolean(process.env.GOOGLE_APPS_SCRIPT_SECRET);
 
@@ -13,10 +18,7 @@ export async function GET() {
   if (supabaseUrl && supabaseKey) {
     try {
       const res = await fetch(`${supabaseUrl}/rest/v1/tournaments?select=id&limit=1`, {
-        headers: {
-          apikey: supabaseKey,
-          Authorization: `Bearer ${supabaseKey}`,
-        },
+        headers: adminHeaders(cfg!),
         cache: 'no-store',
       });
       supabaseOk = res.ok;
@@ -30,7 +32,7 @@ export async function GET() {
 
   let appsScriptOnline = false;
   let driveEnabled = false;
-  let senderEmail = process.env.FROM_EMAIL || 'cricketmitraofficial@gmail.com';
+  let senderEmail = process.env.FROM_EMAIL || '';
   let appsScriptError: string | undefined;
 
   if (webhookUrl && !webhookUrl.includes('YOUR_DEPLOYED_SCRIPT_ID')) {
@@ -70,8 +72,7 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
-    const apiSecret = process.env.ADMIN_API_SECRET;
-    if (apiSecret && req.headers.get('x-api-secret') !== apiSecret) {
+    if (!isAdminOrServerSecret(req)) {
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
     }
 
@@ -79,7 +80,7 @@ export async function POST(req: Request) {
     const action = body?.action;
 
     if (action === 'test_email') {
-      const to = String(body?.to || process.env.FROM_EMAIL || 'cricketmitraofficial@gmail.com').trim();
+      const to = String(body?.to || process.env.FROM_EMAIL || '').trim();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
         return NextResponse.json({ success: false, error: 'Invalid recipient email' }, { status: 400 });
       }
@@ -118,7 +119,7 @@ export async function POST(req: Request) {
     }
 
     return NextResponse.json({ success: false, error: 'Unsupported action' }, { status: 400 });
-  } catch (err: any) {
-    return NextResponse.json({ success: false, error: err?.message || 'Failed' }, { status: 500 });
+  } catch (err: unknown) {
+    return serverError('admin/health', err);
   }
 }

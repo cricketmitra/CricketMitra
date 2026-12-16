@@ -305,7 +305,7 @@ export default function BroadcastOverlayTicker({
                 {t}
               </button>
             ))}
-            <span>100% SYNC</span>
+            <span>SERVER LIVE FEED</span>
           </div>
         </div>
       </div>

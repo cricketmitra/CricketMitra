@@ -1,17 +1,10 @@
 /**
- * CricketMitra - Admin Authentication Bridge
- * Compatible with Unified Multi-Role Authentication Service
+ * CricketMitra - Admin session helpers.
+ *
+ * Authentication is performed exclusively by the server (/api/auth/login) and
+ * the signed httpOnly session cookie is verified by middleware and API routes.
+ * Client-side localStorage flags are never trusted for authorization.
  */
-
-import { SYSTEM_ACCOUNTS, UserSession } from './authService';
-
-export const DEFAULT_ADMIN_CREDENTIALS = {
-  loginId: SYSTEM_ACCOUNTS.admin.loginId,
-  username: SYSTEM_ACCOUNTS.admin.username,
-  password: SYSTEM_ACCOUNTS.admin.password,
-  role: 'admin',
-  name: SYSTEM_ACCOUNTS.admin.name,
-} as const;
 
 export interface AdminUser {
   id: string;
@@ -21,35 +14,34 @@ export interface AdminUser {
   authenticatedAt: string;
 }
 
-const ADMIN_STORAGE_KEY = 'cricketmitra_admin_session';
+const ADMIN_UI_KEY = 'cricketmitra_admin_ui';
 
-export function verifyAdminCredentials(loginId: string, password: string): boolean {
-  const normalizedInput = loginId.trim().toLowerCase();
-  const envLoginId = process.env.NEXT_PUBLIC_ADMIN_LOGIN_ID?.trim().toLowerCase();
-  const envPassword = process.env.NEXT_PUBLIC_ADMIN_PASSWORD;
-
-  if (envLoginId && envPassword) {
-    return normalizedInput === envLoginId && password === envPassword;
+/** @deprecated Hardcoded credentials were removed. Use the server login endpoint. */
+export async function verifyAdminCredentials(loginId: string, password: string): Promise<boolean> {
+  try {
+    const res = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify({ identifier: loginId, password }),
+    });
+    const data = await res.json().catch(() => null);
+    return Boolean(res.ok && data?.success && String(data?.user?.role || '').toLowerCase() === 'admin');
+  } catch {
+    return false;
   }
-
-  const validId =
-    normalizedInput === DEFAULT_ADMIN_CREDENTIALS.loginId.toLowerCase() ||
-    normalizedInput === DEFAULT_ADMIN_CREDENTIALS.username.toLowerCase();
-
-  const validPassword = password === DEFAULT_ADMIN_CREDENTIALS.password;
-
-  return validId && validPassword;
 }
 
+/** UI-only display cache; never used for server authorization. */
 export function saveAdminSession(adminUser: AdminUser): void {
   if (typeof window !== 'undefined') {
-    localStorage.setItem(ADMIN_STORAGE_KEY, JSON.stringify(adminUser));
+    localStorage.setItem(ADMIN_UI_KEY, JSON.stringify(adminUser));
   }
 }
 
 export function getAdminSession(): AdminUser | null {
   if (typeof window === 'undefined') return null;
-  const raw = localStorage.getItem(ADMIN_STORAGE_KEY);
+  const raw = localStorage.getItem(ADMIN_UI_KEY);
   if (!raw) return null;
   try {
     return JSON.parse(raw) as AdminUser;
@@ -60,11 +52,12 @@ export function getAdminSession(): AdminUser | null {
 
 export function clearAdminSession(): void {
   if (typeof window !== 'undefined') {
-    localStorage.removeItem(ADMIN_STORAGE_KEY);
+    localStorage.removeItem(ADMIN_UI_KEY);
     localStorage.removeItem('cricketmitra_user_session');
   }
 }
 
 export function isAdminAuthenticated(): boolean {
+  // Actual authorization is enforced by /api/auth/session and middleware.
   return getAdminSession() !== null;
 }

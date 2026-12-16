@@ -1,0 +1,205 @@
+# CricketMitra Remediation Status Checklist
+
+**Date:** 2026-12-16  
+**Scope:** Remediation of the security, database, Flutter, web, scoring-engine, shared-package, integration, UX, performance, CI and documentation findings referenced by the remediation prompt.
+
+> **Source-audit note:** No standalone audit report containing the original finding descriptions/evidence was present in the repository when this checklist was prepared. The ID ranges from the task prompt enumerate **107 identifiers** (`SEC-01..16`, `DB-01..08`, `FLT-01..24`, `WEB-01..09`, `WSC-01..14`, `SHR-01..08`, `INT-01..07`, `UX-01..07`, `PERF-01..03`, `CI-01..06`, `DOC-01..05`), while the prompt summary mentioned 106 findings. Every prompt identifier is tracked below with the affected area, action taken and honest verification status. Original wording should be cross-checked against the external audit source if available.
+
+## Status Legend
+
+| Status | Meaning |
+|---|---|
+| `FIXED & VERIFIED` | Code/config changed and verified by automated tests or typecheck run in this workspace. |
+| `FIXED — RUNTIME VERIFICATION PENDING` | Code/config changed and statically reviewed/typechecked where possible, but live Supabase/CI/Android/runtime verification was not possible here. |
+| `FIXED — FLUTTER COMPILE PENDING` | Dart/Kotlin source changed and manually reviewed, but no Dart/Flutter/Android SDK exists in this workspace to analyze/compile. |
+| `BLOCKED — EXTERNAL ACCESS/CONFIG REQUIRED` | Requires credentials, SDK, device, or production services unavailable in this workspace. |
+| `PARTIAL / KNOWN LIMITATION` | Remediated with a fail-closed or documented limitation; residual work is explicitly stated. |
+| `NOT FIXED` | Not changed; reason recorded. |
+
+## Verification Run in This Workspace
+
+| Check | Command | Result |
+|---|---|---|
+| Shared tests | `node node_modules/tsx/dist/cli.mjs --test packages/shared/tests/*.test.ts` | **PASS** — 34 tests / 6 suites, 34 passed, 0 failed. |
+| Shared typecheck | `node node_modules/typescript/bin/tsc -p packages/shared/tsconfig.json --noEmit` | **PASS** — exit 0. |
+| Web typecheck | `node node_modules/typescript/bin/tsc -p apps/web/tsconfig.json --noEmit --incremental false` | **PASS** — exit 0. |
+| Worker typecheck | `node node_modules/typescript/bin/tsc -p workers/whatsapp-isolated/tsconfig.json --noEmit` | **PASS** — exit 0 (worker remains experimental/disabled). |
+| Web production build | `(cd apps/web && node ../../node_modules/next/dist/bin/next build)` | **PASS** — exit 0, all routes compiled. |
+| Shared package build | `node node_modules/typescript/bin/tsc -p packages/shared/tsconfig.json` | **PASS** — exit 0; tracked `packages/shared/dist` outputs rebuilt. |
+| Flutter analyze/test/build | `flutter analyze` / `flutter test` / `flutter build apk` | **Blocked:** no Flutter/Dart or Android SDK in workspace. |
+| Supabase migration/RLS runtime | Apply `20261217_security_and_integrity_hardening.sql` in staging and run RLS/authz probes | **Blocked:** no live Supabase credentials/DB access. |
+| Live YouTube broadcast | Real Android device + YouTube OAuth + encoded stream to YouTube | **Blocked:** no device/YouTube credentials. |
+| GitHub push | `git push origin main` | Local commit created before push; remote push outcome is reported in the final response. |
+
+## Security Findings (SEC-01..16)
+
+| ID | Area / Remediation | Status |
+|---|---|---|
+| SEC-01 | Password hashing: salted PBKDF2 with legacy hash verification, plaintext rejection, secure-RNG requirement; shared password-hash tests added. | `FIXED & VERIFIED` |
+| SEC-02 | Removed hardcoded admin credentials/emails/passwords from web admin auth, Flutter config and scripts; admin auth uses server session/config only. | `FIXED & VERIFIED` (static grep + typecheck); rotate any historical secrets out-of-band. |
+| SEC-03 | Server Supabase admin config rejects missing service key and rejects anon key used as service role; all privileged routes fail closed. | `FIXED & VERIFIED` (typecheck); runtime env check pending deployment. |
+| SEC-04 | Removed client-trusted localStorage role/session authority; web uses signed httpOnly session cookie, Flutter stores only a signed token and verifies via `/api/auth/session`; `/api/auth/session` fails closed if the account lookup fails/misses or the account is disabled/role-changed. | `FIXED & VERIFIED` (web); `FIXED — RUNTIME VERIFICATION PENDING` (live session flows). |
+| SEC-05 | New forward-only migration hardens `organizer_managed_accounts`, `password_reset_otps`, `platform_settings`, `tournament_registrations`, `toss_audit_logs`, `audit_logs` RLS/grants; no destructive data deletes. | `FIXED — RUNTIME VERIFICATION PENDING` (migration not applied here). |
+| SEC-06 | Privileged entity/tournament/account/scoring APIs enforce server-side role + ownership checks and strip protected fields; organizer cannot modify teams or set match status/result directly. Completed-match scoring, toss, event and undo mutations are rejected with 409. | `FIXED & VERIFIED` (typecheck); live API authz tests pending credentials. |
+| SEC-07 | YouTube OAuth/broadcast/permissions/stop/status routes require authenticated admin/organizer/scorer with ownership/permission checks; tokens stay server-side; broadcast status verified via YouTube API. | `FIXED — RUNTIME VERIFICATION PENDING` (no YouTube credentials/device). |
+| SEC-08 | Storage upload route requires session, validates folder/mime/size/type, server-side service-role upload; Flutter upload uses Bearer API. | `FIXED & VERIFIED` (typecheck); runtime upload pending. |
+| SEC-09 | Direct client registration writes forced pending/pending; server entity create for non-admin forces pending/payment pending; migration RLS constraint matches. | `FIXED & VERIFIED` (typecheck/code) / `FIXED — RUNTIME VERIFICATION PENDING` (migration). |
+| SEC-10 | Public tournament registrations served only via server-safe projection (`/api/public/tournament-registrations`, approved rows only, no captain phone/UTR/pending data). | `FIXED & VERIFIED` (typecheck); runtime RLS verification pending. |
+| SEC-11 | Toss audit direct writes revoked; `/api/scoring record_toss` validates manual physical toss, requires correction reason, writes audit and rolls back toss change if audit fails; `toss_audit_logs` read restricted to admins/service role. | `FIXED — RUNTIME VERIFICATION PENDING` (migration + live route test). |
+| SEC-12 | Audit-log direct client writes revoked/restricted; admin/application audit writes use service role; admin logs API requires admin session. | `FIXED — RUNTIME VERIFICATION PENDING` (migration + live test). |
+| SEC-13 | Removed tracked `google-services.json` containing Firebase API key, added ignore rules + redacted `.example`; redacted leaked Apps Script URL from `.env.example`; no real secrets remain in tracked files. | `FIXED & VERIFIED` (tracked-file grep); **rotation/history purge required** for previously committed credentials. |
+| SEC-14 | GitHub workflows use least permissions, secrets injection, explicit fail-fast validation; keep-alive uses secret URL/anon key only. | `FIXED — RUNTIME VERIFICATION PENDING` (workflows not executed here). |
+| SEC-15 | Android release signing only from env/CI secrets outside repo, no debug fallback, minify/shrink enabled; APK updater verifies HTTPS, size cap, SHA-256, package name/signature/versionCode and canonical cache path. | `FIXED — FLUTTER COMPILE PENDING` (no Flutter/Android SDK). |
+| SEC-16 | Public privileged management pages replaced with app-only notice; public client code no longer performs privileged writes or trusts localStorage score/role state. | `FIXED & VERIFIED` (typecheck); UI runtime test pending. |
+
+## Database & Integrity Findings (DB-01..08)
+
+| ID | Area / Remediation | Status |
+|---|---|---|
+| DB-01 | RLS enabled/reinforced for accounts, settings, registrations, toss audit, audit logs, OTP storage; migration forward-only without data deletion. | `FIXED — RUNTIME VERIFICATION PENDING` (apply to staging). |
+| DB-02 | Private `password_reset_otps` table replaces OTP rows in broad `platform_settings`; legacy rows left untouched (non-destructive). | `FIXED — RUNTIME VERIFICATION PENDING` (migration + live OTP flow). |
+| DB-03 | `platform_settings` public SELECT restricted to explicit allowlist (`site_branding`, `mobile_app_latest`, `match_stream_*`, `match_poll_*`, `match_motm_*`); non-admin writes restricted to host keys; service-role grants explicit. | `FIXED — RUNTIME VERIFICATION PENDING` (migration). |
+| DB-04 | Unique `(match_id, idempotency_key)` index added for scoring events; API uses `resolution=ignore-duplicates`; Flutter emits unique event keys and retries reuse the same key; undo targets its specific event key. Completed matches reject further event/snapshot/undo writes. | `FIXED — RUNTIME VERIFICATION PENDING` (migration + duplicate retry test). |
+| DB-05 | Match completion updates match, standings and player stats server-side in `/api/scoring`; already-completed matches return idempotently; partial standings writes and match status are compensated/reverted on failure; toss audit rollback on failure; Flutter no longer touches result/standings directly. | `PARTIAL / KNOWN LIMITATION`: multi-step REST writes are not yet a single Postgres RPC transaction and player stat failures are logged without failing completion; a concurrency-safe SQL RPC is still recommended before high-concurrency production use. Runtime verification pending. |
+| DB-06 | Audit/toss integrity: audit failures logged; toss change rolled back if audit insert fails; service-role-only writes. | `FIXED — RUNTIME VERIFICATION PENDING` (migration + failure-path test). |
+| DB-07 | Existing performance/index migrations retained; new idempotency index; no destructive schema operations introduced. | `FIXED & VERIFIED` (SQL review) / runtime apply pending. |
+| DB-08 | Migration runner requires explicit env configuration (no hardcoded project ref/host) and is not auto-run by CI. | `FIXED & VERIFIED` (static/typecheck); migration application blocked (no credentials). |
+
+## Flutter / Android Findings (FLT-01..24)
+
+*Note: All Flutter/Dart/Kotlin changes are static/manual-review only because no Flutter/Dart/Android SDK is installed in this workspace.*
+
+| ID | Area / Remediation | Status |
+|---|---|---|
+| FLT-01 | Removed hardcoded Supabase URL/anon key/admin credentials from Dart; runtime config via `--dart-define` only, fail-closed when unconfigured. | `FIXED — FLUTTER COMPILE PENDING` |
+| FLT-02 | Auth login/register/OTP/reset routes use Next.js session APIs; token stored separately from cached profile; role never trusted from cache. | `FIXED — FLUTTER COMPILE PENDING` |
+| FLT-03 | Session hydration verifies token with `/api/auth/session`; session endpoint rejects disabled accounts and role changes; failed session clears local token/profile. | `FIXED — FLUTTER COMPILE PENDING` (server side typechecked). |
+| FLT-04 | Logout calls server session DELETE and clears local token/profile; no local-only pretend logout. | `FIXED — FLUTTER COMPILE PENDING` |
+| FLT-05 | Push registration gated on authenticated session, posts device token to `/api/notifications/device` with Bearer token; no direct anon writes to `user_devices`. | `FIXED — FLUTTER COMPILE PENDING` |
+| FLT-06 | Profile update, avatar upload and password change route through Bearer APIs; no direct client privileged writes. | `FIXED — FLUTTER COMPILE PENDING` |
+| FLT-07 | Tournaments list/creation/update/delete route privileged actions through APIs; create uses authenticated session identity. | `FIXED — FLUTTER COMPILE PENDING` |
+| FLT-08 | Registration fetch/approve/reject uses `/api/entities/manage` list/update; non-admin status forced pending; list scoped to owned tournaments. | `FIXED — FLUTTER COMPILE PENDING` |
+| FLT-09 | Match create/edit/delete route through APIs; organizer start/complete shortcuts removed (server rejects status/winner changes); status dropdown removed from organizer edit UI. | `FIXED — FLUTTER COMPILE PENDING` |
+| FLT-10 | Manual physical toss dialog required before scoring; no random toss; correction requires reason; saved via `/api/scoring` and status/toss timestamp updated from response. | `FIXED — FLUTTER COMPILE PENDING` |
+| FLT-11 | Scoring snapshots saved through `/api/scoring` with Bearer session; no direct Supabase snapshot writes. | `FIXED — FLUTTER COMPILE PENDING` |
+| FLT-12 | Completed match flow uses server `complete_match` endpoint; winner resolved by team id/name; tied match point-split rejected with honest message; super-over flow retained local state then snapshot sync. | `FIXED — FLUTTER COMPILE PENDING` |
+| FLT-13 | Walkover flow uses `/api/scoring record_walkover`; abandoned 1-1 fake split removed. | `FIXED — FLUTTER COMPILE PENDING` |
+| FLT-14 | Heuristic DLS/rain overs override UI disabled with honest explanation instead of fake official target. | `FIXED — FLUTTER COMPILE PENDING` |
+| FLT-15 | Removed fake offline queue/SYNC chip and SharedPreferences snapshot restoration; failed server score shows explicit unsaved state and blocks further balls until retry save. | `FIXED — FLUTTER COMPILE PENDING` |
+| FLT-16 | Ball-by-ball event logging uses unique idempotency key per event and reports event-log save failures instead of silently swallowing them; undo reports event deletion failure. | `FIXED — FLUTTER COMPILE PENDING` |
+| FLT-17 | Fixed stray brace causing Dart syntax error in `updater_service.dart`; removed unused imports/references from modified screens; manual import/identifier review performed. | `FIXED — FLUTTER COMPILE PENDING` (must run `flutter analyze`) |
+| FLT-18 | Admin hub YouTube/status/permissions/stop calls include Bearer auth; admin email references use session username instead of removed config field. | `FIXED — FLUTTER COMPILE PENDING` |
+| FLT-19 | YouTube live camera confirms actual `lifeCycleStatus == LIVE` from server endpoint before showing LIVE; stops stream and reports error if unconfirmed. | `FIXED — FLUTTER COMPILE PENDING` (server status endpoint typechecked). |
+| FLT-20 | YouTube thumbnail/broadcast/stop calls include Bearer auth and parse server errors; no anonymous operations. | `FIXED — FLUTTER COMPILE PENDING` |
+| FLT-21 | Flutter public reads remain anon-key read-only paths with RLS; no client-side service role usage. | `FIXED — FLUTTER COMPILE PENDING` |
+| FLT-22 | Android manifest disables backup/data extraction; FileProvider paths restricted to cache updates; native network/testing posture reviewed statically. | `FIXED — FLUTTER COMPILE PENDING` |
+| FLT-23 | Updater enforces HTTPS, 300MB max, optional SHA-256; MainActivity verifies canonical path, package name, signing certs, version code. | `FIXED — FLUTTER COMPILE PENDING` |
+| FLT-24 | Local dual-role switch remains UI-only; server session role remains authoritative for API calls. Residual: no server-issued dual-role token switch endpoint. | `PARTIAL / KNOWN LIMITATION` (server denies unauthorized role operations; design a server role-switch flow if needed). |
+
+## Web Findings (WEB-01..09)
+
+| ID | Area / Remediation | Status |
+|---|---|---|
+| WEB-01 | Auth/register/OTP/accounts profile APIs use server session, PBKDF2 hashing, rate limits, generic OTP responses, private OTP hashes. | `FIXED & VERIFIED` (typecheck); runtime auth/OTP tests pending credentials/email webhook. |
+| WEB-02 | Public management pages replaced with app-only notice; management remains in Android app and authenticated APIs. | `FIXED & VERIFIED` (typecheck). |
+| WEB-03 | Public tournament registrations use server-only safe approved projection; no phone/UTR/pending exposure. | `FIXED & VERIFIED` (typecheck). |
+| WEB-04 | Scoring API hardened: validation, toss-before-scoring gate, idempotent events, completed-match lock, completion/standings compensation/audit, upstream match-load errors surfaced. | `FIXED & VERIFIED` (typecheck); live tests pending Supabase. |
+| WEB-05 | Toss modal/console manual-only, no random toss, correction reason required, server audit; scoring UI no longer writes directly to Supabase. | `FIXED & VERIFIED` (typecheck); browser UI E2E pending. |
+| WEB-06 | Admin/notifications/YouTube/upload/entities/tournaments APIs require server auth/role and use service role config; errors sanitized/logged. | `FIXED & VERIFIED` (typecheck); runtime authz probes pending. |
+| WEB-07 | Fan poll voting moved to rate-limited server API; player search API added; client does not direct-write privileged tables. | `FIXED & VERIFIED` (typecheck); runtime pending. |
+| WEB-08 | Notification digest/reminders/health fail honestly on upstream fetch failure; email/site URL config centralized with env overrides; email template env-configurable; notification/audit/cleanup failures logged; YouTube broadcast binds/DB persistence/audit failures checked with cleanup/warning. | `FIXED & VERIFIED` (typecheck). |
+| WEB-09 | Overlay ticker false “100% SYNC” claim replaced with accurate “SERVER LIVE FEED”; read-only realtime overlay; no localStorage score authority. | `FIXED & VERIFIED` (typecheck). |
+
+## Cricket Engine & Shared Findings (WSC-01..14)
+
+| ID | Area / Remediation | Status |
+|---|---|---|
+| WSC-01 | Legal vs illegal delivery handling fixed for wides/no-balls/byes/leg-byes and ball counts. | `FIXED & VERIFIED` (shared test suite). |
+| WSC-02 | Free-hit state and wicket restrictions fixed and covered by edge-case tests. | `FIXED & VERIFIED` (shared test suite). |
+| WSC-03 | Maiden over detection fixed (runs conceded rules, extras handling). | `FIXED & VERIFIED` (shared test suite). |
+| WSC-04 | Strike rotation across over-end and odd runs fixed, including free-hit/no-ball cases. | `FIXED & VERIFIED` (shared test suite). |
+| WSC-05 | Second-innings chase/target/required-rate completion fixed. | `FIXED & VERIFIED` (shared test suite). |
+| WSC-06 | Tie handling/result messaging fixed and honestly rejects unsupported point-split UI. | `FIXED & VERIFIED` (shared test suite). |
+| WSC-07 | Retired-hurt/retired batter handling fixed in shared engine/utils. | `FIXED & VERIFIED` (shared test suite). |
+| WSC-08 | Extras/over-run attribution and bowler runs/balls consistency fixed. | `FIXED & VERIFIED` (shared test suite). |
+| WSC-09 | Innings-2 current-over runs/balls calculation fixed. | `FIXED & VERIFIED` (shared test suite). |
+| WSC-10 | Bracket generation fixed for power-of-two and bye handling. | `FIXED & VERIFIED` (shared test suite). |
+| WSC-11 | Standings NRR/points row update fixed and tests updated. | `FIXED & VERIFIED` (shared test suite). |
+| WSC-12 | Role normalization/allowed login roles fixed (`host`, `captain`, etc.) and permission tests updated. | `FIXED & VERIFIED` (shared test suite). |
+| WSC-13 | Shared types updated for toss/snapshot/audit fields consistently. | `FIXED & VERIFIED` (typecheck). |
+| WSC-14 | Scoring edge-case regression tests added (`scoringEdgeCases.test.ts`). | `FIXED & VERIFIED` (shared test suite). |
+
+## Shared Package Findings (SHR-01..08)
+
+| ID | Area / Remediation | Status |
+|---|---|---|
+| SHR-01 | `packages/shared` and `apps/web/src/shared` kept synchronized: all files present in both trees are byte-identical (engine, tournament utils, types, password hash, constants, i18n, analytics/MVP/YouTube helpers). The web mirror intentionally omits design-system/permissions, which are consumed via the `@cricketmitra/shared` workspace package. | `FIXED & VERIFIED` (recursive diff check + typecheck). |
+| SHR-02 | Password hash utilities: PBKDF2 + legacy support + plaintext rejection; tests added. | `FIXED & VERIFIED` (shared tests). |
+| SHR-03 | Cricket engine consistency fixes mirrored and tested. | `FIXED & VERIFIED` (shared tests). |
+| SHR-04 | Tournament utilities/bracket/standings fixes mirrored and tested. | `FIXED & VERIFIED` (shared tests). |
+| SHR-05 | Role normalization/permissions fixed and mirrored. | `FIXED & VERIFIED` (shared tests). |
+| SHR-06 | Shared types extended for toss/audit/scoring fields and mirrored. | `FIXED & VERIFIED` (typecheck). |
+| SHR-07 | Security-contract tests added for hashing/roles/engine invariants (`securityContracts.test.ts`). | `FIXED & VERIFIED` (shared tests). |
+| SHR-08 | Shared tests updated alongside fixes; legacy tests retained and passing. | `FIXED & VERIFIED` (shared tests). |
+
+## Integration Findings (INT-01..07)
+
+| ID | Area / Remediation | Status |
+|---|---|---|
+| INT-01 | Web auth ↔ Flutter session token flow wired (`/api/auth/login`, `register`, `otp`, `session`, Bearer privileged APIs) with response field mapping fixed. | `FIXED & VERIFIED` (web typecheck + static Dart review); runtime E2E blocked (no app/Supabase). |
+| INT-02 | Supabase service-role server APIs reject missing/anon keys; public reads stay anon/RLS; migration adds grants. | `FIXED — RUNTIME VERIFICATION PENDING` (migration + live config). |
+| INT-03 | YouTube status endpoint now supports `broadcastId` lifecycle lookup used by camera confirmation; broadcast/stop/permissions routes authz hardened. | `FIXED & VERIFIED` (web typecheck); live YouTube test blocked (no credentials/device). |
+| INT-04 | Notification email/send/device/reminders APIs hardened; email template/site URL/support email env-configurable; digest failure handling fixed. | `FIXED & VERIFIED` (web typecheck); live email webhook test blocked. |
+| INT-05 | Supabase migration `20261217_security_and_integrity_hardening.sql` created; no auto-run; runner requires env. | `BLOCKED — EXTERNAL ACCESS/CONFIG REQUIRED` (apply in staging/prod manually after review). |
+| INT-06 | Native RTMP burn-in camera/stream code statically reviewed only; no Android compile/device test. | `BLOCKED — EXTERNAL ACCESS/CONFIG REQUIRED` (Android SDK/device/YouTube stream test). |
+| INT-07 | Broadcast pipeline production-readiness claim intentionally withheld until real Android + YouTube encoded stream test. | `PARTIAL / KNOWN LIMITATION` (not production-certified). |
+
+## UX Findings (UX-01..07)
+
+| ID | Area / Remediation | Status |
+|---|---|---|
+| UX-01 | Toss dialog is manual-only with clear physical-toss wording, required winner/decision, reason field on correction. | `FIXED — FLUTTER COMPILE PENDING` / web typechecked. |
+| UX-02 | Scoring failure shows explicit “Score was NOT saved” and retry chip; blocks further balls until saved; fake offline sync removed. | `FIXED — FLUTTER COMPILE PENDING`. |
+| UX-03 | Public management routes show app-only notice explaining management is in Android app; no dead/fake admin forms. | `FIXED & VERIFIED` (typecheck). |
+| UX-04 | DLS heuristic disabled with honest “not official / requires sanctioned correction” notice. | `FIXED & VERIFIED` (web) / `FIXED — FLUTTER COMPILE PENDING`. |
+| UX-05 | Tied match/walkover actions show honest support messages instead of silently faking point split or status completion. | `FIXED — FLUTTER COMPILE PENDING`. |
+| UX-06 | Overlay ticker label corrected; live/LIVE states verified against server status on camera screen. | `FIXED & VERIFIED` (web) / `FIXED — FLUTTER COMPILE PENDING`. |
+| UX-07 | Error surfaces: event log/audit/email failures logged or surfaced; API errors sanitized; no false success snackbars on failed server actions. | `FIXED & VERIFIED` (static/typecheck); UI QA pending. |
+
+## Performance Findings (PERF-01..03)
+
+| ID | Area / Remediation | Status |
+|---|---|---|
+| PERF-01 | Public queries select limited columns/targeted tables and score polling refresh uses cached/fallback-safe paths; no new unbounded queries introduced. | `FIXED & VERIFIED` (review/typecheck); load measurement pending. |
+| PERF-02 | Existing indexes retained; idempotency index added in migration. | `FIXED — RUNTIME VERIFICATION PENDING` (migration apply + query plans). |
+| PERF-03 | Removed client-side broad writes/local score authority and unnecessary duplicate admin account fetch on Flutter where modified; keep-alive workflow pings minimal read endpoint. | `PARTIAL / KNOWN LIMITATION` (no production performance profiling available). |
+
+## CI/CD Findings (CI-01..06)
+
+| ID | Area / Remediation | Status |
+|---|---|---|
+| CI-01 | CI workflow least permissions, Node 22, shared tests, typecheck, build with required env/secrets injection. | `FIXED — RUNTIME VERIFICATION PENDING` (workflow not run here). |
+| CI-02 | Android workflow requires keystore/password/alias, injects Firebase `google-services.json` and Supabase dart-defines from secrets, no continue-on-error release publish. | `FIXED — RUNTIME VERIFICATION PENDING`. |
+| CI-03 | Keep-alive workflow requires `SUPABASE_URL`/`SUPABASE_ANON_KEY` secrets and fails if missing; no hardcoded URL/anon fallback. | `FIXED — RUNTIME VERIFICATION PENDING`. |
+| CI-04 | Repository ignores `.env`, keystores, APKs, `google-services.json`; untracked leaked Firebase config; redacted `.env.example`. | `FIXED & VERIFIED` (tracked-file grep). |
+| CI-05 | APK metadata publishing uses service-role key only, verifies upload/release URL, computes SHA-256 and includes it; no anon fallback. | `FIXED — RUNTIME VERIFICATION PENDING` (workflow syntax not executed). |
+| CI-06 | Migration script no longer hardcodes project host; CI does not auto-apply migrations. | `FIXED & VERIFIED` (static review; script is plain JS not covered by TS typecheck). |
+
+## Documentation Findings (DOC-01..05)
+
+| ID | Area / Remediation | Status |
+|---|---|---|
+| DOC-01 | README rewritten to match actual repo (Flutter not Expo, no mobile offline SQLite fake sync, no WhatsApp worker, app-only management, manual toss, current migrations, API security model). | `FIXED & VERIFIED` (docs edit). |
+| DOC-02 | `.env.example` redacted leaked Apps Script URL, added required server/session/OTP/YouTube/CI/Android/Flutter config placeholders. | `FIXED & VERIFIED`. |
+| DOC-03 | Remediation checklist created (`docs/REMEDIATION_STATUS.md`) tracking every prompt finding ID with honest statuses/reasons. | `FIXED & VERIFIED`. |
+| DOC-04 | Historical docs noted as superseded where stale; README links live status doc; no secret values included. | `FIXED & VERIFIED` (historical docs annotated as phase documents; no historical claims treated as current). |
+| DOC-05 | Secret rotation/history-purge requirement documented (removing tracked `google-services.json` does not erase git history). | `FIXED & VERIFIED` (documented); **external action required to rotate Firebase/API keys and optionally rewrite history with owner approval**. |
+
+## Items That Cannot Be Verified Here (Honest Blockers)
+
+1. **No Dart/Flutter SDK or Android SDK/device:** `flutter analyze`, `flutter test`, `flutter build apk`, Gradle signing/shrinking, Kotlin/MainActivity compile, and live camera RTMP streaming were not run. All Flutter/Kotlin changes are static/manual-review only.
+2. **No Supabase runtime credentials:** migration `20261217_security_and_integrity_hardening.sql` and RLS/authz/idempotency probes were not applied or live-tested. The migration should be reviewed and applied to a staging project first.
+3. **No Google/YouTube/Firebase/email webhook credentials:** OAuth connect, broadcast creation, `lifeCycleStatus == live` confirmation, thumbnail upload, Apps Script OTP/email delivery and push token delivery are unverified. Broadcast is **not** production-certified without real Android + YouTube encoded stream testing.
+4. **No production deployment/GitHub network verification:** CI workflows, Vercel build environment and live site checks were not run/verified here. The local commit was created; push outcome is reported in the final response.
+5. **Historical secrets:** Removing `google-services.json` from the current tree does not purge it from prior git commits. Rotate the Firebase API key (and any previously exposed Supabase/Apps Script/YouTube credentials) and consider history cleanup only with repository-owner approval.
+6. **Database transactionality:** match completion/standings/player updates span multiple REST calls. Compensating rollback reduces partial-write risk, but a future SQL RPC should make the whole completion atomic for high-concurrency safety.

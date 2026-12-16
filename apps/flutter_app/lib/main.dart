@@ -11,7 +11,9 @@ Future<void> main() async {
     AuthService.instance.hydrate(),
     hydrateThemeMode(),
   ]);
-  PushService.init(userId: AuthService.instance.user.id);
+  if (AuthService.instance.isAuthenticated) {
+    PushService.init(userId: AuthService.instance.user.id);
+  }
   runApp(const CricketMitraApp());
 }
 

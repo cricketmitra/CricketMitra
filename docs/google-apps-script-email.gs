@@ -31,7 +31,7 @@ function doPost(e) {
     var body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     var expectedSecret = PropertiesService.getScriptProperties().getProperty('WEBHOOK_SECRET');
 
-    if (expectedSecret && body.secret !== expectedSecret) {
+    if (!expectedSecret || body.secret !== expectedSecret) {
       return jsonResponse({ status: 'error', error: 'Unauthorized secret' });
     }
 

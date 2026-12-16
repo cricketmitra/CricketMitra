@@ -79,6 +79,8 @@ export interface Tournament {
   registration_start_date: string;
   registration_end_date: string;
   entry_fee: number;
+  advance_deposit_fee?: number;
+  organizer_upi_id?: string;
   prize_first: number;
   prize_second?: number;
   prize_third?: number;
@@ -94,6 +96,9 @@ export interface Tournament {
     organizer_upi_name?: string;
     advance_deposit_fee?: number;
     approval_state?: 'pending_approval' | 'approved' | 'rejected';
+    lbw_rule?: string;
+    free_hit_rule?: string;
+    locality_rule?: string;
     other_awards?: string[];
   };
   format: TournamentFormat;
@@ -271,6 +276,8 @@ export interface MatchScoreSnapshot {
     balls: number;
   };
   recent_balls: string[]; // e.g. ["1", "4", "W", "0", "1nb", "6"]
+  is_free_hit?: boolean;
+  current_over_runs?: number;
   status: MatchStatus;
   last_updated: string;
 }

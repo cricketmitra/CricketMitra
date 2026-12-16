@@ -1,23 +1,26 @@
 import { NextResponse } from 'next/server';
-
-function getSupabaseConfig() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !key) return null;
-  return { url, key };
-}
+import { getServerSession } from '../../../../lib/serverSession';
+import { adminHeaders, getSupabaseAdminConfig, readSupabaseError, serverError } from '../../../../lib/apiAuth';
+import { getSiteUrl } from '../../../../lib/siteConfig';
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json();
+    const session = getServerSession(req);
+    if (!session || !['admin', 'organizer', 'scorer'].includes(session.role)) {
+      return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
+    }
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== 'object') {
+      return NextResponse.json({ success: false, error: 'Invalid JSON body' }, { status: 400 });
+    }
     const matchId = String(body?.matchId || '').trim();
     const title = String(body?.title || 'CricketMitra Live Match').trim().slice(0, 95);
-    const startedByEmail = String(body?.startedByEmail || '').trim().toLowerCase();
-    const startedByRole = String(body?.startedByRole || '').trim().toLowerCase();
-    const tournamentNameInput = String(body?.tournamentName || '').trim();
+    const startedByEmail = session.username.toLowerCase();
+    const startedByRole = session.role;
+    const tournamentNameInput = String(body?.tournamentName || '').trim().slice(0, 120);
 
-    if (!matchId) {
-      return NextResponse.json({ success: false, error: 'matchId is required' }, { status: 400 });
+    if (!matchId || !/^[A-Za-z0-9_-]{6,}$/.test(matchId)) {
+      return NextResponse.json({ success: false, error: 'A valid matchId is required' }, { status: 400 });
     }
 
     const clientId = process.env.GOOGLE_CLIENT_ID || process.env.YOUTUBE_CLIENT_ID;
@@ -33,16 +36,39 @@ export async function POST(req: Request) {
       );
     }
 
-    const cfg = getSupabaseConfig();
+    const cfg = getSupabaseAdminConfig();
     if (!cfg) {
       return NextResponse.json({ success: false, error: 'Database not configured' }, { status: 500 });
     }
 
-    const headers = {
-      apikey: cfg.key,
-      Authorization: `Bearer ${cfg.key}`,
-      'Content-Type': 'application/json',
-    };
+    const headers = adminHeaders(cfg, { 'Content-Type': 'application/json' });
+
+    // Verify match exists and caller may broadcast it.
+    const matchCheck = await fetch(
+      `${cfg.url}/rest/v1/matches?id=eq.${encodeURIComponent(matchId)}&select=id,scorer_id,tournament_id&limit=1`,
+      { headers: adminHeaders(cfg), cache: 'no-store' }
+    );
+    if (!matchCheck.ok) {
+      return NextResponse.json({ success: false, error: await readSupabaseError(matchCheck, 'youtube/broadcast match') }, { status: 502 });
+    }
+    const matchRows = await matchCheck.json();
+    const matchRow = Array.isArray(matchRows) ? matchRows[0] : null;
+    if (!matchRow) {
+      return NextResponse.json({ success: false, error: 'Match not found' }, { status: 404 });
+    }
+    if (startedByRole === 'organizer') {
+      const tRes = await fetch(
+        `${cfg.url}/rest/v1/tournaments?id=eq.${encodeURIComponent(String(matchRow.tournament_id || ''))}&select=organizer_id&limit=1`,
+        { headers: adminHeaders(cfg), cache: 'no-store' }
+      );
+      const tRows = tRes.ok ? await tRes.json() : [];
+      if (!tRes.ok || !Array.isArray(tRows) || tRows[0]?.organizer_id !== session.sub) {
+        return NextResponse.json({ success: false, error: 'You can only broadcast matches in your tournaments' }, { status: 403 });
+      }
+    }
+    if (startedByRole === 'scorer' && matchRow.scorer_id && matchRow.scorer_id !== session.sub) {
+      return NextResponse.json({ success: false, error: 'You can only broadcast assigned matches' }, { status: 403 });
+    }
 
     // Check Admin-controlled YouTube Live permission for non-admin users
     if (startedByRole !== 'admin' && startedByEmail) {
@@ -50,7 +76,13 @@ export async function POST(req: Request) {
         `${cfg.url}/rest/v1/platform_settings?key=eq.youtube_blocked_organizers&select=value&limit=1`,
         { headers, cache: 'no-store' }
       );
-      const permRows = permRes.ok ? await permRes.json() : [];
+      if (!permRes.ok) {
+        return NextResponse.json(
+          { success: false, error: await readSupabaseError(permRes, 'youtube/broadcast permissions') },
+          { status: 502 }
+        );
+      }
+      const permRows = await permRes.json();
       const blockedList: string[] = Array.isArray(permRows) && Array.isArray(permRows[0]?.value?.blocked)
         ? permRows[0].value.blocked.map((x: any) => String(x).toLowerCase())
         : [];
@@ -69,14 +101,20 @@ export async function POST(req: Request) {
       `${cfg.url}/rest/v1/platform_settings?key=eq.youtube_oauth_tokens&select=value&limit=1`,
       { headers, cache: 'no-store' }
     );
-    const tokRows = tokRowRes.ok ? await tokRowRes.json() : [];
+    if (!tokRowRes.ok) {
+      return NextResponse.json(
+        { success: false, error: await readSupabaseError(tokRowRes, 'youtube/broadcast token lookup') },
+        { status: 502 }
+      );
+    }
+    const tokRows = await tokRowRes.json();
     const refreshToken = Array.isArray(tokRows) && tokRows[0]?.value?.refresh_token;
     if (!refreshToken) {
       return NextResponse.json(
         {
           success: false,
           needsConnect: true,
-          connectUrl: `${process.env.NEXT_PUBLIC_SITE_URL || 'https://cricketmitra.vercel.app'}/api/youtube/auth`,
+          connectUrl: `${getSiteUrl()}/api/youtube/auth`,
           error: 'YouTube channel not connected yet. Only Admin can connect the official YouTube channel.',
         },
         { status: 401 }
@@ -105,11 +143,11 @@ export async function POST(req: Request) {
           }
         }
       }
-    } catch {
-      // Ignore metadata enrichment failure
+    } catch (metadataErr: unknown) {
+      console.warn('[youtube/broadcast] metadata enrichment failed', metadataErr instanceof Error ? metadataErr.message : 'unknown');
     }
 
-    const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://cricketmitra.vercel.app').split(',')[0].trim();
+    const siteUrl = getSiteUrl();
     const fullTitle = tournamentName
       ? `${title.replace(' • Live Cricket', '')} | ${tournamentName}`.slice(0, 95)
       : title;
@@ -173,7 +211,7 @@ export async function POST(req: Request) {
     const broadcast = await broadcastRes.json();
     if (!broadcastRes.ok || !broadcast.id) {
       return NextResponse.json(
-        { success: false, error: broadcast?.error?.message || 'Failed to create YouTube broadcast' },
+        { success: false, error: 'Failed to create YouTube broadcast' },
         { status: 502 }
       );
     }
@@ -197,16 +235,48 @@ export async function POST(req: Request) {
     const stream = await streamRes.json();
     if (!streamRes.ok || !stream.id) {
       return NextResponse.json(
-        { success: false, error: stream?.error?.message || 'Failed to create YouTube RTMP stream' },
+        { success: false, error: 'Failed to create YouTube RTMP stream' },
         { status: 502 }
       );
     }
 
+    async function cleanupYoutubeResources() {
+      try {
+        const cleanupResults = await Promise.allSettled([
+          fetch(
+            `https://www.googleapis.com/youtube/v3/liveBroadcasts?id=${encodeURIComponent(broadcast.id)}`,
+            { method: 'DELETE', headers: { Authorization: `Bearer ${accessToken}` } }
+          ),
+          fetch(
+            `https://www.googleapis.com/youtube/v3/liveStreams?id=${encodeURIComponent(stream.id)}`,
+            { method: 'DELETE', headers: { Authorization: `Bearer ${accessToken}` } }
+          ),
+        ]);
+        for (const result of cleanupResults) {
+          if (result.status === 'rejected') {
+            console.error('[youtube/broadcast] cleanup request failed', result.reason instanceof Error ? result.reason.message : 'unknown');
+          } else if (!result.value.ok) {
+            console.error('[youtube/broadcast] cleanup request status', result.value.status);
+          }
+        }
+      } catch (cleanupErr: unknown) {
+        console.error('[youtube/broadcast] cleanup failed', cleanupErr instanceof Error ? cleanupErr.message : 'unknown');
+      }
+    }
+
     // 4. Bind Broadcast <-> Stream
-    await fetch(
+    const bindRes = await fetch(
       `https://www.googleapis.com/youtube/v3/liveBroadcasts/bind?id=${encodeURIComponent(broadcast.id)}&part=id,contentDetails&streamId=${encodeURIComponent(stream.id)}`,
       { method: 'POST', headers: ytHeaders }
     );
+    if (!bindRes.ok) {
+      console.error('[youtube/broadcast] bind failed', bindRes.status);
+      await cleanupYoutubeResources();
+      return NextResponse.json(
+        { success: false, error: 'Failed to bind YouTube broadcast to the RTMP stream.' },
+        { status: 502 }
+      );
+    }
 
     const ingestion = stream.cdn?.ingestionInfo || {};
     const watchUrl = `https://www.youtube.com/watch?v=${broadcast.id}`;
@@ -214,8 +284,10 @@ export async function POST(req: Request) {
     const streamKey = ingestion.streamName || '';
 
     // 5. Auto-save watchUrl on the match row & record audit log
-    await Promise.all([
-      fetch(`${cfg.url}/rest/v1/matches?id=eq.${encodeURIComponent(matchId)}`, {
+    let matchSaveRes: Response | null = null;
+    let matchSaveError: unknown = null;
+    try {
+      matchSaveRes = await fetch(`${cfg.url}/rest/v1/matches?id=eq.${encodeURIComponent(matchId)}`, {
         method: 'PATCH',
         headers,
         body: JSON.stringify({
@@ -223,8 +295,30 @@ export async function POST(req: Request) {
           youtube_stream_url: watchUrl,
           updated_at: new Date().toISOString(),
         }),
-      }),
-      fetch(`${cfg.url}/rest/v1/audit_logs`, {
+      });
+    } catch (err: unknown) {
+      matchSaveError = err;
+    }
+
+    if (matchSaveError || !matchSaveRes || !matchSaveRes.ok) {
+      if (matchSaveRes && !matchSaveRes.ok) {
+        await readSupabaseError(matchSaveRes, 'youtube/broadcast save match url');
+      } else {
+        console.error(
+          '[youtube/broadcast] save match url failed',
+          matchSaveError instanceof Error ? matchSaveError.message : 'unknown'
+        );
+      }
+      await cleanupYoutubeResources();
+      return NextResponse.json(
+        { success: false, error: 'Could not link the YouTube broadcast to this match. Broadcast resources were cleaned up.' },
+        { status: 502 }
+      );
+    }
+
+    let auditRes: Response | null = null;
+    try {
+      auditRes = await fetch(`${cfg.url}/rest/v1/audit_logs`, {
         method: 'POST',
         headers,
         body: JSON.stringify({
@@ -237,8 +331,14 @@ export async function POST(req: Request) {
             startedBy: startedByEmail || startedByRole || 'official',
           },
         }),
-      }).catch(() => null),
-    ]);
+      });
+    } catch (auditErr: unknown) {
+      console.error('[youtube/broadcast] audit log failed', auditErr instanceof Error ? auditErr.message : 'unknown');
+    }
+    if (auditRes && !auditRes.ok) {
+      console.error('[youtube/broadcast] audit log failed', auditRes.status);
+    }
+    const auditLogged = Boolean(auditRes && auditRes.ok);
 
     return NextResponse.json({
       success: true,
@@ -246,8 +346,10 @@ export async function POST(req: Request) {
       watchUrl,
       rtmpUrl,
       streamKey,
+      auditLogged,
+      ...(auditLogged ? {} : { warning: 'Broadcast started, but the audit log entry could not be saved.' }),
     });
-  } catch (err: any) {
-    return NextResponse.json({ success: false, error: err?.message || 'Broadcast setup failed' }, { status: 500 });
+  } catch (err: unknown) {
+    return serverError('youtube/broadcast', err);
   }
 }

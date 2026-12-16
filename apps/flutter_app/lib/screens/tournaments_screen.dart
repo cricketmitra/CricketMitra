@@ -212,14 +212,14 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
       try {
         await http.post(
           Uri.parse('${SupabaseConfig.webBaseUrl}/api/accounts/manage'),
-          headers: {'Content-Type': 'application/json'},
+          headers: SupabaseService.instance.apiHeaders,
           body: jsonEncode({
             'action': 'create',
             'username': _captainEmailCtrl.text.trim().toLowerCase(),
             'password': _captainPassCtrl.text.trim(),
             'name': _captainNameCtrl.text.trim(),
             'phone': _phoneCtrl.text.trim(),
-            'role': 'captain',
+            'role': 'team_manager',
             'tournament_id': t.id,
             'tournament_name': t.name,
             'team_name': _teamNameCtrl.text.trim(),

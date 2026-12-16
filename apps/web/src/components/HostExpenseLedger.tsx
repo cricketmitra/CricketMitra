@@ -1,8 +1,7 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Plus, Trash2, Wallet } from 'lucide-react';
-import { supabase } from '../lib/supabaseClient';
 
 interface LedgerEntry {
   id: string;
@@ -11,40 +10,73 @@ interface LedgerEntry {
   amount: number;
 }
 
+async function callEntitiesApi(payload: Record<string, unknown>): Promise<{ ok: boolean; data?: any; error?: string }> {
+  try {
+    const res = await fetch('/api/entities/manage', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const json = await res.json().catch(() => null);
+    if (!res.ok || json?.success === false) {
+      return { ok: false, error: json?.error || `Request failed (${res.status})` };
+    }
+    return { ok: true, data: json?.data };
+  } catch {
+    return { ok: false, error: 'Network request failed' };
+  }
+}
+
 export default function HostExpenseLedger() {
   const [entries, setEntries] = useState<LedgerEntry[]>([]);
   const [label, setLabel] = useState('');
   const [type, setType] = useState<'income' | 'expense'>('expense');
   const [amount, setAmount] = useState('');
-  const [whatsappGroupLink, setWhatsappGroupLink] = useState('');
-  const [groupSaved, setGroupSaved] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!supabase) return;
-    supabase
-      .from('platform_settings')
-      .select('value')
-      .eq('key', 'host_ledger_entries')
-      .limit(1)
-      .then(({ data }) => {
-        const val = Array.isArray(data) && data[0]?.value;
-        if (Array.isArray(val)) setEntries(val as LedgerEntry[]);
-      });
+    let active = true;
+    callEntitiesApi({
+      entity: 'platform_settings',
+      action: 'get_setting',
+      key: 'organizer_ledger_expenses',
+    }).then((res) => {
+      if (!active) return;
+      if (res.ok && Array.isArray(res.data)) {
+        setEntries(res.data as LedgerEntry[]);
+      } else if (!res.ok) {
+        setError(res.error || 'Could not load ledger from server.');
+      }
+      setLoading(false);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const persistEntries = async (next: LedgerEntry[]) => {
+  const persistEntries = async (next: LedgerEntry[]): Promise<boolean> => {
+    setError(null);
+    const res = await callEntitiesApi({
+      entity: 'platform_settings',
+      action: 'save_setting',
+      key: 'organizer_ledger_expenses',
+      value: next,
+    });
+    if (!res.ok) {
+      setError(res.error || 'Could not save ledger to server.');
+      return false;
+    }
     setEntries(next);
-    if (!supabase) return;
-    await supabase
-      .from('platform_settings')
-      .upsert([{ key: 'host_ledger_entries', value: next }], { onConflict: 'key' });
+    return true;
   };
 
   const totalIncome = entries.filter((e) => e.type === 'income').reduce((sum, e) => sum + e.amount, 0);
   const totalExpense = entries.filter((e) => e.type === 'expense').reduce((sum, e) => sum + e.amount, 0);
   const netBalance = totalIncome - totalExpense;
 
-  const handleAdd = (e: React.FormEvent) => {
+  const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
     const num = parseInt(amount, 10);
     if (!label.trim() || !num || num <= 0) return;
@@ -52,9 +84,11 @@ export default function HostExpenseLedger() {
       ...entries,
       { id: `l-${Date.now()}`, label: label.trim(), type, amount: num },
     ];
-    persistEntries(next);
-    setLabel('');
-    setAmount('');
+    const ok = await persistEntries(next);
+    if (ok) {
+      setLabel('');
+      setAmount('');
+    }
   };
 
   return (
@@ -80,6 +114,12 @@ export default function HostExpenseLedger() {
           </span>
         </div>
       </div>
+
+      {error && (
+        <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs font-bold text-red-800">
+          {error}
+        </div>
+      )}
 
       <form onSubmit={handleAdd} className="flex flex-wrap gap-2 text-xs">
         <input
@@ -114,60 +154,35 @@ export default function HostExpenseLedger() {
       </form>
 
       <div className="divide-y divide-slate-100 text-xs">
-        {entries.map((entry) => (
-          <div key={entry.id} className="py-2 flex items-center justify-between gap-2">
-            <span className="font-bold text-[#102D24]">{entry.label}</span>
-            <div className="flex items-center gap-3">
-              <span
-                className={`font-black ${
-                  entry.type === 'income' ? 'text-emerald-700' : 'text-red-600'
-                }`}
-              >
-                {entry.type === 'income' ? '+' : '-'}₹{entry.amount.toLocaleString('en-IN')}
-              </span>
-              <button
-                type="button"
-                onClick={() => setEntries((prev) => prev.filter((x) => x.id !== entry.id))}
-                className="text-slate-400 hover:text-red-600 cursor-pointer"
-              >
-                <Trash2 size={14} />
-              </button>
+        {loading ? (
+          <div className="py-2 text-slate-500 font-semibold">Loading ledger from server...</div>
+        ) : entries.length === 0 ? (
+          <div className="py-2 text-slate-500 font-semibold">No ledger entries saved yet.</div>
+        ) : (
+          entries.map((entry) => (
+            <div key={entry.id} className="py-2 flex items-center justify-between gap-2">
+              <span className="font-bold text-[#102D24]">{entry.label}</span>
+              <div className="flex items-center gap-3">
+                <span
+                  className={`font-black ${
+                    entry.type === 'income' ? 'text-emerald-700' : 'text-red-600'
+                  }`}
+                >
+                  {entry.type === 'income' ? '+' : '-'}₹{entry.amount.toLocaleString('en-IN')}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void persistEntries(entries.filter((x) => x.id !== entry.id));
+                  }}
+                  aria-label={`Remove ${entry.label}`}
+                  className="text-slate-400 hover:text-red-600 cursor-pointer"
+                >
+                  <Trash2 size={14} />
+                </button>
+              </div>
             </div>
-          </div>
-        ))}
-      </div>
-
-      <div className="pt-3 border-t border-slate-100 space-y-2 text-xs">
-        <div className="font-black text-[#102D24]">Approved Captains WhatsApp Group Invite Link</div>
-        <div className="flex flex-wrap gap-2">
-          <input
-            type="url"
-            value={whatsappGroupLink}
-            onChange={(e) => setWhatsappGroupLink(e.target.value)}
-            placeholder="https://chat.whatsapp.com/..."
-            className="flex-1 min-w-[220px] px-3 py-2 rounded-xl border border-slate-200 font-semibold"
-          />
-          <button
-            type="button"
-            onClick={() => {
-              if (!whatsappGroupLink.trim()) return;
-              try {
-                localStorage.setItem('cricketmitra_captains_wa_link', whatsappGroupLink.trim());
-              } catch {
-                // ignore storage error
-              }
-              setGroupSaved(true);
-              setTimeout(() => setGroupSaved(false), 3000);
-            }}
-            className="px-4 py-2 rounded-xl bg-[#102D24] text-[#F4B942] font-black cursor-pointer"
-          >
-            Save Group Link
-          </button>
-        </div>
-        {groupSaved && (
-          <div className="font-bold text-emerald-700">
-            Captains WhatsApp invite link saved for approved teams.
-          </div>
+          ))
         )}
       </div>
     </div>

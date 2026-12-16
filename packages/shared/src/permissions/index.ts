@@ -37,7 +37,7 @@ export type Permission =
   | 'register_for_tournament'
   | 'edit_own_profile';
 
-export const ALLOWED_LOGIN_ROLES = ['admin', 'organizer', 'team_manager', 'scorer'] as const;
+export const ALLOWED_LOGIN_ROLES = ['admin', 'organizer', 'team_manager', 'scorer', 'player'] as const;
 
 export function isAllowedLoginRole(role: AnyRoleInput): boolean {
   const canonical = normalizeRole(role);

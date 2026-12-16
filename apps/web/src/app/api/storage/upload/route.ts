@@ -1,4 +1,6 @@
 import { NextResponse } from 'next/server';
+import { getServerSession } from '@/lib/serverSession';
+import { adminHeaders, getSupabaseAdminConfig, isAdminOrServerSecret, serverError } from '@/lib/apiAuth';
 
 const MAX_UPLOAD_BYTES = 20 * 1024 * 1024; // 20 MB safety cap
 const ALLOWED_MIME_TYPES = new Set([
@@ -7,7 +9,6 @@ const ALLOWED_MIME_TYPES = new Set([
   'image/jpg',
   'image/webp',
   'image/gif',
-  'image/svg+xml',
   'application/pdf',
   'application/json',
   'text/csv',
@@ -37,6 +38,13 @@ function stripDataUrlPrefix(input: string, fallbackMime: string) {
 
 export async function POST(req: Request) {
   try {
+    const session = getServerSession(req);
+    if (!session) {
+      return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
+    }
+    if (!['admin', 'organizer', 'scorer', 'team_manager', 'player'].includes(session.role)) {
+      return NextResponse.json({ success: false, error: 'Insufficient permissions' }, { status: 403 });
+    }
     let fileName = `cricketmitra_${Date.now()}.png`;
     let mimeType = 'image/png';
     let cleanBase64 = '';
@@ -110,25 +118,27 @@ export async function POST(req: Request) {
     fileName = sanitizeFileName(fileName);
     folder = sanitizeFolder(folder);
 
-    // 1. Primary Storage: Supabase Public Media Bucket (permanent CDN URL for Web + App)
-    const sbUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const sbKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-    if (sbUrl && sbKey) {
+    const fileBuffer = Buffer.from(cleanBase64, 'base64');
+    if (fileBuffer.length === 0 || fileBuffer.length > MAX_UPLOAD_BYTES) {
+      return NextResponse.json({ success: false, error: 'Invalid or oversized upload payload.' }, { status: 400 });
+    }
+
+    // 1. Primary Storage: Supabase media bucket via server-only service role.
+    const cfg = getSupabaseAdminConfig();
+    if (cfg) {
       try {
-        const uniquePath = `${folder}/${Date.now()}_${fileName}`;
-        const fileBuffer = Buffer.from(cleanBase64, 'base64');
-        const sbRes = await fetch(`${sbUrl}/storage/v1/object/media/${uniquePath}`, {
+        const safeName = `${Date.now()}_${Math.random().toString(36).slice(2, 10)}_${fileName}`;
+        const uniquePath = `${session.role}/${folder}/${safeName}`;
+        const sbRes = await fetch(`${cfg.url}/storage/v1/object/media/${uniquePath}`, {
           method: 'POST',
-          headers: {
-            apikey: sbKey,
-            Authorization: `Bearer ${sbKey}`,
+          headers: adminHeaders(cfg, {
             'Content-Type': mimeType,
-            'x-upsert': 'true',
-          },
+            'x-upsert': 'false',
+          }),
           body: fileBuffer,
         });
         if (sbRes.ok) {
-          const publicUrl = `${sbUrl}/storage/v1/object/public/media/${uniquePath}`;
+          const publicUrl = `${cfg.url}/storage/v1/object/public/media/${uniquePath}`;
           return NextResponse.json({
             success: true,
             storage: 'supabase_media',
@@ -137,24 +147,22 @@ export async function POST(req: Request) {
             mimeType,
           });
         }
+        console.error('[StorageUpload] Supabase upload failed', sbRes.status);
       } catch (sbErr) {
-        console.warn('[StorageUpload] Supabase media upload fallback:', sbErr);
+        console.error('[StorageUpload] Supabase upload error:', sbErr instanceof Error ? sbErr.message : 'unknown');
       }
     }
 
-    const dataUrl = `data:${mimeType};base64,${cleanBase64}`;
     const webhookUrl =
       process.env.GOOGLE_DRIVE_WEBHOOK_URL ||
       process.env.GOOGLE_APPS_SCRIPT_WEBHOOK_URL;
+    const driveSecret = process.env.GOOGLE_APPS_SCRIPT_SECRET;
 
-    if (!webhookUrl || webhookUrl.includes('YOUR_DEPLOYED_SCRIPT_ID')) {
-      return NextResponse.json({
-        success: true,
-        storage: 'inline_fallback',
-        url: dataUrl,
-        fileName,
-        mimeType,
-      });
+    if (!webhookUrl || webhookUrl.includes('YOUR_DEPLOYED_SCRIPT_ID') || !driveSecret) {
+      return NextResponse.json(
+        { success: false, error: 'Media storage is not configured on the server.' },
+        { status: 503 }
+      );
     }
 
     try {
@@ -162,7 +170,7 @@ export async function POST(req: Request) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          secret: process.env.GOOGLE_APPS_SCRIPT_SECRET || undefined,
+          secret: driveSecret,
           action: 'upload_drive_file',
           fileName,
           mimeType,
@@ -187,11 +195,15 @@ export async function POST(req: Request) {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              secret: process.env.GOOGLE_APPS_SCRIPT_SECRET || undefined,
+              secret: driveSecret,
               action: 'delete_drive_file',
               url: previousUrl,
             }),
-          }).catch(() => {});
+          })
+            .then((cleanupRes) => {
+              if (!cleanupRes.ok) console.error('[storage/upload] old Drive file cleanup failed', cleanupRes.status);
+            })
+            .catch((cleanupErr) => console.error('[storage/upload] old Drive file cleanup failed', cleanupErr instanceof Error ? cleanupErr.message : 'unknown'));
         }
         return NextResponse.json({
           success: true,
@@ -205,51 +217,42 @@ export async function POST(req: Request) {
         });
       }
 
-      // If the user hasn't re-deployed the updated Apps Script with DriveApp yet,
-      // gracefully fall back so UI uploads continue working seamlessly.
-      return NextResponse.json({
-        success: true,
-        storage: 'inline_fallback',
-        drivePendingRedeploy: true,
-        url: dataUrl,
-        fileName,
-        mimeType,
-        warning: driveJson?.error || 'Google Drive handler not yet deployed on Apps Script.',
-      });
-    } catch (err: any) {
-      console.error('[StorageUpload] Google Drive webhook error:', err);
-      return NextResponse.json({
-        success: true,
-        storage: 'inline_fallback',
-        url: dataUrl,
-        fileName,
-        mimeType,
-        warning: err?.message || 'Google Drive unreachable; saved inline fallback.',
-      });
+      console.error('[StorageUpload] Google Drive upload failed', driveRes.status);
+      return NextResponse.json(
+        { success: false, error: 'Media upload failed. Please try again later.' },
+        { status: 502 }
+      );
+    } catch (err: unknown) {
+      console.error('[StorageUpload] Google Drive webhook error:', err instanceof Error ? err.message : 'unknown');
+      return NextResponse.json(
+        { success: false, error: 'Media upload failed. Please try again later.' },
+        { status: 502 }
+      );
     }
-  } catch (error: any) {
-    return NextResponse.json(
-      { success: false, error: error?.message || 'Upload failed' },
-      { status: 500 }
-    );
+  } catch (error: unknown) {
+    return serverError('storage/upload POST', error);
   }
 }
 
 export async function GET(req: Request) {
   try {
+    if (!isAdminOrServerSecret(req)) {
+      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+    }
     const { searchParams } = new URL(req.url);
     const folder = sanitizeFolder(searchParams.get('folder') || 'profiles');
     const webhookUrl =
       process.env.GOOGLE_DRIVE_WEBHOOK_URL ||
       process.env.GOOGLE_APPS_SCRIPT_WEBHOOK_URL;
-    if (!webhookUrl || webhookUrl.includes('YOUR_DEPLOYED_SCRIPT_ID')) {
+    const driveSecret = process.env.GOOGLE_APPS_SCRIPT_SECRET;
+    if (!webhookUrl || webhookUrl.includes('YOUR_DEPLOYED_SCRIPT_ID') || !driveSecret) {
       return NextResponse.json({ success: false, files: [], error: 'Drive webhook not configured.' });
     }
     const driveRes = await fetch(webhookUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        secret: process.env.GOOGLE_APPS_SCRIPT_SECRET || undefined,
+        secret: driveSecret,
         action: 'list_drive_files',
         folder,
       }),
@@ -263,7 +266,8 @@ export async function GET(req: Request) {
       files: [],
       error: driveJson?.error || 'list_drive_files not yet deployed on Apps Script.',
     });
-  } catch (err: any) {
-    return NextResponse.json({ success: false, files: [], error: err?.message || 'Failed to list Drive files.' });
+  } catch (err: unknown) {
+    console.error('[storage/upload GET]', err instanceof Error ? err.message : 'unknown');
+    return NextResponse.json({ success: false, files: [], error: 'Failed to list Drive files.' }, { status: 500 });
   }
 }

@@ -3,7 +3,25 @@
 import React, { useState, useEffect } from 'react';
 import { CloudRain, Clock, Download, History, KeyRound, QrCode, ShieldCheck, Sun, Zap, Video } from 'lucide-react';
 import { calculateDlsTarget, createSuperOverConfig } from '@cricketmitra/shared';
-import { supabase, isSupabaseConfigured } from '../lib/supabaseClient';
+
+async function postScoring(payload: Record<string, unknown>): Promise<{ ok: boolean; data?: any; error?: string }> {
+  try {
+    const res = await fetch('/api/scoring', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const json = await res.json().catch(() => null);
+    if (!res.ok || json?.success === false) {
+      return { ok: false, error: json?.error || `Request failed (${res.status})` };
+    }
+    return { ok: true, data: json?.data };
+  } catch {
+    return { ok: false, error: 'Network request failed' };
+  }
+}
+import { updateMatchStreamUrl } from '../lib/supabaseClient';
 
 interface ScorerToolsPanelProps {
   matchId: string;
@@ -28,22 +46,17 @@ export default function ScorerToolsPanel({
   const [walkoverStatus, setWalkoverStatus] = useState<string | null>(null);
   const [youtubeUrl, setYoutubeUrl] = useState('');
   const [streamSaveMsg, setStreamSaveMsg] = useState<string | null>(null);
-  const [tossWinner, setTossWinner] = useState<string | null>(null);
-  const [tossCoin, setTossCoin] = useState<'HEADS' | 'TAILS' | null>(null);
+  const [tossWinner, setTossWinner] = useState<string>('');
+  const [tossDecisionChoice, setTossDecisionChoice] = useState<'bat' | 'bowl'>('bat');
+  const [tossReason, setTossReason] = useState('');
+  const [tossSaveMsg, setTossSaveMsg] = useState<string | null>(null);
   const [backupImportText, setBackupImportText] = useState('');
   const [backupStatus, setBackupStatus] = useState<string | null>(null);
   const [timerSeconds, setTimerSeconds] = useState(0);
   const [fairPlayScore, setFairPlayScore] = useState('10');
   const [qrCodeInput, setQrCodeInput] = useState('');
   const [qrCheckResult, setQrCheckResult] = useState<string | null>(null);
-  const [recentBallLog, setRecentBallLog] = useState<string[]>([
-    '1.1 • 1 run',
-    '1.2 • 4 runs (Cover)',
-    '1.3 • 0 dot',
-    '1.4 • WICKET (Bowled)',
-    '1.5 • 1 run',
-    '1.6 • 6 runs (Long-On)',
-  ]);
+  const [recentBallLog] = useState<string[]>([]);
   const [lockedXI, setLockedXI] = useState<{
     teamName: string;
     players: string[];
@@ -54,17 +67,11 @@ export default function ScorerToolsPanel({
   const [schedOvers, setSchedOvers] = useState('10');
   const [revOvers, setRevOvers] = useState('7');
   const [wicketsLost, setWicketsLost] = useState('2');
-  const [handoffPin, setHandoffPin] = useState('----');
   const [sunlightMode, setSunlightMode] = useState(false);
 
+  // Playing XI should be supplied from the assigned squad; no localStorage trust.
   useEffect(() => {
-    setHandoffPin(String(Math.floor(1000 + Math.random() * 9000)));
-    try {
-      const raw = localStorage.getItem('cricketmitra_locked_xi');
-      if (raw) setLockedXI(JSON.parse(raw));
-    } catch {
-      // ignore storage errors
-    }
+    setLockedXI(null);
   }, []);
 
   useEffect(() => {
@@ -227,13 +234,13 @@ export default function ScorerToolsPanel({
               type="button"
               onClick={async () => {
                 const margin = `Walkover — ${teamBName} awarded win (${teamAName}: ${walkoverReason})`;
-                if (isSupabaseConfigured && supabase) {
-                  await supabase
-                    .from('matches')
-                    .update({ status: 'completed', win_margin: margin })
-                    .eq('id', matchId);
-                }
-                setWalkoverStatus(margin);
+                const res = await postScoring({
+                  action: 'record_walkover',
+                  matchId,
+                  winnerTeamName: teamBName,
+                  reason: walkoverReason,
+                });
+                setWalkoverStatus(res.ok ? margin : `Failed: ${res.error || 'could not record walkover'}`);
               }}
               className="px-3 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-black cursor-pointer"
             >
@@ -243,13 +250,13 @@ export default function ScorerToolsPanel({
               type="button"
               onClick={async () => {
                 const margin = `Walkover — ${teamAName} awarded win (${teamBName}: ${walkoverReason})`;
-                if (isSupabaseConfigured && supabase) {
-                  await supabase
-                    .from('matches')
-                    .update({ status: 'completed', win_margin: margin })
-                    .eq('id', matchId);
-                }
-                setWalkoverStatus(margin);
+                const res = await postScoring({
+                  action: 'record_walkover',
+                  matchId,
+                  winnerTeamName: teamAName,
+                  reason: walkoverReason,
+                });
+                setWalkoverStatus(res.ok ? margin : `Failed: ${res.error || 'could not record walkover'}`);
               }}
               className="px-3 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-black cursor-pointer"
             >
@@ -280,15 +287,8 @@ export default function ScorerToolsPanel({
               type="button"
               onClick={async () => {
                 if (!youtubeUrl.trim()) return;
-                if (isSupabaseConfigured && supabase) {
-                  await supabase
-                    .from('platform_settings')
-                    .upsert(
-                      { key: `match_stream_${matchId}`, value: { url: youtubeUrl.trim() } },
-                      { onConflict: 'key' }
-                    );
-                }
-                setStreamSaveMsg('✅ YouTube Live Stream linked to Match Page!');
+                const ok = await updateMatchStreamUrl(matchId, youtubeUrl.trim());
+                setStreamSaveMsg(ok ? 'YouTube Live Stream linked to match page.' : 'Failed to save stream link to server.');
                 setTimeout(() => setStreamSaveMsg(null), 3500);
               }}
               className="bg-red-600 hover:bg-red-700 text-white font-black px-4 py-2 rounded-xl cursor-pointer"
@@ -310,28 +310,68 @@ export default function ScorerToolsPanel({
 
       {openTool === 'toss' && (
         <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-2.5 shadow-xs text-xs">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-black text-[#102D24]">
-              Ground Digital Toss Coin Flip ({teamAName} vs {teamBName})
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                const coin = Math.random() < 0.5 ? 'HEADS' : 'TAILS';
-                const winner = Math.random() < 0.5 ? teamAName : teamBName;
-                setTossCoin(coin);
-                setTossWinner(`${winner} won the toss (${coin}) at ${new Date().toLocaleTimeString()}`);
-              }}
-              className="px-4 py-1.5 rounded-lg bg-[#102D24] text-[#F4B942] font-black cursor-pointer"
-            >
-              🪙 Flip Coin Now
-            </button>
+          <div className="font-black text-[#102D24]">
+            Physical Toss Record ({teamAName} vs {teamBName})
           </div>
-          {tossWinner && (
-            <div className="bg-amber-50 border border-amber-200 rounded-xl p-2.5 font-black text-amber-950">
-              {tossCoin} — {tossWinner}
-            </div>
-          )}
+          <p className="text-slate-500 font-semibold">
+            Toss is strictly manual on the ground. Select the actual winner and decision; corrections require a reason and are audited.
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            {[teamAName, teamBName].map((team) => (
+              <button
+                key={team}
+                type="button"
+                onClick={() => setTossWinner(team)}
+                className={`px-3 py-2 rounded-xl border font-bold ${
+                  tossWinner === team ? 'bg-emerald-50 border-emerald-600 text-emerald-950' : 'bg-slate-50 border-slate-200 text-slate-700'
+                }`}
+              >
+                {team}
+              </button>
+            ))}
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            {(['bat', 'bowl'] as const).map((dec) => (
+              <button
+                key={dec}
+                type="button"
+                onClick={() => setTossDecisionChoice(dec)}
+                className={`px-3 py-2 rounded-xl border font-bold uppercase ${
+                  tossDecisionChoice === dec ? 'bg-[#102D24] text-white border-[#102D24]' : 'bg-slate-50 border-slate-200 text-slate-700'
+                }`}
+              >
+                Elected to {dec}
+              </button>
+            ))}
+          </div>
+          <input
+            type="text"
+            value={tossReason}
+            onChange={(e) => setTossReason(e.target.value)}
+            placeholder="Correction reason (only when changing a saved toss)"
+            className="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold"
+          />
+          <button
+            type="button"
+            onClick={async () => {
+              if (!tossWinner) {
+                setTossSaveMsg('Select the physical toss winner.');
+                return;
+              }
+              const res = await postScoring({
+                action: 'record_toss',
+                matchId,
+                winnerTeamName: tossWinner,
+                decision: tossDecisionChoice,
+                reason: tossReason.trim(),
+              });
+              setTossSaveMsg(res.ok ? `Toss saved: ${tossWinner} elected to ${tossDecisionChoice}.` : `Toss not saved: ${res.error || 'request failed'}`);
+            }}
+            className="px-4 py-2 rounded-lg bg-[#102D24] text-[#F4B942] font-black cursor-pointer"
+          >
+            Save Physical Toss
+          </button>
+          {tossSaveMsg && <div className="font-bold text-emerald-700">{tossSaveMsg}</div>}
         </div>
       )}
 
@@ -361,22 +401,7 @@ export default function ScorerToolsPanel({
                 a.download = `cricketmitra-match-${matchId}-backup.json`;
                 a.click();
                 URL.revokeObjectURL(url);
-                try {
-                  const base64Data = btoa(unescape(encodeURIComponent(payload)));
-                  void fetch('/api/storage/upload', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                      fileName: `match-${matchId}-backup.json`,
-                      mimeType: 'application/json',
-                      folder: 'backups',
-                      base64Data,
-                    }),
-                  });
-                } catch {
-                  // best-effort Drive backup
-                }
-                setBackupStatus('Backup JSON downloaded & archived to Google Drive.');
+                setBackupStatus('Backup JSON downloaded locally on this device.');
               }}
               className="px-3 py-1.5 rounded-lg bg-[#16A36A] text-white font-black cursor-pointer"
             >
@@ -395,15 +420,10 @@ export default function ScorerToolsPanel({
               type="button"
               onClick={() => {
                 try {
-                  const parsed = JSON.parse(backupImportText);
-                  if (Array.isArray(parsed.recentBallLog)) {
-                    setRecentBallLog(parsed.recentBallLog);
-                    setBackupStatus('✅ Match timeline restored from JSON backup.');
-                  } else {
-                    setBackupStatus('⚠️ Invalid backup JSON format.');
-                  }
+                  JSON.parse(backupImportText);
+                  setBackupStatus('Backup JSON parsed. Server-side score restoration is not available from this panel.');
                 } catch {
-                  setBackupStatus('⚠️ Could not parse JSON backup.');
+                  setBackupStatus('Could not parse JSON backup.');
                 }
               }}
               className="px-3 py-1.5 rounded-lg bg-[#102D24] text-[#F4B942] font-black cursor-pointer"
@@ -469,59 +489,19 @@ export default function ScorerToolsPanel({
 
       {openTool === 'undo_log' && (
         <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-2 shadow-xs text-xs">
-          <div className="flex items-center justify-between">
-            <span className="font-black text-[#102D24]">Last 10 Balls Undo Timeline</span>
-            <button
-              type="button"
-              onClick={() => setRecentBallLog((prev) => prev.slice(0, -1))}
-              disabled={recentBallLog.length === 0}
-              className="px-2.5 py-1 rounded-lg bg-red-50 text-red-700 font-bold border border-red-200 disabled:opacity-40 cursor-pointer"
-            >
-              Undo Last Ball
-            </button>
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {recentBallLog.length > 0 ? (
-              recentBallLog.map((b, idx) => (
-                <span key={idx} className="px-2.5 py-1 rounded-lg bg-[#F4F7F5] border border-slate-200 font-bold text-[#102D24]">
-                  {b}
-                </span>
-              ))
-            ) : (
-              <span className="text-slate-400">No balls remaining in timeline.</span>
-            )}
-          </div>
+          <div className="font-black text-[#102D24]">Ball Undo</div>
+          <p className="text-slate-600 font-semibold">
+            Use the Undo Ball action in the live scoring console. Local-only undo is disabled so scorecard state stays server-authoritative.
+          </p>
         </div>
       )}
 
       {openTool === 'qr_checkin' && (
         <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-2 shadow-xs text-xs">
-          <div className="font-black text-[#102D24]">Ground Match-Day QR / Digital Pass Verification</div>
-          <div className="flex flex-wrap gap-2">
-            <input
-              type="text"
-              value={qrCodeInput}
-              onChange={(e) => setQrCodeInput(e.target.value)}
-              placeholder="Scan or enter Pass ID (e.g. CM-SSK-2026)"
-              className="flex-1 min-w-[220px] px-3 py-1.5 rounded-lg border border-slate-300 font-bold"
-            />
-            <button
-              type="button"
-              onClick={() => {
-                const code = qrCodeInput.trim().toUpperCase();
-                if (!code) return;
-                setQrCheckResult(
-                  code.startsWith('CM-')
-                    ? `✅ Verified Pass ${code} — Team/Player checked in for match`
-                    : `⚠️ Unrecognized format (${code}). Official passes start with CM-`
-                );
-              }}
-              className="px-4 py-1.5 rounded-lg bg-[#16A36A] text-white font-black cursor-pointer"
-            >
-              Verify Check-In
-            </button>
-          </div>
-          {qrCheckResult && <div className="font-bold text-emerald-700">{qrCheckResult}</div>}
+          <div className="font-black text-[#102D24]">QR Pass Check-In</div>
+          <p className="text-slate-600 font-semibold">
+            Server-side pass verification is not configured in this build. No client-side pass check is performed.
+          </p>
         </div>
       )}
 
@@ -604,27 +584,11 @@ export default function ScorerToolsPanel({
       )}
 
       {openTool === 'handoff' && (
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3 shadow-xs">
-          <div>
-            <div className="text-xs font-black text-[#102D24]">
-              Ground Scorer Handoff PIN (Match {matchId.slice(0, 8)})
-            </div>
-            <div className="text-[11px] text-slate-500">
-              Share this 4-digit PIN with the incoming scorer to continue live scoring seamlessly.
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="px-4 py-1.5 rounded-xl bg-[#102D24] text-[#F4B942] font-mono font-black text-base tracking-widest">
-              {handoffPin}
-            </span>
-            <button
-              type="button"
-              onClick={() => setHandoffPin(String(Math.floor(1000 + Math.random() * 9000)))}
-              className="text-xs font-bold px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
-            >
-              Regenerate
-            </button>
-          </div>
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-2 shadow-xs text-xs">
+          <div className="font-black text-[#102D24]">Scorer Handoff</div>
+          <p className="text-slate-600 font-semibold">
+            There is no shared PIN in this build. The incoming scorer must sign in with their individually assigned scorer or admin account. Existing scorer sessions can be ended from account settings.
+          </p>
         </div>
       )}
     </div>

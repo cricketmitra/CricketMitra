@@ -1,304 +1,289 @@
 import { NextResponse } from 'next/server';
 import crypto from 'node:crypto';
 import { sendEmailViaGoogleAppsScript } from '@/lib/notificationEngine';
+import { createServerSession, SESSION_COOKIE_NAME, sessionCookieOptions } from '@/lib/serverSession';
+import { adminHeaders, getSupabaseAdminConfig, serverError, SupabaseAdminConfig } from '@/lib/apiAuth';
+import { hashPasswordSha256 } from '@cricketmitra/shared';
 
-interface OtpRecord {
-  otpHash: string;
+const OTP_TTL_MS = 10 * 60 * 1000;
+const RESEND_COOLDOWN_MS = 60 * 1000;
+const MAX_ATTEMPTS = 5;
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+interface OtpRow {
+  identifier_hash: string;
+  identifier: string;
   email: string;
-  expiresAt: number;
-  lastSentAt: number;
+  otp_hash: string;
+  purpose: string;
+  expires_at: string;
+  last_sent_at: string;
   attempts: number;
   used: boolean;
 }
 
-const OTP_TTL_MS = 10 * 60 * 1000; // 10 minutes
-const RESEND_COOLDOWN_MS = 60 * 1000; // 60 seconds
-const MAX_ATTEMPTS = 5;
-const RATE_WINDOW_MS = 15 * 60 * 1000;
-const MAX_OTP_PER_WINDOW = 6;
+const recentRequests = new Map<string, number[]>();
 
-const otpStore = new Map<string, OtpRecord>();
-const otpRateMap = new Map<string, number[]>();
-
-function checkOtpRateLimit(key: string): boolean {
+function rateLimitOk(key: string): boolean {
   const now = Date.now();
-  const list = (otpRateMap.get(key) || []).filter((t) => now - t < RATE_WINDOW_MS);
-  if (list.length >= MAX_OTP_PER_WINDOW) {
-    otpRateMap.set(key, list);
+  const list = (recentRequests.get(key) || []).filter((t) => now - t < 15 * 60 * 1000);
+  if (list.length >= 6) {
+    recentRequests.set(key, list);
     return false;
   }
   list.push(now);
-  otpRateMap.set(key, list);
+  recentRequests.set(key, list);
+  if (recentRequests.size > 5000) recentRequests.clear();
   return true;
 }
 
-function hashOtp(identifier: string, otp: string): string {
-  const secret =
-    process.env.OTP_HMAC_SECRET ||
-    process.env.CRICKETMITRA_SESSION_SECRET ||
-    process.env.GOOGLE_APPS_SCRIPT_SECRET;
-  if (!secret) throw new Error('OTP HMAC secret is not configured');
-  return crypto
-    .createHmac('sha256', secret)
-    .update(`${identifier.toLowerCase().trim()}:${otp}`)
-    .digest('hex');
+function hmacSecret(): string {
+  const secret = process.env.OTP_HMAC_SECRET || process.env.CRICKETMITRA_SESSION_SECRET;
+  if (!secret || secret.length < 32) {
+    throw new Error('OTP_HMAC_SECRET or CRICKETMITRA_SESSION_SECRET must be configured (32+ chars)');
+  }
+  return secret;
 }
 
 function normalizeKey(identifier: string): string {
   return identifier.toLowerCase().trim();
 }
 
-function getSettingsKey(identifierKey: string): string {
-  const digest = crypto.createHash('sha256').update(identifierKey).digest('hex').slice(0, 32);
-  return `otp_reset_${digest}`;
+function identifierHash(key: string): string {
+  return crypto.createHmac('sha256', hmacSecret()).update(`id:${key}`).digest('hex');
 }
 
-function getSupabaseConfig(): { url: string; key: string } | null {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !key) return null;
-  return { url, key };
+function hashOtp(key: string, otp: string): string {
+  return crypto.createHmac('sha256', hmacSecret()).update(`${key}:${otp}`).digest('hex');
 }
 
-async function loadOtpRecord(identifierKey: string): Promise<OtpRecord | undefined> {
-  const cfg = getSupabaseConfig();
-  if (cfg) {
-    try {
-      const settingsKey = getSettingsKey(identifierKey);
-      const res = await fetch(
-        `${cfg.url}/rest/v1/platform_settings?key=eq.${encodeURIComponent(settingsKey)}&select=value&limit=1`,
-        {
-          headers: {
-            apikey: cfg.key,
-            Authorization: `Bearer ${cfg.key}`,
-          },
-          cache: 'no-store',
-        }
-      );
-      if (res.ok) {
-        const rows = await res.json();
-        const val = Array.isArray(rows) && rows[0]?.value ? (rows[0].value as OtpRecord) : undefined;
-        if (val && typeof val.otpHash === 'string') {
-          otpStore.set(identifierKey, val);
-          return val;
-        }
-      }
-    } catch {
-      // fall through to in-memory cache
+function timingSafeHexEqual(a: string, b: string): boolean {
+  try {
+    const ab = Buffer.from(a, 'hex');
+    const bb = Buffer.from(b, 'hex');
+    return ab.length === bb.length && ab.length > 0 && crypto.timingSafeEqual(ab, bb);
+  } catch {
+    return false;
+  }
+}
+
+interface ResolvedAccount {
+  id: string;
+  username: string;
+  name: string;
+  role: string;
+  phone: string;
+  email: string;
+  tournament_name: string;
+  assigned_match: string;
+  status: string;
+  table: 'managed' | 'users';
+}
+
+async function resolveAccount(cfg: SupabaseAdminConfig, key: string): Promise<ResolvedAccount | null> {
+  const safeId = key.replace(/[,()*%\\]/g, '');
+  if (!safeId) return null;
+  const digits = key.replace(/\D/g, '');
+  const query =
+    digits.length >= 10
+      ? `or=(username.ilike.${encodeURIComponent(safeId)},phone.ilike.*${encodeURIComponent(digits.slice(-10))}*)`
+      : `username.ilike.${encodeURIComponent(safeId)}`;
+  const res = await fetch(
+    `${cfg.url}/rest/v1/organizer_managed_accounts?${query}&select=id,name,username,phone,role,tournament_name,assigned_match,status&limit=1`,
+    { headers: adminHeaders(cfg), cache: 'no-store' }
+  );
+  if (res.ok) {
+    const rows = await res.json();
+    const acc = Array.isArray(rows) ? rows[0] : null;
+    if (acc) {
+      return {
+        id: String(acc.id),
+        username: String(acc.username || ''),
+        name: String(acc.name || ''),
+        role: String(acc.role || ''),
+        phone: String(acc.phone || ''),
+        email: EMAIL_REGEX.test(String(acc.username || '')) ? String(acc.username) : '',
+        tournament_name: String(acc.tournament_name || ''),
+        assigned_match: String(acc.assigned_match || ''),
+        status: String(acc.status || 'active'),
+        table: 'managed',
+      };
     }
   }
-  return otpStore.get(identifierKey);
-}
 
-async function saveOtpRecord(identifierKey: string, record: OtpRecord): Promise<void> {
-  otpStore.set(identifierKey, record);
-
-  const now = Date.now();
-  if (otpStore.size > 1000) {
-    for (const [k, rec] of otpStore.entries()) {
-      if (now > rec.expiresAt || rec.used) otpStore.delete(k);
+  // Optional legacy users table (may not exist in every deployment).
+  const usersRes = await fetch(
+    `${cfg.url}/rest/v1/users?or=(email.ilike.${encodeURIComponent(safeId)},phone.ilike.*${encodeURIComponent(
+      digits.length >= 10 ? digits.slice(-10) : safeId
+    )}*)&select=id,name,email,phone,role&limit=1`,
+    { headers: adminHeaders(cfg), cache: 'no-store' }
+  );
+  if (usersRes.ok) {
+    const rows = await usersRes.json();
+    const u = Array.isArray(rows) ? rows[0] : null;
+    if (u && EMAIL_REGEX.test(String(u.email || ''))) {
+      return {
+        id: String(u.id),
+        username: String(u.email || u.phone || ''),
+        name: String(u.name || ''),
+        role: String(u.role || ''),
+        phone: String(u.phone || ''),
+        email: String(u.email || ''),
+        tournament_name: '',
+        assigned_match: '',
+        status: 'active',
+        table: 'users',
+      };
     }
   }
-
-  const cfg = getSupabaseConfig();
-  if (!cfg) return;
-
-  try {
-    const settingsKey = getSettingsKey(identifierKey);
-    await fetch(`${cfg.url}/rest/v1/platform_settings?on_conflict=key`, {
-      method: 'POST',
-      headers: {
-        apikey: cfg.key,
-        Authorization: `Bearer ${cfg.key}`,
-        'Content-Type': 'application/json',
-        Prefer: 'resolution=merge-duplicates',
-      },
-      body: JSON.stringify([{ key: settingsKey, value: record }]),
-    });
-  } catch {
-    // in-memory store remains available for single-instance fallback
-  }
+  return null;
 }
 
-async function deleteOtpRecord(identifierKey: string): Promise<void> {
-  otpStore.delete(identifierKey);
-
-  const cfg = getSupabaseConfig();
-  if (!cfg) return;
-
-  try {
-    const settingsKey = getSettingsKey(identifierKey);
-    await fetch(
-      `${cfg.url}/rest/v1/platform_settings?key=eq.${encodeURIComponent(settingsKey)}`,
-      {
-        method: 'DELETE',
-        headers: {
-          apikey: cfg.key,
-          Authorization: `Bearer ${cfg.key}`,
-        },
-      }
-    );
-  } catch {
-    // ignore cleanup error
-  }
+async function loadOtp(cfg: SupabaseAdminConfig, key: string): Promise<OtpRow | null> {
+  const res = await fetch(
+    `${cfg.url}/rest/v1/password_reset_otps?identifier_hash=eq.${encodeURIComponent(
+      identifierHash(key)
+    )}&select=*&limit=1`,
+    { headers: adminHeaders(cfg), cache: 'no-store' }
+  );
+  if (!res.ok) throw new Error(`OTP lookup failed (${res.status})`);
+  const rows = await res.json();
+  return Array.isArray(rows) && rows[0] ? (rows[0] as OtpRow) : null;
 }
+
+async function saveOtp(cfg: SupabaseAdminConfig, row: OtpRow): Promise<void> {
+  const res = await fetch(`${cfg.url}/rest/v1/password_reset_otps?on_conflict=identifier_hash`, {
+    method: 'POST',
+    headers: adminHeaders(cfg, {
+      'Content-Type': 'application/json',
+      Prefer: 'resolution=merge-duplicates,return=minimal',
+    }),
+    body: JSON.stringify(row),
+  });
+  if (!res.ok) throw new Error(`OTP save failed (${res.status})`);
+}
+
+async function deleteOtp(cfg: SupabaseAdminConfig, key: string): Promise<void> {
+  const res = await fetch(
+    `${cfg.url}/rest/v1/password_reset_otps?identifier_hash=eq.${encodeURIComponent(identifierHash(key))}`,
+    { method: 'DELETE', headers: adminHeaders(cfg) }
+  );
+  if (!res.ok) throw new Error(`OTP delete failed (${res.status})`);
+}
+
+const GENERIC_REQUEST_MESSAGE =
+  'If an active account matches this ID, a 6-digit OTP has been sent to its registered email address.';
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json();
-    const action = body?.action;
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== 'object') {
+      return NextResponse.json({ success: false, error: 'Invalid request body.' }, { status: 400 });
+    }
+    const action = String(body?.action || '');
     const identifier = String(body?.identifier || body?.email || '').trim();
 
     if (!identifier) {
       return NextResponse.json({ success: false, error: 'Identifier is required.' }, { status: 400 });
     }
-
     const key = normalizeKey(identifier);
-
-    if (action === 'lookup') {
-      if (key === 'admin' || key === 'cricketmitraofficial@gmail.com') {
-        return NextResponse.json({
-          exists: true,
-          email: 'cricketmitraofficial@gmail.com',
-          name: 'Platform Administrator',
-        });
-      }
-      const cfg = getSupabaseConfig();
-      if (cfg) {
-        try {
-          const safeId = key.replace(/[,()*%]/g, '');
-          const digits = key.replace(/\D/g, '');
-          const query =
-            digits.length >= 10
-              ? `or=(username.ilike.${encodeURIComponent(safeId)},phone.ilike.*${encodeURIComponent(digits.slice(-10))}*)`
-              : `username=ilike.${encodeURIComponent(safeId)}`;
-          const accRes = await fetch(
-            `${cfg.url}/rest/v1/organizer_managed_accounts?${query}&select=id,name,username,phone,status&limit=1`,
-            {
-              headers: {
-                apikey: cfg.key,
-                Authorization: `Bearer ${cfg.key}`,
-              },
-              cache: 'no-store',
-            }
-          );
-          if (accRes.ok) {
-            const rows = await accRes.json();
-            if (Array.isArray(rows) && rows[0]) {
-              const acc = rows[0];
-              return NextResponse.json({
-                exists: true,
-                email: acc.username?.includes('@') ? acc.username : undefined,
-                phone: acc.phone,
-                name: acc.name,
-              });
-            }
-          }
-        } catch {
-          // fallback below
-        }
-      }
-      return NextResponse.json({ exists: false });
+    const cfg = getSupabaseAdminConfig();
+    if (!cfg) {
+      return NextResponse.json({ success: false, error: 'Authentication service unavailable.' }, { status: 503 });
     }
 
     if (action === 'request') {
-      const email = String(body?.email || '').trim();
-      const accountName = String(body?.name || 'Account Holder').trim().slice(0, 80);
       const purpose = body?.purpose === 'login' ? 'login' : 'reset';
-
-      if (!checkOtpRateLimit(`req:${key}`) || (email && !checkOtpRateLimit(`email:${email.toLowerCase()}`))) {
+      if (!rateLimitOk(`req:${key}`)) {
         return NextResponse.json(
           { success: false, error: 'Too many OTP requests. Please wait 15 minutes before trying again.' },
           { status: 429 }
         );
       }
 
-      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-        return NextResponse.json({ success: false, error: 'A valid recipient email is required.' }, { status: 400 });
-      }
-
-      const existing = await loadOtpRecord(key);
       const now = Date.now();
-      if (existing && now - existing.lastSentAt < RESEND_COOLDOWN_MS) {
-        const waitSec = Math.ceil((RESEND_COOLDOWN_MS - (now - existing.lastSentAt)) / 1000);
+      const existing = await loadOtp(cfg, key);
+      if (existing && now - new Date(existing.last_sent_at).getTime() < RESEND_COOLDOWN_MS) {
+        const waitSec = Math.ceil((RESEND_COOLDOWN_MS - (now - new Date(existing.last_sent_at).getTime())) / 1000);
         return NextResponse.json(
           { success: false, error: `Please wait ${waitSec}s before requesting another OTP.`, retryAfterSeconds: waitSec },
           { status: 429 }
         );
       }
 
+      const account = await resolveAccount(cfg, key);
+      if (!account || !account.email || ['suspended', 'disabled', 'deactivated'].includes(account.status)) {
+        // Do not reveal whether the account exists.
+        return NextResponse.json({ success: true, message: GENERIC_REQUEST_MESSAGE, cooldownSeconds: 60, expiresInMinutes: 10 });
+      }
+
       const otp = String(crypto.randomInt(100000, 1000000));
       const otpHash = hashOtp(key, otp);
 
-      const isLoginOtp = purpose === 'login';
       const dispatch = await sendEmailViaGoogleAppsScript({
-        to: email,
-        subject: isLoginOtp
-          ? 'CricketMitra Login Verification OTP 🔐'
-          : 'CricketMitra Password Reset OTP 🔐',
-        title: isLoginOtp ? 'Sign-In Verification Code' : 'Security Verification Code',
-        message: isLoginOtp
-          ? `Hello ${accountName},\n\nYour 6-digit CricketMitra login verification OTP is: ${otp}\n\nThis code expires in 10 minutes and can only be used once. If you did not try to sign in, you can safely ignore this email.`
-          : `Hello ${accountName},\n\nYour 6-digit CricketMitra password reset OTP is: ${otp}\n\nThis code expires in 10 minutes and can only be used once. Do not share this code with anyone.`,
+        to: account.email,
+        subject: purpose === 'login' ? 'CricketMitra Login Verification OTP' : 'CricketMitra Password Reset OTP',
+        title: purpose === 'login' ? 'Sign-In Verification Code' : 'Security Verification Code',
+        message: `Hello ${account.name || 'Account Holder'},\n\nYour 6-digit CricketMitra ${purpose === 'login' ? 'login verification' : 'password reset'} OTP is: ${otp}\n\nThis code expires in 10 minutes and can only be used once. Do not share this code with anyone.`,
       });
 
       if (!dispatch.success) {
         return NextResponse.json(
-          { success: false, error: dispatch.error || 'Failed to send OTP email via Script.new.' },
+          { success: false, error: 'Unable to send OTP email right now. Please try again later.' },
           { status: 502 }
         );
       }
 
-      await saveOtpRecord(key, {
-        otpHash,
-        email,
-        expiresAt: now + OTP_TTL_MS,
-        lastSentAt: now,
+      await saveOtp(cfg, {
+        identifier_hash: identifierHash(key),
+        identifier: key,
+        email: account.email,
+        otp_hash: otpHash,
+        purpose,
+        expires_at: new Date(now + OTP_TTL_MS).toISOString(),
+        last_sent_at: new Date(now).toISOString(),
         attempts: 0,
         used: false,
       });
 
-      return NextResponse.json({
-        success: true,
-        cooldownSeconds: 60,
-        expiresInMinutes: 10,
-      });
+      return NextResponse.json({ success: true, message: GENERIC_REQUEST_MESSAGE, cooldownSeconds: 60, expiresInMinutes: 10 });
     }
 
-    if (action === 'verify') {
+    if (action === 'verify' || action === 'reset') {
       const otp = String(body?.otp || '').trim();
       if (!/^\d{6}$/.test(otp)) {
         return NextResponse.json({ success: false, error: 'Please enter a valid 6-digit OTP.' }, { status: 400 });
       }
-
-      const record = await loadOtpRecord(key);
-      if (!record) {
-        return NextResponse.json({ success: false, error: 'No active OTP found. Please request a new OTP.' }, { status: 400 });
+      const record = await loadOtp(cfg, key);
+      if (!record || record.used) {
+        return NextResponse.json({ success: false, error: 'Invalid or expired OTP. Please request a new code.' }, { status: 400 });
       }
-
-      if (record.used) {
-        return NextResponse.json({ success: false, error: 'This OTP has already been used. Request a new one.' }, { status: 400 });
-      }
-
-      if (Date.now() > record.expiresAt) {
-        await deleteOtpRecord(key);
+      if (Date.now() > new Date(record.expires_at).getTime()) {
+        await deleteOtp(cfg, key);
         return NextResponse.json({ success: false, error: 'OTP has expired. Please request a new code.' }, { status: 400 });
       }
-
       if (record.attempts >= MAX_ATTEMPTS) {
-        await deleteOtpRecord(key);
-        return NextResponse.json(
-          { success: false, error: 'Too many incorrect attempts. Please request a new OTP.' },
-          { status: 429 }
-        );
+        await deleteOtp(cfg, key);
+        return NextResponse.json({ success: false, error: 'Too many incorrect attempts. Please request a new OTP.' }, { status: 429 });
+      }
+
+      const expectedPurpose = action === 'reset' ? 'reset' : 'login';
+      if (record.purpose !== expectedPurpose) {
+        return NextResponse.json({ success: false, error: 'Invalid OTP purpose. Please request a new code.' }, { status: 400 });
       }
 
       const candidateHash = hashOtp(key, otp);
-      const valid = crypto.timingSafeEqual(Buffer.from(candidateHash), Buffer.from(record.otpHash));
-
-      if (!valid) {
+      if (!timingSafeHexEqual(candidateHash, record.otp_hash)) {
         record.attempts += 1;
-        await saveOtpRecord(key, record);
+        const patch = await fetch(
+          `${cfg.url}/rest/v1/password_reset_otps?identifier_hash=eq.${encodeURIComponent(record.identifier_hash)}`,
+          {
+            method: 'PATCH',
+            headers: adminHeaders(cfg, { 'Content-Type': 'application/json' }),
+            body: JSON.stringify({ attempts: record.attempts }),
+          }
+        );
+        if (!patch.ok) console.error('[auth/otp] failed to persist attempt count', patch.status);
         const remaining = Math.max(0, MAX_ATTEMPTS - record.attempts);
         return NextResponse.json(
           { success: false, error: `Invalid OTP. ${remaining} attempt(s) remaining.` },
@@ -306,61 +291,75 @@ export async function POST(req: Request) {
         );
       }
 
-      record.used = true;
-      await deleteOtpRecord(key);
-
-      // Also resolve the user's account server-side so OTP login never fails client-side lookup
-      let resolvedUser: Record<string, any> | undefined;
-      const cfg = getSupabaseConfig();
-      if (cfg) {
-        try {
-          const safeKey = key.replace(/[,()*%]/g, '');
-          const accRes = await fetch(
-            `${cfg.url}/rest/v1/organizer_managed_accounts?username=ilike.${encodeURIComponent(safeKey)}&select=id,organizer_name,tournament_name,role,name,username,phone,assigned_match,status&limit=1`,
-            {
-              headers: {
-                apikey: cfg.key,
-                Authorization: `Bearer ${cfg.key}`,
-              },
-              cache: 'no-store',
-            }
-          );
-          if (accRes.ok) {
-            const rows = await accRes.json();
-            if (Array.isArray(rows) && rows[0]) {
-              const acc = rows[0];
-              if (acc.status === 'suspended' || acc.status === 'disabled') {
-                return NextResponse.json(
-                  { success: false, error: 'This account is currently disabled.' },
-                  { status: 403 }
-                );
-              }
-              resolvedUser = {
-                id: acc.id,
-                loginId: acc.username,
-                name: acc.name,
-                role: acc.role,
-                phone: acc.phone,
-                email: acc.username,
-                locality: acc.tournament_name || 'Ground Location',
-                assignedMatch: acc.assigned_match,
-                tournamentName: acc.tournament_name,
-              };
-            }
-          }
-        } catch {
-          // fallback to client lookup
-        }
+      const account = await resolveAccount(cfg, record.identifier);
+      if (!account || ['suspended', 'disabled', 'deactivated'].includes(account.status)) {
+        await deleteOtp(cfg, key);
+        return NextResponse.json({ success: false, error: 'This account is currently unavailable.' }, { status: 403 });
       }
 
-      return NextResponse.json({ success: true, verified: true, user: resolvedUser });
+      if (action === 'reset') {
+        const newPassword = String(body?.newPassword || '');
+        if (newPassword.length < 8) {
+          return NextResponse.json({ success: false, error: 'New password must be at least 8 characters.' }, { status: 400 });
+        }
+        const hashed = await hashPasswordSha256(newPassword);
+        if (account.table === 'managed') {
+          const patch = await fetch(
+            `${cfg.url}/rest/v1/organizer_managed_accounts?id=eq.${encodeURIComponent(account.id)}`,
+            {
+              method: 'PATCH',
+              headers: adminHeaders(cfg, { 'Content-Type': 'application/json' }),
+              body: JSON.stringify({ password: hashed, updated_at: new Date().toISOString() }),
+            }
+          );
+          if (!patch.ok) {
+            console.error('[auth/otp] password update failed', patch.status);
+            return NextResponse.json({ success: false, error: 'Password reset failed. Please try again.' }, { status: 502 });
+          }
+        } else {
+          const patch = await fetch(
+            `${cfg.url}/rest/v1/users?id=eq.${encodeURIComponent(account.id)}`,
+            {
+              method: 'PATCH',
+              headers: adminHeaders(cfg, { 'Content-Type': 'application/json' }),
+              body: JSON.stringify({ password_hash: hashed, updated_at: new Date().toISOString() }),
+            }
+          );
+          if (!patch.ok) {
+            console.error('[auth/otp] user password update failed', patch.status);
+            return NextResponse.json({ success: false, error: 'Password reset failed. Please try again.' }, { status: 502 });
+          }
+        }
+        await deleteOtp(cfg, key);
+        return NextResponse.json({ success: true, message: 'Password reset successfully.' });
+      }
+
+      await deleteOtp(cfg, key);
+      const sessionToken = createServerSession({ id: account.id, username: account.username, role: account.role });
+      const response = NextResponse.json({
+        success: true,
+        verified: true,
+        sessionToken,
+        user: {
+          id: account.id,
+          loginId: account.username,
+          username: account.username,
+          name: account.name,
+          role: account.role,
+          phone: account.phone,
+          email: account.email,
+          tournamentName: account.tournament_name,
+          tournament_name: account.tournament_name,
+          assignedMatch: account.assigned_match,
+          assigned_match: account.assigned_match,
+        },
+      });
+      response.cookies.set(SESSION_COOKIE_NAME, sessionToken, sessionCookieOptions());
+      return response;
     }
 
     return NextResponse.json({ success: false, error: 'Unsupported OTP action.' }, { status: 400 });
-  } catch (err: any) {
-    return NextResponse.json(
-      { success: false, error: err?.message || 'OTP service error.' },
-      { status: 500 }
-    );
+  } catch (err: unknown) {
+    return serverError('auth/otp', err);
   }
 }

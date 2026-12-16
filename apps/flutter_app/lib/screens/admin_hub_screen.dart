@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core/supabase_config.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
+import '../services/auth_service.dart';
 import '../services/supabase_service.dart';
 import '../widgets/skeleton_loader.dart';
 
@@ -60,8 +61,8 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
     if (mounted) setState(() => _ytLoading = true);
     try {
       final results = await Future.wait([
-        http.get(Uri.parse('${SupabaseConfig.webBaseUrl}/api/youtube/status')),
-        http.get(Uri.parse('${SupabaseConfig.webBaseUrl}/api/youtube/permissions')),
+        http.get(Uri.parse('${SupabaseConfig.webBaseUrl}/api/youtube/status'), headers: SupabaseService.instance.apiHeaders),
+        http.get(Uri.parse('${SupabaseConfig.webBaseUrl}/api/youtube/permissions'), headers: SupabaseService.instance.apiHeaders),
       ]);
       if (results[0].statusCode < 300) {
         final data = jsonDecode(results[0].body);
@@ -88,7 +89,7 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
   Future<void> _disconnectYouTube() async {
     setState(() => _ytLoading = true);
     try {
-      await http.delete(Uri.parse('${SupabaseConfig.webBaseUrl}/api/youtube/status'));
+      await http.delete(Uri.parse('${SupabaseConfig.webBaseUrl}/api/youtube/status'), headers: SupabaseService.instance.apiHeaders);
       if (mounted) {
         setState(() {
           _ytConnected = false;
@@ -196,7 +197,7 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
     }
 
     final visibleAccounts = _accounts
-        .where((a) => a.role != 'admin' && a.username.toLowerCase() != SupabaseConfig.adminEmail)
+        .where((a) => a.role != 'admin' && a.username.toLowerCase() != AuthService.instance.user.username)
         .toList();
 
     if (widget.section == 'admin_tournaments') {
@@ -348,7 +349,7 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                               final nextAllowed = currentlyBlocked;
                               await http.post(
                                 Uri.parse('${SupabaseConfig.webBaseUrl}/api/youtube/permissions'),
-                                headers: {'Content-Type': 'application/json'},
+                                headers: SupabaseService.instance.apiHeaders,
                                 body: jsonEncode({'username': uname, 'allowed': nextAllowed}),
                               );
                               if (!mounted) return;
@@ -530,7 +531,7 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                                       if (!okConfirm) return;
                                       await http.post(
                                         Uri.parse('${SupabaseConfig.webBaseUrl}/api/youtube/stop'),
-                                        headers: {'Content-Type': 'application/json'},
+                                        headers: SupabaseService.instance.apiHeaders,
                                         body: jsonEncode({'matchId': m.id, 'stoppedBy': 'admin'}),
                                       );
                                       if (!context.mounted) return;
@@ -561,11 +562,11 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
               ),
               OutlinedButton.icon(
                 onPressed: () async {
-                  final res = await SupabaseService.instance.sendTestEmail(SupabaseConfig.adminEmail);
+                  final res = await SupabaseService.instance.sendTestEmail(AuthService.instance.user.username);
                   if (!context.mounted) return;
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: Text(res.ok ? 'Test email sent to ${SupabaseConfig.adminEmail}!' : (res.error ?? 'Failed')),
+                      content: Text(res.ok ? 'Test email sent to ${AuthService.instance.user.username}!' : (res.error ?? 'Failed')),
                     ),
                   );
                   _load();

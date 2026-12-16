@@ -25,6 +25,7 @@ class _UpdateDialogState extends State<UpdateDialog> {
     });
     final err = await UpdaterService.downloadAndInstall(
       widget.version.apkUrl,
+      expectedSha256: widget.version.sha256,
       onProgress: (p) {
         if (mounted) setState(() => _progress = p);
       },

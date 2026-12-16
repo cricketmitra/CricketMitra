@@ -9,15 +9,17 @@ import {
 } from '../src/index';
 
 describe('Tournament Utils & Password Security', () => {
-  it('computes rain-revised DLS target accurately', () => {
+  it('keeps unverified DLS heuristic disabled and reports it clearly', () => {
     const res = calculateDlsTarget({
       firstInningsRuns: 160,
       scheduledOvers: 20,
       revisedOvers: 10,
       wicketsLost: 0,
     });
-    assert.equal(res.parScore, 80);
-    assert.equal(res.revisedTarget, 81);
+    assert.equal(res.supported, false);
+    assert.equal(res.revisedTarget, 0);
+    assert.equal(res.parScore, 0);
+    assert.match(res.summary, /disabled/i);
   });
 
   it('creates Super Over configuration', () => {
@@ -41,12 +43,30 @@ describe('Tournament Utils & Password Security', () => {
     assert.equal(fixtures[1].team_b_name, 'Team C');
   });
 
-  it('hashes and verifies passwords with SHA-256 while preserving legacy check', async () => {
-    const hashed = await hashPasswordSha256('Secret@2026');
-    assert.ok(hashed.startsWith('sha256:'));
-    assert.equal(hashed.length, 71);
-    assert.equal(await verifyPasswordHash('Secret@2026', hashed), true);
-    assert.equal(await verifyPasswordHash('WrongPass', hashed), false);
-    assert.equal(await verifyPasswordHash('LegacyPass', 'LegacyPass'), true);
+  it('generates the complete knockout bracket for eight teams', () => {
+    const fixtures = generateKnockoutFixtures(
+      Array.from({ length: 8 }, (_, i) => ({
+        team_id: `t${i}`,
+        team_name: `Team ${i + 1}`,
+        points: 10 - i,
+        net_run_rate: 1 - i / 10,
+      }))
+    );
+    assert.equal(fixtures.length, 7);
+    assert.equal(fixtures.filter((f) => f.round_name === 'Quarter-Final').length, 4);
+    assert.equal(fixtures.filter((f) => f.round_name.startsWith('Semi-Final')).length, 2);
+    assert.equal(fixtures.filter((f) => f.round_name === 'Grand Final').length, 1);
+  });
+
+  it('hashes new passwords with salted PBKDF2 and rejects plaintext storage', async () => {
+    const hashedA = await hashPasswordSha256('Secret@2026');
+    const hashedB = await hashPasswordSha256('Secret@2026');
+    assert.ok(hashedA.startsWith('pbkdf2-sha256$'));
+    assert.notEqual(hashedA, hashedB);
+    assert.equal(await verifyPasswordHash('Secret@2026', hashedA), true);
+    assert.equal(await verifyPasswordHash('WrongPass', hashedA), false);
+    assert.equal(await verifyPasswordHash('LegacyPass', 'LegacyPass'), false);
+    const legacy = `sha256:${'0'.repeat(64)}`;
+    assert.equal(await verifyPasswordHash('anything', legacy), false);
   });
 });

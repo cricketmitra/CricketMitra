@@ -97,6 +97,7 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
   }
 
   Future<void> _connectSupabaseRealtime() async {
+    if (!SupabaseConfig.isConfigured) return;
     try {
       final host = Uri.parse(SupabaseConfig.url).host;
       final wsUrl = 'wss://$host/realtime/v1/websocket?apikey=${Uri.encodeComponent(SupabaseConfig.anonKey)}&vsn=1.0.0';
@@ -164,9 +165,25 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
         _paused = false;
         if (widget.broadcastId.isNotEmpty) {
           setState(() => _connectingYouTube = true);
-          _waitForYouTubeLive();
+          final confirmed = await _waitForYouTubeLive();
+          if (!confirmed && mounted) {
+            _userStopped = true;
+            try {
+              await _cameraChannel.invokeMethod('stopStream');
+            } catch (_) {}
+            if (mounted) {
+              setState(() {
+                _connectingYouTube = false;
+                _streaming = false;
+                _error = 'Stream connected to YouTube ingest, but YouTube did not confirm LIVE status after retries. Stream stopped to avoid a false LIVE indicator.';
+              });
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('YouTube did not confirm LIVE status. Stream stopped.')),
+              );
+            }
+          }
         } else {
-          _markLiveActive();
+          _markLiveActive(confirmed: false);
         }
         break;
       case 'onConnectionFailed':
@@ -195,7 +212,7 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
     }
   }
 
-  void _markLiveActive() {
+  void _markLiveActive({bool confirmed = true}) {
     if (!mounted) return;
     setState(() {
       _connectingYouTube = false;
@@ -209,29 +226,40 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
     });
     _toggleDndMode(true, promptIfDenied: true);
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('LIVE on YouTube with Burn-In Scoreboard!')),
+      SnackBar(
+        content: Text(
+          confirmed
+              ? 'YouTube confirmed LIVE with Burn-In Scoreboard!'
+              : 'Stream started. Confirm LIVE status in YouTube Studio (not yet confirmed by API).',
+        ),
+      ),
     );
   }
 
-  Future<void> _waitForYouTubeLive() async {
+  Future<bool> _waitForYouTubeLive() async {
     for (int i = 0; i < 10; i++) {
-      if (!mounted || _userStopped) return;
+      if (!mounted || _userStopped) return false;
       try {
         final res = await http
-            .get(Uri.parse('${SupabaseConfig.webBaseUrl}/api/youtube/status?broadcastId=${Uri.encodeComponent(widget.broadcastId)}'))
+            .get(
+              Uri.parse('${SupabaseConfig.webBaseUrl}/api/youtube/status?broadcastId=${Uri.encodeComponent(widget.broadcastId)}'),
+              headers: SupabaseService.instance.apiHeaders,
+            )
             .timeout(const Duration(seconds: 4));
         if (res.statusCode == 200) {
           final data = jsonDecode(res.body);
           final status = (data['lifeCycleStatus'] ?? '').toString().toLowerCase();
           if (status == 'live') {
-            _markLiveActive();
-            return;
+            _markLiveActive(confirmed: true);
+            return true;
           }
         }
-      } catch (_) {}
+      } catch (_) {
+        // Retry until attempts are exhausted; operator sees failure below.
+      }
       await Future.delayed(const Duration(seconds: 2));
     }
-    _markLiveActive();
+    return false;
   }
 
   Future<void> _requestPermissions() async {
@@ -303,7 +331,7 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
     if (mounted) setState(() => _netLabel = 'Checking Net...');
     final sw = Stopwatch()..start();
     try {
-      await http.get(Uri.parse('${SupabaseConfig.webBaseUrl}/api/youtube/status')).timeout(const Duration(seconds: 4));
+      await http.get(Uri.parse('${SupabaseConfig.webBaseUrl}/api/youtube/status'), headers: SupabaseService.instance.apiHeaders).timeout(const Duration(seconds: 4));
       sw.stop();
       final ms = sw.elapsedMilliseconds;
       final weak = ms > 1200;
@@ -550,7 +578,7 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
     try {
       final res = await http.post(
         Uri.parse('${SupabaseConfig.webBaseUrl}/api/youtube/thumbnail'),
-        headers: {'Content-Type': 'application/json'},
+        headers: SupabaseService.instance.apiHeaders,
         body: jsonEncode({
           'broadcastId': widget.broadcastId,
           'imageBase64': base64Encode(bytes),

@@ -4,6 +4,8 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.Signature
 import android.media.AudioAttributes
 import android.media.RingtoneManager
 import android.net.Uri
@@ -16,6 +18,7 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.security.MessageDigest
 
 class MainActivity : FlutterActivity() {
     private val channelName = "in.cricketmitra.app/updater"
@@ -80,9 +83,19 @@ class MainActivity : FlutterActivity() {
                             result.error("INVALID_PATH", "APK path is empty", null)
                             return@setMethodCallHandler
                         }
-                        val file = File(path)
-                        if (!file.exists()) {
-                            result.error("NOT_FOUND", "APK file not found", null)
+                        val updatesDir = File(cacheDir, "updates").canonicalFile
+                        val file = try {
+                            File(path).canonicalFile
+                        } catch (e: Exception) {
+                            result.error("INVALID_PATH", "Invalid APK path", null)
+                            return@setMethodCallHandler
+                        }
+                        if (!file.path.startsWith(updatesDir.path + File.separator) || !file.exists()) {
+                            result.error("INVALID_PATH", "APK must be inside the app update directory", null)
+                            return@setMethodCallHandler
+                        }
+                        if (!isVerifiedUpdateApk(file)) {
+                            result.error("INVALID_APK", "Downloaded APK failed package and signature verification", null)
                             return@setMethodCallHandler
                         }
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
@@ -163,5 +176,61 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    private fun isVerifiedUpdateApk(file: File): Boolean {
+        return try {
+            val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                PackageManager.GET_SIGNING_CERTIFICATES
+            } else {
+                @Suppress("DEPRECATION")
+                PackageManager.GET_SIGNATURES
+            }
+            val archive = packageManager.getPackageArchiveInfo(file.path, flags) ?: return false
+            if (archive.packageName != packageName) return false
+            val current = packageManager.getPackageInfo(packageName, flags)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                val archiveVersion = archive.longVersionCode
+                val currentVersion = current.longVersionCode
+                if (archiveVersion < currentVersion) return false
+                val apkSigners = signersOf(archive)
+                val currentSigners = signersOf(current)
+                if (apkSigners.isEmpty() || currentSigners.isEmpty()) return false
+                currentSigners.all { cur ->
+                    apkSigners.any { apk -> MessageDigest.isEqual(cur, apk) }
+                }
+            } else {
+                @Suppress("DEPRECATION")
+                val apkVersion = archive.versionCode
+                @Suppress("DEPRECATION")
+                val currentVersion = current.versionCode
+                if (apkVersion < currentVersion) return false
+                val apkSigners = legacySignersOf(archive)
+                val currentSigners = legacySignersOf(current)
+                if (apkSigners.isEmpty() || currentSigners.isEmpty()) return false
+                currentSigners.all { cur ->
+                    apkSigners.any { apk -> MessageDigest.isEqual(cur, apk) }
+                }
+            }
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    private fun signersOf(info: android.content.pm.PackageInfo): List<ByteArray> {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return legacySignersOf(info)
+        val signingInfo = info.signingInfo ?: return emptyList()
+        val signatures: Array<Signature> = if (signingInfo.hasMultipleSigners()) {
+            signingInfo.apkContentsSigners
+        } else {
+            signingInfo.signingCertificateHistory
+        }
+        return signatures.map { it.toByteArray() }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun legacySignersOf(info: android.content.pm.PackageInfo): List<ByteArray> {
+        val signatures = info.signatures ?: return emptyList()
+        return signatures.map { it.toByteArray() }
     }
 }

@@ -329,7 +329,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
 
   Widget _buildOverview() {
     final pending = _regs.where((r) => r.status != 'approved' && r.status != 'rejected').length;
-    final scorers = _accounts.where((a) => a.role == 'scorer' && a.username.toLowerCase() != SupabaseConfig.adminEmail).length;
+    final scorers = _accounts.where((a) => a.role == 'scorer' && a.username.toLowerCase() != AuthService.instance.user.username).length;
 
     return RefreshIndicator(
       onRefresh: _load,
@@ -1375,9 +1375,6 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                           if (!isDone)
                             ElevatedButton.icon(
                               onPressed: () async {
-                                if (!isLive) {
-                                  await SupabaseService.instance.updateMatch(m.id, {'status': 'in_progress'});
-                                }
                                 if (widget.onOpenScorerMatch != null) {
                                   widget.onOpenScorerMatch!(m);
                                 } else {
@@ -1398,17 +1395,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                                   isDanger: true,
                                 );
                                 if (!okConfirm) return;
-                                await SupabaseService.instance.updateMatch(m.id, {'status': 'completed'});
-                                http.post(
-                                  Uri.parse('${SupabaseConfig.webBaseUrl}/api/youtube/stop'),
-                                  headers: {'Content-Type': 'application/json'},
-                                  body: jsonEncode({
-                                    'matchId': m.id,
-                                    'stoppedBy': AuthService.instance.user.username,
-                                  }),
-                                ).catchError((_) => http.Response('', 500));
-                                _snack('Match completed!');
-                                _load(silent: true);
+                                _snack('Complete this match from Scorer Console so the result and standings are saved atomically.');
                               },
                               icon: const Icon(Icons.flag_outlined, size: 14),
                               label: const Text('End Match'),
@@ -1435,7 +1422,6 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                               final teamACtrl = TextEditingController(text: m.teamAName);
                               final teamBCtrl = TextEditingController(text: m.teamBName);
                               final oversCtrl = TextEditingController(text: '${m.overs}');
-                              String stVal = ['scheduled', 'in_progress', 'completed'].contains(m.status) ? m.status : 'scheduled';
                               DateTime editDate = m.matchDateTime ?? DateTime.now().add(const Duration(hours: 1));
                               showDialog<void>(
                                 context: context,
@@ -1475,19 +1461,6 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                                             style: const TextStyle(fontSize: 11),
                                           ),
                                         ),
-                                        const SizedBox(height: 8),
-                                        DropdownButtonFormField<String>(
-                                          value: stVal,
-                                          decoration: const InputDecoration(labelText: 'Status'),
-                                          items: const [
-                                            DropdownMenuItem(value: 'scheduled', child: Text('Scheduled')),
-                                            DropdownMenuItem(value: 'in_progress', child: Text('Live / In Progress')),
-                                            DropdownMenuItem(value: 'completed', child: Text('Completed')),
-                                          ],
-                                          onChanged: (v) {
-                                            if (v != null) setDlg(() => stVal = v);
-                                          },
-                                        ),
                                       ],
                                     ),
                                     actions: [
@@ -1497,7 +1470,6 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                                           final ok = await SupabaseService.instance.updateMatch(m.id, {
                                             'round_name': '${teamACtrl.text.trim()} vs ${teamBCtrl.text.trim()}',
                                             'overs': int.tryParse(oversCtrl.text.trim()) ?? m.overs,
-                                            'status': stVal,
                                             'match_date': editDate.toIso8601String(),
                                           });
                                           if (!ctx.mounted) return;
@@ -1574,7 +1546,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
       final isAdmin = user.role == UserRole.admin;
       final res = await http.post(
         Uri.parse('${SupabaseConfig.webBaseUrl}/api/youtube/broadcast'),
-        headers: {'Content-Type': 'application/json'},
+        headers: SupabaseService.instance.apiHeaders,
         body: jsonEncode({
           'matchId': m.id,
           'title': '${m.teamAName} vs ${m.teamBName} • Live Cricket',
@@ -1615,7 +1587,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
 
   Widget _buildScorers() {
     final scorers = _accounts
-        .where((a) => a.role == 'scorer' && a.username.toLowerCase() != SupabaseConfig.adminEmail)
+        .where((a) => a.role == 'scorer' && a.username.toLowerCase() != AuthService.instance.user.username)
         .toList();
     final fixtureChoices = <String>[
       'All Tournament Matches',

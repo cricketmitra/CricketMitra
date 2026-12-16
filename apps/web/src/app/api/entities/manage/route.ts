@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from '../../../../lib/serverSession';
 import { sendEmailViaGoogleAppsScript } from '../../../../lib/notificationEngine';
+import { adminHeaders, getSupabaseAdminConfig, readSupabaseError, serverError } from '../../../../lib/apiAuth';
+import { getSiteUrl, getAdminNotificationEmail } from '../../../../lib/siteConfig';
 
 function getAllowedOrigin(req: NextRequest) {
   const origin = req.headers.get('origin') || '';
-  const configured = (process.env.NEXT_PUBLIC_SITE_URL || 'https://cricketmitra.vercel.app')
+  const configured = (process.env.NEXT_PUBLIC_SITE_URL || getSiteUrl())
     .split(',')
     .map((item) => item.trim())
     .filter(Boolean);
@@ -40,6 +42,7 @@ const ENTITY_TABLES: Record<string, Set<string>> = {
     'updated_at',
   ]),
   players: new Set([
+    'user_id',
     'full_name',
     'slug',
     'phone',
@@ -69,10 +72,7 @@ const ENTITY_TABLES: Record<string, Set<string>> = {
     'match_date',
     'match_time',
     'overs',
-    'status',
     'scorer_id',
-    'winner_team_id',
-    'result_summary',
     'youtube_live_url',
     'updated_at',
   ]),
@@ -90,13 +90,6 @@ const ENTITY_TABLES: Record<string, Set<string>> = {
     'updated_at',
   ]),
 };
-
-function getSupabaseAdminConfig() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !key) return null;
-  return { url, key };
-}
 
 function sanitizeFields(table: string, raw: Record<string, any>) {
   const allowed = ENTITY_TABLES[table];
@@ -146,7 +139,8 @@ export async function POST(req: NextRequest) {
         { status: 401, headers: corsHeaders(req) }
       );
     }
-    if (!new Set(['admin', 'organizer', 'host', 'team_manager', 'captain', 'scorer', 'player']).has(session.role)) {
+    const role = session.role;
+    if (!new Set(['admin', 'organizer', 'team_manager', 'captain', 'scorer', 'player']).has(role)) {
       return NextResponse.json(
         { success: false, error: 'Insufficient permissions' },
         { status: 403, headers: corsHeaders(req) }
@@ -169,23 +163,21 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { entity, action, id, payload, key, value, actor, role } = body as {
+    const { entity, action, id, payload, key, value } = body as {
       entity?: string;
-      action?: 'create' | 'update' | 'delete' | 'get_setting' | 'save_setting';
+      action?: 'create' | 'update' | 'delete' | 'list' | 'get_setting' | 'save_setting';
       id?: string;
       payload?: Record<string, any>;
       key?: string;
       value?: any;
-      actor?: string;
-      role?: string;
     };
 
     const allowedEntityRoles: Record<string, Set<string>> = {
-      teams: new Set(['admin', 'organizer', 'host', 'team_manager', 'captain']),
-      players: new Set(['admin', 'organizer', 'host', 'team_manager', 'captain', 'player']),
-      matches: new Set(['admin', 'organizer', 'host', 'scorer']),
-      tournament_registrations: new Set(['admin', 'organizer', 'host', 'team_manager', 'captain']),
-      platform_settings: new Set(['admin', 'organizer', 'host', 'team_manager', 'captain']),
+      teams: new Set(['admin', 'organizer', 'team_manager', 'captain']),
+      players: new Set(['admin', 'team_manager', 'captain', 'player']),
+      matches: new Set(['admin', 'organizer']),
+      tournament_registrations: new Set(['admin', 'organizer', 'team_manager', 'captain']),
+      platform_settings: new Set(['admin', 'organizer']),
     };
     if (entity && allowedEntityRoles[entity] && !allowedEntityRoles[entity].has(session.role)) {
       return NextResponse.json(
@@ -194,54 +186,69 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const headers = {
-      apikey: cfg.key,
-      Authorization: `Bearer ${cfg.key}`,
+    const headers = adminHeaders(cfg, {
       'Content-Type': 'application/json',
       Prefer: 'return=representation',
-    };
+    });
 
     if (entity === 'platform_settings') {
-      if (action === 'save_setting' && key) {
-        const isAdmin = session.role === 'admin';
-        const allowedHostKeys = new Set([
-          'organizer_settings',
-          'organizer_sponsors',
-          'organizer_ledger_expenses',
-          'organizer_rules',
-        ]);
-        if (!isAdmin && !(new Set(['organizer', 'host', 'team_manager', 'captain']).has(session.role) && allowedHostKeys.has(key))) {
+      const allowedHostKeys = new Set([
+        'organizer_settings',
+        'organizer_sponsors',
+        'organizer_ledger_expenses',
+        'organizer_rules',
+      ]);
+      const settingKey = String(key || '').trim();
+      if (!settingKey || !/^[a-zA-Z0-9_.-]{1,100}$/.test(settingKey)) {
+        return NextResponse.json(
+          { success: false, error: 'A valid setting key is required' },
+          { status: 400, headers: corsHeaders(req) }
+        );
+      }
+      const isAdmin = role === 'admin';
+      const restrictedPrefixes = ['otp_', 'youtube_', 'secret', 'admin_', 'notification_', 'email_'];
+      const blockedForNonAdmin = restrictedPrefixes.some((prefix) => settingKey.startsWith(prefix));
+      if (!isAdmin && (blockedForNonAdmin || !allowedHostKeys.has(settingKey))) {
+        return NextResponse.json(
+          { success: false, error: 'This setting is restricted to administrators' },
+          { status: 403, headers: corsHeaders(req) }
+        );
+      }
+      if (action === 'get_setting') {
+        const res = await fetch(
+          `${cfg.url}/rest/v1/platform_settings?key=eq.${encodeURIComponent(settingKey)}&select=value&limit=1`,
+          { headers: adminHeaders(cfg), cache: 'no-store' }
+        );
+        if (!res.ok) {
           return NextResponse.json(
-            { success: false, error: 'This setting is restricted to administrators' },
-            { status: 403, headers: corsHeaders(req) }
+            { success: false, error: await readSupabaseError(res, 'entities/manage get_setting') },
+            { status: 502, headers: corsHeaders(req) }
           );
         }
-      }
-      if (action === 'get_setting' && key) {
-        const res = await fetch(
-          `${cfg.url}/rest/v1/platform_settings?key=eq.${encodeURIComponent(key)}&select=value&limit=1`,
-          { headers, cache: 'no-store' }
-        );
-        const rows = res.ok ? await res.json() : [];
+        const rows = await res.json();
         return NextResponse.json(
           { success: true, data: Array.isArray(rows) && rows[0] ? rows[0].value : null },
           { headers: corsHeaders(req) }
         );
       }
-      if (action === 'save_setting' && key) {
+      if (action === 'save_setting') {
         const res = await fetch(`${cfg.url}/rest/v1/platform_settings?on_conflict=key`, {
           method: 'POST',
           headers: { ...headers, Prefer: 'resolution=merge-duplicates,return=representation' },
-          body: JSON.stringify([{ key, value }]),
+          body: JSON.stringify([{ key: settingKey, value }]),
         });
         if (!res.ok) {
           return NextResponse.json(
-            { success: false, error: await res.text() },
-            { status: res.status, headers: corsHeaders(req) }
+            { success: false, error: await readSupabaseError(res, 'entities/manage save_setting') },
+            { status: 502, headers: corsHeaders(req) }
           );
         }
         return NextResponse.json({ success: true }, { headers: corsHeaders(req) });
       }
+      return NextResponse.json(
+        { success: false, error: 'Unsupported settings action' },
+        { status: 400, headers: corsHeaders(req) }
+      );
     }
 
     if (!entity || !ENTITY_TABLES[entity]) {
@@ -251,8 +258,75 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const tournamentOwned = async (tournamentId: unknown): Promise<boolean> => {
+      if (role === 'admin') return true;
+      if (typeof tournamentId !== 'string' || !tournamentId) return false;
+      const tRes = await fetch(
+        `${cfg.url}/rest/v1/tournaments?id=eq.${encodeURIComponent(tournamentId)}&select=id,organizer_id&limit=1`,
+        { headers: adminHeaders(cfg), cache: 'no-store' }
+      );
+      if (!tRes.ok) return false;
+      const tRows = await tRes.json();
+      const tournament = Array.isArray(tRows) ? tRows[0] : null;
+      return Boolean(tournament && tournament.organizer_id === session.sub);
+    };
+
     if (action === 'create') {
+      const allowedCreateRoles: Record<string, Set<string>> = {
+        teams: new Set(['admin', 'organizer', 'team_manager', 'captain']),
+        players: new Set(['admin', 'team_manager', 'captain', 'player']),
+        matches: new Set(['admin', 'organizer']),
+        tournament_registrations: new Set(['admin', 'organizer', 'team_manager', 'captain']),
+      };
+      if (!allowedCreateRoles[entity]?.has(role)) {
+        return NextResponse.json(
+          { success: false, error: 'This role cannot create the requested entity' },
+          { status: 403, headers: corsHeaders(req) }
+        );
+      }
       const clean = sanitizeFields(entity, payload || {});
+      if (role !== 'admin') delete clean.organizer_id;
+      if (entity === 'teams' && ['team_manager', 'captain'].includes(role)) {
+        clean.captain_id = session.sub;
+        delete clean.manager_id;
+      }
+      if (entity === 'players' && role === 'player') clean.user_id = session.sub;
+      if (entity === 'matches') {
+        if (!(await tournamentOwned(clean.tournament_id))) {
+          return NextResponse.json(
+            { success: false, error: 'You can only create matches for your tournaments' },
+            { status: 403, headers: corsHeaders(req) }
+          );
+        }
+        clean.status = 'scheduled';
+        delete clean.winner_team_id;
+        delete clean.result_summary;
+      }
+      if (entity === 'tournament_registrations') {
+        const targetTournament = clean.tournament_id;
+        const tRes = await fetch(
+          `${cfg.url}/rest/v1/tournaments?id=eq.${encodeURIComponent(String(targetTournament || ''))}&select=id,organizer_id,status&limit=1`,
+          { headers: adminHeaders(cfg), cache: 'no-store' }
+        );
+        const tRows = tRes.ok ? await tRes.json() : [];
+        const tournament = Array.isArray(tRows) ? tRows[0] : null;
+        if (!tournament) {
+          return NextResponse.json(
+            { success: false, error: 'Tournament not found' },
+            { status: 404, headers: corsHeaders(req) }
+          );
+        }
+        if (['organizer'].includes(role) && tournament.organizer_id !== session.sub) {
+          return NextResponse.json(
+            { success: false, error: 'You can only manage registrations for your tournaments' },
+            { status: 403, headers: corsHeaders(req) }
+          );
+        }
+        if (role !== 'admin') {
+          clean.status = 'pending';
+          clean.payment_status = 'pending';
+        }
+      }
       const res = await fetch(`${cfg.url}/rest/v1/${entity}`, {
         method: 'POST',
         headers,
@@ -260,8 +334,8 @@ export async function POST(req: NextRequest) {
       });
       if (!res.ok) {
         return NextResponse.json(
-          { success: false, error: await res.text() },
-          { status: res.status, headers: corsHeaders(req) }
+          { success: false, error: await readSupabaseError(res, 'entities/manage create') },
+          { status: res.status === 409 ? 409 : 502, headers: corsHeaders(req) }
         );
       }
       const rows = await res.json();
@@ -273,19 +347,76 @@ export async function POST(req: NextRequest) {
           action: `${entity.toUpperCase()}_CREATED`,
           entity_type: entity,
           entity_id: String(created?.id || 'new'),
-          details: { actor: actor || 'official', role: role || 'user' },
+          details: { actor: session.username, role: session.role },
         }),
-      }).catch(() => {});
+      }).then((auditRes) => {
+        if (!auditRes.ok) console.error('[entities/manage] create audit failed', auditRes.status);
+      }).catch((auditErr) => {
+        console.error('[entities/manage] create audit failed', auditErr instanceof Error ? auditErr.message : 'unknown');
+      });
       if (entity === 'tournament_registrations' && created) {
         sendEmailViaGoogleAppsScript({
-          to: 'cricketmitraofficial@gmail.com',
+          to: getAdminNotificationEmail(),
           subject: `New Team Registration: ${created.team_name || 'Team'} 🏏`,
           title: 'New Team Registration Received',
           message: `Team "${created.team_name || ''}" (Captain: ${created.captain_name || ''}, Phone: ${created.captain_phone || ''}) applied for a tournament.\n\nReview and approve in the CricketMitra Android App.`,
-          matchUrl: 'https://cricketmitra.vercel.app/tournaments',
-        }).catch(() => {});
+          matchUrl: `${getSiteUrl()}/tournaments`,
+        }).catch((mailErr) => {
+          console.error('[entities/manage] registration email failed', mailErr instanceof Error ? mailErr.message : 'unknown');
+        });
       }
       return NextResponse.json({ success: true, data: created }, { headers: corsHeaders(req) });
+    }
+
+    if (action === 'list') {
+      if (entity !== 'tournament_registrations') {
+        return NextResponse.json(
+          { success: false, error: 'Listing is only supported for tournament registrations' },
+          { status: 400, headers: corsHeaders(req) }
+        );
+      }
+      if (!['admin', 'organizer'].includes(role)) {
+        return NextResponse.json(
+          { success: false, error: 'Only admins and organizers can list registrations' },
+          { status: 403, headers: corsHeaders(req) }
+        );
+      }
+      let tournamentFilter = '';
+      if (role !== 'admin') {
+        const ownedRes = await fetch(
+          `${cfg.url}/rest/v1/tournaments?organizer_id=eq.${encodeURIComponent(session.sub)}&select=id`,
+          { headers: adminHeaders(cfg), cache: 'no-store' }
+        );
+        if (!ownedRes.ok) {
+          return NextResponse.json(
+            { success: false, error: await readSupabaseError(ownedRes, 'entities/manage list tournaments') },
+            { status: 502, headers: corsHeaders(req) }
+          );
+        }
+        const ownedRows = await ownedRes.json();
+        const ids = (Array.isArray(ownedRows) ? ownedRows : [])
+          .map((row: any) => String(row?.id || ''))
+          .filter((value: string) => /^[0-9a-f-]{36}$/i.test(value));
+        if (ids.length === 0) {
+          return NextResponse.json({ success: true, data: [] }, { headers: corsHeaders(req) });
+        }
+        tournamentFilter = `&tournament_id=in.(${ids.join(',')})`;
+      }
+      const listRes = await fetch(
+        `${cfg.url}/rest/v1/tournament_registrations?select=*&order=created_at.desc&limit=500${tournamentFilter}`,
+        { headers: adminHeaders(cfg), cache: 'no-store' }
+      );
+      if (!listRes.ok) {
+        return NextResponse.json(
+          { success: false, error: await readSupabaseError(listRes, 'entities/manage list') },
+          { status: 502, headers: corsHeaders(req) }
+        );
+      }
+      const rows = await listRes.json();
+      return NextResponse.json(
+        { success: true, data: Array.isArray(rows) ? rows : [] },
+        { headers: corsHeaders(req) }
+      );
     }
 
     if (!id) {
@@ -300,6 +431,13 @@ export async function POST(req: NextRequest) {
       if (!row) {
         return NextResponse.json(
           { success: false, error: 'Entity not found or ownership could not be verified' },
+          { status: 403, headers: corsHeaders(req) }
+        );
+      }
+
+      if (entity === 'teams' && session.role === 'organizer') {
+        return NextResponse.json(
+          { success: false, error: 'Organizers cannot modify existing teams' },
           { status: 403, headers: corsHeaders(req) }
         );
       }
@@ -333,13 +471,13 @@ export async function POST(req: NextRequest) {
 
       if (['tournament_registrations', 'matches'].includes(entity)) {
         const tournamentId = row.tournament_id;
-        if (['organizer', 'host'].includes(session.role) && !tournamentId) {
+        if (['organizer'].includes(session.role) && !tournamentId) {
           return NextResponse.json(
             { success: false, error: 'Tournament assignment is required before this resource can be modified' },
             { status: 403, headers: corsHeaders(req) }
           );
         }
-        if (['organizer', 'host'].includes(session.role) && tournamentId) {
+        if (['organizer'].includes(session.role) && tournamentId) {
           const tournamentRes = await fetch(
             `${cfg.url}/rest/v1/tournaments?id=eq.${encodeURIComponent(tournamentId)}&select=id,organizer_id,prize_details&limit=1`,
             { headers, cache: 'no-store' }
@@ -377,6 +515,13 @@ export async function POST(req: NextRequest) {
 
     if (action === 'update') {
       const clean = sanitizeFields(entity, payload || {});
+      if (session.role !== 'admin') {
+        delete clean.user_id;
+        delete clean.captain_id;
+        delete clean.manager_id;
+        delete clean.scorer_id;
+        delete clean.tournament_id;
+      }
       clean.updated_at = new Date().toISOString();
       const res = await fetch(`${cfg.url}/rest/v1/${entity}?id=eq.${encodeURIComponent(id)}`, {
         method: 'PATCH',
@@ -385,8 +530,8 @@ export async function POST(req: NextRequest) {
       });
       if (!res.ok) {
         return NextResponse.json(
-          { success: false, error: await res.text() },
-          { status: res.status, headers: corsHeaders(req) }
+          { success: false, error: await readSupabaseError(res, `entities/manage ${action}`) },
+          { status: 502, headers: corsHeaders(req) }
         );
       }
       const rows = await res.json();
@@ -419,11 +564,11 @@ export async function POST(req: NextRequest) {
                 message: isApproved
                   ? `Congratulations ${updated.captain_name || 'Captain'}!\n\nYour team "${updated.team_name}" has been approved. Manage your Playing XI, Captain (C), Vice-Captain (VC), and player profiles in the CricketMitra Android App.`
                   : `Hello ${updated.captain_name || 'Captain'},\n\nYour registration for "${updated.team_name}" was not approved. Please contact the Tournament Organizer for details.`,
-                matchUrl: 'https://cricketmitra.vercel.app/tournaments',
+                matchUrl: `${getSiteUrl()}/tournaments`,
               });
             }
-          } catch {
-            // Non-blocking
+          } catch (mailErr) {
+            console.error('[entities/manage] registration status email failed', mailErr instanceof Error ? mailErr.message : 'unknown');
           }
         })();
       }
@@ -440,8 +585,8 @@ export async function POST(req: NextRequest) {
       });
       if (!res.ok) {
         return NextResponse.json(
-          { success: false, error: await res.text() },
-          { status: res.status, headers: corsHeaders(req) }
+          { success: false, error: await readSupabaseError(res, `entities/manage ${action}`) },
+          { status: 502, headers: corsHeaders(req) }
         );
       }
       fetch(`${cfg.url}/rest/v1/audit_logs`, {
@@ -451,9 +596,13 @@ export async function POST(req: NextRequest) {
           action: `${entity.toUpperCase()}_DELETED`,
           entity_type: entity,
           entity_id: id,
-          details: { actor: actor || 'official', role: role || 'user' },
+          details: { actor: session.username, role: session.role },
         }),
-      }).catch(() => {});
+      }).then((auditRes) => {
+        if (!auditRes.ok) console.error('[entities/manage] delete audit failed', auditRes.status);
+      }).catch((auditErr) => {
+        console.error('[entities/manage] delete audit failed', auditErr instanceof Error ? auditErr.message : 'unknown');
+      });
       return NextResponse.json({ success: true }, { headers: corsHeaders(req) });
     }
 
@@ -461,9 +610,10 @@ export async function POST(req: NextRequest) {
       { success: false, error: 'Unsupported action' },
       { status: 400, headers: corsHeaders(req) }
     );
-  } catch (err: any) {
+  } catch (err: unknown) {
+    console.error('[entities/manage]', err instanceof Error ? err.message : 'Unexpected error');
     return NextResponse.json(
-      { success: false, error: err?.message || 'Internal server error' },
+      { success: false, error: 'Internal server error' },
       { status: 500, headers: corsHeaders(req) }
     );
   }

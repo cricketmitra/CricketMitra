@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { adminHeaders, getSupabaseAdminConfig, isAdminOrServerSecret } from '@/lib/apiAuth';
 
 const REQUIRED_TABLES = [
   'tournaments',
@@ -46,17 +47,16 @@ const REQUIRED_TABLES = [
   'whatsapp_session_metadata',
 ];
 
-export async function GET() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !key) {
-    return NextResponse.json({ success: false, error: 'Supabase not configured' }, { status: 500 });
+export async function GET(req: Request) {
+  if (!isAdminOrServerSecret(req)) {
+    return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
   }
-
-  const headers = {
-    apikey: key,
-    Authorization: `Bearer ${key}`,
-  };
+  const cfg = getSupabaseAdminConfig();
+  if (!cfg) {
+    return NextResponse.json({ success: false, error: 'Supabase service role not configured' }, { status: 500 });
+  }
+  const url = cfg.url;
+  const headers = adminHeaders(cfg);
 
   const tableResults = await Promise.all(
     REQUIRED_TABLES.map(async (table) => {

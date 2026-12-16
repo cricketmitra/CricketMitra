@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:share_plus/share_plus.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../core/supabase_config.dart';
 import '../core/theme.dart';
@@ -58,6 +57,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
   final Set<String> _playingXI = {};
   final List<String> _recentBalls = [];
   final List<Map<String, dynamic>> _history = [];
+  Future<bool> Function()? _pendingEventRetry;
   final _strikerCtrl = TextEditingController(text: 'Batter 1');
   final _nonStrikerCtrl = TextEditingController(text: 'Batter 2');
   final _bowlerCtrl = TextEditingController(text: 'Bowler 1');
@@ -273,48 +273,20 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
   }
 
   Future<void> _openMatch(MatchModel m) async {
-    int runs = m.runs;
-    int wickets = m.wickets;
-    int balls = m.balls;
-    String striker = m.strikerName;
-    String nonStriker = m.nonStrikerName;
-    String bowler = m.bowlerName;
-    List<String> recent = [];
-    bool pending = false;
-
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString('pending_score_${m.id}');
-      if (raw != null && raw.isNotEmpty) {
-        final saved = jsonDecode(raw);
-        if (saved is Map) {
-          runs = (saved['runs'] as num?)?.toInt() ?? runs;
-          wickets = (saved['wickets'] as num?)?.toInt() ?? wickets;
-          balls = (saved['balls'] as num?)?.toInt() ?? balls;
-          striker = saved['striker']?.toString() ?? striker;
-          nonStriker = saved['nonStriker']?.toString() ?? nonStriker;
-          bowler = saved['bowler']?.toString() ?? bowler;
-          if (saved['recentBalls'] is List) {
-            recent = (saved['recentBalls'] as List).map((e) => e.toString()).toList();
-          }
-          pending = true;
-        }
-      }
-    } catch (_) {}
-
     if (!mounted) return;
     setState(() {
       _active = m;
-      _runs = runs;
-      _wickets = wickets;
-      _balls = balls;
-      _recentBalls
-        ..clear()
-        ..addAll(recent);
-      _hasPendingSync = pending;
-      _strikerCtrl.text = striker;
-      _nonStrikerCtrl.text = nonStriker;
-      _bowlerCtrl.text = bowler;
+      _runs = m.runs;
+      _wickets = m.wickets;
+      _balls = m.balls;
+      _recentBalls.clear();
+      _history.clear();
+      _pendingEventRetry = null;
+      _hasPendingSync = false;
+      _hasOfflinePending = false;
+      _strikerCtrl.text = m.strikerName;
+      _nonStrikerCtrl.text = m.nonStrikerName;
+      _bowlerCtrl.text = m.bowlerName;
     });
   }
 
@@ -344,6 +316,12 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     required String tag,
   }) async {
     if (_active == null) return;
+    if (_hasOfflinePending) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Previous ball was not saved to the server. Retry save before scoring again.')),
+      );
+      return;
+    }
     if (!_active!.hasRecordedToss) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -479,20 +457,48 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       if (_recentBalls.length > 12) _recentBalls.removeLast();
     });
 
-    await Future.wait([
+    // Unique yet retry-stable identity for this delivery. If the request fails
+    // after the server stored it, retrying with the same key is deduplicated.
+    final eventKey = '${_active!.id}-$_innings-$_balls-${DateTime.now().microsecondsSinceEpoch}';
+    if (_history.isNotEmpty) {
+      _history.last['eventKey'] = eventKey;
+    }
+    final commentary = '${_bowlerCtrl.text} to ${_strikerCtrl.text}: $tag';
+    final activeMatchId = _active!.id;
+    final eventInnings = _innings;
+    final eventBalls = _balls;
+    final eventRunsBat = runsOffBat;
+    final eventExtraType = extraType;
+    final eventExtraRuns = extraRuns;
+    final eventIsWicket = isWicket;
+    final eventIsLegal = isLegal;
+    Future<bool> postEvent() => SupabaseService.instance.insertBallEvent(
+          matchId: activeMatchId,
+          innings: eventInnings,
+          legalBalls: eventBalls,
+          runsBat: eventRunsBat,
+          extraType: eventExtraType,
+          extraRuns: eventExtraRuns,
+          isWicket: eventIsWicket,
+          isLegal: eventIsLegal,
+          commentary: commentary,
+          idempotencyKey: eventKey,
+        );
+    final results = await Future.wait<dynamic>([
       _syncCurrent(),
-      SupabaseService.instance.insertBallEvent(
-        matchId: _active!.id,
-        innings: _innings,
-        legalBalls: _balls,
-        runsBat: runsOffBat,
-        extraType: extraType,
-        extraRuns: extraRuns,
-        isWicket: isWicket,
-        isLegal: isLegal,
-        commentary: '${_bowlerCtrl.text} to ${_strikerCtrl.text}: $tag',
-      ),
+      postEvent(),
     ]);
+    final eventOk = results.length > 1 && results[1] == true;
+    if (!eventOk) {
+      _pendingEventRetry = postEvent;
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Ball-by-ball event log was not saved; score snapshot remains authoritative. Retry sync to resend the same event safely.')),
+        );
+      }
+    } else {
+      _pendingEventRetry = null;
+    }
 
     if (!mounted) return;
     if (_innings == 2 && _target != null && _runs >= _target!) {
@@ -670,24 +676,33 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.emerald),
             onPressed: () async {
               Navigator.pop(ctx);
-              if (_active != null) {
-                await SupabaseService.instance.updateMatch(
-                  _active!.id,
-                  {'status': 'completed', 'win_margin': resultSummary},
+              if (_active == null) return;
+              if (isTie) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Tied match point-split is not supported here. Start a Super Over or contact admin.')),
                 );
-                await SupabaseService.instance.recordMatchPlayerStats(
-                  strikerName: _strikerCtrl.text.trim(),
-                  nonStrikerName: _nonStrikerCtrl.text.trim(),
-                  bowlerName: _bowlerCtrl.text.trim(),
-                  teamRuns: _strikerRuns,
-                  nonStrikerRuns: _nonStrikerRuns,
-                  teamWickets: _bowlerWickets,
+                return;
+              }
+              await _syncCurrent();
+              if (_hasOfflinePending) return;
+              final m = _active!;
+              final winnerName = resultSummary.toLowerCase().startsWith(m.teamBName.toLowerCase())
+                  ? m.teamBName
+                  : m.teamAName;
+              final ok = await SupabaseService.instance.completeMatch(
+                matchId: m.id,
+                winnerTeamName: winnerName,
+                winMargin: resultSummary,
+                playerUpdates: [
+                  {'playerName': _strikerCtrl.text.trim(), 'runs': _strikerRuns},
+                  {'playerName': _nonStrikerCtrl.text.trim(), 'runs': _nonStrikerRuns},
+                  {'playerName': _bowlerCtrl.text.trim(), 'wickets': _bowlerWickets},
+                ],
+              );
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(ok ? 'Match completed on server: $resultSummary' : 'Could not publish match result.')),
                 );
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Match finished & career stats updated: $resultSummary')),
-                  );
-                }
               }
             },
             icon: const Icon(Icons.emoji_events_rounded, size: 18),
@@ -725,6 +740,8 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
   Future<void> _undoLastBall() async {
     if (_history.isEmpty || _active == null) return;
     final prev = _history.removeLast();
+    final prevEventKey = prev['eventKey']?.toString();
+    _pendingEventRetry = null;
     final prevWkts = prev['wickets'] as int;
     setState(() {
       if (prevWkts < _wickets && _battingCard.isNotEmpty) {
@@ -753,10 +770,16 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
         ..addAll(prev['recent'] as List<String>);
       _saveCurrentBowlerStats();
     });
-    await Future.wait([
-      _syncCurrent(),
-      SupabaseService.instance.deleteLastBallEvent(_active!.id),
-    ]);
+    await _syncCurrent();
+    final eventDeleted = await SupabaseService.instance.deleteLastBallEvent(
+      _active!.id,
+      idempotencyKey: prevEventKey,
+    );
+    if (!eventDeleted && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Undo saved to score snapshot but the latest event log could not be removed.')),
+      );
+    }
   }
 
   Future<void> _syncCurrent() async {
@@ -804,27 +827,30 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
               n != _nonStrikerCtrl.text.trim())
           .toList(),
     );
-    if (mounted && _hasOfflinePending != !ok) {
-      setState(() => _hasOfflinePending = !ok);
-    }
-    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
     if (!ok) {
-      await prefs.setString(
-        'pending_score_${_active!.id}',
-        jsonEncode({
-          'runs': _runs,
-          'wickets': _wickets,
-          'balls': _balls,
-          'striker': _strikerCtrl.text.trim(),
-          'nonStriker': _nonStrikerCtrl.text.trim(),
-          'bowler': _bowlerCtrl.text.trim(),
-          'recentBalls': _recentBalls,
-        }),
+      setState(() => _hasOfflinePending = true);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Score was NOT saved to the server. Check your connection and retry save.')),
       );
-      if (mounted) setState(() => _hasPendingSync = true);
-    } else {
-      await prefs.remove('pending_score_${_active!.id}');
-      if (mounted && _hasPendingSync) setState(() => _hasPendingSync = false);
+      return;
+    }
+    if (_pendingEventRetry != null) {
+      final retried = await _pendingEventRetry!();
+      if (retried) {
+        _pendingEventRetry = null;
+      } else if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Score saved, but the queued ball-by-ball event still could not be confirmed. Retry sync again.')),
+        );
+      }
+    }
+    if (!mounted) return;
+    if (_hasOfflinePending) {
+      setState(() {
+        _hasOfflinePending = false;
+        _hasPendingSync = false;
+      });
     }
   }
 
@@ -834,7 +860,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     final scoringStarted = _balls > 0 || _runs > 0 || _wickets > 0 || _history.isNotEmpty;
     final user = AuthService.instance.user;
     final canOverride =
-        user.role == UserRole.admin || user.role == UserRole.organizer || user.role == UserRole.scorer;
+        user.role == UserRole.admin || user.role == UserRole.scorer;
 
     if (scoringStarted && m.hasRecordedToss && !canOverride) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -916,7 +942,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                       ),
                     ],
                   ),
-                  if (scoringStarted && m.hasRecordedToss) ...[
+                  if (m.hasRecordedToss) ...[
                     const SizedBox(height: 12),
                     TextField(
                       controller: reasonCtrl,
@@ -944,9 +970,11 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                           );
                           return;
                         }
-                        if (scoringStarted && m.hasRecordedToss && reasonCtrl.text.trim().isEmpty) {
+                        final tossChanged = m.hasRecordedToss &&
+                            (selectedTeamId != m.tossWinnerTeamId || selectedDecision != m.tossDecision);
+                        if (tossChanged && reasonCtrl.text.trim().isEmpty) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Please enter a reason for correcting the toss after scoring started.')),
+                            const SnackBar(content: Text('Please enter a reason for correcting the recorded toss.')),
                           );
                           return;
                         }
@@ -979,7 +1007,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                           recordedBy: recordedBy,
                           previousWinnerTeamId: m.tossWinnerTeamId,
                           previousDecision: m.tossDecision,
-                          correctionReason: scoringStarted ? reasonCtrl.text.trim() : null,
+                          correctionReason: tossChanged ? reasonCtrl.text.trim() : null,
                         );
                         if (!mounted) return;
                         if (!ok) {
@@ -1016,46 +1044,9 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
   }
 
   Future<void> _openRainOversDialog() async {
-    if (_active == null) return;
-    final oversCtrl = TextEditingController(text: '${_oversOverride ?? _active!.overs}');
-    final targetCtrl = TextEditingController(text: _target != null ? '$_target' : '');
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Rain / Revise Overs & Target'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: oversCtrl,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Revised Match Overs'),
-            ),
-            const SizedBox(height: 10),
-            if (_innings >= 2)
-              TextField(
-                controller: targetCtrl,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Revised Target Runs (DLS)'),
-              ),
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          ElevatedButton(
-            onPressed: () {
-              final revOvers = int.tryParse(oversCtrl.text.trim());
-              final revTarget = int.tryParse(targetCtrl.text.trim());
-              setState(() {
-                if (revOvers != null && revOvers > 0) _oversOverride = revOvers;
-                if (_innings >= 2 && revTarget != null && revTarget > 0) _target = revTarget;
-              });
-              Navigator.pop(ctx);
-              _syncCurrent();
-            },
-            child: const Text('Apply'),
-          ),
-        ],
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('DLS target calculation is disabled because the heuristic is not official. Manual target/overs revisions require a server-side sanctioned correction.'),
       ),
     );
   }
@@ -1129,30 +1120,37 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Walkover / Abandon Match'),
-        content: const Text('Select official match decision (updates tournament standings immediately):'),
+        title: const Text('Record Walkover'),
+        content: const Text('A walkover is recorded on the server with audit and updates tournament standings. Abandoned/no-result point splits are not supported by this build.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           TextButton(
             onPressed: () async {
               Navigator.pop(ctx);
-              await SupabaseService.instance.updateMatch(m.id, {'status': 'completed', 'win_margin': '${m.teamAName} Won (Walkover)'});
+              final ok = await SupabaseService.instance.recordWalkover(
+                matchId: m.id,
+                winnerTeamName: m.teamAName,
+              );
+              if (!mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(ok ? '${m.teamAName} walkover saved.' : 'Walkover could not be saved.')),
+              );
             },
             child: Text('${m.teamAName} Walkover'),
-          ),
-          TextButton(
-            onPressed: () async {
-              Navigator.pop(ctx);
-              await SupabaseService.instance.updateMatch(m.id, {'status': 'completed', 'win_margin': '${m.teamBName} Won (Walkover)'});
-            },
-            child: Text('${m.teamBName} Walkover'),
           ),
           ElevatedButton(
             onPressed: () async {
               Navigator.pop(ctx);
-              await SupabaseService.instance.updateMatch(m.id, {'status': 'completed', 'win_margin': 'Match Abandoned (1-1 Point Split)'});
+              final ok = await SupabaseService.instance.recordWalkover(
+                matchId: m.id,
+                winnerTeamName: m.teamBName,
+              );
+              if (!mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(ok ? '${m.teamBName} walkover saved.' : 'Walkover could not be saved.')),
+              );
             },
-            child: const Text('Abandoned (1-1)'),
+            child: Text('${m.teamBName} Walkover'),
           ),
         ],
       ),
@@ -1391,28 +1389,26 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                         : '$winner ${marginCtrl.text.trim()}'.trim()) +
                         (motm.isNotEmpty ? ' • MOTM: $motm' : '');
                     Navigator.pop(ctx);
-                    final ok = await SupabaseService.instance.updateMatch(m.id, {
-                      'status': 'completed',
-                      'win_margin': fullResult,
-                    });
-                    if (ok) {
-                      final loser = winner == m.teamAName ? m.teamBName : m.teamAName;
-                      await Future.wait([
-                        SupabaseService.instance.recordMatchPlayerStats(
-                          strikerName: _strikerCtrl.text,
-                          nonStrikerName: _nonStrikerCtrl.text,
-                          bowlerName: _bowlerCtrl.text,
-                          teamRuns: _strikerRuns,
-                          nonStrikerRuns: _nonStrikerRuns,
-                          teamWickets: _bowlerWickets,
-                        ),
-                        if (winner != 'Match Tied')
-                          SupabaseService.instance.updateTeamResultStats(
-                            winnerName: winner,
-                            loserName: loser,
-                          ),
-                      ]);
+                    if (winner == 'Match Tied') {
+                      if (mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Tied match point-split is not supported here. Start a Super Over or contact admin.')),
+                        );
+                      }
+                      return;
                     }
+                    await _syncCurrent();
+                    if (_hasOfflinePending) return;
+                    final ok = await SupabaseService.instance.completeMatch(
+                      matchId: m.id,
+                      winnerTeamName: winner,
+                      winMargin: marginCtrl.text.trim().isEmpty ? 'won the match' : marginCtrl.text.trim(),
+                      playerUpdates: [
+                        {'playerName': _strikerCtrl.text.trim(), 'runs': _strikerRuns},
+                        {'playerName': _nonStrikerCtrl.text.trim(), 'runs': _nonStrikerRuns},
+                        {'playerName': _bowlerCtrl.text.trim(), 'wickets': _bowlerWickets},
+                      ],
+                    );
                     if (!mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
@@ -1436,7 +1432,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                     if (ok) {
                       http.post(
                         Uri.parse('${SupabaseConfig.webBaseUrl}/api/youtube/stop'),
-                        headers: {'Content-Type': 'application/json'},
+                        headers: SupabaseService.instance.apiHeaders,
                         body: jsonEncode({
                           'matchId': m.id,
                           'stoppedBy': AuthService.instance.user.username,
@@ -1468,7 +1464,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       final isAdmin = user.role == UserRole.admin;
       final res = await http.post(
         Uri.parse('${SupabaseConfig.webBaseUrl}/api/youtube/broadcast'),
-        headers: {'Content-Type': 'application/json'},
+        headers: SupabaseService.instance.apiHeaders,
         body: jsonEncode({
           'matchId': m.id,
           'title': '${m.teamAName} vs ${m.teamBName} • Live Cricket',
@@ -1613,14 +1609,6 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                   ),
                   onPressed: () => setState(() => _highContrastMode = !_highContrastMode),
                 ),
-                if (_hasPendingSync) ...[
-                  const SizedBox(width: 6),
-                  ActionChip(
-                    backgroundColor: const Color(0xFFFEF3C7),
-                    label: const Text('Offline • Sync', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: AppColors.warning)),
-                    onPressed: () => _recordBall(addRuns: 0, isExtra: true, tag: 'SYNC'),
-                  ),
-                ],
                 IconButton(
                   tooltip: 'Share Live Score Summary',
                   onPressed: () {
@@ -1681,7 +1669,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                 padding: const EdgeInsets.only(top: 6),
                 child: ActionChip(
                   avatar: const Icon(Icons.cloud_off_rounded, size: 14, color: AppColors.danger),
-                  label: const Text('Offline Queued • Tap to Sync', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                  label: const Text('Score not saved • Tap to retry server save', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
                   onPressed: _syncCurrent,
                 ),
               ),
