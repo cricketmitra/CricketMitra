@@ -832,9 +832,9 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     if (_active == null) return;
     final m = _active!;
     final scoringStarted = _balls > 0 || _runs > 0 || _wickets > 0 || _history.isNotEmpty;
-    final user = SupabaseService.instance.currentUser;
-    final canOverride = user != null &&
-        (user.role == UserRole.admin || user.role == UserRole.organizer || user.role == UserRole.scorer);
+    final user = AuthService.instance.user;
+    final canOverride =
+        user.role == UserRole.admin || user.role == UserRole.organizer || user.role == UserRole.scorer;
 
     if (scoringStarted && m.hasRecordedToss && !canOverride) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -971,7 +971,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                         );
                         if (confirmed != true) return;
                         setD(() => saving = true);
-                        final recordedBy = user?.id.isNotEmpty == true ? user!.id : 'scorer';
+                        final recordedBy = user.id.isNotEmpty ? user.id : (user.username.isNotEmpty ? user.username : 'scorer');
                         final ok = await SupabaseService.instance.recordMatchToss(
                           matchId: m.id,
                           tossWinnerTeamId: selectedTeamId!,
