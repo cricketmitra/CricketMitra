@@ -385,7 +385,11 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
     final updated = results[0] as MatchModel?;
     final raw = results[1] as Map<String, dynamic>?;
     if (!mounted) return;
-    if (updated != null) _liveMatch = updated;
+    if (updated != null) {
+      if (updated.balls < _lastSyncedBalls && updated.runs == _liveMatch.runs) return;
+      _lastSyncedBalls = updated.balls;
+      _liveMatch = updated;
+    }
     if (raw != null) {
       int pInt(dynamic v) => v is num ? v.toInt() : (int.tryParse(v?.toString() ?? '') ?? 0);
       final sObj = raw['current_striker'] as Map<String, dynamic>?;
