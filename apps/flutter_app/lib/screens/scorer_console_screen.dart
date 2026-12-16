@@ -52,6 +52,9 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
   Map<String, dynamic>? _innings1Card;
   int? _oversOverride;
   bool _hasOfflinePending = false;
+  bool _needsNewBowler = false;
+  bool _needsNewBatter = false;
+  String _pendingBatterSlot = 'striker';
   final Set<String> _playingXI = {};
   final List<String> _recentBalls = [];
   final List<Map<String, dynamic>> _history = [];
@@ -166,6 +169,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     final prev = _bowlerStats[trimmed];
     setState(() {
       _bowlerCtrl.text = trimmed;
+      _needsNewBowler = false;
       _bowlerBalls = prev?['balls'] ?? 0;
       _bowlerRuns = prev?['runs'] ?? 0;
       _bowlerWickets = prev?['wickets'] ?? 0;
@@ -246,6 +250,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                 } else {
                   setState(() {
                     ctrl.text = n;
+                    _needsNewBatter = false;
                     if (ctrl == _strikerCtrl) {
                       _strikerRuns = 0;
                       _strikerBalls = 0;
@@ -354,6 +359,19 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     }
     if (_innings == 1 && (_balls >= maxBalls || _wickets >= 10)) {
       _showInningsOneCompletePrompt();
+      return;
+    }
+    if (_needsNewBatter ||
+        _strikerCtrl.text.trim() == 'Next Batter' ||
+        _nonStrikerCtrl.text.trim() == 'Next Batter') {
+      final targetCtrl = (_pendingBatterSlot == 'non_striker' || _nonStrikerCtrl.text.trim() == 'Next Batter')
+          ? _nonStrikerCtrl
+          : _strikerCtrl;
+      _pickSquadPlayer(targetCtrl, 'New Batter');
+      return;
+    }
+    if (_needsNewBowler) {
+      _pickSquadPlayer(_bowlerCtrl, 'Next Bowler (Last: ${_bowlerCtrl.text.trim()})');
       return;
     }
     _history.add({
@@ -482,6 +500,19 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     }
     if (_innings == 1 && (_balls >= maxBalls || _wickets >= 10)) {
       _showInningsOneCompletePrompt();
+      return;
+    }
+    if (_needsNewBatter ||
+        _strikerCtrl.text.trim() == 'Next Batter' ||
+        _nonStrikerCtrl.text.trim() == 'Next Batter') {
+      final targetCtrl = (_pendingBatterSlot == 'non_striker' || _nonStrikerCtrl.text.trim() == 'Next Batter')
+          ? _nonStrikerCtrl
+          : _strikerCtrl;
+      _pickSquadPlayer(targetCtrl, 'New Batter');
+      return;
+    }
+    if (_needsNewBowler) {
+      _pickSquadPlayer(_bowlerCtrl, 'Next Bowler (Last: ${_bowlerCtrl.text.trim()})');
       return;
     }
     if (isLegal && _balls > 0 && _balls % 6 == 0) {
@@ -661,17 +692,14 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
   void _showOverCompleteBowlerPrompt() {
     final completedOver = _balls ~/ 6;
     final lastBowler = _bowlerCtrl.text.trim();
+    setState(() => _needsNewBowler = true);
     showDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
         title: Text('Over $completedOver Complete!'),
-        content: Text('Last Bowler: $lastBowler\nStrike swapped. Select the next bowler to continue.'),
+        content: Text('Last Bowler: $lastBowler\nStrike swapped. Select the next bowler before scoring.'),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Keep Same'),
-          ),
           ElevatedButton.icon(
             onPressed: () {
               Navigator.pop(ctx);
@@ -709,6 +737,8 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       _bowlerRuns = (prev['bRuns'] as int?) ?? 0;
       _bowlerWickets = (prev['bWkts'] as int?) ?? 0;
       _isFreeHit = (prev['freeHit'] as bool?) ?? false;
+      _needsNewBowler = false;
+      _needsNewBatter = false;
       _recentBalls
         ..clear()
         ..addAll(prev['recent'] as List<String>);
@@ -1118,6 +1148,12 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                           _nonStrikerBalls = 0;
                           _nonStrikerFours = 0;
                           _nonStrikerSixes = 0;
+                        }
+                        if (newName.isEmpty) {
+                          _needsNewBatter = true;
+                          _pendingBatterSlot = outTarget;
+                        } else {
+                          _needsNewBatter = false;
                         }
                       });
                       Navigator.pop(ctx);

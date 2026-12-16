@@ -208,29 +208,8 @@ export default function TournamentTeamRegisterPage() {
       setFormError('Please enter a valid 12-digit UPI UTR / Transaction Reference Number (min 8 chars).');
       return;
     }
-    if (!declaredRules) {
-      setFormError('Please accept the eligibility declaration and tournament rules.');
-      return;
-    }
 
-    // Filter valid players
     const validPlayers = squad.filter((p) => p.name.trim().length > 0);
-    if (validPlayers.length < 4) {
-      setFormError('Please enter at least 4 registered squad players (Captain + playing core).');
-      return;
-    }
-
-    // Enforce Organizer Tournament Rules with Explicit Override Confirmation
-    const maxSquadLimit = Number((tournament?.prize_details as any)?.max_squad_size) || 15;
-    if (validPlayers.length > maxSquadLimit) {
-      const okBreakSquad = window.confirm(
-        `⚠️ Tournament Rule Warning: Maximum squad size is ${maxSquadLimit} players, but you entered ${validPlayers.length}.\n\nDo you want to break/override this rule (only if authorized by the Organizer)?`
-      );
-      if (!okBreakSquad) {
-        setFormError(`Rule Enforcement: Squad size cannot exceed ${maxSquadLimit} players unless Organizer override is confirmed.`);
-        return;
-      }
-    }
     const allowReentryRule = Boolean((tournament?.prize_details as any)?.allow_team_reentry);
     if (isReEntry && !allowReentryRule) {
       const okBreakReentry = window.confirm(
@@ -1023,113 +1002,11 @@ export default function TournamentTeamRegisterPage() {
           )}
         </div>
 
-        {/* Section 4: Playing Squad (Dynamic Roster) */}
-        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-xl bg-emerald-50 text-[#16A36A] flex items-center justify-center font-black text-sm">
-                4
-              </div>
-              <div>
-                <h2 className="text-base sm:text-lg font-black text-[#102D24]">
-                  Playing Squad & Player Roles
-                </h2>
-                <p className="text-xs text-slate-500">Minimum 4 players required (Max 16). Additional players can be added.</p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={addPlayer}
-              className="inline-flex items-center gap-1.5 bg-emerald-50 hover:bg-emerald-100 text-[#16A36A] font-bold px-3 py-1.5 rounded-xl text-xs transition-colors self-start sm:self-auto cursor-pointer"
-            >
-              <Plus size={15} />
-              <span>Add Player</span>
-            </button>
-          </div>
-
-          <div className="space-y-3">
-            {squad.map((player, idx) => (
-              <div
-                key={idx}
-                className="p-3 sm:p-4 bg-slate-50 rounded-2xl border border-slate-200 grid grid-cols-1 sm:grid-cols-12 gap-3 items-center"
-              >
-                <div className="sm:col-span-1 text-center font-black text-xs text-slate-400">
-                  #{idx + 1}
-                </div>
-                <div className="sm:col-span-3">
-                  <input
-                    type="text"
-                    list="platform-players-list"
-                    placeholder={`Player ${idx + 1} Name`}
-                    value={player.name}
-                    onChange={(e) => updatePlayer(idx, 'name', e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
-                  />
-                </div>
-                <div className="sm:col-span-2">
-                  <select
-                    value={player.role}
-                    onChange={(e) =>
-                      updatePlayer(idx, 'role', e.target.value as SquadMember['role'])
-                    }
-                    className="w-full px-2.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
-                  >
-                    <option value="Batsman">Batsman</option>
-                    <option value="Bowler">Bowler</option>
-                    <option value="All-Rounder">All-Rounder</option>
-                    <option value="Wicket-Keeper">Wicket-Keeper</option>
-                  </select>
-                </div>
-                <div className="sm:col-span-3">
-                  <select
-                    value={player.batting_style || 'Right-Handed'}
-                    onChange={(e) => updatePlayer(idx, 'batting_style', e.target.value)}
-                    className="w-full px-2.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
-                  >
-                    <option value="Right-Handed">Right-Hand Bat</option>
-                    <option value="Left-Handed">Left-Hand Bat</option>
-                  </select>
-                </div>
-                <div className="sm:col-span-2">
-                  <select
-                    value={player.bowling_style || 'None'}
-                    onChange={(e) => updatePlayer(idx, 'bowling_style', e.target.value)}
-                    className="w-full px-2.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#16A36A]"
-                  >
-                    <option value="None">No Bowl</option>
-                    <option value="Right-Arm Fast">Right Fast</option>
-                    <option value="Right-Arm Spin">Right Spin</option>
-                    <option value="Left-Arm Fast">Left Fast</option>
-                    <option value="Left-Arm Spin">Left Spin</option>
-                  </select>
-                </div>
-                <div className="sm:col-span-1 text-center">
-                  {squad.length > 4 && (
-                    <button
-                      type="button"
-                      onClick={() => removePlayer(idx)}
-                      className="text-slate-400 hover:text-red-600 transition-colors cursor-pointer"
-                    >
-                      <Trash2 size={16} />
-                    </button>
-                  )}
-                </div>
-              </div>
-            ))}
-            <datalist id="platform-players-list">
-              {existingPlayerNames.map((nm) => (
-                <option key={nm} value={nm} />
-              ))}
-            </datalist>
-          </div>
-        </div>
-
-        {/* Section 5: Entry Fee & Payment */}
+        {/* Section 4: Entry Fee & Payment */}
         <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6">
           <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
             <div className="w-8 h-8 rounded-xl bg-emerald-50 text-[#16A36A] flex items-center justify-center font-black text-sm">
-              5
+              4
             </div>
             <div>
               <h2 className="text-base sm:text-lg font-black text-[#102D24]">
@@ -1302,27 +1179,6 @@ export default function TournamentTeamRegisterPage() {
               <span>This tournament is Free Entry. No payment required.</span>
             </div>
           )}
-        </div>
-
-        {/* Section 6: Rules Declaration */}
-        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-4">
-          <label className="flex items-start gap-3 cursor-pointer">
-            <input
-              type="checkbox"
-              required
-              checked={declaredRules}
-              onChange={(e) => setDeclaredRules(e.target.checked)}
-              className="w-5 h-5 rounded text-[#16A36A] focus:ring-[#16A36A] mt-0.5"
-            />
-            <div className="text-xs text-slate-700 space-y-1">
-              <p className="font-bold text-[#102D24]">
-                Fair Play & Sportsmanship Commitment
-              </p>
-              <p className="text-slate-500">
-                I hereby declare that all players in my squad will adhere to the umpires and committee decisions, respect match timings, and uphold fair play throughout the tournament. Any team abandoning a match midway or disputing official decisions forfeits the match (Walkover) and entry fee.
-              </p>
-            </div>
-          </label>
         </div>
 
         {/* Submit Button */}
