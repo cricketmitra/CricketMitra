@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -41,8 +42,11 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
   bool _paused = false;
   bool _connectingYouTube = false;
   bool _muted = false;
+  bool _lanternOn = false;
   bool _isLandscape = true;
-  bool _is1080p = false;
+  bool _is1080p = true;
+  bool _realtimeConnected = false;
+  String _telemetryText = '1080p';
   bool _showScoreOverlay = true;
   bool _dndActive = false;
   bool _uploadingThumb = false;
@@ -68,6 +72,9 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
   final ValueNotifier<int> _elapsedNotifier = ValueNotifier<int>(0);
   Timer? _scoreTimer;
   Timer? _durationTimer;
+  Timer? _rtHeartbeatTimer;
+  WebSocket? _rtSocket;
+  int _lastSyncedBalls = -1;
 
   @override
   void initState() {
@@ -76,12 +83,76 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
     _lastBurnRuns = _liveMatch.runs;
     _lastBurnWickets = _liveMatch.wickets;
     _lastBurnBalls = _liveMatch.balls;
+    _lastSyncedBalls = _liveMatch.balls;
     _cameraChannel.setMethodCallHandler(_handleNativeCameraEvent);
     _applyLandscapeMode(true);
     _setKeepScreenOn(true);
     _requestPermissions();
     _runSpeedCheck();
-    _scoreTimer = Timer.periodic(const Duration(seconds: 3), (_) => _refreshScore());
+    _refreshScore();
+    _connectSupabaseRealtime();
+    _scoreTimer = Timer.periodic(const Duration(seconds: 15), (_) {
+      if (!_realtimeConnected) _refreshScore();
+    });
+  }
+
+  Future<void> _connectSupabaseRealtime() async {
+    try {
+      final host = Uri.parse(SupabaseConfig.url).host;
+      final wsUrl = 'wss://$host/realtime/v1/websocket?apikey=${Uri.encodeComponent(SupabaseConfig.anonKey)}&vsn=1.0.0';
+      _rtSocket?.close();
+      final ws = await WebSocket.connect(wsUrl).timeout(const Duration(seconds: 6));
+      if (!mounted) {
+        ws.close();
+        return;
+      }
+      _rtSocket = ws;
+      setState(() => _realtimeConnected = true);
+      ws.add(jsonEncode({
+        'topic': 'realtime:public:match_score_snapshots:match_id=eq.${widget.match.id}',
+        'event': 'phx_join',
+        'payload': {
+          'config': {
+            'postgres_changes': [
+              {
+                'event': '*',
+                'schema': 'public',
+                'table': 'match_score_snapshots',
+                'filter': 'match_id=eq.${widget.match.id}',
+              }
+            ]
+          }
+        },
+        'ref': '1',
+      }));
+      _rtHeartbeatTimer?.cancel();
+      _rtHeartbeatTimer = Timer.periodic(const Duration(seconds: 25), (_) {
+        try {
+          _rtSocket?.add(jsonEncode({'topic': 'phoenix', 'event': 'heartbeat', 'payload': {}, 'ref': 'hb'}));
+        } catch (_) {}
+      });
+      ws.listen(
+        (rawMsg) {
+          try {
+            final msg = jsonDecode(rawMsg.toString());
+            if (msg is Map && msg['event'] == 'postgres_changes') {
+              _refreshScore();
+            }
+          } catch (_) {}
+        },
+        onDone: () {
+          if (mounted) setState(() => _realtimeConnected = false);
+          Future.delayed(const Duration(seconds: 5), () {
+            if (mounted) _connectSupabaseRealtime();
+          });
+        },
+        onError: (_) {
+          if (mounted) setState(() => _realtimeConnected = false);
+        },
+      );
+    } catch (_) {
+      if (mounted) setState(() => _realtimeConnected = false);
+    }
   }
 
   Future<dynamic> _handleNativeCameraEvent(MethodCall call) async {
@@ -103,6 +174,14 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
         _durationTimer?.cancel();
         setState(() => _streaming = false);
         _attemptAutoReconnect(reason);
+        break;
+      case 'onStreamTelemetry':
+        final args = call.arguments as Map?;
+        if (args != null && mounted) {
+          final res = args['resolution'] ?? (_is1080p ? '1080p' : '720p');
+          final kbps = args['bitrateKbps'] ?? '';
+          setState(() => _telemetryText = '$res • ${kbps}k');
+        }
         break;
       case 'onDisconnection':
         _durationTimer?.cancel();
@@ -346,14 +425,17 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
   Future<void> _startNativeStream() async {
     try {
       await _pushScoreToBurnIn();
-      await _cameraChannel.invokeMethod('startStream', {
+      final res = await _cameraChannel.invokeMethod('startStream', {
         'rtmpUrl': widget.rtmpUrl,
         'streamKey': widget.streamKey,
         'width': _is1080p ? 1920 : 1280,
         'height': _is1080p ? 1080 : 720,
-        'bitrate': _is1080p ? 3800000 : 2800000,
-        'rotation': _isLandscape ? 0 : 90,
+        'bitrate': _is1080p ? 3800000 : 2500000,
+        'rotation': 0,
       });
+      if (res is Map && mounted) {
+        setState(() => _telemetryText = '${res['resolution'] ?? '1080p'} • ${res['audio'] ?? '48kHz'}');
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Stream start error: $e')));
@@ -509,6 +591,8 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
     _cameraChannel.setMethodCallHandler(null);
     _scoreTimer?.cancel();
     _durationTimer?.cancel();
+    _rtHeartbeatTimer?.cancel();
+    _rtSocket?.close();
     _elapsedNotifier.dispose();
     _setKeepScreenOn(false);
     _toggleDndMode(false, promptIfDenied: false);
@@ -616,19 +700,31 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
                   ),
                   const SizedBox(width: 6),
                   _pillBtn(
-                    label: _is1080p ? '1080p' : '720p HD',
+                    label: '${_is1080p ? '1080p' : '720p'} • ${_realtimeConnected ? 'RT' : 'Poll'}',
                     icon: Icons.hd_rounded,
                     active: _is1080p,
                     onTap: _toggleQuality,
                   ),
                   const SizedBox(width: 6),
                   _pillBtn(
-                    label: _netLabel,
+                    label: _streaming ? _telemetryText : _netLabel,
                     icon: _netGood ? Icons.network_check_rounded : Icons.signal_cellular_alt_1_bar_rounded,
                     active: _netGood,
                     onTap: _runSpeedCheck,
                   ),
                   const Spacer(),
+                  _topIconBtn(
+                    icon: _lanternOn ? Icons.flash_on_rounded : Icons.flash_off_rounded,
+                    tooltip: _lanternOn ? 'Turn Off Flashlight' : 'Turn On Flashlight',
+                    active: _lanternOn,
+                    onTap: () async {
+                      try {
+                        final on = await _cameraChannel.invokeMethod<bool>('toggleLantern') ?? false;
+                        if (mounted) setState(() => _lanternOn = on);
+                      } catch (_) {}
+                    },
+                  ),
+                  const SizedBox(width: 6),
                   _topIconBtn(
                     icon: _touchLocked ? Icons.lock_rounded : Icons.lock_open_rounded,
                     tooltip: _touchLocked ? 'Unlock Touch Controls' : 'Lock Screen Touches',

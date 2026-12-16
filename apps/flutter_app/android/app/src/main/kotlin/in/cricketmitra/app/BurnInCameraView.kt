@@ -41,8 +41,13 @@ class BurnInCameraView(
     private val channel: MethodChannel = MethodChannel(messenger, "in.cricketmitra.app/burnin_camera")
     private val mainHandler = Handler(Looper.getMainLooper())
     private var imageFilter: ImageObjectFilterRender? = null
-    private var maxVideoBitrate: Int = 2200000
-    private var currentVideoBitrate: Int = 2200000
+    private var maxVideoBitrate: Int = 3800000
+    private var currentVideoBitrate: Int = 3800000
+    private var activeResLabel: String = "1080p"
+    private var activeAudioLabel: String = "48kHz"
+    private var overlayUpdateCount: Int = 0
+    private var lastScoreSignature: String = ""
+    private var lanternOn = false
     private var surfaceReady = false
     private var overlayVisible = true
     private var streamPaused = false
@@ -94,6 +99,7 @@ class BurnInCameraView(
         try {
             if (rtmpCamera2.isStreaming) rtmpCamera2.stopStream()
             rtmpCamera2.stopPreview()
+            BroadcastForegroundService.stop(context)
         } catch (_: Exception) {
         }
     }
@@ -115,6 +121,9 @@ class BurnInCameraView(
             imageFilter?.setAlpha(0f)
             return
         }
+        val sig = "$roundName|$teams|$score|$overs|$crr|$proj|$crease|$flash"
+        if (sig == lastScoreSignature && imageFilter != null) return
+        lastScoreSignature = sig
         val w = 1280
         val h = 92
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
@@ -224,6 +233,7 @@ class BurnInCameraView(
             nextFilter.setPosition(TranslateTo.BOTTOM)
             rtmpCamera2.glInterface.setFilter(nextFilter)
             imageFilter = nextFilter
+            overlayUpdateCount += 1
         } catch (_: Exception) {
             imageFilter?.setImage(bmp)
         }
@@ -244,17 +254,31 @@ class BurnInCameraView(
                 }
                 val safeW = if (width >= height) width else height
                 val safeH = if (width >= height) height else width
-                maxVideoBitrate = bitrate.coerceIn(1000000, 3200000)
+                maxVideoBitrate = bitrate.coerceIn(1000000, 4500000)
                 currentVideoBitrate = maxVideoBitrate
-                val videoOk = rtmpCamera2.prepareVideo(safeW, safeH, 30, maxVideoBitrate, 0)
-                // Mono 44.1kHz 96kbps with AEC/NS disabled prevents Android AudioRecord buffer drift & crackling
-                val audioOk = rtmpCamera2.prepareAudio(96000, 44100, false, false, false)
+                var videoOk = rtmpCamera2.prepareVideo(safeW, safeH, 30, maxVideoBitrate, 0)
+                activeResLabel = "${safeH}p"
+                if (!videoOk && safeW > 1280) {
+                    maxVideoBitrate = 2500000
+                    currentVideoBitrate = 2500000
+                    videoOk = rtmpCamera2.prepareVideo(1280, 720, 30, maxVideoBitrate, 0)
+                    activeResLabel = "720p"
+                }
+                // 48kHz Stereo AAC-LC with fallback to 44.1kHz Mono; hardware AEC/NS disabled to avoid buffer drift
+                var audioOk = rtmpCamera2.prepareAudio(128000, 48000, true, false, false)
+                activeAudioLabel = "48kHz Stereo"
+                if (!audioOk) {
+                    audioOk = rtmpCamera2.prepareAudio(96000, 44100, false, false, false)
+                    activeAudioLabel = "44.1kHz Mono"
+                }
                 if (videoOk && audioOk) {
                     val fullUrl = if (rtmpUrl.endsWith("/")) "$rtmpUrl$streamKey" else "$rtmpUrl/$streamKey"
+                    BroadcastForegroundService.start(context, (lastScoreArgs["teams"] as? String) ?: "CricketMitra Live")
                     rtmpCamera2.startStream(fullUrl)
+                    lastScoreSignature = ""
                     attachScoreFilter()
                     renderScoreBitmap()
-                    result.success(true)
+                    result.success(mapOf("resolution" to activeResLabel, "audio" to activeAudioLabel))
                 } else {
                     result.error("PREPARE_FAILED", "Could not prepare video/audio encoder", null)
                 }
@@ -280,9 +304,20 @@ class BurnInCameraView(
             "stopStream" -> {
                 try {
                     if (rtmpCamera2.isStreaming) rtmpCamera2.stopStream()
+                    BroadcastForegroundService.stop(context)
                 } catch (_: Exception) {
                 }
                 result.success(true)
+            }
+            "toggleLantern" -> {
+                try {
+                    lanternOn = !lanternOn
+                    if (lanternOn) rtmpCamera2.enableLantern() else rtmpCamera2.disableLantern()
+                    result.success(lanternOn)
+                } catch (e: Exception) {
+                    lanternOn = false
+                    result.success(false)
+                }
             }
             "switchCamera" -> {
                 try {
@@ -333,6 +368,14 @@ class BurnInCameraView(
             if (target != currentVideoBitrate) {
                 currentVideoBitrate = target
                 rtmpCamera2.setVideoBitrateOnFly(target)
+            }
+            mainHandler.post {
+                channel.invokeMethod("onStreamTelemetry", mapOf(
+                    "bitrateKbps" to (currentVideoBitrate / 1000),
+                    "resolution" to activeResLabel,
+                    "audio" to activeAudioLabel,
+                    "overlayUpdates" to overlayUpdateCount,
+                ))
             }
         } catch (_: Exception) {
         }
