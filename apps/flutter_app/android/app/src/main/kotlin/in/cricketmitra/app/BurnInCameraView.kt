@@ -41,6 +41,8 @@ class BurnInCameraView(
     private val channel: MethodChannel = MethodChannel(messenger, "in.cricketmitra.app/burnin_camera")
     private val mainHandler = Handler(Looper.getMainLooper())
     private var imageFilter: ImageObjectFilterRender? = null
+    private var maxVideoBitrate: Int = 2200000
+    private var currentVideoBitrate: Int = 2200000
     private var surfaceReady = false
     private var overlayVisible = true
     private var streamPaused = false
@@ -216,6 +218,8 @@ class BurnInCameraView(
         canvas.drawText(roundName.uppercase().take(22), 836f, 66f, subDarkPaint)
 
         filter.setImage(bmp)
+        filter.setScale(100f, 9f)
+        filter.setPosition(TranslateTo.BOTTOM)
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
@@ -233,8 +237,11 @@ class BurnInCameraView(
                 }
                 val safeW = if (width >= height) width else height
                 val safeH = if (width >= height) height else width
-                val videoOk = rtmpCamera2.prepareVideo(safeW, safeH, 30, bitrate, 0)
-                val audioOk = rtmpCamera2.prepareAudio(128000, 44100, true, true, true)
+                maxVideoBitrate = bitrate.coerceIn(1000000, 3200000)
+                currentVideoBitrate = maxVideoBitrate
+                val videoOk = rtmpCamera2.prepareVideo(safeW, safeH, 30, maxVideoBitrate, 0)
+                // Mono 44.1kHz 96kbps with AEC/NS disabled prevents Android AudioRecord buffer drift & crackling
+                val audioOk = rtmpCamera2.prepareAudio(96000, 44100, false, false, false)
                 if (videoOk && audioOk) {
                     val fullUrl = if (rtmpUrl.endsWith("/")) "$rtmpUrl$streamKey" else "$rtmpUrl/$streamKey"
                     rtmpCamera2.startStream(fullUrl)
@@ -287,7 +294,10 @@ class BurnInCameraView(
                 @Suppress("UNCHECKED_CAST")
                 val args = call.arguments as? Map<String, Any?> ?: emptyMap()
                 lastScoreArgs = args
-                renderScoreBitmap()
+                mainHandler.post {
+                    if (imageFilter == null) attachScoreFilter()
+                    renderScoreBitmap()
+                }
                 result.success(true)
             }
             "setOverlayVisible" -> {
@@ -303,6 +313,22 @@ class BurnInCameraView(
 
     override fun onConnectionSuccess() {
         mainHandler.post { channel.invokeMethod("onConnectionSuccess", null) }
+    }
+
+    override fun onNewBitrate(bitrate: Long) {
+        try {
+            if (!rtmpCamera2.isStreaming) return
+            val target = if (bitrate < currentVideoBitrate) {
+                (currentVideoBitrate * 0.85).toInt().coerceAtLeast(800000)
+            } else {
+                (currentVideoBitrate * 1.1).toInt().coerceAtMost(maxVideoBitrate)
+            }
+            if (target != currentVideoBitrate) {
+                currentVideoBitrate = target
+                rtmpCamera2.setVideoBitrateOnFly(target)
+            }
+        } catch (_: Exception) {
+        }
     }
 
     override fun onConnectionFailed(reason: String) {

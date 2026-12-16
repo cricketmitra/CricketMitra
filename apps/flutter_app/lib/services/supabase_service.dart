@@ -810,9 +810,10 @@ class SupabaseService {
   /// Lightweight single-match snapshot fetch for low-bandwidth live broadcast HUD
   Future<MatchModel?> fetchSingleMatchSnapshot(MatchModel current) async {
     try {
+      final cb = DateTime.now().millisecondsSinceEpoch;
       final res = await http.get(
-        Uri.parse('${SupabaseConfig.url}/rest/v1/match_score_snapshots?match_id=eq.${Uri.encodeComponent(current.id)}&select=snapshot,state&limit=1'),
-        headers: _headers,
+        Uri.parse('${SupabaseConfig.url}/rest/v1/match_score_snapshots?match_id=eq.${Uri.encodeComponent(current.id)}&select=snapshot,state&limit=1&_cb=$cb'),
+        headers: {..._headers, 'Cache-Control': 'no-cache, no-store', 'Pragma': 'no-cache'},
       );
       if (res.statusCode != 200) return null;
       final list = jsonDecode(res.body);

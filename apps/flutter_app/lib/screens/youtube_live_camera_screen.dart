@@ -75,7 +75,7 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
     _setKeepScreenOn(true);
     _requestPermissions();
     _runSpeedCheck();
-    _scoreTimer = Timer.periodic(const Duration(seconds: 6), (_) => _refreshScore());
+    _scoreTimer = Timer.periodic(const Duration(seconds: 3), (_) => _refreshScore());
   }
 
   Future<dynamic> _handleNativeCameraEvent(MethodCall call) async {
