@@ -168,15 +168,16 @@ export default async function MatchDetailPage({
             </a>
           </div>
 
-          {/* Teams and Score Breakdown */}
-          {(match.toss_winner_team_id || snapshot.status === 'completed' || match.status === 'completed') && (
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              {match.toss_winner_team_id && (
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs font-extrabold">
-                  🪙 Toss: {match.toss_winner_team_id === match.team_a_id ? match.team_a_name : match.team_b_name}
-                  {(match as any).toss_decision ? ` (${String((match as any).toss_decision)})` : ''}
-                </span>
-              )}
+          {/* Toss Result Banner */}
+          {match.toss_winner_team_id && (
+            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 flex flex-wrap items-center gap-2">
+              <span className="text-[10px] font-black uppercase tracking-wider bg-amber-200/80 text-amber-950 px-2 py-0.5 rounded">
+                TOSS RESULT
+              </span>
+              <span className="text-xs sm:text-sm font-extrabold">
+                {match.toss_winner_team_id === match.team_a_id ? match.team_a_name : match.team_b_name} won the toss and elected to{' '}
+                {(match as any).toss_decision === 'bowl' ? 'bowl' : 'bat'}.
+              </span>
             </div>
           )}
 

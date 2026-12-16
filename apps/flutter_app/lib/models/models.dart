@@ -291,8 +291,14 @@ class MatchModel {
   final String venue;
   final int overs;
   final String status;
+  final String teamAId;
+  final String teamBId;
   final String teamAName;
   final String teamBName;
+  final String? tossWinnerTeamId;
+  final String? tossDecision;
+  final String? tossRecordedBy;
+  final String? tossRecordedAt;
   final String? youtubeLiveUrl;
   final int runs;
   final int wickets;
@@ -312,8 +318,14 @@ class MatchModel {
     required this.venue,
     required this.overs,
     required this.status,
+    this.teamAId = '',
+    this.teamBId = '',
     required this.teamAName,
     required this.teamBName,
+    this.tossWinnerTeamId,
+    this.tossDecision,
+    this.tossRecordedBy,
+    this.tossRecordedAt,
     this.youtubeLiveUrl,
     this.runs = 0,
     this.wickets = 0,
@@ -324,6 +336,66 @@ class MatchModel {
     this.winMargin = '',
     this.matchDate,
   });
+
+  bool get hasRecordedToss =>
+      (tossWinnerTeamId != null && tossWinnerTeamId!.isNotEmpty) &&
+      (tossDecision == 'bat' || tossDecision == 'bowl');
+
+  String get tossWinnerName {
+    if (tossWinnerTeamId == null || tossWinnerTeamId!.isEmpty) return '';
+    if (tossWinnerTeamId == teamBId) return teamBName;
+    if (tossWinnerTeamId == teamAId) return teamAName;
+    return teamAName;
+  }
+
+  bool get _teamBBatsFirst {
+    if (!hasRecordedToss) return false;
+    return (tossWinnerTeamId == teamBId && tossDecision == 'bat') ||
+        (tossWinnerTeamId == teamAId && tossDecision == 'bowl');
+  }
+
+  String get firstBattingTeamName => _teamBBatsFirst ? teamBName : teamAName;
+  String get secondBattingTeamName => _teamBBatsFirst ? teamAName : teamBName;
+
+  String get tossSummary => hasRecordedToss
+      ? '$tossWinnerName won the toss and elected to ${tossDecision == 'bowl' ? 'bowl' : 'bat'}.'
+      : '';
+
+  MatchModel copyWith({
+    String? status,
+    String? tossWinnerTeamId,
+    String? tossDecision,
+    String? tossRecordedBy,
+    String? tossRecordedAt,
+    String? winMargin,
+  }) {
+    return MatchModel(
+      id: id,
+      tournamentId: tournamentId,
+      roundName: roundName,
+      matchType: matchType,
+      venue: venue,
+      overs: overs,
+      status: status ?? this.status,
+      teamAId: teamAId,
+      teamBId: teamBId,
+      teamAName: teamAName,
+      teamBName: teamBName,
+      tossWinnerTeamId: tossWinnerTeamId ?? this.tossWinnerTeamId,
+      tossDecision: tossDecision ?? this.tossDecision,
+      tossRecordedBy: tossRecordedBy ?? this.tossRecordedBy,
+      tossRecordedAt: tossRecordedAt ?? this.tossRecordedAt,
+      youtubeLiveUrl: youtubeLiveUrl,
+      runs: runs,
+      wickets: wickets,
+      balls: balls,
+      strikerName: strikerName,
+      nonStrikerName: nonStrikerName,
+      bowlerName: bowlerName,
+      winMargin: winMargin ?? this.winMargin,
+      matchDate: matchDate,
+    );
+  }
 
   String get oversFormatted => '${balls ~/ 6}.${balls % 6}';
 
@@ -373,8 +445,14 @@ class MatchModel {
       venue: j['venue']?.toString() ?? 'Cricket Ground',
       overs: _parseInt(j['overs'], 10),
       status: j['status']?.toString() ?? 'scheduled',
+      teamAId: tAId,
+      teamBId: tBId,
       teamAName: aName.isEmpty ? (snap['batting_team_name']?.toString() ?? 'Team A') : aName,
       teamBName: bName.isEmpty ? (snap['bowling_team_name']?.toString() ?? 'Team B') : bName,
+      tossWinnerTeamId: j['toss_winner_team_id']?.toString(),
+      tossDecision: j['toss_decision']?.toString(),
+      tossRecordedBy: j['toss_recorded_by']?.toString(),
+      tossRecordedAt: j['toss_recorded_at']?.toString(),
       youtubeLiveUrl: j['youtube_stream_url']?.toString() ?? j['youtube_live_url']?.toString(),
       runs: _parseInt(snap['total_runs'] ?? snap['runs']),
       wickets: _parseInt(snap['total_wickets'] ?? snap['wickets']),

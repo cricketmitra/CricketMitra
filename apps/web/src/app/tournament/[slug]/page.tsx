@@ -397,6 +397,12 @@ export default async function TournamentDetailPage({
                     </div>
                   </div>
                   <MatchCountdownBadge matchDate={m.match_date} status={m.status} />
+                  {m.toss_winner_team_id && (
+                    <div className="text-[11px] font-bold text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1">
+                      TOSS: {m.toss_winner_team_id === m.team_a_id ? m.team_a_name : m.team_b_name} won &amp; elected to{' '}
+                      {m.toss_decision === 'bowl' ? 'bowl' : 'bat'}.
+                    </div>
+                  )}
                   {m.win_margin && (
                     <div className="text-xs font-semibold text-[#16A36A] mt-1">
                       ✓ {m.win_margin}

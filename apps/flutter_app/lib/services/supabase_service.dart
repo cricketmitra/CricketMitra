@@ -997,6 +997,54 @@ class SupabaseService {
     }
   }
 
+  Future<bool> recordMatchToss({
+    required String matchId,
+    required String tossWinnerTeamId,
+    required String tossDecision,
+    required String recordedBy,
+    String? previousWinnerTeamId,
+    String? previousDecision,
+    String? correctionReason,
+  }) async {
+    final nowIso = DateTime.now().toUtc().toIso8601String();
+    var ok = await updateMatch(matchId, {
+      'toss_winner_team_id': tossWinnerTeamId,
+      'toss_decision': tossDecision,
+      'toss_recorded_by': recordedBy,
+      'toss_recorded_at': nowIso,
+      'status': 'in_progress',
+    });
+    if (!ok) {
+      ok = await updateMatch(matchId, {
+        'toss_winner_team_id': tossWinnerTeamId,
+        'toss_decision': tossDecision,
+        'status': 'in_progress',
+      });
+    }
+    if (ok &&
+        correctionReason != null &&
+        correctionReason.trim().isNotEmpty &&
+        previousWinnerTeamId != null &&
+        previousWinnerTeamId.isNotEmpty) {
+      try {
+        await http.post(
+          Uri.parse('${SupabaseConfig.url}/rest/v1/toss_audit_logs'),
+          headers: _headers,
+          body: jsonEncode({
+            'match_id': matchId,
+            'previous_winner_team_id': previousWinnerTeamId,
+            'previous_decision': previousDecision,
+            'new_winner_team_id': tossWinnerTeamId,
+            'new_decision': tossDecision,
+            'changed_by': recordedBy,
+            'reason': correctionReason.trim(),
+          }),
+        );
+      } catch (_) {}
+    }
+    return ok;
+  }
+
   Future<void> recordMatchPlayerStats({
     required String strikerName,
     String nonStrikerName = '',

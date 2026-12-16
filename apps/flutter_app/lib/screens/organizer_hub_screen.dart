@@ -175,44 +175,16 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
     _load(silent: true);
   }
 
-  void _openDigitalToss() {
-    var result = Random().nextBool() ? 'HEADS' : 'TAILS';
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDlg) => AlertDialog(
-          title: const Text('Digital Coin Toss', style: TextStyle(fontWeight: FontWeight.w900)),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.monetization_on_rounded, size: 56, color: AppColors.gold),
-              const SizedBox(height: 12),
-              Text(
-                result,
-                style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: adaptiveHeading(context)),
-              ),
-              const SizedBox(height: 6),
-              const Text('Winner chooses Bat or Bowl first.', style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => setDlg(() => result = Random().nextBool() ? 'HEADS' : 'TAILS'),
-              child: const Text('Flip Again'),
-            ),
-            if (_matches.isNotEmpty && widget.onOpenScorerMatch != null)
-              ElevatedButton(
-                onPressed: () {
-                  Navigator.pop(ctx);
-                  widget.onOpenScorerMatch!(_matches.first);
-                },
-                child: const Text('Start Match'),
-              ),
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
-          ],
+  void _openManualTossInScorer() {
+    if (_matches.isNotEmpty && widget.onOpenScorerMatch != null) {
+      widget.onOpenScorerMatch!(_matches.first);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Open a scheduled match in Scorer Console to record the real coin toss result.'),
         ),
-      ),
-    );
+      );
+    }
   }
 
   void _openDlsCalculator() {
@@ -1063,7 +1035,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
             children: [
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: _openDigitalToss,
+                  onPressed: _openManualTossInScorer,
                   icon: const Icon(Icons.toll_rounded, size: 16),
                   label: const Text('Toss', style: TextStyle(fontSize: 12)),
                 ),

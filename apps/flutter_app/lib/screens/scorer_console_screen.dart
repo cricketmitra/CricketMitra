@@ -179,8 +179,8 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
   void _pickSquadPlayer(TextEditingController ctrl, String title) {
     final isBowler = title.toLowerCase().contains('bowler');
     final isBatter = title.toLowerCase().contains('striker') || title.toLowerCase().contains('batter');
-    final battingTeam = _active == null ? '' : (_innings == 2 ? _active!.teamBName : _active!.teamAName);
-    final bowlingTeam = _active == null ? '' : (_innings == 2 ? _active!.teamAName : _active!.teamBName);
+    final battingTeam = _active == null ? '' : (_innings == 2 ? _active!.secondBattingTeamName : _active!.firstBattingTeamName);
+    final bowlingTeam = _active == null ? '' : (_innings == 2 ? _active!.firstBattingTeamName : _active!.secondBattingTeamName);
 
     var names = _active == null
         ? _matchSquadNames()
@@ -344,16 +344,25 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     required String tag,
   }) async {
     if (_active == null) return;
+    if (!_active!.hasRecordedToss) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Record the physical coin toss result before scoring the first ball.'),
+        ),
+      );
+      await _openManualTossDialog();
+      return;
+    }
     final maxBalls = (_oversOverride ?? (_active!.overs > 0 ? _active!.overs : 10)) * 6;
     if (_innings >= 2 && _target != null && _runs >= _target!) {
-      _showMatchFinishedPrompt('${_active!.teamBName} won by ${10 - _wickets} wickets!');
+      _showMatchFinishedPrompt('${_active!.secondBattingTeamName} won by ${10 - _wickets} wickets!');
       return;
     }
     if (_innings == 2 && (_balls >= maxBalls || _wickets >= 10)) {
       final margin = (_target ?? 0) - 1 - _runs;
       final msg = margin > 0
-          ? '${_active!.teamAName} won by $margin runs!'
-          : (margin == 0 ? 'Match Tied!' : '${_active!.teamBName} won!');
+          ? '${_active!.firstBattingTeamName} won by $margin runs!'
+          : (margin == 0 ? 'Match Tied!' : '${_active!.secondBattingTeamName} won!');
       _showMatchFinishedPrompt(msg);
       return;
     }
@@ -487,14 +496,14 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
 
     if (!mounted) return;
     if (_innings == 2 && _target != null && _runs >= _target!) {
-      _showMatchFinishedPrompt('${_active!.teamBName} won by ${10 - _wickets} wickets!');
+      _showMatchFinishedPrompt('${_active!.secondBattingTeamName} won by ${10 - _wickets} wickets!');
       return;
     }
     if (_innings == 2 && (_balls >= maxBalls || _wickets >= 10)) {
       final margin = (_target ?? 0) - 1 - _runs;
       final msg = margin > 0
-          ? '${_active!.teamAName} won by $margin runs!'
-          : (margin == 0 ? 'Match Tied!' : '${_active!.teamBName} won!');
+          ? '${_active!.firstBattingTeamName} won by $margin runs!'
+          : (margin == 0 ? 'Match Tied!' : '${_active!.secondBattingTeamName} won!');
       _showMatchFinishedPrompt(msg);
       return;
     }
@@ -528,7 +537,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       builder: (ctx) => AlertDialog(
         title: const Text('1st Innings Complete!'),
         content: Text(
-          '${_active?.teamAName ?? "Team A"} scored $_runs/$_wickets.\nTarget for ${_active?.teamBName ?? "Team B"}: $target runs.',
+          '${_active?.firstBattingTeamName ?? "Team A"} scored $_runs/$_wickets.\nTarget for ${_active?.secondBattingTeamName ?? "Team B"}: $target runs.',
         ),
         actions: [
           ElevatedButton.icon(
@@ -557,8 +566,8 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                   });
                 }
                 _innings1Card = {
-                  'batting_team_name': _active?.teamAName ?? 'Team A',
-                  'bowling_team_name': _active?.teamBName ?? 'Team B',
+                  'batting_team_name': _active?.firstBattingTeamName ?? 'Team A',
+                  'bowling_team_name': _active?.secondBattingTeamName ?? 'Team B',
                   'total_runs': _runs,
                   'total_wickets': _wickets,
                   'overs_formatted': _formatOvers(_balls),
@@ -761,8 +770,8 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       nonStriker: _nonStrikerCtrl.text.trim(),
       bowler: _bowlerCtrl.text.trim(),
       recentBalls: _recentBalls,
-      battingTeam: _innings == 2 ? _active!.teamBName : _active!.teamAName,
-      bowlingTeam: _innings == 2 ? _active!.teamAName : _active!.teamBName,
+      battingTeam: _innings == 2 ? _active!.secondBattingTeamName : _active!.firstBattingTeamName,
+      bowlingTeam: _innings == 2 ? _active!.firstBattingTeamName : _active!.secondBattingTeamName,
       maxOvers: _active!.overs,
       innings: _innings,
       targetRuns: _target,
@@ -819,85 +828,191 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     }
   }
 
-  Future<void> _openTossCoinFlipDialog() async {
+  Future<void> _openManualTossDialog() async {
     if (_active == null) return;
     final m = _active!;
-    String tossWinner = m.teamAName;
-    String decision = 'bat';
+    final scoringStarted = _balls > 0 || _runs > 0 || _wickets > 0 || _history.isNotEmpty;
+    final user = SupabaseService.instance.currentUser;
+    final canOverride = user != null &&
+        (user.role == UserRole.admin || user.role == UserRole.organizer || user.role == UserRole.scorer);
+
+    if (scoringStarted && m.hasRecordedToss && !canOverride) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Toss is locked after scoring begins. Only an authorized official can correct it.')),
+      );
+      return;
+    }
+
+    String? selectedTeamId = m.tossWinnerTeamId?.isNotEmpty == true ? m.tossWinnerTeamId : null;
+    String? selectedDecision = (m.tossDecision == 'bat' || m.tossDecision == 'bowl') ? m.tossDecision : null;
+    final reasonCtrl = TextEditingController();
+    bool saving = false;
+
     await showDialog<void>(
       context: context,
+      barrierDismissible: !saving,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx2, setD) => AlertDialog(
-          title: const Text('Toss Result & Decision'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Who Won the Toss?', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 8,
+        builder: (ctx2, setD) {
+          final winnerName = selectedTeamId == m.teamBId ? m.teamBName : m.teamAName;
+          return AlertDialog(
+            title: const Text('Manual Coin Toss Result', style: TextStyle(fontWeight: FontWeight.w900)),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  ChoiceChip(label: Text(m.teamAName), selected: tossWinner == m.teamAName, onSelected: (_) => setD(() => tossWinner = m.teamAName)),
-                  ChoiceChip(label: Text(m.teamBName), selected: tossWinner == m.teamBName, onSelected: (_) => setD(() => tossWinner = m.teamBName)),
+                  const Text(
+                    'Record the actual physical coin toss outcome from the ground.',
+                    style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+                  ),
+                  if (scoringStarted && m.hasRecordedToss) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFEF3C7),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Text(
+                        'Scoring has started. Changes will be recorded in the Toss Audit Log.',
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF92400E)),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  const Text('1. Toss Winner *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      ChoiceChip(
+                        label: Text(m.teamAName),
+                        selected: selectedTeamId == m.teamAId && m.teamAId.isNotEmpty,
+                        onSelected: (_) => setD(() => selectedTeamId = m.teamAId),
+                      ),
+                      ChoiceChip(
+                        label: Text(m.teamBName),
+                        selected: selectedTeamId == m.teamBId && m.teamBId.isNotEmpty,
+                        onSelected: (_) => setD(() => selectedTeamId = m.teamBId),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  const Text('2. Elected To *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      ChoiceChip(
+                        label: const Text('Batting'),
+                        selected: selectedDecision == 'bat',
+                        onSelected: (_) => setD(() => selectedDecision = 'bat'),
+                      ),
+                      ChoiceChip(
+                        label: const Text('Bowling'),
+                        selected: selectedDecision == 'bowl',
+                        onSelected: (_) => setD(() => selectedDecision = 'bowl'),
+                      ),
+                    ],
+                  ),
+                  if (scoringStarted && m.hasRecordedToss) ...[
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: reasonCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Correction Reason *',
+                        hintText: 'Explain why toss is being corrected',
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                      ),
+                      maxLines: 2,
+                    ),
+                  ],
                 ],
               ),
-              const SizedBox(height: 10),
-              const Text('Elected To:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 8,
-                children: [
-                  ChoiceChip(label: const Text('Bat First'), selected: decision == 'bat', onSelected: (_) => setD(() => decision = 'bat')),
-                  ChoiceChip(label: const Text('Bowl First'), selected: decision == 'bowl', onSelected: (_) => setD(() => decision = 'bowl')),
-                ],
+            ),
+            actions: [
+              TextButton(onPressed: saving ? null : () => Navigator.pop(ctx), child: const Text('Cancel')),
+              ElevatedButton(
+                onPressed: saving
+                    ? null
+                    : () async {
+                        if (selectedTeamId == null || selectedTeamId!.isEmpty || selectedDecision == null) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Please select both Toss Winner and Batting/Bowling decision.')),
+                          );
+                          return;
+                        }
+                        if (scoringStarted && m.hasRecordedToss && reasonCtrl.text.trim().isEmpty) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Please enter a reason for correcting the toss after scoring started.')),
+                          );
+                          return;
+                        }
+                        final decisionLabel = selectedDecision == 'bat' ? 'bat' : 'bowl';
+                        final firstBat = ((selectedTeamId == m.teamBId && selectedDecision == 'bat') ||
+                                (selectedTeamId == m.teamAId && selectedDecision == 'bowl'))
+                            ? m.teamBName
+                            : m.teamAName;
+                        final confirmed = await showDialog<bool>(
+                          context: ctx,
+                          builder: (cCtx) => AlertDialog(
+                            title: const Text('Confirm Toss Result'),
+                            content: Text(
+                              '$winnerName won the toss and elected to $decisionLabel.\n\n'
+                              '1st Innings Batting: $firstBat\n\nSave and mark match ready for scoring?',
+                            ),
+                            actions: [
+                              TextButton(onPressed: () => Navigator.pop(cCtx, false), child: const Text('Edit')),
+                              ElevatedButton(onPressed: () => Navigator.pop(cCtx, true), child: const Text('Confirm & Save')),
+                            ],
+                          ),
+                        );
+                        if (confirmed != true) return;
+                        setD(() => saving = true);
+                        final recordedBy = user?.id.isNotEmpty == true ? user!.id : 'scorer';
+                        final ok = await SupabaseService.instance.recordMatchToss(
+                          matchId: m.id,
+                          tossWinnerTeamId: selectedTeamId!,
+                          tossDecision: selectedDecision!,
+                          recordedBy: recordedBy,
+                          previousWinnerTeamId: m.tossWinnerTeamId,
+                          previousDecision: m.tossDecision,
+                          correctionReason: scoringStarted ? reasonCtrl.text.trim() : null,
+                        );
+                        if (!mounted) return;
+                        if (!ok) {
+                          setD(() => saving = false);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Failed to save toss to Supabase. Check connection and try again.')),
+                          );
+                          return;
+                        }
+                        Navigator.pop(ctx);
+                        _active = m.copyWith(
+                          status: 'in_progress',
+                          tossWinnerTeamId: selectedTeamId,
+                          tossDecision: selectedDecision,
+                          tossRecordedBy: recordedBy,
+                          tossRecordedAt: DateTime.now().toUtc().toIso8601String(),
+                        );
+                        await _syncCurrent();
+                        if (mounted) {
+                          setState(() {});
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('$winnerName won toss & elected to $decisionLabel! Match ready.')),
+                          );
+                        }
+                      },
+                child: Text(saving ? 'Saving...' : 'Review & Save Toss'),
               ),
             ],
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-            ElevatedButton(
-              onPressed: () async {
-                Navigator.pop(ctx);
-                final teamBBatsFirst = (tossWinner == m.teamBName && decision == 'bat') ||
-                    (tossWinner == m.teamAName && decision == 'bowl');
-                if (teamBBatsFirst) {
-                  _active = MatchModel(
-                    id: m.id,
-                    tournamentId: m.tournamentId,
-                    roundName: m.roundName,
-                    matchType: m.matchType,
-                    venue: m.venue,
-                    overs: m.overs,
-                    status: 'in_progress',
-                    teamAName: m.teamBName,
-                    teamBName: m.teamAName,
-                    youtubeLiveUrl: m.youtubeLiveUrl,
-                    runs: m.runs,
-                    wickets: m.wickets,
-                    balls: m.balls,
-                    strikerName: m.strikerName,
-                    nonStrikerName: m.nonStrikerName,
-                    bowlerName: m.bowlerName,
-                    winMargin: m.winMargin,
-                    matchDate: m.matchDate,
-                  );
-                }
-                await SupabaseService.instance.updateMatch(m.id, {'toss_decision': decision, 'status': 'in_progress'});
-                await _syncCurrent();
-                if (mounted) {
-                  setState(() {});
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('$tossWinner won toss & elected to $decision first!')),
-                  );
-                }
-              },
-              child: const Text('Start Match'),
-            ),
-          ],
-        ),
+          );
+        },
       ),
     );
+    reasonCtrl.dispose();
   }
 
   Future<void> _openRainOversDialog() async {
@@ -947,7 +1062,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
 
   Future<void> _openPlayingXIDialog() async {
     if (_active == null) return;
-    final battingTeam = _innings == 2 ? _active!.teamBName : _active!.teamAName;
+    final battingTeam = _innings == 2 ? _active!.secondBattingTeamName : _active!.firstBattingTeamName;
     final squad = _teamSquadNames(battingTeam);
     if (squad.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1049,8 +1164,8 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     String wicketType = 'Bowled';
     String fielderName = '';
     final nextCtrl = TextEditingController();
-    final battingTeam = _active == null ? '' : (_innings == 2 ? _active!.teamBName : _active!.teamAName);
-    final bowlingTeam = _active == null ? '' : (_innings == 2 ? _active!.teamAName : _active!.teamBName);
+    final battingTeam = _active == null ? '' : (_innings == 2 ? _active!.secondBattingTeamName : _active!.firstBattingTeamName);
+    final bowlingTeam = _active == null ? '' : (_innings == 2 ? _active!.firstBattingTeamName : _active!.secondBattingTeamName);
     final squadNames = _teamSquadNames(battingTeam)
         .where((n) => !_dismissedBatters.contains(n) && n != _strikerCtrl.text.trim() && n != _nonStrikerCtrl.text.trim())
         .toList();
@@ -1547,7 +1662,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                 PopupMenuButton<String>(
                   tooltip: 'Match Options',
                   onSelected: (v) {
-                    if (v == 'toss') _openTossCoinFlipDialog();
+                    if (v == 'toss') _openManualTossDialog();
                     if (v == 'rain') _openRainOversDialog();
                     if (v == 'xi') _openPlayingXIDialog();
                     if (v == 'walkover') _openWalkoverAbandonDialog();
@@ -1570,6 +1685,64 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                   onPressed: _syncCurrent,
                 ),
               ),
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: _active!.hasRecordedToss
+                    ? const Color(0xFFECFDF5)
+                    : const Color(0xFFFEF3C7),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: _active!.hasRecordedToss
+                      ? const Color(0xFFA7F3D0)
+                      : const Color(0xFFF59E0B),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    _active!.hasRecordedToss ? Icons.verified_rounded : Icons.toll_rounded,
+                    size: 18,
+                    color: _active!.hasRecordedToss ? AppColors.emerald : const Color(0xFFB45309),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _active!.hasRecordedToss
+                          ? 'TOSS: ${_active!.tossSummary} (1st Bat: ${_active!.firstBattingTeamName})'
+                          : 'Toss Pending: Record the physical coin toss result before scoring.',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: _active!.hasRecordedToss
+                            ? AppColors.emeraldDark
+                            : const Color(0xFF92400E),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  TextButton(
+                    onPressed: _openManualTossDialog,
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      backgroundColor: _active!.hasRecordedToss
+                          ? AppColors.emeraldDark
+                          : const Color(0xFFD97706),
+                      foregroundColor: Colors.white,
+                    ),
+                    child: Text(
+                      _active!.hasRecordedToss
+                          ? ((_balls > 0 || _runs > 0 || _wickets > 0) ? 'Correct' : 'Edit')
+                          : 'Record Toss',
+                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                ],
+              ),
+            ),
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.all(20),

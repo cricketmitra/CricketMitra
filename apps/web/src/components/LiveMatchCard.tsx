@@ -1,15 +1,13 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import { MatchScoreSnapshot } from '@cricketmitra/shared';
-import { Activity, ArrowRight, Shield, Zap, Share2, Sparkles, CloudRain, Coins, Gift, PenTool } from 'lucide-react';
-import { getCurrentSession, UserSession } from '../lib/authService';
+import { Activity, ArrowRight, Shield, Zap, Share2, Sparkles, CloudRain, Gift } from 'lucide-react';
 import { MatchPosterModal } from './MatchPosterModal';
 import { AiMatchReportModal } from './AiMatchReportModal';
 import { RainDlsModal } from './RainDlsModal';
 import { FanCheerMeter } from './FanCheerMeter';
-import { DigitalTossModal } from './DigitalTossModal';
 import { PlayerInaamModal } from './PlayerInaamModal';
 import { calculateWinProbability } from '../lib/cricketAiService';
 
@@ -29,17 +27,7 @@ export default function LiveMatchCard({
   const [showPoster, setShowPoster] = useState(false);
   const [showAiReport, setShowAiReport] = useState(false);
   const [showDls, setShowDls] = useState(false);
-  const [showToss, setShowToss] = useState(false);
   const [inaamPlayer, setInaamPlayer] = useState<{ name: string; team: string; role: string } | null>(null);
-  const [session, setSession] = useState<UserSession | null>(null);
-
-  useEffect(() => {
-    setSession(getCurrentSession());
-  }, []);
-
-  const isScorerOrAdmin = Boolean(
-    session && (session.role === 'scorer' || session.role === 'admin')
-  );
 
   const winProb = calculateWinProbability({
     target: snapshot.target_runs ?? Math.max(1, snapshot.total_runs + 1),
@@ -296,18 +284,6 @@ export default function LiveMatchCard({
             </Link>
 
             <div className="flex items-center gap-2">
-              {/* Only verified Scorers or Admins see Scorer Console button */}
-              {isScorerOrAdmin && (
-                <Link
-                  href={`/scorer/${snapshot.match_id}`}
-                  className="flex-1 sm:flex-initial bg-amber-400 hover:bg-amber-500 active:scale-[0.98] text-[#102D24] font-black py-3 px-3.5 rounded-xl text-xs flex items-center justify-center gap-1.5 transition-all shadow-sm min-h-[44px] cursor-pointer"
-                  title="Official Ground Scorer Pad"
-                >
-                  <PenTool size={14} />
-                  <span>Scorer Console</span>
-                </Link>
-              )}
-
               <button
                 type="button"
                 onClick={() => setShowPoster(true)}
@@ -329,32 +305,6 @@ export default function LiveMatchCard({
               </button>
             </div>
           </div>
-
-          {/* Scorer & Match Official Quick Tools Ribbon (Only visible to Scorer or Admin) */}
-          {isScorerOrAdmin && (
-            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pt-1 pb-0.5 -mx-1 px-1 border-t border-slate-100/80">
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider shrink-0">
-                Official Tools:
-              </span>
-              <button
-                type="button"
-                onClick={() => setShowToss(true)}
-                className="shrink-0 bg-amber-50 hover:bg-amber-100 active:scale-95 text-amber-900 border border-amber-300 font-bold px-3 py-1.5 rounded-lg text-xs flex items-center gap-1.5 transition-all min-h-[32px] cursor-pointer"
-              >
-                <Coins size={13} className="text-amber-600" />
-                <span>Digital Toss</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setShowDls(true)}
-                className="shrink-0 bg-blue-50 hover:bg-blue-100 active:scale-95 text-blue-900 border border-blue-300 font-bold px-3 py-1.5 rounded-lg text-xs flex items-center gap-1.5 transition-all min-h-[32px] cursor-pointer"
-              >
-                <CloudRain size={13} className="text-blue-600" />
-                <span>Rain DLS</span>
-              </button>
-            </div>
-          )}
         </div>
       </div>
 
@@ -419,14 +369,6 @@ export default function LiveMatchCard({
         initialOriginalOvers={snapshot.max_overs}
         initialTeam1Score={snapshot.target_runs ? snapshot.target_runs - 1 : snapshot.total_runs}
         initialTeam1Wickets={snapshot.target_runs ? 0 : snapshot.total_wickets}
-      />
-
-      <DigitalTossModal
-        isOpen={showToss}
-        onClose={() => setShowToss(false)}
-        team1Name={snapshot.bowling_team_name}
-        team2Name={snapshot.batting_team_name}
-        matchTitle={`${tournamentName} • ${roundName}`}
       />
 
       <PlayerInaamModal
