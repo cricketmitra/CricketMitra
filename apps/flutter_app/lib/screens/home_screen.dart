@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../core/supabase_config.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
 import '../services/auth_service.dart';

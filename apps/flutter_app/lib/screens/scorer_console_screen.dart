@@ -23,7 +23,6 @@ class ScorerConsoleScreen extends StatefulWidget {
 
 class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
   bool _loading = true;
-  bool _hasPendingSync = false;
   bool _highContrastMode = false;
   List<MatchModel> _matches = [];
   List<RegistrationModel> _regs = [];
@@ -282,7 +281,6 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       _recentBalls.clear();
       _history.clear();
       _pendingEventRetry = null;
-      _hasPendingSync = false;
       _hasOfflinePending = false;
       _strikerCtrl.text = m.strikerName;
       _nonStrikerCtrl.text = m.nonStrikerName;
@@ -849,7 +847,6 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     if (_hasOfflinePending) {
       setState(() {
         _hasOfflinePending = false;
-        _hasPendingSync = false;
       });
     }
   }
