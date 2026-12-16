@@ -802,6 +802,89 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          ElevatedButton.icon(
+            onPressed: _tournaments.isEmpty
+                ? null
+                : () {
+                    String tid = _tournaments.first.id;
+                    final tNameCtrl = TextEditingController();
+                    final cNameCtrl = TextEditingController();
+                    final cPhoneCtrl = TextEditingController();
+                    final cityCtrl = TextEditingController();
+                    final feeCtrl = TextEditingController(text: '0');
+                    bool saving = false;
+                    showDialog<void>(
+                      context: context,
+                      builder: (ctx) => StatefulBuilder(
+                        builder: (ctx2, setD) => AlertDialog(
+                          title: const Text('Add Team (Host Direct)', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+                          content: SingleChildScrollView(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Text('No Captain Email/Password required — team is approved directly without creating a Captain login ID.', style: TextStyle(fontSize: 11, color: AppColors.textMuted)),
+                                const SizedBox(height: 8),
+                                DropdownButtonFormField<String>(
+                                  value: tid,
+                                  decoration: const InputDecoration(labelText: 'Tournament'),
+                                  items: _tournaments.map((t) => DropdownMenuItem(value: t.id, child: Text(t.name, overflow: TextOverflow.ellipsis))).toList(),
+                                  onChanged: (v) => setD(() => tid = v ?? tid),
+                                ),
+                                const SizedBox(height: 8),
+                                TextField(controller: tNameCtrl, decoration: const InputDecoration(labelText: 'Team Name *')),
+                                const SizedBox(height: 8),
+                                TextField(controller: cNameCtrl, decoration: const InputDecoration(labelText: 'Captain Name *')),
+                                const SizedBox(height: 8),
+                                TextField(controller: cPhoneCtrl, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Captain Mobile (Optional)')),
+                                const SizedBox(height: 8),
+                                TextField(controller: cityCtrl, decoration: const InputDecoration(labelText: 'City / Locality')),
+                                const SizedBox(height: 8),
+                                TextField(controller: feeCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Entry Fee Paid (₹)')),
+                              ],
+                            ),
+                          ),
+                          actions: [
+                            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+                            ElevatedButton(
+                              onPressed: saving
+                                  ? null
+                                  : () async {
+                                      if (tNameCtrl.text.trim().isEmpty || cNameCtrl.text.trim().isEmpty) {
+                                        _snack('Enter Team Name & Captain Name.');
+                                        return;
+                                      }
+                                      setD(() => saving = true);
+                                      final res = await SupabaseService.instance.registerTeam(
+                                        tournamentId: tid,
+                                        teamName: tNameCtrl.text.trim(),
+                                        captainName: cNameCtrl.text.trim(),
+                                        captainPhone: cPhoneCtrl.text.trim().isEmpty ? '0000000000' : cPhoneCtrl.text.trim(),
+                                        cityVillage: cityCtrl.text.trim().isEmpty ? 'Local Ground' : cityCtrl.text.trim(),
+                                        utrNumber: '',
+                                        amountPaid: int.tryParse(feeCtrl.text.trim()) ?? 0,
+                                        paymentMethod: 'cash',
+                                        squad: const [],
+                                      );
+                                      if (res.ok) {
+                                        await _load(silent: true);
+                                        if (ctx.mounted) Navigator.pop(ctx);
+                                        _snack('Team "${tNameCtrl.text.trim()}" added directly by Host!');
+                                      } else {
+                                        setD(() => saving = false);
+                                        _snack(res.error ?? 'Failed to add team');
+                                      }
+                                    },
+                              child: Text(saving ? 'Adding...' : 'Add Team'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+            icon: const Icon(Icons.group_add_rounded, size: 18),
+            label: const Text('+ Add Team (Host Direct • No ID/Password)'),
+          ),
+          const SizedBox(height: 12),
           if (pendingList.length > 1)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
@@ -2479,13 +2562,14 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
 
   Widget _buildCaptainTeams() {
     final user = AuthService.instance.user;
+    final isAdminOrOrg = user.role == UserRole.admin || user.role == UserRole.organizer;
     final myRegs = _regs.where((r) {
       final phoneDigits = user.phone.replaceAll(RegExp(r'\D'), '');
       final regDigits = r.captainPhone.replaceAll(RegExp(r'\D'), '');
       return (phoneDigits.length >= 10 && regDigits.endsWith(phoneDigits.substring(phoneDigits.length - 10))) ||
           r.captainName.toLowerCase() == user.name.toLowerCase();
     }).toList();
-    final list = myRegs.isNotEmpty ? myRegs : _regs;
+    final list = isAdminOrOrg ? _regs : myRegs;
 
     return RefreshIndicator(
       onRefresh: _load,
@@ -2539,6 +2623,32 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                               label: const Text('Manage Team, Logo & Squad'),
                             ),
                           ),
+                          if (user.role == UserRole.admin) ...[
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: [
+                                if (r.status != 'approved')
+                                  OutlinedButton(
+                                    onPressed: () async {
+                                      await SupabaseService.instance.updateRegistrationStatus(r.id, 'approved');
+                                      _load(silent: true);
+                                    },
+                                    child: const Text('Admin Approve'),
+                                  ),
+                                if (r.status != 'rejected')
+                                  OutlinedButton(
+                                    style: OutlinedButton.styleFrom(foregroundColor: AppColors.danger),
+                                    onPressed: () async {
+                                      await SupabaseService.instance.updateRegistrationStatus(r.id, 'rejected');
+                                      _load(silent: true);
+                                    },
+                                    child: const Text('Reject'),
+                                  ),
+                              ],
+                            ),
+                          ],
                         ],
                       ),
                     ),

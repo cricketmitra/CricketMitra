@@ -45,15 +45,11 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
   final _teamNameCtrl = TextEditingController();
   final _captainNameCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
+  final _captainEmailCtrl = TextEditingController();
+  final _captainPassCtrl = TextEditingController();
   final _cityCtrl = TextEditingController();
   final _utrCtrl = TextEditingController();
   final _amountCtrl = TextEditingController();
-  final _squadPlayerCtrl = TextEditingController();
-  final List<Map<String, dynamic>> _squadPlayers = [];
-  String _squadRole = 'Batsman';
-  String _squadBat = 'Right-Handed';
-  String _squadBowl = 'None';
-  String? _squadPhoto;
   String _paymentMethod = 'upi';
   String? _teamLogoUrl;
   bool _submitting = false;
@@ -177,6 +173,14 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
       _snack('Enter Team Name, Captain Name & 10-digit Mobile.');
       return;
     }
+    final userRole = AuthService.instance.user.role;
+    final isHostDirect = userRole == UserRole.organizer || userRole == UserRole.admin;
+    if (!isHostDirect) {
+      if (!_captainEmailCtrl.text.trim().contains('@') || _captainPassCtrl.text.trim().length < 6) {
+        _snack('Enter valid Captain Email & Password (min 6 chars) to create your Captain login ID.');
+        return;
+      }
+    }
     if (t.entryFee > 0 && _paymentMethod == 'upi' && _utrCtrl.text.trim().length < 6) {
       _snack('Enter valid UPI UTR / Transaction Reference ID (min 6 chars), or choose Cash on Ground.');
       return;
@@ -200,21 +204,43 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
       amountPaid: submitAmt,
       paymentMethod: t.entryFee == 0 ? 'cash' : _paymentMethod,
       logoUrl: _teamLogoUrl,
-      squad: _squadPlayers,
+      squad: const [],
     );
+    if (res.ok && !isHostDirect) {
+      try {
+        await http.post(
+          Uri.parse('${SupabaseConfig.webBaseUrl}/api/accounts/manage'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'action': 'create',
+            'username': _captainEmailCtrl.text.trim().toLowerCase(),
+            'password': _captainPassCtrl.text.trim(),
+            'name': _captainNameCtrl.text.trim(),
+            'phone': _phoneCtrl.text.trim(),
+            'role': 'captain',
+            'tournament_id': t.id,
+            'tournament_name': t.name,
+            'team_name': _teamNameCtrl.text.trim(),
+          }),
+        );
+      } catch (_) {}
+    }
     if (!mounted) return;
     setState(() => _submitting = false);
 
     if (res.ok) {
       _teamNameCtrl.clear();
+      _captainEmailCtrl.clear();
+      _captainPassCtrl.clear();
       _utrCtrl.clear();
       _amountCtrl.clear();
-      _squadPlayers.clear();
       setState(() {
         _showJoinForm = false;
         _teamLogoUrl = null;
       });
-      _snack('Team registration submitted for Organizer approval!');
+      _snack(isHostDirect
+          ? 'Team added directly by Host!'
+          : 'Team registered & Captain ID created! Login with your email & password to manage players.');
       _load(silent: true);
     } else {
       _snack(res.error ?? 'Could not register team.');
@@ -731,6 +757,20 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
                   TextField(controller: _phoneCtrl, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Captain WhatsApp / Mobile *', hintText: '10-digit mobile number')),
                   const SizedBox(height: 10),
                   TextField(controller: _cityCtrl, decoration: const InputDecoration(labelText: 'City / Locality', hintText: 'Enter your ground or city')),
+                  if (!isAdmin && !isOrganizer) ...[
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: _captainEmailCtrl,
+                      keyboardType: TextInputType.emailAddress,
+                      decoration: const InputDecoration(labelText: 'Captain Email * (For Login ID)', hintText: 'captain@example.com'),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: _captainPassCtrl,
+                      obscureText: true,
+                      decoration: const InputDecoration(labelText: 'Account Password * (Min 6 chars)', hintText: 'Create password to manage your team'),
+                    ),
+                  ],
                   const SizedBox(height: 10),
                   if (t.entryFee > 0) ...[
                     Wrap(
@@ -893,114 +933,6 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 12),
-                  const Text('Add Squad Players (Captain Manages Players)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
-                  const SizedBox(height: 8),
-                  TextField(controller: _squadPlayerCtrl, decoration: const InputDecoration(labelText: 'Player Full Name', hintText: 'Enter player name')),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: DropdownButtonFormField<String>(
-                          value: _squadRole,
-                          decoration: const InputDecoration(labelText: 'Role'),
-                          items: const [
-                            DropdownMenuItem(value: 'Batsman', child: Text('Batsman', style: TextStyle(fontSize: 12))),
-                            DropdownMenuItem(value: 'Bowler', child: Text('Bowler', style: TextStyle(fontSize: 12))),
-                            DropdownMenuItem(value: 'All-Rounder', child: Text('All-Rounder', style: TextStyle(fontSize: 12))),
-                            DropdownMenuItem(value: 'Wicket-Keeper', child: Text('Keeper', style: TextStyle(fontSize: 12))),
-                          ],
-                          onChanged: (v) {
-                            if (v != null) setState(() => _squadRole = v);
-                          },
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: DropdownButtonFormField<String>(
-                          value: _squadBat,
-                          decoration: const InputDecoration(labelText: 'Batting'),
-                          items: const [
-                            DropdownMenuItem(value: 'Right-Handed', child: Text('Right-Hand', style: TextStyle(fontSize: 12))),
-                            DropdownMenuItem(value: 'Left-Handed', child: Text('Left-Hand', style: TextStyle(fontSize: 12))),
-                          ],
-                          onChanged: (v) {
-                            if (v != null) setState(() => _squadBat = v);
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: DropdownButtonFormField<String>(
-                          value: _squadBowl,
-                          decoration: const InputDecoration(labelText: 'Bowling'),
-                          items: const [
-                            DropdownMenuItem(value: 'None', child: Text('None', style: TextStyle(fontSize: 12))),
-                            DropdownMenuItem(value: 'Right-Arm Fast', child: Text('Right Fast', style: TextStyle(fontSize: 12))),
-                            DropdownMenuItem(value: 'Right-Arm Spin', child: Text('Right Spin', style: TextStyle(fontSize: 12))),
-                            DropdownMenuItem(value: 'Left-Arm Fast', child: Text('Left Fast', style: TextStyle(fontSize: 12))),
-                            DropdownMenuItem(value: 'Left-Arm Spin', child: Text('Left Spin', style: TextStyle(fontSize: 12))),
-                          ],
-                          onChanged: (v) {
-                            if (v != null) setState(() => _squadBowl = v);
-                          },
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      OutlinedButton.icon(
-                        onPressed: () async {
-                          final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 70, maxWidth: 500);
-                          if (picked == null) return;
-                          final up = await SupabaseService.instance.uploadImage(
-                            fileName: 'player_${DateTime.now().millisecondsSinceEpoch}.jpg',
-                            base64Data: base64Encode(await picked.readAsBytes()),
-                            folder: 'players',
-                          );
-                          if (up.ok && up.data != null) setState(() => _squadPhoto = up.data);
-                        },
-                        icon: const Icon(Icons.camera_alt_outlined, size: 15),
-                        label: Text(_squadPhoto != null ? 'Photo ✓' : 'Photo', style: const TextStyle(fontSize: 11)),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  OutlinedButton.icon(
-                    onPressed: () {
-                      final p = _squadPlayerCtrl.text.trim();
-                      if (p.isNotEmpty) {
-                        setState(() {
-                          _squadPlayers.add({
-                            'name': p,
-                            'role': _squadRole,
-                            'batting_style': _squadBat,
-                            'bowling_style': _squadBowl,
-                            if (_squadPhoto != null) 'photo_url': _squadPhoto,
-                          });
-                          _squadPlayerCtrl.clear();
-                          _squadPhoto = null;
-                        });
-                      }
-                    },
-                    icon: const Icon(Icons.person_add_outlined, size: 16),
-                    label: const Text('+ Add Player to Squad'),
-                  ),
-                  if (_squadPlayers.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: _squadPlayers.asMap().entries
-                          .map((e) => InputChip(
-                                label: Text('${e.value['name']} (${e.value['role']})', style: const TextStyle(fontSize: 11)),
-                                onDeleted: () => setState(() => _squadPlayers.removeAt(e.key)),
-                              ))
-                          .toList(),
-                    ),
-                  ],
                   const SizedBox(height: 16),
                   ElevatedButton(
                     onPressed: _submitting ? null : _submitJoin,
@@ -1051,7 +983,7 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
                 onPressed: () => Share.share(
                   '${t.name}\nVenue: ${t.venueName}\nOvers: ${t.overs} • 1st Prize: ₹${t.prizeFirst} • 2nd Prize: ₹${t.prizeSecond}\nJoin on CricketMitra: https://cricketmitra.vercel.app/tournament/${t.slug}',
                 ),
-                icon: const Icon(Icons.share_outlined, color: AppColors.emeraldDark),
+                icon: Icon(Icons.share_outlined, color: adaptiveHeading(context)),
               ),
             ],
           ),

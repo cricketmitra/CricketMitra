@@ -851,6 +851,27 @@ class SupabaseService {
     }
   }
 
+  /// Fetch raw snapshot map for detailed broadcast overlay (batter runs/balls, bowler wickets/runs)
+  Future<Map<String, dynamic>?> fetchRawScoreSnapshot(String matchId) async {
+    try {
+      final cb = DateTime.now().millisecondsSinceEpoch;
+      final res = await http.get(
+        Uri.parse('${SupabaseConfig.url}/rest/v1/match_score_snapshots?match_id=eq.${Uri.encodeComponent(matchId)}&select=snapshot,state&limit=1&_cb=$cb'),
+        headers: {..._headers, 'Cache-Control': 'no-cache, no-store', 'Pragma': 'no-cache'},
+      );
+      if (res.statusCode != 200) return null;
+      final list = jsonDecode(res.body);
+      if (list is! List || list.isEmpty) return null;
+      final row = list.first as Map<String, dynamic>;
+      final snap = row['snapshot'] is Map<String, dynamic>
+          ? row['snapshot'] as Map<String, dynamic>
+          : (row['state'] is Map<String, dynamic> ? row['state'] as Map<String, dynamic> : null);
+      return snap;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<String?> _resolveOrCreateTeamId(String teamName) async {
     final clean = teamName.trim();
     if (clean.isEmpty) return null;

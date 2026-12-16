@@ -53,6 +53,12 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
   int _lastBurnWickets = 0;
   int _lastBurnBalls = 0;
   int _consecutiveBurnWickets = 0;
+  int _sRuns = 0;
+  int _sBalls = 0;
+  int _nsRuns = 0;
+  int _nsBalls = 0;
+  int _bWkts = 0;
+  int _bRuns = 0;
   Uint8List? _thumbPreview;
   String? _error;
   String _netLabel = 'Checking Net...';
@@ -193,7 +199,7 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
         'overs': '(${m.oversFormatted}/${m.overs} ov)',
         'crr': 'CRR $crr',
         'proj': proj,
-        'crease': '${m.strikerName}* • ${m.nonStrikerName}  |  Bowler: ${m.bowlerName}',
+        'crease': '${m.strikerName}* $_sRuns($_sBalls) • ${m.nonStrikerName} $_nsRuns($_nsBalls)  |  ${m.bowlerName} $_bWkts-$_bRuns',
         'flash': flash,
       });
       if (flash.isNotEmpty) {
@@ -206,7 +212,7 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
             'overs': '(${m.oversFormatted}/${m.overs} ov)',
             'crr': 'CRR $crr',
             'proj': proj,
-            'crease': '${m.strikerName}* • ${m.nonStrikerName}  |  Bowler: ${m.bowlerName}',
+            'crease': '${m.strikerName}* $_sRuns($_sBalls) • ${m.nonStrikerName} $_nsRuns($_nsBalls)  |  ${m.bowlerName} $_bWkts-$_bRuns',
             'flash': '',
           }).catchError((_) {});
         });
@@ -293,9 +299,26 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
   }
 
   Future<void> _refreshScore() async {
-    final updated = await SupabaseService.instance.fetchSingleMatchSnapshot(_liveMatch);
-    if (!mounted || updated == null) return;
-    _liveMatch = updated;
+    final results = await Future.wait([
+      SupabaseService.instance.fetchSingleMatchSnapshot(_liveMatch),
+      SupabaseService.instance.fetchRawScoreSnapshot(_liveMatch.id),
+    ]);
+    final updated = results[0] as MatchModel?;
+    final raw = results[1] as Map<String, dynamic>?;
+    if (!mounted) return;
+    if (updated != null) _liveMatch = updated;
+    if (raw != null) {
+      int pInt(dynamic v) => v is num ? v.toInt() : (int.tryParse(v?.toString() ?? '') ?? 0);
+      final sObj = raw['current_striker'] as Map<String, dynamic>?;
+      final nsObj = raw['current_non_striker'] as Map<String, dynamic>?;
+      final bObj = raw['current_bowler'] as Map<String, dynamic>?;
+      _sRuns = pInt(sObj?['runs']);
+      _sBalls = pInt(sObj?['balls']);
+      _nsRuns = pInt(nsObj?['runs']);
+      _nsBalls = pInt(nsObj?['balls']);
+      _bWkts = pInt(bObj?['wickets']);
+      _bRuns = pInt(bObj?['runs_conceded'] ?? bObj?['runs']);
+    }
     await _pushScoreToBurnIn();
   }
 

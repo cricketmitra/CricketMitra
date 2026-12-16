@@ -110,12 +110,11 @@ class BurnInCameraView(
     }
 
     private fun renderScoreBitmap() {
-        val filter = imageFilter ?: return
+        if (!surfaceReady) return
         if (!overlayVisible) {
-            filter.setAlpha(0f)
+            imageFilter?.setAlpha(0f)
             return
         }
-        filter.setAlpha(1f)
         val w = 1280
         val h = 92
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
@@ -217,9 +216,17 @@ class BurnInCameraView(
         canvas.drawText(bowlerLine, 836f, 40f, darkTextPaint)
         canvas.drawText(roundName.uppercase().take(22), 836f, 66f, subDarkPaint)
 
-        filter.setImage(bmp)
-        filter.setScale(100f, 9f)
-        filter.setPosition(TranslateTo.BOTTOM)
+        // Create fresh filter & setFilter() so RootEncoder GL thread immediately binds the updated texture
+        try {
+            val nextFilter = ImageObjectFilterRender()
+            nextFilter.setImage(bmp)
+            nextFilter.setScale(100f, 9f)
+            nextFilter.setPosition(TranslateTo.BOTTOM)
+            rtmpCamera2.glInterface.setFilter(nextFilter)
+            imageFilter = nextFilter
+        } catch (_: Exception) {
+            imageFilter?.setImage(bmp)
+        }
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {

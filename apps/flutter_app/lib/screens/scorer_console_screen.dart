@@ -822,19 +822,18 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
   Future<void> _openTossCoinFlipDialog() async {
     if (_active == null) return;
     final m = _active!;
-    final isHeads = DateTime.now().millisecond.isEven;
     String tossWinner = m.teamAName;
     String decision = 'bat';
     await showDialog<void>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx2, setD) => AlertDialog(
-          title: Text('🪙 Coin Flip: ${isHeads ? "HEADS" : "TAILS"}'),
+          title: const Text('Toss Result & Decision'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Toss Winner:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+              const Text('Who Won the Toss?', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
               const SizedBox(height: 6),
               Wrap(
                 spacing: 8,
@@ -844,7 +843,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                 ],
               ),
               const SizedBox(height: 10),
-              const Text('Decision:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+              const Text('Elected To:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
               const SizedBox(height: 6),
               Wrap(
                 spacing: 8,
@@ -860,14 +859,40 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
             ElevatedButton(
               onPressed: () async {
                 Navigator.pop(ctx);
-                await SupabaseService.instance.updateMatch(m.id, {'toss_decision': decision});
+                final teamBBatsFirst = (tossWinner == m.teamBName && decision == 'bat') ||
+                    (tossWinner == m.teamAName && decision == 'bowl');
+                if (teamBBatsFirst) {
+                  _active = MatchModel(
+                    id: m.id,
+                    tournamentId: m.tournamentId,
+                    roundName: m.roundName,
+                    matchType: m.matchType,
+                    venue: m.venue,
+                    overs: m.overs,
+                    status: 'in_progress',
+                    teamAName: m.teamBName,
+                    teamBName: m.teamAName,
+                    youtubeLiveUrl: m.youtubeLiveUrl,
+                    runs: m.runs,
+                    wickets: m.wickets,
+                    balls: m.balls,
+                    strikerName: m.strikerName,
+                    nonStrikerName: m.nonStrikerName,
+                    bowlerName: m.bowlerName,
+                    winMargin: m.winMargin,
+                    matchDate: m.matchDate,
+                  );
+                }
+                await SupabaseService.instance.updateMatch(m.id, {'toss_decision': decision, 'status': 'in_progress'});
+                await _syncCurrent();
                 if (mounted) {
+                  setState(() {});
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(content: Text('$tossWinner won toss & elected to $decision first!')),
                   );
                 }
               },
-              child: const Text('Save Toss'),
+              child: const Text('Start Match'),
             ),
           ],
         ),
@@ -1509,7 +1534,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                       const SnackBar(content: Text('TV Broadcast Overlay URL copied! Paste in OBS / Prism Live.')),
                     );
                   },
-                  icon: Icon(Icons.tv_rounded, color: hc ? AppColors.gold : AppColors.emeraldDark),
+                  icon: Icon(Icons.tv_rounded, color: hc ? AppColors.gold : adaptiveHeading(context)),
                 ),
                 IconButton(
                   tooltip: 'Preview Live Overlay',
@@ -1517,7 +1542,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                     final url = '${SupabaseConfig.webBaseUrl}/match/${_active!.id}/overlay?transparent=1';
                     launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
                   },
-                  icon: Icon(Icons.open_in_new, size: 18, color: hc ? AppColors.gold : AppColors.emeraldDark),
+                  icon: Icon(Icons.open_in_new, size: 18, color: hc ? AppColors.gold : adaptiveHeading(context)),
                 ),
                 PopupMenuButton<String>(
                   tooltip: 'Match Options',
@@ -1528,7 +1553,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                     if (v == 'walkover') _openWalkoverAbandonDialog();
                   },
                   itemBuilder: (_) => const [
-                    PopupMenuItem(value: 'toss', child: Text('Toss / Coin Flip')),
+                    PopupMenuItem(value: 'toss', child: Text('Toss Winner & Decision')),
                     PopupMenuItem(value: 'xi', child: Text('Select Playing XI (11)')),
                     PopupMenuItem(value: 'rain', child: Text('Rain / Revise Overs & Target')),
                     PopupMenuItem(value: 'walkover', child: Text('Walkover / Abandon Match')),
@@ -1621,58 +1646,66 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
               ),
             ),
             const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _strikerCtrl,
-                    style: TextStyle(color: fg, fontWeight: FontWeight.w700),
-                    decoration: InputDecoration(
-                      labelText: 'Striker ★ ($_strikerRuns* / $_strikerBalls)',
-                      labelStyle: TextStyle(color: hc ? AppColors.gold : null),
-                      filled: hc,
-                      fillColor: hc ? const Color(0xFF102D24) : null,
-                      suffixIcon: IconButton(
-                        tooltip: 'Select Striker from Squad',
-                        icon: Icon(Icons.arrow_drop_down_circle_outlined, size: 19, color: hc ? AppColors.gold : null),
-                        onPressed: () => _pickSquadPlayer(_strikerCtrl, 'Striker'),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: hc ? const Color(0xFF102D24) : Theme.of(context).cardTheme.color,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: hc ? AppColors.gold : AppColors.emerald.withValues(alpha: 0.3)),
+              ),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _strikerCtrl,
+                          style: TextStyle(color: fg, fontWeight: FontWeight.w800, fontSize: 13),
+                          decoration: InputDecoration(
+                            labelText: '★ Striker ($_strikerRuns* / $_strikerBalls)',
+                            labelStyle: TextStyle(color: hc ? AppColors.gold : adaptiveHeading(context), fontWeight: FontWeight.w800, fontSize: 12),
+                            suffixIcon: IconButton(
+                              tooltip: 'Select Striker from Squad',
+                              icon: Icon(Icons.arrow_drop_down_circle_outlined, size: 19, color: hc ? AppColors.gold : adaptiveHeading(context)),
+                              onPressed: () => _pickSquadPlayer(_strikerCtrl, 'Striker'),
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: IconButton(
-                    tooltip: 'Swap Striker & Non-Striker',
-                    style: IconButton.styleFrom(
-                      backgroundColor: hc ? const Color(0xFF102D24) : AppColors.emeraldLight,
-                      foregroundColor: hc ? AppColors.gold : AppColors.emeraldDark,
-                    ),
-                    onPressed: () {
-                      setState(_swapStrike);
-                      _syncCurrent();
-                    },
-                    icon: const Icon(Icons.swap_horiz_rounded, size: 22),
-                  ),
-                ),
-                Expanded(
-                  child: TextField(
-                    controller: _nonStrikerCtrl,
-                    style: TextStyle(color: fg, fontWeight: FontWeight.w700),
-                    decoration: InputDecoration(
-                      labelText: 'Non-Striker ($_nonStrikerRuns / $_nonStrikerBalls)',
-                      labelStyle: TextStyle(color: hc ? AppColors.gold : null),
-                      filled: hc,
-                      fillColor: hc ? const Color(0xFF102D24) : null,
-                      suffixIcon: IconButton(
-                        tooltip: 'Select Non-Striker from Squad',
-                        icon: Icon(Icons.arrow_drop_down_circle_outlined, size: 19, color: hc ? AppColors.gold : null),
-                        onPressed: () => _pickSquadPlayer(_nonStrikerCtrl, 'Non-Striker'),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        child: IconButton(
+                          tooltip: 'Swap Striker & Non-Striker',
+                          style: IconButton.styleFrom(
+                            backgroundColor: AppColors.emerald,
+                            foregroundColor: Colors.white,
+                          ),
+                          onPressed: () {
+                            setState(_swapStrike);
+                            _syncCurrent();
+                          },
+                          icon: const Icon(Icons.swap_horiz_rounded, size: 22),
+                        ),
                       ),
-                    ),
+                      Expanded(
+                        child: TextField(
+                          controller: _nonStrikerCtrl,
+                          style: TextStyle(color: fg, fontWeight: FontWeight.w700, fontSize: 13),
+                          decoration: InputDecoration(
+                            labelText: 'Non-Striker ($_nonStrikerRuns / $_nonStrikerBalls)',
+                            labelStyle: TextStyle(color: hc ? AppColors.gold : null, fontSize: 12),
+                            suffixIcon: IconButton(
+                              tooltip: 'Select Non-Striker from Squad',
+                              icon: Icon(Icons.arrow_drop_down_circle_outlined, size: 19, color: hc ? AppColors.gold : adaptiveHeading(context)),
+                              onPressed: () => _pickSquadPlayer(_nonStrikerCtrl, 'Non-Striker'),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
             const SizedBox(height: 8),
             TextField(
@@ -1792,8 +1825,8 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                 ),
                 OutlinedButton(
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: hc ? AppColors.gold : AppColors.emeraldDark,
-                    side: BorderSide(color: hc ? AppColors.gold : AppColors.emeraldDark),
+                    foregroundColor: hc ? AppColors.gold : adaptiveHeading(context),
+                    side: BorderSide(color: hc ? AppColors.gold : adaptiveHeading(context)),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
                   onPressed: () => setState(_swapStrike),
@@ -1863,7 +1896,10 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                 label: Text(_innings == 1 ? '2nd Innings' : 'Super Over'),
               ),
               OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(foregroundColor: AppColors.emeraldDark),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: adaptiveHeading(context),
+                  side: BorderSide(color: adaptiveHeading(context)),
+                ),
                 onPressed: _openEndMatchSheet,
                 icon: const Icon(Icons.flag_outlined, size: 16),
                 label: const Text('End Match'),
