@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'node:crypto';
-import { getServerSession } from '../../../../lib/serverSession';
-import { adminHeaders, getSupabaseAdminConfig, serverError } from '../../../../lib/apiAuth';
+import { adminHeaders, authorizeRequest, getSupabaseAdminConfig, serverError } from '../../../../lib/apiAuth';
 
 const YOUTUBE_SCOPE = 'https://www.googleapis.com/auth/youtube';
 const OAUTH_COOKIE = 'cm_yt_oauth';
@@ -38,10 +37,9 @@ function redirectWithError(siteUrl: string, code: string): NextResponse {
 }
 
 export async function GET(req: NextRequest) {
-  const session = getServerSession(req);
-  if (!session || session.role !== 'admin') {
-    return NextResponse.json({ success: false, error: 'Admin authentication required' }, { status: 401 });
-  }
+  const auth = await authorizeRequest(req, { roles: ['admin'] });
+  if ('response' in auth) return auth.response;
+  const session = auth.session;
   const { clientId, clientSecret, redirectUri, siteUrl } = getOAuthConfig();
   if (!clientId || !clientSecret || !redirectUri || !siteUrl) {
     return NextResponse.json(

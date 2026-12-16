@@ -1,16 +1,11 @@
 import { NextResponse } from 'next/server';
-import { getServerSession } from '../../../../lib/serverSession';
-import { adminHeaders, getSupabaseAdminConfig, readSupabaseError, serverError } from '../../../../lib/apiAuth';
+import { adminHeaders, authorizeRequest, getSupabaseAdminConfig, readSupabaseError, serverError } from '../../../../lib/apiAuth';
 
 export async function GET(req: Request) {
   try {
-    const session = getServerSession(req);
-    if (!session) {
-      return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
-    }
-    if (session.role !== 'admin') {
-      return NextResponse.json({ success: false, error: 'Admin role required' }, { status: 403 });
-    }
+    const auth = await authorizeRequest(req, { roles: ['admin'] });
+    if ('response' in auth) return auth.response;
+    const session = auth.session;
     const cfg = getSupabaseAdminConfig();
     if (!cfg) {
       return NextResponse.json({ success: false, error: 'Database not configured' }, { status: 500 });

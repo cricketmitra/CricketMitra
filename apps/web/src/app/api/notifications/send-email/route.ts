@@ -1,13 +1,13 @@
 import { NextResponse } from 'next/server';
 import { sendEmailViaGoogleAppsScript } from '../../../../lib/notificationEngine';
-import { isAdminOrServerSecret, serverError } from '../../../../lib/apiAuth';
+import { isAdminOrServerSecretVerified, serverError } from '../../../../lib/apiAuth';
 import { getSiteUrl } from '../../../../lib/siteConfig';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export async function POST(request: Request) {
   try {
-    if (!isAdminOrServerSecret(request)) {
+    if (!(await isAdminOrServerSecretVerified(request))) {
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
     }
 
@@ -15,7 +15,7 @@ export async function POST(request: Request) {
     if (!body || typeof body !== 'object') {
       return NextResponse.json({ success: false, error: 'Invalid JSON body' }, { status: 400 });
     }
-    const { to, subject, title, message, matchUrl } = body;
+    const { to, subject, title, message, matchUrl, templateId, templateData } = body;
 
     if (!to || typeof to !== 'string' || !EMAIL_REGEX.test(to.trim())) {
       return NextResponse.json({ success: false, error: "A valid recipient email ('to') is required" }, { status: 400 });
@@ -32,6 +32,8 @@ export async function POST(request: Request) {
       title: String(title || 'CricketMitra Tournament Notice').slice(0, 200),
       message: String(message || 'Official tournament update from CricketMitra.').slice(0, 5000),
       matchUrl: safeUrl,
+      templateId: typeof templateId === 'string' && templateId.trim() ? (templateId.trim() as any) : undefined,
+      templateData: templateData && typeof templateData === 'object' ? templateData : undefined,
     });
 
     return NextResponse.json(

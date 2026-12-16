@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getServerSession } from '../../../../lib/serverSession';
 import { sendEmailViaGoogleAppsScript } from '../../../../lib/notificationEngine';
-import { adminHeaders, getSupabaseAdminConfig, readSupabaseError, serverError } from '../../../../lib/apiAuth';
+import { adminHeaders, authorizeRequest, getSupabaseAdminConfig, readSupabaseError, serverError } from '../../../../lib/apiAuth';
 import { getSiteUrl, getAdminNotificationEmail, getSupportEmail } from '../../../../lib/siteConfig';
 
 function corsHeaders(req: NextRequest) {
@@ -103,25 +102,43 @@ function sanitizePatch(raw: Record<string, any>): Record<string, any> {
   return clean;
 }
 
+
+async function auditTournament(
+  cfg: { url: string; key: string },
+  session: { username: string; role: string },
+  action: string,
+  id: string,
+  details: Record<string, unknown>
+) {
+  try {
+    const res = await fetch(`${cfg.url}/rest/v1/audit_logs`, {
+      method: 'POST',
+      headers: adminHeaders(cfg, { 'Content-Type': 'application/json', Prefer: 'return=minimal' }),
+      body: JSON.stringify({
+        action,
+        entity_type: 'tournaments',
+        entity_id: id,
+        details: { actor: session.username, role: session.role, ...details },
+      }),
+    });
+    if (!res.ok) console.error('[tournaments/manage] audit failed', action, res.status);
+  } catch (err) {
+    console.error('[tournaments/manage] audit failed', action, err instanceof Error ? err.message : 'unknown');
+  }
+}
+
 export async function OPTIONS(req: NextRequest) {
   return new NextResponse(null, { status: 204, headers: corsHeaders(req) });
 }
 
 export async function POST(req: NextRequest) {
   try {
-    const session = getServerSession(req);
-    if (!session) {
-      return NextResponse.json(
-        { success: false, error: 'Authentication required' },
-        { status: 401, headers: corsHeaders(req) }
-      );
-    }
-    if (!new Set(['admin', 'organizer']).has(session.role)) {
-      return NextResponse.json(
-        { success: false, error: 'Insufficient permissions' },
-        { status: 403, headers: corsHeaders(req) }
-      );
-    }
+    const auth = await authorizeRequest(req, {
+      roles: ['admin', 'organizer'],
+      permissions: ['host_tournament'],
+    });
+    if ('response' in auth) return auth.response;
+    const session = auth.session;
 
     const cfg = getSupabaseAdminConfig();
     if (!cfg) {
@@ -179,6 +196,13 @@ export async function POST(req: NextRequest) {
       }
       const rows = await res.json();
       const created = Array.isArray(rows) ? rows[0] : rows;
+      if (created?.id) {
+        await auditTournament(cfg, session, 'TOURNAMENT_CREATED', String(created.id), {
+          name: created.name || '',
+          organizerId: created.organizer_id || null,
+          status: created.status || 'draft',
+        });
+      }
       if (created && session.role !== 'admin') {
         sendEmailViaGoogleAppsScript({
           to: getAdminNotificationEmail(),
@@ -216,14 +240,10 @@ export async function POST(req: NextRequest) {
       }
       const ownedRows = await ownedRes.json();
       const tournament = Array.isArray(ownedRows) ? ownedRows[0] : null;
-      const details = tournament?.prize_details || {};
-      const loginMatches =
-        typeof details.organizer_login_id === 'string' &&
-        details.organizer_login_id.toLowerCase() === session.username.toLowerCase();
       const idMatches =
         typeof tournament?.organizer_id === 'string' &&
         tournament.organizer_id === session.sub;
-      if (!tournament || (!loginMatches && !idMatches)) {
+      if (!tournament || !idMatches) {
         return NextResponse.json(
           { success: false, error: 'You can only modify tournaments you organize' },
           { status: 403, headers: corsHeaders(req) }
@@ -232,17 +252,20 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === 'delete') {
+      // Archive-first lifecycle: retain the tournament and linked results.
       const res = await fetch(`${cfg.url}/rest/v1/tournaments?id=eq.${encodeURIComponent(id)}`, {
-        method: 'DELETE',
+        method: 'PATCH',
         headers,
+        body: JSON.stringify({ archived_at: new Date().toISOString(), updated_at: new Date().toISOString() }),
       });
       if (!res.ok) {
         return NextResponse.json(
-          { success: false, error: await readSupabaseError(res, 'tournaments/manage create') },
+          { success: false, error: await readSupabaseError(res, 'tournaments/manage archive') },
           { status: 409 === res.status ? 409 : 502, headers: corsHeaders(req) }
         );
       }
-      return NextResponse.json({ success: true }, { headers: corsHeaders(req) });
+      await auditTournament(cfg, session, 'TOURNAMENT_ARCHIVED', id, { archived: true });
+      return NextResponse.json({ success: true, archived: true }, { headers: corsHeaders(req) });
     }
 
     if (action === 'status') {
@@ -324,14 +347,20 @@ export async function POST(req: NextRequest) {
               const isApproved = normalizedStatus === 'registration_open';
               await sendEmailViaGoogleAppsScript({
                 to: orgEmail,
-                subject: isApproved
-                  ? `Tournament Approved: ${updated.name} 🏏`
-                  : `Tournament Update: ${updated.name}`,
-                title: isApproved ? 'Tournament Approved & Live!' : 'Tournament Status Updated',
+                subject: isApproved ? 'Tournament published' : 'Tournament status updated',
+                title: isApproved ? 'Tournament Published' : 'Tournament Updated',
                 message: isApproved
-                  ? `Congratulations ${accs[0]?.name || 'Organizer'}!\n\nYour tournament "${updated.name}" has been approved by CricketMitra Admin and is now open for team registrations.\n\nShare your tournament link with captains and manage squads in the CricketMitra Android App.`
-                  : `Hello ${accs[0]?.name || 'Organizer'},\n\nYour tournament "${updated.name}" status was updated to Rejected/Cancelled. Contact ${getSupportEmail()} for details.`,
+                  ? `Your tournament ${updated.name || ''} is now published.`
+                  : `Your tournament ${updated.name || ''} status changed to ${normalizedStatus}.`,
                 matchUrl: `${getSiteUrl()}/tournament/${updated.slug || ''}`,
+                templateId: isApproved ? 'tournament_published' : 'tournament_updated',
+                templateData: {
+                  name: accs[0]?.name || 'Organizer',
+                  tournamentName: updated.name || 'CricketMitra Tournament',
+                  venue: updated.venue_name || 'Cricket Ground',
+                  dates: `${updated.start_date || ''} - ${updated.end_date || ''}`,
+                  summary: `Status updated to ${normalizedStatus}. Contact ${getSupportEmail()} for details.`,
+                },
               });
             }
           }
@@ -339,6 +368,11 @@ export async function POST(req: NextRequest) {
           console.error('[tournaments/manage] status email failed', mailErr instanceof Error ? mailErr.message : 'unknown');
         }
       }
+      await auditTournament(cfg, session, 'TOURNAMENT_STATUS_CHANGED', id, {
+        status: normalizedStatus,
+        approvalState: derivedApproval,
+        publication: ['registration_open', 'published', 'ongoing', 'completed'].includes(normalizedStatus),
+      });
       return NextResponse.json({ success: true, data: updated }, { headers: corsHeaders(req) });
     }
 
@@ -367,6 +401,7 @@ export async function POST(req: NextRequest) {
           { status: 404, headers: corsHeaders(req) }
         );
       }
+      await auditTournament(cfg, session, 'TOURNAMENT_UPDATED', id, { fields: Object.keys(cleanPatch) });
       return NextResponse.json({ success: true, data: rows[0] }, { headers: corsHeaders(req) });
     }
 

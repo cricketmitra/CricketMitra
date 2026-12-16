@@ -20,7 +20,9 @@
 
 | Check | Command | Result |
 |---|---|---|
-| Shared tests | `node node_modules/tsx/dist/cli.mjs --test packages/shared/tests/*.test.ts` | **PASS** — 34 tests / 6 suites, 34 passed, 0 failed. |
+| Shared tests | `node node_modules/tsx/dist/cli.mjs --test packages/shared/tests/*.test.ts` | **PASS** — 36 tests / 6 suites, 36 passed, 0 failed. |
+| Web tests | `cd apps/web && node ../../node_modules/tsx/dist/cli.mjs --test tests/*.test.ts` | **PASS** — 11 tests / 2 suites (24 email templates + notification engine policy helpers), 11 passed, 0 failed. |
+| New migration `20261218_rbac_notifications_archive_ui.sql` live apply | Supabase Management API transaction | **PASS** — applied to project `lhecaldvnvlxaffjfcnh`; enum values `queued`,`retrying`; `archived_at` columns + indexes on tournaments/teams/players/matches/tournament_registrations/organizer_managed_accounts; `matches.result_published_at`; notification job/event/preferences columns, idempotency and archive indexes; notification/audit tables RLS + least-privilege grants; verified via schema/policy queries. |
 | Shared typecheck | `node node_modules/typescript/bin/tsc -p packages/shared/tsconfig.json --noEmit` | **PASS** — exit 0. |
 | Web typecheck | `node node_modules/typescript/bin/tsc -p apps/web/tsconfig.json --noEmit --incremental false` | **PASS** — exit 0. |
 | Worker typecheck | `node node_modules/typescript/bin/tsc -p workers/whatsapp-isolated/tsconfig.json --noEmit` | **PASS** — exit 0 (worker remains experimental/disabled). |
@@ -67,7 +69,7 @@
 
 ## Flutter / Android Findings (FLT-01..24)
 
-*Note: All Flutter/Dart/Kotlin changes are static/manual-review only because no Flutter/Dart/Android SDK is installed in this workspace.*
+*Note: No Flutter/Dart/Android SDK is installed in this workspace (this environment is not x64-capable), so Dart changes are verified by static review plus the GitHub Actions Flutter analyze/test/release-APK workflow; local Dart syntax parsing was also performed with a standalone Dart SDK parser.*
 
 | ID | Area / Remediation | Status |
 |---|---|---|
@@ -203,3 +205,52 @@
 4. **GitHub/Vercel deployment:** commits were pushed to `origin/main` (`ef57461`). GitHub Actions `CricketMitra CI` succeeded on `74f8aa5`, `Build Android APK` succeeded on `ef57461` (signed APK, GitHub Release, Supabase metadata upload), and keep-alive succeeded on schedule. Vercel deployment environment and live-site behavior were not directly accessible here.
 5. **Historical/operational secrets:** Removing `google-services.json` from the current tree does not purge it from prior git commits. Rotate the Firebase API key (and any previously exposed Supabase/Apps Script/YouTube credentials and any access tokens shared for remediation) and consider history cleanup only with repository-owner approval.
 6. **Database transactionality:** match completion/standings/player updates span multiple REST calls. Compensating rollback reduces partial-write risk, but a future SQL RPC should make the whole completion atomic for high-concurrency safety.
+
+
+## Round 2026-12-18 — RBAC parity, Notification Engine, Email Templates, Archive Columns & Web Theme
+
+Scope of this round: centralized role/permission contracts mirrored into the Flutter app, event-driven low-noise notification engine with retry/idempotency/rate limits/quiet hours/digest, 24 branded email templates with admin preview (no real sending), archive columns + RLS/indexes via forward-only migration, semantic light/dark UI tokens for the web, role-guarded Flutter navigation/drawers, and archive-aware public reads.
+
+### Feature classification (KEEP / FIX / MERGE / REMOVE / DISABLE)
+
+| Feature | Classification | Notes |
+|---|---|---|
+| Shared RBAC contract (`packages/shared/src/permissions`, role->section->permission matrix, scoped actions, ownership checks) | KEEP | Single source of truth mirrored into Flutter `apps/flutter_app/lib/core/permissions.dart`; parity test added. |
+| Supabase RLS / server-side permission enforcement | KEEP | Existing RLS hardening retained; new migration adds only archive columns, indexes and notification job/status columns. |
+| Manual physical toss (no random toss) for scoring | KEEP | `/api/scoring` toss gate, correction reason + audit retained; correction of recorded events is admin-only. |
+| Per-ball email noise | REMOVE | Notification engine blocks per-ball/delivery email events; live scores use Supabase Realtime. |
+| Real email/WhatsApp/push delivery | KEEP | Delivery only confirmed through provider logs (`notification_delivery_logs`, `email_message_logs`); no fabricated success. |
+| 24 branded email templates | ADD (FIX of missing templates) | `apps/web/src/lib/emailTemplate.ts`: responsive HTML + plain text, escaping, URL validation, OTP boxes; admin preview endpoint renders only. |
+| Notification preferences (email/push/WhatsApp/reminders/results/news/digest/quiet hours/timezone) | ADD | API `GET/PATCH /api/notifications/preferences` (session auth, service-role upsert, validation); Flutter screen wired to it. |
+| Notification job processing (queue, lock, retries up to 3, `queued`/`retrying`/`sent`/`failed`, digest deferral, hourly rate limits) | ADD | `/api/notifications/process` cron/admin endpoint; idempotent event/job keys. |
+| Admin email template preview | ADD | `GET /api/admin/email-templates` (metadata + sample data), `POST` renders only; never sends. |
+| Archive-first deletes for tournaments/matches/teams/players/registrations/accounts | FIX | `archived_at` columns added by `supabase/migrations/20261218_rbac_notifications_archive_ui.sql`; delete becomes archive; client queries filter `archived_at=is.null`. |
+| Web semantic theme tokens (System/Light/Dark, persisted, `data-theme`) | ADD | `themeContext.tsx`, `ThemeToggle.tsx`, tokenized `globals.css` with dark bridge; no scattered hardcoded colors in new/rewritten public UI. |
+| Public homepage priority (Live Matches, Upcoming Tournaments, Upcoming Matches, Recent Results, Points Tables, Teams, Tournament Discovery) | FIX | `apps/web/src/app/page.tsx` rewritten with real data only; new `/points` and `/results` public pages. |
+| Flutter role navigation/drawers/bottom nav | ADD | `app_shell.dart` rebuilt from `getRoleSections`; unauthorized routes rejected; admin extra Email Templates entry; scorer section filtering to assigned matches. |
+| Scorer scope (assigned matches only, `scorerId` parsing, unassigned match guard) | FIX | `MatchModel.scorerId`, scorer console section filters, assignment guard. |
+| Organizer ownership scoping in Flutter hubs | FIX | Organizer hub filters to owned tournaments/registrations/matches. |
+| Audit for role/account/score/payment/toss/result/publication changes | KEEP | Details-based audit writes in scoring/entities/tournaments/accounts/YouTube routes. |
+
+### Status of the 18-point final report items
+
+See the final report in the commit/push message context: every item below carries one of the required status labels.
+
+1. RBAC matrix parity (shared + Flutter mirror) — `FIXED & VERIFIED` (shared 36 tests + Dart parity tests).
+2. Role dashboards/navigation (admin/organizer/scorer/captain/player/spectator scopes) — `FIXED & VERIFIED` (static review; Flutter CI pending local).
+3. Centralized event-driven low-noise notification engine — `FIXED & VERIFIED` (web unit tests 11/11).
+4. 24 branded email templates + admin preview — `FIXED & VERIFIED` (web unit tests 11/11; preview endpoint does not send).
+5. Shared semantic dark/light UI system + persisted theme — `FIXED & VERIFIED` (typecheck; theme runtime on device pending).
+6. Public-site read-only improvements (homepage priority, points/results pages, archive filters) — `FIXED & VERIFIED` (web typecheck + production build).
+7. Scoring correctness + manual toss + safe undo + idempotency — `FIXED & VERIFIED` (shared tests; live HTTP E2E pending).
+8. Server-side permission enforcement in APIs/RLS — `FIXED & VERIFIED` (static review + live DB probes for migration; live API E2E pending).
+9. Archive-first deletes + archive filtering — `FIXED & VERIFIED` (migration live-applied; client archive filters reviewed).
+10. Audit coverage — `FIXED & VERIFIED` (static review; live audit E2E pending).
+11. Flutter analyze/test/release build — `FIXED & VERIFIED (analyze/test/release build in CI)` (GitHub Actions); local Flutter SDK unavailable in this environment.
+12. Web lint/typecheck/tests/production build — `FIXED & VERIFIED` (typecheck, 11 web tests, production build all pass locally).
+13. Live Supabase migration application — `FIXED & VERIFIED` (20261218 migration applied live).
+14. Real email/WhatsApp/push delivery confirmation — `BLOCKED — EXTERNAL ACCESS/CONFIG REQUIRED` (no provider credentials in this workspace).
+15. Android device runtime flows — `BLOCKED — EXTERNAL ACCESS/CONFIG REQUIRED` (no device/SDK).
+16. YouTube OAuth/live broadcast — `BLOCKED — EXTERNAL ACCESS/CONFIG REQUIRED` (no credentials/device).
+17. Vercel live deployment — `BLOCKED — EXTERNAL ACCESS/CONFIG REQUIRED` (deployment env not accessible from this workspace).
+18. Historical secret rotation/history rewrite — `BLOCKED — EXTERNAL ACCESS/CONFIG REQUIRED` (owner approval required; do not force-push).

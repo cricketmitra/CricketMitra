@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server';
 import { sendFcmPush } from '../../../../lib/fcmPush';
-import { isAdminOrServerSecret, serverError } from '../../../../lib/apiAuth';
+import { isAdminOrServerSecretVerified, serverError } from '../../../../lib/apiAuth';
 
 export async function POST(req: Request) {
   try {
-    if (!isAdminOrServerSecret(req)) {
+    if (!(await isAdminOrServerSecretVerified(req))) {
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
     }
     const body = await req.json().catch(() => null);

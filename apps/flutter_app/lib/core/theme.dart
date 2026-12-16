@@ -30,6 +30,29 @@ Color adaptiveHeading(BuildContext context) {
   return Theme.of(context).brightness == Brightness.dark ? AppColors.gold : AppColors.emeraldDark;
 }
 
+/// Semantic muted/body colors that stay readable on both light and dark cards.
+Color adaptiveMuted(BuildContext context) {
+  return Theme.of(context).brightness == Brightness.dark
+      ? const Color(0xFFA7B8B1)
+      : AppColors.textMuted;
+}
+
+Color adaptiveBodyText(BuildContext context) {
+  return Theme.of(context).brightness == Brightness.dark
+      ? const Color(0xFFE5EFEA)
+      : AppColors.textPrimary;
+}
+
+Color adaptiveCardSurface(BuildContext context) {
+  return Theme.of(context).cardTheme.color ?? AppColors.surface;
+}
+
+Color adaptiveBorder(BuildContext context) {
+  return Theme.of(context).brightness == Brightness.dark
+      ? const Color(0xFF1E4438)
+      : AppColors.border;
+}
+
 Future<bool> showConfirmDialog(
   BuildContext context, {
   required String title,

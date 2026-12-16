@@ -139,12 +139,30 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
       SupabaseService.instance.fetchLedgerEntries(),
     ]);
     if (!mounted) return;
+    final user = AuthService.instance.user;
+    var tournaments = res[0] as List<TournamentModel>;
+    var regs = res[1] as List<RegistrationModel>;
+    var matches = res[2] as List<MatchModel>;
+    final accounts = res[3] as List<ManagedAccountModel>;
+    final expenses = res[4] as List<Map<String, dynamic>>;
+    if (user.role == UserRole.organizer) {
+      // Organizer scope: only owned tournaments and their registrations/matches.
+      // The server enforces the same ownership rule; this keeps the dashboard
+      // free of unrelated tournaments.
+      final ownedIds = tournaments
+          .where((t) => (t.organizerId ?? '').trim() == user.id)
+          .map((t) => t.id)
+          .toSet();
+      tournaments = tournaments.where((t) => ownedIds.contains(t.id)).toList();
+      regs = regs.where((r) => ownedIds.contains(r.tournamentId)).toList();
+      matches = matches.where((m) => ownedIds.contains(m.tournamentId)).toList();
+    }
     setState(() {
-      _tournaments = res[0] as List<TournamentModel>;
-      _regs = res[1] as List<RegistrationModel>;
-      _matches = res[2] as List<MatchModel>;
-      _accounts = res[3] as List<ManagedAccountModel>;
-      _expenses = res[4] as List<Map<String, dynamic>>;
+      _tournaments = tournaments;
+      _regs = regs;
+      _matches = matches;
+      _accounts = accounts;
+      _expenses = expenses;
       _loading = false;
     });
   }
@@ -310,21 +328,127 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
       case 'org_tournaments':
         return _buildTournaments();
       case 'org_approvals':
+      case 'org_registrations':
         return _buildApprovals();
       case 'org_matches':
+      case 'org_fixtures':
         return _buildMatches();
       case 'org_scorers':
         return _buildScorers();
       case 'org_rules':
+      case 'org_settings':
         return _buildRules();
       case 'org_ledger':
+      case 'org_finance':
         return _buildLedger();
+      case 'org_teams':
+      case 'org_players':
+      case 'org_points':
+      case 'org_reports':
+      case 'org_alerts':
+        return _buildScopedInfo();
       case 'captain_teams':
         return _buildCaptainTeams();
       case 'org_overview':
       default:
         return _buildOverview();
     }
+  }
+
+  Widget _buildScopedInfo() {
+    final approved = _regs.where((r) => r.status == 'approved').toList();
+    final squadCount = _regs.fold<int>(0, (sum, r) => sum + r.squad.length);
+    final live = _matches.where((m) => m.status == 'live' || m.status == 'in_progress').length;
+    final String title;
+    final List<Widget> body;
+    switch (widget.section) {
+      case 'org_teams':
+        title = 'Teams';
+        body = approved.isEmpty
+            ? const [Text('No approved teams yet.', style: TextStyle(color: AppColors.textMuted, fontSize: 12))]
+            : approved
+                .map((r) => Card(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      child: ListTile(
+                        dense: true,
+                        leading: const Icon(Icons.groups_rounded, color: AppColors.emerald),
+                        title: Text(r.teamName, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                        subtitle: Text('Captain: ${r.captainName} • Squad: ${r.squad.length}', style: const TextStyle(fontSize: 11)),
+                      ),
+                    ))
+                .toList();
+        break;
+      case 'org_players':
+        title = 'Players';
+        body = _regs.isEmpty
+            ? const [Text('No registered players yet.', style: TextStyle(color: AppColors.textMuted, fontSize: 12))]
+            : [
+                Card(
+                  child: ListTile(
+                    dense: true,
+                    leading: const Icon(Icons.person_search_rounded, color: AppColors.emerald),
+                    title: Text('$squadCount squad players across ${_regs.length} entries', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                  ),
+                ),
+              ];
+        break;
+      case 'org_points':
+        title = 'Points Table';
+        body = _matches.isEmpty
+            ? const [Text('No matches scheduled yet.', style: TextStyle(color: AppColors.textMuted, fontSize: 12))]
+            : _matches
+                .take(15)
+                .map((m) => Card(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      child: ListTile(
+                        dense: true,
+                        leading: const Icon(Icons.leaderboard_outlined, color: AppColors.emerald),
+                        title: Text('${m.teamAName} vs ${m.teamBName}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                        subtitle: Text('${m.status.replaceAll('_', ' ').toUpperCase()} • ${m.winMargin.isEmpty ? '—' : m.winMargin}', style: const TextStyle(fontSize: 11)),
+                      ),
+                    ))
+                .toList();
+        break;
+      case 'org_reports':
+        title = 'Reports';
+        body = [
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Text(
+                'Owned tournaments: ${_tournaments.length}\nRegistrations: ${_regs.length}\nApproved teams: ${approved.length}\nMatches: ${_matches.length}\nLive matches: $live\nLedger entries: ${_expenses.length}',
+                style: const TextStyle(fontSize: 12, height: 1.6),
+              ),
+            ),
+          ),
+        ];
+        break;
+      default:
+        title = 'Alerts';
+        body = [
+          const Card(
+            child: Padding(
+              padding: EdgeInsets.all(14),
+              child: Text(
+                'Live score updates use Supabase Realtime. Emails are reserved for approved milestones and never sent per ball. Manage your quiet hours and digest in Notification Preferences from the menu.',
+                style: TextStyle(fontSize: 12, height: 1.5),
+              ),
+            ),
+          ),
+        ];
+        break;
+    }
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text(title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: adaptiveHeading(context))),
+          const SizedBox(height: 10),
+          ...body,
+        ],
+      ),
+    );
   }
 
   Widget _buildOverview() {
@@ -737,22 +861,22 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                           onPressed: () async {
                             final okConfirm = await showConfirmDialog(
                               context,
-                              title: 'Delete Tournament?',
-                              message: 'Remove "${t.name}" permanently? This cannot be undone.',
-                              confirmLabel: 'Delete',
+                              title: 'Archive Tournament?',
+                              message: 'Archive "${t.name}"? It will be hidden from public discovery but retained for audit.',
+                              confirmLabel: 'Archive',
                               isDanger: true,
                             );
                             if (!okConfirm) return;
                             final ok = await SupabaseService.instance.deleteTournament(t.id);
                             if (ok) {
-                              _snack('Tournament deleted');
+                              _snack('Tournament archived');
                               _load(silent: true);
                             } else {
-                              _snack('Delete failed');
+                              _snack('Archive failed');
                             }
                           },
-                          icon: const Icon(Icons.delete_outline, size: 15),
-                          label: const Text('Delete'),
+                          icon: const Icon(Icons.archive_outlined, size: 15),
+                          label: const Text('Archive'),
                         ),
                       ],
                     ),
@@ -984,21 +1108,21 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                                   label: const Text('WhatsApp'),
                                 ),
                                 IconButton(
-                                  tooltip: 'Delete Team Entry',
+                                  tooltip: 'Archive Team Entry',
                                   onPressed: () async {
                                     final okConfirm = await showConfirmDialog(
                                       context,
-                                      title: 'Delete Team Entry?',
-                                      message: 'Remove "${r.teamName}" from this tournament?',
-                                      confirmLabel: 'Delete',
+                                      title: 'Archive Team Entry?',
+                                      message: 'Archive "${r.teamName}" from this tournament? It will be hidden but retained for audit.',
+                                      confirmLabel: 'Archive',
                                       isDanger: true,
                                     );
                                     if (!okConfirm) return;
                                     await SupabaseService.instance.deleteRegistration(r.id);
-                                    _snack('Team registration removed');
+                                    _snack('Team registration archived');
                                     _load(silent: true);
                                   },
-                                  icon: const Icon(Icons.delete_outline, color: AppColors.danger, size: 20),
+                                  icon: const Icon(Icons.archive_outlined, color: AppColors.danger, size: 20),
                                 ),
                               ],
                             ),
@@ -1492,18 +1616,18 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                             onPressed: () async {
                               final okConfirm = await showConfirmDialog(
                                 context,
-                                title: 'Delete Fixture?',
-                                message: 'Delete "${m.teamAName} vs ${m.teamBName}" permanently?',
-                                confirmLabel: 'Delete',
+                                title: 'Archive Fixture?',
+                                message: 'Archive "${m.teamAName} vs ${m.teamBName}"? It will be hidden from schedules but retained for audit.',
+                                confirmLabel: 'Archive',
                                 isDanger: true,
                               );
                               if (!okConfirm) return;
                               final ok = await SupabaseService.instance.deleteMatch(m.id);
-                              _snack(ok ? 'Fixture deleted!' : 'Could not delete fixture.');
+                              _snack(ok ? 'Fixture archived!' : 'Could not archive fixture.');
                               if (ok) _load(silent: true);
                             },
-                            icon: const Icon(Icons.delete_outline, size: 14),
-                            label: const Text('Delete'),
+                            icon: const Icon(Icons.archive_outlined, size: 14),
+                            label: const Text('Archive'),
                           ),
                           ElevatedButton.icon(
                             style: ElevatedButton.styleFrom(backgroundColor: AppColors.danger),
@@ -1690,16 +1814,16 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                           onPressed: () async {
                             final okConfirm = await showConfirmDialog(
                               context,
-                              title: 'Revoke Scorer Access?',
-                              message: 'Remove "${s.name}" (${s.username}) from Ground Scorers?',
-                              confirmLabel: 'Revoke',
+                              title: 'Archive Scorer Access?',
+                              message: 'Archive "${s.name}" (${s.username})? Their login stops working immediately and the record is retained for audit.',
+                              confirmLabel: 'Archive',
                               isDanger: true,
                             );
                             if (!okConfirm) return;
                             await SupabaseService.instance.deleteAccount(s.id);
                             _load(silent: true);
                           },
-                          child: const Text('Revoke', style: TextStyle(color: AppColors.danger)),
+                          child: const Text('Archive', style: TextStyle(color: AppColors.danger)),
                         ),
                       ],
                     ),

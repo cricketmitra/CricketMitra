@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getServerSession } from '../../../../lib/serverSession';
-import { adminHeaders, getSupabaseAdminConfig, readSupabaseError, serverError } from '../../../../lib/apiAuth';
+import { adminHeaders, getSupabaseAdminConfig, readSupabaseError, serverError, authorizeRequest } from '../../../../lib/apiAuth';
 
 function extractVideoId(url?: string | null): string {
   if (!url) return '';
@@ -10,10 +9,9 @@ function extractVideoId(url?: string | null): string {
 
 export async function POST(req: Request) {
   try {
-    const session = getServerSession(req);
-    if (!session || !['admin', 'organizer', 'scorer'].includes(session.role)) {
-      return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
-    }
+    const auth = await authorizeRequest(req, { roles: ['admin', 'organizer', 'scorer'] });
+    if ('response' in auth) return auth.response;
+    const session = auth.session;
     const body = await req.json().catch(() => null);
     if (!body || typeof body !== 'object') {
       return NextResponse.json({ success: false, error: 'Invalid JSON body' }, { status: 400 });
@@ -40,7 +38,7 @@ export async function POST(req: Request) {
       const matchRow = Array.isArray(mRows) ? mRows[0] : null;
       if (!matchRow) return NextResponse.json({ success: false, error: 'Match not found' }, { status: 404 });
       if (session.role !== 'admin') {
-        if (session.role === 'scorer' && matchRow.scorer_id && matchRow.scorer_id !== session.sub) {
+        if (session.role === 'scorer' && matchRow.scorer_id !== session.sub) {
           return NextResponse.json({ success: false, error: 'You can only stop broadcasts for assigned matches' }, { status: 403 });
         }
         if (session.role === 'organizer') {
@@ -108,7 +106,7 @@ export async function POST(req: Request) {
           action: 'YOUTUBE_BROADCAST_STOPPED',
           entity_type: 'match',
           entity_id: matchId || broadcastId,
-          metadata: {
+          details: {
             broadcastId,
             stoppedBy: session.username,
             role: session.role,

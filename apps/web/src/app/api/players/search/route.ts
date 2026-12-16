@@ -68,11 +68,11 @@ export async function GET(req: Request) {
     const url = new URL(req.url);
     const rawQ = (url.searchParams.get('q') || '').trim().slice(0, 80);
     const select = 'id,full_name,slug,batting_style,bowling_style,playing_role,city,matches,innings,runs,highest_score,batting_average,batting_strike_rate,fifties,hundreds,fours,sixes,wickets,overs_bowled,runs_conceded,bowling_average,bowling_economy,best_bowling_figures,catches,run_outs,stumpings,teams_played_for,venues_played_at,created_at,updated_at';
-    let query = `${cfg.url}/rest/v1/players?select=${select}&limit=15`;
+    let query = `${cfg.url}/rest/v1/players?select=${select}&archived_at=is.null&limit=15`;
     if (rawQ) {
       const safe = encodeURIComponent(rawQ.replace(/[(),*]/g, ' ').trim());
       if (!safe) return NextResponse.json({ success: true, data: [] });
-      query = `${cfg.url}/rest/v1/players?select=${select}&or=(full_name.ilike.*${safe}*,city.ilike.*${safe}*)&limit=15`;
+      query = `${cfg.url}/rest/v1/players?select=${select}&archived_at=is.null&or=(full_name.ilike.*${safe}*,city.ilike.*${safe}*)&limit=15`;
     } else {
       query += '&order=runs.desc';
     }

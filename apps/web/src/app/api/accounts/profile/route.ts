@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { hashPasswordSha256, verifyPasswordHash } from '@cricketmitra/shared';
-import { getServerSession } from '../../../../lib/serverSession';
-import { adminHeaders, getSupabaseAdminConfig, readSupabaseError, serverError } from '../../../../lib/apiAuth';
+import { adminHeaders, authorizeRequest, getSupabaseAdminConfig, readSupabaseError, serverError } from '../../../../lib/apiAuth';
 
 async function loadOwnAccount(cfg: { url: string; key: string }, id: string, role: string) {
   if (role === 'admin') return null;
@@ -16,8 +15,9 @@ async function loadOwnAccount(cfg: { url: string; key: string }, id: string, rol
 
 export async function GET(req: Request) {
   try {
-    const session = getServerSession(req);
-    if (!session) return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
+    const auth = await authorizeRequest(req);
+    if ('response' in auth) return auth.response;
+    const session = auth.session;
     const cfg = getSupabaseAdminConfig();
     if (!cfg) return NextResponse.json({ success: false, error: 'Database not configured' }, { status: 500 });
     const row = await loadOwnAccount(cfg, session.sub, session.role);
@@ -51,8 +51,9 @@ export async function GET(req: Request) {
 
 export async function PATCH(req: Request) {
   try {
-    const session = getServerSession(req);
-    if (!session) return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
+    const auth = await authorizeRequest(req);
+    if ('response' in auth) return auth.response;
+    const session = auth.session;
     const cfg = getSupabaseAdminConfig();
     if (!cfg) return NextResponse.json({ success: false, error: 'Database not configured' }, { status: 500 });
     const body = await req.json().catch(() => null);
@@ -97,8 +98,9 @@ export async function PATCH(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    const session = getServerSession(req);
-    if (!session) return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
+    const auth = await authorizeRequest(req);
+    if ('response' in auth) return auth.response;
+    const session = auth.session;
     const cfg = getSupabaseAdminConfig();
     if (!cfg) return NextResponse.json({ success: false, error: 'Database not configured' }, { status: 500 });
     const body = await req.json().catch(() => null);

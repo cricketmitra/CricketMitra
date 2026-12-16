@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
       res = await fetch(
         `${cfg.url}/rest/v1/organizer_managed_accounts?id=eq.${encodeURIComponent(
           session.sub
-        )}&select=id,name,username,role,phone,tournament_name,assigned_match,avatar_url,status&limit=1`,
+        )}&select=id,name,username,role,phone,tournament_name,assigned_match,avatar_url,status,archived_at&limit=1`,
         { headers: adminHeaders(cfg), cache: 'no-store' }
       );
     } catch (err: unknown) {
@@ -50,7 +50,7 @@ export async function GET(req: NextRequest) {
     const profileRow = rows[0] as Record<string, any>;
     profile = profileRow;
     const status = String(profileRow.status || 'active').toLowerCase();
-    if (['disabled', 'suspended', 'deactivated'].includes(status)) {
+    if (['disabled', 'suspended', 'deactivated'].includes(status) || profileRow.archived_at) {
       return NextResponse.json(
         { success: false, authenticated: false, error: 'Account is disabled' },
         { status: 403 }

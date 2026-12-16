@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getServerSession } from '../../../../lib/serverSession';
 import { hashPasswordSha256 } from '../../../../shared/validation/passwordHash';
 import { sendEmailViaGoogleAppsScript } from '../../../../lib/notificationEngine';
-import { adminHeaders, getSupabaseAdminConfig, readSupabaseError, serverError } from '../../../../lib/apiAuth';
+import { adminHeaders, authorizeRequest, getSupabaseAdminConfig, readSupabaseError, serverError } from '../../../../lib/apiAuth';
 import { getSiteUrl } from '../../../../lib/siteConfig';
 
 const CORS = {
@@ -12,6 +11,8 @@ const CORS = {
 
 const SAFE_COLUMNS =
   'id,organizer_id,organizer_name,tournament_id,tournament_name,role,name,username,phone,assigned_match,status,created_at,updated_at,avatar_url';
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function cors(req: NextRequest) {
   const origin = req.headers.get('origin') || '';
@@ -26,17 +27,40 @@ function authError(req: NextRequest, status: number, error: string) {
   return NextResponse.json({ success: false, error }, { status, headers: cors(req) });
 }
 
+async function auditAccount(
+  cfg: { url: string; key: string },
+  session: { sub: string; username: string; role: string },
+  action: string,
+  entityId: string,
+  details: Record<string, unknown>
+) {
+  try {
+    const res = await fetch(`${cfg.url}/rest/v1/audit_logs`, {
+      method: 'POST',
+      headers: adminHeaders(cfg, { 'Content-Type': 'application/json', Prefer: 'return=minimal' }),
+      body: JSON.stringify({
+        user_id: UUID_RE.test(session.sub) ? session.sub : null,
+        action,
+        entity_type: 'organizer_managed_accounts',
+        entity_id: entityId,
+        details: { actor: session.username, role: session.role, ...details },
+      }),
+    });
+    if (!res.ok) console.error('[accounts/manage] audit write failed', action, res.status);
+  } catch (err: unknown) {
+    console.error('[accounts/manage] audit write failed', action, err instanceof Error ? err.message : 'unknown');
+  }
+}
+
 export async function OPTIONS(req: NextRequest) {
   return new NextResponse(null, { status: 204, headers: cors(req) });
 }
 
 export async function GET(req: NextRequest) {
   try {
-    const session = getServerSession(req);
-    if (!session) return authError(req, 401, 'Authentication required');
-    if (!['admin', 'organizer'].includes(session.role)) {
-      return authError(req, 403, 'Only administrators and organizers can view managed accounts');
-    }
+    const auth = await authorizeRequest(req, { roles: ['admin', 'organizer'] });
+    if ('response' in auth) return auth.response;
+    const session = auth.session;
     const cfg = getSupabaseAdminConfig();
     if (!cfg) return authError(req, 500, 'Supabase service role not configured');
 
@@ -45,7 +69,7 @@ export async function GET(req: NextRequest) {
         ? ''
         : `&organizer_id=eq.${encodeURIComponent(session.sub)}`;
     const res = await fetch(
-      `${cfg.url}/rest/v1/organizer_managed_accounts?select=${SAFE_COLUMNS}${filter}&order=created_at.desc`,
+      `${cfg.url}/rest/v1/organizer_managed_accounts?select=${SAFE_COLUMNS}&archived_at=is.null${filter}&order=created_at.desc`,
       { headers: adminHeaders(cfg), cache: 'no-store' }
     );
     if (!res.ok) return authError(req, 502, await readSupabaseError(res, 'accounts/manage GET'));
@@ -58,12 +82,9 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const session = getServerSession(req);
-    if (!session) return authError(req, 401, 'Authentication required');
-    if (!['admin', 'organizer'].includes(session.role)) {
-      return authError(req, 403, 'Only administrators and organizers can manage ground scorers');
-    }
-
+    const auth = await authorizeRequest(req, { roles: ['admin', 'organizer'] });
+    if ('response' in auth) return auth.response;
+    const session = auth.session;
     const cfg = getSupabaseAdminConfig();
     if (!cfg) return authError(req, 500, 'Supabase service role not configured');
 
@@ -96,6 +117,15 @@ export async function POST(req: NextRequest) {
       if (!/^[a-z0-9@._+-]+$/.test(username)) {
         return authError(req, 400, 'Invalid username format');
       }
+      const organizerId =
+        session.role === 'admin'
+          ? body.organizerId
+            ? String(body.organizerId).trim()
+            : null
+          : session.sub;
+      if (organizerId && !UUID_RE.test(organizerId)) {
+        return authError(req, 400, 'Invalid organizer id');
+      }
 
       const res = await fetch(
         `${cfg.url}/rest/v1/organizer_managed_accounts?select=${SAFE_COLUMNS}`,
@@ -103,7 +133,7 @@ export async function POST(req: NextRequest) {
           method: 'POST',
           headers,
           body: JSON.stringify({
-            organizer_id: session.role === 'admin' ? body.organizerId || null : session.sub,
+            organizer_id: organizerId,
             organizer_name: session.username,
             role,
             name,
@@ -119,13 +149,22 @@ export async function POST(req: NextRequest) {
       if (!res.ok) return authError(req, res.status === 409 ? 409 : 502, await readSupabaseError(res, 'accounts/manage create'));
       const rows = await res.json();
       const created = Array.isArray(rows) ? rows[0] : rows;
+      if (created?.id) {
+        await auditAccount(cfg, session, 'ACCOUNT_CREATED', String(created.id), {
+          role,
+          username,
+          organizerId,
+        });
+      }
       if (role === 'scorer' && username.includes('@')) {
         sendEmailViaGoogleAppsScript({
           to: username,
           subject: `Scorer Access Assigned: ${tournamentName}`,
           title: 'Official Ground Scorer Access Granted',
-          message: `Hello ${name},\n\nYou have been assigned as an Official Ground Scorer for "${tournamentName}" on CricketMitra.\n\nLogin ID: ${username}\nDownload the CricketMitra Android App to score matches ball-by-ball and launch the Live Overlay.`,
+          message: `Hello ${name},\n\nYou have been assigned as an Official Ground Scorer for "${tournamentName}" on CricketMitra.`,
           matchUrl: `${getSiteUrl()}/download`,
+          templateId: 'welcome',
+          templateData: { name, role: 'scorer', tournamentName },
         }).catch((mailErr) => {
           console.error('[accounts/manage] scorer welcome email failed', mailErr instanceof Error ? mailErr.message : 'unknown');
         });
@@ -133,20 +172,19 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: true, data: created }, { headers: cors(req) });
     }
 
-    if (!id) return authError(req, 400, 'Account id is required');
+    if (!id || !UUID_RE.test(id)) return authError(req, 400, 'Valid account id is required');
 
-    // Verify ownership before any mutation for non-admin roles.
-    if (session.role !== 'admin') {
-      const checkRes = await fetch(
-        `${cfg.url}/rest/v1/organizer_managed_accounts?id=eq.${encodeURIComponent(id)}&select=id,organizer_id,role&limit=1`,
-        { headers: adminHeaders(cfg), cache: 'no-store' }
-      );
-      if (!checkRes.ok) return authError(req, 502, await readSupabaseError(checkRes, 'accounts/manage ownership'));
-      const rows = await checkRes.json();
-      const row = Array.isArray(rows) ? rows[0] : null;
-      if (!row || row.organizer_id !== session.sub || row.role !== 'scorer') {
-        return authError(req, 403, 'You can only manage scorers you created');
-      }
+    // Verify ownership before any mutation for non-admin roles and capture prior state for audit.
+    const existingRes = await fetch(
+      `${cfg.url}/rest/v1/organizer_managed_accounts?id=eq.${encodeURIComponent(id)}&select=id,organizer_id,role,status,username&limit=1`,
+      { headers: adminHeaders(cfg), cache: 'no-store' }
+    );
+    if (!existingRes.ok) return authError(req, 502, await readSupabaseError(existingRes, 'accounts/manage ownership'));
+    const existingRows = await existingRes.json();
+    const existing = Array.isArray(existingRows) ? existingRows[0] : null;
+    if (!existing) return authError(req, 404, 'Account not found');
+    if (session.role !== 'admin' && (existing.organizer_id !== session.sub || existing.role !== 'scorer')) {
+      return authError(req, 403, 'You can only manage scorers you created');
     }
 
     if (action === 'status') {
@@ -159,6 +197,11 @@ export async function POST(req: NextRequest) {
         { method: 'PATCH', headers, body: JSON.stringify({ status, updated_at: new Date().toISOString() }) }
       );
       if (!res.ok) return authError(req, 502, await readSupabaseError(res, 'accounts/manage status'));
+      await auditAccount(cfg, session, 'ACCOUNT_STATUS_CHANGED', id, {
+        previousStatus: existing.status || null,
+        status,
+        username: existing.username || null,
+      });
       return NextResponse.json({ success: true }, { headers: cors(req) });
     }
 
@@ -173,16 +216,34 @@ export async function POST(req: NextRequest) {
         { method: 'PATCH', headers, body: JSON.stringify({ role, updated_at: new Date().toISOString() }) }
       );
       if (!res.ok) return authError(req, 502, await readSupabaseError(res, 'accounts/manage role'));
+      await auditAccount(cfg, session, 'ACCOUNT_ROLE_CHANGED', id, {
+        previousRole: existing.role || null,
+        role,
+        username: existing.username || null,
+      });
       return NextResponse.json({ success: true }, { headers: cors(req) });
     }
 
     if (action === 'delete') {
+      // Archive-first: retain the account row and revoke access by disabling it.
       const res = await fetch(
         `${cfg.url}/rest/v1/organizer_managed_accounts?id=eq.${encodeURIComponent(id)}`,
-        { method: 'DELETE', headers: adminHeaders(cfg) }
+        {
+          method: 'PATCH',
+          headers,
+          body: JSON.stringify({
+            status: 'disabled',
+            archived_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          }),
+        }
       );
-      if (!res.ok) return authError(req, 502, await readSupabaseError(res, 'accounts/manage delete'));
-      return NextResponse.json({ success: true }, { headers: cors(req) });
+      if (!res.ok) return authError(req, 502, await readSupabaseError(res, 'accounts/manage archive'));
+      await auditAccount(cfg, session, 'ACCOUNT_ARCHIVED', id, {
+        username: existing.username || null,
+        previousRole: existing.role || null,
+      });
+      return NextResponse.json({ success: true, archived: true }, { headers: cors(req) });
     }
 
     return authError(req, 400, 'Unsupported account action');

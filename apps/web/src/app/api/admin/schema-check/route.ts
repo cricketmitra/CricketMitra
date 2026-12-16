@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { adminHeaders, getSupabaseAdminConfig, isAdminOrServerSecret } from '@/lib/apiAuth';
+import { adminHeaders, getSupabaseAdminConfig, isAdminOrServerSecretVerified } from '@/lib/apiAuth';
 
 const REQUIRED_TABLES = [
   'tournaments',
@@ -48,7 +48,7 @@ const REQUIRED_TABLES = [
 ];
 
 export async function GET(req: Request) {
-  if (!isAdminOrServerSecret(req)) {
+  if (!(await isAdminOrServerSecretVerified(req))) {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
   }
   const cfg = getSupabaseAdminConfig();

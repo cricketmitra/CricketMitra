@@ -11,7 +11,7 @@ export async function GET() {
       return NextResponse.json({ success: false, error: 'Service unavailable' }, { status: 500 });
     }
     const res = await fetch(
-      `${cfg.url}/rest/v1/tournament_registrations?select=id,tournament_id,team_name,logo_url,city_village,squad,status,created_at&status=eq.approved&order=created_at.desc&limit=1000`,
+      `${cfg.url}/rest/v1/tournament_registrations?select=id,tournament_id,team_name,logo_url,city_village,squad,status,created_at&status=eq.approved&archived_at=is.null&order=created_at.desc&limit=1000`,
       { headers: adminHeaders(cfg), cache: 'no-store' }
     );
     if (!res.ok) {

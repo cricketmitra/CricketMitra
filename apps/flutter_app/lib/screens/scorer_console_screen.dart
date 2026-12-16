@@ -14,8 +14,13 @@ import 'youtube_live_camera_screen.dart';
 
 class ScorerConsoleScreen extends StatefulWidget {
   final MatchModel? initialMatch;
+  final String initialSection;
 
-  const ScorerConsoleScreen({super.key, this.initialMatch});
+  const ScorerConsoleScreen({
+    super.key,
+    this.initialMatch,
+    this.initialSection = 'assigned',
+  });
 
   @override
   State<ScorerConsoleScreen> createState() => _ScorerConsoleScreenState();
@@ -87,11 +92,52 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       SupabaseService.instance.fetchRegistrations(),
     ]);
     if (!mounted) return;
+    final user = AuthService.instance.user;
+    final allMatches = res[0] as List<MatchModel>;
+    // Scorers only ever see matches explicitly assigned to their account.
+    // Unassigned matches fail closed, matching `/api/scoring` authorization.
+    final scopedMatches = user.role == UserRole.scorer
+        ? allMatches.where((m) => m.scorerId.isNotEmpty && m.scorerId == user.id).toList()
+        : allMatches;
     setState(() {
-      _matches = res[0] as List<MatchModel>;
+      _matches = scopedMatches;
       _regs = res[1] as List<RegistrationModel>;
       _loading = false;
     });
+  }
+
+  bool _isLiveStatus(String raw) {
+    final s = raw.toLowerCase();
+    return s == 'live' || s == 'in_progress' || s == 'toss' || s == 'innings_break' || s == 'super_over';
+  }
+
+  List<MatchModel> _visibleMatches() {
+    switch (widget.initialSection) {
+      case 'upcoming':
+        return _matches.where((m) {
+          final s = m.status.toLowerCase();
+          return s == 'scheduled' || s == 'upcoming';
+        }).toList();
+      case 'live':
+        return _matches.where((m) => _isLiveStatus(m.status)).toList();
+      case 'results':
+        return _matches.where((m) => m.status.toLowerCase() == 'completed').toList();
+      default:
+        return _matches;
+    }
+  }
+
+  String _emptyListLabel() {
+    switch (widget.initialSection) {
+      case 'upcoming':
+        return 'No upcoming matches are assigned to you.';
+      case 'live':
+        return 'No live matches are assigned to you right now.';
+      case 'results':
+        return 'No completed assigned matches yet.';
+      default:
+        return 'No matches are assigned to your scorer account yet. Contact the organizer/admin for assignment.';
+    }
   }
 
   List<String> _matchSquadNames() {
@@ -273,6 +319,13 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
 
   Future<void> _openMatch(MatchModel m) async {
     if (!mounted) return;
+    final user = AuthService.instance.user;
+    if (user.role == UserRole.scorer && (m.scorerId.isEmpty || m.scorerId != user.id)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('You can only score matches assigned to your account.')),
+      );
+      return;
+    }
     setState(() {
       _active = m;
       _runs = m.runs;
@@ -2069,36 +2122,57 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       );
     }
 
+    final visibleMatches = _visibleMatches();
     return RefreshIndicator(
       onRefresh: _load,
       child: _loading && _matches.isEmpty
           ? const BoxySkeletonList()
           : ListView(
               padding: const EdgeInsets.all(16),
-              children: _matches.isEmpty
-                  ? [
-                      const Card(
-                        child: Padding(
-                          padding: EdgeInsets.all(18),
-                          child: Text('No assigned matches yet.', style: TextStyle(color: AppColors.textMuted)),
-                        ),
-                      ),
-                    ]
-                  : _matches
-                      .map(
-                        (m) => Card(
-                          margin: const EdgeInsets.only(bottom: 10),
-                          child: ListTile(
-                            title: Text('${m.teamAName} vs ${m.teamBName}', style: const TextStyle(fontWeight: FontWeight.w800)),
-                            subtitle: Text('${m.venue} • ${m.overs} Ov', style: const TextStyle(fontSize: 11)),
-                            trailing: ElevatedButton(
-                              onPressed: () => _openMatch(m),
-                              child: const Text('Score'),
-                            ),
+              children: [
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.assignment_ind_outlined, size: 18, color: AppColors.emerald),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Only matches assigned to your scorer account are shown. Manual physical toss is required before scoring.',
+                            style: TextStyle(fontSize: 11, color: adaptiveMuted(context)),
                           ),
                         ),
-                      )
-                      .toList(),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                if (visibleMatches.isEmpty)
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(18),
+                      child: Text(_emptyListLabel(), style: TextStyle(color: adaptiveMuted(context))),
+                    ),
+                  )
+                else
+                  ...visibleMatches.map(
+                    (m) => Card(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      child: ListTile(
+                        title: Text('${m.teamAName} vs ${m.teamBName}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                        subtitle: Text(
+                          '${m.venue} • ${m.overs} Ov • ${m.status.replaceAll('_', ' ').toUpperCase()}',
+                          style: const TextStyle(fontSize: 11),
+                        ),
+                        trailing: ElevatedButton(
+                          onPressed: m.status.toLowerCase() == 'completed' ? null : () => _openMatch(m),
+                          child: Text(m.status.toLowerCase() == 'completed' ? 'Completed' : 'Score'),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
     );
   }

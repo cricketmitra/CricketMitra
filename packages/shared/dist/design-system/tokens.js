@@ -3,7 +3,7 @@
  * CricketMitra – Unified Design System Tokens (Web & React Native)
  */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.ICON_SIZES = exports.TYPOGRAPHY = exports.RADIUS = exports.SPACING = exports.STATUS_COLORS = exports.DESIGN_COLORS = void 0;
+exports.NOTIFICATION_JOB_STATUSES = exports.SEMANTIC_THEME = exports.ICON_SIZES = exports.TYPOGRAPHY = exports.RADIUS = exports.SPACING = exports.STATUS_COLORS = exports.DESIGN_COLORS = void 0;
 exports.DESIGN_COLORS = {
     deepEmerald: '#102D24',
     actionGreen: '#16A36A',
@@ -63,4 +63,63 @@ exports.ICON_SIZES = {
     md: 18,
     lg: 22,
 };
+/**
+ * Semantic theme tokens shared by web CSS variables and Flutter ThemeData.
+ * Components must consume semantic roles (surface, text, border, status)
+ * rather than scattering raw hex values.
+ */
+exports.SEMANTIC_THEME = {
+    light: {
+        background: '#F4F7F5',
+        surface: '#FFFFFF',
+        surfaceMuted: '#F8FAFC',
+        textPrimary: '#0F1F17',
+        textSecondary: '#475569',
+        textMuted: '#64748B',
+        border: '#E2E8F0',
+        brand: '#102D24',
+        action: '#16A36A',
+        actionContrast: '#FFFFFF',
+        accent: '#F4B942',
+        danger: '#DC2626',
+        warning: '#B45309',
+        info: '#0369A1',
+        successBg: '#ECFDF5',
+        dangerBg: '#FEE2E2',
+        warningBg: '#FEF3C7',
+        infoBg: '#E0F2FE',
+    },
+    dark: {
+        background: '#07140F',
+        surface: '#0E241C',
+        surfaceMuted: '#102D24',
+        textPrimary: '#F1F5F3',
+        textSecondary: '#C7D8D0',
+        textMuted: '#94B0A4',
+        border: '#1E4438',
+        brand: '#091A13',
+        action: '#22C58B',
+        actionContrast: '#04150F',
+        accent: '#F4B942',
+        danger: '#F87171',
+        warning: '#FBBF24',
+        info: '#38BDF8',
+        successBg: '#0F3A2A',
+        dangerBg: '#3B1717',
+        warningBg: '#3A2A0A',
+        infoBg: '#0C2C3D',
+    },
+};
+exports.NOTIFICATION_JOB_STATUSES = [
+    'queued',
+    'pending',
+    'processing',
+    'retrying',
+    'sent',
+    'delivered',
+    'read',
+    'failed',
+    'cancelled',
+    'opted_out',
+];
 //# sourceMappingURL=tokens.js.map

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import '../styles/globals.css';
 import { LanguageProvider } from '../lib/languageContext';
 import { BrandingProvider } from '../lib/brandingContext';
+import { ThemeProvider } from '../lib/themeContext';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import { PWAInstallPrompt } from '../components/PWAInstallPrompt';
@@ -52,6 +53,8 @@ export const metadata: Metadata = {
   },
 };
 
+const themeBootScript = `(function(){try{var m=localStorage.getItem('cm_theme_mode');var t=(m==='light'||m==='dark')?m:(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.dataset.theme=t;document.documentElement.style.colorScheme=t;}catch(e){document.documentElement.dataset.theme='light';}})();`;
+
 export default function RootLayout({
   children,
 }: {
@@ -59,15 +62,20 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className="h-full" suppressHydrationWarning>
-      <body className="bg-[#F4F7F5] text-[#0F1F17] flex flex-col min-h-screen overflow-x-hidden selection:bg-emerald-200 selection:text-emerald-950">
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
+      </head>
+      <body className="bg-[var(--background)] text-[var(--text-primary)] flex flex-col min-h-screen overflow-x-hidden">
         <BrandingProvider>
-          <LanguageProvider>
-            <Navbar />
-            <main className="flex-grow pb-20 md:pb-0">{children}</main>
-            <Footer />
-            <PWAInstallPrompt />
-            <GlobalToastHost />
-          </LanguageProvider>
+          <ThemeProvider>
+            <LanguageProvider>
+              <Navbar />
+              <main className="flex-grow pb-20 lg:pb-0">{children}</main>
+              <Footer />
+              <PWAInstallPrompt />
+              <GlobalToastHost />
+            </LanguageProvider>
+          </ThemeProvider>
         </BrandingProvider>
       </body>
     </html>

@@ -1,15 +1,13 @@
 import { NextResponse } from 'next/server';
-import { getServerSession } from '../../../../lib/serverSession';
-import { adminHeaders, getSupabaseAdminConfig, readSupabaseError, serverError } from '../../../../lib/apiAuth';
+import { adminHeaders, getSupabaseAdminConfig, readSupabaseError, serverError, authorizeRequest } from '../../../../lib/apiAuth';
 
 const MAX_THUMBNAIL_BYTES = 2 * 1024 * 1024;
 
 export async function POST(req: Request) {
   try {
-    const session = getServerSession(req);
-    if (!session || !['admin', 'organizer', 'scorer'].includes(session.role)) {
-      return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
-    }
+    const auth = await authorizeRequest(req, { roles: ['admin', 'organizer', 'scorer'] });
+    if ('response' in auth) return auth.response;
+    const session = auth.session;
     const body = await req.json().catch(() => null);
     if (!body || typeof body !== 'object') {
       return NextResponse.json({ success: false, error: 'Invalid JSON body' }, { status: 400 });

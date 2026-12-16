@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { sendEmailViaGoogleAppsScript } from '@/lib/notificationEngine';
-import { getSupabaseAdminConfig, adminHeaders, hasValidServerSecret, isCronOrAdmin, serverError } from '@/lib/apiAuth';
+import { getSupabaseAdminConfig, adminHeaders, isCronOrAdminVerified, serverError } from '@/lib/apiAuth';
 import { getSiteUrl } from '@/lib/siteConfig';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -18,7 +18,7 @@ function safeMatchUrl(raw: unknown): string {
  */
 export async function GET(req: Request) {
   try {
-    if (!isCronOrAdmin(req)) {
+    if (!(await isCronOrAdminVerified(req))) {
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
     }
     const cfg = getSupabaseAdminConfig();
@@ -58,7 +58,7 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    if (!isCronOrAdmin(req)) {
+    if (!(await isCronOrAdminVerified(req))) {
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
     }
 
@@ -92,6 +92,13 @@ export async function POST(req: Request) {
           title: `Match Starting Soon: ${matchTitle}`,
           message: `Hello Captain / Scorer,\n\nYour match "${matchTitle}" at ${venue} is scheduled to begin (${startTime}).\n\nPlease ensure your Playing XI and toss readiness at the ground 30 minutes before start time.`,
           matchUrl,
+          templateId: 'match_reminder',
+          templateData: {
+            name: 'Captain / Scorer',
+            teamA: matchTitle,
+            teamB: venue,
+            matchDate: startTime,
+          },
         })
       )
     );

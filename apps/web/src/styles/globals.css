@@ -2,17 +2,61 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
+:root,
+:root[data-theme='light'] {
+  color-scheme: light;
   --background: #F4F7F5;
   --foreground: #0F1F17;
+  --surface: #FFFFFF;
+  --surface-muted: #F8FAFC;
+  --text-primary: #0F1F17;
+  --text-secondary: #475569;
+  --text-muted: #64748B;
+  --border: #E2E8F0;
   --brand-emerald-dark: #091E16;
   --brand-emerald: #102D24;
   --brand-action: #16A36A;
   --brand-action-hover: #128254;
   --brand-gold: #F4B942;
-  --brand-gold-hover: #e5a72e;
+  --brand-gold-hover: #E5A72E;
   --brand-surface: #FFFFFF;
   --brand-border: #E2E8F0;
+  --danger: #DC2626;
+  --warning: #B45309;
+  --info: #0369A1;
+  --success-bg: #ECFDF5;
+  --danger-bg: #FEE2E2;
+  --warning-bg: #FEF3C7;
+  --info-bg: #E0F2FE;
+  --overlay-card: rgba(255, 255, 255, 0.06);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --background: #07140F;
+  --foreground: #F1F5F3;
+  --surface: #0E241C;
+  --surface-muted: #102D24;
+  --text-primary: #F1F5F3;
+  --text-secondary: #C7D8D0;
+  --text-muted: #94B0A4;
+  --border: #1E4438;
+  --brand-emerald-dark: #07140F;
+  --brand-emerald: #091A13;
+  --brand-action: #22C58B;
+  --brand-action-hover: #1BA877;
+  --brand-gold: #F4B942;
+  --brand-gold-hover: #D9A233;
+  --brand-surface: #0E241C;
+  --brand-border: #1E4438;
+  --danger: #F87171;
+  --warning: #FBBF24;
+  --info: #38BDF8;
+  --success-bg: #0F3A2A;
+  --danger-bg: #3B1717;
+  --warning-bg: #3A2A0A;
+  --info-bg: #0C2C3D;
+  --overlay-card: rgba(255, 255, 255, 0.04);
 }
 
 * {
@@ -24,13 +68,18 @@ html {
 }
 
 body {
-  color: var(--foreground);
+  color: var(--text-primary);
   background: var(--background);
   font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   min-height: 100vh;
   touch-action: manipulation;
+}
+
+::selection {
+  background: var(--brand-gold);
+  color: #102D24;
 }
 
 /* Hide scrollbar for Chrome, Safari and Opera */
@@ -40,8 +89,8 @@ body {
 
 /* Hide scrollbar for IE, Edge and Firefox */
 .no-scrollbar {
-  -ms-overflow-style: none;  /* IE and Edge */
-  scrollbar-width: none;  /* Firefox */
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 /* Safe Area Insets for Modern Mobile Notches & Navigation Bars */
@@ -74,3 +123,27 @@ body {
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.03em;
 }
+
+/* Temporary dark-theme bridge for legacy screens still migrating to semantic tokens. */
+html[data-theme='dark'] .bg-white { background-color: var(--surface) !important; }
+html[data-theme='dark'] .bg-slate-50 { background-color: var(--surface-muted) !important; }
+html[data-theme='dark'] .bg-slate-100 { background-color: #12281F !important; }
+html[data-theme='dark'] .border-slate-100,
+html[data-theme='dark'] .border-slate-200,
+html[data-theme='dark'] .border-slate-300 { border-color: var(--border) !important; }
+html[data-theme='dark'] .text-slate-900,
+html[data-theme='dark'] .text-slate-800,
+html[data-theme='dark'] .text-slate-700 { color: var(--text-primary) !important; }
+html[data-theme='dark'] .text-slate-600,
+html[data-theme='dark'] .text-slate-500 { color: var(--text-secondary) !important; }
+html[data-theme='dark'] .text-slate-400 { color: var(--text-muted) !important; }
+html[data-theme='dark'] .bg-emerald-50 { background-color: var(--success-bg) !important; }
+html[data-theme='dark'] .bg-amber-50,
+html[data-theme='dark'] .bg-amber-100 { background-color: var(--warning-bg) !important; }
+html[data-theme='dark'] .text-amber-950,
+html[data-theme='dark'] .text-amber-800 { color: #FDE68A !important; }
+html[data-theme='dark'] .bg-red-50 { background-color: var(--danger-bg) !important; }
+html[data-theme='dark'] .text-red-700,
+html[data-theme='dark'] .text-red-600 { color: var(--danger) !important; }
+html[data-theme='dark'] .bg-blue-50 { background-color: var(--info-bg) !important; }
+html[data-theme='dark'] .text-blue-700 { color: var(--info) !important; }

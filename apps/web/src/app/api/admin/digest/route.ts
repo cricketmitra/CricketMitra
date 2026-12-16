@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { formatDateTimeDMY } from '@/lib/dateUtils';
-import { getSupabaseAdminConfig, adminHeaders, isCronOrAdmin, serverError } from '@/lib/apiAuth';
-import { getAdminNotificationEmail } from '@/lib/siteConfig';
+import { getSupabaseAdminConfig, adminHeaders, isCronOrAdminVerified, serverError } from '@/lib/apiAuth';
+import { getAdminNotificationEmail, getSiteUrl } from '@/lib/siteConfig';
+import { sendEmailViaGoogleAppsScript } from '@/lib/notificationEngine';
 
 export async function GET(req: Request) {
   return POST(req);
@@ -9,7 +10,7 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    if (!isCronOrAdmin(req)) {
+    if (!(await isCronOrAdminVerified(req))) {
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
     }
     const cfg = getSupabaseAdminConfig();
@@ -20,10 +21,10 @@ export async function POST(req: Request) {
     const headers = adminHeaders(cfg, { 'Content-Type': 'application/json' });
 
     const [tournamentsRes, matchesRes, regsRes, accountsRes] = await Promise.all([
-      fetch(`${cfg.url}/rest/v1/tournaments?select=id,status`, { headers, cache: 'no-store' }),
-      fetch(`${cfg.url}/rest/v1/matches?select=id,status`, { headers, cache: 'no-store' }),
-      fetch(`${cfg.url}/rest/v1/tournament_registrations?select=id,payment_status`, { headers, cache: 'no-store' }),
-      fetch(`${cfg.url}/rest/v1/organizer_managed_accounts?select=id,status`, { headers, cache: 'no-store' }),
+      fetch(`${cfg.url}/rest/v1/tournaments?select=id,status&archived_at=is.null`, { headers, cache: 'no-store' }),
+      fetch(`${cfg.url}/rest/v1/matches?select=id,status&archived_at=is.null`, { headers, cache: 'no-store' }),
+      fetch(`${cfg.url}/rest/v1/tournament_registrations?select=id,payment_status&archived_at=is.null`, { headers, cache: 'no-store' }),
+      fetch(`${cfg.url}/rest/v1/organizer_managed_accounts?select=id,status&archived_at=is.null`, { headers, cache: 'no-store' }),
     ]);
 
     const failedSources = [
@@ -48,50 +49,37 @@ export async function POST(req: Request) {
     const liveMatches = Array.isArray(matches) ? matches.filter((m: any) => m.status === 'in_progress').length : 0;
     const pendingUtrs = Array.isArray(regs) ? regs.filter((r: any) => r.payment_status === 'pending').length : 0;
 
-    const scriptUrl = process.env.GOOGLE_APPS_SCRIPT_WEBHOOK_URL;
-    const scriptSecret = process.env.GOOGLE_APPS_SCRIPT_SECRET;
-    if (!scriptUrl || !scriptSecret) {
-      return NextResponse.json({
-        success: false,
-        error: 'Script.new webhook credentials missing.',
-      }, { status: 500 });
-    }
-
-    const html = `<div style="font-family:sans-serif;padding:20px;color:#0f172a">
-      <h2 style="color:#102D24">CricketMitra Daily Platform Health Digest</h2>
-      <p>Generated on ${formatDateTimeDMY(new Date())}</p>
-      <ul>
-        <li><strong>Total Tournaments:</strong> ${Array.isArray(tournaments) ? tournaments.length : 0}</li>
-        <li><strong>Total Matches:</strong> ${Array.isArray(matches) ? matches.length : 0} (${liveMatches} Live)</li>
-        <li><strong>Pending UTR Verifications:</strong> ${pendingUtrs}</li>
-        <li><strong>Official Accounts:</strong> ${Array.isArray(accounts) ? accounts.length : 0}</li>
-      </ul>
-    </div>`;
-
-    const mailRes = await fetch(scriptUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        secret: scriptSecret,
-        action: 'send_email',
-        to: getAdminNotificationEmail(),
-        subject: `CricketMitra Health Digest (${liveMatches} Live • ${pendingUtrs} Pending UTR)`,
-        html,
-      }),
+    const tournamentCount = Array.isArray(tournaments) ? tournaments.length : 0;
+    const matchCount = Array.isArray(matches) ? matches.length : 0;
+    const accountCount = Array.isArray(accounts) ? accounts.length : 0;
+    const mail = await sendEmailViaGoogleAppsScript({
+      to: getAdminNotificationEmail(),
+      subject: `CricketMitra Health Digest (${liveMatches} Live • ${pendingUtrs} Pending UTR)`,
+      title: 'Daily Platform Health Digest',
+      message: [
+        `Generated on ${formatDateTimeDMY(new Date())}`,
+        `Tournaments: ${tournamentCount}`,
+        `Matches: ${matchCount} (${liveMatches} live)`,
+        `Pending UTR verifications: ${pendingUtrs}`,
+        `Official accounts: ${accountCount}`,
+      ].join('\n\n'),
+      matchUrl: `${getSiteUrl()}/download`,
     });
-
-    if (!mailRes.ok) {
-      return NextResponse.json({ success: false, error: 'Script.new email dispatch failed' }, { status: 502 });
+    if (!mail.success) {
+      return NextResponse.json(
+        { success: false, error: mail.error || 'Digest email dispatch failed' },
+        { status: 502 }
+      );
     }
 
     return NextResponse.json({
       success: true,
       summary: {
-        tournaments: Array.isArray(tournaments) ? tournaments.length : 0,
-        matches: Array.isArray(matches) ? matches.length : 0,
+        tournaments: tournamentCount,
+        matches: matchCount,
         liveMatches,
         pendingUtrs,
-        accounts: Array.isArray(accounts) ? accounts.length : 0,
+        accounts: accountCount,
       },
     });
   } catch (err: unknown) {

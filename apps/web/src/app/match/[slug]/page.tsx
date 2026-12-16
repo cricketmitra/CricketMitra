@@ -53,6 +53,7 @@ export async function generateMetadata({
     const { data: tRow } = await supabase
       .from('tournaments')
       .select('banner_url, logo_url')
+      .is('archived_at', null)
       .eq('id', match.tournament_id)
       .limit(1)
       .single();

@@ -53,4 +53,53 @@ export declare const ICON_SIZES: {
     readonly md: 18;
     readonly lg: 22;
 };
+/**
+ * Semantic theme tokens shared by web CSS variables and Flutter ThemeData.
+ * Components must consume semantic roles (surface, text, border, status)
+ * rather than scattering raw hex values.
+ */
+export declare const SEMANTIC_THEME: {
+    readonly light: {
+        readonly background: "#F4F7F5";
+        readonly surface: "#FFFFFF";
+        readonly surfaceMuted: "#F8FAFC";
+        readonly textPrimary: "#0F1F17";
+        readonly textSecondary: "#475569";
+        readonly textMuted: "#64748B";
+        readonly border: "#E2E8F0";
+        readonly brand: "#102D24";
+        readonly action: "#16A36A";
+        readonly actionContrast: "#FFFFFF";
+        readonly accent: "#F4B942";
+        readonly danger: "#DC2626";
+        readonly warning: "#B45309";
+        readonly info: "#0369A1";
+        readonly successBg: "#ECFDF5";
+        readonly dangerBg: "#FEE2E2";
+        readonly warningBg: "#FEF3C7";
+        readonly infoBg: "#E0F2FE";
+    };
+    readonly dark: {
+        readonly background: "#07140F";
+        readonly surface: "#0E241C";
+        readonly surfaceMuted: "#102D24";
+        readonly textPrimary: "#F1F5F3";
+        readonly textSecondary: "#C7D8D0";
+        readonly textMuted: "#94B0A4";
+        readonly border: "#1E4438";
+        readonly brand: "#091A13";
+        readonly action: "#22C58B";
+        readonly actionContrast: "#04150F";
+        readonly accent: "#F4B942";
+        readonly danger: "#F87171";
+        readonly warning: "#FBBF24";
+        readonly info: "#38BDF8";
+        readonly successBg: "#0F3A2A";
+        readonly dangerBg: "#3B1717";
+        readonly warningBg: "#3A2A0A";
+        readonly infoBg: "#0C2C3D";
+    };
+};
+export type ThemeModePreference = 'system' | 'light' | 'dark';
+export declare const NOTIFICATION_JOB_STATUSES: readonly ["queued", "pending", "processing", "retrying", "sent", "delivered", "read", "failed", "cancelled", "opted_out"];
 //# sourceMappingURL=tokens.d.ts.map

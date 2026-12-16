@@ -23,6 +23,10 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
   List<TournamentModel> _tournaments = [];
   List<ManagedAccountModel> _accounts = [];
   List<MatchModel> _matches = [];
+  List<RegistrationModel> _registrations = [];
+  List<TeamModel> _teams = [];
+  List<PlayerModel> _players = [];
+  List<Map<String, dynamic>> _ledger = [];
   List<Map<String, dynamic>> _emailLogs = [];
   List<Map<String, dynamic>> _auditLogs = [];
   bool _ytLoading = false;
@@ -44,6 +48,10 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
       SupabaseService.instance.fetchMatches(),
       SupabaseService.instance.fetchEmailLogs(),
       SupabaseService.instance.fetchAuditLogs(),
+      SupabaseService.instance.fetchRegistrations(),
+      SupabaseService.instance.fetchTeams(),
+      SupabaseService.instance.fetchPlayers(),
+      SupabaseService.instance.fetchLedgerEntries(),
     ]);
     if (!mounted) return;
     setState(() {
@@ -52,6 +60,10 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
       _matches = res[2] as List<MatchModel>;
       _emailLogs = res[3] as List<Map<String, dynamic>>;
       _auditLogs = res[4] as List<Map<String, dynamic>>;
+      _registrations = res[5] as List<RegistrationModel>;
+      _teams = res[6] as List<TeamModel>;
+      _players = res[7] as List<PlayerModel>;
+      _ledger = res[8] as List<Map<String, dynamic>>;
       _loading = false;
     });
     _loadYouTubeStatus();
@@ -190,6 +202,26 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
     );
   }
 
+  int _registrationPaidCount() {
+    return _registrations.where((r) => r.status == 'approved' || r.amountPaid > 0).length;
+  }
+
+  Widget _sectionShell(String title, String subtitle, List<Widget> children) {
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text(title, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: adaptiveHeading(context))),
+          const SizedBox(height: 4),
+          Text(subtitle, style: TextStyle(fontSize: 12, color: adaptiveMuted(context))),
+          const SizedBox(height: 12),
+          ...children,
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_loading && _tournaments.isEmpty && _accounts.isEmpty) {
@@ -270,16 +302,16 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                           onPressed: () async {
                             final okConfirm = await showConfirmDialog(
                               context,
-                              title: 'Delete Tournament?',
-                              message: 'Permanently delete "${t.name}"?',
-                              confirmLabel: 'Delete',
+                              title: 'Archive Tournament?',
+                              message: 'Archive "${t.name}"? It will be hidden from public discovery but retained for audit.',
+                              confirmLabel: 'Archive',
                               isDanger: true,
                             );
                             if (!okConfirm) return;
                             await SupabaseService.instance.deleteTournament(t.id);
                             _load();
                           },
-                          child: const Text('Delete', style: TextStyle(color: AppColors.danger)),
+                          child: const Text('Archive', style: TextStyle(color: AppColors.danger)),
                         ),
                       ],
                     ),
@@ -381,16 +413,16 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                           onPressed: () async {
                             final okConfirm = await showConfirmDialog(
                               context,
-                              title: 'Delete Account?',
-                              message: 'Permanently delete "${acc.name}" (${acc.username})?',
-                              confirmLabel: 'Delete',
+                              title: 'Archive Account?',
+                              message: 'Archive "${acc.name}" (${acc.username})? Their login stops working immediately and the record is retained for audit.',
+                              confirmLabel: 'Archive',
                               isDanger: true,
                             );
                             if (!okConfirm) return;
                             await SupabaseService.instance.deleteAccount(acc.id);
                             _load();
                           },
-                          child: const Text('Delete', style: TextStyle(color: AppColors.danger)),
+                          child: const Text('Archive', style: TextStyle(color: AppColors.danger)),
                         ),
                       ],
                     ),
@@ -400,6 +432,285 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
             );
           },
         ),
+      );
+    }
+
+    if (widget.section == 'admin_matches') {
+      return _sectionShell(
+        'Matches',
+        '${_matches.length} matches across all tournaments. Archive hides a fixture while retaining history.',
+        _matches.isEmpty
+            ? const [Card(child: Padding(padding: EdgeInsets.all(14), child: Text('No matches scheduled yet.', style: TextStyle(fontSize: 12, color: AppColors.textMuted))))]
+            : _matches
+                .map((m) => Card(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('${m.teamAName} vs ${m.teamBName}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
+                                  const SizedBox(height: 2),
+                                  Text('${m.venue} • ${m.overs} Ov • ${m.status.replaceAll('_', ' ').toUpperCase()}', style: TextStyle(fontSize: 11, color: adaptiveMuted(context))),
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Archive Match',
+                              icon: const Icon(Icons.archive_outlined, size: 18, color: AppColors.danger),
+                              onPressed: () async {
+                                final okConfirm = await showConfirmDialog(
+                                  context,
+                                  title: 'Archive Match?',
+                                  message: 'Archive "${m.teamAName} vs ${m.teamBName}"? It will be hidden from schedules but retained for audit.',
+                                  confirmLabel: 'Archive',
+                                  isDanger: true,
+                                );
+                                if (!okConfirm) return;
+                                await SupabaseService.instance.deleteMatch(m.id);
+                                _load();
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                    ))
+                .toList(),
+      );
+    }
+
+    if (widget.section == 'admin_organizers') {
+      final organizers = visibleAccounts.where((a) => a.role == 'organizer').toList();
+      return _sectionShell(
+        'Organizers',
+        '${organizers.length} organizer accounts. Ownership checks are enforced server-side.',
+        organizers.isEmpty
+            ? const [Card(child: Padding(padding: EdgeInsets.all(14), child: Text('No organizer accounts yet.', style: TextStyle(fontSize: 12, color: AppColors.textMuted))))]
+            : organizers
+                .map((a) => Card(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      child: ListTile(
+                        dense: true,
+                        leading: const Icon(Icons.campaign_outlined, color: AppColors.emerald),
+                        title: Text(a.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                        subtitle: Text('${a.username} • ${a.status.toUpperCase()}', style: const TextStyle(fontSize: 11)),
+                        trailing: IconButton(
+                          tooltip: 'Archive Organizer',
+                          icon: const Icon(Icons.archive_outlined, size: 18, color: AppColors.danger),
+                          onPressed: () async {
+                            final okConfirm = await showConfirmDialog(
+                              context,
+                              title: 'Archive Organizer?',
+                              message: 'Archive "${a.name}" (${a.username})? Their login stops working immediately and the record is retained for audit.',
+                              confirmLabel: 'Archive',
+                              isDanger: true,
+                            );
+                            if (!okConfirm) return;
+                            await SupabaseService.instance.deleteAccount(a.id);
+                            _load();
+                          },
+                        ),
+                      ),
+                    ))
+                .toList(),
+      );
+    }
+
+    if (widget.section == 'admin_teams') {
+      return _sectionShell(
+        'Teams',
+        '${_teams.length} teams. Archived teams are excluded.',
+        _teams.isEmpty
+            ? const [Card(child: Padding(padding: EdgeInsets.all(14), child: Text('No teams yet.', style: TextStyle(fontSize: 12, color: AppColors.textMuted))))]
+            : _teams
+                .map((t) => Card(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      child: ListTile(
+                        dense: true,
+                        leading: const Icon(Icons.groups_outlined, color: AppColors.emerald),
+                        title: Text(t.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                        subtitle: Text('${t.shortName} • ${t.city.isEmpty ? '—' : t.city} • ${t.matchesWon} wins', style: const TextStyle(fontSize: 11)),
+                      ),
+                    ))
+                .toList(),
+      );
+    }
+
+    if (widget.section == 'admin_players') {
+      return _sectionShell(
+        'Players',
+        '${_players.length} players. Archived players are excluded.',
+        _players.isEmpty
+            ? const [Card(child: Padding(padding: EdgeInsets.all(14), child: Text('No players yet.', style: TextStyle(fontSize: 12, color: AppColors.textMuted))))]
+            : _players
+                .map((p) => Card(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      child: ListTile(
+                        dense: true,
+                        leading: const Icon(Icons.person_outline_rounded, color: AppColors.emerald),
+                        title: Text(p.fullName, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                        subtitle: Text('${p.playingRole} • ${p.runs} runs • ${p.wickets} wickets', style: const TextStyle(fontSize: 11)),
+                      ),
+                    ))
+                .toList(),
+      );
+    }
+
+    if (widget.section == 'admin_registrations') {
+      return _sectionShell(
+        'Registrations',
+        '${_registrations.length} active registrations across tournaments.',
+        _registrations.isEmpty
+            ? const [Card(child: Padding(padding: EdgeInsets.all(14), child: Text('No registrations yet.', style: TextStyle(fontSize: 12, color: AppColors.textMuted))))]
+            : _registrations
+                .map((r) => Card(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      child: ListTile(
+                        dense: true,
+                        leading: const Icon(Icons.assignment_outlined, color: AppColors.emerald),
+                        title: Text(r.teamName, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                        subtitle: Text('${r.captainName} • ${r.status.toUpperCase()} • Paid ₹${r.amountPaid}', style: const TextStyle(fontSize: 11)),
+                      ),
+                    ))
+                .toList(),
+      );
+    }
+
+    if (widget.section == 'admin_finance') {
+      return _sectionShell(
+        'Finance',
+        '${_ledger.length} ledger entries and ${_registrationPaidCount()} paid registrations.',
+        _ledger.isEmpty
+            ? const [Card(child: Padding(padding: EdgeInsets.all(14), child: Text('No ledger entries recorded yet.', style: TextStyle(fontSize: 12, color: AppColors.textMuted))))]
+            : _ledger
+                .map((e) => Card(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      child: ListTile(
+                        dense: true,
+                        leading: const Icon(Icons.account_balance_wallet_outlined, color: AppColors.emerald),
+                        title: Text('${e['title'] ?? e['description'] ?? e['label'] ?? 'Ledger Entry'}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                        subtitle: Text('₹${e['amount'] ?? e['value'] ?? '0'}', style: const TextStyle(fontSize: 11)),
+                      ),
+                    ))
+                .toList(),
+      );
+    }
+
+    if (widget.section == 'admin_reports') {
+      return _sectionShell(
+        'Reports',
+        'Platform summary from live data.',
+        [
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Text(
+                'Tournaments: ${_tournaments.length}\nMatches: ${_matches.length}\nTeams: ${_teams.length}\nPlayers: ${_players.length}\nRegistrations: ${_registrations.length}\nAccounts: ${visibleAccounts.length}\nAudit events loaded: ${_auditLogs.length}',
+                style: const TextStyle(fontSize: 12, height: 1.6),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    if (widget.section == 'admin_alerts') {
+      return _sectionShell(
+        'Alerts',
+        'Low-noise notifications: live scores use Supabase Realtime; no per-ball emails.',
+        [
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Text(
+                'Email logs loaded: ${_emailLogs.length}\nRecent audit events: ${_auditLogs.length}\nDigest and quiet hours are user-controlled in Notification Preferences.',
+                style: const TextStyle(fontSize: 12, height: 1.5),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    if (widget.section == 'admin_audit') {
+      return _sectionShell(
+        'Audit Log',
+        '${_auditLogs.length} recent privileged actions audited.',
+        _auditLogs.isEmpty
+            ? const [Card(child: Padding(padding: EdgeInsets.all(14), child: Text('No audit activity recorded yet.', style: TextStyle(fontSize: 12, color: AppColors.textMuted))))]
+            : _auditLogs
+                .map((a) => Card(
+                      margin: const EdgeInsets.only(bottom: 6),
+                      child: ListTile(
+                        dense: true,
+                        leading: const Icon(Icons.history_rounded, size: 18, color: AppColors.emerald),
+                        title: Text(a['action']?.toString() ?? 'ACTION', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                        subtitle: Text('${a['entity_type'] ?? ''} • ${a['entity_id'] ?? ''} • ${a['created_at'] ?? ''}', style: const TextStyle(fontSize: 10), maxLines: 1, overflow: TextOverflow.ellipsis),
+                      ),
+                    ))
+                .toList(),
+      );
+    }
+
+    if (widget.section == 'admin_settings') {
+      return _sectionShell(
+        'Platform Settings',
+        'Shared configuration and broadcast connections.',
+        [
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('YouTube Broadcast Channel', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: adaptiveHeading(context))),
+                  const SizedBox(height: 6),
+                  Text(
+                    _ytLoading
+                        ? 'Checking connected YouTube channel...'
+                        : _ytConnected
+                            ? 'Connected: ${_ytChannelTitle.isNotEmpty ? _ytChannelTitle : 'Official YouTube Channel'}'
+                            : 'Not connected. Connect the official channel so organizers and admins can go live.',
+                    style: TextStyle(fontSize: 12, color: adaptiveMuted(context)),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      ElevatedButton.icon(
+                        onPressed: () => launchUrl(
+                          Uri.parse('${SupabaseConfig.webBaseUrl}/api/youtube/auth'),
+                          mode: LaunchMode.externalApplication,
+                        ),
+                        icon: const Icon(Icons.link_rounded, size: 16),
+                        label: Text(_ytConnected ? 'Switch YouTube Channel' : 'Connect YouTube Channel'),
+                      ),
+                      if (_ytConnected)
+                        OutlinedButton(
+                          onPressed: _ytLoading ? null : _disconnectYouTube,
+                          child: const Text('Disconnect', style: TextStyle(color: AppColors.danger)),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Text(
+                'Support email: ${SupabaseConfig.supportEmail}\nPublic site: ${SupabaseConfig.webBaseUrl}',
+                style: const TextStyle(fontSize: 12, height: 1.5),
+              ),
+            ),
+          ),
+        ],
       );
     }
 

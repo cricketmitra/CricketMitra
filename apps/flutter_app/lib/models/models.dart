@@ -291,6 +291,7 @@ class MatchModel {
   final String venue;
   final int overs;
   final String status;
+  final String scorerId;
   final String teamAId;
   final String teamBId;
   final String teamAName;
@@ -318,6 +319,7 @@ class MatchModel {
     required this.venue,
     required this.overs,
     required this.status,
+    this.scorerId = '',
     this.teamAId = '',
     this.teamBId = '',
     required this.teamAName,
@@ -377,6 +379,7 @@ class MatchModel {
       venue: venue,
       overs: overs,
       status: status ?? this.status,
+      scorerId: scorerId,
       teamAId: teamAId,
       teamBId: teamBId,
       teamAName: teamAName,
@@ -445,6 +448,7 @@ class MatchModel {
       venue: j['venue']?.toString() ?? 'Cricket Ground',
       overs: _parseInt(j['overs'], 10),
       status: j['status']?.toString() ?? 'scheduled',
+      scorerId: j['scorer_id']?.toString() ?? '',
       teamAId: tAId,
       teamBId: tBId,
       teamAName: aName.isEmpty ? (snap['batting_team_name']?.toString() ?? 'Team A') : aName,

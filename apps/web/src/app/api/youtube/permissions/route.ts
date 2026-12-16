@@ -1,13 +1,11 @@
 import { NextResponse } from 'next/server';
-import { getServerSession } from '../../../../lib/serverSession';
-import { adminHeaders, getSupabaseAdminConfig, readSupabaseError, serverError } from '../../../../lib/apiAuth';
+import { adminHeaders, authorizeRequest, getSupabaseAdminConfig, readSupabaseError, serverError } from '../../../../lib/apiAuth';
 
 export async function GET(req: Request) {
   try {
-    const session = getServerSession(req);
-    if (!session || session.role !== 'admin') {
-      return NextResponse.json({ success: false, error: 'Admin authentication required' }, { status: 401 });
-    }
+    const auth = await authorizeRequest(req, { roles: ['admin'] });
+    if ('response' in auth) return auth.response;
+    const session = auth.session;
     const cfg = getSupabaseAdminConfig();
     if (!cfg) return NextResponse.json({ success: false, error: 'Supabase service role not configured' }, { status: 500 });
     const res = await fetch(
@@ -25,10 +23,9 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    const session = getServerSession(req);
-    if (!session || session.role !== 'admin') {
-      return NextResponse.json({ success: false, error: 'Admin authentication required' }, { status: 401 });
-    }
+    const auth = await authorizeRequest(req, { roles: ['admin'] });
+    if ('response' in auth) return auth.response;
+    const session = auth.session;
     const body = await req.json().catch(() => null);
     if (!body || typeof body !== 'object') {
       return NextResponse.json({ success: false, error: 'Invalid JSON body' }, { status: 400 });
@@ -62,6 +59,20 @@ export async function POST(req: Request) {
       ]),
     });
     if (!save.ok) return NextResponse.json({ success: false, error: await readSupabaseError(save, 'youtube/permissions save') }, { status: 502 });
+    try {
+      await fetch(`${cfg.url}/rest/v1/audit_logs`, {
+        method: 'POST',
+        headers: adminHeaders(cfg, { 'Content-Type': 'application/json', Prefer: 'return=minimal' }),
+        body: JSON.stringify({
+          action: 'YOUTUBE_PERMISSION_CHANGED',
+          entity_type: 'platform_settings',
+          entity_id: 'youtube_blocked_organizers',
+          details: { actor: session.username, role: session.role, username, allowed },
+        }),
+      });
+    } catch (auditErr) {
+      console.error('[youtube/permissions] audit failed', auditErr instanceof Error ? auditErr.message : 'unknown');
+    }
 
     return NextResponse.json({ success: true, blocked: next });
   } catch (err: unknown) {

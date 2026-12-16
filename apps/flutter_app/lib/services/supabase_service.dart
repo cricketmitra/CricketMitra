@@ -389,7 +389,7 @@ class SupabaseService {
     try {
       final filter = includeDrafts ? '' : '&status=neq.draft';
       final res = await http.get(
-        Uri.parse('${SupabaseConfig.url}/rest/v1/tournaments?select=*&order=created_at.desc$filter'),
+        Uri.parse('${SupabaseConfig.url}/rest/v1/tournaments?select=*&archived_at=is.null&order=created_at.desc$filter'),
         headers: _publicHeaders,
       );
       if (res.statusCode != 200) return [];
@@ -692,7 +692,7 @@ class SupabaseService {
     if (!SupabaseConfig.isConfigured) return [];
     try {
       final results = await Future.wait([
-        http.get(Uri.parse('${SupabaseConfig.url}/rest/v1/matches?select=*&order=created_at.desc'), headers: _publicHeaders),
+        http.get(Uri.parse('${SupabaseConfig.url}/rest/v1/matches?select=*&archived_at=is.null&order=created_at.desc'), headers: _publicHeaders),
         http.get(Uri.parse('${SupabaseConfig.url}/rest/v1/teams?select=id,name'), headers: _publicHeaders),
         http.get(Uri.parse('${SupabaseConfig.url}/rest/v1/match_score_snapshots?select=*'), headers: _publicHeaders),
       ]);
@@ -754,6 +754,7 @@ class SupabaseService {
         venue: current.venue,
         overs: current.overs,
         status: current.status,
+        scorerId: current.scorerId,
         teamAName: current.teamAName,
         teamBName: current.teamBName,
         youtubeLiveUrl: current.youtubeLiveUrl,
@@ -1159,7 +1160,7 @@ class SupabaseService {
     if (!SupabaseConfig.isConfigured) return [];
     try {
       final res = await http.get(
-        Uri.parse('${SupabaseConfig.url}/rest/v1/teams?select=*&order=matches_won.desc'),
+        Uri.parse('${SupabaseConfig.url}/rest/v1/teams?select=*&archived_at=is.null&order=matches_won.desc'),
         headers: _publicHeaders,
       );
       if (res.statusCode != 200) return [];
@@ -1175,7 +1176,7 @@ class SupabaseService {
     if (!SupabaseConfig.isConfigured) return [];
     try {
       final res = await http.get(
-        Uri.parse('${SupabaseConfig.url}/rest/v1/players?select=*&order=runs.desc'),
+        Uri.parse('${SupabaseConfig.url}/rest/v1/players?select=*&archived_at=is.null&order=runs.desc'),
         headers: _publicHeaders,
       );
       if (res.statusCode != 200) return [];
@@ -1346,5 +1347,100 @@ class SupabaseService {
       }
     } catch (_) {}
     return [];
+  }
+
+  // ==================== EMAIL TEMPLATE PREVIEW (ADMIN) ====================
+
+  Future<ActionResult<List<Map<String, dynamic>>>> fetchEmailTemplates() async {
+    if (_sessionToken == null || _sessionToken!.isEmpty) {
+      return const ActionResult(ok: false, error: 'Admin sign-in required.');
+    }
+    try {
+      final res = await _apiGet('/api/admin/email-templates');
+      if (res.statusCode >= 300) {
+        return ActionResult(ok: false, error: _apiError(res, 'Could not load email templates.'));
+      }
+      final decoded = jsonDecode(res.body);
+      final list = decoded is Map<String, dynamic> ? decoded['templates'] : null;
+      if (list is! List) {
+        return const ActionResult(ok: false, error: 'Invalid template response.');
+      }
+      return ActionResult(
+        ok: true,
+        data: list.whereType<Map<String, dynamic>>().toList(),
+      );
+    } catch (_) {
+      return const ActionResult(ok: false, error: 'Network error. Please try again.');
+    }
+  }
+
+  Future<ActionResult<Map<String, dynamic>>> renderEmailTemplatePreview(
+    String templateId, {
+    Map<String, dynamic>? data,
+  }) async {
+    if (_sessionToken == null || _sessionToken!.isEmpty) {
+      return const ActionResult(ok: false, error: 'Admin sign-in required.');
+    }
+    try {
+      final res = await _apiPost('/api/admin/email-templates', {
+        'templateId': templateId,
+        if (data != null) 'data': data,
+      });
+      if (res.statusCode >= 300) {
+        return ActionResult(ok: false, error: _apiError(res, 'Could not render template preview.'));
+      }
+      final decoded = jsonDecode(res.body);
+      final rendered = decoded is Map<String, dynamic> ? decoded['rendered'] : null;
+      if (rendered is! Map<String, dynamic>) {
+        return const ActionResult(ok: false, error: 'Invalid preview response.');
+      }
+      return ActionResult(ok: true, data: rendered);
+    } catch (_) {
+      return const ActionResult(ok: false, error: 'Network error. Please try again.');
+    }
+  }
+
+  // ==================== NOTIFICATION PREFERENCES ====================
+
+  Future<ActionResult<Map<String, dynamic>>> fetchNotificationPreferences() async {
+    if (_sessionToken == null || _sessionToken!.isEmpty) {
+      return const ActionResult(ok: false, error: 'Sign in required.');
+    }
+    try {
+      final res = await _apiGet('/api/notifications/preferences');
+      if (res.statusCode >= 300) {
+        return ActionResult(ok: false, error: _apiError(res, 'Could not load notification preferences.'));
+      }
+      final decoded = jsonDecode(res.body);
+      final prefs = decoded is Map<String, dynamic> ? decoded['preferences'] : null;
+      if (prefs is! Map<String, dynamic>) {
+        return const ActionResult(ok: false, error: 'Invalid preferences response.');
+      }
+      return ActionResult(ok: true, data: prefs);
+    } catch (_) {
+      return const ActionResult(ok: false, error: 'Network error. Please try again.');
+    }
+  }
+
+  Future<ActionResult<Map<String, dynamic>>> updateNotificationPreferences(
+    Map<String, dynamic> patch,
+  ) async {
+    if (_sessionToken == null || _sessionToken!.isEmpty) {
+      return const ActionResult(ok: false, error: 'Sign in required.');
+    }
+    try {
+      final res = await _apiPatch('/api/notifications/preferences', patch);
+      if (res.statusCode >= 300) {
+        return ActionResult(ok: false, error: _apiError(res, 'Could not save notification preferences.'));
+      }
+      final decoded = jsonDecode(res.body);
+      final prefs = decoded is Map<String, dynamic> ? decoded['preferences'] : null;
+      if (prefs is! Map<String, dynamic>) {
+        return const ActionResult(ok: false, error: 'Invalid preferences response.');
+      }
+      return ActionResult(ok: true, data: prefs);
+    } catch (_) {
+      return const ActionResult(ok: false, error: 'Network error. Please try again.');
+    }
   }
 }

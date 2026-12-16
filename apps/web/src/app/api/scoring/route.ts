@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { getServerSession } from '../../../lib/serverSession';
-import { adminHeaders, getSupabaseAdminConfig, readSupabaseError, serverError } from '../../../lib/apiAuth';
+import { adminHeaders, authorizeRequest, getSupabaseAdminConfig, readSupabaseError, serverError } from '../../../lib/apiAuth';
+import { canPerformAction } from '@cricketmitra/shared';
 import { computeUpdatedStandingRow } from '../../../shared/scoring/cricketEngine';
 import type { StandingsRow } from '../../../shared/types/index';
 
@@ -50,8 +50,37 @@ async function loadMatch(cfg: { url: string; key: string }, id: string): Promise
 
 function canScoreMatch(session: { role: string; sub: string }, match: MatchRow): boolean {
   if (session.role === 'admin') return true;
-  if (session.role !== 'scorer') return false;
-  return !match.scorer_id || match.scorer_id === session.sub;
+  // Scorers must be explicitly assigned to the match. Unassigned matches fail closed.
+  return canPerformAction(session.role, 'score_ball', {
+    actorId: session.sub,
+    assignedScorerId: match.scorer_id || null,
+  });
+}
+
+async function writeAudit(
+  cfg: { url: string; key: string },
+  session: { sub: string; username: string; role: string },
+  action: string,
+  entityType: string,
+  entityId: string,
+  details: Record<string, unknown>
+) {
+  try {
+    const res = await fetch(`${cfg.url}/rest/v1/audit_logs`, {
+      method: 'POST',
+      headers: adminHeaders(cfg, { 'Content-Type': 'application/json', Prefer: 'return=minimal' }),
+      body: JSON.stringify({
+        user_id: /^[0-9a-f-]{36}$/i.test(session.sub) ? session.sub : null,
+        action,
+        entity_type: entityType,
+        entity_id: entityId,
+        details: { actor: session.username, role: session.role, ...details },
+      }),
+    });
+    if (!res.ok) console.error('[scoring] audit write failed', action, res.status);
+  } catch (err) {
+    console.error('[scoring] audit write failed', action, err instanceof Error ? err.message : 'unknown');
+  }
 }
 
 function isValidSnapshot(snapshot: any, matchId: string): boolean {
@@ -98,6 +127,7 @@ async function applyCompletion(
         status: 'completed',
         winner_team_id: params.winnerTeamId,
         win_margin: params.winMargin.slice(0, 100),
+        result_published_at: null,
         updated_at: new Date().toISOString(),
       }),
     });
@@ -236,13 +266,12 @@ async function applyCompletion(
 
 export async function POST(req: Request) {
   try {
-    const session = getServerSession(req);
-    if (!session) {
-      return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
-    }
-    if (!['admin', 'scorer'].includes(session.role)) {
-      return NextResponse.json({ success: false, error: 'Scorer or admin role required' }, { status: 403 });
-    }
+    const auth = await authorizeRequest(req, {
+      roles: ['admin', 'scorer'],
+      permissions: ['score_assigned_matches'],
+    });
+    if ('response' in auth) return auth.response;
+    const session = auth.session;
     const cfg = getSupabaseAdminConfig();
     if (!cfg) {
       return NextResponse.json({ success: false, error: 'Database not configured' }, { status: 500 });
@@ -341,6 +370,19 @@ export async function POST(req: Request) {
           { status: 400 }
         );
       }
+      if (changed && session.role !== 'admin') {
+        const evRes = await fetch(
+          `${cfg.url}/rest/v1/match_ball_events?match_id=eq.${encodeURIComponent(matchId)}&select=id&limit=1`,
+          { headers: adminHeaders(cfg), cache: 'no-store' }
+        );
+        const evRows = evRes.ok ? await evRes.json() : [];
+        if (!evRes.ok || (Array.isArray(evRows) && evRows.length > 0)) {
+          return NextResponse.json(
+            { success: false, error: 'Only administrators can correct the toss after ball events exist' },
+            { status: 403 }
+          );
+        }
+      }
       const now = new Date().toISOString();
       const updateRes = await fetch(`${cfg.url}/rest/v1/matches?id=eq.${encodeURIComponent(matchId)}`, {
         method: 'PATCH',
@@ -398,6 +440,13 @@ export async function POST(req: Request) {
           );
         }
       }
+      await writeAudit(cfg, session, changed ? 'MATCH_TOSS_CORRECTED' : 'MATCH_TOSS_RECORDED', 'matches', matchId, {
+        previousWinnerTeamId: match.toss_winner_team_id || null,
+        previousDecision: match.toss_decision || null,
+        winnerTeamId: winnerId,
+        decision,
+        reason: changed ? reason : undefined,
+      });
       return NextResponse.json({
         success: true,
         data: { winnerTeamId: winnerId, decision, recordedBy: session.username, recordedAt: now },
@@ -437,6 +486,13 @@ export async function POST(req: Request) {
         loserRuns: num(body.loserRuns),
         loserOversDecimal: num(body.loserOversDecimal),
         playerUpdates: Array.isArray(body.playerUpdates) ? body.playerUpdates.slice(0, 30) : [],
+      });
+      await writeAudit(cfg, session, action === 'record_walkover' ? 'MATCH_WALKOVER_RECORDED' : 'MATCH_COMPLETED', 'matches', matchId, {
+        winnerTeamId,
+        loserTeamId,
+        winMargin,
+        tournamentId: match.tournament_id,
+        alreadyCompleted: result.alreadyCompleted,
       });
       return NextResponse.json({ success: true, data: result });
     }
@@ -565,10 +621,13 @@ export async function POST(req: Request) {
           );
         }
         const deleted = await delRes.json().catch(() => []);
-        return NextResponse.json({
-          success: true,
-          data: { deleted: Array.isArray(deleted) && deleted.length > 0 },
-        });
+        const deletedAny = Array.isArray(deleted) && deleted.length > 0;
+        if (deletedAny) {
+          await writeAudit(cfg, session, 'MATCH_BALL_EVENT_UNDONE', 'matches', matchId, {
+            idempotencyKey: idem,
+          });
+        }
+        return NextResponse.json({ success: true, data: { deleted: deletedAny } });
       }
       const res = await fetch(
         `${cfg.url}/rest/v1/match_ball_events?match_id=eq.${encodeURIComponent(matchId)}&select=id&order=created_at.desc&limit=1`,
@@ -595,7 +654,34 @@ export async function POST(req: Request) {
           { status: 502 }
         );
       }
+      await writeAudit(cfg, session, 'MATCH_BALL_EVENT_UNDONE', 'matches', matchId, { eventId });
       return NextResponse.json({ success: true, data: { deleted: true } });
+    }
+
+    if (action === 'publish_result') {
+      if (session.role !== 'admin') {
+        return NextResponse.json({ success: false, error: 'Only administrators can publish official results' }, { status: 403 });
+      }
+      if (match.status !== 'completed' || !match.winner_team_id) {
+        return NextResponse.json({ success: false, error: 'Only a completed match with a recorded winner can be published' }, { status: 409 });
+      }
+      const pubRes = await fetch(`${cfg.url}/rest/v1/matches?id=eq.${encodeURIComponent(matchId)}`, {
+        method: 'PATCH',
+        headers: adminHeaders(cfg, { 'Content-Type': 'application/json', Prefer: 'return=representation' }),
+        body: JSON.stringify({ result_published_at: new Date().toISOString(), updated_at: new Date().toISOString() }),
+      });
+      if (!pubRes.ok) {
+        return NextResponse.json(
+          { success: false, error: await readSupabaseError(pubRes, 'scoring publish_result') },
+          { status: 502 }
+        );
+      }
+      await writeAudit(cfg, session, 'MATCH_RESULT_PUBLISHED', 'matches', matchId, {
+        winnerTeamId: match.winner_team_id,
+        winMargin: match.win_margin || null,
+        tournamentId: match.tournament_id,
+      });
+      return NextResponse.json({ success: true, data: { published: true } });
     }
 
     return NextResponse.json({ success: false, error: 'Unsupported action' }, { status: 400 });

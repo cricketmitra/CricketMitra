@@ -1,13 +1,11 @@
 import { NextResponse } from 'next/server';
-import { getServerSession } from '../../../../lib/serverSession';
-import { adminHeaders, getSupabaseAdminConfig, readSupabaseError, serverError } from '../../../../lib/apiAuth';
+import { adminHeaders, getSupabaseAdminConfig, readSupabaseError, serverError, authorizeRequest } from '../../../../lib/apiAuth';
 
 export async function GET(req: Request) {
   try {
-    const session = getServerSession(req);
-    if (!session || !['admin', 'organizer', 'scorer'].includes(session.role)) {
-      return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
-    }
+    const auth = await authorizeRequest(req, { roles: ['admin', 'organizer', 'scorer'] });
+    if ('response' in auth) return auth.response;
+    const session = auth.session;
     const cfg = getSupabaseAdminConfig();
     if (!cfg) return NextResponse.json({ connected: false, error: 'Database not configured' }, { status: 500 });
     const headers = adminHeaders(cfg, { 'Content-Type': 'application/json' });
@@ -100,10 +98,9 @@ export async function GET(req: Request) {
 
 export async function DELETE(req: Request) {
   try {
-    const session = getServerSession(req);
-    if (!session || session.role !== 'admin') {
-      return NextResponse.json({ success: false, error: 'Admin authentication required' }, { status: 401 });
-    }
+    const auth = await authorizeRequest(req, { roles: ['admin'] });
+    if ('response' in auth) return auth.response;
+    const session = auth.session;
     const cfg = getSupabaseAdminConfig();
     if (!cfg) return NextResponse.json({ success: false, error: 'Database not configured' }, { status: 500 });
     const res = await fetch(`${cfg.url}/rest/v1/platform_settings?key=eq.youtube_oauth_tokens`, {

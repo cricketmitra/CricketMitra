@@ -225,6 +225,11 @@ export async function POST(req: Request) {
         subject: purpose === 'login' ? 'CricketMitra Login Verification OTP' : 'CricketMitra Password Reset OTP',
         title: purpose === 'login' ? 'Sign-In Verification Code' : 'Security Verification Code',
         message: `Hello ${account.name || 'Account Holder'},\n\nYour 6-digit CricketMitra ${purpose === 'login' ? 'login verification' : 'password reset'} OTP is: ${otp}\n\nThis code expires in 10 minutes and can only be used once. Do not share this code with anyone.`,
+        templateId: purpose === 'login' ? 'email_verification' : 'password_reset',
+        templateData: {
+          name: account.name || 'Account Holder',
+          code: otp,
+        },
       });
 
       if (!dispatch.success) {

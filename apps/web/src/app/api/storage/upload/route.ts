@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getServerSession } from '@/lib/serverSession';
-import { adminHeaders, getSupabaseAdminConfig, isAdminOrServerSecret, serverError } from '@/lib/apiAuth';
+import { adminHeaders, authorizeRequest, getSupabaseAdminConfig, isAdminOrServerSecretVerified, serverError } from '@/lib/apiAuth';
 
 const MAX_UPLOAD_BYTES = 20 * 1024 * 1024; // 20 MB safety cap
 const ALLOWED_MIME_TYPES = new Set([
@@ -38,13 +37,11 @@ function stripDataUrlPrefix(input: string, fallbackMime: string) {
 
 export async function POST(req: Request) {
   try {
-    const session = getServerSession(req);
-    if (!session) {
-      return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
-    }
-    if (!['admin', 'organizer', 'scorer', 'team_manager', 'player'].includes(session.role)) {
-      return NextResponse.json({ success: false, error: 'Insufficient permissions' }, { status: 403 });
-    }
+    const auth = await authorizeRequest(req, {
+      roles: ['admin', 'organizer', 'scorer', 'team_manager', 'player'],
+    });
+    if ('response' in auth) return auth.response;
+    const session = auth.session;
     let fileName = `cricketmitra_${Date.now()}.png`;
     let mimeType = 'image/png';
     let cleanBase64 = '';
@@ -236,7 +233,7 @@ export async function POST(req: Request) {
 
 export async function GET(req: Request) {
   try {
-    if (!isAdminOrServerSecret(req)) {
+    if (!(await isAdminOrServerSecretVerified(req))) {
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
     }
     const { searchParams } = new URL(req.url);

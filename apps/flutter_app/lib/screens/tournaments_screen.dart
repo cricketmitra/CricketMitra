@@ -1514,11 +1514,19 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
                                               OutlinedButton.icon(
                                                 style: OutlinedButton.styleFrom(foregroundColor: AppColors.danger),
                                                 onPressed: () async {
+                                                  final ok = await showConfirmDialog(
+                                                    context,
+                                                    title: 'Archive Tournament?',
+                                                    message: 'Archive "${t.name}"? It will be hidden from public discovery but retained for audit.',
+                                                    confirmLabel: 'Archive',
+                                                    isDanger: true,
+                                                  );
+                                                  if (!ok) return;
                                                   await SupabaseService.instance.deleteTournament(t.id);
                                                   _load(silent: true);
                                                 },
-                                                icon: const Icon(Icons.delete_outline, size: 14),
-                                                label: const Text('Delete'),
+                                                icon: const Icon(Icons.archive_outlined, size: 14),
+                                                label: const Text('Archive'),
                                               ),
                                             ],
                                           ),

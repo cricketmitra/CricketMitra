@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getServerSession } from '../../../../lib/serverSession';
 import { sendEmailViaGoogleAppsScript } from '../../../../lib/notificationEngine';
-import { adminHeaders, getSupabaseAdminConfig, readSupabaseError, serverError } from '../../../../lib/apiAuth';
+import { adminHeaders, authorizeRequest, getSupabaseAdminConfig, readSupabaseError, serverError } from '../../../../lib/apiAuth';
 import { getSiteUrl, getAdminNotificationEmail } from '../../../../lib/siteConfig';
 
 function getAllowedOrigin(req: NextRequest) {
@@ -132,20 +131,12 @@ export async function OPTIONS(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const session = getServerSession(req);
-    if (!session) {
-      return NextResponse.json(
-        { success: false, error: 'Authentication required' },
-        { status: 401, headers: corsHeaders(req) }
-      );
-    }
+    const auth = await authorizeRequest(req, {
+      roles: ['admin', 'organizer', 'team_manager', 'scorer', 'player'],
+    });
+    if ('response' in auth) return auth.response;
+    const session = auth.session;
     const role = session.role;
-    if (!new Set(['admin', 'organizer', 'team_manager', 'captain', 'scorer', 'player']).has(role)) {
-      return NextResponse.json(
-        { success: false, error: 'Insufficient permissions' },
-        { status: 403, headers: corsHeaders(req) }
-      );
-    }
 
     const cfg = getSupabaseAdminConfig();
     if (!cfg) {
@@ -176,7 +167,7 @@ export async function POST(req: NextRequest) {
       teams: new Set(['admin', 'organizer', 'team_manager', 'captain']),
       players: new Set(['admin', 'team_manager', 'captain', 'player']),
       matches: new Set(['admin', 'organizer']),
-      tournament_registrations: new Set(['admin', 'organizer', 'team_manager', 'captain']),
+      tournament_registrations: new Set(['admin', 'organizer', 'team_manager', 'captain', 'player']),
       platform_settings: new Set(['admin', 'organizer']),
     };
     if (entity && allowedEntityRoles[entity] && !allowedEntityRoles[entity].has(session.role)) {
@@ -276,7 +267,7 @@ export async function POST(req: NextRequest) {
         teams: new Set(['admin', 'organizer', 'team_manager', 'captain']),
         players: new Set(['admin', 'team_manager', 'captain', 'player']),
         matches: new Set(['admin', 'organizer']),
-        tournament_registrations: new Set(['admin', 'organizer', 'team_manager', 'captain']),
+        tournament_registrations: new Set(['admin', 'organizer', 'team_manager', 'captain', 'player']),
       };
       if (!allowedCreateRoles[entity]?.has(role)) {
         return NextResponse.json(
@@ -375,14 +366,14 @@ export async function POST(req: NextRequest) {
           { status: 400, headers: corsHeaders(req) }
         );
       }
-      if (!['admin', 'organizer'].includes(role)) {
+      if (!['admin', 'organizer', 'team_manager', 'captain', 'player'].includes(role)) {
         return NextResponse.json(
-          { success: false, error: 'Only admins and organizers can list registrations' },
+          { success: false, error: 'This role cannot list registrations' },
           { status: 403, headers: corsHeaders(req) }
         );
       }
-      let tournamentFilter = '';
-      if (role !== 'admin') {
+      let scopeFilter = '';
+      if (role === 'organizer') {
         const ownedRes = await fetch(
           `${cfg.url}/rest/v1/tournaments?organizer_id=eq.${encodeURIComponent(session.sub)}&select=id`,
           { headers: adminHeaders(cfg), cache: 'no-store' }
@@ -400,10 +391,60 @@ export async function POST(req: NextRequest) {
         if (ids.length === 0) {
           return NextResponse.json({ success: true, data: [] }, { headers: corsHeaders(req) });
         }
-        tournamentFilter = `&tournament_id=in.(${ids.join(',')})`;
+        scopeFilter = `&tournament_id=in.(${ids.join(',')})`;
+      } else if (['team_manager', 'captain', 'player'].includes(role)) {
+        // Captains/players may list only registrations they own, matched by
+        // verified account phone or name. Never expose other teams' entries.
+        let phone = '';
+        let name = '';
+        try {
+          const accRes = await fetch(
+            `${cfg.url}/rest/v1/organizer_managed_accounts?id=eq.${encodeURIComponent(session.sub)}&select=name,username,phone&limit=1`,
+            { headers: adminHeaders(cfg), cache: 'no-store' }
+          );
+          if (accRes.ok) {
+            const accRows = await accRes.json();
+            const acc = Array.isArray(accRows) ? accRows[0] : null;
+            if (acc) {
+              phone = String(acc.phone || '');
+              name = String(acc.name || '');
+              if (!phone && /^[+0-9 -]{10,}$/.test(String(acc.username || ''))) {
+                phone = String(acc.username || '');
+              }
+            }
+          }
+          if (!phone && !name) {
+            const profileRes = await fetch(
+              `${cfg.url}/rest/v1/profiles?id=eq.${encodeURIComponent(session.sub)}&select=*&limit=1`,
+              { headers: adminHeaders(cfg), cache: 'no-store' }
+            );
+            if (profileRes.ok) {
+              const profileRows = await profileRes.json();
+              const profile = Array.isArray(profileRows) ? profileRows[0] : null;
+              if (profile) {
+                phone = String(profile.phone || '');
+                name = String(profile.full_name || profile.name || '');
+              }
+            }
+          }
+        } catch (scopeErr: unknown) {
+          console.error('[entities/manage] captain scope lookup failed', scopeErr instanceof Error ? scopeErr.message : 'unknown');
+        }
+        const phoneTail = phone.replace(/\D/g, '').slice(-10);
+        const orClauses: string[] = [];
+        if (phoneTail.length === 10) {
+          orClauses.push(`captain_phone.ilike.*${encodeURIComponent(phoneTail)}*`);
+        }
+        if (name.trim().length >= 2) {
+          orClauses.push(`captain_name.ilike.${encodeURIComponent(name.trim().slice(0, 80))}`);
+        }
+        if (orClauses.length === 0) {
+          return NextResponse.json({ success: true, data: [] }, { headers: corsHeaders(req) });
+        }
+        scopeFilter = `&or=(${orClauses.join(',')})`;
       }
       const listRes = await fetch(
-        `${cfg.url}/rest/v1/tournament_registrations?select=*&order=created_at.desc&limit=500${tournamentFilter}`,
+        `${cfg.url}/rest/v1/tournament_registrations?select=*&order=created_at.desc&limit=500&archived_at=is.null${scopeFilter}`,
         { headers: adminHeaders(cfg), cache: 'no-store' }
       );
       if (!listRes.ok) {
@@ -490,14 +531,10 @@ export async function POST(req: NextRequest) {
           }
           const tournamentRows = await tournamentRes.json();
           const tournament = Array.isArray(tournamentRows) ? tournamentRows[0] : null;
-          const details = tournament?.prize_details || {};
-          const loginMatches =
-            typeof details.organizer_login_id === 'string' &&
-            details.organizer_login_id.toLowerCase() === session.username.toLowerCase();
           const idMatches =
             typeof tournament?.organizer_id === 'string' &&
             tournament.organizer_id === session.sub;
-          if (!tournament || (!loginMatches && !idMatches)) {
+          if (!tournament || !idMatches) {
             return NextResponse.json(
               { success: false, error: 'You can only modify resources for your tournaments' },
               { status: 403, headers: corsHeaders(req) }
@@ -557,14 +594,19 @@ export async function POST(req: NextRequest) {
               const isApproved = clean.status === 'approved';
               await sendEmailViaGoogleAppsScript({
                 to: capEmail,
-                subject: isApproved
-                  ? `Team Approved: ${updated.team_name || 'Your Team'} 🏏`
-                  : `Team Registration Update: ${updated.team_name || 'Your Team'}`,
-                title: isApproved ? 'Team Approved & Confirmed!' : 'Team Registration Rejected',
+                subject: isApproved ? 'Registration approved' : 'Registration update',
+                title: isApproved ? 'Registration Approved' : 'Registration Not Approved',
                 message: isApproved
-                  ? `Congratulations ${updated.captain_name || 'Captain'}!\n\nYour team "${updated.team_name}" has been approved. Manage your Playing XI, Captain (C), Vice-Captain (VC), and player profiles in the CricketMitra Android App.`
-                  : `Hello ${updated.captain_name || 'Captain'},\n\nYour registration for "${updated.team_name}" was not approved. Please contact the Tournament Organizer for details.`,
+                  ? `Your team ${updated.team_name || ''} has been approved.`
+                  : `Your team ${updated.team_name || ''} registration was not approved.`,
                 matchUrl: `${getSiteUrl()}/tournaments`,
+                templateId: isApproved ? 'registration_approved' : 'registration_rejected',
+                templateData: {
+                  name: updated.captain_name || 'Captain',
+                  teamName: updated.team_name || 'Your Team',
+                  tournamentName: updated.tournament_name || 'CricketMitra Tournament',
+                  reason: clean.notes || clean.status,
+                },
               });
             }
           } catch (mailErr) {
@@ -572,6 +614,20 @@ export async function POST(req: NextRequest) {
           }
         })();
       }
+      fetch(`${cfg.url}/rest/v1/audit_logs`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          action: `${entity.toUpperCase()}_UPDATED`,
+          entity_type: entity,
+          entity_id: id,
+          details: { actor: session.username, role: session.role, fields: Object.keys(clean) },
+        }),
+      }).then((auditRes) => {
+        if (!auditRes.ok) console.error('[entities/manage] update audit failed', auditRes.status);
+      }).catch((auditErr) => {
+        console.error('[entities/manage] update audit failed', auditErr instanceof Error ? auditErr.message : 'unknown');
+      });
       return NextResponse.json(
         { success: true, data: updated },
         { headers: corsHeaders(req) }
@@ -579,13 +635,15 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === 'delete') {
-      const res = await fetch(`${cfg.url}/rest/v1/${entity}?id=eq.${encodeURIComponent(id)}`, {
-        method: 'DELETE',
+      // Archive first: records remain recoverable and linked history is preserved.
+      const archiveRes = await fetch(`${cfg.url}/rest/v1/${entity}?id=eq.${encodeURIComponent(id)}`, {
+        method: 'PATCH',
         headers,
+        body: JSON.stringify({ archived_at: new Date().toISOString(), updated_at: new Date().toISOString() }),
       });
-      if (!res.ok) {
+      if (!archiveRes.ok) {
         return NextResponse.json(
-          { success: false, error: await readSupabaseError(res, `entities/manage ${action}`) },
+          { success: false, error: await readSupabaseError(archiveRes, `entities/manage ${action}`) },
           { status: 502, headers: corsHeaders(req) }
         );
       }
@@ -593,17 +651,17 @@ export async function POST(req: NextRequest) {
         method: 'POST',
         headers,
         body: JSON.stringify({
-          action: `${entity.toUpperCase()}_DELETED`,
+          action: `${entity.toUpperCase()}_ARCHIVED`,
           entity_type: entity,
           entity_id: id,
-          details: { actor: session.username, role: session.role },
+          details: { actor: session.username, role: session.role, archived: true },
         }),
       }).then((auditRes) => {
-        if (!auditRes.ok) console.error('[entities/manage] delete audit failed', auditRes.status);
+        if (!auditRes.ok) console.error('[entities/manage] archive audit failed', auditRes.status);
       }).catch((auditErr) => {
-        console.error('[entities/manage] delete audit failed', auditErr instanceof Error ? auditErr.message : 'unknown');
+        console.error('[entities/manage] archive audit failed', auditErr instanceof Error ? auditErr.message : 'unknown');
       });
-      return NextResponse.json({ success: true }, { headers: corsHeaders(req) });
+      return NextResponse.json({ success: true, archived: true }, { headers: corsHeaders(req) });
     }
 
     return NextResponse.json(

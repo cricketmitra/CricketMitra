@@ -32,7 +32,8 @@ export async function getTournaments(options?: { includeDrafts?: boolean }): Pro
     try {
       let query = supabase
         .from('tournaments')
-        .select('id, name, slug, logo_url, banner_url, locality_id, venue_name, start_date, end_date, registration_start_date, registration_end_date, entry_fee, prize_first, prize_second, prize_details, format, match_type, overs, ball_type, rules, team_limit, registered_teams_count, description, contact_number, status, created_at, updated_at');
+        .select('id, name, slug, logo_url, banner_url, locality_id, venue_name, start_date, end_date, registration_start_date, registration_end_date, entry_fee, prize_first, prize_second, prize_details, format, match_type, overs, ball_type, rules, team_limit, registered_teams_count, description, contact_number, status, created_at, updated_at')
+        .is('archived_at', null);
 
       if (!options?.includeDrafts) {
         query = query.neq('status', 'draft');
@@ -43,6 +44,7 @@ export async function getTournaments(options?: { includeDrafts?: boolean }): Pro
         supabase
           .from('tournament_registrations')
           .select('tournament_id')
+          .is('archived_at', null)
           .eq('status', 'approved'),
       ]);
 
@@ -76,6 +78,7 @@ export async function getTournamentBySlug(slug: string): Promise<Tournament | nu
       const { data, error } = await supabase
         .from('tournaments')
         .select('*')
+        .is('archived_at', null)
         .eq('slug', slug)
         .single();
 
@@ -96,6 +99,7 @@ export async function getLiveMatches(): Promise<Match[]> {
       const { data, error } = await supabase
         .from('matches')
         .select('id, tournament_id, match_number, round_name, team_a_id, team_b_id, venue, match_date, overs, match_type, ball_type, status, current_innings, winner_team_id, win_margin, scorer_id')
+        .is('archived_at', null)
         .eq('status', 'in_progress');
 
       if (!error && data) {
@@ -126,6 +130,7 @@ export async function getAllMatches(): Promise<Match[]> {
       const { data, error } = await supabase
         .from('matches')
         .select('*')
+        .is('archived_at', null)
         .order('match_date', { ascending: false });
 
       if (!error && data) {
@@ -145,6 +150,7 @@ export async function getMatchById(id: string): Promise<Match | null> {
       const { data, error } = await supabase
         .from('matches')
         .select('*')
+        .is('archived_at', null)
         .eq('id', id)
         .single();
 
@@ -322,6 +328,7 @@ async function resolveOrCreateTeamId(teamName: string): Promise<string | null> {
   const { data: found } = await supabase
     .from('teams')
     .select('id')
+    .is('archived_at', null)
     .ilike('name', clean)
     .limit(1)
     .single();
@@ -598,6 +605,7 @@ export async function getTeams(): Promise<Team[]> {
       const { data, error } = await supabase
         .from('teams')
         .select('*')
+        .is('archived_at', null)
         .order('matches_won', { ascending: false });
 
       if (!error && data) {
@@ -617,6 +625,7 @@ export async function getPlayers(): Promise<Player[]> {
       const { data, error } = await supabase
         .from('players')
         .select('*')
+        .is('archived_at', null)
         .order('runs', { ascending: false });
 
       if (!error && data) {

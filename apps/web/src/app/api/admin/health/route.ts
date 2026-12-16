@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
 import { sendEmailViaGoogleAppsScript } from '@/lib/notificationEngine';
-import { adminHeaders, getSupabaseAdminConfig, isAdminOrServerSecret, serverError } from '@/lib/apiAuth';
+import { adminHeaders, getSupabaseAdminConfig, isAdminOrServerSecretVerified, serverError } from '@/lib/apiAuth';
 
 export async function GET(req: Request) {
-  if (!isAdminOrServerSecret(req)) {
+  if (!(await isAdminOrServerSecretVerified(req))) {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
   }
   const cfg = getSupabaseAdminConfig();
@@ -72,7 +72,7 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    if (!isAdminOrServerSecret(req)) {
+    if (!(await isAdminOrServerSecretVerified(req))) {
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
     }
 
