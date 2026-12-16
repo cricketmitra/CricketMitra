@@ -121,14 +121,6 @@ class BurnInCameraView(
             imageFilter?.setAlpha(0f)
             return
         }
-        val sig = "$roundName|$teams|$score|$overs|$crr|$proj|$crease|$flash"
-        if (sig == lastScoreSignature && imageFilter != null) return
-        lastScoreSignature = sig
-        val w = 1280
-        val h = 92
-        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bmp)
-
         val roundName = (lastScoreArgs["round"] as? String)?.ifEmpty { "LIVE" } ?: "LIVE"
         val teams = (lastScoreArgs["teams"] as? String) ?: "TEAM A vs TEAM B"
         val score = (lastScoreArgs["score"] as? String) ?: "0/0"
@@ -137,6 +129,15 @@ class BurnInCameraView(
         val proj = (lastScoreArgs["proj"] as? String) ?: ""
         val crease = (lastScoreArgs["crease"] as? String) ?: ""
         val flash = if (streamPaused) "STREAM PAUSED" else ((lastScoreArgs["flash"] as? String) ?: "")
+
+        val sig = "$roundName|$teams|$score|$overs|$crr|$proj|$crease|$flash"
+        if (sig == lastScoreSignature && imageFilter != null) return
+        lastScoreSignature = sig
+
+        val w = 1280
+        val h = 92
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
 
         val teamParts = teams.split(Regex("\\s+vs\\s+", RegexOption.IGNORE_CASE))
         val teamA = (teamParts.getOrNull(0) ?: "TEAM A").trim().take(12).uppercase()
