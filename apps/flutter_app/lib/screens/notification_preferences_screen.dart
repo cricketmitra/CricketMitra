@@ -117,7 +117,7 @@ class _NotificationPreferencesScreenState extends State<NotificationPreferencesS
     );
   }
 
-  Widget? _hourItem(int? hour) {
+  DropdownMenuItem<int?> _hourItem(int? hour) {
     return DropdownMenuItem<int?>(
       value: hour,
       child: Text(hour == null ? 'Off' : '${hour.toString().padLeft(2, '0')}:00'),
@@ -242,8 +242,8 @@ class _NotificationPreferencesScreenState extends State<NotificationPreferencesS
                         value: _quietStart,
                         decoration: const InputDecoration(labelText: 'Start'),
                         items: [
-                          _hourItem(null)!,
-                          ...List<int>.generate(24, (i) => i).map((h) => _hourItem(h)!),
+                          _hourItem(null),
+                          ...List<int>.generate(24, (i) => i).map((h) => _hourItem(h)),
                         ],
                         onChanged: _saving
                             ? null
@@ -259,8 +259,8 @@ class _NotificationPreferencesScreenState extends State<NotificationPreferencesS
                         value: _quietEnd,
                         decoration: const InputDecoration(labelText: 'End'),
                         items: [
-                          _hourItem(null)!,
-                          ...List<int>.generate(24, (i) => i).map((h) => _hourItem(h)!),
+                          _hourItem(null),
+                          ...List<int>.generate(24, (i) => i).map((h) => _hourItem(h)),
                         ],
                         onChanged: _quietStart == null || _saving
                             ? null

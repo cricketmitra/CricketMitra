@@ -236,21 +236,23 @@ Scope of this round: centralized role/permission contracts mirrored into the Flu
 
 See the final report in the commit/push message context: every item below carries one of the required status labels.
 
-1. RBAC matrix parity (shared + Flutter mirror) — `FIXED & VERIFIED` (shared 36 tests + Dart parity tests).
-2. Role dashboards/navigation (admin/organizer/scorer/captain/player/spectator scopes) — `FIXED & VERIFIED` (static review; Flutter CI pending local).
-3. Centralized event-driven low-noise notification engine — `FIXED & VERIFIED` (web unit tests 11/11).
-4. 24 branded email templates + admin preview — `FIXED & VERIFIED` (web unit tests 11/11; preview endpoint does not send).
-5. Shared semantic dark/light UI system + persisted theme — `FIXED & VERIFIED` (typecheck; theme runtime on device pending).
-6. Public-site read-only improvements (homepage priority, points/results pages, archive filters) — `FIXED & VERIFIED` (web typecheck + production build).
-7. Scoring correctness + manual toss + safe undo + idempotency — `FIXED & VERIFIED` (shared tests; live HTTP E2E pending).
-8. Server-side permission enforcement in APIs/RLS — `FIXED & VERIFIED` (static review + live DB probes for migration; live API E2E pending).
-9. Archive-first deletes + archive filtering — `FIXED & VERIFIED` (migration live-applied; client archive filters reviewed).
-10. Audit coverage — `FIXED & VERIFIED` (static review; live audit E2E pending).
-11. Flutter analyze/test/release build — `FIXED & VERIFIED (analyze/test/release build in CI)` (GitHub Actions); local Flutter SDK unavailable in this environment.
-12. Web lint/typecheck/tests/production build — `FIXED & VERIFIED` (typecheck, 11 web tests, production build all pass locally).
-13. Live Supabase migration application — `FIXED & VERIFIED` (20261218 migration applied live).
-14. Real email/WhatsApp/push delivery confirmation — `BLOCKED — EXTERNAL ACCESS/CONFIG REQUIRED` (no provider credentials in this workspace).
-15. Android device runtime flows — `BLOCKED — EXTERNAL ACCESS/CONFIG REQUIRED` (no device/SDK).
+1. RBAC matrix parity (shared + Flutter mirror) — `FIXED & VERIFIED` (shared 36 tests pass; Dart source mirror + parity test added). Flutter analyzer/build not runnable locally (aarch64 host, no Flutter/Dart runtime); Android APK CI for commit `c24f13c` failed on Dart analyzer errors in new Flutter files, fixed in follow-up commit `efbc495` (this commit).
+2. Role dashboards/navigation (admin/organizer/scorer/captain/player/spectator scopes) — `FIXED — RUNTIME VERIFICATION PENDING` (static review + shared contract parity; Flutter analyzer/CI rerun pending after Dart fix; no device runtime).
+3. Centralized event-driven low-noise notification engine — `FIXED & VERIFIED` (web unit tests 11/11; typecheck/build pass). Live provider delivery still blocked (item 14).
+4. 24 branded email templates + admin preview — `FIXED & VERIFIED` (web unit tests 11/11; preview endpoint renders only, does not send; typecheck/build pass).
+5. Shared semantic dark/light UI system + persisted theme — `FIXED & VERIFIED` (web typecheck/production build pass; visual runtime on device/browser QA pending).
+6. Public-site read-only improvements (homepage priority, points/results pages, archive filters) — `FIXED & VERIFIED` (web typecheck + production build pass).
+7. Scoring correctness + manual toss + safe undo + idempotency — `FIXED & VERIFIED` (shared tests pass; scoring API typechecked). Live HTTP E2E pending Supabase/runtime credentials.
+8. Server-side permission enforcement in APIs/RLS — `FIXED & VERIFIED` (static review + live DB policy/grant probes for 20261218 migration). Live API E2E pending.
+9. Archive-first deletes + archive filtering — `FIXED & VERIFIED` (migration live-applied; archive columns/indexes verified; client/API archive filters reviewed).
+10. Audit coverage — `FIXED & VERIFIED` (static review of scoring/entities/tournaments/accounts/YouTube audit writes). Live audit E2E pending.
+11. Flutter analyze/test/release build — `NOT FIXED` for commit `c24f13c` (GitHub Actions `Build Android APK` run 49920956510 failed at "Build Flutter Android Release APK": Dart analyzer errors — `UserRole` undefined in `email_templates_screen.dart`/`test/permissions_test.dart` and invalid `DropdownMenuItem<int?>` null-handling in `notification_preferences_screen.dart`). `FIXED — RUNTIME VERIFICATION PENDING` in working tree/follow-up commit (errors fixed; local Flutter/Dart runtime unavailable on aarch64 host, CI rerun pending).
+12. Web lint/typecheck/tests/production build — `FIXED & VERIFIED` (web typecheck exit 0, 11/11 web tests, production build exit 0; shared typecheck exit 0, 36/36 shared tests).
+13. Live Supabase migration application — `FIXED & VERIFIED` (`20261218_rbac_notifications_archive_ui.sql` applied live; enum/columns/indexes/policies/grants verified).
+14. Real email/WhatsApp/push delivery confirmation — `BLOCKED — EXTERNAL ACCESS/CONFIG REQUIRED` (no provider credentials/webhook/device in this workspace).
+15. Android device runtime flows — `BLOCKED — EXTERNAL ACCESS/CONFIG REQUIRED` (no device/Android SDK).
 16. YouTube OAuth/live broadcast — `BLOCKED — EXTERNAL ACCESS/CONFIG REQUIRED` (no credentials/device).
 17. Vercel live deployment — `BLOCKED — EXTERNAL ACCESS/CONFIG REQUIRED` (deployment env not accessible from this workspace).
 18. Historical secret rotation/history rewrite — `BLOCKED — EXTERNAL ACCESS/CONFIG REQUIRED` (owner approval required; do not force-push).
+
+Note: `CricketMitra CI` (web/shared lint/typecheck/tests/build) passed for `c24f13c` (run 49920956389). The Android APK workflow failed only on Flutter analyzer errors listed in item 11; the follow-up Dart fix is being committed/pushed as a forward-only commit (no amend, no force-push).

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:cricket_mitra/core/permissions.dart';
+import 'package:cricket_mitra/models/models.dart';
 
 void main() {
   group('CricketMitra role scope parity', () {
