@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -115,10 +116,11 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
     _teamNameCtrl.dispose();
     _captainNameCtrl.dispose();
     _phoneCtrl.dispose();
+    _captainEmailCtrl.dispose();
+    _captainPassCtrl.dispose();
     _cityCtrl.dispose();
     _utrCtrl.dispose();
     _amountCtrl.dispose();
-    _squadPlayerCtrl.dispose();
     _tNameCtrl.dispose();
     _tVenueCtrl.dispose();
     _tCityCtrl.dispose();
