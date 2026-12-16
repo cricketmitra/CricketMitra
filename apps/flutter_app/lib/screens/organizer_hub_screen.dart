@@ -2035,7 +2035,20 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDlg) => Padding(
+        builder: (ctx, setDlg) {
+          final isDark = Theme.of(ctx).brightness == Brightness.dark;
+          final titleColor = isDark ? AppColors.gold : AppColors.emeraldDark;
+          final cardBg = isDark ? const Color(0xFF102D24) : const Color(0xFFF8FAFC);
+          final xiCardBg = isDark ? const Color(0xFF0F3528) : const Color(0xFFF0FDF4);
+          final cardBorder = isDark ? const Color(0xFF1E4438) : AppColors.border;
+          final textColor = isDark ? Colors.white : AppColors.textPrimary;
+          final mutedColor = isDark ? const Color(0xFF9FB8AE) : AppColors.textMuted;
+          final badgeBg = isDark ? const Color(0xFF132D23) : const Color(0xFFF1F5F9);
+          final xiBadgeBg = isDark ? const Color(0xFF103A2C) : AppColors.emeraldLight;
+          final xiBadgeText = isDark ? const Color(0xFF7EE2B8) : AppColors.emeraldDark;
+          final avatarBg = isDark ? const Color(0xFF1A4638) : AppColors.emeraldLight;
+          final avatarText = isDark ? Colors.white : AppColors.emeraldDark;
+          return Padding(
           padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.of(ctx).viewInsets.bottom + 20),
           child: SingleChildScrollView(
             child: Column(
@@ -2044,10 +2057,10 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
               children: [
                 Row(
                   children: [
-                    const Expanded(
+                    Expanded(
                       child: Text(
                         'Manage Team & Squad',
-                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AppColors.emeraldDark),
+                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: titleColor),
                       ),
                     ),
                     TextButton.icon(
@@ -2361,26 +2374,26 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                       decoration: BoxDecoration(
-                        color: AppColors.emeraldLight,
+                        color: xiBadgeBg,
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: AppColors.emerald),
+                        border: Border.all(color: AppColors.emerald.withValues(alpha: isDark ? 0.55 : 1)),
                       ),
                       child: Text(
                         'Playing XI: ${squad.where((e) => e['is_playing_xi'] == true).length}/11',
-                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: AppColors.emeraldDark),
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: xiBadgeText),
                       ),
                     ),
                     const SizedBox(width: 8),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF1F5F9),
+                        color: badgeBg,
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: AppColors.border),
+                        border: Border.all(color: cardBorder),
                       ),
                       child: Text(
                         'Bench: ${squad.where((e) => e['is_playing_xi'] != true).length}',
-                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.textMuted),
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: mutedColor),
                       ),
                     ),
                   ],
@@ -2394,10 +2407,10 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                   final isCap = p['is_captain'] == true;
                   final isVc = p['is_vice_captain'] == true;
                   return Card(
-                    color: isXi ? const Color(0xFFF0FDF4) : const Color(0xFFF8FAFC),
+                    color: isXi ? xiCardBg : cardBg,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
-                      side: BorderSide(color: isXi ? AppColors.emerald.withValues(alpha: 0.45) : AppColors.border),
+                      side: BorderSide(color: isXi ? AppColors.emerald.withValues(alpha: 0.45) : cardBorder),
                     ),
                     margin: const EdgeInsets.only(bottom: 6),
                     child: Padding(
@@ -2413,18 +2426,18 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                                     )
                                   : CircleAvatar(
                                       radius: 17,
-                                      backgroundColor: AppColors.emeraldLight,
-                                      child: Text('${idx + 1}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: AppColors.emeraldDark)),
+                                      backgroundColor: avatarBg,
+                                      child: Text('${idx + 1}', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: avatarText)),
                                     ),
                               const SizedBox(width: 10),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(p['name']?.toString() ?? 'Player', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                                    Text(p['name']?.toString() ?? 'Player', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: textColor)),
                                     Text(
                                       '${p['role'] ?? 'Player'} • ${p['batting_style'] ?? 'Right-Handed'}${(p['bowling_style'] != null && p['bowling_style'] != 'None') ? ' • ${p['bowling_style']}' : ''}',
-                                      style: const TextStyle(fontSize: 10, color: AppColors.textMuted),
+                                      style: TextStyle(fontSize: 10, color: mutedColor),
                                     ),
                                   ],
                                 ),
@@ -2439,16 +2452,36 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                           Row(
                             children: [
                               FilterChip(
-                                label: const Text('Playing XI', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800)),
+                                label: Text(
+                                  'Playing XI',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w800,
+                                    color: isXi ? (isDark ? Colors.white : AppColors.emeraldDark) : textColor,
+                                  ),
+                                ),
                                 selected: isXi,
-                                selectedColor: AppColors.emeraldLight,
+                                selectedColor: isDark ? AppColors.emerald.withValues(alpha: 0.45) : AppColors.emeraldLight,
+                                backgroundColor: badgeBg,
+                                side: BorderSide(color: isXi ? AppColors.emerald : cardBorder),
+                                checkmarkColor: isDark ? Colors.white : AppColors.emeraldDark,
                                 onSelected: (v) => setDlg(() => p['is_playing_xi'] = v),
                               ),
                               const SizedBox(width: 6),
                               FilterChip(
-                                label: const Text('C', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900)),
+                                label: Text(
+                                  'C',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w900,
+                                    color: isCap ? (isDark ? AppColors.gold : AppColors.emeraldDark) : textColor,
+                                  ),
+                                ),
                                 selected: isCap,
-                                selectedColor: AppColors.gold.withValues(alpha: 0.4),
+                                selectedColor: isDark ? const Color(0xFF3A3018) : AppColors.gold.withValues(alpha: 0.4),
+                                backgroundColor: badgeBg,
+                                side: BorderSide(color: isCap ? AppColors.gold : cardBorder),
+                                checkmarkColor: isDark ? AppColors.gold : AppColors.emeraldDark,
                                 onSelected: (v) => setDlg(() {
                                   for (final item in squad) {
                                     item['is_captain'] = false;
@@ -2458,9 +2491,19 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                               ),
                               const SizedBox(width: 6),
                               FilterChip(
-                                label: const Text('VC', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900)),
+                                label: Text(
+                                  'VC',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w900,
+                                    color: isVc ? (isDark ? AppColors.gold : AppColors.textPrimary) : textColor,
+                                  ),
+                                ),
                                 selected: isVc,
-                                selectedColor: AppColors.gold.withValues(alpha: 0.25),
+                                selectedColor: isDark ? const Color(0xFF2E2918) : AppColors.gold.withValues(alpha: 0.25),
+                                backgroundColor: badgeBg,
+                                side: BorderSide(color: isVc ? AppColors.gold.withValues(alpha: 0.7) : cardBorder),
+                                checkmarkColor: isDark ? AppColors.gold : AppColors.emeraldDark,
                                 onSelected: (v) => setDlg(() {
                                   for (final item in squad) {
                                     item['is_vice_captain'] = false;
@@ -2498,7 +2541,8 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
               ],
             ),
           ),
-        ),
+        );
+        },
       ),
     );
   }
