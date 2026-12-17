@@ -34,7 +34,7 @@ export default function AboutPage() {
           <div className="p-4 bg-[#F4F7F5] rounded-2xl">
             <Shield size={20} className="text-[#16A36A] mx-auto mb-2" />
             <h4 className="font-bold text-[#102D24]">Reliable Scoring</h4>
-            <p className="text-slate-500 text-[11px] mt-1">Offline-first scoring with SQLite sync and verified cricket rules.</p>
+            <p className="text-slate-500 text-[11px] mt-1">Server-saved ball-by-ball scoring with verified cricket rules.</p>
           </div>
           <div className="p-4 bg-[#F4F7F5] rounded-2xl">
             <Award size={20} className="text-amber-500 mx-auto mb-2" />

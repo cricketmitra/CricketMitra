@@ -7,6 +7,7 @@ import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import { PWAInstallPrompt } from '../components/PWAInstallPrompt';
 import GlobalToastHost from '../components/GlobalToastHost';
+import { getSiteUrl } from '../lib/siteConfig';
 
 export const viewport: Viewport = {
   themeColor: '#091E16',
@@ -44,7 +45,7 @@ export const metadata: Metadata = {
     'Cricket fixtures and results',
   ],
   authors: [{ name: 'CricketMitra Team' }],
-  metadataBase: new URL('https://cricketmitra.in'),
+  metadataBase: new URL(getSiteUrl()),
   openGraph: {
     title: 'CricketMitra – Your Cricket, Your Community',
     description: 'Grassroots cricket tournaments, verified live scorecards, and player rankings across all regions.',

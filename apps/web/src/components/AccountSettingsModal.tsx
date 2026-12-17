@@ -220,7 +220,7 @@ export default function AccountSettingsModal({
               type="password"
               required
               minLength={6}
-              placeholder="New Password (min 6 chars)"
+              placeholder="New Password (min 8 chars)"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs focus:outline-none focus:border-[#16A36A]"

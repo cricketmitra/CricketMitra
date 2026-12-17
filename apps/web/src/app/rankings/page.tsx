@@ -217,17 +217,9 @@ export default function RankingsPage() {
       </div>
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-5">
-        <div>
-          <div className="text-xs font-bold text-[#16A36A] uppercase tracking-wider flex items-center gap-1.5">
-            <Trophy size={14} />
-            <span>Verified Grassroots Statistics</span>
-          </div>
-          <h1 className="text-3xl font-black text-[#102D24] tracking-tight mt-1">
-            Top 10 Player Rankings
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Official Top 10 leaderboards across runs, wickets, strike rate, sixes, economy, and matches played.
-          </p>
+        <div className="text-xs font-bold text-[#16A36A] uppercase tracking-wider flex items-center gap-1.5">
+          <Trophy size={14} />
+          <span>Verified Grassroots Statistics • Top 10 Leaderboards</span>
         </div>
 
         <Link

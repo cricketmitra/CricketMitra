@@ -418,7 +418,7 @@ export default async function HomePage() {
               {teams.slice(0, 6).map((team: any) => (
                 <Link
                   key={team.id}
-                  href="/teams"
+                  href={team.slug ? `/team/${team.slug}` : '/teams'}
                   className="bg-[var(--surface)] rounded-2xl border border-[var(--border)] p-4 flex items-center justify-between gap-3 hover:border-[var(--brand-action)] transition-colors"
                 >
                   <div className="flex items-center gap-3 min-w-0">

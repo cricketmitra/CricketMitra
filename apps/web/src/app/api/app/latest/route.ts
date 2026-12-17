@@ -47,7 +47,7 @@ export async function GET() {
     changelog: [
       'Brand-new Native Flutter Android App (v2.0.0) with Material 3 UI',
       'Persistent AppBar + Bottom Nav + Role-based Hamburger Drawer (Zero full-screen modal popups)',
-      '100% 2-way Live Supabase Sync with Web Dashboard (Admin, Organizer, Scorer & Captain)',
+      'Live match data shared with the web scorecards (Admin, Organizer, Scorer & Captain)',
     ],
   });
 }

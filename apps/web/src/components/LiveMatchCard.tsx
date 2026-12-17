@@ -6,7 +6,6 @@ import { MatchScoreSnapshot } from '@cricketmitra/shared';
 import { Activity, ArrowRight, Shield, Zap, Share2, Sparkles, CloudRain, Gift } from 'lucide-react';
 import { MatchPosterModal } from './MatchPosterModal';
 import { AiMatchReportModal } from './AiMatchReportModal';
-import { RainDlsModal } from './RainDlsModal';
 import { FanCheerMeter } from './FanCheerMeter';
 import { PlayerInaamModal } from './PlayerInaamModal';
 import { calculateWinProbability } from '../lib/cricketAiService';
@@ -26,7 +25,6 @@ export default function LiveMatchCard({
 }: LiveMatchCardProps) {
   const [showPoster, setShowPoster] = useState(false);
   const [showAiReport, setShowAiReport] = useState(false);
-  const [showDls, setShowDls] = useState(false);
   const [inaamPlayer, setInaamPlayer] = useState<{ name: string; team: string; role: string } | null>(null);
 
   const winProb = calculateWinProbability({
@@ -357,14 +355,6 @@ export default function LiveMatchCard({
             ? `Need ${snapshot.runs_needed} runs to win in ${snapshot.balls_remaining} balls`
             : 'Match in Progress'
         }
-      />
-
-      <RainDlsModal
-        isOpen={showDls}
-        onClose={() => setShowDls(false)}
-        initialOriginalOvers={snapshot.max_overs}
-        initialTeam1Score={snapshot.target_runs ? snapshot.target_runs - 1 : snapshot.total_runs}
-        initialTeam1Wickets={snapshot.target_runs ? 0 : snapshot.total_wickets}
       />
 
       <PlayerInaamModal

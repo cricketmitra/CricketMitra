@@ -41,7 +41,7 @@ export async function generateMetadata({
   const tournament = await getTournamentBySlug(slug);
   if (!tournament) return { title: 'Tournament | CricketMitra' };
   const title = `${tournament.name} | CricketMitra`;
-  const description = `${tournament.format.toUpperCase()} (${tournament.overs} Overs) at ${tournament.venue_name} • 1st Prize ₹${tournament.prize_first.toLocaleString('en-IN')}`;
+  const description = `${String(tournament.format || 'tournament').toUpperCase()} (${tournament.overs || 10} Overs) at ${tournament.venue_name || 'Cricket Ground'} • 1st Prize ₹${Number(tournament.prize_first || 0).toLocaleString('en-IN')}`;
   const posterImg = tournament.banner_url || tournament.logo_url || '';
   const images = posterImg ? [{ url: posterImg, width: 1200, height: 630, alt: tournament.name }] : undefined;
   return {
@@ -81,6 +81,8 @@ export default async function TournamentDetailPage({
   const joinedPct = Math.min(100, Math.round((joinedCount / Math.max(1, teamLimit)) * 100));
 
   const tournamentMatches = matches.filter((m) => m.tournament_id === tournament.id);
+  const tournamentRules = Array.isArray(tournament.rules) ? tournament.rules.map(String) : [];
+  const prizeFirst = Number(tournament.prize_first || 0);
 
   const hasValidMedia = (u?: string | null) =>
     Boolean(u && (u.startsWith('http') || u.startsWith('data:image')) && !u.includes('/favicon.svg'));
@@ -112,10 +114,10 @@ export default async function TournamentDetailPage({
           <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-2">
             <span className="bg-[#16A36A] text-white text-xs font-black px-2.5 py-0.5 rounded-full uppercase">
-              {tournament.status.replace('_', ' ')}
+              {String(tournament.status || 'upcoming').replace('_', ' ')}
             </span>
             <span className="bg-emerald-900 text-emerald-200 text-xs font-semibold px-2.5 py-0.5 rounded-full">
-              {tournament.format.toUpperCase()} • {tournament.overs || 10} Overs
+              {String(tournament.format || 'tournament').toUpperCase()} • {tournament.overs || 10} Overs
             </span>
             <span className="bg-[#F4B942] text-[#102D24] text-xs font-bold px-2.5 py-0.5 rounded-full">
               {ballLabel}
@@ -173,7 +175,7 @@ export default async function TournamentDetailPage({
                 <span>Prizes & Awards</span>
               </div>
               <div className="text-3xl font-black text-[#F4B942]">
-                ₹{tournament.prize_first.toLocaleString('en-IN')}
+                ₹{prizeFirst.toLocaleString('en-IN')}
               </div>
               <div className="text-xs text-emerald-200">
                 {tournament.prize_details?.winner_trophy || 'First Prize + Grand Trophy'}
@@ -264,7 +266,7 @@ export default async function TournamentDetailPage({
               })()}
             </div>
             <span className="bg-[#F4B942] text-[#102D24] text-xs font-black px-4 py-2 rounded-xl self-start sm:self-auto">
-              1st Prize ₹{tournament.prize_first.toLocaleString('en-IN')}
+              1st Prize ₹{prizeFirst.toLocaleString('en-IN')}
             </span>
           </div>
         )}
@@ -300,7 +302,7 @@ export default async function TournamentDetailPage({
 
         {/* Section: Official Tournament Rules (English Default / Hindi Tabs) */}
         <TournamentRulesTabs
-          englishRules={Array.isArray(tournament.rules) ? tournament.rules.map(String) : []}
+          englishRules={tournamentRules}
           hindiRules={Array.isArray((tournament.prize_details as any)?.rules_hindi) ? (tournament.prize_details as any).rules_hindi.map(String) : []}
           governance={tournament.prize_details as any}
         />
@@ -432,12 +434,16 @@ export default async function TournamentDetailPage({
             <span>Tournament Rules & Regulations</span>
           </h2>
           <ul className="space-y-2.5 text-xs sm:text-sm text-slate-700">
-            {tournament.rules.map((rule, idx) => (
-              <li key={idx} className="flex items-start gap-2">
-                <span className="text-[#16A36A] font-black shrink-0">{idx + 1}.</span>
-                <span>{rule}</span>
-              </li>
-            ))}
+            {tournamentRules.length === 0 ? (
+              <li className="text-slate-500">Tournament rules have not been published yet.</li>
+            ) : (
+              tournamentRules.map((rule, idx) => (
+                <li key={idx} className="flex items-start gap-2">
+                  <span className="text-[#16A36A] font-black shrink-0">{idx + 1}.</span>
+                  <span>{rule}</span>
+                </li>
+              ))
+            )}
           </ul>
         </div>
       </div>
@@ -446,7 +452,7 @@ export default async function TournamentDetailPage({
       <div className="sm:hidden fixed bottom-0 inset-x-0 z-40 bg-[#102D24] border-t border-emerald-800 px-4 py-3 flex items-center justify-between gap-3 shadow-2xl">
         <div className="min-w-0">
           <div className="text-xs font-black text-white truncate">
-            {Number(tournament.entry_fee || 0) > 0 ? `Entry ₹${tournament.entry_fee}` : 'FREE Entry'} • 1st ₹{tournament.prize_first.toLocaleString('en-IN')}
+            {Number(tournament.entry_fee || 0) > 0 ? `Entry ₹${tournament.entry_fee}` : 'FREE Entry'} • 1st ₹{prizeFirst.toLocaleString('en-IN')}
           </div>
           <div className="text-[11px] font-bold text-[#F4B942]">
             {slotsLeft > 0 ? `${slotsLeft} Slots Left (${joinedCount}/${teamLimit})` : 'Slots Full'}

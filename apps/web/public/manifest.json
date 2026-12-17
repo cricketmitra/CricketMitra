@@ -4,7 +4,7 @@
   "description": "Grassroots cricket tournament discovery and live scoring platform across Sarotiya, Mahagama, Godda (Jharkhand).",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#091E16",
+  "background_color": "#F4F7F5",
   "theme_color": "#102D24",
   "orientation": "portrait-primary",
   "icons": [

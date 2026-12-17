@@ -21,20 +21,24 @@ export default async function TeamDetailPage({
   }
 
   const [players, allMatches] = await Promise.all([getPlayers(), getAllMatches()]);
-  const teamPlayers = players.filter((p) => p.city.toLowerCase() === team.city.toLowerCase());
+  const teamCity = String(team.city || '').trim().toLowerCase();
+  const teamName = String(team.name || '').trim().toLowerCase();
+  const teamPlayers = teamCity
+    ? players.filter((p) => String(p.city || '').trim().toLowerCase() === teamCity)
+    : [];
   const teamMatches = allMatches
     .filter(
       (m) =>
         m.team_a_id === team.id ||
         m.team_b_id === team.id ||
-        m.team_a_name.toLowerCase() === team.name.toLowerCase() ||
-        m.team_b_name.toLowerCase() === team.name.toLowerCase()
+        String(m.team_a_name || '').trim().toLowerCase() === teamName ||
+        String(m.team_b_name || '').trim().toLowerCase() === teamName
     )
     .slice(0, 5);
-  const winRate =
-    team.matches_played > 0
-      ? Math.round((team.matches_won / team.matches_played) * 100)
-      : 0;
+  const matchesPlayed = Number(team.matches_played || 0);
+  const matchesWon = Number(team.matches_won || 0);
+  const matchesLost = Number(team.matches_lost || 0);
+  const winRate = matchesPlayed > 0 ? Math.round((matchesWon / matchesPlayed) * 100) : 0;
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
@@ -62,15 +66,15 @@ export default async function TeamDetailPage({
 
         <div className="flex gap-4 bg-[#0b1f19] p-4 rounded-2xl border border-emerald-900 text-center">
           <div>
-            <div className="text-2xl font-black text-white">{team.matches_played}</div>
+            <div className="text-2xl font-black text-white">{matchesPlayed}</div>
             <div className="text-[10px] text-emerald-300">Matches</div>
           </div>
           <div className="border-l border-emerald-800 pl-4">
-            <div className="text-2xl font-black text-[#16A36A]">{team.matches_won}</div>
+            <div className="text-2xl font-black text-[#16A36A]">{matchesWon}</div>
             <div className="text-[10px] text-emerald-300">Won</div>
           </div>
           <div className="border-l border-emerald-800 pl-4">
-            <div className="text-2xl font-black text-red-400">{team.matches_lost}</div>
+            <div className="text-2xl font-black text-red-400">{matchesLost}</div>
             <div className="text-[10px] text-emerald-300">Lost</div>
           </div>
           <div className="border-l border-emerald-800 pl-4">
@@ -115,6 +119,11 @@ export default async function TeamDetailPage({
       <div className="space-y-4">
         <h2 className="text-2xl font-black text-[#102D24]">Team Squad Roster</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+          {teamPlayers.length === 0 && (
+            <div className="sm:col-span-2 md:col-span-3 bg-white p-5 rounded-2xl border border-slate-200 text-xs text-slate-500">
+              No players are listed for this team locality yet.
+            </div>
+          )}
           {teamPlayers.map((player) => {
             const archetypes = classifyPlayerArchetypes({
               playingRole: player.playing_role,

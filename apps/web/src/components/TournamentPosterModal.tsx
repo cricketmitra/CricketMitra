@@ -33,7 +33,7 @@ export default function TournamentPosterModal({
 }: TournamentPosterModalProps) {
   const [open, setOpen] = useState(false);
 
-  const registerUrl = `https://cricketmitra.vercel.app/tournament/${slug}/register`;
+  const registerUrl = `https://cricketmitra.in/tournament/${slug}/register`;
   const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(registerUrl)}`;
   const waMsg =
     `🏆 *${name}* — CricketMitra\n` +

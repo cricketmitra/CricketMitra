@@ -78,7 +78,7 @@ export function PWAInstallPrompt() {
             />
             <div>
               <h4 className="font-bold text-sm text-white">Install CricketMitra App</h4>
-              <p className="text-xs text-slate-300">Fast offline scoring on Android & iOS without app store</p>
+              <p className="text-xs text-slate-300">Quick access to live scores and tournaments on your home screen</p>
             </div>
           </div>
           <button

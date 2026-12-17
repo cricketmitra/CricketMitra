@@ -208,7 +208,7 @@ https://cricketmitra.in/live`;
 
             {/* Footer */}
             <div className="flex items-center justify-end pt-3 border-t border-slate-800 text-[11px] text-slate-400">
-              <span className="text-emerald-400 font-mono text-[10px]">cricketmitra.vercel.app</span>
+              <span className="text-emerald-400 font-mono text-[10px]">cricketmitra.in</span>
             </div>
           </div>
         </div>

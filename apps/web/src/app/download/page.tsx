@@ -15,7 +15,7 @@ import {
 export const metadata = {
   title: 'Download CricketMitra Android App (APK)',
   description:
-    'Download the official CricketMitra Android APK for offline ball-by-ball scoring, live scorecards, tournament leaderboards, and team management.',
+    'Download the official CricketMitra Android APK for ball-by-ball scoring, live scorecards, tournament leaderboards, and team management.',
 };
 
 export const dynamic = 'force-dynamic';
@@ -113,7 +113,7 @@ export default async function DownloadAppPage() {
           </h1>
 
           <p className="text-emerald-200 text-sm leading-relaxed">
-            Score ball-by-ball offline on the ground with SQLite sync, follow live scorecards, and manage tournaments — 100% free with zero paywalls.
+            Score ball-by-ball on the ground with server-saved scores, follow live scorecards, and manage tournaments — free with zero paywalls.
           </p>
 
           <div className="flex flex-wrap items-center gap-3 pt-2">
@@ -155,7 +155,7 @@ export default async function DownloadAppPage() {
           </div>
           <div className="flex items-center gap-2.5 text-emerald-100">
             <WifiOff size={16} className="text-[#16A36A] shrink-0" />
-            <span>Offline SQLite Scoring &amp; Auto-Sync</span>
+            <span>Ball-by-Ball Scoring Saved to Server</span>
           </div>
           <div className="flex items-center gap-2.5 text-emerald-100">
             <Zap size={16} className="text-[#F4B942] shrink-0" />
@@ -199,7 +199,7 @@ export default async function DownloadAppPage() {
             <div className="font-black text-[#16A36A]">Step 3</div>
             <div className="font-bold text-[#102D24]">Install &amp; Score Live</div>
             <p className="text-slate-600 text-xs">
-              Open the app and immediately start managing matches, tournaments, and offline scoring.
+              Open the app and start managing matches, tournaments, and live scoring.
             </p>
           </div>
         </div>
