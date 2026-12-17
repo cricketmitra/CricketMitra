@@ -26,30 +26,33 @@ interface PlayerInaamModalProps {
 export function PlayerInaamModal({
   isOpen,
   onClose,
-  playerName = 'Vicky Singh',
-  teamName = 'Sarotiya Super Kings',
-  playerRole = 'Top-Order Batsman',
-  upiId = 'sarotiya.player18@upi',
+  playerName = '',
+  teamName = '',
+  playerRole = '',
+  upiId = '',
 }: PlayerInaamModalProps) {
   const [amount, setAmount] = useState<number>(101);
   const [customAmount, setCustomAmount] = useState<string>('');
-  const [senderName, setSenderName] = useState<string>('Panchayat Sports Supporter');
-  const [selectedReason, setSelectedReason] = useState<string>('3 Towering Sixes');
+  const [senderName, setSenderName] = useState<string>('');
+  const [selectedReason, setSelectedReason] = useState<string>('Grassroots Cricket Support');
   const [paymentDone, setPaymentDone] = useState<boolean>(false);
   const [copiedShare, setCopiedShare] = useState<boolean>(false);
 
-  if (!isOpen) return null;
+  if (!isOpen || !playerName.trim()) return null;
 
   const currentAmount = customAmount ? parseInt(customAmount, 10) || 0 : amount;
+  const hasUpiId = /^[a-zA-Z0-9._-]{2,}@[a-zA-Z0-9.-]{2,}$/.test(upiId.trim());
 
   // Standard UPI URI format supported by PhonePe, Google Pay, Paytm, BHIM
-  const upiUri = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(
-    playerName
-  )}&am=${currentAmount}&cu=INR&tn=${encodeURIComponent(`Inaam: ${selectedReason} (CricketMitra)`)}`;
+  const upiUri = hasUpiId
+    ? `upi://pay?pa=${encodeURIComponent(upiId.trim())}&pn=${encodeURIComponent(
+        playerName
+      )}&am=${currentAmount}&cu=INR&tn=${encodeURIComponent(`Inaam: ${selectedReason} (CricketMitra)`)}`
+    : '';
 
-  const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(
-    upiUri
-  )}`;
+  const qrImageUrl = hasUpiId
+    ? `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(upiUri)}`
+    : '';
 
   const reasons = [
     { label: '3 Towering Sixes', icon: '🔥', desc: 'लगातार 3 छक्कों पर इनाम' },
@@ -74,7 +77,7 @@ export function PlayerInaamModal({
       `👤 Awarded by: *${senderName || 'Anonymous Supporter'}*\n` +
       `-----------------------------------------\n` +
       `📲 Support local grassroots players live: http://cricketmitra.in/live\n` +
-      `#SarotiyaPremierLeague #DesiCricket #Inaam`
+      `#CricketMitra #GrassrootsCricket #Inaam`
     );
   };
 
@@ -125,7 +128,7 @@ export function PlayerInaamModal({
                   {playerRole} • {teamName}
                 </p>
                 <span className="text-[10px] font-mono text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded font-bold">
-                  UPI: {upiId}
+                  {hasUpiId ? `UPI: ${upiId}` : 'UPI ID not configured by player'}
                 </span>
               </div>
             </div>
@@ -216,34 +219,40 @@ export function PlayerInaamModal({
               </div>
 
               {/* Dynamic QR Code Display */}
-              <div className="bg-gradient-to-br from-amber-50 to-orange-50/40 p-4 rounded-3xl border border-amber-200 text-center flex flex-col items-center">
-                <span className="text-[11px] font-black text-amber-900 uppercase tracking-widest mb-2 flex items-center gap-1.5">
-                  <QrCode size={14} className="text-amber-700" />
-                  Scan to Pay ₹{currentAmount} directly to {playerName}
-                </span>
+              {hasUpiId ? (
+                <div className="bg-gradient-to-br from-amber-50 to-orange-50/40 p-4 rounded-3xl border border-amber-200 text-center flex flex-col items-center">
+                  <span className="text-[11px] font-black text-amber-900 uppercase tracking-widest mb-2 flex items-center gap-1.5">
+                    <QrCode size={14} className="text-amber-700" />
+                    Scan to Pay ₹{currentAmount} directly to {playerName}
+                  </span>
 
-                <div className="p-3 bg-white rounded-2xl shadow-md border border-amber-200 inline-block my-1">
-                  <img
-                    src={qrImageUrl}
-                    alt={`UPI QR code to pay ₹${currentAmount}`}
-                    className="w-44 h-44 object-contain mx-auto"
-                  />
+                  <div className="p-3 bg-white rounded-2xl shadow-md border border-amber-200 inline-block my-1">
+                    <img
+                      src={qrImageUrl}
+                      alt={`UPI QR code to pay ₹${currentAmount}`}
+                      className="w-44 h-44 object-contain mx-auto"
+                    />
+                  </div>
+
+                  <p className="text-[11px] text-slate-600 mt-2 font-medium">
+                    Scan using <strong>Google Pay</strong>, <strong>PhonePe</strong>, or <strong>Paytm</strong>.
+                    100% of money goes straight into player&#39;s bank account!
+                  </p>
+
+                  {/* Direct UPI Intent Button (Mobile) */}
+                  <a
+                    href={upiUri}
+                    className="mt-3 inline-flex items-center gap-1.5 bg-[#16A36A] hover:bg-emerald-600 text-white font-black text-xs px-5 py-2.5 rounded-xl shadow active:scale-95 transition-all"
+                  >
+                    <Zap size={14} />
+                    <span>Tap to Pay in UPI App (₹{currentAmount})</span>
+                  </a>
                 </div>
-
-                <p className="text-[11px] text-slate-600 mt-2 font-medium">
-                  Scan using <strong>Google Pay</strong>, <strong>PhonePe</strong>, or <strong>Paytm</strong>.
-                  100% of money goes straight into player&#39;s bank account!
-                </p>
-
-                {/* Direct UPI Intent Button (Mobile) */}
-                <a
-                  href={upiUri}
-                  className="mt-3 inline-flex items-center gap-1.5 bg-[#16A36A] hover:bg-emerald-600 text-white font-black text-xs px-5 py-2.5 rounded-xl shadow active:scale-95 transition-all"
-                >
-                  <Zap size={14} />
-                  <span>Tap to Pay in UPI App (₹{currentAmount})</span>
-                </a>
-              </div>
+              ) : (
+                <div className="p-4 rounded-2xl border border-amber-200 bg-amber-50 text-xs font-semibold text-amber-900 text-center">
+                  This player has not configured a UPI ID. Direct UPI payment is unavailable until the player adds one.
+                </div>
+              )}
 
               {/* Confirm Sent Button */}
               <button
@@ -270,7 +279,7 @@ export function PlayerInaamModal({
                   ₹{currentAmount} Awarded to {playerName}!
                 </h3>
                 <p className="text-xs text-slate-600 max-w-sm mx-auto mt-1">
-                  Thank you, <strong>{senderName}</strong>, for supporting grassroots talent in Sarotiya, Godda!
+                  Thank you, <strong>{senderName || 'Supporter'}</strong>, for supporting grassroots cricket talent!
                 </p>
               </div>
 

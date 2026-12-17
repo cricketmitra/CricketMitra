@@ -209,9 +209,9 @@ export declare const ballEventInputSchema: z.ZodObject<{
     timestamp: z.ZodString;
     idempotency_key: z.ZodString;
 }, "strip", z.ZodTypeAny, {
+    innings: 2 | 1;
     id: string;
     match_id: string;
-    innings: 2 | 1;
     over_number: number;
     ball_number_in_over: number;
     bowler_id: string;
@@ -229,9 +229,9 @@ export declare const ballEventInputSchema: z.ZodObject<{
     assisted_by_player_id?: string | undefined;
     commentary?: string | undefined;
 }, {
+    innings: 2 | 1;
     id: string;
     match_id: string;
-    innings: 2 | 1;
     over_number: number;
     ball_number_in_over: number;
     bowler_id: string;

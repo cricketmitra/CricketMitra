@@ -177,20 +177,16 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
     final tId = _tournaments.isNotEmpty
         ? _tournaments.first.id
         : 'c1111111-1111-1111-1111-111111111111';
-    final overs = _tournaments.isNotEmpty ? _tournaments.first.overs : 10;
-    final venue = _tournaments.isNotEmpty ? _tournaments.first.venueName : 'Cricket Ground';
-    int created = 0;
-    for (var i = 0; i + 1 < approvedTeams.length; i += 2) {
-      final res = await SupabaseService.instance.createMatch(
-        tournamentId: tId,
-        teamA: approvedTeams[i],
-        teamB: approvedTeams[i + 1],
-        venue: venue,
-        overs: overs,
-      );
-      if (res.ok) created++;
-    }
-    _snack('$created Knockout fixtures generated!');
+    final res = await SupabaseService.instance.generateFixtures(
+      tournamentId: tId,
+      mode: 'knockout',
+    );
+    final created = res['ok'] == true
+        ? ((res['data'] is Map ? res['data']['created'] : 0) ?? 0)
+        : 0;
+    _snack(res['ok'] == true
+        ? '$created Knockout fixtures generated!'
+        : '${res['error'] ?? 'Could not generate fixtures.'}');
     _load(silent: true);
   }
 
@@ -1290,30 +1286,18 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                                     final tid = _mTournamentId ?? (_tournaments.isNotEmpty ? _tournaments.first.id : '');
                                     final tObj = _tournaments.where((t) => t.id == tid).firstOrNull;
                                     final oversVal = int.tryParse(_mOversCtrl.text.trim()) ?? (tObj?.overs ?? 10);
-                                    int created = 0;
-                                    for (int i = 0; i < approvedTeams.length; i++) {
-                                      for (int j = i + 1; j < approvedTeams.length; j++) {
-                                        final a = approvedTeams[i];
-                                        final b = approvedTeams[j];
-                                        final exists = _matches.any((m) =>
-                                            m.tournamentId == tid &&
-                                            ((m.teamAName == a && m.teamBName == b) || (m.teamAName == b && m.teamBName == a)));
-                                        if (!exists) {
-                                          final res = await SupabaseService.instance.createMatch(
-                                            tournamentId: tid,
-                                            teamA: a,
-                                            teamB: b,
-                                            venue: tObj?.venueName ?? '',
-                                            overs: oversVal,
-                                            youtubeStreamUrl: '',
-                                          );
-                                          if (res.ok) created++;
-                                        }
-                                      }
-                                    }
+                                    final gen = await SupabaseService.instance.generateFixtures(
+                                      tournamentId: tid,
+                                      mode: 'league',
+                                    );
+                                    final created = gen['ok'] == true
+                                        ? ((gen['data'] is Map ? gen['data']['created'] : 0) ?? 0)
+                                        : 0;
                                     if (!mounted) return;
                                     setState(() => _savingMatch = false);
-                                    _snack(created > 0 ? 'Generated $created League fixtures!' : 'All league fixtures already exist.');
+                                    _snack(gen['ok'] == true
+                                        ? (created > 0 ? 'Generated $created League fixtures!' : 'All league fixtures already exist.')
+                                        : '${gen['error'] ?? 'Could not generate fixtures.'}');
                                     _load(silent: true);
                                   },
                             icon: const Icon(Icons.auto_fix_high_rounded, size: 15),
@@ -1327,22 +1311,18 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                                     final tid = _mTournamentId ?? (_tournaments.isNotEmpty ? _tournaments.first.id : '');
                                     final tObj = _tournaments.where((t) => t.id == tid).firstOrNull;
                                     final oversVal = int.tryParse(_mOversCtrl.text.trim()) ?? (tObj?.overs ?? 10);
-                                    final shuffled = List<String>.from(approvedTeams)..shuffle();
-                                    int created = 0;
-                                    for (int i = 0; i + 1 < shuffled.length; i += 2) {
-                                      final res = await SupabaseService.instance.createMatch(
-                                        tournamentId: tid,
-                                        teamA: shuffled[i],
-                                        teamB: shuffled[i + 1],
-                                        venue: tObj?.venueName ?? '',
-                                        overs: oversVal,
-                                        youtubeStreamUrl: '',
-                                      );
-                                      if (res.ok) created++;
-                                    }
+                                    final gen = await SupabaseService.instance.generateFixtures(
+                                      tournamentId: tid,
+                                      mode: 'knockout',
+                                    );
+                                    final created = gen['ok'] == true
+                                        ? ((gen['data'] is Map ? gen['data']['created'] : 0) ?? 0)
+                                        : 0;
                                     if (!mounted) return;
                                     setState(() => _savingMatch = false);
-                                    _snack('Generated $created Knockout Round-1 fixtures!');
+                                    _snack(gen['ok'] == true
+                                        ? 'Generated $created Knockout Round-1 fixtures!'
+                                        : '${gen['error'] ?? 'Could not generate fixtures.'}');
                                     _load(silent: true);
                                   },
                             icon: const Icon(Icons.account_tree_outlined, size: 15),

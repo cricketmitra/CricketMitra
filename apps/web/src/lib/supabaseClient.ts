@@ -27,41 +27,40 @@ export const supabase = isSupabaseConfigured
  * Strictly requests only necessary columns to minimize Supabase free-tier bandwidth.
  * Built with full try-catch guards to guarantee resilient builds even during network timeouts.
  */
+// Explicit public projections: never use select('*') on tables that have
+// private columns (players.phone/user_id, teams.contact_phone, etc.).
+const PUBLIC_TOURNAMENT_COLUMNS =
+  'id, name, slug, logo_url, banner_url, locality_id, venue_name, start_date, end_date, registration_start_date, registration_end_date, entry_fee, prize_first, prize_second, prize_third, prize_details, format, match_type, overs, ball_type, rules, rules_hindi, team_limit, registered_teams_count, description, contact_number, status, created_at, updated_at';
+
+const PUBLIC_MATCH_COLUMNS =
+  'id, tournament_id, match_number, round_name, team_a_id, team_b_id, venue, match_date, overs, match_type, ball_type, toss_winner_team_id, toss_decision, status, current_innings, winner_team_id, win_margin, player_of_the_match_id, scorer_id, scorer_name, youtube_stream_url, youtube_live_url, created_at, updated_at';
+
+const PUBLIC_TEAM_COLUMNS =
+  'id, name, short_name, slug, logo_url, city, district, captain_id, manager_id, matches_played, matches_won, matches_lost, matches_tied, created_at, updated_at';
+
+const PUBLIC_PLAYER_COLUMNS =
+  'id, full_name, slug, profile_photo_url, batting_style, bowling_style, playing_role, city, jersey_number, matches, innings, runs, highest_score, highest_score_not_out, batting_average, batting_strike_rate, fifties, hundreds, fours, sixes, wickets, overs_bowled, runs_conceded, bowling_average, bowling_economy, best_bowling_figures, catches, run_outs, stumpings, created_at, updated_at';
+
 export async function getTournaments(options?: { includeDrafts?: boolean }): Promise<Tournament[]> {
   if (isSupabaseConfigured && supabase) {
     try {
       let query = supabase
         .from('tournaments')
-        .select('id, name, slug, logo_url, banner_url, locality_id, venue_name, start_date, end_date, registration_start_date, registration_end_date, entry_fee, prize_first, prize_second, prize_details, format, match_type, overs, ball_type, rules, team_limit, registered_teams_count, description, contact_number, status, created_at, updated_at')
+        .select(PUBLIC_TOURNAMENT_COLUMNS)
         .is('archived_at', null);
 
       if (!options?.includeDrafts) {
         query = query.neq('status', 'draft');
       }
 
-      const [{ data, error }, { data: regRows, error: regError }] = await Promise.all([
-        query.order('created_at', { ascending: false }),
-        supabase
-          .from('tournament_registrations')
-          .select('tournament_id')
-          .is('archived_at', null)
-          .eq('status', 'approved'),
-      ]);
+      const { data, error } = await query.order('created_at', { ascending: false });
 
       if (!error && data) {
-        const countByTournament: Record<string, number> = {};
-        if (!regError && Array.isArray(regRows)) {
-          for (const row of regRows as Array<{ tournament_id?: string }>) {
-            if (row.tournament_id) {
-              countByTournament[row.tournament_id] = (countByTournament[row.tournament_id] || 0) + 1;
-            }
-          }
-        }
-        return (data as Tournament[]).map((t) => ({
+        // RLS on tournament_registrations intentionally denies anon reads, so
+        // use the persisted counter instead of attempting a private-table query.
+        return (data as unknown as Tournament[]).map((t) => ({
           ...t,
-          registered_teams_count: !regError
-            ? (countByTournament[t.id] ?? 0)
-            : Number(t.registered_teams_count || 0),
+          registered_teams_count: Number(t.registered_teams_count || 0),
         }));
       }
     } catch (err) {
@@ -77,7 +76,7 @@ export async function getTournamentBySlug(slug: string): Promise<Tournament | nu
     try {
       const { data, error } = await supabase
         .from('tournaments')
-        .select('*')
+        .select(PUBLIC_TOURNAMENT_COLUMNS)
         .is('archived_at', null)
         .eq('slug', slug)
         .single();
@@ -129,7 +128,7 @@ export async function getAllMatches(): Promise<Match[]> {
     try {
       const { data, error } = await supabase
         .from('matches')
-        .select('*')
+        .select(PUBLIC_MATCH_COLUMNS)
         .is('archived_at', null)
         .order('match_date', { ascending: false });
 
@@ -149,7 +148,7 @@ export async function getMatchById(id: string): Promise<Match | null> {
     try {
       const { data, error } = await supabase
         .from('matches')
-        .select('*')
+        .select(PUBLIC_MATCH_COLUMNS)
         .is('archived_at', null)
         .eq('id', id)
         .single();
@@ -604,12 +603,12 @@ export async function getTeams(): Promise<Team[]> {
     try {
       const { data, error } = await supabase
         .from('teams')
-        .select('*')
+        .select(PUBLIC_TEAM_COLUMNS)
         .is('archived_at', null)
         .order('matches_won', { ascending: false });
 
       if (!error && data) {
-        return data as Team[];
+        return data as unknown as Team[];
       }
     } catch (err) {
       console.warn('Supabase getTeams error:', err);
@@ -624,12 +623,14 @@ export async function getPlayers(): Promise<Player[]> {
     try {
       const { data, error } = await supabase
         .from('players')
-        .select('*')
+        .select(PUBLIC_PLAYER_COLUMNS)
         .is('archived_at', null)
+        .eq('status', 'active')
+        .is('merged_into_player_id', null)
         .order('runs', { ascending: false });
 
       if (!error && data) {
-        return data as Player[];
+        return data as unknown as Player[];
       }
     } catch (err) {
       console.warn('Supabase getPlayers error:', err);

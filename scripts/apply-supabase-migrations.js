@@ -28,22 +28,20 @@ async function runMigrations() {
     await client.connect();
     console.log(' Connected to PostgreSQL successfully!\n');
 
-    const migrationFiles = [
-      'supabase/migrations/001_initial_schema.sql',
-      'supabase/migrations/002_rls_policies.sql',
-      'supabase/migrations/003_seed_data.sql',
-      'supabase/migrations/004_cms_and_registrations.sql',
-      'supabase/migrations/004_youtube_live_and_realtime.sql',
-      'supabase/migrations/005_crud_policies_and_persistence.sql',
-      'supabase/migrations/005_organizer_managed_accounts.sql',
-      'supabase/migrations/20261205_rls_security_hardening.sql',
-    ];
+    // Apply every migration in deterministic filename order so newer
+    // forward-only migrations are never silently skipped.
+    const migrationsDir = path.resolve(__dirname, '../supabase/migrations');
+    const migrationFiles = fs
+      .readdirSync(migrationsDir)
+      .filter((name) => name.endsWith('.sql'))
+      .sort()
+      .map((name) => `supabase/migrations/${name}`);
 
     for (const file of migrationFiles) {
       const fullPath = path.resolve(__dirname, '..', file);
       console.log(`Running migration: ${file}...`);
       const sql = fs.readFileSync(fullPath, 'utf8');
-      
+
       const startTime = Date.now();
       await client.query(sql);
       const duration = ((Date.now() - startTime) / 1000).toFixed(2);

@@ -35,30 +35,21 @@ export interface MatchPosterProps {
 export function MatchPosterModal({
   isOpen,
   onClose,
-  tournamentName = 'Sarotiya Premier League 2026',
-  matchTitle = 'Match 7 • Group A League',
-  locality = 'Gandhi Maidan, Sarotiya, Mahagama (Godda)',
-  date = 'Sunday, 15 March 2026',
-  teamA = {
-    name: 'Sarotiya Super Kings',
-    score: '168/4',
-    overs: '16.0 ov',
-    logoColor: 'from-amber-500 to-yellow-600',
-  },
-  teamB = {
-    name: 'Mahagama Stars',
-    score: '150/7',
-    overs: '16.0 ov',
-    logoColor: 'from-blue-600 to-cyan-700',
-  },
-  resultSummary = 'Sarotiya Super Kings won by 18 runs',
-  manOfTheMatch = {
-    name: 'Md. Faisal',
-    team: 'Sarotiya Super Kings',
-    performance: '68 runs (28b, 4x6, 5x4) & 1 catch',
-    points: 113,
-  },
+  tournamentName = 'CricketMitra Tournament',
+  matchTitle = 'Match',
+  locality = '',
+  date = '',
+  teamA = { name: 'Team A', score: '-', overs: '' },
+  teamB = { name: 'Team B', score: '-', overs: '' },
+  resultSummary = 'Match in progress',
+  manOfTheMatch,
 }: MatchPosterProps) {
+  const motm = manOfTheMatch || {
+    name: 'Pending',
+    team: '-',
+    performance: 'Not confirmed yet',
+    points: undefined,
+  };
   const [copied, setCopied] = useState(false);
   const [downloading, setDownloading] = useState(false);
 
@@ -93,8 +84,8 @@ export function MatchPosterModal({
 🔥 *RESULT*: ${resultSummary}!
 
 🌟 *MAN OF THE MATCH*:
-🏅 *${manOfTheMatch.name}* (${manOfTheMatch.team})
-📊 Performance: ${manOfTheMatch.performance} (MVP Points: ${manOfTheMatch.points})
+🏅 *${motm.name}* (${motm.team})
+📊 Performance: ${motm.performance}${motm.points !== undefined ? ` (MVP Points: ${motm.points})` : ''}
 
 🔗 View full scorecard & ball-by-ball replay:
 https://cricketmitra.in/live`;
@@ -202,12 +193,14 @@ https://cricketmitra.in/live`;
                 <div>
                   <div className="flex items-center gap-1.5">
                     <span className="text-[10px] font-bold text-amber-400 uppercase tracking-wider">Man of the Match</span>
-                    <span className="px-1.5 py-0.2 text-[9px] font-semibold bg-amber-500/30 text-amber-200 rounded">
-                      MVP {manOfTheMatch.points} pts
-                    </span>
+                    {motm.points !== undefined && (
+                      <span className="px-1.5 py-0.2 text-[9px] font-semibold bg-amber-500/30 text-amber-200 rounded">
+                        MVP {motm.points} pts
+                      </span>
+                    )}
                   </div>
-                  <div className="font-bold text-white text-sm sm:text-base">{manOfTheMatch.name}</div>
-                  <div className="text-xs text-slate-300">{manOfTheMatch.performance}</div>
+                  <div className="font-bold text-white text-sm sm:text-base">{motm.name}</div>
+                  <div className="text-xs text-slate-300">{motm.performance}</div>
                 </div>
               </div>
               <Sparkles className="w-5 h-5 text-amber-400 shrink-0" />

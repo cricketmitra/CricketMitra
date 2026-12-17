@@ -847,7 +847,7 @@ class SupabaseService {
     try {
       final cb = DateTime.now().millisecondsSinceEpoch;
       final res = await http.get(
-        Uri.parse('${SupabaseConfig.url}/rest/v1/match_score_snapshots?match_id=eq.${Uri.encodeComponent(current.id)}&select=snapshot,state&limit=1&_cb=$cb'),
+        Uri.parse('${SupabaseConfig.url}/rest/v1/match_score_snapshots?match_id=eq.${Uri.encodeComponent(current.id)}&select=snapshot&limit=1&_cb=$cb'),
         headers: {..._publicHeaders, 'Cache-Control': 'no-cache, no-store', 'Pragma': 'no-cache'},
       );
       if (res.statusCode != 200) return null;
@@ -892,7 +892,7 @@ class SupabaseService {
     try {
       final cb = DateTime.now().millisecondsSinceEpoch;
       final res = await http.get(
-        Uri.parse('${SupabaseConfig.url}/rest/v1/match_score_snapshots?match_id=eq.${Uri.encodeComponent(matchId)}&select=snapshot,state&limit=1&_cb=$cb'),
+        Uri.parse('${SupabaseConfig.url}/rest/v1/match_score_snapshots?match_id=eq.${Uri.encodeComponent(matchId)}&select=snapshot&limit=1&_cb=$cb'),
         headers: {..._publicHeaders, 'Cache-Control': 'no-cache, no-store', 'Pragma': 'no-cache'},
       );
       if (res.statusCode != 200) return null;
@@ -1008,6 +1008,7 @@ class SupabaseService {
           'venue': venue.trim().isEmpty ? 'Cricket Ground' : venue.trim(),
           'overs': overs,
           'status': 'scheduled',
+          if (scorerId != null && scorerId.trim().isNotEmpty) 'scorer_id': scorerId.trim(),
           'match_date': (matchDate ?? DateTime.now()).toIso8601String(),
           if (cleanYt != null) ...{
             'youtube_stream_url': cleanYt,
@@ -1073,11 +1074,13 @@ class SupabaseService {
     double winnerOversDecimal = 0,
     double loserOversDecimal = 0,
     List<Map<String, dynamic>> playerUpdates = const [],
+    String resultType = 'win',
   }) async {
     try {
       final res = await _apiPost('/api/scoring', {
         'action': 'complete_match',
         'matchId': matchId,
+        'resultType': resultType,
         'winnerTeamName': winnerTeamName,
         'winMargin': winMargin,
         'winnerRuns': winnerRuns,
@@ -1126,6 +1129,165 @@ class SupabaseService {
     required String loserName,
   }) async {}
 
+  Future<Map<String, dynamic>> generateFixtures({
+    required String tournamentId,
+    required String mode,
+    bool doubleRoundRobin = false,
+    int groupsCount = 2,
+    List<Map<String, dynamic>>? teams,
+  }) async {
+    try {
+      final res = await _apiPost('/api/entities/manage', {
+        'entity': 'matches',
+        'action': 'generate_fixtures',
+        'payload': {
+          'tournamentId': tournamentId,
+          'mode': mode,
+          'doubleRoundRobin': doubleRoundRobin,
+          'groupsCount': groupsCount,
+          if (teams != null) 'teams': teams,
+        },
+      });
+      final body = jsonDecode(res.body);
+      if (res.statusCode >= 300 || body is! Map || body['success'] != true) {
+        return {'ok': false, 'error': _apiError(res, 'Could not generate fixtures.')};
+      }
+      return {'ok': true, 'data': body['data']};
+    } catch (_) {
+      return {'ok': false, 'error': 'Network error. Please try again.'};
+    }
+  }
+
+  Future<Map<String, dynamic>> savePlayingXI({
+    required String matchId,
+    required List<Map<String, dynamic>> players,
+  }) async {
+    try {
+      final res = await _apiPost('/api/scoring', {
+        'action': 'save_playing_xi',
+        'matchId': matchId,
+        'players': players,
+      });
+      final body = jsonDecode(res.body);
+      if (res.statusCode >= 300 || body is! Map || body['success'] != true) {
+        return {'ok': false, 'error': _apiError(res, 'Could not save Playing XI.')};
+      }
+      return {'ok': true, 'data': body['data']};
+    } catch (_) {
+      return {'ok': false, 'error': 'Network error. Please try again.'};
+    }
+  }
+
+  Future<Map<String, dynamic>> nominateMotm({
+    required String matchId,
+    required String playerId,
+    String? teamId,
+    num? score,
+    String? summary,
+    Map<String, dynamic>? stats,
+    List<Map<String, dynamic>>? shortlist,
+  }) async {
+    try {
+      final res = await _apiPost('/api/scoring', {
+        'action': 'nominate_motm',
+        'matchId': matchId,
+        'playerId': playerId,
+        if (teamId != null && teamId.trim().isNotEmpty) 'teamId': teamId,
+        if (score != null) 'score': score,
+        if (summary != null) 'summary': summary,
+        if (stats != null) 'stats': stats,
+        if (shortlist != null) 'shortlist': shortlist,
+      });
+      final body = jsonDecode(res.body);
+      if (res.statusCode >= 300 || body is! Map || body['success'] != true) {
+        return {'ok': false, 'error': _apiError(res, 'Could not nominate Man of the Match.')};
+      }
+      return {'ok': true, 'data': body['data']};
+    } catch (_) {
+      return {'ok': false, 'error': 'Network error. Please try again.'};
+    }
+  }
+
+  Future<Map<String, dynamic>> confirmMotm({
+    required String matchId,
+    required String playerId,
+    String? teamId,
+    String? summary,
+    Map<String, dynamic>? stats,
+    List<Map<String, dynamic>>? shortlist,
+    String? reason,
+  }) async {
+    try {
+      final res = await _apiPost('/api/scoring', {
+        'action': 'confirm_motm',
+        'matchId': matchId,
+        'playerId': playerId,
+        if (teamId != null && teamId.trim().isNotEmpty) 'teamId': teamId,
+        if (summary != null) 'summary': summary,
+        if (stats != null) 'stats': stats,
+        if (shortlist != null) 'shortlist': shortlist,
+        if (reason != null) 'reason': reason,
+      });
+      final body = jsonDecode(res.body);
+      if (res.statusCode >= 300 || body is! Map || body['success'] != true) {
+        return {'ok': false, 'error': _apiError(res, 'Could not confirm Man of the Match.')};
+      }
+      return {'ok': true, 'data': body['data']};
+    } catch (_) {
+      return {'ok': false, 'error': 'Network error. Please try again.'};
+    }
+  }
+
+  Future<Map<String, dynamic>> computeSeriesAwards({
+    required String matchId,
+    required String tournamentId,
+  }) async {
+    try {
+      final res = await _apiPost('/api/scoring', {
+        'action': 'compute_series_awards',
+        'matchId': matchId,
+        'tournamentId': tournamentId,
+      });
+      final body = jsonDecode(res.body);
+      if (res.statusCode >= 300 || body is! Map || body['success'] != true) {
+        return {'ok': false, 'error': _apiError(res, 'Could not compute series awards.')};
+      }
+      return {'ok': true, 'data': body['data']};
+    } catch (_) {
+      return {'ok': false, 'error': 'Network error. Please try again.'};
+    }
+  }
+
+  Future<Map<String, dynamic>> confirmSeriesAward({
+    required String matchId,
+    required String category,
+    required String playerId,
+    String? summary,
+    Map<String, dynamic>? stats,
+    List<Map<String, dynamic>>? shortlist,
+    String? reason,
+  }) async {
+    try {
+      final res = await _apiPost('/api/scoring', {
+        'action': 'confirm_series_award',
+        'matchId': matchId,
+        'category': category,
+        'playerId': playerId,
+        if (summary != null) 'summary': summary,
+        if (stats != null) 'stats': stats,
+        if (shortlist != null) 'shortlist': shortlist,
+        if (reason != null) 'reason': reason,
+      });
+      final body = jsonDecode(res.body);
+      if (res.statusCode >= 300 || body is! Map || body['success'] != true) {
+        return {'ok': false, 'error': _apiError(res, 'Could not confirm series award.')};
+      }
+      return {'ok': true, 'data': body['data']};
+    } catch (_) {
+      return {'ok': false, 'error': 'Network error. Please try again.'};
+    }
+  }
+
   Future<bool> insertBallEvent({
     required String matchId,
     required int innings,
@@ -1137,6 +1299,12 @@ class SupabaseService {
     required bool isLegal,
     required String commentary,
     String? idempotencyKey,
+    String? strikerId,
+    String? nonStrikerId,
+    String? bowlerId,
+    String? dismissalType,
+    String? dismissedPlayerId,
+    String? assistedByPlayerId,
   }) async {
     try {
       final key = (idempotencyKey != null && idempotencyKey.trim().isNotEmpty)
@@ -1153,6 +1321,14 @@ class SupabaseService {
           'extra_runs': extraRuns,
           'is_wicket': isWicket,
           'is_legal_delivery': isLegal,
+          if (strikerId != null && strikerId.trim().isNotEmpty) 'striker_id': strikerId.trim(),
+          if (nonStrikerId != null && nonStrikerId.trim().isNotEmpty) 'non_striker_id': nonStrikerId.trim(),
+          if (bowlerId != null && bowlerId.trim().isNotEmpty) 'bowler_id': bowlerId.trim(),
+          if (dismissalType != null && dismissalType.trim().isNotEmpty) 'dismissal_type': dismissalType.trim(),
+          if (dismissedPlayerId != null && dismissedPlayerId.trim().isNotEmpty)
+            'dismissed_player_id': dismissedPlayerId.trim(),
+          if (assistedByPlayerId != null && assistedByPlayerId.trim().isNotEmpty)
+            'assisted_by_player_id': assistedByPlayerId.trim(),
           'commentary': commentary,
           'idempotency_key': key,
         },

@@ -9,6 +9,7 @@ import {
   resolveOwnerForCreate,
 } from '../../../../lib/tournamentOwnership';
 import { getSiteUrl, getAdminNotificationEmail, getSupportEmail } from '../../../../lib/siteConfig';
+import { canTransitionTournamentStatus } from '@cricketmitra/shared';
 
 function corsHeaders(req: NextRequest) {
   const origin = req.headers.get('origin') || '';
@@ -69,6 +70,7 @@ const ORGANIZER_ALLOWED_STATUSES = new Set([
   'published',
   'registration_open',
   'registration_closed',
+  'ongoing',
   'postponed',
   'suspended',
   'cancelled',
@@ -477,7 +479,7 @@ export async function POST(req: NextRequest) {
       };
 
       const existingRes = await fetch(
-        `${cfg.url}/rest/v1/tournaments?id=eq.${encodeURIComponent(id)}&select=prize_details`,
+        `${cfg.url}/rest/v1/tournaments?id=eq.${encodeURIComponent(id)}&select=prize_details,status`,
         { headers, cache: 'no-store' }
       );
       if (!existingRes.ok) {
@@ -487,10 +489,23 @@ export async function POST(req: NextRequest) {
         );
       }
       const existingRows = await existingRes.json();
-      const currentDetails =
-        Array.isArray(existingRows) && existingRows[0]?.prize_details
-          ? existingRows[0].prize_details
-          : {};
+      const existingTournament = Array.isArray(existingRows) ? existingRows[0] : null;
+      if (!existingTournament) {
+        return NextResponse.json(
+          { success: false, error: 'Tournament not found' },
+          { status: 404, headers: corsHeaders(req) }
+        );
+      }
+      if (!canTransitionTournamentStatus(existingTournament.status, normalizedStatus, session.role)) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: `Invalid tournament status transition from ${existingTournament.status || 'draft'} to ${normalizedStatus}`,
+          },
+          { status: 409, headers: corsHeaders(req) }
+        );
+      }
+      const currentDetails = existingTournament.prize_details || {};
       const derivedApproval =
         normalizedStatus === 'draft'
           ? 'pending_approval'

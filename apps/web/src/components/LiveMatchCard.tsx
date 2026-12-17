@@ -316,27 +316,22 @@ export default function LiveMatchCard({
           matchNumber: roundName,
           venue: venueName,
           teamA: {
-            name: snapshot.bowling_team_name,
-            score: snapshot.target_runs ? snapshot.target_runs - 1 : 0,
-            wickets: 0,
-            overs: `${snapshot.max_overs}.0`,
-          },
-          teamB: {
             name: snapshot.batting_team_name,
             score: snapshot.total_runs,
             wickets: snapshot.total_wickets,
             overs: snapshot.overs_formatted,
             topBatter: { name: snapshot.current_striker.player_name, runs: snapshot.current_striker.runs, balls: snapshot.current_striker.balls, fours: snapshot.current_striker.fours, sixes: snapshot.current_striker.sixes },
           },
-          result: 'Match in Progress',
-          winnerTeam: snapshot.batting_team_name,
-          margin: snapshot.runs_needed !== undefined ? `${snapshot.runs_needed} runs needed` : 'In Progress',
-          manOfTheMatch: {
-            name: snapshot.current_striker.player_name,
-            team: snapshot.batting_team_name,
-            performance: `${snapshot.current_striker.runs} runs (${snapshot.current_striker.balls}b)`,
-            points: snapshot.current_striker.runs,
+          teamB: {
+            name: snapshot.bowling_team_name,
+            score: 0,
+            wickets: 0,
+            overs: '0.0',
           },
+          result: 'Match in Progress',
+          winnerTeam: '',
+          margin: snapshot.runs_needed !== undefined ? `${snapshot.runs_needed} runs needed` : 'In Progress',
+          manOfTheMatch: undefined,
         }}
       />
 
@@ -353,9 +348,10 @@ export default function LiveMatchCard({
         }}
         teamB={{
           name: snapshot.bowling_team_name,
-          score: snapshot.target_runs ? `${snapshot.target_runs - 1}` : 'Yet to bat',
-          overs: snapshot.target_runs ? `${snapshot.max_overs}.0 ov` : '0.0 ov',
+          score: '—',
+          overs: '0.0 ov',
         }}
+        manOfTheMatch={undefined}
         resultSummary={
           snapshot.runs_needed !== undefined && snapshot.balls_remaining !== undefined
             ? `Need ${snapshot.runs_needed} runs to win in ${snapshot.balls_remaining} balls`

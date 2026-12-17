@@ -9,23 +9,24 @@ export interface FanCheerMeterProps {
 }
 
 export function FanCheerMeter({
-  teamAName = 'Sarotiya Super Kings',
-  teamBName = 'Mahagama Stars',
+  teamAName = 'Team A',
+  teamBName = 'Team B',
 }: FanCheerMeterProps) {
-  const [claps, setClaps] = useState(1420);
-  const [fires, setFires] = useState(890);
-  const [horns, setHorns] = useState(612);
-  const [hearts, setHearts] = useState(740);
+  // Session-local reactions only. No fake global counts are displayed.
+  const [claps, setClaps] = useState(0);
+  const [fires, setFires] = useState(0);
+  const [horns, setHorns] = useState(0);
+  const [hearts, setHearts] = useState(0);
 
-  const [votesTeamA, setVotesTeamA] = useState(184);
-  const [votesTeamB, setVotesTeamB] = useState(98);
+  const [votesTeamA, setVotesTeamA] = useState(0);
+  const [votesTeamB, setVotesTeamB] = useState(0);
   const [userVoted, setUserVoted] = useState<string | null>(null);
 
   const [lastCheerMessage, setLastCheerMessage] = useState<string | null>(null);
 
   const totalVotes = votesTeamA + votesTeamB;
-  const percentA = Math.round((votesTeamA / totalVotes) * 100);
-  const percentB = 100 - percentA;
+  const percentA = totalVotes > 0 ? Math.round((votesTeamA / totalVotes) * 100) : 0;
+  const percentB = totalVotes > 0 ? 100 - percentA : 0;
   const totalStadiumCheers = claps + fires + horns + hearts;
 
   const triggerCheer = (type: string) => {
@@ -63,11 +64,11 @@ export function FanCheerMeter({
         <div className="flex items-center gap-2">
           <div className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping" />
           <h4 className="font-bold text-sm text-white flex items-center gap-1.5">
-            <span>Stadium Noise & Fan Cheering</span>
+            <span>Session Cheers (this device)</span>
           </h4>
         </div>
         <div className="text-[11px] text-emerald-400 font-bold bg-emerald-950/60 px-2.5 py-0.5 rounded-full border border-emerald-500/20">
-          🎉 {totalStadiumCheers.toLocaleString()} Live Cheers
+          🎉 {totalStadiumCheers.toLocaleString()} Local Cheers
         </div>
       </div>
 
@@ -119,7 +120,7 @@ export function FanCheerMeter({
       {/* Fan Support Poll & Team Gauge */}
       <div className="pt-2 border-t border-slate-800 space-y-2">
         <div className="flex justify-between items-center text-xs">
-          <span className="text-slate-400 font-semibold">Live Fan Support Poll:</span>
+          <span className="text-slate-400 font-semibold">Session Support Poll (local, not saved):</span>
           {userVoted ? (
             <span className="text-[11px] text-emerald-400 font-bold">You backed {userVoted} ✓</span>
           ) : (

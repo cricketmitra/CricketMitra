@@ -56,7 +56,7 @@ export default function MatchCenterTabs({
   const [pinnedMoments, setPinnedMoments] = useState<string[]>([]);
   const [activeCamera, setActiveCamera] = useState<'Main Pitch' | 'Boundary Cam'>('Main Pitch');
   const [reminderSet, setReminderSet] = useState(false);
-  const [reactions, setReactions] = useState({ fire: 12, clap: 18, bat: 9, wow: 6 });
+  const [reactions, setReactions] = useState({ fire: 0, clap: 0, bat: 0, wow: 0 });
 
   useEffect(() => {
     setSnapshot(initialSnapshot);
@@ -513,9 +513,6 @@ export default function MatchCenterTabs({
               <span>Match Notes &amp; Highlights</span>
             </h3>
             <ul className="space-y-2.5 text-xs text-slate-600">
-              <li className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 font-semibold text-[#102D24]">
-                {snapshot.batting_team_name} 100 up in 10.4 overs.
-              </li>
               <li className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
                 Partnership between {snapshot.current_striker.player_name} &amp;{' '}
                 {snapshot.current_non_striker.player_name} cruising at {snapshot.current_run_rate} RPO.
@@ -527,7 +524,7 @@ export default function MatchCenterTabs({
 
             {/* Live Fan Poll & Next-Over Prediction */}
             <div className="bg-[#F4F7F5] rounded-2xl p-3.5 border border-slate-200 space-y-2.5 text-xs">
-              <div className="font-black text-[#102D24]">Who Will Win Today? (Fan Poll)</div>
+              <div className="font-black text-[#102D24]">Who Will Win Today? (Local pick, not published)</div>
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
@@ -539,7 +536,7 @@ export default function MatchCenterTabs({
                   }`}
                 >
                   <div>{match.team_a_name}</div>
-                  <div className="text-[10px] opacity-80">{fanVote === 'A' ? '58%' : fanVote === 'B' ? '44%' : '54%'}</div>
+                  <div className="text-[10px] opacity-80">{fanVote === 'A' ? 'Your pick' : 'Tap to pick'}</div>
                 </button>
                 <button
                   type="button"
@@ -551,7 +548,7 @@ export default function MatchCenterTabs({
                   }`}
                 >
                   <div>{match.team_b_name}</div>
-                  <div className="text-[10px] opacity-80">{fanVote === 'B' ? '56%' : fanVote === 'A' ? '42%' : '46%'}</div>
+                  <div className="text-[10px] opacity-80">{fanVote === 'B' ? 'Your pick' : 'Tap to pick'}</div>
                 </button>
               </div>
               <div className="pt-1 flex items-center justify-between gap-1.5">
@@ -621,8 +618,7 @@ export default function MatchCenterTabs({
               {reminderSet ? '🔔 Reminder Active (15m Before Match)' : '🔔 Notify Me 15m Before Match'}
             </button>
             <div className="flex items-center justify-between text-[10px] font-bold text-slate-500 pt-1">
-              <span>{match.team_a_name} Form: <strong className="text-emerald-700">W W L W W</strong></span>
-              <span>{match.team_b_name} Form: <strong className="text-amber-700">W L W W L</strong></span>
+
             </div>
             {/* Live Fan Emoji Reactions Bar */}
             <div className="flex items-center justify-between gap-1.5 pt-1">
