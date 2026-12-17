@@ -283,11 +283,11 @@ export function StartMatchModal({
   // WhatsApp Scorer Link
   const scorerConsoleUrl = typeof window !== 'undefined'
     ? `${window.location.origin}/scorer/${currentMatchId}`
-    : `https://cricketmitra.in/scorer/${currentMatchId}`;
+    : `https://cricketmitra.vercel.app/scorer/${currentMatchId}`;
 
   const livePublicScoreUrl = typeof window !== 'undefined'
     ? `${window.location.origin}/match/${currentMatchId}`
-    : `https://cricketmitra.in/match/${currentMatchId}`;
+    : `https://cricketmitra.vercel.app/match/${currentMatchId}`;
 
   const getScorerWhatsAppText = () => {
     return (

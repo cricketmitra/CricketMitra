@@ -4,8 +4,8 @@
  * long-standing public website/support defaults (never secrets).
  */
 export function getSiteUrl(): string {
-  const raw = (process.env.NEXT_PUBLIC_SITE_URL || 'https://cricketmitra.in').split(',')[0];
-  return raw.trim().replace(/\/+$/, '') || 'https://cricketmitra.in';
+  const raw = (process.env.NEXT_PUBLIC_SITE_URL || 'https://cricketmitra.vercel.app').split(',')[0];
+  return raw.trim().replace(/\/+$/, '') || 'https://cricketmitra.vercel.app';
 }
 
 export function getSupportEmail(): string {

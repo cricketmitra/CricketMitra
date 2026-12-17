@@ -220,7 +220,7 @@ export default async function MatchDetailPage({
               </div>
               <a
                 href={`https://wa.me/?text=${encodeURIComponent(
-                  `🏆 *Match Result — CricketMitra*\n${match.team_a_name} vs ${match.team_b_name}\n${match.win_margin || `Score: ${snapshot.total_runs}/${snapshot.total_wickets} (${snapshot.overs_formatted} ov)`}\nView Scorecard: https://cricketmitra.in/match/${match.id}`
+                  `🏆 *Match Result — CricketMitra*\n${match.team_a_name} vs ${match.team_b_name}\n${match.win_margin || `Score: ${snapshot.total_runs}/${snapshot.total_wickets} (${snapshot.overs_formatted} ov)`}\nView Scorecard: https://cricketmitra.vercel.app/match/${match.id}`
                 )}`}
                 target="_blank"
                 rel="noopener noreferrer"

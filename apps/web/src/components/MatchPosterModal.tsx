@@ -88,7 +88,7 @@ export function MatchPosterModal({
 📊 Performance: ${motm.performance}${motm.points !== undefined ? ` (MVP Points: ${motm.points})` : ''}
 
 🔗 View full scorecard & ball-by-ball replay:
-https://cricketmitra.in/live`;
+https://cricketmitra.vercel.app/live`;
 
   const handleCopyWhatsApp = async () => {
     try {
@@ -208,7 +208,7 @@ https://cricketmitra.in/live`;
 
             {/* Footer */}
             <div className="flex items-center justify-end pt-3 border-t border-slate-800 text-[11px] text-slate-400">
-              <span className="text-emerald-400 font-mono text-[10px]">cricketmitra.in</span>
+              <span className="text-emerald-400 font-mono text-[10px]">cricketmitra.vercel.app</span>
             </div>
           </div>
         </div>

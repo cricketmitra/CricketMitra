@@ -96,7 +96,7 @@ export function generateNewspaperReport(data: MatchSummaryData, language: 'hi' |
 
 मैच समाप्ति के बाद आयोजित पुरस्कार वितरण समारोह में उत्कृष्ट प्रदर्शन के लिए ${data.manOfTheMatch.team} के ${data.manOfTheMatch.name} को 'मैन ऑफ द मैच' (MVP ${data.manOfTheMatch.points} अंक) के खिताब से नवाजा गया।`;
 
-    const socialSnippet = `📰 दैनिक प्रेस विज्ञप्ति | ${data.tournamentName}: ${data.winnerTeam} ने ${loserTeam} को ${data.margin} से हराया। मैन ऑफ द मैच: ${data.manOfTheMatch.name}। पूरा स्कोरकार्ड: cricketmitra.in/live`;
+    const socialSnippet = `📰 दैनिक प्रेस विज्ञप्ति | ${data.tournamentName}: ${data.winnerTeam} ने ${loserTeam} को ${data.margin} से हराया। मैन ऑफ द मैच: ${data.manOfTheMatch.name}। पूरा स्कोरकार्ड: cricketmitra.vercel.app/live`;
 
     return { headline, subheading, pressDate, articleBody, socialSnippet };
   }
@@ -116,7 +116,7 @@ In response, ${data.teamB.name} finished on ${data.teamB.score}/${data.teamB.wic
 
 At the post-match presentation, ${data.manOfTheMatch.name} was officially declared Player of the Match for a standout performance generating ${data.manOfTheMatch.points} MVP index points.`;
 
-  const socialSnippet = `🏏 MATCH BULLETIN: ${data.winnerTeam} def ${loserTeam} by ${data.margin} in ${data.tournamentName}. Player of Match: ${data.manOfTheMatch.name}. Full details: cricketmitra.in/live`;
+  const socialSnippet = `🏏 MATCH BULLETIN: ${data.winnerTeam} def ${loserTeam} by ${data.margin} in ${data.tournamentName}. Player of Match: ${data.manOfTheMatch.name}. Full details: cricketmitra.vercel.app/live`;
 
   return { headline, subheading, pressDate, articleBody, socialSnippet };
 }

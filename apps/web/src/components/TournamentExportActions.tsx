@@ -19,7 +19,7 @@ export default function TournamentExportActions({
   const registerUrl =
     typeof window !== 'undefined'
       ? `${window.location.origin}/tournament/${tournament.slug}/register`
-      : `https://cricketmitra.in/tournament/${tournament.slug}/register`;
+      : `https://cricketmitra.vercel.app/tournament/${tournament.slug}/register`;
   const handleDownloadPoster = () => {
     const matchLines = matches
       .slice(0, 4)

@@ -3,7 +3,7 @@
  * Dispatches automated transactional notifications via cricketmitraofficial@gmail.com
  */
 
-const PUBLIC_SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://cricketmitra.in')
+const PUBLIC_SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://cricketmitra.vercel.app')
   .split(',')[0]
   .trim()
   .replace(/\/+$/, '');

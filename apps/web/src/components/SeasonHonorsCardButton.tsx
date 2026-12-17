@@ -76,7 +76,7 @@ export default function SeasonHonorsCardButton({
 
     ctx.fillStyle = '#94A3B8';
     ctx.font = '26px sans-serif';
-    ctx.fillText('cricketmitra.in', 540, 1230);
+    ctx.fillText('cricketmitra.vercel.app', 540, 1230);
 
     const a = document.createElement('a');
     a.href = canvas.toDataURL('image/png');

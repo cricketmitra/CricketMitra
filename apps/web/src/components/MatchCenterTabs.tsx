@@ -713,7 +713,7 @@ export default function MatchCenterTabs({
                       );
                       ctx.fillStyle = '#94A3B8';
                       ctx.font = '18px sans-serif';
-                      ctx.fillText('cricketmitra.in • Official Grassroots Scorecard', 48, 450);
+                      ctx.fillText('cricketmitra.vercel.app • Official Grassroots Scorecard', 48, 450);
                       const a = document.createElement('a');
                       a.href = canvas.toDataURL('image/png');
                       a.download = `cricketmitra-${match.id}-card.png`;

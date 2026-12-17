@@ -26,7 +26,7 @@ export default function MatchShareButton({
     const url =
       typeof window !== 'undefined'
         ? `${window.location.origin}/match/${matchId}`
-        : `https://cricketmitra.in/match/${matchId}`;
+        : `https://cricketmitra.vercel.app/match/${matchId}`;
 
     const lines = [
       `🏏 *${teamA} vs ${teamB}*`,
@@ -99,7 +99,7 @@ export default function MatchShareButton({
 
     ctx.fillStyle = '#94A3B8';
     ctx.font = '30px sans-serif';
-    ctx.fillText('cricketmitra.in', 540, 1740);
+    ctx.fillText('cricketmitra.vercel.app', 540, 1740);
 
     const a = document.createElement('a');
     a.href = canvas.toDataURL('image/png');

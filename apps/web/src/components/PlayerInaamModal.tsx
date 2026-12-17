@@ -76,7 +76,7 @@ export function PlayerInaamModal({
       `🌟 Reason: *${selectedReason}*\n` +
       `👤 Awarded by: *${senderName || 'Anonymous Supporter'}*\n` +
       `-----------------------------------------\n` +
-      `📲 Support local grassroots players live: http://cricketmitra.in/live\n` +
+      `📲 Support local grassroots players live: http://cricketmitra.vercel.app/live\n` +
       `#CricketMitra #GrassrootsCricket #Inaam`
     );
   };
