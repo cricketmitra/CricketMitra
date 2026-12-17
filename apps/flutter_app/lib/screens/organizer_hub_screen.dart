@@ -1284,8 +1284,6 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                                 : () async {
                                     setState(() => _savingMatch = true);
                                     final tid = _mTournamentId ?? (_tournaments.isNotEmpty ? _tournaments.first.id : '');
-                                    final tObj = _tournaments.where((t) => t.id == tid).firstOrNull;
-                                    final oversVal = int.tryParse(_mOversCtrl.text.trim()) ?? (tObj?.overs ?? 10);
                                     final gen = await SupabaseService.instance.generateFixtures(
                                       tournamentId: tid,
                                       mode: 'league',
@@ -1309,8 +1307,6 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                                 : () async {
                                     setState(() => _savingMatch = true);
                                     final tid = _mTournamentId ?? (_tournaments.isNotEmpty ? _tournaments.first.id : '');
-                                    final tObj = _tournaments.where((t) => t.id == tid).firstOrNull;
-                                    final oversVal = int.tryParse(_mOversCtrl.text.trim()) ?? (tObj?.overs ?? 10);
                                     final gen = await SupabaseService.instance.generateFixtures(
                                       tournamentId: tid,
                                       mode: 'knockout',

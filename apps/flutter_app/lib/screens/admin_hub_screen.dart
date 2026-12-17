@@ -604,7 +604,7 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                           decoration: BoxDecoration(
-                            color: isArchived ? AppColors.danger.withOpacity(0.12) : AppColors.emeraldLight,
+                            color: isArchived ? AppColors.danger.withValues(alpha: 0.12) : AppColors.emeraldLight,
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
