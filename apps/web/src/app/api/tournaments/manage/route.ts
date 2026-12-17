@@ -1,6 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sendEmailViaGoogleAppsScript } from '../../../../lib/notificationEngine';
 import { adminHeaders, authorizeRequest, getSupabaseAdminConfig, readSupabaseError, serverError } from '../../../../lib/apiAuth';
+import {
+  canManageTournament,
+  fetchManagedAccount,
+  ownedTournamentQueryFilter,
+  resolveAccountOrganizerProfile,
+  resolveOwnerForCreate,
+} from '../../../../lib/tournamentOwnership';
 import { getSiteUrl, getAdminNotificationEmail, getSupportEmail } from '../../../../lib/siteConfig';
 
 function corsHeaders(req: NextRequest) {
@@ -12,7 +19,7 @@ function corsHeaders(req: NextRequest) {
   return {
     'Access-Control-Allow-Origin': origin && configured.includes(origin) ? origin : '',
     'Vary': 'Origin',
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization',
   };
 }
@@ -22,7 +29,6 @@ const ALLOWED_TOURNAMENT_COLUMNS = new Set([
   'slug',
   'logo_url',
   'banner_url',
-  'organizer_id',
   'locality_id',
   'venue_name',
   'start_date',
@@ -53,9 +59,20 @@ function normalizeTournamentStatus(raw?: string): string {
   if (s === 'upcoming' || s === 'published') return 'published';
   if (s === 'approved' || s === 'registration_open') return 'registration_open';
   if (s === 'rejected' || s === 'cancelled') return 'cancelled';
-  if (['registration_closed', 'ongoing', 'completed', 'postponed', 'hidden', 'suspended'].includes(s)) return s;
+  if (s === 'paused' || s === 'suspended') return 'suspended';
+  if (['registration_closed', 'ongoing', 'completed', 'postponed', 'hidden'].includes(s)) return s;
   return 'draft';
 }
+
+const ORGANIZER_ALLOWED_STATUSES = new Set([
+  'draft',
+  'published',
+  'registration_open',
+  'registration_closed',
+  'postponed',
+  'suspended',
+  'cancelled',
+]);
 
 function normalizeBallType(raw?: string): string {
   const b = (raw || '').trim().toLowerCase();
@@ -131,6 +148,53 @@ export async function OPTIONS(req: NextRequest) {
   return new NextResponse(null, { status: 204, headers: corsHeaders(req) });
 }
 
+export async function GET(req: NextRequest) {
+  try {
+    const auth = await authorizeRequest(req, {
+      roles: ['admin', 'organizer', 'team_manager', 'scorer', 'player'],
+    });
+    if ('response' in auth) return auth.response;
+    const session = auth.session;
+    const cfg = getSupabaseAdminConfig();
+    if (!cfg) {
+      return NextResponse.json(
+        { success: false, error: 'Supabase not configured on server' },
+        { status: 500, headers: corsHeaders(req) }
+      );
+    }
+    const role = String(session.role || '').toLowerCase();
+    const includeArchived = new URL(req.url).searchParams.get('includeArchived') === 'true';
+    const select = 'select=*&order=created_at.desc&limit=500';
+    let scope = '';
+    if (role === 'admin') {
+      if (!includeArchived) scope = '&archived_at=is.null';
+    } else if (role === 'organizer') {
+      scope = await ownedTournamentQueryFilter(cfg, session);
+      if (!includeArchived) scope += '&archived_at=is.null';
+    } else {
+      // Captains, players and scorers only ever read published, non-archived events.
+      scope = '&status=in.(published,registration_open,registration_closed,ongoing,completed)&archived_at=is.null';
+    }
+    const res = await fetch(`${cfg.url}/rest/v1/tournaments?${select}${scope}`, {
+      headers: adminHeaders(cfg),
+      cache: 'no-store',
+    });
+    if (!res.ok) {
+      return NextResponse.json(
+        { success: false, error: await readSupabaseError(res, 'tournaments/manage list') },
+        { status: 502, headers: corsHeaders(req) }
+      );
+    }
+    const rows = await res.json();
+    return NextResponse.json(
+      { success: true, data: Array.isArray(rows) ? rows : [] },
+      { headers: corsHeaders(req) }
+    );
+  } catch (err: unknown) {
+    return serverError('tournaments/manage GET', err);
+  }
+}
+
 export async function POST(req: NextRequest) {
   try {
     const auth = await authorizeRequest(req, {
@@ -156,13 +220,14 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { action, id, patch, status, prize_details_patch, payload } = body as {
-      action?: 'create' | 'update' | 'status' | 'delete';
+    const { action, id, patch, status, prize_details_patch, payload, owner_account_id } = body as {
+      action?: 'create' | 'update' | 'status' | 'delete' | 'restore' | 'assign_owner';
       id?: string;
       patch?: Record<string, any>;
       status?: string;
       prize_details_patch?: Record<string, any>;
       payload?: Record<string, any>;
+      owner_account_id?: string;
     };
 
     const headers = adminHeaders(cfg, {
@@ -179,10 +244,62 @@ export async function POST(req: NextRequest) {
       }
       const cleanPayload = sanitizePatch(payload);
       delete cleanPayload.updated_at;
-      if (session.role !== 'admin') {
-        cleanPayload.organizer_id = session.sub;
-        cleanPayload.status = 'draft';
+
+      // Ownership is always resolved server-side from the authenticated account.
+      const owner = await resolveOwnerForCreate(
+        cfg,
+        session,
+        payload.owner_account_id ?? owner_account_id ?? null
+      );
+      if (!owner) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: 'Could not resolve an active organizer account for tournament ownership',
+          },
+          { status: 403, headers: corsHeaders(req) }
+        );
       }
+      cleanPayload.organizer_id = owner.profileId;
+      cleanPayload.owner_account_id = owner.accountId;
+      cleanPayload.owner_review_required = false;
+
+      if (!cleanPayload.slug) {
+        const base = String(cleanPayload.name || 'tournament')
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-|-$/g, '');
+        cleanPayload.slug = `${base || 'tournament'}-${Date.now().toString(36)}`;
+      }
+      if (!cleanPayload.locality_id) {
+        const locRes = await fetch(
+          `${cfg.url}/rest/v1/localities?is_active=eq.true&select=id&limit=1`,
+          { headers: adminHeaders(cfg), cache: 'no-store' }
+        );
+        const locRows = locRes.ok ? await locRes.json() : [];
+        const localityId = Array.isArray(locRows) ? locRows[0]?.id : null;
+        if (!localityId) {
+          return NextResponse.json(
+            { success: false, error: 'No active locality is configured. Ask admin to add a locality.' },
+            { status: 400, headers: corsHeaders(req) }
+          );
+        }
+        cleanPayload.locality_id = localityId;
+      }
+      const today = new Date().toISOString().slice(0, 10);
+      if (!cleanPayload.venue_name) cleanPayload.venue_name = 'Cricket Ground';
+      if (!cleanPayload.start_date) cleanPayload.start_date = today;
+      if (!cleanPayload.end_date) cleanPayload.end_date = cleanPayload.start_date;
+      if (!cleanPayload.registration_start_date) cleanPayload.registration_start_date = today;
+      if (!cleanPayload.registration_end_date) cleanPayload.registration_end_date = cleanPayload.start_date;
+      if (cleanPayload.prize_first === undefined) cleanPayload.prize_first = 0;
+      if (!cleanPayload.contact_number) cleanPayload.contact_number = '';
+      if (session.role !== 'admin') {
+        cleanPayload.status = 'draft';
+      } else if (!cleanPayload.status) {
+        cleanPayload.status = 'registration_open';
+      }
+
       const res = await fetch(`${cfg.url}/rest/v1/tournaments`, {
         method: 'POST',
         headers,
@@ -200,15 +317,16 @@ export async function POST(req: NextRequest) {
         await auditTournament(cfg, session, 'TOURNAMENT_CREATED', String(created.id), {
           name: created.name || '',
           organizerId: created.organizer_id || null,
+          ownerAccountId: created.owner_account_id || null,
           status: created.status || 'draft',
         });
       }
       if (created && session.role !== 'admin') {
         sendEmailViaGoogleAppsScript({
           to: getAdminNotificationEmail(),
-          subject: `New Tournament Pending Approval: ${created.name || 'Tournament'} 🏏`,
-          title: 'New Tournament Submitted for Review',
-          message: `Organizer (${session.username}) hosted a new tournament "${created.name || ''}" at ${created.venue_name || 'Ground'}.\n\nPlease open the CricketMitra Android App to review and approve/reject it.`,
+          subject: `New Tournament Submitted: ${created.name || 'Tournament'} 🏏`,
+          title: 'New Tournament Created',
+          message: `Organizer (${session.username}) created a new tournament "${created.name || ''}" at ${created.venue_name || 'Ground'}.`,
           matchUrl: `${getSiteUrl()}/tournaments`,
         }).catch((mailErr) => {
           console.error('[tournaments/manage] admin notification failed', mailErr instanceof Error ? mailErr.message : 'unknown');
@@ -228,27 +346,94 @@ export async function POST(req: NextRequest) {
     }
 
     if (session.role !== 'admin') {
-      const ownedRes = await fetch(
-        `${cfg.url}/rest/v1/tournaments?id=eq.${encodeURIComponent(id)}&select=id,organizer_id,prize_details`,
+      const canManage = await canManageTournament(cfg, session, id);
+      if (!canManage) {
+        return NextResponse.json(
+          { success: false, error: 'You can only manage tournaments you own' },
+          { status: 403, headers: corsHeaders(req) }
+        );
+      }
+    }
+
+    if (action === 'restore') {
+      const res = await fetch(`${cfg.url}/rest/v1/tournaments?id=eq.${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify({ archived_at: null, updated_at: new Date().toISOString() }),
+      });
+      if (!res.ok) {
+        return NextResponse.json(
+          { success: false, error: await readSupabaseError(res, 'tournaments/manage restore') },
+          { status: 502, headers: corsHeaders(req) }
+        );
+      }
+      await auditTournament(cfg, session, 'TOURNAMENT_RESTORED', id, { restored: true });
+      return NextResponse.json({ success: true, restored: true }, { headers: corsHeaders(req) });
+    }
+
+    if (action === 'assign_owner') {
+      if (session.role !== 'admin') {
+        return NextResponse.json(
+          { success: false, error: 'Only administrators can transfer tournament ownership' },
+          { status: 403, headers: corsHeaders(req) }
+        );
+      }
+      const targetAccountId = String(owner_account_id || '').trim();
+      if (!targetAccountId) {
+        return NextResponse.json(
+          { success: false, error: 'owner_account_id is required' },
+          { status: 400, headers: corsHeaders(req) }
+        );
+      }
+      const account = await fetchManagedAccount(cfg, targetAccountId);
+      if (!account || account.archived_at || String(account.status || 'active') !== 'active') {
+        return NextResponse.json(
+          { success: false, error: 'Target owner account not found or inactive' },
+          { status: 404, headers: corsHeaders(req) }
+        );
+      }
+      const profileId = await resolveAccountOrganizerProfile(cfg, account, true);
+      if (!profileId) {
+        return NextResponse.json(
+          { success: false, error: 'Could not resolve organizer profile for the target account' },
+          { status: 502, headers: corsHeaders(req) }
+        );
+      }
+      const prevRes = await fetch(
+        `${cfg.url}/rest/v1/tournaments?id=eq.${encodeURIComponent(id)}&select=id,owner_account_id,organizer_id,name&limit=1`,
         { headers: adminHeaders(cfg), cache: 'no-store' }
       );
-      if (!ownedRes.ok) {
+      const prevRows = prevRes.ok ? await prevRes.json() : [];
+      const previous = Array.isArray(prevRows) ? prevRows[0] : null;
+      const res = await fetch(`${cfg.url}/rest/v1/tournaments?id=eq.${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify({
+          organizer_id: profileId,
+          owner_account_id: account.id,
+          owner_review_required: false,
+          updated_at: new Date().toISOString(),
+        }),
+      });
+      if (!res.ok) {
         return NextResponse.json(
-          { success: false, error: 'Could not verify tournament ownership' },
-          { status: 403, headers: corsHeaders(req) }
+          { success: false, error: await readSupabaseError(res, 'tournaments/manage assign_owner') },
+          { status: 502, headers: corsHeaders(req) }
         );
       }
-      const ownedRows = await ownedRes.json();
-      const tournament = Array.isArray(ownedRows) ? ownedRows[0] : null;
-      const idMatches =
-        typeof tournament?.organizer_id === 'string' &&
-        tournament.organizer_id === session.sub;
-      if (!tournament || !idMatches) {
-        return NextResponse.json(
-          { success: false, error: 'You can only modify tournaments you organize' },
-          { status: 403, headers: corsHeaders(req) }
-        );
-      }
+      const updatedRows = await res.json();
+      await auditTournament(cfg, session, 'TOURNAMENT_OWNERSHIP_CHANGED', id, {
+        tournamentName: previous?.name || '',
+        previousOwnerAccountId: previous?.owner_account_id || null,
+        previousOrganizerProfileId: previous?.organizer_id || null,
+        newOwnerAccountId: account.id,
+        newOrganizerProfileId: profileId,
+        reason: 'admin_ownership_assignment',
+      });
+      return NextResponse.json(
+        { success: true, data: Array.isArray(updatedRows) ? updatedRows[0] : updatedRows },
+        { headers: corsHeaders(req) }
+      );
     }
 
     if (action === 'delete') {
@@ -269,12 +454,6 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === 'status') {
-      if (session.role !== 'admin') {
-        return NextResponse.json(
-          { success: false, error: 'Only administrators can change tournament approval status' },
-          { status: 403, headers: corsHeaders(req) }
-        );
-      }
       if (!status) {
         return NextResponse.json(
           { success: false, error: 'status is required' },
@@ -283,6 +462,15 @@ export async function POST(req: NextRequest) {
       }
 
       const normalizedStatus = normalizeTournamentStatus(status);
+      if (
+        session.role !== 'admin' &&
+        !ORGANIZER_ALLOWED_STATUSES.has(normalizedStatus)
+      ) {
+        return NextResponse.json(
+          { success: false, error: 'Organizers can only publish, pause or cancel their own tournaments' },
+          { status: 403, headers: corsHeaders(req) }
+        );
+      }
       const updateBody: Record<string, any> = {
         status: normalizedStatus,
         updated_at: new Date().toISOString(),
@@ -334,10 +522,11 @@ export async function POST(req: NextRequest) {
         );
       }
       const updated = rows[0];
-      if (updated?.organizer_id && (normalizedStatus === 'registration_open' || normalizedStatus === 'cancelled')) {
+      if ((updated?.owner_account_id || updated?.organizer_id) && (normalizedStatus === 'registration_open' || normalizedStatus === 'cancelled')) {
         try {
+          const accountId = updated.owner_account_id || session.sub;
           const accRes = await fetch(
-            `${cfg.url}/rest/v1/organizer_managed_accounts?id=eq.${encodeURIComponent(updated.organizer_id)}&select=username,name`,
+            `${cfg.url}/rest/v1/organizer_managed_accounts?id=eq.${encodeURIComponent(accountId)}&select=username,name`,
             { headers, cache: 'no-store' }
           );
           if (accRes.ok) {
@@ -380,8 +569,28 @@ export async function POST(req: NextRequest) {
       const cleanPatch = sanitizePatch(patch || {});
       if (session.role !== 'admin') {
         delete cleanPatch.status;
-        delete cleanPatch.organizer_id;
-        delete cleanPatch.prize_details;
+        // Organizers may update their tournament prize/rules details, but never
+        // the admin-controlled approval marker.
+        if (cleanPatch.prize_details && typeof cleanPatch.prize_details === 'object') {
+          const existingRes = await fetch(
+            `${cfg.url}/rest/v1/tournaments?id=eq.${encodeURIComponent(id)}&select=prize_details&limit=1`,
+            { headers: adminHeaders(cfg), cache: 'no-store' }
+          );
+          const existingRows = existingRes.ok ? await existingRes.json() : [];
+          const currentDetails =
+            Array.isArray(existingRows) && existingRows[0]?.prize_details
+              ? existingRows[0].prize_details
+              : {};
+          const safeDetails = { ...cleanPatch.prize_details };
+          delete safeDetails.approval_state;
+          cleanPatch.prize_details = {
+            ...currentDetails,
+            ...safeDetails,
+            ...(currentDetails.approval_state
+              ? { approval_state: currentDetails.approval_state }
+              : {}),
+          };
+        }
       }
       const res = await fetch(`${cfg.url}/rest/v1/tournaments?id=eq.${encodeURIComponent(id)}`, {
         method: 'PATCH',

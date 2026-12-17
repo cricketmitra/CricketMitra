@@ -137,6 +137,9 @@ class TournamentModel {
   final String contactNumber;
   final String status;
   final String? organizerId;
+  final String? ownerAccountId;
+  final bool ownerReviewRequired;
+  final String? archivedAt;
   final String? bannerUrl;
   final String? logoUrl;
   final List<String> rules;
@@ -160,6 +163,9 @@ class TournamentModel {
     required this.contactNumber,
     required this.status,
     this.organizerId,
+    this.ownerAccountId,
+    this.ownerReviewRequired = false,
+    this.archivedAt,
     this.bannerUrl,
     this.logoUrl,
     this.rules = const [],
@@ -230,6 +236,9 @@ class TournamentModel {
       contactNumber: j['contact_number']?.toString() ?? '',
       status: j['status']?.toString() ?? 'registration_open',
       organizerId: j['organizer_id']?.toString(),
+      ownerAccountId: j['owner_account_id']?.toString(),
+      ownerReviewRequired: j['owner_review_required'] == true,
+      archivedAt: j['archived_at']?.toString(),
       bannerUrl: j['banner_url']?.toString(),
       logoUrl: j['logo_url']?.toString(),
       rules: parsedRules,
@@ -482,6 +491,9 @@ class PlayerModel {
   final int matches;
   final int runs;
   final int wickets;
+  final String status;
+  final String? archivedAt;
+  final String? mergedIntoPlayerId;
 
   const PlayerModel({
     required this.id,
@@ -495,6 +507,9 @@ class PlayerModel {
     this.matches = 0,
     this.runs = 0,
     this.wickets = 0,
+    this.status = 'active',
+    this.archivedAt,
+    this.mergedIntoPlayerId,
   });
 
   int get mvpPoints => runs + (wickets * 20);
@@ -511,6 +526,9 @@ class PlayerModel {
         matches: _parseInt(j['matches']),
         runs: _parseInt(j['runs']),
         wickets: _parseInt(j['wickets']),
+        status: j['status']?.toString() ?? 'active',
+        archivedAt: j['archived_at']?.toString(),
+        mergedIntoPlayerId: j['merged_into_player_id']?.toString(),
       );
 }
 

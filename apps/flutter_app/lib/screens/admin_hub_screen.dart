@@ -33,6 +33,8 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
   bool _ytConnected = false;
   String _ytChannelTitle = '';
   Set<String> _ytBlockedUsers = {};
+  String _playerSearch = '';
+  bool _includeArchivedTournaments = true;
 
   @override
   void initState() {
@@ -43,14 +45,14 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
   Future<void> _load() async {
     setState(() => _loading = true);
     final res = await Future.wait([
-      SupabaseService.instance.fetchTournaments(includeDrafts: true),
+      SupabaseService.instance.fetchTournaments(includeDrafts: true, includeArchived: _includeArchivedTournaments),
       SupabaseService.instance.fetchManagedAccounts(),
       SupabaseService.instance.fetchMatches(),
       SupabaseService.instance.fetchEmailLogs(),
       SupabaseService.instance.fetchAuditLogs(),
       SupabaseService.instance.fetchRegistrations(),
       SupabaseService.instance.fetchTeams(),
-      SupabaseService.instance.fetchPlayers(),
+      SupabaseService.instance.fetchPlayers(includeArchived: true),
       SupabaseService.instance.fetchLedgerEntries(),
     ]);
     if (!mounted) return;
@@ -202,6 +204,322 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
     );
   }
 
+  void _snack(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _adminSetTournamentStatus(
+    TournamentModel t,
+    String status,
+    String label,
+  ) async {
+    if (status == 'suspended') {
+      final ok = await showConfirmDialog(
+        context,
+        title: 'Pause Tournament?',
+        message: 'Pause "${t.name}"? It will be hidden from public discovery until resumed.',
+        confirmLabel: 'Pause',
+      );
+      if (!ok || !mounted) return;
+    }
+    final res = await SupabaseService.instance.setTournamentStatus(t.id, status);
+    if (!mounted) return;
+    _snack(res.ok ? '$label applied' : (res.error ?? '$label failed'));
+    if (res.ok) _load();
+  }
+
+  Future<void> _restoreTournament(TournamentModel t) async {
+    final done = await SupabaseService.instance.restoreTournament(t.id);
+    if (!mounted) return;
+    _snack(done ? 'Tournament restored' : 'Restore failed');
+    if (done) _load();
+  }
+
+  Future<void> _assignOwnerDialog(TournamentModel t) async {
+    final available = _accounts
+        .where((a) =>
+            ['organizer', 'admin'].contains(a.role.toLowerCase()) &&
+            a.status == 'active' &&
+            a.id != t.ownerAccountId)
+        .toList();
+    if (available.isEmpty) {
+      _snack('No other active organizer account is available.');
+      return;
+    }
+    String selectedId = available.first.id;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          title: const Text('Assign Tournament Owner', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Transfer "${t.name}" to a verified active account. This action is audited.', style: const TextStyle(fontSize: 12)),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                value: selectedId,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'New owner account'),
+                items: available
+                    .map((a) => DropdownMenuItem(
+                          value: a.id,
+                          child: Text('${a.name} (${a.role}) • ${a.username}', overflow: TextOverflow.ellipsis),
+                        ))
+                    .toList(),
+                onChanged: (v) {
+                  if (v != null) setDlg(() => selectedId = v);
+                },
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Assign Owner')),
+          ],
+        ),
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final res = await SupabaseService.instance.assignTournamentOwner(t.id, selectedId);
+    if (!mounted) return;
+    _snack(res.ok ? 'Tournament ownership transferred' : (res.error ?? 'Assignment failed'));
+    if (res.ok) _load();
+  }
+
+  Future<void> _openPlayerLifetime(PlayerModel p) async {
+    final res = await SupabaseService.instance.fetchPlayerLifetime(p.id);
+    if (!mounted) return;
+    if (!res.ok || res.data == null) {
+      _snack(res.error ?? 'Could not load lifetime record.');
+      return;
+    }
+    final data = res.data!;
+    final playerMap = data['player'] is Map<String, dynamic> ? data['player'] as Map<String, dynamic> : <String, dynamic>{};
+    final lifetime = data['lifetime'] is Map<String, dynamic> ? data['lifetime'] as Map<String, dynamic> : <String, dynamic>{};
+    final refs = data['references'] is Map<String, dynamic> ? data['references'] as Map<String, dynamic> : <String, dynamic>{};
+    final archived = playerMap['archivedAt'] != null;
+    final status = (playerMap['status'] ?? p.status).toString();
+    String stat(String key) => (lifetime[key] ?? 0).toString();
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(16, 4, 16, 16 + MediaQuery.of(ctx).viewInsets.bottom),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(p.fullName, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 2),
+              Text(
+                '${p.playingRole} • ${archived ? 'ARCHIVED' : status.toUpperCase()} • Lifetime record',
+                style: const TextStyle(fontSize: 12),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _statChip('Matches', stat('matches')),
+                  _statChip('Innings', stat('innings')),
+                  _statChip('Runs', stat('runs')),
+                  _statChip('Highest Score', stat('highestScore')),
+                  _statChip('Batting Avg', stat('battingAverage')),
+                  _statChip('Strike Rate', stat('strikeRate')),
+                  _statChip('4s', stat('fours')),
+                  _statChip('6s', stat('sixes')),
+                  _statChip('Wickets', stat('wickets')),
+                  _statChip('Overs Bowled', stat('oversBowled')),
+                  _statChip('Best Bowling', stat('bestBowling')),
+                  _statChip('Catches', stat('catches')),
+                  _statChip('Run Outs', stat('runOuts')),
+                  _statChip('Stumpings', stat('stumpings')),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Protected historical links: ${refs['matchStats'] ?? 0} match stats, ${refs['ballEvents'] ?? 0} ball events, ${refs['teamLinks'] ?? 0} squads, ${refs['registrations'] ?? 0} registrations.',
+                style: TextStyle(fontSize: 11, color: adaptiveMuted(ctx)),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  if (archived)
+                    ElevatedButton(
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        _runPlayerAction('restore', p, 'Restore', 'Restore ${p.fullName} to active player records?');
+                      },
+                      child: const Text('Restore'),
+                    )
+                  else
+                    OutlinedButton(
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        _runPlayerAction(
+                          status == 'active' ? 'deactivate' : 'activate',
+                          p,
+                          status == 'active' ? 'Deactivate' : 'Activate',
+                          status == 'active'
+                              ? 'Deactivate ${p.fullName}? The record and stats are preserved.'
+                              : 'Activate ${p.fullName} again?',
+                        );
+                      },
+                      child: Text(status == 'active' ? 'Deactivate' : 'Activate'),
+                    ),
+                  if (!archived)
+                    OutlinedButton(
+                      style: OutlinedButton.styleFrom(foregroundColor: AppColors.danger),
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        _runPlayerAction('archive', p, 'Archive', 'Archive ${p.fullName}? Lifetime history stays preserved and can be restored.');
+                      },
+                      child: const Text('Archive'),
+                    ),
+                  OutlinedButton(
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      _mergePlayerDialog(p);
+                    },
+                    child: const Text('Merge Duplicate'),
+                  ),
+                  OutlinedButton(
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      _runPlayerAction(
+                        'anonymize',
+                        p,
+                        'Anonymize',
+                        'Anonymize ${p.fullName}? Personal details are removed while aggregate historical stats stay preserved.',
+                        danger: true,
+                      );
+                    },
+                    child: const Text('Anonymize'),
+                  ),
+                  OutlinedButton(
+                    style: OutlinedButton.styleFrom(foregroundColor: AppColors.danger),
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      _runPlayerAction(
+                        'delete_permanent',
+                        p,
+                        'Permanent Delete',
+                        'Permanently delete ${p.fullName}? This is blocked if any match stats, squads, history, ball events or registrations reference the player.',
+                        danger: true,
+                      );
+                    },
+                    child: const Text('Permanent Delete'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _statChip(String label, String value) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        border: Border.all(color: AppColors.border),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(label, style: const TextStyle(fontSize: 10, color: AppColors.textMuted, fontWeight: FontWeight.w700)),
+          Text(value, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _runPlayerAction(
+    String action,
+    PlayerModel p,
+    String label,
+    String confirmMessage, {
+    bool danger = false,
+    Map<String, dynamic> extra = const {},
+  }) async {
+    final ok = await showConfirmDialog(
+      context,
+      title: '$label Player?',
+      message: confirmMessage,
+      confirmLabel: label,
+      isDanger: danger,
+    );
+    if (!ok || !mounted) return;
+    final res = await SupabaseService.instance.managePlayer(action, p.id, extra: extra);
+    if (!mounted) return;
+    _snack(res.ok ? '$label completed' : (res.error ?? '$label failed'));
+    if (res.ok) _load();
+  }
+
+  Future<void> _mergePlayerDialog(PlayerModel p) async {
+    final targets = _players
+        .where((other) => other.id != p.id && (other.mergedIntoPlayerId ?? '').isEmpty && (other.archivedAt ?? '').isEmpty)
+        .toList();
+    if (targets.isEmpty) {
+      _snack('No other active player is available to merge into.');
+      return;
+    }
+    String selectedId = targets.first.id;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          title: const Text('Merge Duplicate Player', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Merge "${p.fullName}" into the surviving player. Stats are combined, squads/history move over, and the source record is archived with an audit trail.', style: const TextStyle(fontSize: 12)),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                value: selectedId,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Surviving player'),
+                items: targets
+                    .map((t) => DropdownMenuItem(
+                          value: t.id,
+                          child: Text('${t.fullName} • ${t.playingRole}', overflow: TextOverflow.ellipsis),
+                        ))
+                    .toList(),
+                onChanged: (v) {
+                  if (v != null) setDlg(() => selectedId = v);
+                },
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Merge')),
+          ],
+        ),
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final res = await SupabaseService.instance.managePlayer(
+      'merge',
+      p.id,
+      extra: {'sourceId': p.id, 'targetId': selectedId, 'reason': 'admin_duplicate_merge'},
+    );
+    if (!mounted) return;
+    _snack(res.ok ? 'Duplicate player merged' : (res.error ?? 'Merge failed'));
+    if (res.ok) _load();
+  }
+
   int _registrationPaidCount() {
     return _registrations.where((r) => r.status == 'approved' || r.amountPaid > 0).length;
   }
@@ -237,9 +555,37 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
         onRefresh: _load,
         child: ListView.builder(
           padding: const EdgeInsets.all(16),
-          itemCount: _tournaments.length,
+          itemCount: _tournaments.length + 1,
           itemBuilder: (_, i) {
-            final t = _tournaments[i];
+            if (i == 0) {
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '${_tournaments.length} tournaments • full admin control',
+                        style: TextStyle(fontSize: 12, color: adaptiveMuted(context)),
+                      ),
+                    ),
+                    TextButton.icon(
+                      onPressed: () {
+                        setState(() => _includeArchivedTournaments = !_includeArchivedTournaments);
+                        _load();
+                      },
+                      icon: Icon(_includeArchivedTournaments ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 16),
+                      label: Text(_includeArchivedTournaments ? 'Hide archived' : 'Show archived'),
+                    ),
+                  ],
+                ),
+              );
+            }
+            final t = _tournaments[i - 1];
+            final account = _accounts.where((a) => a.id == t.ownerAccountId).firstOrNull;
+            final ownerLabel = account != null
+                ? '${account.name} (${account.username})'
+                : (t.ownerAccountId ?? 'No verified owner');
+            final isArchived = (t.archivedAt ?? '').isNotEmpty;
             return Card(
               margin: const EdgeInsets.only(bottom: 10),
               child: Padding(
@@ -247,71 +593,119 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(t.name, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
-                    Text('${t.venueName} • ${t.status.toUpperCase()}', style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 6,
-                      crossAxisAlignment: WrapCrossAlignment.center,
+                    Row(
                       children: [
-                        if (t.isApprovedPublic)
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                            decoration: BoxDecoration(
-                              color: AppColors.emeraldLight,
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: AppColors.emerald),
-                            ),
-                            child: const Text(
-                              '✓ Approved',
-                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.emeraldDark),
-                            ),
+                        Expanded(
+                          child: Text(
+                            t.name,
+                            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: adaptiveHeading(context)),
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: isArchived ? AppColors.danger.withOpacity(0.12) : AppColors.emeraldLight,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            isArchived ? 'ARCHIVED' : t.status.toUpperCase(),
+                            style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text('${t.venueName} • ${t.overs} Ov', style: TextStyle(fontSize: 11, color: adaptiveMuted(context))),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Owner: $ownerLabel',
+                      style: TextStyle(fontSize: 11, color: adaptiveMuted(context)),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    if (t.ownerReviewRequired || t.ownerAccountId == null) ...[
+                      const SizedBox(height: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFEF3C7),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: const Color(0xFFF59E0B)),
+                        ),
+                        child: const Text(
+                          'Ownership review required — assign a verified organizer',
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF92400E)),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        if (isArchived)
+                          ElevatedButton.icon(
+                            onPressed: () => _restoreTournament(t),
+                            icon: const Icon(Icons.restore_rounded, size: 16),
+                            label: const Text('Restore'),
+                          )
+                        else if (!t.isApprovedPublic)
+                          ElevatedButton.icon(
+                            onPressed: () => _adminSetTournamentStatus(t, 'registration_open', 'Approve & Publish'),
+                            icon: const Icon(Icons.publish_rounded, size: 16),
+                            label: const Text('Approve'),
+                          )
+                        else if (t.status == 'suspended' || t.status == 'postponed')
+                          ElevatedButton.icon(
+                            onPressed: () => _adminSetTournamentStatus(t, 'published', 'Publish'),
+                            icon: const Icon(Icons.play_arrow_rounded, size: 16),
+                            label: const Text('Publish'),
                           )
                         else
-                          ElevatedButton(
-                            onPressed: () async {
-                              final nextDetails = Map<String, dynamic>.from(t.prizeDetails)..['approval_state'] = 'approved';
-                              await SupabaseService.instance.updateTournament(t.id, {'status': 'registration_open', 'prize_details': nextDetails});
-                              _load();
-                            },
-                            child: const Text('Approve'),
+                          OutlinedButton.icon(
+                            onPressed: () => _openAdminEditTournament(t),
+                            icon: const Icon(Icons.edit_outlined, size: 16),
+                            label: const Text('Edit'),
                           ),
-                        if (!t.isRejected)
-                          OutlinedButton(
-                            onPressed: () async {
-                              final okConfirm = await showConfirmDialog(
+                        const Spacer(),
+                        PopupMenuButton<String>(
+                          tooltip: 'More tournament controls',
+                          onSelected: (value) async {
+                            if (value == 'edit') {
+                              _openAdminEditTournament(t);
+                            } else if (value == 'publish') {
+                              _adminSetTournamentStatus(t, 'registration_open', 'Approve & Publish');
+                            } else if (value == 'pause') {
+                              _adminSetTournamentStatus(t, 'suspended', 'Pause');
+                            } else if (value == 'archive') {
+                              final ok = await showConfirmDialog(
                                 context,
-                                title: 'Reject Tournament?',
-                                message: 'Mark "${t.name}" as Rejected / Cancelled?',
-                                confirmLabel: 'Reject',
+                                title: 'Archive Tournament?',
+                                message: 'Archive "${t.name}"? It can be restored later and all results stay intact.',
+                                confirmLabel: 'Archive',
                                 isDanger: true,
                               );
-                              if (!okConfirm) return;
-                              final nextDetails = Map<String, dynamic>.from(t.prizeDetails)..['approval_state'] = 'rejected';
-                              await SupabaseService.instance.updateTournament(t.id, {'status': 'cancelled', 'prize_details': nextDetails});
-                              _load();
-                            },
-                            child: const Text('Reject'),
-                          ),
-                        OutlinedButton(
-                          onPressed: () => _openAdminEditTournament(t),
-                          child: const Text('Edit'),
-                        ),
-                        OutlinedButton(
-                          onPressed: () async {
-                            final okConfirm = await showConfirmDialog(
-                              context,
-                              title: 'Archive Tournament?',
-                              message: 'Archive "${t.name}"? It will be hidden from public discovery but retained for audit.',
-                              confirmLabel: 'Archive',
-                              isDanger: true,
-                            );
-                            if (!okConfirm) return;
-                            await SupabaseService.instance.deleteTournament(t.id);
-                            _load();
+                              if (!ok || !mounted) return;
+                              final done = await SupabaseService.instance.deleteTournament(t.id);
+                              if (!mounted) return;
+                              _snack(done ? 'Tournament archived' : 'Archive failed');
+                              if (done) _load();
+                            } else if (value == 'restore') {
+                              _restoreTournament(t);
+                            } else if (value == 'owner') {
+                              _assignOwnerDialog(t);
+                            }
                           },
-                          child: const Text('Archive', style: TextStyle(color: AppColors.danger)),
+                          itemBuilder: (_) => [
+                            if (!isArchived) const PopupMenuItem(value: 'edit', child: Text('Edit tournament')),
+                            if (!isArchived) const PopupMenuItem(value: 'publish', child: Text('Publish / resume')),
+                            if (!isArchived) const PopupMenuItem(value: 'pause', child: Text('Pause / suspend')),
+                            const PopupMenuItem(value: 'owner', child: Text('Assign / transfer owner')),
+                            if (!isArchived)
+                              const PopupMenuItem(
+                                value: 'archive',
+                                child: Text('Archive', style: TextStyle(color: AppColors.danger)),
+                              ),
+                            if (isArchived)
+                              const PopupMenuItem(value: 'restore', child: Text('Restore from archive')),
+                          ],
                         ),
                       ],
                     ),
@@ -540,22 +934,50 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
     }
 
     if (widget.section == 'admin_players') {
+      final query = _playerSearch.trim().toLowerCase();
+      final visiblePlayers = _players.where((p) {
+        if (query.isEmpty) return true;
+        return p.fullName.toLowerCase().contains(query) ||
+            p.playingRole.toLowerCase().contains(query) ||
+            p.city.toLowerCase().contains(query);
+      }).toList();
       return _sectionShell(
         'Players',
-        '${_players.length} players. Archived players are excluded.',
-        _players.isEmpty
-            ? const [Card(child: Padding(padding: EdgeInsets.all(14), child: Text('No players yet.', style: TextStyle(fontSize: 12, color: AppColors.textMuted))))]
-            : _players
-                .map((p) => Card(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      child: ListTile(
-                        dense: true,
-                        leading: const Icon(Icons.person_outline_rounded, color: AppColors.emerald),
-                        title: Text(p.fullName, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
-                        subtitle: Text('${p.playingRole} • ${p.runs} runs • ${p.wickets} wickets', style: const TextStyle(fontSize: 11)),
-                      ),
-                    ))
-                .toList(),
+        '${visiblePlayers.length} of ${_players.length} players. Tap a player for lifetime records and lifecycle controls.',
+        [
+          TextField(
+            decoration: const InputDecoration(
+              prefixIcon: Icon(Icons.search_rounded),
+              labelText: 'Search players by name, role or city',
+            ),
+            onChanged: (value) => setState(() => _playerSearch = value),
+          ),
+          const SizedBox(height: 12),
+          if (visiblePlayers.isEmpty)
+            const Card(
+              child: Padding(
+                padding: EdgeInsets.all(14),
+                child: Text('No players match this view.', style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+              ),
+            ),
+          ...visiblePlayers.map((p) {
+            final archived = (p.archivedAt ?? '').isNotEmpty;
+            return Card(
+              margin: const EdgeInsets.only(bottom: 8),
+              child: ListTile(
+                dense: true,
+                onTap: () => _openPlayerLifetime(p),
+                leading: const Icon(Icons.person_outline_rounded, color: AppColors.emerald),
+                title: Text(p.fullName, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                subtitle: Text(
+                  '${p.playingRole} • ${p.matches} mat • ${p.runs} runs • ${p.wickets} wkts • ${archived ? 'ARCHIVED' : p.status.toUpperCase()}',
+                  style: const TextStyle(fontSize: 11),
+                ),
+                trailing: const Icon(Icons.chevron_right_rounded),
+              ),
+            );
+          }),
+        ],
       );
     }
 

@@ -384,12 +384,36 @@ class SupabaseService {
 
   // ==================== TOURNAMENTS ====================
 
-  Future<List<TournamentModel>> fetchTournaments({bool includeDrafts = true}) async {
+  Future<List<TournamentModel>> fetchTournaments({
+    bool includeDrafts = true,
+    bool includeArchived = false,
+  }) async {
+    // Signed-in users read through the authorized API so organizers always see
+    // their owned drafts/paused/archived records and admins see everything.
+    final token = _sessionToken;
+    if (token != null && token.isNotEmpty) {
+      try {
+        final res = await _apiGet(
+          '/api/tournaments/manage?includeArchived=${includeArchived ? 'true' : 'false'}',
+        );
+        if (res.statusCode == 200) {
+          final decoded = jsonDecode(res.body);
+          final data = decoded is Map<String, dynamic> ? decoded['data'] : null;
+          if (data is List) {
+            return data
+                .whereType<Map<String, dynamic>>()
+                .map(TournamentModel.fromJson)
+                .toList();
+          }
+        }
+      } catch (_) {}
+    }
     if (!SupabaseConfig.isConfigured) return [];
     try {
       final filter = includeDrafts ? '' : '&status=neq.draft';
+      final archived = includeArchived ? '' : '&archived_at=is.null';
       final res = await http.get(
-        Uri.parse('${SupabaseConfig.url}/rest/v1/tournaments?select=*&archived_at=is.null&order=created_at.desc$filter'),
+        Uri.parse('${SupabaseConfig.url}/rest/v1/tournaments?select=*$archived&order=created_at.desc$filter'),
         headers: _publicHeaders,
       );
       if (res.statusCode != 200) return [];
@@ -428,6 +452,7 @@ class SupabaseService {
     bool isAdmin = false,
     String? bannerUrl,
     String? logoUrl,
+    String? ownerAccountId,
   }) async {
     try {
       final cleanSlug =
@@ -474,6 +499,8 @@ class SupabaseService {
           'contact_number': contactNumber.trim(),
           'status': isAdmin ? 'registration_open' : 'draft',
           'registered_teams_count': 0,
+          if (isAdmin && ownerAccountId != null && ownerAccountId.isNotEmpty)
+            'owner_account_id': ownerAccountId,
         },
       });
       if (res.statusCode >= 300) {
@@ -498,12 +525,100 @@ class SupabaseService {
     }
   }
 
+  Future<ActionResult<bool>> setTournamentStatus(String id, String status) async {
+    try {
+      final res = await _apiPost('/api/tournaments/manage', {
+        'action': 'status',
+        'id': id,
+        'status': status,
+      });
+      if (res.statusCode >= 300) {
+        return ActionResult(ok: false, error: _apiError(res, 'Could not update tournament status.'));
+      }
+      return const ActionResult(ok: true, data: true);
+    } catch (_) {
+      return const ActionResult(ok: false, error: 'Network error. Please try again.');
+    }
+  }
+
   Future<bool> deleteTournament(String id) async {
     try {
       final res = await _apiPost('/api/tournaments/manage', {'action': 'delete', 'id': id});
       return res.statusCode < 300;
     } catch (_) {
       return false;
+    }
+  }
+
+  Future<bool> restoreTournament(String id) async {
+    try {
+      final res = await _apiPost('/api/tournaments/manage', {'action': 'restore', 'id': id});
+      return res.statusCode < 300;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<ActionResult<bool>> assignTournamentOwner(
+    String tournamentId,
+    String ownerAccountId,
+  ) async {
+    try {
+      final res = await _apiPost('/api/tournaments/manage', {
+        'action': 'assign_owner',
+        'id': tournamentId,
+        'owner_account_id': ownerAccountId,
+      });
+      if (res.statusCode >= 300) {
+        return ActionResult(ok: false, error: _apiError(res, 'Could not assign tournament owner.'));
+      }
+      return const ActionResult(ok: true, data: true);
+    } catch (_) {
+      return const ActionResult(ok: false, error: 'Network error. Please try again.');
+    }
+  }
+
+  Future<ActionResult<Map<String, dynamic>>> fetchPlayerLifetime(String playerId) async {
+    try {
+      final res = await _apiGet('/api/players/manage?id=${Uri.encodeQueryComponent(playerId)}');
+      if (res.statusCode >= 300) {
+        return ActionResult(ok: false, error: _apiError(res, 'Could not load player lifetime record.'));
+      }
+      final decoded = jsonDecode(res.body);
+      final data = decoded is Map<String, dynamic> ? decoded['data'] : null;
+      if (data is! Map<String, dynamic>) {
+        return const ActionResult(ok: false, error: 'Player record unavailable.');
+      }
+      return ActionResult(ok: true, data: data);
+    } catch (_) {
+      return const ActionResult(ok: false, error: 'Network error. Please try again.');
+    }
+  }
+
+  Future<ActionResult<bool>> managePlayer(
+    String action,
+    String playerId, {
+    Map<String, dynamic> extra = const {},
+  }) async {
+    try {
+      final res = await _apiPost('/api/players/manage', {
+        'action': action,
+        'id': playerId,
+        ...extra,
+      });
+      if (res.statusCode >= 300) {
+        String message = 'Could not update player.';
+        try {
+          final decoded = jsonDecode(res.body);
+          if (decoded is Map<String, dynamic>) {
+            message = decoded['error']?.toString() ?? message;
+          }
+        } catch (_) {}
+        return ActionResult(ok: false, error: message);
+      }
+      return const ActionResult(ok: true, data: true);
+    } catch (_) {
+      return const ActionResult(ok: false, error: 'Network error. Please try again.');
     }
   }
 
@@ -1172,11 +1287,30 @@ class SupabaseService {
     }
   }
 
-  Future<List<PlayerModel>> fetchPlayers() async {
+  Future<List<PlayerModel>> fetchPlayers({bool includeArchived = false}) async {
+    final token = _sessionToken;
+    if (token != null && token.isNotEmpty) {
+      try {
+        final res = await _apiGet(
+          '/api/players/manage?includeArchived=${includeArchived ? 'true' : 'false'}',
+        );
+        if (res.statusCode == 200) {
+          final decoded = jsonDecode(res.body);
+          final data = decoded is Map<String, dynamic> ? decoded['data'] : null;
+          if (data is List) {
+            return data
+                .whereType<Map<String, dynamic>>()
+                .map(PlayerModel.fromJson)
+                .toList();
+          }
+        }
+      } catch (_) {}
+    }
     if (!SupabaseConfig.isConfigured) return [];
     try {
+      final archived = includeArchived ? '' : '&archived_at=is.null';
       final res = await http.get(
-        Uri.parse('${SupabaseConfig.url}/rest/v1/players?select=*&archived_at=is.null&order=runs.desc'),
+        Uri.parse('${SupabaseConfig.url}/rest/v1/players?select=*$archived&order=runs.desc'),
         headers: _publicHeaders,
       );
       if (res.statusCode != 200) return [];

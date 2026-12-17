@@ -53,18 +53,14 @@ export const metadata: Metadata = {
   },
 };
 
-const themeBootScript = `(function(){try{var m=localStorage.getItem('cm_theme_mode');var t=(m==='light'||m==='dark')?m:(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.dataset.theme=t;document.documentElement.style.colorScheme=t;}catch(e){document.documentElement.dataset.theme='light';}})();`;
-
 export default function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className="h-full" suppressHydrationWarning>
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
-      </head>
+    <html lang="en" className="h-full" data-theme="light" style={{ colorScheme: 'light' }}>
+      <head />
       <body className="bg-[var(--background)] text-[var(--text-primary)] flex flex-col min-h-screen overflow-x-hidden">
         <BrandingProvider>
           <ThemeProvider>

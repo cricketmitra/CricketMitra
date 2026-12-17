@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { adminHeaders, getSupabaseAdminConfig, readSupabaseError, serverError, authorizeRequest } from '../../../../lib/apiAuth';
+import { canManageTournament } from '../../../../lib/tournamentOwnership';
 import { getSiteUrl } from '../../../../lib/siteConfig';
 
 export async function POST(req: Request) {
@@ -55,12 +56,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, error: 'Match not found' }, { status: 404 });
     }
     if (startedByRole === 'organizer') {
-      const tRes = await fetch(
-        `${cfg.url}/rest/v1/tournaments?id=eq.${encodeURIComponent(String(matchRow.tournament_id || ''))}&select=organizer_id&limit=1`,
-        { headers: adminHeaders(cfg), cache: 'no-store' }
-      );
-      const tRows = tRes.ok ? await tRes.json() : [];
-      if (!tRes.ok || !Array.isArray(tRows) || tRows[0]?.organizer_id !== session.sub) {
+      const ownsTournament = await canManageTournament(cfg, session, String(matchRow.tournament_id || ''));
+      if (!ownsTournament) {
         return NextResponse.json({ success: false, error: 'You can only broadcast matches in your tournaments' }, { status: 403 });
       }
     }

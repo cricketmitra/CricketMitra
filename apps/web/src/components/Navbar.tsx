@@ -18,7 +18,6 @@ import {
   PlusCircle,
 } from 'lucide-react';
 import { useSiteBranding } from '../lib/brandingContext';
-import ThemeToggle from './ThemeToggle';
 
 export default function Navbar() {
   const pathname = usePathname();
@@ -92,7 +91,6 @@ export default function Navbar() {
           </nav>
 
           <div className="flex items-center gap-1.5">
-            <ThemeToggle />
             <Link
               href="/download"
               className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[var(--brand-gold)] hover:bg-[var(--brand-gold-hover)] text-[#102D24] text-xs font-black transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"

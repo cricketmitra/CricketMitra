@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sendEmailViaGoogleAppsScript } from '../../../../lib/notificationEngine';
 import { adminHeaders, authorizeRequest, getSupabaseAdminConfig, readSupabaseError, serverError } from '../../../../lib/apiAuth';
+import {
+  canManageTournament,
+  getOwnedTournamentIds,
+} from '../../../../lib/tournamentOwnership';
 import { getSiteUrl, getAdminNotificationEmail } from '../../../../lib/siteConfig';
 
 function getAllowedOrigin(req: NextRequest) {
@@ -50,13 +54,27 @@ const ENTITY_TABLES: Record<string, Set<string>> = {
     'batting_style',
     'bowling_style',
     'profile_photo_url',
-    'teams_played_for',
-    'matches_played',
+    'matches',
+    'innings',
     'runs',
-    'wickets',
+    'highest_score',
+    'highest_score_not_out',
     'batting_average',
-    'strike_rate',
-    'economy_rate',
+    'batting_strike_rate',
+    'fifties',
+    'hundreds',
+    'fours',
+    'sixes',
+    'wickets',
+    'overs_bowled',
+    'runs_conceded',
+    'bowling_average',
+    'bowling_economy',
+    'best_bowling_figures',
+    'catches',
+    'run_outs',
+    'stumpings',
+    'status',
     'updated_at',
   ]),
   matches: new Set([
@@ -109,10 +127,10 @@ async function fetchEntityRow(
   headers: Record<string, string>
 ) {
   const selectByEntity: Record<string, string> = {
-    teams: 'id,captain_id,manager_id',
-    players: 'id,user_id',
-    matches: 'id,tournament_id,scorer_id',
-    tournament_registrations: 'id,tournament_id',
+    teams: 'id,captain_id,manager_id,name,created_by_account_id,archived_at',
+    players: 'id,user_id,full_name,created_by_account_id,archived_at,status',
+    matches: 'id,tournament_id,scorer_id,archived_at',
+    tournament_registrations: 'id,tournament_id,archived_at',
   };
   const select = selectByEntity[entity];
   if (!select) return null;
@@ -156,7 +174,7 @@ export async function POST(req: NextRequest) {
 
     const { entity, action, id, payload, key, value } = body as {
       entity?: string;
-      action?: 'create' | 'update' | 'delete' | 'list' | 'get_setting' | 'save_setting';
+      action?: 'create' | 'update' | 'delete' | 'restore' | 'list' | 'get_setting' | 'save_setting';
       id?: string;
       payload?: Record<string, any>;
       key?: string;
@@ -165,7 +183,7 @@ export async function POST(req: NextRequest) {
 
     const allowedEntityRoles: Record<string, Set<string>> = {
       teams: new Set(['admin', 'organizer', 'team_manager', 'captain']),
-      players: new Set(['admin', 'team_manager', 'captain', 'player']),
+      players: new Set(['admin', 'organizer', 'team_manager', 'captain', 'player']),
       matches: new Set(['admin', 'organizer']),
       tournament_registrations: new Set(['admin', 'organizer', 'team_manager', 'captain', 'player']),
       platform_settings: new Set(['admin', 'organizer']),
@@ -252,20 +270,71 @@ export async function POST(req: NextRequest) {
     const tournamentOwned = async (tournamentId: unknown): Promise<boolean> => {
       if (role === 'admin') return true;
       if (typeof tournamentId !== 'string' || !tournamentId) return false;
-      const tRes = await fetch(
-        `${cfg.url}/rest/v1/tournaments?id=eq.${encodeURIComponent(tournamentId)}&select=id,organizer_id&limit=1`,
+      return canManageTournament(cfg, session, tournamentId);
+    };
+
+    const organizerTeamScope = async (team: {
+      name?: string;
+      created_by_account_id?: string | null;
+    }): Promise<boolean> => {
+      if (role === 'admin') return true;
+      if (role !== 'organizer') return false;
+      if (team.created_by_account_id && team.created_by_account_id === session.sub) return true;
+      if (!team.name) return false;
+      const regRes = await fetch(
+        `${cfg.url}/rest/v1/tournament_registrations?team_name=eq.${encodeURIComponent(
+          String(team.name)
+        )}&select=tournament_id&limit=50`,
         { headers: adminHeaders(cfg), cache: 'no-store' }
       );
-      if (!tRes.ok) return false;
-      const tRows = await tRes.json();
-      const tournament = Array.isArray(tRows) ? tRows[0] : null;
-      return Boolean(tournament && tournament.organizer_id === session.sub);
+      if (!regRes.ok) return false;
+      const regs = await regRes.json();
+      for (const reg of Array.isArray(regs) ? regs : []) {
+        if (reg?.tournament_id && (await canManageTournament(cfg, session, String(reg.tournament_id)))) {
+          return true;
+        }
+      }
+      return false;
+    };
+
+    const organizerPlayerScope = async (player: {
+      id?: string;
+      created_by_account_id?: string | null;
+    }): Promise<boolean> => {
+      if (role === 'admin') return true;
+      if (role !== 'organizer') return false;
+      if (player.created_by_account_id && player.created_by_account_id === session.sub) return true;
+      if (!player.id) return false;
+      const tpRes = await fetch(
+        `${cfg.url}/rest/v1/team_players?player_id=eq.${encodeURIComponent(
+          player.id
+        )}&select=team_id&limit=50`,
+        { headers: adminHeaders(cfg), cache: 'no-store' }
+      );
+      if (!tpRes.ok) return false;
+      const links = await tpRes.json();
+      const teamIds = (Array.isArray(links) ? links : [])
+        .map((row: { team_id?: string }) => String(row.team_id || ''))
+        .filter(Boolean);
+      if (teamIds.length === 0) return false;
+      const teamRes = await fetch(
+        `${cfg.url}/rest/v1/teams?id=in.(${teamIds
+          .map((id: string) => encodeURIComponent(id))
+          .join(',')})&select=name&limit=50`,
+        { headers: adminHeaders(cfg), cache: 'no-store' }
+      );
+      if (!teamRes.ok) return false;
+      const teams = await teamRes.json();
+      for (const team of Array.isArray(teams) ? teams : []) {
+        if (team?.name && (await organizerTeamScope({ name: String(team.name) }))) return true;
+      }
+      return false;
     };
 
     if (action === 'create') {
       const allowedCreateRoles: Record<string, Set<string>> = {
         teams: new Set(['admin', 'organizer', 'team_manager', 'captain']),
-        players: new Set(['admin', 'team_manager', 'captain', 'player']),
+        players: new Set(['admin', 'organizer', 'team_manager', 'captain', 'player']),
         matches: new Set(['admin', 'organizer']),
         tournament_registrations: new Set(['admin', 'organizer', 'team_manager', 'captain', 'player']),
       };
@@ -277,6 +346,12 @@ export async function POST(req: NextRequest) {
       }
       const clean = sanitizeFields(entity, payload || {});
       if (role !== 'admin') delete clean.organizer_id;
+      if (entity === 'teams' || entity === 'players') {
+        clean.created_by_account_id = session.sub;
+      }
+      if (entity === 'players' && role !== 'admin') {
+        clean.status = 'active';
+      }
       if (entity === 'teams' && ['team_manager', 'captain'].includes(role)) {
         clean.captain_id = session.sub;
         delete clean.manager_id;
@@ -307,7 +382,7 @@ export async function POST(req: NextRequest) {
             { status: 404, headers: corsHeaders(req) }
           );
         }
-        if (['organizer'].includes(role) && tournament.organizer_id !== session.sub) {
+        if (role === 'organizer' && !(await canManageTournament(cfg, session, String(targetTournament || '')))) {
           return NextResponse.json(
             { success: false, error: 'You can only manage registrations for your tournaments' },
             { status: 403, headers: corsHeaders(req) }
@@ -374,20 +449,7 @@ export async function POST(req: NextRequest) {
       }
       let scopeFilter = '';
       if (role === 'organizer') {
-        const ownedRes = await fetch(
-          `${cfg.url}/rest/v1/tournaments?organizer_id=eq.${encodeURIComponent(session.sub)}&select=id`,
-          { headers: adminHeaders(cfg), cache: 'no-store' }
-        );
-        if (!ownedRes.ok) {
-          return NextResponse.json(
-            { success: false, error: await readSupabaseError(ownedRes, 'entities/manage list tournaments') },
-            { status: 502, headers: corsHeaders(req) }
-          );
-        }
-        const ownedRows = await ownedRes.json();
-        const ids = (Array.isArray(ownedRows) ? ownedRows : [])
-          .map((row: any) => String(row?.id || ''))
-          .filter((value: string) => /^[0-9a-f-]{36}$/i.test(value));
+        const ids = await getOwnedTournamentIds(cfg, session);
         if (ids.length === 0) {
           return NextResponse.json({ success: true, data: [] }, { headers: corsHeaders(req) });
         }
@@ -477,10 +539,21 @@ export async function POST(req: NextRequest) {
       }
 
       if (entity === 'teams' && session.role === 'organizer') {
-        return NextResponse.json(
-          { success: false, error: 'Organizers cannot modify existing teams' },
-          { status: 403, headers: corsHeaders(req) }
-        );
+        if (!(await organizerTeamScope(row))) {
+          return NextResponse.json(
+            { success: false, error: 'You can only manage teams you created or that belong to your tournaments' },
+            { status: 403, headers: corsHeaders(req) }
+          );
+        }
+      }
+
+      if (entity === 'players' && session.role === 'organizer') {
+        if (!(await organizerPlayerScope(row))) {
+          return NextResponse.json(
+            { success: false, error: 'You can only manage players you created or linked to your tournaments' },
+            { status: 403, headers: corsHeaders(req) }
+          );
+        }
       }
 
       if (entity === 'teams' && ['team_manager', 'captain'].includes(session.role)) {
@@ -519,22 +592,7 @@ export async function POST(req: NextRequest) {
           );
         }
         if (['organizer'].includes(session.role) && tournamentId) {
-          const tournamentRes = await fetch(
-            `${cfg.url}/rest/v1/tournaments?id=eq.${encodeURIComponent(tournamentId)}&select=id,organizer_id,prize_details&limit=1`,
-            { headers, cache: 'no-store' }
-          );
-          if (!tournamentRes.ok) {
-            return NextResponse.json(
-              { success: false, error: 'Could not verify tournament ownership' },
-              { status: 403, headers: corsHeaders(req) }
-            );
-          }
-          const tournamentRows = await tournamentRes.json();
-          const tournament = Array.isArray(tournamentRows) ? tournamentRows[0] : null;
-          const idMatches =
-            typeof tournament?.organizer_id === 'string' &&
-            tournament.organizer_id === session.sub;
-          if (!tournament || !idMatches) {
+          if (!(await canManageTournament(cfg, session, String(tournamentId)))) {
             return NextResponse.json(
               { success: false, error: 'You can only modify resources for your tournaments' },
               { status: 403, headers: corsHeaders(req) }
@@ -558,6 +616,18 @@ export async function POST(req: NextRequest) {
         delete clean.manager_id;
         delete clean.scorer_id;
         delete clean.tournament_id;
+        delete clean.created_by_account_id;
+        if (entity === 'players') {
+          delete clean.status;
+        }
+        // Preserve organizer ownership for records authorized through their
+        // tournament registration when no explicit creator was recorded.
+        if (session.role === 'organizer' && ['teams', 'players'].includes(entity)) {
+          const ownerRow = await fetchEntityRow(cfg, entity, id, headers);
+          if (ownerRow && !ownerRow.created_by_account_id) {
+            clean.created_by_account_id = session.sub;
+          }
+        }
       }
       clean.updated_at = new Date().toISOString();
       const res = await fetch(`${cfg.url}/rest/v1/${entity}?id=eq.${encodeURIComponent(id)}`, {
@@ -634,12 +704,26 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (action === 'delete') {
+    if (action === 'delete' || action === 'restore') {
+      if (entity === 'players' && !['admin', 'organizer'].includes(session.role)) {
+        return NextResponse.json(
+          { success: false, error: 'Only admins or authorized organizers can archive or restore players' },
+          { status: 403, headers: corsHeaders(req) }
+        );
+      }
+      const isRestore = action === 'restore';
       // Archive first: records remain recoverable and linked history is preserved.
+      const patchBody: Record<string, unknown> = {
+        archived_at: isRestore ? null : new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+      if (entity === 'players') {
+        patchBody.status = isRestore ? 'active' : 'inactive';
+      }
       const archiveRes = await fetch(`${cfg.url}/rest/v1/${entity}?id=eq.${encodeURIComponent(id)}`, {
         method: 'PATCH',
         headers,
-        body: JSON.stringify({ archived_at: new Date().toISOString(), updated_at: new Date().toISOString() }),
+        body: JSON.stringify(patchBody),
       });
       if (!archiveRes.ok) {
         return NextResponse.json(
@@ -647,21 +731,25 @@ export async function POST(req: NextRequest) {
           { status: 502, headers: corsHeaders(req) }
         );
       }
+      const auditAction = `${entity.toUpperCase()}_${isRestore ? 'RESTORED' : 'ARCHIVED'}`;
       fetch(`${cfg.url}/rest/v1/audit_logs`, {
         method: 'POST',
         headers,
         body: JSON.stringify({
-          action: `${entity.toUpperCase()}_ARCHIVED`,
+          action: auditAction,
           entity_type: entity,
           entity_id: id,
-          details: { actor: session.username, role: session.role, archived: true },
+          details: { actor: session.username, role: session.role, archived: !isRestore, restored: isRestore },
         }),
       }).then((auditRes) => {
-        if (!auditRes.ok) console.error('[entities/manage] archive audit failed', auditRes.status);
+        if (!auditRes.ok) console.error('[entities/manage] lifecycle audit failed', auditRes.status);
       }).catch((auditErr) => {
-        console.error('[entities/manage] archive audit failed', auditErr instanceof Error ? auditErr.message : 'unknown');
+        console.error('[entities/manage] lifecycle audit failed', auditErr instanceof Error ? auditErr.message : 'unknown');
       });
-      return NextResponse.json({ success: true, archived: true }, { headers: corsHeaders(req) });
+      return NextResponse.json(
+        isRestore ? { success: true, restored: true } : { success: true, archived: true },
+        { headers: corsHeaders(req) }
+      );
     }
 
     return NextResponse.json(

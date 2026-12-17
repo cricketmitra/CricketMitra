@@ -150,7 +150,9 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
       // The server enforces the same ownership rule; this keeps the dashboard
       // free of unrelated tournaments.
       final ownedIds = tournaments
-          .where((t) => (t.organizerId ?? '').trim() == user.id)
+          .where((t) =>
+              (t.ownerAccountId ?? '').trim() == user.id ||
+              (t.organizerId ?? '').trim() == user.id)
           .map((t) => t.id)
           .toSet();
       tournaments = tournaments.where((t) => ownedIds.contains(t.id)).toList();
@@ -797,13 +799,13 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                               _tSecondPrizeCtrl.clear();
                               _tTrophyCtrl.clear();
                               setState(() => _showHostForm = false);
-                              _snack('Tournament published & synced!');
+                              _snack('Tournament saved and visible in My Tournaments');
                               _load(silent: true);
                             } else {
                               _snack(res.error ?? 'Failed to publish tournament.');
                             }
                           },
-                    child: Text(_savingHost ? 'Publishing...' : 'Publish Tournament'),
+                    child: Text(_savingHost ? 'Saving...' : 'Save Draft Tournament'),
                   ),
                 ],
               ),
@@ -850,33 +852,67 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                     const SizedBox(height: 8),
                     Row(
                       children: [
-                        OutlinedButton.icon(
-                          onPressed: () => _openEditTournament(t),
-                          icon: const Icon(Icons.edit_outlined, size: 15),
-                          label: const Text('Edit'),
-                        ),
-                        const SizedBox(width: 8),
-                        OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(foregroundColor: AppColors.danger),
-                          onPressed: () async {
-                            final okConfirm = await showConfirmDialog(
-                              context,
-                              title: 'Archive Tournament?',
-                              message: 'Archive "${t.name}"? It will be hidden from public discovery but retained for audit.',
-                              confirmLabel: 'Archive',
-                              isDanger: true,
-                            );
-                            if (!okConfirm) return;
-                            final ok = await SupabaseService.instance.deleteTournament(t.id);
-                            if (ok) {
-                              _snack('Tournament archived');
-                              _load(silent: true);
-                            } else {
-                              _snack('Archive failed');
+                        if (t.status == 'draft')
+                          ElevatedButton.icon(
+                            onPressed: () => _changeTournamentStatus(t, 'published', 'Publish'),
+                            icon: const Icon(Icons.publish_rounded, size: 15),
+                            label: const Text('Publish'),
+                          )
+                        else if (t.status == 'suspended' || t.status == 'postponed')
+                          ElevatedButton.icon(
+                            onPressed: () => _changeTournamentStatus(t, 'published', 'Publish'),
+                            icon: const Icon(Icons.play_arrow_rounded, size: 15),
+                            label: const Text('Resume'),
+                          )
+                        else if (['published', 'registration_open'].contains(t.status))
+                          OutlinedButton.icon(
+                            onPressed: () => _changeTournamentStatus(t, 'suspended', 'Pause'),
+                            icon: const Icon(Icons.pause_rounded, size: 15),
+                            label: const Text('Pause'),
+                          )
+                        else
+                          OutlinedButton.icon(
+                            onPressed: () => _openEditTournament(t),
+                            icon: const Icon(Icons.edit_outlined, size: 15),
+                            label: const Text('Edit'),
+                          ),
+                        const Spacer(),
+                        PopupMenuButton<String>(
+                          tooltip: 'More tournament actions',
+                          onSelected: (value) async {
+                            if (value == 'edit') {
+                              _openEditTournament(t);
+                            } else if (value == 'publish') {
+                              _changeTournamentStatus(t, 'published', 'Publish');
+                            } else if (value == 'pause') {
+                              _changeTournamentStatus(t, 'suspended', 'Pause');
+                            } else if (value == 'archive') {
+                              final okConfirm = await showConfirmDialog(
+                                context,
+                                title: 'Archive Tournament?',
+                                message: 'Archive "${t.name}"? It will be hidden from public discovery but retained for audit.',
+                                confirmLabel: 'Archive',
+                                isDanger: true,
+                              );
+                              if (!okConfirm || !mounted) return;
+                              final ok = await SupabaseService.instance.deleteTournament(t.id);
+                              if (!mounted) return;
+                              _snack(ok ? 'Tournament archived' : 'Archive failed');
+                              if (ok) _load(silent: true);
                             }
                           },
-                          icon: const Icon(Icons.archive_outlined, size: 15),
-                          label: const Text('Archive'),
+                          itemBuilder: (_) => [
+                            if (t.status != 'draft')
+                              const PopupMenuItem(value: 'edit', child: Text('Edit tournament')),
+                            if (t.status != 'draft' && t.status != 'suspended')
+                              const PopupMenuItem(value: 'pause', child: Text('Pause / suspend')),
+                            if (t.status == 'suspended' || t.status == 'postponed' || t.status == 'cancelled')
+                              const PopupMenuItem(value: 'publish', child: Text('Publish / resume')),
+                            const PopupMenuItem(
+                              value: 'archive',
+                              child: Text('Archive', style: TextStyle(color: AppColors.danger)),
+                            ),
+                          ],
                         ),
                       ],
                     ),
@@ -888,6 +924,26 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
         ],
       ),
     );
+  }
+
+  Future<void> _changeTournamentStatus(
+    TournamentModel t,
+    String status,
+    String label,
+  ) async {
+    if (status == 'suspended') {
+      final ok = await showConfirmDialog(
+        context,
+        title: 'Pause Tournament?',
+        message: 'Pause "${t.name}"? Public discovery hides paused events until resumed.',
+        confirmLabel: 'Pause',
+      );
+      if (!ok || !mounted) return;
+    }
+    final res = await SupabaseService.instance.setTournamentStatus(t.id, status);
+    if (!mounted) return;
+    _snack(res.ok ? '$label applied to ${t.name}' : (res.error ?? '$label failed'));
+    if (res.ok) _load(silent: true);
   }
 
   Widget _buildApprovals() {
