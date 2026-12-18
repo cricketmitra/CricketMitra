@@ -10,44 +10,46 @@ export async function GET(req: NextRequest) {
   }
 
   let profile: Record<string, any> | null = null;
-  if (session.role !== 'admin') {
-    const cfg = getSupabaseAdminConfig();
-    if (!cfg) {
-      return NextResponse.json(
-        { success: false, authenticated: false, error: 'Session verification unavailable' },
-        { status: 503 }
-      );
-    }
-    let res: Response;
-    try {
-      res = await fetch(
-        `${cfg.url}/rest/v1/organizer_managed_accounts?id=eq.${encodeURIComponent(
-          session.sub
-        )}&select=id,name,username,role,phone,tournament_name,assigned_match,avatar_url,status,archived_at&limit=1`,
-        { headers: adminHeaders(cfg), cache: 'no-store' }
-      );
-    } catch (err: unknown) {
-      console.error('[auth/session] profile lookup failed', err instanceof Error ? err.message : 'unknown');
-      return NextResponse.json(
-        { success: false, authenticated: false, error: 'Session verification unavailable' },
-        { status: 503 }
-      );
-    }
-    if (!res.ok) {
-      console.error('[auth/session] profile lookup status', res.status);
-      return NextResponse.json(
-        { success: false, authenticated: false, error: 'Session verification unavailable' },
-        { status: 503 }
-      );
-    }
-    const rows = await res.json();
-    if (!Array.isArray(rows) || !rows[0]) {
-      return NextResponse.json(
-        { success: false, authenticated: false, error: 'Account not found. Please sign in again.' },
-        { status: 401 }
-      );
-    }
-    const profileRow = rows[0] as Record<string, any>;
+  const cfg = getSupabaseAdminConfig();
+  if (!cfg) {
+    return NextResponse.json(
+      { success: false, authenticated: false, error: 'Session verification unavailable' },
+      { status: 503 }
+    );
+  }
+  let res: Response;
+  try {
+    res = await fetch(
+      `${cfg.url}/rest/v1/organizer_managed_accounts?or=(id.eq.${encodeURIComponent(
+        session.sub
+      )},username.ilike.${encodeURIComponent(
+        session.username
+      )})&select=id,name,username,role,phone,tournament_name,assigned_match,avatar_url,status,archived_at&limit=1`,
+      { headers: adminHeaders(cfg), cache: 'no-store' }
+    );
+  } catch (err: unknown) {
+    console.error('[auth/session] profile lookup failed', err instanceof Error ? err.message : 'unknown');
+    return NextResponse.json(
+      { success: false, authenticated: false, error: 'Session verification unavailable' },
+      { status: 503 }
+    );
+  }
+  if (!res.ok) {
+    console.error('[auth/session] profile lookup status', res.status);
+    return NextResponse.json(
+      { success: false, authenticated: false, error: 'Session verification unavailable' },
+      { status: 503 }
+    );
+  }
+  const rows = await res.json();
+  const profileRow = Array.isArray(rows) && rows[0] ? (rows[0] as Record<string, any>) : null;
+  if (!profileRow && session.role !== 'admin') {
+    return NextResponse.json(
+      { success: false, authenticated: false, error: 'Account not found. Please sign in again.' },
+      { status: 401 }
+    );
+  }
+  if (profileRow) {
     profile = profileRow;
     const status = String(profileRow.status || 'active').toLowerCase();
     if (['disabled', 'suspended', 'deactivated'].includes(status) || profileRow.archived_at) {

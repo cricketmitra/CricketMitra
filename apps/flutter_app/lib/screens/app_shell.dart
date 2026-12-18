@@ -459,7 +459,10 @@ class _AppShellState extends State<AppShell> {
         return const EmailTemplatesScreen();
       }
       if (r.startsWith('admin_')) {
-        return AdminHubScreen(section: r);
+        return AdminHubScreen(
+          section: r,
+          onOpenScorerMatch: (m) => _openRoute('scorer_console', scorerMatch: m, section: AppSection.assigned),
+        );
       }
       if (r.startsWith('org_') || r == 'captain_teams') {
         return OrganizerHubScreen(
@@ -840,6 +843,16 @@ class _AppShellState extends State<AppShell> {
                     }
                   },
                 )),
+            if (role == UserRole.admin || role == UserRole.organizer)
+              _drawerTile(
+                icon: Icons.scoreboard_outlined,
+                label: 'Live Scorer Console',
+                selected: _activeRoute == 'scorer_console',
+                onTap: () {
+                  Navigator.pop(context);
+                  _openRoute('scorer_console', section: AppSection.assigned);
+                },
+              ),
             const Divider(color: Colors.white12, height: 16),
             if (role == UserRole.spectator)
               _drawerTile(

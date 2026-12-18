@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../core/supabase_config.dart';
 import '../core/theme.dart';
@@ -11,8 +12,9 @@ import '../widgets/skeleton_loader.dart';
 
 class AdminHubScreen extends StatefulWidget {
   final String section; // admin_overview | admin_tournaments | admin_users | admin_matches
+  final void Function(MatchModel match)? onOpenScorerMatch;
 
-  const AdminHubScreen({super.key, required this.section});
+  const AdminHubScreen({super.key, required this.section, this.onOpenScorerMatch});
 
   @override
   State<AdminHubScreen> createState() => _AdminHubScreenState();
@@ -241,6 +243,8 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
     final p2Ctrl = TextEditingController(text: '${t.prizeSecond}');
     final trophyCtrl = TextEditingController(text: t.trophySummary);
     String statusVal = t.status;
+    String? bannerUrl = t.bannerUrl;
+    bool uploadingBanner = false;
 
     showDialog<void>(
       context: context,
@@ -251,6 +255,45 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (bannerUrl != null && bannerUrl!.isNotEmpty)
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: Image.network(bannerUrl!, height: 96, width: double.infinity, fit: BoxFit.cover),
+                  ),
+                const SizedBox(height: 6),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: uploadingBanner
+                        ? null
+                        : () async {
+                            final picked = await ImagePicker().pickImage(
+                              source: ImageSource.gallery,
+                              imageQuality: 80,
+                              maxWidth: 1600,
+                            );
+                            if (picked == null) return;
+                            setDlg(() => uploadingBanner = true);
+                            final bytes = await picked.readAsBytes();
+                            final up = await SupabaseService.instance.uploadImage(
+                              fileName: 'banner_${DateTime.now().millisecondsSinceEpoch}.jpg',
+                              base64Data: base64Encode(bytes),
+                              folder: 'tournaments',
+                            );
+                            if (!ctx.mounted) return;
+                            setDlg(() {
+                              uploadingBanner = false;
+                              if (up.ok && up.data != null) bannerUrl = up.data;
+                            });
+                            if (!up.ok) _snack(up.error ?? 'Banner upload failed');
+                          },
+                    icon: Icon(uploadingBanner ? Icons.hourglass_top : Icons.add_photo_alternate_outlined, size: 16),
+                    label: Text(uploadingBanner
+                        ? 'Uploading Banner...'
+                        : (bannerUrl != null && bannerUrl!.isNotEmpty ? 'Change Tournament Banner' : 'Add Tournament Banner')),
+                  ),
+                ),
+                const SizedBox(height: 8),
                 TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Tournament Name')),
                 const SizedBox(height: 8),
                 TextField(controller: venueCtrl, decoration: const InputDecoration(labelText: 'Venue')),
@@ -306,6 +349,7 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                   'prize_second': p2,
                   'status': statusVal,
                   'prize_details': nextDetails,
+                  if (bannerUrl != null && bannerUrl!.isNotEmpty) 'banner_url': bannerUrl,
                 });
                 if (!ctx.mounted) return;
                 Navigator.pop(ctx);
@@ -970,6 +1014,12 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                                 ],
                               ),
                             ),
+                            if (m.status.toLowerCase() != 'completed' && widget.onOpenScorerMatch != null)
+                              TextButton.icon(
+                                onPressed: () => widget.onOpenScorerMatch!(m),
+                                icon: const Icon(Icons.sports_cricket_outlined, size: 16, color: AppColors.emerald),
+                                label: const Text('Score', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                              ),
                             IconButton(
                               tooltip: 'Archive Match',
                               icon: const Icon(Icons.archive_outlined, size: 18, color: AppColors.danger),

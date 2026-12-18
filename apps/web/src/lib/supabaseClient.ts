@@ -30,7 +30,7 @@ export const supabase = isSupabaseConfigured
 // Explicit public projections: never use select('*') on tables that have
 // private columns (players.phone/user_id, teams.contact_phone, etc.).
 const PUBLIC_TOURNAMENT_COLUMNS =
-  'id, name, slug, logo_url, banner_url, locality_id, venue_name, start_date, end_date, registration_start_date, registration_end_date, entry_fee, prize_first, prize_second, prize_third, prize_details, format, match_type, overs, ball_type, rules, rules_hindi, team_limit, registered_teams_count, description, contact_number, status, created_at, updated_at';
+  'id, name, slug, logo_url, banner_url, locality_id, venue_name, start_date, end_date, registration_start_date, registration_end_date, entry_fee, prize_first, prize_second, prize_third, prize_details, format, match_type, overs, ball_type, rules, team_limit, registered_teams_count, description, contact_number, status, created_at, updated_at';
 
 const PUBLIC_MATCH_COLUMNS =
   'id, tournament_id, match_number, round_name, team_a_id, team_b_id, venue, match_date, overs, match_type, ball_type, toss_winner_team_id, toss_decision, status, current_innings, winner_team_id, win_margin, player_of_the_match_id, scorer_id, scorer_name, youtube_stream_url, youtube_live_url, created_at, updated_at';

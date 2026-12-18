@@ -312,58 +312,104 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
     final p1Ctrl = TextEditingController(text: '${t.prizeFirst}');
     final p2Ctrl = TextEditingController(text: '${t.prizeSecond}');
     final trophyCtrl = TextEditingController(text: t.trophySummary);
+    String? bannerUrl = t.bannerUrl;
+    bool uploadingBanner = false;
 
     showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Edit Tournament', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Tournament Name')),
-              const SizedBox(height: 8),
-              TextField(controller: venueCtrl, decoration: const InputDecoration(labelText: 'Venue')),
-              const SizedBox(height: 8),
-              TextField(controller: oversCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Overs')),
-              const SizedBox(height: 8),
-              TextField(controller: feeCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Entry Fee (₹)')),
-              const SizedBox(height: 8),
-              TextField(controller: p1Ctrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: '1st Prize (₹)')),
-              const SizedBox(height: 8),
-              TextField(controller: p2Ctrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: '2nd Prize (₹)')),
-              const SizedBox(height: 8),
-              TextField(controller: trophyCtrl, decoration: const InputDecoration(labelText: 'Trophy & Awards Details')),
-            ],
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          title: const Text('Edit Tournament', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (bannerUrl != null && bannerUrl!.isNotEmpty)
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: Image.network(bannerUrl!, height: 96, width: double.infinity, fit: BoxFit.cover),
+                  ),
+                const SizedBox(height: 6),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: uploadingBanner
+                        ? null
+                        : () async {
+                            final picked = await ImagePicker().pickImage(
+                              source: ImageSource.gallery,
+                              imageQuality: 80,
+                              maxWidth: 1600,
+                            );
+                            if (picked == null) return;
+                            setDlg(() => uploadingBanner = true);
+                            final bytes = await picked.readAsBytes();
+                            final up = await SupabaseService.instance.uploadImage(
+                              fileName: 'banner_${DateTime.now().millisecondsSinceEpoch}.jpg',
+                              base64Data: base64Encode(bytes),
+                              folder: 'tournaments',
+                            );
+                            if (!ctx.mounted) return;
+                            setDlg(() {
+                              uploadingBanner = false;
+                              if (up.ok && up.data != null) bannerUrl = up.data;
+                            });
+                            if (!up.ok) _snack(up.error ?? 'Banner upload failed');
+                          },
+                    icon: Icon(uploadingBanner ? Icons.hourglass_top : Icons.add_photo_alternate_outlined, size: 16),
+                    label: Text(uploadingBanner
+                        ? 'Uploading Banner...'
+                        : (bannerUrl != null && bannerUrl!.isNotEmpty ? 'Change Tournament Banner' : 'Add Tournament Banner')),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Tournament Name')),
+                const SizedBox(height: 8),
+                TextField(controller: venueCtrl, decoration: const InputDecoration(labelText: 'Venue')),
+                const SizedBox(height: 8),
+                TextField(controller: oversCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Overs')),
+                const SizedBox(height: 8),
+                TextField(controller: feeCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Entry Fee (₹)')),
+                const SizedBox(height: 8),
+                TextField(controller: p1Ctrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: '1st Prize (₹)')),
+                const SizedBox(height: 8),
+                TextField(controller: p2Ctrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: '2nd Prize (₹)')),
+                const SizedBox(height: 8),
+                TextField(controller: trophyCtrl, decoration: const InputDecoration(labelText: 'Trophy & Awards Details')),
+              ],
+            ),
           ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            ElevatedButton(
+              onPressed: uploadingBanner
+                  ? null
+                  : () async {
+                      final p1 = int.tryParse(p1Ctrl.text.trim()) ?? t.prizeFirst;
+                      final p2 = int.tryParse(p2Ctrl.text.trim()) ?? t.prizeSecond;
+                      final nextDetails = Map<String, dynamic>.from(t.prizeDetails);
+                      nextDetails['first_prize'] = p1;
+                      nextDetails['second_prize'] = p2;
+                      nextDetails['trophy_details'] = trophyCtrl.text.trim();
+                      final ok = await SupabaseService.instance.updateTournament(t.id, {
+                        'name': nameCtrl.text.trim(),
+                        'venue_name': venueCtrl.text.trim(),
+                        'overs': int.tryParse(oversCtrl.text.trim()) ?? t.overs,
+                        'entry_fee': int.tryParse(feeCtrl.text.trim()) ?? t.entryFee,
+                        'prize_first': p1,
+                        'prize_second': p2,
+                        'prize_details': nextDetails,
+                        if (bannerUrl != null && bannerUrl!.isNotEmpty) 'banner_url': bannerUrl,
+                      });
+                      if (!ctx.mounted) return;
+                      Navigator.pop(ctx);
+                      _snack(ok ? 'Tournament updated!' : 'Update failed');
+                      if (ok) _load(silent: true);
+                    },
+              child: const Text('Save'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          ElevatedButton(
-            onPressed: () async {
-              final p1 = int.tryParse(p1Ctrl.text.trim()) ?? t.prizeFirst;
-              final p2 = int.tryParse(p2Ctrl.text.trim()) ?? t.prizeSecond;
-              final nextDetails = Map<String, dynamic>.from(t.prizeDetails);
-              nextDetails['first_prize'] = p1;
-              nextDetails['second_prize'] = p2;
-              nextDetails['trophy_details'] = trophyCtrl.text.trim();
-              final ok = await SupabaseService.instance.updateTournament(t.id, {
-                'name': nameCtrl.text.trim(),
-                'venue_name': venueCtrl.text.trim(),
-                'overs': int.tryParse(oversCtrl.text.trim()) ?? t.overs,
-                'entry_fee': int.tryParse(feeCtrl.text.trim()) ?? t.entryFee,
-                'prize_first': p1,
-                'prize_second': p2,
-                'prize_details': nextDetails,
-              });
-              if (!ctx.mounted) return;
-              Navigator.pop(ctx);
-              _snack(ok ? 'Tournament updated!' : 'Update failed');
-              if (ok) _load(silent: true);
-            },
-            child: const Text('Save'),
-          ),
-        ],
       ),
     );
   }
