@@ -59,6 +59,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
   bool _needsNewBatter = false;
   String _pendingBatterSlot = 'striker';
   String? _lastCompletedOverBowler;
+  final Map<String, List<String>> _manualTeamPlayers = {};
   final Set<String> _playingXI = {};
   final List<String> _recentBalls = [];
   final List<Map<String, dynamic>> _history = [];
@@ -192,6 +193,9 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
         }
       }
     }
+    for (final list in _manualTeamPlayers.values) {
+      restNames.addAll(list);
+    }
     return [...xiNames, ...restNames].toSet().toList();
   }
 
@@ -216,6 +220,10 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
           if (nm.isNotEmpty) restNames.add(nm);
         }
       }
+    }
+    final manual = _manualTeamPlayers[target];
+    if (manual != null) {
+      restNames.addAll(manual);
     }
     final list = [...xiNames, ...restNames].toSet().toList();
     return list.isNotEmpty ? list : _matchSquadNames();
@@ -548,14 +556,21 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     });
   }
 
-  Future<void> _promptManualPlayerName(TextEditingController ctrl, String title, {required bool isBowler}) async {
+  Future<void> _promptManualPlayerName(
+    TextEditingController ctrl,
+    String title, {
+    required bool isBowler,
+    String? teamName,
+    bool updateCreaseStats = true,
+    void Function(String name)? onSelected,
+  }) async {
     final entryCtrl = TextEditingController();
     final otherBatter = ctrl == _strikerCtrl ? _nonStrikerCtrl.text.trim() : _strikerCtrl.text.trim();
     await showDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
-        title: Text('Enter $title'),
+        title: Text('Add New $title'),
         content: TextField(
           controller: entryCtrl,
           autofocus: true,
@@ -581,6 +596,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                 return;
               }
               if (!isBowler &&
+                  updateCreaseStats &&
                   !_isPlaceholderPlayer(otherBatter) &&
                   entered.toLowerCase() == otherBatter.toLowerCase()) {
                 ScaffoldMessenger.of(context).showSnackBar(
@@ -588,110 +604,24 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                 );
                 return;
               }
+              if (teamName != null && teamName.trim().isNotEmpty) {
+                final key = teamName.trim().toLowerCase();
+                final list = _manualTeamPlayers.putIfAbsent(key, () => []);
+                if (!list.any((e) => e.toLowerCase() == entered.toLowerCase())) {
+                  list.add(entered);
+                }
+              }
               Navigator.pop(ctx);
+              if (onSelected != null) {
+                onSelected(entered);
+                return;
+              }
               if (isBowler) {
                 _selectBowler(entered);
               } else {
                 setState(() {
                   ctrl.text = entered;
-                  _needsNewBatter = false;
-                  if (ctrl == _strikerCtrl) {
-                    _strikerRuns = 0;
-                    _strikerBalls = 0;
-                    _strikerFours = 0;
-                    _strikerSixes = 0;
-                  } else if (ctrl == _nonStrikerCtrl) {
-                    _nonStrikerRuns = 0;
-                    _nonStrikerBalls = 0;
-                    _nonStrikerFours = 0;
-                    _nonStrikerSixes = 0;
-                  }
-                });
-              }
-            },
-            child: const Text('Confirm'),
-          ),
-        ],
-      ),
-    );
-    entryCtrl.dispose();
-  }
-
-  void _pickSquadPlayer(TextEditingController ctrl, String title) {
-    final isBowler = title.toLowerCase().contains('bowler');
-    final isBatter = title.toLowerCase().contains('striker') || title.toLowerCase().contains('batter');
-    final battingTeam = _active == null ? '' : (_innings == 2 ? _active!.secondBattingTeamName : _active!.firstBattingTeamName);
-    final bowlingTeam = _active == null ? '' : (_innings == 2 ? _active!.firstBattingTeamName : _active!.secondBattingTeamName);
-    final otherBatter = ctrl == _strikerCtrl ? _nonStrikerCtrl.text.trim() : _strikerCtrl.text.trim();
-
-    var names = _active == null
-        ? _matchSquadNames()
-        : (isBowler ? _teamSquadNames(bowlingTeam) : _teamSquadNames(battingTeam));
-    if (isBatter) {
-      names = names
-          .where((n) => !_dismissedBatters.contains(n) && n.toLowerCase() != otherBatter.toLowerCase())
-          .toList();
-    }
-
-    if (names.isEmpty) {
-      _promptManualPlayerName(ctrl, title, isBowler: isBowler);
-      return;
-    }
-    showModalBottomSheet<void>(
-      context: context,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (ctx) => ListView(
-        shrinkWrap: true,
-        padding: const EdgeInsets.all(16),
-        children: [
-          Text('Select $title', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
-          const SizedBox(height: 8),
-          ...names.map((n) {
-            final bStat = isBowler
-                ? (n == _bowlerCtrl.text.trim()
-                    ? {'balls': _bowlerBalls, 'runs': _bowlerRuns, 'wickets': _bowlerWickets}
-                    : _bowlerStats[n])
-                : null;
-            final isLastBowler = isBowler && title.contains('Last: $n)');
-            final maxPerBowler = (_active != null && _active!.overs >= 5) ? (_active!.overs / 5).ceil() : 2;
-            final bowledOvers = (bStat?['balls'] ?? 0) ~/ 6;
-            final maxReached = isBowler && bowledOvers >= maxPerBowler;
-            final bSub = bStat != null
-                ? '${_formatOvers(bStat['balls'] ?? 0)} Ov • ${bStat['runs'] ?? 0} R • ${bStat['wickets'] ?? 0} W${isLastBowler ? ' • Last Over' : ''}${maxReached ? ' • Max $maxPerBowler Ov' : ''}'
-                : (isLastBowler ? 'Bowled Last Over' : null);
-            return ListTile(
-              dense: true,
-              leading: Icon(
-                isBowler ? Icons.sports_baseball_outlined : Icons.person_outline,
-                color: (isLastBowler || maxReached) ? AppColors.gold : AppColors.emerald,
-              ),
-              title: Text(n, style: const TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: bSub != null ? Text(bSub, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: (isLastBowler || maxReached) ? AppColors.gold : AppColors.emerald)) : null,
-              onTap: () async {
-                if (isLastBowler || maxReached) {
-                  final ok = await showDialog<bool>(
-                    context: context,
-                    builder: (dCtx) => AlertDialog(
-                      title: const Text('Bowler Over Rule'),
-                      content: Text(
-                        isLastBowler
-                            ? '$n bowled the previous over. Consecutive overs are normally not allowed. Still select?'
-                            : '$n has already bowled $bowledOvers/$maxPerBowler overs. Still select?',
-                      ),
-                      actions: [
-                        TextButton(onPressed: () => Navigator.pop(dCtx, false), child: const Text('Cancel')),
-                        ElevatedButton(onPressed: () => Navigator.pop(dCtx, true), child: const Text('Select Anyway')),
-                      ],
-                    ),
-                  );
-                  if (ok != true) return;
-                }
-                if (ctx.mounted) Navigator.pop(ctx);
-                if (isBowler) {
-                  _selectBowler(n);
-                } else {
-                  setState(() {
-                    ctrl.text = n;
+                  if (updateCreaseStats) {
                     _needsNewBatter = false;
                     if (ctrl == _strikerCtrl) {
                       _strikerRuns = 0;
@@ -704,12 +634,171 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                       _nonStrikerFours = 0;
                       _nonStrikerSixes = 0;
                     }
-                  });
+                  }
+                });
+                if (updateCreaseStats && _needsNewBowler && mounted) {
+                  _showOverCompleteBowlerPrompt();
                 }
-              },
-            );
-          }),
+              }
+            },
+            child: const Text('Add & Select'),
+          ),
         ],
+      ),
+    );
+    entryCtrl.dispose();
+  }
+
+  void _pickSquadPlayer(TextEditingController ctrl, String title) {
+    final isBowler = title.toLowerCase().contains('bowler');
+    final isBatter = title.toLowerCase().contains('striker') || title.toLowerCase().contains('batter');
+    final battingTeam = _active == null ? '' : (_innings == 2 ? _active!.secondBattingTeamName : _active!.firstBattingTeamName);
+    final bowlingTeam = _active == null ? '' : (_innings == 2 ? _active!.firstBattingTeamName : _active!.secondBattingTeamName);
+    final teamForManual = isBowler ? bowlingTeam : (isBatter ? battingTeam : '');
+    final otherBatter = ctrl == _strikerCtrl ? _nonStrikerCtrl.text.trim() : _strikerCtrl.text.trim();
+
+    var names = _active == null
+        ? _matchSquadNames()
+        : (isBowler ? _teamSquadNames(bowlingTeam) : _teamSquadNames(battingTeam));
+    if (isBatter) {
+      names = names
+          .where((n) => !_dismissedBatters.contains(n) && n.toLowerCase() != otherBatter.toLowerCase())
+          .toList();
+    }
+
+    if (names.isEmpty) {
+      _promptManualPlayerName(
+        ctrl,
+        title,
+        isBowler: isBowler,
+        teamName: teamForManual,
+        updateCreaseStats: isBatter,
+      );
+      return;
+    }
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.72),
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.all(16),
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text('Select $title', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+                  ),
+                  TextButton.icon(
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      _promptManualPlayerName(
+                        ctrl,
+                        title,
+                        isBowler: isBowler,
+                        teamName: teamForManual,
+                        updateCreaseStats: isBatter,
+                      );
+                    },
+                    icon: const Icon(Icons.person_add_alt_1_rounded, size: 16),
+                    label: const Text('Add New'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              ...names.map((n) {
+                final bStat = isBowler
+                    ? (n == _bowlerCtrl.text.trim()
+                        ? {'balls': _bowlerBalls, 'runs': _bowlerRuns, 'wickets': _bowlerWickets}
+                        : _bowlerStats[n])
+                    : null;
+                final isLastBowler = isBowler && title.contains('Last: $n)');
+                final maxPerBowler = (_active != null && _active!.overs >= 5) ? (_active!.overs / 5).ceil() : 2;
+                final bowledOvers = (bStat?['balls'] ?? 0) ~/ 6;
+                final maxReached = isBowler && bowledOvers >= maxPerBowler;
+                final bSub = bStat != null
+                    ? '${_formatOvers(bStat['balls'] ?? 0)} Ov • ${bStat['runs'] ?? 0} R • ${bStat['wickets'] ?? 0} W${isLastBowler ? ' • Last Over' : ''}${maxReached ? ' • Max $maxPerBowler Ov' : ''}'
+                    : (isLastBowler ? 'Bowled Last Over' : null);
+                return ListTile(
+                  dense: true,
+                  leading: Icon(
+                    isBowler ? Icons.sports_baseball_outlined : Icons.person_outline,
+                    color: (isLastBowler || maxReached) ? AppColors.gold : AppColors.emerald,
+                  ),
+                  title: Text(n, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: bSub != null ? Text(bSub, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: (isLastBowler || maxReached) ? AppColors.gold : AppColors.emerald)) : null,
+                  onTap: () async {
+                    if (isLastBowler || maxReached) {
+                      final ok = await showDialog<bool>(
+                        context: context,
+                        builder: (dCtx) => AlertDialog(
+                          title: const Text('Bowler Over Rule'),
+                          content: Text(
+                            isLastBowler
+                                ? '$n bowled the previous over. Consecutive overs are normally not allowed. Still select?'
+                                : '$n has already bowled $bowledOvers/$maxPerBowler overs. Still select?',
+                          ),
+                          actions: [
+                            TextButton(onPressed: () => Navigator.pop(dCtx, false), child: const Text('Cancel')),
+                            ElevatedButton(onPressed: () => Navigator.pop(dCtx, true), child: const Text('Select Anyway')),
+                          ],
+                        ),
+                      );
+                      if (ok != true) return;
+                    }
+                    if (ctx.mounted) Navigator.pop(ctx);
+                    if (isBowler) {
+                      _selectBowler(n);
+                    } else {
+                      setState(() {
+                        ctrl.text = n;
+                        if (isBatter) {
+                          _needsNewBatter = false;
+                          if (ctrl == _strikerCtrl) {
+                            _strikerRuns = 0;
+                            _strikerBalls = 0;
+                            _strikerFours = 0;
+                            _strikerSixes = 0;
+                          } else if (ctrl == _nonStrikerCtrl) {
+                            _nonStrikerRuns = 0;
+                            _nonStrikerBalls = 0;
+                            _nonStrikerFours = 0;
+                            _nonStrikerSixes = 0;
+                          }
+                        }
+                      });
+                      if (isBatter && _needsNewBowler && mounted) {
+                        _showOverCompleteBowlerPrompt();
+                      }
+                    }
+                  },
+                );
+              }),
+              const Divider(height: 16),
+              ListTile(
+                dense: true,
+                leading: const Icon(Icons.add_circle_outline_rounded, color: AppColors.emerald),
+                title: Text(
+                  isBowler ? '+ Add New Bowler' : (isBatter ? '+ Add New Batter' : '+ Add New Player'),
+                  style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.emerald),
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _promptManualPlayerName(
+                    ctrl,
+                    title,
+                    isBowler: isBowler,
+                    teamName: teamForManual,
+                    updateCreaseStats: isBatter,
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -722,6 +811,9 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
         const SnackBar(content: Text('You can only score matches assigned to your account.')),
       );
       return;
+    }
+    if (_active?.id != m.id) {
+      _manualTeamPlayers.clear();
     }
     setState(() {
       _active = m;
@@ -1791,21 +1883,54 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                 const SizedBox(height: 10),
                 TextField(
                   controller: nextCtrl,
-                  decoration: const InputDecoration(labelText: 'New Batter Name (Optional)'),
-                ),
-                if (squadNames.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: squadNames.take(8).map((n) {
-                      return ActionChip(
-                        label: Text(n, style: const TextStyle(fontSize: 11)),
-                        onPressed: () => setModal(() => nextCtrl.text = n),
-                      );
-                    }).toList(),
+                  readOnly: true,
+                  enableInteractiveSelection: false,
+                  onTap: () => _promptManualPlayerName(
+                    nextCtrl,
+                    'New Batter',
+                    isBowler: false,
+                    teamName: battingTeam,
+                    updateCreaseStats: false,
+                    onSelected: (name) => setModal(() => nextCtrl.text = name),
                   ),
-                ],
+                  decoration: InputDecoration(
+                    labelText: 'New Batter (Optional — tap chip or Add New)',
+                    hintText: 'Select from list below or Add New',
+                    suffixIcon: nextCtrl.text.isNotEmpty
+                        ? IconButton(
+                            tooltip: 'Clear selected batter',
+                            icon: const Icon(Icons.clear, size: 18),
+                            onPressed: () => setModal(() => nextCtrl.clear()),
+                          )
+                        : const Icon(Icons.person_add_alt_1_outlined, size: 18),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    ...squadNames.take(8).map((n) {
+                      return ChoiceChip(
+                        label: Text(n, style: const TextStyle(fontSize: 11)),
+                        selected: nextCtrl.text.trim() == n,
+                        onSelected: (_) => setModal(() => nextCtrl.text = nextCtrl.text.trim() == n ? '' : n),
+                      );
+                    }),
+                    ActionChip(
+                      avatar: const Icon(Icons.add, size: 14, color: AppColors.emerald),
+                      label: const Text('Add New Batter', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.emerald)),
+                      onPressed: () => _promptManualPlayerName(
+                        nextCtrl,
+                        'New Batter',
+                        isBowler: false,
+                        teamName: battingTeam,
+                        updateCreaseStats: false,
+                        onSelected: (name) => setModal(() => nextCtrl.text = name),
+                      ),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 14),
                 SizedBox(
                   width: double.infinity,
@@ -1949,9 +2074,12 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
               const SizedBox(height: 10),
               TextField(
                 controller: _motmCtrl,
+                readOnly: true,
+                enableInteractiveSelection: false,
+                onTap: () => _pickSquadPlayer(_motmCtrl, 'Man of the Match'),
                 decoration: InputDecoration(
                   labelText: 'Man of the Match (Optional)',
-                  hintText: 'Enter or pick MOTM player',
+                  hintText: 'Tap to pick MOTM player',
                   suffixIcon: IconButton(
                     icon: const Icon(Icons.groups_outlined, size: 18),
                     onPressed: () => _pickSquadPlayer(_motmCtrl, 'Man of the Match'),
@@ -2401,15 +2529,10 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                       Expanded(
                         child: TextField(
                           controller: _strikerCtrl,
+                          readOnly: true,
+                          enableInteractiveSelection: false,
+                          onTap: () => _pickSquadPlayer(_strikerCtrl, 'Striker'),
                           style: TextStyle(color: fg, fontWeight: FontWeight.w800, fontSize: 13),
-                          onChanged: (_) {
-                            if (_needsNewBatter &&
-                                !_isPlaceholderPlayer(_strikerCtrl.text) &&
-                                !_isPlaceholderPlayer(_nonStrikerCtrl.text) &&
-                                _strikerCtrl.text.trim().toLowerCase() != _nonStrikerCtrl.text.trim().toLowerCase()) {
-                              setState(() => _needsNewBatter = false);
-                            }
-                          },
                           decoration: InputDecoration(
                             labelText: '★ Striker ($_strikerRuns* / $_strikerBalls)',
                             hintText: 'Select Striker',
@@ -2440,15 +2563,10 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                       Expanded(
                         child: TextField(
                           controller: _nonStrikerCtrl,
+                          readOnly: true,
+                          enableInteractiveSelection: false,
+                          onTap: () => _pickSquadPlayer(_nonStrikerCtrl, 'Non-Striker'),
                           style: TextStyle(color: fg, fontWeight: FontWeight.w700, fontSize: 13),
-                          onChanged: (_) {
-                            if (_needsNewBatter &&
-                                !_isPlaceholderPlayer(_strikerCtrl.text) &&
-                                !_isPlaceholderPlayer(_nonStrikerCtrl.text) &&
-                                _strikerCtrl.text.trim().toLowerCase() != _nonStrikerCtrl.text.trim().toLowerCase()) {
-                              setState(() => _needsNewBatter = false);
-                            }
-                          },
                           decoration: InputDecoration(
                             labelText: 'Non-Striker ($_nonStrikerRuns / $_nonStrikerBalls)',
                             hintText: 'Select Non-Striker',
@@ -2469,18 +2587,10 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
             const SizedBox(height: 8),
             TextField(
               controller: _bowlerCtrl,
+              readOnly: true,
+              enableInteractiveSelection: false,
+              onTap: () => _pickSquadPlayer(_bowlerCtrl, 'Bowler'),
               style: TextStyle(color: fg, fontWeight: FontWeight.w700),
-              onChanged: (val) {
-                final trimmed = val.trim();
-                final isSameLastBowler = _lastCompletedOverBowler != null &&
-                    trimmed.toLowerCase() == _lastCompletedOverBowler!.toLowerCase();
-                if (_needsNewBowler &&
-                    trimmed.length >= 2 &&
-                    !_isPlaceholderPlayer(trimmed) &&
-                    !isSameLastBowler) {
-                  setState(() => _needsNewBowler = false);
-                }
-              },
               decoration: InputDecoration(
                 labelText: 'Bowler (${_formatOvers(_bowlerBalls)} Ov • $_bowlerRuns R • $_bowlerWickets W)',
                 hintText: 'Select Bowler',
