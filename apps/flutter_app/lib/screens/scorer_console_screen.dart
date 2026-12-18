@@ -58,14 +58,40 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
   bool _needsNewBowler = false;
   bool _needsNewBatter = false;
   String _pendingBatterSlot = 'striker';
+  String? _lastCompletedOverBowler;
   final Set<String> _playingXI = {};
   final List<String> _recentBalls = [];
   final List<Map<String, dynamic>> _history = [];
   Future<bool> Function()? _pendingEventRetry;
-  final _strikerCtrl = TextEditingController(text: 'Batter 1');
-  final _nonStrikerCtrl = TextEditingController(text: 'Batter 2');
-  final _bowlerCtrl = TextEditingController(text: 'Bowler 1');
+  final _strikerCtrl = TextEditingController();
+  final _nonStrikerCtrl = TextEditingController();
+  final _bowlerCtrl = TextEditingController();
   final _motmCtrl = TextEditingController();
+
+  static const Set<String> _placeholderPlayerNames = {
+    'batter 1',
+    'batter 2',
+    'bowler 1',
+    'striker',
+    'non-striker',
+    'non striker',
+    'bowler',
+    'opener 1',
+    'opener 2',
+    'next batter',
+    'select striker',
+    'select non-striker',
+    'select bowler',
+  };
+
+  bool _isPlaceholderPlayer(String value) {
+    final trimmed = value.trim().toLowerCase();
+    return trimmed.isEmpty || _placeholderPlayerNames.contains(trimmed);
+  }
+
+  String _sanitizePlayerName(String value) {
+    return _isPlaceholderPlayer(value) ? '' : value.trim();
+  }
 
   @override
   void initState() {
@@ -499,7 +525,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
 
   void _saveCurrentBowlerStats() {
     final name = _bowlerCtrl.text.trim();
-    if (name.isEmpty) return;
+    if (_isPlaceholderPlayer(name)) return;
     _bowlerStats[name] = {
       'balls': _bowlerBalls,
       'runs': _bowlerRuns,
@@ -509,16 +535,86 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
 
   void _selectBowler(String newName) {
     final trimmed = newName.trim();
-    if (trimmed.isEmpty) return;
+    if (_isPlaceholderPlayer(trimmed)) return;
     _saveCurrentBowlerStats();
     final prev = _bowlerStats[trimmed];
     setState(() {
       _bowlerCtrl.text = trimmed;
       _needsNewBowler = false;
+      _lastCompletedOverBowler = null;
       _bowlerBalls = prev?['balls'] ?? 0;
       _bowlerRuns = prev?['runs'] ?? 0;
       _bowlerWickets = prev?['wickets'] ?? 0;
     });
+  }
+
+  Future<void> _promptManualPlayerName(TextEditingController ctrl, String title, {required bool isBowler}) async {
+    final entryCtrl = TextEditingController();
+    final otherBatter = ctrl == _strikerCtrl ? _nonStrikerCtrl.text.trim() : _strikerCtrl.text.trim();
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        title: Text('Enter $title'),
+        content: TextField(
+          controller: entryCtrl,
+          autofocus: true,
+          textCapitalization: TextCapitalization.words,
+          decoration: InputDecoration(
+            labelText: '$title Name',
+            hintText: 'Type player name',
+            border: const OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              final entered = entryCtrl.text.trim();
+              if (_isPlaceholderPlayer(entered)) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Please enter a valid player name.')),
+                );
+                return;
+              }
+              if (!isBowler &&
+                  !_isPlaceholderPlayer(otherBatter) &&
+                  entered.toLowerCase() == otherBatter.toLowerCase()) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Striker and Non-Striker cannot be the same player.')),
+                );
+                return;
+              }
+              Navigator.pop(ctx);
+              if (isBowler) {
+                _selectBowler(entered);
+              } else {
+                setState(() {
+                  ctrl.text = entered;
+                  _needsNewBatter = false;
+                  if (ctrl == _strikerCtrl) {
+                    _strikerRuns = 0;
+                    _strikerBalls = 0;
+                    _strikerFours = 0;
+                    _strikerSixes = 0;
+                  } else if (ctrl == _nonStrikerCtrl) {
+                    _nonStrikerRuns = 0;
+                    _nonStrikerBalls = 0;
+                    _nonStrikerFours = 0;
+                    _nonStrikerSixes = 0;
+                  }
+                });
+              }
+            },
+            child: const Text('Confirm'),
+          ),
+        ],
+      ),
+    );
+    entryCtrl.dispose();
   }
 
   void _pickSquadPlayer(TextEditingController ctrl, String title) {
@@ -526,18 +622,19 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     final isBatter = title.toLowerCase().contains('striker') || title.toLowerCase().contains('batter');
     final battingTeam = _active == null ? '' : (_innings == 2 ? _active!.secondBattingTeamName : _active!.firstBattingTeamName);
     final bowlingTeam = _active == null ? '' : (_innings == 2 ? _active!.firstBattingTeamName : _active!.secondBattingTeamName);
+    final otherBatter = ctrl == _strikerCtrl ? _nonStrikerCtrl.text.trim() : _strikerCtrl.text.trim();
 
     var names = _active == null
         ? _matchSquadNames()
         : (isBowler ? _teamSquadNames(bowlingTeam) : _teamSquadNames(battingTeam));
     if (isBatter) {
-      names = names.where((n) => !_dismissedBatters.contains(n)).toList();
+      names = names
+          .where((n) => !_dismissedBatters.contains(n) && n.toLowerCase() != otherBatter.toLowerCase())
+          .toList();
     }
 
     if (names.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No available squad players found. You can type the name directly.')),
-      );
+      _promptManualPlayerName(ctrl, title, isBowler: isBowler);
       return;
     }
     showModalBottomSheet<void>(
@@ -635,9 +732,12 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       _history.clear();
       _pendingEventRetry = null;
       _hasOfflinePending = false;
-      _strikerCtrl.text = m.strikerName;
-      _nonStrikerCtrl.text = m.nonStrikerName;
-      _bowlerCtrl.text = m.bowlerName;
+      _needsNewBowler = false;
+      _needsNewBatter = false;
+      _lastCompletedOverBowler = null;
+      _strikerCtrl.text = _sanitizePlayerName(m.strikerName);
+      _nonStrikerCtrl.text = _sanitizePlayerName(m.nonStrikerName);
+      _bowlerCtrl.text = _sanitizePlayerName(m.bowlerName);
     });
   }
 
@@ -659,19 +759,13 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     _nonStrikerSixes = tmp6;
   }
 
-  Future<void> _recordBall({
-    required int addRuns,
-    bool isExtra = false,
-    String extraType = 'none',
-    bool isWicket = false,
-    required String tag,
-  }) async {
-    if (_active == null) return;
+  bool _ensurePlayersReadyForScoring() {
+    if (_active == null) return false;
     if (_hasOfflinePending) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Previous ball was not saved to the server. Retry save before scoring again.')),
       );
-      return;
+      return false;
     }
     if (!_active!.hasRecordedToss) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -679,9 +773,90 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
           content: Text('Record the physical coin toss result before scoring the first ball.'),
         ),
       );
-      await _openManualTossDialog();
-      return;
+      _openManualTossDialog();
+      return false;
     }
+    if (_needsNewBatter) {
+      final targetCtrl = _pendingBatterSlot == 'non_striker' ? _nonStrikerCtrl : _strikerCtrl;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Select the new batter before scoring.')),
+      );
+      _showWicketNewBatterPrompt(targetCtrl: targetCtrl);
+      return false;
+    }
+    if (_isPlaceholderPlayer(_strikerCtrl.text)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please select Striker before scoring.')),
+      );
+      _pickSquadPlayer(_strikerCtrl, 'Striker');
+      return false;
+    }
+    if (_isPlaceholderPlayer(_nonStrikerCtrl.text)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please select Non-Striker before scoring.')),
+      );
+      _pickSquadPlayer(_nonStrikerCtrl, 'Non-Striker');
+      return false;
+    }
+    if (_strikerCtrl.text.trim().toLowerCase() == _nonStrikerCtrl.text.trim().toLowerCase()) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Striker and Non-Striker cannot be the same player.')),
+      );
+      return false;
+    }
+    if (_needsNewBowler) {
+      _showOverCompleteBowlerPrompt(lastBowlerOverride: _lastCompletedOverBowler);
+      return false;
+    }
+    if (_isPlaceholderPlayer(_bowlerCtrl.text)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please select Bowler before scoring.')),
+      );
+      _pickSquadPlayer(_bowlerCtrl, 'Bowler');
+      return false;
+    }
+    return true;
+  }
+
+  void _showWicketNewBatterPrompt({
+    String? outName,
+    String? wicketType,
+    required TextEditingController targetCtrl,
+  }) {
+    final slotLabel = targetCtrl == _nonStrikerCtrl ? 'Non-Striker' : 'Striker';
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Wicket! Select New Batter'),
+        content: Text(
+          outName != null && outName.isNotEmpty
+              ? '$outName is OUT${wicketType != null ? ' ($wicketType)' : ''}.\nSelect the incoming $slotLabel before scoring continues.'
+              : 'Select the incoming $slotLabel before scoring continues.',
+        ),
+        actions: [
+          ElevatedButton.icon(
+            onPressed: () {
+              Navigator.pop(ctx);
+              _pickSquadPlayer(targetCtrl, 'New Batter ($slotLabel)');
+            },
+            icon: const Icon(Icons.person_add_alt_1_outlined, size: 16),
+            label: Text('Select $slotLabel'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _recordBall({
+    required int addRuns,
+    bool isExtra = false,
+    String extraType = 'none',
+    bool isWicket = false,
+    bool skipPlayerReadyCheck = false,
+    required String tag,
+  }) async {
+    if (_active == null) return;
     final maxBalls = (_oversOverride ?? (_active!.overs > 0 ? _active!.overs : 10)) * 6;
     if (_innings >= 2 && _target != null && _runs >= _target!) {
       _showMatchFinishedPrompt('${_active!.secondBattingTeamName} won by ${10 - _wickets} wickets!');
@@ -699,17 +874,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       _showInningsOneCompletePrompt();
       return;
     }
-    if (_needsNewBatter ||
-        _strikerCtrl.text.trim() == 'Next Batter' ||
-        _nonStrikerCtrl.text.trim() == 'Next Batter') {
-      final targetCtrl = (_pendingBatterSlot == 'non_striker' || _nonStrikerCtrl.text.trim() == 'Next Batter')
-          ? _nonStrikerCtrl
-          : _strikerCtrl;
-      _pickSquadPlayer(targetCtrl, 'New Batter');
-      return;
-    }
-    if (_needsNewBowler) {
-      _pickSquadPlayer(_bowlerCtrl, 'Next Bowler (Last: ${_bowlerCtrl.text.trim()})');
+    if (!skipPlayerReadyCheck && !_ensurePlayersReadyForScoring()) {
       return;
     }
     _history.add({
@@ -874,21 +1039,12 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       _showInningsOneCompletePrompt();
       return;
     }
-    if (_needsNewBatter ||
-        _strikerCtrl.text.trim() == 'Next Batter' ||
-        _nonStrikerCtrl.text.trim() == 'Next Batter') {
-      final targetCtrl = (_pendingBatterSlot == 'non_striker' || _nonStrikerCtrl.text.trim() == 'Next Batter')
-          ? _nonStrikerCtrl
-          : _strikerCtrl;
-      _pickSquadPlayer(targetCtrl, 'New Batter');
-      return;
-    }
-    if (_needsNewBowler) {
-      _pickSquadPlayer(_bowlerCtrl, 'Next Bowler (Last: ${_bowlerCtrl.text.trim()})');
-      return;
-    }
     if (isLegal && _balls > 0 && _balls % 6 == 0) {
-      _showOverCompleteBowlerPrompt();
+      _needsNewBowler = true;
+      _lastCompletedOverBowler = _bowlerCtrl.text.trim();
+      if (!isWicket) {
+        _showOverCompleteBowlerPrompt();
+      }
     }
   }
 
@@ -966,9 +1122,12 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                 _dismissedBatters.clear();
                 _bowlerStats.clear();
                 _battingCard.clear();
-                _strikerCtrl.text = 'Opener 1';
-                _nonStrikerCtrl.text = 'Opener 2';
-                _bowlerCtrl.text = 'Bowler 1';
+                _strikerCtrl.text = '';
+                _nonStrikerCtrl.text = '';
+                _bowlerCtrl.text = '';
+                _needsNewBatter = false;
+                _needsNewBowler = false;
+                _lastCompletedOverBowler = null;
               });
               _syncCurrent();
               _pickSquadPlayer(_strikerCtrl, '2nd Innings Striker');
@@ -1072,10 +1231,20 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     );
   }
 
-  void _showOverCompleteBowlerPrompt() {
+  void _showOverCompleteBowlerPrompt({String? lastBowlerOverride}) {
     final completedOver = _balls ~/ 6;
-    final lastBowler = _bowlerCtrl.text.trim();
-    setState(() => _needsNewBowler = true);
+    final rawLast = lastBowlerOverride ?? _lastCompletedOverBowler ?? _bowlerCtrl.text.trim();
+    final lastBowler = _isPlaceholderPlayer(rawLast) ? 'Previous Bowler' : rawLast;
+    setState(() {
+      _needsNewBowler = true;
+      if (!_isPlaceholderPlayer(rawLast)) {
+        _lastCompletedOverBowler = rawLast;
+      }
+      _bowlerCtrl.text = '';
+      _bowlerBalls = 0;
+      _bowlerRuns = 0;
+      _bowlerWickets = 0;
+    });
     showDialog<void>(
       context: context,
       barrierDismissible: false,
@@ -1523,6 +1692,24 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
   }
 
   Future<void> _openWicketSheet() async {
+    if (!_ensurePlayersReadyForScoring()) return;
+    final maxBalls = (_oversOverride ?? (_active!.overs > 0 ? _active!.overs : 10)) * 6;
+    if (_innings >= 2 && _target != null && _runs >= _target!) {
+      _showMatchFinishedPrompt('${_active!.secondBattingTeamName} won by ${10 - _wickets} wickets!');
+      return;
+    }
+    if (_innings == 2 && (_balls >= maxBalls || _wickets >= 10)) {
+      final margin = (_target ?? 0) - 1 - _runs;
+      final msg = margin > 0
+          ? '${_active!.firstBattingTeamName} won by $margin runs!'
+          : (margin == 0 ? 'Match Tied!' : '${_active!.secondBattingTeamName} won!');
+      _showMatchFinishedPrompt(msg);
+      return;
+    }
+    if (_innings == 1 && (_balls >= maxBalls || _wickets >= 10)) {
+      _showInningsOneCompletePrompt();
+      return;
+    }
     String outTarget = 'striker';
     String wicketType = 'Bowled';
     String fielderName = '';
@@ -1626,9 +1813,35 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                     style: ElevatedButton.styleFrom(backgroundColor: AppColors.danger),
                     onPressed: () async {
                       final newName = nextCtrl.text.trim();
+                      final otherBatter = outTarget == 'striker' ? _nonStrikerCtrl.text.trim() : _strikerCtrl.text.trim();
+                      if (newName.isNotEmpty) {
+                        if (_isPlaceholderPlayer(newName)) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Please enter a valid player name or leave empty to pick after.')),
+                          );
+                          return;
+                        }
+                        if (newName.toLowerCase() == otherBatter.toLowerCase()) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('New batter cannot be the same as the batter at the other end.')),
+                          );
+                          return;
+                        }
+                      }
                       final outName = outTarget == 'striker' ? _strikerCtrl.text.trim() : _nonStrikerCtrl.text.trim();
+                      final targetCtrl = outTarget == 'striker' ? _strikerCtrl : _nonStrikerCtrl;
+                      Navigator.pop(ctx);
+                      await _recordBall(
+                        addRuns: 0,
+                        isWicket: true,
+                        skipPlayerReadyCheck: true,
+                        tag: 'W ($wicketType)',
+                      );
+                      if (!mounted) return;
+                      final inningsEnded = (_innings == 1 && (_balls >= maxBalls || _wickets >= 10)) ||
+                          (_innings >= 2 && (_balls >= maxBalls || _wickets >= 10 || (_target != null && _runs >= _target!)));
                       setState(() {
-                        if (outName.isNotEmpty) {
+                        if (outName.isNotEmpty && !_isPlaceholderPlayer(outName)) {
                           _dismissedBatters.add(outName);
                           _battingCard.add({
                             'player_name': outName,
@@ -1640,32 +1853,35 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                           });
                         }
                         if (outTarget == 'striker') {
-                          _strikerCtrl.text = newName.isNotEmpty ? newName : 'Next Batter';
+                          _strikerCtrl.text = newName;
                           _strikerRuns = 0;
                           _strikerBalls = 0;
                           _strikerFours = 0;
                           _strikerSixes = 0;
                         } else {
-                          _nonStrikerCtrl.text = newName.isNotEmpty ? newName : 'Next Batter';
+                          _nonStrikerCtrl.text = newName;
                           _nonStrikerRuns = 0;
                           _nonStrikerBalls = 0;
                           _nonStrikerFours = 0;
                           _nonStrikerSixes = 0;
                         }
-                        if (newName.isEmpty) {
+                        if (newName.isEmpty && !inningsEnded) {
                           _needsNewBatter = true;
                           _pendingBatterSlot = outTarget;
                         } else {
                           _needsNewBatter = false;
                         }
                       });
-                      Navigator.pop(ctx);
-                      await _recordBall(addRuns: 0, isWicket: true, tag: 'W ($wicketType)');
-                      if (newName.isEmpty && squadNames.isNotEmpty && mounted) {
-                        _pickSquadPlayer(
-                          outTarget == 'striker' ? _strikerCtrl : _nonStrikerCtrl,
-                          'New Batter',
+                      await _syncCurrent();
+                      if (!mounted) return;
+                      if (newName.isEmpty && !inningsEnded) {
+                        _showWicketNewBatterPrompt(
+                          outName: outName,
+                          wicketType: wicketType,
+                          targetCtrl: targetCtrl,
                         );
+                      } else if (_needsNewBowler && !inningsEnded) {
+                        _showOverCompleteBowlerPrompt();
                       }
                     },
                     icon: const Icon(Icons.sports_cricket, size: 16),
@@ -2115,7 +2331,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '★ ${_strikerCtrl.text}: $_strikerRuns($_strikerBalls) • ${_nonStrikerCtrl.text}: $_nonStrikerRuns($_nonStrikerBalls) • 🎯 ${_bowlerCtrl.text}: $_bowlerWickets/$_bowlerRuns',
+                    '★ ${_strikerCtrl.text.trim().isEmpty ? "Select Striker" : _strikerCtrl.text.trim()}: $_strikerRuns($_strikerBalls) • ${_nonStrikerCtrl.text.trim().isEmpty ? "Select Non-Striker" : _nonStrikerCtrl.text.trim()}: $_nonStrikerRuns($_nonStrikerBalls) • 🎯 ${_bowlerCtrl.text.trim().isEmpty ? "Select Bowler" : _bowlerCtrl.text.trim()}: $_bowlerWickets/$_bowlerRuns',
                     style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w700),
                     textAlign: TextAlign.center,
                   ),
@@ -2186,8 +2402,17 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                         child: TextField(
                           controller: _strikerCtrl,
                           style: TextStyle(color: fg, fontWeight: FontWeight.w800, fontSize: 13),
+                          onChanged: (_) {
+                            if (_needsNewBatter &&
+                                !_isPlaceholderPlayer(_strikerCtrl.text) &&
+                                !_isPlaceholderPlayer(_nonStrikerCtrl.text) &&
+                                _strikerCtrl.text.trim().toLowerCase() != _nonStrikerCtrl.text.trim().toLowerCase()) {
+                              setState(() => _needsNewBatter = false);
+                            }
+                          },
                           decoration: InputDecoration(
                             labelText: '★ Striker ($_strikerRuns* / $_strikerBalls)',
+                            hintText: 'Select Striker',
                             labelStyle: TextStyle(color: hc ? AppColors.gold : adaptiveHeading(context), fontWeight: FontWeight.w800, fontSize: 12),
                             suffixIcon: IconButton(
                               tooltip: 'Select Striker from Squad',
@@ -2216,8 +2441,17 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                         child: TextField(
                           controller: _nonStrikerCtrl,
                           style: TextStyle(color: fg, fontWeight: FontWeight.w700, fontSize: 13),
+                          onChanged: (_) {
+                            if (_needsNewBatter &&
+                                !_isPlaceholderPlayer(_strikerCtrl.text) &&
+                                !_isPlaceholderPlayer(_nonStrikerCtrl.text) &&
+                                _strikerCtrl.text.trim().toLowerCase() != _nonStrikerCtrl.text.trim().toLowerCase()) {
+                              setState(() => _needsNewBatter = false);
+                            }
+                          },
                           decoration: InputDecoration(
                             labelText: 'Non-Striker ($_nonStrikerRuns / $_nonStrikerBalls)',
+                            hintText: 'Select Non-Striker',
                             labelStyle: TextStyle(color: hc ? AppColors.gold : null, fontSize: 12),
                             suffixIcon: IconButton(
                               tooltip: 'Select Non-Striker from Squad',
@@ -2236,8 +2470,20 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
             TextField(
               controller: _bowlerCtrl,
               style: TextStyle(color: fg, fontWeight: FontWeight.w700),
+              onChanged: (val) {
+                final trimmed = val.trim();
+                final isSameLastBowler = _lastCompletedOverBowler != null &&
+                    trimmed.toLowerCase() == _lastCompletedOverBowler!.toLowerCase();
+                if (_needsNewBowler &&
+                    trimmed.length >= 2 &&
+                    !_isPlaceholderPlayer(trimmed) &&
+                    !isSameLastBowler) {
+                  setState(() => _needsNewBowler = false);
+                }
+              },
               decoration: InputDecoration(
                 labelText: 'Bowler (${_formatOvers(_bowlerBalls)} Ov • $_bowlerRuns R • $_bowlerWickets W)',
+                hintText: 'Select Bowler',
                 labelStyle: TextStyle(color: hc ? AppColors.gold : null),
                 filled: hc,
                 fillColor: hc ? const Color(0xFF102D24) : null,
@@ -2414,6 +2660,15 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                     _isFreeHit = false;
                     _recentBalls.clear();
                     _history.clear();
+                    _dismissedBatters.clear();
+                    _bowlerStats.clear();
+                    _battingCard.clear();
+                    _strikerCtrl.text = '';
+                    _nonStrikerCtrl.text = '';
+                    _bowlerCtrl.text = '';
+                    _needsNewBatter = false;
+                    _needsNewBowler = false;
+                    _lastCompletedOverBowler = null;
                   });
                   _syncCurrent();
                 },
