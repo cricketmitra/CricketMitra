@@ -247,6 +247,63 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
     );
   }
 
+  Future<void> _openSeriesAwardsDialog(TournamentModel t) async {
+    final tMatches = _matches.where((m) => m.tournamentId == t.id).toList();
+    if (tMatches.isEmpty) {
+      _snack('Create at least one match in ${t.name} before computing series awards.');
+      return;
+    }
+    final res = await SupabaseService.instance.computeSeriesAwards(
+      matchId: tMatches.first.id,
+      tournamentId: t.id,
+    );
+    if (!mounted) return;
+    if (res['ok'] != true) {
+      _snack(res['error']?.toString() ?? 'Could not compute series award rankings.');
+      return;
+    }
+    final data = res['data'] is Map ? res['data'] as Map : const {};
+    final shortlist = (data['shortlist'] is List ? data['shortlist'] as List : const [])
+        .whereType<Map>()
+        .toList();
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Series Awards • ${t.name}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+        content: SizedBox(
+          width: 360,
+          child: shortlist.isEmpty
+              ? const Text('No completed player match statistics recorded yet for this tournament.')
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Statistical rankings (Man of the Series / Best Batter / Best Bowler). Only Admin confirms final honors on completed tournaments.',
+                      style: TextStyle(fontSize: 11, color: AppColors.textMuted),
+                    ),
+                    const SizedBox(height: 10),
+                    ...shortlist.take(5).map((entry) {
+                      final name = (entry['playerName'] ?? entry['player_name'] ?? 'Player').toString();
+                      final pts = entry['score'] ?? entry['points'] ?? 0;
+                      final summary = (entry['summary'] ?? '').toString();
+                      return ListTile(
+                        dense: true,
+                        leading: const Icon(Icons.emoji_events_outlined, color: AppColors.gold),
+                        title: Text('$name ($pts pts)', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                        subtitle: Text(summary.isNotEmpty ? summary : 'Impact leaderboard', style: const TextStyle(fontSize: 11)),
+                      );
+                    }),
+                  ],
+                ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+        ],
+      ),
+    );
+  }
+
   void _openEditTournament(TournamentModel t) {
     final nameCtrl = TextEditingController(text: t.name);
     final venueCtrl = TextEditingController(text: t.venueName);
@@ -878,6 +935,8 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                           onSelected: (value) async {
                             if (value == 'edit') {
                               _openEditTournament(t);
+                            } else if (value == 'awards') {
+                              _openSeriesAwardsDialog(t);
                             } else if (value == 'publish') {
                               _changeTournamentStatus(t, 'published', 'Publish');
                             } else if (value == 'pause') {
@@ -900,6 +959,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                           itemBuilder: (_) => [
                             if (t.status != 'draft')
                               const PopupMenuItem(value: 'edit', child: Text('Edit tournament')),
+                            const PopupMenuItem(value: 'awards', child: Text('Series awards & honors')),
                             if (t.status != 'draft' && t.status != 'suspended')
                               const PopupMenuItem(value: 'pause', child: Text('Pause / suspend')),
                             if (t.status == 'suspended' || t.status == 'postponed' || t.status == 'cancelled')

@@ -239,4 +239,17 @@ describe('Workflow integrity migration and API contracts', () => {
     assert.match(route, /generateRoundRobinFixtures/);
     assert.match(route, /validateScorerAssignment/);
   });
+
+  it('atomic match completion RPC and pre-match overlay toss stay intact', () => {
+    const mig = read('../../supabase/migrations/20261221_atomic_match_completion.sql');
+    assert.match(mig, /complete_match_with_standings_atomic/);
+    assert.match(mig, /FOR UPDATE/);
+    assert.match(mig, /SET search_path = public, pg_temp/);
+    assert.match(mig, /REVOKE ALL ON FUNCTION[\s\S]*FROM PUBLIC, anon, authenticated/);
+    const scoringRoute = read('src/app/api/scoring/route.ts');
+    assert.match(scoringRoute, /complete_match_with_standings_atomic/);
+    const overlay = read('src/components/BroadcastOverlayTicker.tsx');
+    assert.match(overlay, /showPreMatchToss/);
+    assert.match(overlay, /toss_winner_team_id/);
+  });
 });

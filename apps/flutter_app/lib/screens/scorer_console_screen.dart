@@ -197,6 +197,306 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
 
   String _formatOvers(int balls) => '${balls ~/ 6}.${balls % 6}';
 
+  double _oversToDecimal(int balls) => balls <= 0 ? 0.0 : double.parse((balls / 6.0).toStringAsFixed(4));
+
+  String _resolvePlayerId(String playerName) {
+    final target = playerName.trim().toLowerCase();
+    if (target.isEmpty) return '';
+    for (final r in _regs) {
+      for (final p in r.squad) {
+        if (p is Map) {
+          final nm = (p['name'] ?? p['full_name'] ?? '').toString().trim().toLowerCase();
+          if (nm == target) {
+            return (p['player_id'] ?? p['id'] ?? '').toString().trim();
+          }
+        }
+      }
+    }
+    return '';
+  }
+
+  String _teamIdForName(String teamName) {
+    if (_active == null) return '';
+    final t = teamName.trim().toLowerCase();
+    if (t == _active!.teamAName.trim().toLowerCase()) return _active!.teamAId;
+    if (t == _active!.teamBName.trim().toLowerCase()) return _active!.teamBId;
+    return '';
+  }
+
+  List<Map<String, dynamic>> _buildAllMatchPlayerUpdates() {
+    final byKey = <String, Map<String, dynamic>>{};
+    void mergeEntry({
+      required String name,
+      int runs = 0,
+      int balls = 0,
+      int wickets = 0,
+    }) {
+      final clean = name.trim();
+      if (clean.isEmpty ||
+          clean == 'Striker' ||
+          clean == 'Non-Striker' ||
+          clean == 'Bowler' ||
+          clean == 'Next Batter') {
+        return;
+      }
+      final pid = _resolvePlayerId(clean);
+      final key = pid.isNotEmpty ? pid : clean.toLowerCase();
+      final prev = byKey[key];
+      byKey[key] = {
+        if (pid.isNotEmpty) 'playerId': pid,
+        'playerName': clean,
+        'runs': (prev?['runs'] as int? ?? 0) + runs,
+        'balls': (prev?['balls'] as int? ?? 0) + balls,
+        'wickets': (prev?['wickets'] as int? ?? 0) + wickets,
+      };
+    }
+
+    if (_innings1Card != null) {
+      final bat1 = _innings1Card!['batting_card'];
+      if (bat1 is List) {
+        for (final b in bat1.whereType<Map>()) {
+          mergeEntry(
+            name: (b['player_name'] ?? '').toString(),
+            runs: int.tryParse('${b['runs'] ?? 0}') ?? 0,
+            balls: int.tryParse('${b['balls'] ?? 0}') ?? 0,
+          );
+        }
+      }
+      final bowl1 = _innings1Card!['bowling_card'];
+      if (bowl1 is List) {
+        for (final bw in bowl1.whereType<Map>()) {
+          mergeEntry(
+            name: (bw['player_name'] ?? '').toString(),
+            wickets: int.tryParse('${bw['wickets'] ?? 0}') ?? 0,
+          );
+        }
+      }
+    }
+    for (final b in _battingCard) {
+      mergeEntry(
+        name: (b['player_name'] ?? '').toString(),
+        runs: int.tryParse('${b['runs'] ?? 0}') ?? 0,
+        balls: int.tryParse('${b['balls'] ?? 0}') ?? 0,
+      );
+    }
+    mergeEntry(name: _strikerCtrl.text, runs: _strikerRuns, balls: _strikerBalls);
+    mergeEntry(name: _nonStrikerCtrl.text, runs: _nonStrikerRuns, balls: _nonStrikerBalls);
+    for (final entry in _bowlerStats.entries) {
+      mergeEntry(name: entry.key, wickets: entry.value['wickets'] ?? 0);
+    }
+    mergeEntry(name: _bowlerCtrl.text, wickets: _bowlerWickets);
+    return byKey.values.toList();
+  }
+
+  Map<String, dynamic> _computeCompletionTotals(String winnerTeamName) {
+    final m = _active;
+    if (m == null) {
+      return {'winnerRuns': 0, 'loserRuns': 0, 'winnerOversDecimal': 0.0, 'loserOversDecimal': 0.0};
+    }
+    final firstBat = m.firstBattingTeamName;
+    final inn1Runs = _innings == 2 ? ((_innings1Card?['total_runs'] as int?) ?? 0) : _runs;
+    final inn1Balls = _innings == 2 ? ((_innings1Card?['legal_balls'] as int?) ?? 0) : _balls;
+    final inn2Runs = _innings == 2 ? _runs : 0;
+    final inn2Balls = _innings == 2 ? _balls : 0;
+    final winnerIsFirstBat = winnerTeamName.trim().toLowerCase() == firstBat.trim().toLowerCase();
+    return {
+      'winnerRuns': winnerIsFirstBat ? inn1Runs : inn2Runs,
+      'loserRuns': winnerIsFirstBat ? inn2Runs : inn1Runs,
+      'winnerOversDecimal': _oversToDecimal(winnerIsFirstBat ? inn1Balls : inn2Balls),
+      'loserOversDecimal': _oversToDecimal(winnerIsFirstBat ? inn2Balls : inn1Balls),
+    };
+  }
+
+  List<Map<String, dynamic>> _computeMotmShortlist() {
+    final scores = <String, Map<String, dynamic>>{};
+    void addStat({
+      required String name,
+      int runs = 0,
+      int balls = 0,
+      int fours = 0,
+      int sixes = 0,
+      int wickets = 0,
+    }) {
+      final clean = name.trim();
+      if (clean.isEmpty || clean == 'Striker' || clean == 'Non-Striker' || clean == 'Bowler' || clean == 'Next Batter') return;
+      final pid = _resolvePlayerId(clean);
+      final key = pid.isNotEmpty ? pid : clean.toLowerCase();
+      final cur = scores[key] ?? {
+        'playerId': pid,
+        'playerName': clean,
+        'runs': 0,
+        'balls': 0,
+        'fours': 0,
+        'sixes': 0,
+        'wickets': 0,
+      };
+      cur['runs'] = (cur['runs'] as int) + runs;
+      cur['balls'] = (cur['balls'] as int) + balls;
+      cur['fours'] = (cur['fours'] as int) + fours;
+      cur['sixes'] = (cur['sixes'] as int) + sixes;
+      cur['wickets'] = (cur['wickets'] as int) + wickets;
+      final impact = (cur['runs'] as int) + (cur['fours'] as int) * 1 + (cur['sixes'] as int) * 2 + (cur['wickets'] as int) * 25;
+      cur['score'] = impact;
+      cur['summary'] = '${cur['runs']}R (${cur['balls']}b) • ${cur['wickets']}W';
+      scores[key] = cur;
+    }
+
+    if (_innings1Card != null) {
+      final bat1 = _innings1Card!['batting_card'];
+      if (bat1 is List) {
+        for (final b in bat1.whereType<Map>()) {
+          addStat(
+            name: (b['player_name'] ?? '').toString(),
+            runs: int.tryParse('${b['runs'] ?? 0}') ?? 0,
+            balls: int.tryParse('${b['balls'] ?? 0}') ?? 0,
+            fours: int.tryParse('${b['fours'] ?? 0}') ?? 0,
+            sixes: int.tryParse('${b['sixes'] ?? 0}') ?? 0,
+          );
+        }
+      }
+      final bowl1 = _innings1Card!['bowling_card'];
+      if (bowl1 is List) {
+        for (final bw in bowl1.whereType<Map>()) {
+          addStat(
+            name: (bw['player_name'] ?? '').toString(),
+            wickets: int.tryParse('${bw['wickets'] ?? 0}') ?? 0,
+          );
+        }
+      }
+    }
+    for (final b in _battingCard) {
+      addStat(
+        name: (b['player_name'] ?? '').toString(),
+        runs: int.tryParse('${b['runs'] ?? 0}') ?? 0,
+        balls: int.tryParse('${b['balls'] ?? 0}') ?? 0,
+        fours: int.tryParse('${b['fours'] ?? 0}') ?? 0,
+        sixes: int.tryParse('${b['sixes'] ?? 0}') ?? 0,
+      );
+    }
+    addStat(name: _strikerCtrl.text, runs: _strikerRuns, balls: _strikerBalls, fours: _strikerFours, sixes: _strikerSixes);
+    addStat(name: _nonStrikerCtrl.text, runs: _nonStrikerRuns, balls: _nonStrikerBalls, fours: _nonStrikerFours, sixes: _nonStrikerSixes);
+    for (final entry in _bowlerStats.entries) {
+      addStat(name: entry.key, wickets: entry.value['wickets'] ?? 0);
+    }
+    addStat(name: _bowlerCtrl.text, wickets: _bowlerWickets);
+
+    final list = scores.values.toList()
+      ..sort((a, b) => (b['score'] as int).compareTo(a['score'] as int));
+    return list.take(5).toList();
+  }
+
+  Future<void> _openMotmShortlistDialog() async {
+    if (_active == null) return;
+    final m = _active!;
+    final shortlist = _computeMotmShortlist();
+    if (shortlist.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Score deliveries first to build the MOTM statistical shortlist.')),
+      );
+      return;
+    }
+    final user = AuthService.instance.user;
+    final canConfirm = user.role == UserRole.admin || user.role == UserRole.organizer;
+    String selectedId = shortlist.firstWhere(
+      (e) => (e['playerId'] as String).isNotEmpty,
+      orElse: () => shortlist.first,
+    )['playerId'] as String;
+    bool busy = false;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx2, setD) => AlertDialog(
+          title: const Text('Man of the Match (MOTM)', style: TextStyle(fontWeight: FontWeight.w900)),
+          content: SizedBox(
+            width: 360,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Statistical impact shortlist (batting, boundaries & wickets):',
+                  style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+                ),
+                const SizedBox(height: 8),
+                ...shortlist.map((c) {
+                  final pid = (c['playerId'] ?? '').toString();
+                  final hasId = pid.isNotEmpty;
+                  return RadioListTile<String>(
+                    dense: true,
+                    value: pid,
+                    groupValue: selectedId,
+                    onChanged: hasId ? (v) => setD(() => selectedId = v ?? '') : null,
+                    title: Text('${c['playerName']} (${c['score']} pts)', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                    subtitle: Text(
+                      hasId ? '${c['summary']}' : '${c['summary']} • Add player UUID to squad to nominate',
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                  );
+                }),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: busy ? null : () => Navigator.pop(ctx), child: const Text('Close')),
+            if (selectedId.isNotEmpty)
+              OutlinedButton(
+                onPressed: busy
+                    ? null
+                    : () async {
+                        setD(() => busy = true);
+                        final picked = shortlist.firstWhere((e) => e['playerId'] == selectedId, orElse: () => shortlist.first);
+                        final res = await SupabaseService.instance.nominateMotm(
+                          matchId: m.id,
+                          playerId: selectedId,
+                          score: picked['score'] as num?,
+                          summary: '${picked['playerName']} • ${picked['summary']}',
+                          stats: picked,
+                          shortlist: shortlist,
+                        );
+                        if (!mounted) return;
+                        Navigator.pop(ctx);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(res['ok'] == true
+                                ? 'MOTM shortlisted for Organizer/Admin confirmation.'
+                                : (res['error']?.toString() ?? 'Could not nominate MOTM.')),
+                          ),
+                        );
+                      },
+                child: const Text('Shortlist'),
+              ),
+            if (canConfirm && selectedId.isNotEmpty)
+              ElevatedButton(
+                onPressed: busy
+                    ? null
+                    : () async {
+                        setD(() => busy = true);
+                        final picked = shortlist.firstWhere((e) => e['playerId'] == selectedId, orElse: () => shortlist.first);
+                        final res = await SupabaseService.instance.confirmMotm(
+                          matchId: m.id,
+                          playerId: selectedId,
+                          summary: '${picked['playerName']} • ${picked['summary']}',
+                          stats: picked,
+                          shortlist: shortlist,
+                        );
+                        if (!mounted) return;
+                        Navigator.pop(ctx);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(res['ok'] == true
+                                ? 'Official MOTM Confirmed: ${picked['playerName']}'
+                                : (res['error']?.toString() ?? 'Could not confirm MOTM (match must be completed).')),
+                          ),
+                        );
+                      },
+                child: const Text('Confirm MOTM'),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _saveCurrentBowlerStats() {
     final name = _bowlerCtrl.text.trim();
     if (name.isEmpty) return;
@@ -523,6 +823,9 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     final eventExtraRuns = extraRuns;
     final eventIsWicket = isWicket;
     final eventIsLegal = isLegal;
+    final sId = _resolvePlayerId(_strikerCtrl.text.trim());
+    final nsId = _resolvePlayerId(_nonStrikerCtrl.text.trim());
+    final bId = _resolvePlayerId(_bowlerCtrl.text.trim());
     Future<bool> postEvent() => SupabaseService.instance.insertBallEvent(
           matchId: activeMatchId,
           innings: eventInnings,
@@ -532,6 +835,9 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
           extraRuns: eventExtraRuns,
           isWicket: eventIsWicket,
           isLegal: eventIsLegal,
+          strikerId: sId.isNotEmpty ? sId : null,
+          nonStrikerId: nsId.isNotEmpty ? nsId : null,
+          bowlerId: bId.isNotEmpty ? bId : null,
           commentary: commentary,
           idempotencyKey: eventKey,
         );
@@ -627,6 +933,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                   'bowling_team_name': _active?.secondBattingTeamName ?? 'Team B',
                   'total_runs': _runs,
                   'total_wickets': _wickets,
+                  'legal_balls': _balls,
                   'overs_formatted': _formatOvers(_balls),
                   'batting_card': fullBat,
                   'bowling_card': _bowlerStats.entries
@@ -728,32 +1035,33 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
             onPressed: () async {
               Navigator.pop(ctx);
               if (_active == null) return;
-              if (isTie) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Tied match point-split is not supported here. Start a Super Over or contact admin.')),
-                );
-                return;
-              }
               await _syncCurrent();
               if (_hasOfflinePending) return;
               final m = _active!;
-              final winnerName = resultSummary.toLowerCase().startsWith(m.teamBName.toLowerCase())
-                  ? m.teamBName
-                  : m.teamAName;
+              final winnerName = isTie
+                  ? ''
+                  : (resultSummary.toLowerCase().startsWith(m.teamBName.toLowerCase())
+                      ? m.teamBName
+                      : m.teamAName);
+              final totals = _computeCompletionTotals(winnerName);
               final ok = await SupabaseService.instance.completeMatch(
                 matchId: m.id,
+                resultType: isTie ? 'tie' : 'win',
                 winnerTeamName: winnerName,
-                winMargin: resultSummary,
-                playerUpdates: [
-                  {'playerName': _strikerCtrl.text.trim(), 'runs': _strikerRuns},
-                  {'playerName': _nonStrikerCtrl.text.trim(), 'runs': _nonStrikerRuns},
-                  {'playerName': _bowlerCtrl.text.trim(), 'wickets': _bowlerWickets},
-                ],
+                winMargin: isTie ? 'Match Tied' : resultSummary,
+                winnerRuns: totals['winnerRuns'] as int,
+                loserRuns: totals['loserRuns'] as int,
+                winnerOversDecimal: totals['winnerOversDecimal'] as double,
+                loserOversDecimal: totals['loserOversDecimal'] as double,
+                playerUpdates: _buildAllMatchPlayerUpdates(),
               );
               if (mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(content: Text(ok ? 'Match completed on server: $resultSummary' : 'Could not publish match result.')),
                 );
+                if (ok) {
+                  await _openMotmShortlistDialog();
+                }
               }
             },
             icon: const Icon(Icons.emoji_events_rounded, size: 18),
@@ -835,6 +1143,8 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
 
   Future<void> _syncCurrent() async {
     if (_active == null) return;
+    final battingTeamName = _innings == 2 ? _active!.secondBattingTeamName : _active!.firstBattingTeamName;
+    final bowlingTeamName = _innings == 2 ? _active!.firstBattingTeamName : _active!.secondBattingTeamName;
     final ok = await SupabaseService.instance.syncScoreSnapshot(
       matchId: _active!.id,
       runs: _runs,
@@ -844,8 +1154,13 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       nonStriker: _nonStrikerCtrl.text.trim(),
       bowler: _bowlerCtrl.text.trim(),
       recentBalls: _recentBalls,
-      battingTeam: _innings == 2 ? _active!.secondBattingTeamName : _active!.firstBattingTeamName,
-      bowlingTeam: _innings == 2 ? _active!.firstBattingTeamName : _active!.secondBattingTeamName,
+      battingTeam: battingTeamName,
+      bowlingTeam: bowlingTeamName,
+      battingTeamId: _teamIdForName(battingTeamName),
+      bowlingTeamId: _teamIdForName(bowlingTeamName),
+      strikerId: _resolvePlayerId(_strikerCtrl.text.trim()),
+      nonStrikerId: _resolvePlayerId(_nonStrikerCtrl.text.trim()),
+      bowlerId: _resolvePlayerId(_bowlerCtrl.text.trim()),
       maxOvers: _active!.overs,
       innings: _innings,
       targetRuns: _target,
@@ -1439,25 +1754,22 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                         : '$winner ${marginCtrl.text.trim()}'.trim()) +
                         (motm.isNotEmpty ? ' • MOTM: $motm' : '');
                     Navigator.pop(ctx);
-                    if (winner == 'Match Tied') {
-                      if (mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Tied match point-split is not supported here. Start a Super Over or contact admin.')),
-                        );
-                      }
-                      return;
-                    }
                     await _syncCurrent();
                     if (_hasOfflinePending) return;
+                    final isTieSelected = winner == 'Match Tied';
+                    final totals = _computeCompletionTotals(isTieSelected ? '' : winner);
                     final ok = await SupabaseService.instance.completeMatch(
                       matchId: m.id,
-                      winnerTeamName: winner,
-                      winMargin: marginCtrl.text.trim().isEmpty ? 'won the match' : marginCtrl.text.trim(),
-                      playerUpdates: [
-                        {'playerName': _strikerCtrl.text.trim(), 'runs': _strikerRuns},
-                        {'playerName': _nonStrikerCtrl.text.trim(), 'runs': _nonStrikerRuns},
-                        {'playerName': _bowlerCtrl.text.trim(), 'wickets': _bowlerWickets},
-                      ],
+                      resultType: isTieSelected ? 'tie' : 'win',
+                      winnerTeamName: isTieSelected ? '' : winner,
+                      winMargin: isTieSelected
+                          ? 'Match tied'
+                          : (marginCtrl.text.trim().isEmpty ? 'won the match' : marginCtrl.text.trim()),
+                      winnerRuns: totals['winnerRuns'] as int,
+                      loserRuns: totals['loserRuns'] as int,
+                      winnerOversDecimal: totals['winnerOversDecimal'] as double,
+                      loserOversDecimal: totals['loserOversDecimal'] as double,
+                      playerUpdates: _buildAllMatchPlayerUpdates(),
                     );
                     if (!mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
@@ -1701,13 +2013,15 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                   tooltip: 'Match Options',
                   onSelected: (v) {
                     if (v == 'toss') _openManualTossDialog();
-                    if (v == 'rain') _openRainOversDialog();
                     if (v == 'xi') _openPlayingXIDialog();
+                    if (v == 'motm') _openMotmShortlistDialog();
+                    if (v == 'rain') _openRainOversDialog();
                     if (v == 'walkover') _openWalkoverAbandonDialog();
                   },
                   itemBuilder: (_) => const [
                     PopupMenuItem(value: 'toss', child: Text('Toss Winner & Decision')),
                     PopupMenuItem(value: 'xi', child: Text('Select Playing XI (11)')),
+                    PopupMenuItem(value: 'motm', child: Text('Man of the Match (MOTM)')),
                     PopupMenuItem(value: 'rain', child: Text('Rain / Revise Overs & Target')),
                     PopupMenuItem(value: 'walkover', child: Text('Walkover / Abandon Match')),
                   ],

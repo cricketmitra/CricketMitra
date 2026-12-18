@@ -175,10 +175,27 @@ export default function BroadcastOverlayTicker({
     );
   }
 
+  const tossWinnerName =
+    match.toss_winner_team_id === match.team_a_id
+      ? match.team_a_name
+      : match.toss_winner_team_id === match.team_b_id
+      ? match.team_b_name
+      : '';
+  const tossBannerText = tossWinnerName
+    ? `TOSS: ${tossWinnerName} won & elected to ${match.toss_decision === 'bowl' ? 'bowl' : 'bat'}`
+    : '';
+  const showPreMatchToss =
+    Boolean(tossBannerText) && snapshot.legal_balls === 0 && snapshot.total_runs === 0;
+
   return (
     <div className="fixed inset-0 pointer-events-none flex flex-col justify-end p-4 sm:p-6 bg-transparent">
-      {(eventBanner || milestoneBanner || (snapshot as any)?.is_free_hit) && (
-        <div className="w-full max-w-6xl mx-auto mb-2 flex justify-center gap-2">
+      {(showPreMatchToss || eventBanner || milestoneBanner || (snapshot as any)?.is_free_hit) && (
+        <div className="w-full max-w-6xl mx-auto mb-2 flex justify-center gap-2 flex-wrap">
+          {showPreMatchToss && (
+            <span className="bg-[#102D24]/95 border border-[#F4B942] text-[#F4B942] text-xs font-black px-4 py-1.5 rounded-full shadow-lg tracking-wide">
+              🪙 {tossBannerText}
+            </span>
+          )}
           {(snapshot as any)?.is_free_hit && (
             <span className="bg-amber-500 text-[#102D24] text-sm font-black px-5 py-1.5 rounded-full shadow-lg tracking-widest animate-pulse">
               ⚡ FREE HIT
