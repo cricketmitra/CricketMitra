@@ -659,8 +659,10 @@ export async function POST(req: Request) {
               ? match.team_b_id
               : '';
         }
-        if (action === 'record_walkover') {
+        if (!loserTeamId && [match.team_a_id, match.team_b_id].includes(winnerTeamId)) {
           loserTeamId = winnerTeamId === match.team_a_id ? match.team_b_id : match.team_a_id;
+        }
+        if (action === 'record_walkover') {
           winMargin = `Walkover — ${String(body.reason || 'opponent withdrew').slice(0, 60)}`;
         }
         if (![match.team_a_id, match.team_b_id].includes(winnerTeamId) || !loserTeamId) {

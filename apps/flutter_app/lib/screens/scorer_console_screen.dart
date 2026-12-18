@@ -54,7 +54,9 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
   final List<Map<String, dynamic>> _battingCard = [];
   Map<String, dynamic>? _innings1Card;
   int? _oversOverride;
+  int? _maxOversPerBowlerOverride;
   bool _hasOfflinePending = false;
+  bool _isRecordingBall = false;
   bool _needsNewBowler = false;
   bool _needsNewBatter = false;
   String _pendingBatterSlot = 'striker';
@@ -531,6 +533,82 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     );
   }
 
+  int get _effectiveMaxOversPerBowler {
+    if (_maxOversPerBowlerOverride != null && _maxOversPerBowlerOverride! > 0) {
+      return _maxOversPerBowlerOverride!;
+    }
+    final totalOvers = _oversOverride ?? (_active != null && _active!.overs > 0 ? _active!.overs : 10);
+    return totalOvers >= 5 ? (totalOvers / 5).ceil() : 2;
+  }
+
+  Future<void> _openBowlerRuleDialog() async {
+    final totalOvers = _oversOverride ?? (_active != null && _active!.overs > 0 ? _active!.overs : 10);
+    final autoMax = totalOvers >= 5 ? (totalOvers / 5).ceil() : 2;
+    final ctrl = TextEditingController(text: '$_effectiveMaxOversPerBowler');
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Bowler Over Limit Rule', style: TextStyle(fontWeight: FontWeight.w900)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Set how many overs 1 bowler can bowl in this $totalOvers-over innings.\nConsecutive overs by the same bowler are always blocked.',
+              style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [1, 2, 3, 4, 5].map((ov) {
+                return ActionChip(
+                  label: Text('$ov Ov'),
+                  onPressed: () => ctrl.text = '$ov',
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: ctrl,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(
+                labelText: 'Max Overs Per Bowler',
+                hintText: 'Auto default: $autoMax',
+                border: const OutlineInputBorder(),
+                isDense: true,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              setState(() => _maxOversPerBowlerOverride = null);
+              Navigator.pop(ctx);
+            },
+            child: Text('Auto ($autoMax)'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              final parsed = int.tryParse(ctrl.text.trim());
+              if (parsed == null || parsed < 1 || parsed > totalOvers) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('Enter a valid number between 1 and $totalOvers.')),
+                );
+                return;
+              }
+              setState(() => _maxOversPerBowlerOverride = parsed);
+              Navigator.pop(ctx);
+            },
+            child: const Text('Save Rule'),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+  }
+
   void _saveCurrentBowlerStats() {
     final name = _bowlerCtrl.text.trim();
     if (_isPlaceholderPlayer(name)) return;
@@ -541,19 +619,46 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     };
   }
 
-  void _selectBowler(String newName) {
+  bool _selectBowler(String newName, {bool enforceRules = true}) {
     final trimmed = newName.trim();
-    if (_isPlaceholderPlayer(trimmed)) return;
-    _saveCurrentBowlerStats();
+    if (_isPlaceholderPlayer(trimmed)) return false;
     final prev = _bowlerStats[trimmed];
+    final prevBalls = trimmed == _bowlerCtrl.text.trim() ? _bowlerBalls : (prev?['balls'] ?? 0);
+    final bowledOvers = prevBalls ~/ 6;
+    final maxPerBowler = _effectiveMaxOversPerBowler;
+    final isLastBowler = _lastCompletedOverBowler != null &&
+        trimmed.toLowerCase() == _lastCompletedOverBowler!.toLowerCase();
+    final overJustEnded = _needsNewBowler || (_balls > 0 && _balls % 6 == 0);
+
+    if (enforceRules && overJustEnded && isLastBowler) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('$trimmed bowled the previous over. Consecutive overs are not allowed — select a different bowler.'),
+        ),
+      );
+      return false;
+    }
+    if (enforceRules && bowledOvers >= maxPerBowler) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('$trimmed has already completed $bowledOvers/$maxPerBowler overs. Select a different bowler.'),
+        ),
+      );
+      return false;
+    }
+
+    _saveCurrentBowlerStats();
     setState(() {
       _bowlerCtrl.text = trimmed;
       _needsNewBowler = false;
-      _lastCompletedOverBowler = null;
+      if (!isLastBowler) {
+        _lastCompletedOverBowler = null;
+      }
       _bowlerBalls = prev?['balls'] ?? 0;
       _bowlerRuns = prev?['runs'] ?? 0;
       _bowlerWickets = prev?['wickets'] ?? 0;
     });
+    return true;
   }
 
   Future<void> _promptManualPlayerName(
@@ -715,39 +820,43 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                         ? {'balls': _bowlerBalls, 'runs': _bowlerRuns, 'wickets': _bowlerWickets}
                         : _bowlerStats[n])
                     : null;
-                final isLastBowler = isBowler && title.contains('Last: $n)');
-                final maxPerBowler = (_active != null && _active!.overs >= 5) ? (_active!.overs / 5).ceil() : 2;
+                final isLastBowler = isBowler &&
+                    _lastCompletedOverBowler != null &&
+                    n.toLowerCase() == _lastCompletedOverBowler!.toLowerCase() &&
+                    (_needsNewBowler || (_balls > 0 && _balls % 6 == 0));
+                final maxPerBowler = _effectiveMaxOversPerBowler;
                 final bowledOvers = (bStat?['balls'] ?? 0) ~/ 6;
                 final maxReached = isBowler && bowledOvers >= maxPerBowler;
+                final blocked = isLastBowler || maxReached;
                 final bSub = bStat != null
-                    ? '${_formatOvers(bStat['balls'] ?? 0)} Ov • ${bStat['runs'] ?? 0} R • ${bStat['wickets'] ?? 0} W${isLastBowler ? ' • Last Over' : ''}${maxReached ? ' • Max $maxPerBowler Ov' : ''}'
-                    : (isLastBowler ? 'Bowled Last Over' : null);
+                    ? '${_formatOvers(bStat['balls'] ?? 0)} Ov • ${bStat['runs'] ?? 0} R • ${bStat['wickets'] ?? 0} W${isLastBowler ? ' • Bowled Last Over (Blocked)' : ''}${maxReached ? ' • Limit Full ($maxPerBowler Ov)' : ''}'
+                    : (isLastBowler ? 'Bowled Last Over (Cannot bowl consecutive)' : null);
                 return ListTile(
                   dense: true,
                   leading: Icon(
                     isBowler ? Icons.sports_baseball_outlined : Icons.person_outline,
-                    color: (isLastBowler || maxReached) ? AppColors.gold : AppColors.emerald,
+                    color: blocked ? AppColors.danger : AppColors.emerald,
                   ),
-                  title: Text(n, style: const TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: bSub != null ? Text(bSub, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: (isLastBowler || maxReached) ? AppColors.gold : AppColors.emerald)) : null,
+                  title: Text(
+                    n,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: blocked ? AppColors.textMuted : null,
+                    ),
+                  ),
+                  subtitle: bSub != null ? Text(bSub, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: blocked ? AppColors.danger : AppColors.emerald)) : null,
                   onTap: () async {
-                    if (isLastBowler || maxReached) {
-                      final ok = await showDialog<bool>(
-                        context: context,
-                        builder: (dCtx) => AlertDialog(
-                          title: const Text('Bowler Over Rule'),
-                          content: Text(
-                            isLastBowler
-                                ? '$n bowled the previous over. Consecutive overs are normally not allowed. Still select?'
-                                : '$n has already bowled $bowledOvers/$maxPerBowler overs. Still select?',
-                          ),
-                          actions: [
-                            TextButton(onPressed: () => Navigator.pop(dCtx, false), child: const Text('Cancel')),
-                            ElevatedButton(onPressed: () => Navigator.pop(dCtx, true), child: const Text('Select Anyway')),
-                          ],
-                        ),
+                    if (isLastBowler) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('$n bowled the last over. Select a different bowler or + Add New.')),
                       );
-                      if (ok != true) return;
+                      return;
+                    }
+                    if (maxReached) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('$n has reached the $maxPerBowler-over limit. Select another bowler or change Bowler Rule.')),
+                      );
+                      return;
                     }
                     if (ctx.mounted) Navigator.pop(ctx);
                     if (isBowler) {
@@ -907,6 +1016,19 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       _pickSquadPlayer(_bowlerCtrl, 'Bowler');
       return false;
     }
+    if (_balls > 0 && _balls % 6 == 0 && _bowlerBalls > 0 && _bowlerBalls % 6 == 0) {
+      _showOverCompleteBowlerPrompt(lastBowlerOverride: _bowlerCtrl.text.trim());
+      return false;
+    }
+    if ((_bowlerBalls ~/ 6) >= _effectiveMaxOversPerBowler) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${_bowlerCtrl.text.trim()} has reached the $_effectiveMaxOversPerBowler-over limit. Select another bowler.'),
+        ),
+      );
+      _pickSquadPlayer(_bowlerCtrl, 'Bowler');
+      return false;
+    }
     return true;
   }
 
@@ -948,10 +1070,13 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     bool skipPlayerReadyCheck = false,
     required String tag,
   }) async {
-    if (_active == null) return;
+    if (_active == null || _isRecordingBall) return;
     final maxBalls = (_oversOverride ?? (_active!.overs > 0 ? _active!.overs : 10)) * 6;
     if (_innings >= 2 && _target != null && _runs >= _target!) {
-      _showMatchFinishedPrompt('${_active!.secondBattingTeamName} won by ${10 - _wickets} wickets!');
+      _showMatchFinishedPrompt(
+        '${_active!.secondBattingTeamName} won by ${10 - _wickets} wickets!',
+        winnerTeamName: _active!.secondBattingTeamName,
+      );
       return;
     }
     if (_innings == 2 && (_balls >= maxBalls || _wickets >= 10)) {
@@ -959,7 +1084,12 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       final msg = margin > 0
           ? '${_active!.firstBattingTeamName} won by $margin runs!'
           : (margin == 0 ? 'Match Tied!' : '${_active!.secondBattingTeamName} won!');
-      _showMatchFinishedPrompt(msg);
+      _showMatchFinishedPrompt(
+        msg,
+        winnerTeamName: margin > 0
+            ? _active!.firstBattingTeamName
+            : (margin == 0 ? '' : _active!.secondBattingTeamName),
+      );
       return;
     }
     if (_innings == 1 && (_balls >= maxBalls || _wickets >= 10)) {
@@ -969,6 +1099,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     if (!skipPlayerReadyCheck && !_ensurePlayersReadyForScoring()) {
       return;
     }
+    _isRecordingBall = true;
     _history.add({
       'runs': _runs,
       'wickets': _wickets,
@@ -992,6 +1123,8 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     final isLegal = !isExtra || isByeOrLb;
     final runsOffBat = isExtra ? 0 : addRuns;
     final extraRuns = isExtra ? addRuns : 0;
+    final activeBowlerBeforeOverEnd = _bowlerCtrl.text.trim();
+    final commentary = '${_bowlerCtrl.text} to ${_strikerCtrl.text}: $tag';
 
     setState(() {
       _runs += addRuns;
@@ -1061,6 +1194,10 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
         _swapStrike();
       }
       _saveCurrentBowlerStats();
+      if (isLegal && _balls > 0 && _balls % 6 == 0) {
+        _needsNewBowler = true;
+        _lastCompletedOverBowler = activeBowlerBeforeOverEnd;
+      }
       _recentBalls.insert(0, tag);
       if (_recentBalls.length > 12) _recentBalls.removeLast();
     });
@@ -1071,7 +1208,6 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     if (_history.isNotEmpty) {
       _history.last['eventKey'] = eventKey;
     }
-    final commentary = '${_bowlerCtrl.text} to ${_strikerCtrl.text}: $tag';
     final activeMatchId = _active!.id;
     final eventInnings = _innings;
     final eventBalls = _balls;
@@ -1098,25 +1234,32 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
           commentary: commentary,
           idempotencyKey: eventKey,
         );
-    final results = await Future.wait<dynamic>([
-      _syncCurrent(),
-      postEvent(),
-    ]);
-    final eventOk = results.length > 1 && results[1] == true;
-    if (!eventOk) {
-      _pendingEventRetry = postEvent;
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Ball-by-ball event log was not saved; score snapshot remains authoritative. Retry sync to resend the same event safely.')),
-        );
+    try {
+      final results = await Future.wait<dynamic>([
+        _syncCurrent(),
+        postEvent(),
+      ]);
+      final eventOk = results.length > 1 && results[1] == true;
+      if (!eventOk) {
+        _pendingEventRetry = postEvent;
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Ball-by-ball event log was not saved; score snapshot remains authoritative. Retry sync to resend the same event safely.')),
+          );
+        }
+      } else {
+        _pendingEventRetry = null;
       }
-    } else {
-      _pendingEventRetry = null;
+    } finally {
+      _isRecordingBall = false;
     }
 
     if (!mounted) return;
     if (_innings == 2 && _target != null && _runs >= _target!) {
-      _showMatchFinishedPrompt('${_active!.secondBattingTeamName} won by ${10 - _wickets} wickets!');
+      _showMatchFinishedPrompt(
+        '${_active!.secondBattingTeamName} won by ${10 - _wickets} wickets!',
+        winnerTeamName: _active!.secondBattingTeamName,
+      );
       return;
     }
     if (_innings == 2 && (_balls >= maxBalls || _wickets >= 10)) {
@@ -1124,7 +1267,12 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       final msg = margin > 0
           ? '${_active!.firstBattingTeamName} won by $margin runs!'
           : (margin == 0 ? 'Match Tied!' : '${_active!.secondBattingTeamName} won!');
-      _showMatchFinishedPrompt(msg);
+      _showMatchFinishedPrompt(
+        msg,
+        winnerTeamName: margin > 0
+            ? _active!.firstBattingTeamName
+            : (margin == 0 ? '' : _active!.secondBattingTeamName),
+      );
       return;
     }
     if (_innings == 1 && (_balls >= maxBalls || _wickets >= 10)) {
@@ -1132,10 +1280,8 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       return;
     }
     if (isLegal && _balls > 0 && _balls % 6 == 0) {
-      _needsNewBowler = true;
-      _lastCompletedOverBowler = _bowlerCtrl.text.trim();
       if (!isWicket) {
-        _showOverCompleteBowlerPrompt();
+        _showOverCompleteBowlerPrompt(lastBowlerOverride: activeBowlerBeforeOverEnd);
       }
     }
   }
@@ -1232,7 +1378,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     );
   }
 
-  void _showMatchFinishedPrompt(String resultSummary) {
+  void _showMatchFinishedPrompt(String resultSummary, {String? winnerTeamName}) {
     final isTie = resultSummary.toLowerCase().contains('tied');
     showDialog<void>(
       context: context,
@@ -1272,6 +1418,12 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                   _recentBalls.clear();
                   _dismissedBatters.clear();
                   _bowlerStats.clear();
+                  _strikerCtrl.text = '';
+                  _nonStrikerCtrl.text = '';
+                  _bowlerCtrl.text = '';
+                  _needsNewBatter = false;
+                  _needsNewBowler = false;
+                  _lastCompletedOverBowler = null;
                 });
                 _syncCurrent();
                 ScaffoldMessenger.of(context).showSnackBar(
@@ -1287,18 +1439,18 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
               Navigator.pop(ctx);
               if (_active == null) return;
               await _syncCurrent();
-              if (_hasOfflinePending) return;
               final m = _active!;
-              final winnerName = isTie
+              final resolvedWinner = isTie
                   ? ''
-                  : (resultSummary.toLowerCase().startsWith(m.teamBName.toLowerCase())
-                      ? m.teamBName
-                      : m.teamAName);
-              final totals = _computeCompletionTotals(winnerName);
+                  : (winnerTeamName ??
+                      (resultSummary.toLowerCase().startsWith(m.teamBName.toLowerCase())
+                          ? m.teamBName
+                          : m.teamAName));
+              final totals = _computeCompletionTotals(resolvedWinner);
               final ok = await SupabaseService.instance.completeMatch(
                 matchId: m.id,
                 resultType: isTie ? 'tie' : 'win',
-                winnerTeamName: winnerName,
+                winnerTeamName: resolvedWinner,
                 winMargin: isTie ? 'Match Tied' : resultSummary,
                 winnerRuns: totals['winnerRuns'] as int,
                 loserRuns: totals['loserRuns'] as int,
@@ -1308,10 +1460,14 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
               );
               if (mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(ok ? 'Match completed on server: $resultSummary' : 'Could not publish match result.')),
+                  SnackBar(content: Text(ok ? 'Match completed on server: $resultSummary' : 'Could not publish match result. Please check connection and try End Match.')),
                 );
                 if (ok) {
                   await _openMotmShortlistDialog();
+                  if (mounted) {
+                    setState(() => _active = null);
+                    _load();
+                  }
                 }
               }
             },
@@ -2358,6 +2514,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                   onSelected: (v) {
                     if (v == 'toss') _openManualTossDialog();
                     if (v == 'xi') _openPlayingXIDialog();
+                    if (v == 'bowler_rule') _openBowlerRuleDialog();
                     if (v == 'motm') _openMotmShortlistDialog();
                     if (v == 'rain') _openRainOversDialog();
                     if (v == 'walkover') _openWalkoverAbandonDialog();
@@ -2365,6 +2522,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                   itemBuilder: (_) => const [
                     PopupMenuItem(value: 'toss', child: Text('Toss Winner & Decision')),
                     PopupMenuItem(value: 'xi', child: Text('Select Playing XI (11)')),
+                    PopupMenuItem(value: 'bowler_rule', child: Text('Bowler Over Limit Rule')),
                     PopupMenuItem(value: 'motm', child: Text('Man of the Match (MOTM)')),
                     PopupMenuItem(value: 'rain', child: Text('Rain / Revise Overs & Target')),
                     PopupMenuItem(value: 'walkover', child: Text('Walkover / Abandon Match')),
@@ -2585,24 +2743,44 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
               ),
             ),
             const SizedBox(height: 8),
-            TextField(
-              controller: _bowlerCtrl,
-              readOnly: true,
-              enableInteractiveSelection: false,
-              onTap: () => _pickSquadPlayer(_bowlerCtrl, 'Bowler'),
-              style: TextStyle(color: fg, fontWeight: FontWeight.w700),
-              decoration: InputDecoration(
-                labelText: 'Bowler (${_formatOvers(_bowlerBalls)} Ov • $_bowlerRuns R • $_bowlerWickets W)',
-                hintText: 'Select Bowler',
-                labelStyle: TextStyle(color: hc ? AppColors.gold : null),
-                filled: hc,
-                fillColor: hc ? const Color(0xFF102D24) : null,
-                suffixIcon: IconButton(
-                  tooltip: 'Select Bowler & Overs',
-                  icon: Icon(Icons.arrow_drop_down_circle_outlined, size: 19, color: hc ? AppColors.gold : null),
-                  onPressed: () => _pickSquadPlayer(_bowlerCtrl, 'Bowler'),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _bowlerCtrl,
+                    readOnly: true,
+                    enableInteractiveSelection: false,
+                    onTap: () => _pickSquadPlayer(_bowlerCtrl, 'Bowler'),
+                    style: TextStyle(color: fg, fontWeight: FontWeight.w700),
+                    decoration: InputDecoration(
+                      labelText: 'Bowler (${_formatOvers(_bowlerBalls)} Ov • $_bowlerRuns R • $_bowlerWickets W)',
+                      hintText: 'Select Bowler',
+                      labelStyle: TextStyle(color: hc ? AppColors.gold : null),
+                      filled: hc,
+                      fillColor: hc ? const Color(0xFF102D24) : null,
+                      suffixIcon: IconButton(
+                        tooltip: 'Select Bowler & Overs',
+                        icon: Icon(Icons.arrow_drop_down_circle_outlined, size: 19, color: hc ? AppColors.gold : null),
+                        onPressed: () => _pickSquadPlayer(_bowlerCtrl, 'Bowler'),
+                      ),
+                    ),
+                  ),
                 ),
-              ),
+                const SizedBox(width: 8),
+                ActionChip(
+                  avatar: Icon(Icons.tune_rounded, size: 15, color: hc ? AppColors.emeraldDark : AppColors.emerald),
+                  backgroundColor: hc ? AppColors.gold : null,
+                  label: Text(
+                    'Max $_effectiveMaxOversPerBowler Ov',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      color: hc ? AppColors.emeraldDark : adaptiveHeading(context),
+                    ),
+                  ),
+                  onPressed: _openBowlerRuleDialog,
+                ),
+              ],
             ),
             if (_bowlerStats.isNotEmpty) ...[
               const SizedBox(height: 6),
