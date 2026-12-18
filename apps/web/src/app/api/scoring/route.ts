@@ -183,6 +183,39 @@ async function applyCompletion(
     return { applied: true, alreadyCompleted: true, resultType: match.result_type || 'win' };
   }
 
+  let atomicAlreadyCompleted = false;
+  let completedAtomically = false;
+  try {
+    const rpcRes = await fetch(`${cfg.url}/rest/v1/rpc/complete_match_with_standings_atomic`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        p_match_id: match.id,
+        p_result_type: params.resultType,
+        p_winner_team_id: params.resultType === 'win' && UUID_RE.test(params.winnerTeamId) ? params.winnerTeamId : null,
+        p_loser_team_id: params.resultType === 'win' && UUID_RE.test(params.loserTeamId) ? params.loserTeamId : null,
+        p_win_margin: params.winMargin.slice(0, 100),
+        p_winner_runs: Math.max(0, Math.round(params.winnerRuns || 0)),
+        p_winner_overs_decimal: Math.max(0, Number(params.winnerOversDecimal || 0)),
+        p_loser_runs: Math.max(0, Math.round(params.loserRuns || 0)),
+        p_loser_overs_decimal: Math.max(0, Number(params.loserOversDecimal || 0)),
+      }),
+    });
+    if (rpcRes.ok) {
+      const rpcData = (await rpcRes.json()) as { already_completed?: boolean } | null;
+      completedAtomically = true;
+      atomicAlreadyCompleted = Boolean(rpcData?.already_completed);
+      if (atomicAlreadyCompleted) {
+        return { applied: true, alreadyCompleted: true, resultType: match.result_type || params.resultType };
+      }
+    } else if (rpcRes.status !== 404) {
+      throw new Error(await readSupabaseError(rpcRes, 'scoring atomic completion rpc'));
+    }
+  } catch (rpcErr: unknown) {
+    throw rpcErr;
+  }
+
+  if (!completedAtomically) {
   const updatedStandings: Array<{
     teamId: string;
     existed: boolean;
@@ -349,8 +382,9 @@ async function applyCompletion(
     }
     throw completionErr;
   }
+  }
 
-  if (params.resultType === 'win') {
+  if (params.resultType === 'win' || params.resultType === 'tie') {
     const seenPlayers = new Set<string>();
     for (const pu of params.playerUpdates || []) {
       const playerId = String(pu.playerId || '').trim();
@@ -666,6 +700,7 @@ export async function POST(req: Request) {
         winnerOversDecimal: 0,
         loserRuns: 0,
         loserOversDecimal: 0,
+        playerUpdates: Array.isArray(body.playerUpdates) ? body.playerUpdates.slice(0, 30) : [],
       });
       await writeAudit(cfg, session, 'MATCH_COMPLETED', 'matches', matchId, {
         resultType,

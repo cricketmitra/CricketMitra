@@ -117,6 +117,121 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
     if (mounted) setState(() => _ytLoading = false);
   }
 
+  Future<void> _openAdminSeriesAwardsDialog(TournamentModel t) async {
+    final tMatches = _matches.where((m) => m.tournamentId == t.id).toList();
+    if (tMatches.isEmpty) {
+      _snack('No matches found in ${t.name} to compute series awards.');
+      return;
+    }
+    final res = await SupabaseService.instance.computeSeriesAwards(
+      matchId: tMatches.first.id,
+      tournamentId: t.id,
+    );
+    if (!mounted) return;
+    if (res['ok'] != true) {
+      _snack(res['error']?.toString() ?? 'Could not compute series awards.');
+      return;
+    }
+    final data = res['data'] is Map ? res['data'] as Map : const {};
+    final shortlist = (data['shortlist'] is List ? data['shortlist'] as List : const [])
+        .whereType<Map>()
+        .toList();
+    String category = 'player_of_series';
+    String selectedId = shortlist.isNotEmpty
+        ? (shortlist.first['playerId'] ?? shortlist.first['player_id'] ?? '').toString()
+        : '';
+    final reasonCtrl = TextEditingController();
+    bool busy = false;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx2, setD) => AlertDialog(
+          title: Text('Confirm Series Award • ${t.name}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+          content: SizedBox(
+            width: 360,
+            child: shortlist.isEmpty
+                ? const Text('No player statistics recorded yet.')
+                : SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        DropdownButtonFormField<String>(
+                          value: category,
+                          decoration: const InputDecoration(labelText: 'Award Category', border: OutlineInputBorder(), isDense: true),
+                          items: const [
+                            DropdownMenuItem(value: 'player_of_series', child: Text('Man of the Series')),
+                            DropdownMenuItem(value: 'best_batter', child: Text('Best Batter (Orange Cap)')),
+                            DropdownMenuItem(value: 'best_bowler', child: Text('Best Bowler (Purple Cap)')),
+                            DropdownMenuItem(value: 'best_allrounder', child: Text('Best All-Rounder')),
+                          ],
+                          onChanged: (v) => setD(() => category = v ?? 'player_of_series'),
+                        ),
+                        const SizedBox(height: 10),
+                        ...shortlist.take(5).map((entry) {
+                          final pid = (entry['playerId'] ?? entry['player_id'] ?? '').toString();
+                          final name = (entry['playerName'] ?? entry['player_name'] ?? 'Player').toString();
+                          final pts = entry['score'] ?? entry['points'] ?? 0;
+                          final summary = (entry['summary'] ?? '').toString();
+                          return RadioListTile<String>(
+                            dense: true,
+                            value: pid,
+                            groupValue: selectedId,
+                            onChanged: pid.isNotEmpty ? (v) => setD(() => selectedId = v ?? '') : null,
+                            title: Text('$name ($pts pts)', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                            subtitle: Text(summary, style: const TextStyle(fontSize: 11)),
+                          );
+                        }),
+                        const SizedBox(height: 8),
+                        TextField(
+                          controller: reasonCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'Confirmation Note',
+                            border: OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+          ),
+          actions: [
+            TextButton(onPressed: busy ? null : () => Navigator.pop(ctx), child: const Text('Close')),
+            if (shortlist.isNotEmpty && selectedId.isNotEmpty)
+              ElevatedButton(
+                onPressed: busy
+                    ? null
+                    : () async {
+                        setD(() => busy = true);
+                        final picked = shortlist.firstWhere(
+                          (e) => (e['playerId'] ?? e['player_id'] ?? '').toString() == selectedId,
+                          orElse: () => shortlist.first,
+                        );
+                        final saveRes = await SupabaseService.instance.confirmSeriesAward(
+                          matchId: tMatches.first.id,
+                          category: category,
+                          playerId: selectedId,
+                          summary: '${picked['playerName'] ?? picked['player_name'] ?? ''} • ${picked['summary'] ?? ''}',
+                          stats: Map<String, dynamic>.from(picked),
+                          shortlist: shortlist.map((e) => Map<String, dynamic>.from(e)).toList(),
+                          reason: reasonCtrl.text.trim().isNotEmpty ? reasonCtrl.text.trim() : 'Confirmed from tournament rankings',
+                        );
+                        if (!mounted) return;
+                        Navigator.pop(ctx);
+                        _snack(saveRes['ok'] == true
+                            ? 'Series award confirmed & published!'
+                            : (saveRes['error']?.toString() ?? 'Confirmation failed (tournament must be completed).'));
+                      },
+                child: const Text('Confirm Award'),
+              ),
+          ],
+        ),
+      ),
+    );
+    reasonCtrl.dispose();
+  }
+
   void _openAdminEditTournament(TournamentModel t) {
     final nameCtrl = TextEditingController(text: t.name);
     final venueCtrl = TextEditingController(text: t.venueName);
@@ -670,6 +785,8 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                           onSelected: (value) async {
                             if (value == 'edit') {
                               _openAdminEditTournament(t);
+                            } else if (value == 'awards') {
+                              _openAdminSeriesAwardsDialog(t);
                             } else if (value == 'publish') {
                               _adminSetTournamentStatus(t, 'registration_open', 'Approve & Publish');
                             } else if (value == 'pause') {
@@ -695,6 +812,7 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                           },
                           itemBuilder: (_) => [
                             if (!isArchived) const PopupMenuItem(value: 'edit', child: Text('Edit tournament')),
+                            const PopupMenuItem(value: 'awards', child: Text('Series awards & honors')),
                             if (!isArchived) const PopupMenuItem(value: 'publish', child: Text('Publish / resume')),
                             if (!isArchived) const PopupMenuItem(value: 'pause', child: Text('Pause / suspend')),
                             const PopupMenuItem(value: 'owner', child: Text('Assign / transfer owner')),
