@@ -144,7 +144,9 @@ jobs:
               }
           }
           gradle.settingsEvaluated { settings ->
-              // Only prepend a new repo on pluginManagement (never triggers FAIL_ON_PROJECT_REPOS)
+              // Only customize pluginManagement (never triggers FAIL_ON_PROJECT_REPOS).
+              // Adding a repo disables Gradle's implicit gradlePluginPortal(), so we
+              // keep gradlePluginPortal() and google() alongside the GCS mirror.
               def pmRepos = settings.pluginManagement.repositories
               if (pmRepos != null && pmRepos.findByName("GoogleMavenCentralMirror") == null) {
                   def mirror = pmRepos.maven {
@@ -153,6 +155,8 @@ jobs:
                   }
                   pmRepos.remove(mirror)
                   pmRepos.add(0, mirror)
+                  pmRepos.google()
+                  pmRepos.gradlePluginPortal()
               }
               redirectCentral(pmRepos)
               redirectCentral(settings.dependencyResolutionManagement.repositories)
