@@ -21,7 +21,6 @@ void main() {
         AppSection.teams,
         AppSection.players,
         AppSection.users,
-        AppSection.organizers,
         AppSection.finance,
         AppSection.reports,
         AppSection.alerts,

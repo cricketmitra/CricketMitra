@@ -12,6 +12,7 @@ import '../models/models.dart';
 import '../services/auth_service.dart';
 import '../services/supabase_service.dart';
 import '../widgets/match_vs_card.dart';
+import 'notification_preferences_screen.dart';
 import 'youtube_live_camera_screen.dart';
 
 class OrganizerHubScreen extends StatefulWidget {
@@ -2254,6 +2255,18 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                   child: Text(_savingRules ? 'Saving...' : 'Save All Rules'),
                 ),
               ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.notifications_outlined),
+            title: const Text('Notification Preferences', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+            subtitle: const Text('Manage push, in-app, and email alert settings.', style: TextStyle(fontSize: 12)),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const NotificationPreferencesScreen()),
             ),
           ),
         ),

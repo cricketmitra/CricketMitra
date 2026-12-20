@@ -230,7 +230,7 @@ class _AppShellState extends State<AppShell> {
     if (canonical == 'admin') {
       switch (section) {
         case AppSection.overview:
-          return const _NavTarget(icon: Icons.dashboard_outlined, activeIcon: Icons.dashboard_rounded, label: 'Overview', route: 'admin_overview', section: AppSection.overview);
+          return const _NavTarget(icon: Icons.dashboard_outlined, activeIcon: Icons.dashboard_rounded, label: 'Dashboard', route: 'admin_overview', section: AppSection.overview);
         case AppSection.tournaments:
           return const _NavTarget(icon: Icons.emoji_events_outlined, activeIcon: Icons.emoji_events_rounded, label: 'Tournaments', route: 'admin_tournaments', section: AppSection.tournaments);
         case AppSection.matches:
@@ -380,15 +380,6 @@ class _AppShellState extends State<AppShell> {
     for (final section in getRoleSections(role)) {
       final target = _targetForSection(role, section);
       if (target != null) targets.add(target);
-    }
-    if (role == UserRole.admin && hasPermission(role, AppPermission.previewEmailTemplates)) {
-      targets.add(const _NavTarget(
-        icon: Icons.email_outlined,
-        activeIcon: Icons.email_rounded,
-        label: 'Email Templates',
-        route: 'admin_email_templates',
-        section: AppSection.settings,
-      ));
     }
     return targets;
   }
@@ -841,7 +832,7 @@ class _AppShellState extends State<AppShell> {
                     }
                   },
                 )),
-            if (role == UserRole.admin || role == UserRole.organizer)
+            if (role == UserRole.organizer)
               _drawerTile(
                 icon: Icons.person_add_alt_1_outlined,
                 label: 'Scorers',
@@ -873,15 +864,6 @@ class _AppShellState extends State<AppShell> {
                 },
               )
             else ...[
-              _drawerTile(
-                icon: Icons.notifications_outlined,
-                label: 'Notification Preferences',
-                selected: _activeRoute == 'notification_preferences',
-                onTap: () {
-                  Navigator.pop(context);
-                  _openRoute('notification_preferences');
-                },
-              ),
               _drawerTile(
                 icon: Icons.person_rounded,
                 label: 'Profile & Account',

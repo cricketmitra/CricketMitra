@@ -8,6 +8,8 @@ import '../core/theme.dart';
 import '../models/models.dart';
 import '../services/auth_service.dart';
 import '../services/supabase_service.dart';
+import 'email_templates_screen.dart';
+import 'notification_preferences_screen.dart';
 import '../widgets/skeleton_loader.dart';
 
 class AdminHubScreen extends StatefulWidget {
@@ -36,6 +38,7 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
   String _ytChannelTitle = '';
   Set<String> _ytBlockedUsers = {};
   String _playerSearch = '';
+  String _userRoleFilter = 'all';
   bool _includeArchivedTournaments = true;
 
   @override
@@ -881,13 +884,49 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
     }
 
     if (widget.section == 'admin_users') {
+      final filteredUsers = _userRoleFilter == 'all'
+          ? visibleAccounts
+          : visibleAccounts.where((a) => a.role == _userRoleFilter).toList();
+      final roleTabs = <MapEntry<String, String>>[
+        MapEntry('all', 'All (${visibleAccounts.length})'),
+        MapEntry('organizer', 'Organizers (${visibleAccounts.where((a) => a.role == 'organizer').length})'),
+        MapEntry('scorer', 'Scorers (${visibleAccounts.where((a) => a.role == 'scorer').length})'),
+        MapEntry('team_manager', 'Captains (${visibleAccounts.where((a) => a.role == 'team_manager').length})'),
+        MapEntry('admin', 'Admins (${visibleAccounts.where((a) => a.role == 'admin').length})'),
+        MapEntry('player', 'Players (${visibleAccounts.where((a) => a.role == 'player').length})'),
+      ];
       return RefreshIndicator(
         onRefresh: _load,
-        child: ListView.builder(
+        child: ListView(
           padding: const EdgeInsets.all(16),
-          itemCount: visibleAccounts.length,
-          itemBuilder: (_, i) {
-            final acc = visibleAccounts[i];
+          children: [
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: roleTabs.map((tab) {
+                  final selected = _userRoleFilter == tab.key;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 8, bottom: 12),
+                    child: ChoiceChip(
+                      label: Text(tab.value, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                      selected: selected,
+                      onSelected: (_) => setState(() => _userRoleFilter = tab.key),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+            if (filteredUsers.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 32),
+                child: Center(
+                  child: Text(
+                    'No users found in this role.',
+                    style: TextStyle(fontSize: 13, color: adaptiveMuted(context)),
+                  ),
+                ),
+              ),
+            ...filteredUsers.map((acc) {
             return Card(
               margin: const EdgeInsets.only(bottom: 10),
               child: Padding(
@@ -986,7 +1025,8 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                 ),
               ),
             );
-          },
+          }),
+          ],
         ),
       );
     }
@@ -1287,6 +1327,30 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                     ],
                   ),
                 ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.notifications_outlined),
+              title: const Text('Notification Preferences', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+              subtitle: Text('Manage push, in-app, and email alerts.', style: TextStyle(fontSize: 12, color: adaptiveMuted(context))),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const NotificationPreferencesScreen()),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.email_outlined),
+              title: const Text('Email Templates', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+              subtitle: Text('Preview and inspect outgoing email templates.', style: TextStyle(fontSize: 12, color: adaptiveMuted(context))),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const EmailTemplatesScreen()),
               ),
             ),
           ),
