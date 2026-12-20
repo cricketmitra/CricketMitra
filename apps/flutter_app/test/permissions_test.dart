@@ -114,6 +114,30 @@ void main() {
       );
       expect(
         canPerformAction(
+          UserRole.organizer,
+          ScopedAction.scoreBall,
+          context: const OwnershipContext(actorId: 'o1', resourceOwnerId: 'o1'),
+        ),
+        isTrue,
+      );
+      expect(
+        canPerformAction(
+          UserRole.organizer,
+          ScopedAction.scoreBall,
+          context: const OwnershipContext(actorId: 'o1', resourceOwnerId: 'o2'),
+        ),
+        isFalse,
+      );
+      expect(
+        canPerformAction(
+          UserRole.organizer,
+          ScopedAction.publishResult,
+          context: const OwnershipContext(actorId: 'o1', resourceOwnerId: 'o1'),
+        ),
+        isTrue,
+      );
+      expect(
+        canPerformAction(
           UserRole.captain,
           ScopedAction.manageSquad,
           context: const OwnershipContext(actorId: 'c1', resourceTeamId: 't1', actorTeamIds: ['t1']),

@@ -341,8 +341,10 @@ bool canPerformAction(
     case ScopedAction.recordToss:
     case ScopedAction.undoBall:
     case ScopedAction.completeMatch:
-      return canonical == 'scorer' && actorId.isNotEmpty && scorerId.isNotEmpty && actorId == scorerId;
+      return (canonical == 'scorer' && actorId.isNotEmpty && scorerId.isNotEmpty && actorId == scorerId) ||
+          (canonical == 'organizer' && actorId.isNotEmpty && ownerId.isNotEmpty && actorId == ownerId);
     case ScopedAction.publishResult:
+      return canonical == 'organizer' && actorId.isNotEmpty && ownerId.isNotEmpty && actorId == ownerId;
     case ScopedAction.archiveRecord:
     case ScopedAction.viewAudit:
     case ScopedAction.previewEmail:
