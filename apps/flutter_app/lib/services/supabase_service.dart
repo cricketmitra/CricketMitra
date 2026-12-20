@@ -1453,19 +1453,34 @@ class SupabaseService {
   // ==================== TEAMS, PLAYERS & ACCOUNTS ====================
 
   Future<List<TeamModel>> fetchTeams() async {
-    if (!SupabaseConfig.isConfigured) return [];
-    try {
-      final res = await http.get(
-        Uri.parse('${SupabaseConfig.url}/rest/v1/teams?select=*&archived_at=is.null&order=matches_won.desc'),
-        headers: _publicHeaders,
-      );
-      if (res.statusCode != 200) return [];
-      final list = jsonDecode(res.body);
-      if (list is! List) return [];
-      return list.whereType<Map<String, dynamic>>().map(TeamModel.fromJson).toList();
-    } catch (_) {
-      return [];
+    final token = _sessionToken;
+    if (SupabaseConfig.isConfigured) {
+      try {
+        final res = await http.get(
+          Uri.parse('${SupabaseConfig.url}/rest/v1/teams?select=*&archived_at=is.null&order=matches_won.desc'),
+          headers: _publicHeaders,
+        );
+        if (res.statusCode == 200) {
+          final list = jsonDecode(res.body);
+          if (list is List) {
+            return list.whereType<Map<String, dynamic>>().map(TeamModel.fromJson).toList();
+          }
+        }
+      } catch (_) {}
     }
+    if (token != null && token.isNotEmpty) {
+      try {
+        final res = await _apiGet('/api/entities?entity=teams');
+        if (res.statusCode == 200) {
+          final decoded = jsonDecode(res.body);
+          final data = decoded is Map<String, dynamic> ? decoded['data'] : decoded;
+          if (data is List) {
+            return data.whereType<Map<String, dynamic>>().map(TeamModel.fromJson).toList();
+          }
+        }
+      } catch (_) {}
+    }
+    return [];
   }
 
   Future<List<PlayerModel>> fetchPlayers({bool includeArchived = false}) async {

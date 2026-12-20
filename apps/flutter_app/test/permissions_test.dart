@@ -17,14 +17,12 @@ void main() {
       expect(getRoleSections(UserRole.admin), const [
         AppSection.overview,
         AppSection.tournaments,
-        AppSection.matches,
         AppSection.teams,
+        AppSection.matches,
         AppSection.players,
         AppSection.users,
         AppSection.finance,
         AppSection.reports,
-        AppSection.alerts,
-        AppSection.audit,
         AppSection.settings,
       ]);
       expect(canAccessAppSection(UserRole.organizer, AppSection.matches), isTrue);

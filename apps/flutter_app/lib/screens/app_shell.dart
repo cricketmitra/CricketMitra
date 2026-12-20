@@ -153,7 +153,7 @@ class _AppShellState extends State<AppShell> {
   }
 
   static const Map<String, String> _routeTitles = {
-    'admin_overview': 'Admin Overview',
+    'admin_overview': 'Dashboard',
     'admin_tournaments': 'Tournaments',
     'admin_matches': 'All Matches',
     'admin_organizers': 'Organizers',
@@ -379,7 +379,26 @@ class _AppShellState extends State<AppShell> {
     final targets = <_NavTarget>[];
     for (final section in getRoleSections(role)) {
       final target = _targetForSection(role, section);
-      if (target != null) targets.add(target);
+      if (target != null) {
+        targets.add(target);
+        if (role == UserRole.admin && section == AppSection.matches) {
+          targets.add(const _NavTarget(
+            icon: Icons.scoreboard_outlined,
+            activeIcon: Icons.scoreboard_rounded,
+            label: 'Scoring',
+            route: 'scorer_console',
+            section: AppSection.assigned,
+          ));
+        }
+        if (role == UserRole.organizer && section == AppSection.matches) {
+          targets.add(const _NavTarget(
+            icon: Icons.person_add_alt_1_outlined,
+            activeIcon: Icons.person_add_alt_1_rounded,
+            label: 'Scorers',
+            route: 'org_scorers',
+          ));
+        }
+      }
     }
     return targets;
   }
@@ -832,26 +851,6 @@ class _AppShellState extends State<AppShell> {
                     }
                   },
                 )),
-            if (role == UserRole.organizer)
-              _drawerTile(
-                icon: Icons.person_add_alt_1_outlined,
-                label: 'Scorers',
-                selected: _activeRoute == 'org_scorers',
-                onTap: () {
-                  Navigator.pop(context);
-                  _openRoute('org_scorers');
-                },
-              ),
-            if (role == UserRole.admin)
-              _drawerTile(
-                icon: Icons.scoreboard_outlined,
-                label: 'Live Scorer Console',
-                selected: _activeRoute == 'scorer_console',
-                onTap: () {
-                  Navigator.pop(context);
-                  _openRoute('scorer_console', section: AppSection.assigned);
-                },
-              ),
             const Divider(color: Colors.white12, height: 16),
             if (role == UserRole.spectator)
               _drawerTile(

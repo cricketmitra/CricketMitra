@@ -1358,6 +1358,58 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
           Card(
             child: Padding(
               padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.notifications_active_outlined, size: 18, color: AppColors.emerald),
+                      const SizedBox(width: 8),
+                      Text('Alerts', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: adaptiveHeading(context))),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Email logs loaded: ${_emailLogs.length}\nRecent audit events: ${_auditLogs.length}\nLive scores use Supabase Realtime; no per-ball emails.',
+                    style: TextStyle(fontSize: 12, height: 1.5, color: adaptiveMuted(context)),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Card(
+            child: ExpansionTile(
+              leading: const Icon(Icons.history_rounded, color: AppColors.emerald),
+              title: Text('Audit Log (${_auditLogs.length})', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+              subtitle: Text('Recent privileged platform actions.', style: TextStyle(fontSize: 12, color: adaptiveMuted(context))),
+              children: _auditLogs.isEmpty
+                  ? const [
+                      Padding(
+                        padding: EdgeInsets.all(14),
+                        child: Text('No audit activity recorded yet.', style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                      ),
+                    ]
+                  : _auditLogs
+                      .take(25)
+                      .map((a) => ListTile(
+                            dense: true,
+                            leading: const Icon(Icons.history_rounded, size: 16, color: AppColors.emerald),
+                            title: Text(a['action']?.toString() ?? 'ACTION', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                            subtitle: Text(
+                              '${a['entity_type'] ?? ''} • ${a['entity_id'] ?? ''} • ${a['created_at'] ?? ''}',
+                              style: const TextStyle(fontSize: 10),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ))
+                      .toList(),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
               child: Text(
                 'Support email: ${SupabaseConfig.supportEmail}\nPublic site: ${SupabaseConfig.webBaseUrl}',
                 style: const TextStyle(fontSize: 12, height: 1.5),

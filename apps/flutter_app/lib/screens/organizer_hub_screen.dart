@@ -2270,6 +2270,29 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
             ),
           ),
         ),
+        const SizedBox(height: 12),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Row(
+                  children: [
+                    Icon(Icons.notifications_active_outlined, size: 18, color: AppColors.emerald),
+                    SizedBox(width: 8),
+                    Text('Alerts', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Pending approvals: ${_regs.where((r) => r.status != 'approved' && r.status != 'rejected').length}\nMatches tracked: ${_matches.length}\nLive scores sync via Supabase Realtime; no per-ball emails.',
+                  style: const TextStyle(fontSize: 12, height: 1.5),
+                ),
+              ],
+            ),
+          ),
+        ),
       ],
     );
   }
