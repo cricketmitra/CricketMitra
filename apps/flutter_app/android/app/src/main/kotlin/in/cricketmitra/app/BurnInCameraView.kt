@@ -496,6 +496,7 @@ class BurnInCameraView(
         mainHandler.post {
             try {
                 if (rtmpCamera2.isStreaming) rtmpCamera2.stopStream()
+                BroadcastForegroundService.stop(context)
             } catch (_: Exception) {
             }
             channel.invokeMethod("onConnectionFailed", mapOf("reason" to reason))
@@ -514,9 +515,18 @@ class BurnInCameraView(
 
     override fun dispose() {
         channel.setMethodCallHandler(null)
+        mainHandler.removeCallbacksAndMessages(null)
+        openGlView.holder.removeCallback(this)
         try {
             if (rtmpCamera2.isStreaming) rtmpCamera2.stopStream()
             if (surfaceReady) rtmpCamera2.stopPreview()
+            BroadcastForegroundService.stop(context)
+        } catch (_: Exception) {
+        }
+        try {
+            val bmp = previousBitmap
+            previousBitmap = null
+            if (bmp != null && !bmp.isRecycled) bmp.recycle()
         } catch (_: Exception) {
         }
     }
