@@ -15,6 +15,7 @@ export async function OPTIONS(req: NextRequest) {
   return new NextResponse(null, { status: 204, headers: corsHeaders(req) });
 }
 import { adminHeaders, authorizeRequest, getSupabaseAdminConfig, readSupabaseError, serverError } from '../../../lib/apiAuth';
+import { canManageTournament } from '../../../lib/tournamentOwnership';
 import {
   canPerformAction,
   deriveTossOutcome,
@@ -642,9 +643,21 @@ export async function POST(req: Request) {
 
     if (action === 'complete_match' || action === 'record_walkover') {
       let resultType: 'win' | 'tie' | 'no_result' = 'win';
+      let forcedNoResultMargin = 'No result';
       if (action === 'complete_match') {
         const requested = String(body.resultType || 'win').trim().toLowerCase();
-        if (requested === 'tie' || requested === 'no_result') resultType = requested as 'tie' | 'no_result';
+        if (requested === 'tie') {
+          resultType = 'tie';
+        } else if (requested === 'abandoned') {
+          resultType = 'no_result';
+          forcedNoResultMargin = 'Match abandoned';
+        } else if (requested === 'cancelled') {
+          resultType = 'no_result';
+          forcedNoResultMargin = 'Match cancelled';
+        } else if (requested === 'no_result') {
+          resultType = 'no_result';
+          forcedNoResultMargin = String(body.winMargin || 'No result').slice(0, 100);
+        }
       }
       if (resultType === 'win') {
         let winnerTeamId = String(body.winnerTeamId || '');
@@ -697,7 +710,7 @@ export async function POST(req: Request) {
         resultType,
         winnerTeamId: '',
         loserTeamId: '',
-        winMargin: resultType === 'tie' ? 'Match tied' : 'No result',
+        winMargin: resultType === 'tie' ? 'Match tied' : forcedNoResultMargin,
         winnerRuns: 0,
         winnerOversDecimal: 0,
         loserRuns: 0,
@@ -911,7 +924,13 @@ export async function POST(req: Request) {
 
     if (action === 'publish_result') {
       if (session.role !== 'admin') {
-        return NextResponse.json({ success: false, error: 'Only administrators can publish official results' }, { status: 403 });
+        if (session.role !== 'organizer' || !match.tournament_id) {
+          return NextResponse.json({ success: false, error: 'Only administrators or the tournament organizer can publish official results' }, { status: 403 });
+        }
+        const ownsTournament = await canManageTournament(cfg, session, String(match.tournament_id));
+        if (!ownsTournament) {
+          return NextResponse.json({ success: false, error: 'You can only publish results for your own tournaments' }, { status: 403 });
+        }
       }
       if (match.status !== 'completed' || (!match.winner_team_id && !match.result_type)) {
         return NextResponse.json({ success: false, error: 'Only a completed match with a recorded result can be published' }, { status: 409 });

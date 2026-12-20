@@ -268,11 +268,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       int wickets = 0,
     }) {
       final clean = name.trim();
-      if (clean.isEmpty ||
-          clean == 'Striker' ||
-          clean == 'Non-Striker' ||
-          clean == 'Bowler' ||
-          clean == 'Next Batter') {
+      if (_isPlaceholderPlayer(clean)) {
         return;
       }
       final pid = _resolvePlayerId(clean);
@@ -330,16 +326,22 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       return {'winnerRuns': 0, 'loserRuns': 0, 'winnerOversDecimal': 0.0, 'loserOversDecimal': 0.0};
     }
     final firstBat = m.firstBattingTeamName;
+    final allottedBalls = (_oversOverride ?? (m.overs > 0 ? m.overs : 10)) * 6;
     final inn1Runs = _innings == 2 ? ((_innings1Card?['total_runs'] as int?) ?? 0) : _runs;
-    final inn1Balls = _innings == 2 ? ((_innings1Card?['legal_balls'] as int?) ?? 0) : _balls;
+    final inn1BallsRaw = _innings == 2 ? ((_innings1Card?['legal_balls'] as int?) ?? 0) : _balls;
+    final inn1Wickets = _innings == 2 ? ((_innings1Card?['total_wickets'] as int?) ?? 0) : _wickets;
     final inn2Runs = _innings == 2 ? _runs : 0;
-    final inn2Balls = _innings == 2 ? _balls : 0;
+    final inn2BallsRaw = _innings == 2 ? _balls : 0;
+    final inn2Wickets = _innings == 2 ? _wickets : 0;
+    // Official cricket NRR rule: an all-out team counts its full allotted overs quota.
+    final inn1BallsNrr = (inn1Wickets >= 10 && allottedBalls > 0) ? allottedBalls : inn1BallsRaw;
+    final inn2BallsNrr = (inn2Wickets >= 10 && allottedBalls > 0) ? allottedBalls : inn2BallsRaw;
     final winnerIsFirstBat = winnerTeamName.trim().toLowerCase() == firstBat.trim().toLowerCase();
     return {
       'winnerRuns': winnerIsFirstBat ? inn1Runs : inn2Runs,
       'loserRuns': winnerIsFirstBat ? inn2Runs : inn1Runs,
-      'winnerOversDecimal': _oversToDecimal(winnerIsFirstBat ? inn1Balls : inn2Balls),
-      'loserOversDecimal': _oversToDecimal(winnerIsFirstBat ? inn2Balls : inn1Balls),
+      'winnerOversDecimal': _oversToDecimal(winnerIsFirstBat ? inn1BallsNrr : inn2BallsNrr),
+      'loserOversDecimal': _oversToDecimal(winnerIsFirstBat ? inn2BallsNrr : inn1BallsNrr),
     };
   }
 
@@ -354,7 +356,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       int wickets = 0,
     }) {
       final clean = name.trim();
-      if (clean.isEmpty || clean == 'Striker' || clean == 'Non-Striker' || clean == 'Bowler' || clean == 'Next Batter') return;
+      if (_isPlaceholderPlayer(clean)) return;
       final pid = _resolvePlayerId(clean);
       final key = pid.isNotEmpty ? pid : clean.toLowerCase();
       final cur = scores[key] ?? {

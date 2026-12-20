@@ -327,6 +327,10 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
       'proj': proj,
       'chase': chase,
       'recentBalls': _recentBallsText,
+      'toss': m.hasRecordedToss ? m.tossSummary : '',
+      'result': m.status.toLowerCase() == 'completed'
+          ? (m.winMargin.isNotEmpty ? m.winMargin : 'MATCH COMPLETE')
+          : '',
       'crease': '${m.strikerName}* $_sRuns($_sBalls) • ${m.nonStrikerName} $_nsRuns($_nsBalls)  |  ${m.bowlerName} $_bWkts-$_bRuns',
       'flash': flash,
     };
@@ -369,6 +373,14 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
   }
 
   Future<void> _applyLandscapeMode(bool landscape) async {
+    if (_streaming) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Stop stream before switching between Portrait and Landscape.')),
+        );
+      }
+      return;
+    }
     await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     if (landscape) {
       await SystemChrome.setPreferredOrientations([
@@ -381,6 +393,9 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
         DeviceOrientation.portraitDown,
       ]);
     }
+    try {
+      await _cameraChannel.invokeMethod('setOrientationMode', {'portrait': !landscape});
+    } catch (_) {}
     if (mounted) setState(() => _isLandscape = landscape);
   }
 
@@ -484,10 +499,10 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
       final res = await _cameraChannel.invokeMethod('startStream', {
         'rtmpUrl': widget.rtmpUrl,
         'streamKey': widget.streamKey,
-        'width': _is1080p ? 1920 : 1280,
-        'height': _is1080p ? 1080 : 720,
+        'width': _isLandscape ? (_is1080p ? 1920 : 1280) : (_is1080p ? 1080 : 720),
+        'height': _isLandscape ? (_is1080p ? 1080 : 720) : (_is1080p ? 1920 : 1280),
         'bitrate': _is1080p ? 3800000 : 2500000,
-        'rotation': 0,
+        'portrait': !_isLandscape,
       });
       if (res is Map && mounted) {
         setState(() => _telemetryText = '${res['resolution'] ?? '1080p'} • ${res['audio'] ?? '48kHz'}');
