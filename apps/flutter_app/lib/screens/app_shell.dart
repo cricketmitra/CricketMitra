@@ -169,9 +169,9 @@ class _AppShellState extends State<AppShell> {
     'admin_email_templates': 'Email Templates',
     'org_overview': 'Dashboard',
     'org_tournaments': 'Tournaments',
-    'org_approvals': 'Team Approvals',
-    'org_matches': 'Match Schedule',
-    'org_fixtures': 'Fixtures',
+    'org_approvals': 'Teams',
+    'org_matches': 'Matches',
+    'org_fixtures': 'Matches',
     'org_scorers': 'Ground Scorers',
     'org_teams': 'Teams',
     'org_players': 'Players',
@@ -269,12 +269,10 @@ class _AppShellState extends State<AppShell> {
           return const _NavTarget(icon: Icons.sports_cricket_outlined, activeIcon: Icons.sports_cricket_rounded, label: 'Matches', route: 'org_matches', section: AppSection.matches);
         case AppSection.teams:
           return const _NavTarget(icon: Icons.groups_outlined, activeIcon: Icons.groups_rounded, label: 'Teams', route: 'org_teams', section: AppSection.teams);
-        case AppSection.players:
-          return const _NavTarget(icon: Icons.person_search_outlined, activeIcon: Icons.person_search_rounded, label: 'Players', route: 'org_players', section: AppSection.players);
         case AppSection.registrations:
-          return const _NavTarget(icon: Icons.verified_user_outlined, activeIcon: Icons.verified_user_rounded, label: 'Team Approvals', route: 'org_approvals', section: AppSection.registrations);
+          return const _NavTarget(icon: Icons.groups_outlined, activeIcon: Icons.groups_rounded, label: 'Teams', route: 'org_teams', section: AppSection.teams);
         case AppSection.fixtures:
-          return const _NavTarget(icon: Icons.calendar_month_outlined, activeIcon: Icons.calendar_month_rounded, label: 'Fixtures', route: 'org_fixtures', section: AppSection.fixtures);
+          return const _NavTarget(icon: Icons.sports_cricket_outlined, activeIcon: Icons.sports_cricket_rounded, label: 'Matches', route: 'org_matches', section: AppSection.matches);
         case AppSection.points:
           return const _NavTarget(icon: Icons.leaderboard_outlined, activeIcon: Icons.leaderboard_rounded, label: 'Points Table', route: 'org_points', section: AppSection.points);
         case AppSection.finance:
@@ -420,8 +418,8 @@ class _AppShellState extends State<AppShell> {
         return const [
           _NavTarget(icon: Icons.home_outlined, activeIcon: Icons.home_rounded, label: 'Home', tabIndex: 0),
           _NavTarget(icon: Icons.emoji_events_outlined, activeIcon: Icons.emoji_events_rounded, label: 'Events', tabIndex: 1),
-          _NavTarget(icon: Icons.verified_user_outlined, activeIcon: Icons.verified_user_rounded, label: 'Approvals', route: 'org_approvals', section: AppSection.registrations),
-          _NavTarget(icon: Icons.calendar_month_outlined, activeIcon: Icons.calendar_month_rounded, label: 'Fixtures', route: 'org_fixtures', section: AppSection.fixtures),
+          _NavTarget(icon: Icons.groups_outlined, activeIcon: Icons.groups_rounded, label: 'Teams', route: 'org_teams', section: AppSection.teams),
+          _NavTarget(icon: Icons.sports_cricket_outlined, activeIcon: Icons.sports_cricket_rounded, label: 'Matches', route: 'org_matches', section: AppSection.matches),
           _NavTarget(icon: Icons.person_outline_rounded, activeIcon: Icons.person_rounded, label: 'Profile', tabIndex: 4),
         ];
       case UserRole.scorer:

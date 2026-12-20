@@ -505,6 +505,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
     switch (widget.section) {
       case 'org_tournaments':
         return _buildTournaments();
+      case 'org_teams':
       case 'org_approvals':
       case 'org_registrations':
         return _buildApprovals();
@@ -519,7 +520,6 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
       case 'org_ledger':
       case 'org_finance':
         return _buildLedger();
-      case 'org_teams':
       case 'org_players':
       case 'org_points':
       case 'org_reports':
