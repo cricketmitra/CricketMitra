@@ -445,6 +445,62 @@ async function applyCompletion(
   return { applied: true, alreadyCompleted: false, resultType: params.resultType };
 }
 
+async function enforceActiveScorerLock(
+  cfg: { url: string; key: string },
+  session: { role: string; sub: string },
+  matchId: string,
+  suppliedVersion: unknown
+): Promise<NextResponse | null> {
+  if (session.role === 'admin') return null;
+  const ownRes = await fetch(
+    `${cfg.url}/rest/v1/match_scoring_ownership?match_id=eq.${encodeURIComponent(matchId)}&select=active_scorer_id,active_scorer_name,ownership_version,status&limit=1`,
+    { headers: adminHeaders(cfg), cache: 'no-store' }
+  );
+  if (!ownRes.ok) return null;
+  const rows = (await ownRes.json()) as Array<{
+    active_scorer_id?: string;
+    active_scorer_name?: string;
+    ownership_version?: number;
+    status?: string;
+  }>;
+  const owner = Array.isArray(rows) ? rows[0] : null;
+  if (!owner) return null; // Backward-compatible when match has no ownership lock claimed yet
+  if (owner.status !== 'active') {
+    return NextResponse.json(
+      { success: false, error: 'Scoring control is locked for this match.' },
+      { status: 409 }
+    );
+  }
+  if (String(owner.active_scorer_id || '') !== String(session.sub || '')) {
+    return NextResponse.json(
+      {
+        success: false,
+        error: `Read-only: ${owner.active_scorer_name || 'another scorer'} currently holds active scoring control.`,
+        code: 'not_active_scorer',
+        activeScorerId: owner.active_scorer_id,
+        activeScorerName: owner.active_scorer_name,
+        ownershipVersion: owner.ownership_version,
+      },
+      { status: 409 }
+    );
+  }
+  if (suppliedVersion !== undefined && suppliedVersion !== null && suppliedVersion !== '') {
+    const v = Number(suppliedVersion);
+    if (!Number.isFinite(v) || Math.trunc(v) !== Number(owner.ownership_version)) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Stale scoring ownership token. Refresh match control before scoring.',
+          code: 'stale_ownership_version',
+          ownershipVersion: owner.ownership_version,
+        },
+        { status: 409 }
+      );
+    }
+  }
+  return null;
+}
+
 export async function POST(req: Request) {
   try {
     const auth = await authorizeRequest(req, {
@@ -796,6 +852,8 @@ export async function POST(req: Request) {
     }
 
     if (action === 'record_event') {
+      const lockError = await enforceActiveScorerLock(cfg, session, matchId, body.ownershipVersion);
+      if (lockError) return lockError;
       if (!match.toss_winner_team_id || !match.toss_decision) {
         return NextResponse.json(
           { success: false, error: 'Toss must be recorded before scoring events are stored.' },
@@ -881,6 +939,8 @@ export async function POST(req: Request) {
     }
 
     if (action === 'delete_last_event') {
+      const lockError = await enforceActiveScorerLock(cfg, session, matchId, body.ownershipVersion);
+      if (lockError) return lockError;
       const idem = String(body.idempotencyKey || '').trim().slice(0, 180);
       if (idem) {
         const delRes = await fetch(
