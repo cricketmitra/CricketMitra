@@ -43,7 +43,6 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
   bool _connectingYouTube = false;
   bool _muted = false;
   bool _lanternOn = false;
-  bool _isLandscape = true;
   bool _is1080p = false;
   bool _realtimeConnected = false;
   String _telemetryText = '720p';
@@ -409,7 +408,6 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
     try {
       await _cameraChannel.invokeMethod('setOrientationMode', {'portrait': false});
     } catch (_) {}
-    if (mounted) setState(() => _isLandscape = true);
   }
 
   Future<void> _setKeepScreenOn(bool enabled) async {
