@@ -52,7 +52,8 @@ class BurnInCameraView(
     private var surfaceReady = false
     private var overlayVisible = true
     private var streamPaused = false
-    private var previewStartedLandscape = false
+    private var previewStarted = false
+    private var isPortraitMode = false
     private var lastScoreArgs: Map<String, Any?> = emptyMap()
 
     init {
@@ -65,14 +66,17 @@ class BurnInCameraView(
 
     override fun surfaceCreated(holder: SurfaceHolder) {
         surfaceReady = true
-        if (openGlView.width > openGlView.height && openGlView.width > 0) {
-            startLandscapePreview()
+        if (openGlView.width > 0 && openGlView.height > 0) {
+            isPortraitMode = openGlView.height > openGlView.width
+            startCameraPreview()
         }
     }
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
-        if (width >= height && !previewStartedLandscape) {
-            startLandscapePreview()
+        val nextPortrait = height > width
+        if (!previewStarted || nextPortrait != isPortraitMode) {
+            isPortraitMode = nextPortrait
+            startCameraPreview()
         } else {
             try {
                 if (imageFilter == null) attachScoreFilter()
@@ -82,12 +86,16 @@ class BurnInCameraView(
         }
     }
 
-    private fun startLandscapePreview() {
+    private fun startCameraPreview() {
         try {
+            if (rtmpCamera2.isStreaming) return
             if (rtmpCamera2.isOnPreview) rtmpCamera2.stopPreview()
             val rot = CameraHelper.getCameraOrientation(context)
-            rtmpCamera2.startPreview(CameraHelper.Facing.BACK, 1280, 720, rot)
-            previewStartedLandscape = true
+            val prevW = if (isPortraitMode) 720 else 1280
+            val prevH = if (isPortraitMode) 1280 else 720
+            rtmpCamera2.startPreview(CameraHelper.Facing.BACK, prevW, prevH, rot)
+            previewStarted = true
+            lastScoreSignature = ""
             attachScoreFilter()
             renderScoreBitmap()
         } catch (_: Exception) {
@@ -96,7 +104,7 @@ class BurnInCameraView(
 
     override fun surfaceDestroyed(holder: SurfaceHolder) {
         surfaceReady = false
-        previewStartedLandscape = false
+        previewStarted = false
         try {
             if (rtmpCamera2.isStreaming) rtmpCamera2.stopStream()
             rtmpCamera2.stopPreview()
@@ -105,10 +113,12 @@ class BurnInCameraView(
         }
     }
 
+    private fun overlayScaleHeight(): Float = if (isPortraitMode) 13.5f else 10f
+
     private fun attachScoreFilter() {
         try {
             val filter = ImageObjectFilterRender()
-            filter.setScale(100f, 9f)
+            filter.setScale(100f, overlayScaleHeight())
             filter.setPosition(TranslateTo.BOTTOM)
             rtmpCamera2.glInterface.setFilter(filter)
             imageFilter = filter
@@ -131,114 +141,196 @@ class BurnInCameraView(
         val chase = (lastScoreArgs["chase"] as? String) ?: ""
         val recentBalls = (lastScoreArgs["recentBalls"] as? String) ?: ""
         val crease = (lastScoreArgs["crease"] as? String) ?: ""
-        val flash = if (streamPaused) "STREAM PAUSED" else ((lastScoreArgs["flash"] as? String) ?: "")
+        val matchResult = (lastScoreArgs["result"] as? String) ?: ""
+        val toss = (lastScoreArgs["toss"] as? String) ?: ""
+        val flash = if (streamPaused) {
+            "STREAM PAUSED"
+        } else if (matchResult.isNotEmpty()) {
+            matchResult
+        } else {
+            (lastScoreArgs["flash"] as? String) ?: ""
+        }
 
-        val sig = "$roundName|$teams|$score|$overs|$crr|$proj|$chase|$recentBalls|$crease|$flash|$overlayVisible"
+        val sig = "$isPortraitMode|$roundName|$teams|$score|$overs|$crr|$proj|$chase|$recentBalls|$crease|$toss|$flash|$overlayVisible"
         if (sig == lastScoreSignature && imageFilter != null) {
             imageFilter?.setAlpha(1f)
             return
         }
         lastScoreSignature = sig
 
-        val w = 1280
-        val h = 104
-        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bmp)
-
         val teamParts = teams.split(Regex("\\s+vs\\s+", RegexOption.IGNORE_CASE))
         val teamA = (teamParts.getOrNull(0) ?: "TEAM A").trim().take(12).uppercase()
         val teamB = (teamParts.getOrNull(1) ?: "TEAM B").trim().take(12).uppercase()
+        val creaseParts = crease.split("|").map { it.trim() }
+        val battersLine = creaseParts.getOrNull(0)?.take(30) ?: roundName
+        val bowlerLine = creaseParts.getOrNull(1)?.take(28) ?: crr
 
-        // Main compact horizontal strip (white/light glass with emerald & gold accents)
-        val stripBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(236, 248, 250, 252)
-        }
-        val stripRect = RectF(8f, 10f, (w - 8).toFloat(), (h - 8).toFloat())
-        canvas.drawRoundRect(stripRect, 14f, 14f, stripBg)
+        val bmp: Bitmap
+        if (isPortraitMode) {
+            // Portrait 9:16 native stacked card (720x168) — never stretched or sideways
+            val w = 720
+            val h = 168
+            bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bmp)
+            val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(238, 16, 45, 36) }
+            canvas.drawRoundRect(RectF(8f, 6f, (w - 8).toFloat(), (h - 6).toFloat()), 16f, 16f, bg)
 
-        // Left Team A emerald tag
-        val leftTagPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(16, 45, 36)
-        }
-        canvas.drawRoundRect(RectF(8f, 10f, 140f, (h - 8).toFloat()), 14f, 14f, leftTagPaint)
-        val tagTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
-            textSize = 18f
-            typeface = Typeface.DEFAULT_BOLD
-            textAlign = Paint.Align.CENTER
-        }
-        canvas.drawText(teamA.take(8), 74f, 56f, tagTextPaint)
+            val goldBar = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(244, 185, 66) }
+            canvas.drawRoundRect(RectF(8f, 6f, (w - 8).toFloat(), 14f), 8f, 8f, goldBar)
 
-        // Right Team B gold/amber tag
-        val rightTagPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(217, 119, 6)
-        }
-        canvas.drawRoundRect(RectF((w - 140).toFloat(), 10f, (w - 8).toFloat(), (h - 8).toFloat()), 14f, 14f, rightTagPaint)
-        canvas.drawText(teamB.take(8), (w - 74).toFloat(), 56f, tagTextPaint)
+            val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(244, 185, 66)
+                textSize = 18f
+                typeface = Typeface.DEFAULT_BOLD
+            }
+            val rightHeader = Paint(headerPaint).apply { textAlign = Paint.Align.RIGHT }
+            canvas.drawText("${teamA.take(8)} v ${teamB.take(8)}", 24f, 40f, headerPaint)
+            canvas.drawText(
+                if (chase.isNotEmpty()) chase.take(26).uppercase() else roundName.take(18).uppercase(),
+                (w - 24).toFloat(),
+                40f,
+                rightHeader
+            )
 
-        // Center Emerald Score Pill
-        val centerBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(16, 45, 36)
-        }
-        val centerRect = RectF(460f, 6f, 820f, (h - 4).toFloat())
-        canvas.drawRoundRect(centerRect, 14f, 14f, centerBg)
-
-        val vsPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(244, 185, 66)
-            textSize = 16f
-            typeface = Typeface.DEFAULT_BOLD
-            textAlign = Paint.Align.CENTER
-        }
-        canvas.drawText(
-            if (chase.isNotEmpty()) chase.take(30).uppercase() else "${teamA.take(5)} v ${teamB.take(5)} • ${roundName.take(10).uppercase()}",
-            640f,
-            29f,
-            vsPaint
-        )
-
-        val scorePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
-            textSize = 31f
-            typeface = Typeface.DEFAULT_BOLD
-            textAlign = Paint.Align.CENTER
-        }
-        if (flash.isNotEmpty()) {
-            val flashBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = when {
+            val scorePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                textSize = 40f
+                typeface = Typeface.DEFAULT_BOLD
+            }
+            val subWhite = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.argb(235, 226, 232, 240)
+                textSize = 19f
+                typeface = Typeface.DEFAULT_BOLD
+            }
+            if (flash.isNotEmpty()) {
+                val pillColor = when {
                     flash.contains("WICKET", ignoreCase = true) || flash.contains("HAT-TRICK", ignoreCase = true) -> Color.rgb(220, 38, 38)
                     flash.contains("SIX", ignoreCase = true) -> Color.rgb(217, 119, 6)
                     flash.contains("PAUSED", ignoreCase = true) -> Color.rgb(71, 85, 105)
                     else -> Color.rgb(22, 163, 106)
                 }
+                canvas.drawRoundRect(RectF(20f, 52f, (w - 20).toFloat(), 106f), 12f, 12f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = pillColor })
+                val centerPaint = Paint(scorePaint).apply {
+                    textAlign = Paint.Align.CENTER
+                    textSize = 28f
+                }
+                canvas.drawText(flash.uppercase().take(28), (w / 2f), 89f, centerPaint)
+            } else {
+                canvas.drawText("$score  $overs", 24f, 92f, scorePaint)
+                canvas.drawText(
+                    if (proj.isNotEmpty()) "$crr • $proj" else crr,
+                    (w - 24).toFloat(),
+                    88f,
+                    Paint(subWhite).apply { textAlign = Paint.Align.RIGHT }
+                )
             }
-            canvas.drawRoundRect(centerRect, 14f, 14f, flashBg)
-            canvas.drawText(flash.uppercase().take(14), 640f, 64f, scorePaint)
+
+            val bottomText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                textSize = 18f
+                typeface = Typeface.DEFAULT_BOLD
+            }
+            val mutedLight = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(203, 213, 225)
+                textSize = 16f
+                typeface = Typeface.DEFAULT_BOLD
+            }
+            canvas.drawText(
+                if (toss.isNotEmpty() && score == "0/0") "TOSS: $toss".take(42) else battersLine.take(40),
+                24f,
+                126f,
+                bottomText
+            )
+            val line2 = if (recentBalls.isNotEmpty()) "$bowlerLine  •  Last: $recentBalls" else bowlerLine
+            canvas.drawText(line2.take(46), 24f, 152f, mutedLight)
         } else {
-            canvas.drawText("$score  $overs", 640f, 68f, scorePaint)
-        }
+            // Landscape 16:9 horizontal broadcast strip (1280x104)
+            val w = 1280
+            val h = 104
+            bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bmp)
 
-        // Left batters / crease text
-        val darkTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(15, 23, 42)
-            textSize = 18f
-            typeface = Typeface.DEFAULT_BOLD
-        }
-        val subDarkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(71, 85, 105)
-            textSize = 15f
-            typeface = Typeface.DEFAULT_BOLD
-        }
-        val creaseParts = crease.split("|").map { it.trim() }
-        val battersLine = creaseParts.getOrNull(0)?.take(30) ?: roundName
-        val bowlerLine = creaseParts.getOrNull(1)?.take(28) ?: crr
-        canvas.drawText(battersLine, 154f, 44f, darkTextPaint)
-        val leftSub = if (proj.isNotEmpty()) "$crr • $proj" else crr
-        canvas.drawText(leftSub.take(32), 154f, 74f, subDarkPaint)
+            val stripBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.argb(236, 248, 250, 252)
+            }
+            canvas.drawRoundRect(RectF(8f, 10f, (w - 8).toFloat(), (h - 8).toFloat()), 14f, 14f, stripBg)
 
-        // Right bowler & recent balls
-        canvas.drawText(bowlerLine, 836f, 44f, darkTextPaint)
-        val rightSub = if (recentBalls.isNotEmpty()) "Last: $recentBalls" else roundName.uppercase()
-        canvas.drawText(rightSub.take(30), 836f, 74f, subDarkPaint)
+            val leftTagPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(16, 45, 36) }
+            canvas.drawRoundRect(RectF(8f, 10f, 140f, (h - 8).toFloat()), 14f, 14f, leftTagPaint)
+            val tagTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                textSize = 18f
+                typeface = Typeface.DEFAULT_BOLD
+                textAlign = Paint.Align.CENTER
+            }
+            canvas.drawText(teamA.take(8), 74f, 56f, tagTextPaint)
+
+            val rightTagPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(217, 119, 6) }
+            canvas.drawRoundRect(RectF((w - 140).toFloat(), 10f, (w - 8).toFloat(), (h - 8).toFloat()), 14f, 14f, rightTagPaint)
+            canvas.drawText(teamB.take(8), (w - 74).toFloat(), 56f, tagTextPaint)
+
+            val centerBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(16, 45, 36) }
+            val centerRect = RectF(460f, 6f, 820f, (h - 4).toFloat())
+            canvas.drawRoundRect(centerRect, 14f, 14f, centerBg)
+
+            val vsPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(244, 185, 66)
+                textSize = 16f
+                typeface = Typeface.DEFAULT_BOLD
+                textAlign = Paint.Align.CENTER
+            }
+            canvas.drawText(
+                if (chase.isNotEmpty()) chase.take(30).uppercase() else "${teamA.take(5)} v ${teamB.take(5)} • ${roundName.take(10).uppercase()}",
+                640f,
+                29f,
+                vsPaint
+            )
+
+            val scorePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                textSize = 31f
+                typeface = Typeface.DEFAULT_BOLD
+                textAlign = Paint.Align.CENTER
+            }
+            if (flash.isNotEmpty()) {
+                val flashBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = when {
+                        flash.contains("WICKET", ignoreCase = true) || flash.contains("HAT-TRICK", ignoreCase = true) -> Color.rgb(220, 38, 38)
+                        flash.contains("SIX", ignoreCase = true) -> Color.rgb(217, 119, 6)
+                        flash.contains("PAUSED", ignoreCase = true) -> Color.rgb(71, 85, 105)
+                        else -> Color.rgb(22, 163, 106)
+                    }
+                }
+                canvas.drawRoundRect(centerRect, 14f, 14f, flashBg)
+                val flashSize = if (flash.length > 16) 20f else 30f
+                canvas.drawText(flash.uppercase().take(24), 640f, 64f, Paint(scorePaint).apply { textSize = flashSize })
+            } else {
+                canvas.drawText("$score  $overs", 640f, 68f, scorePaint)
+            }
+
+            val darkTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(15, 23, 42)
+                textSize = 18f
+                typeface = Typeface.DEFAULT_BOLD
+            }
+            val subDarkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(71, 85, 105)
+                textSize = 15f
+                typeface = Typeface.DEFAULT_BOLD
+            }
+            canvas.drawText(
+                if (toss.isNotEmpty() && score == "0/0") "TOSS: $toss".take(30) else battersLine,
+                154f,
+                44f,
+                darkTextPaint
+            )
+            val leftSub = if (proj.isNotEmpty()) "$crr • $proj" else crr
+            canvas.drawText(leftSub.take(32), 154f, 74f, subDarkPaint)
+
+            canvas.drawText(bowlerLine, 836f, 44f, darkTextPaint)
+            val rightSub = if (recentBalls.isNotEmpty()) "Last: $recentBalls" else roundName.uppercase()
+            canvas.drawText(rightSub.take(30), 836f, 74f, subDarkPaint)
+        }
 
         // Update OpenGL texture cleanly and release the older bitmap after GL upload
         val oldBmp = previousBitmap
@@ -247,7 +339,7 @@ class BurnInCameraView(
             val nextFilter = ImageObjectFilterRender()
             nextFilter.setImage(bmp)
             nextFilter.setAlpha(1f)
-            nextFilter.setScale(100f, 10f)
+            nextFilter.setScale(100f, overlayScaleHeight())
             nextFilter.setPosition(TranslateTo.BOTTOM)
             rtmpCamera2.glInterface.setFilter(nextFilter)
             imageFilter = nextFilter
@@ -268,29 +360,43 @@ class BurnInCameraView(
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
+            "setOrientationMode" -> {
+                val portrait = call.argument<Boolean>("portrait") ?: false
+                if (!rtmpCamera2.isStreaming) {
+                    isPortraitMode = portrait
+                    mainHandler.post { startCameraPreview() }
+                }
+                result.success(true)
+            }
             "startStream" -> {
                 val rtmpUrl = call.argument<String>("rtmpUrl") ?: ""
                 val streamKey = call.argument<String>("streamKey") ?: ""
                 val width = call.argument<Int>("width") ?: 1280
                 val height = call.argument<Int>("height") ?: 720
                 val bitrate = call.argument<Int>("bitrate") ?: 2800000
-                val rotation = call.argument<Int>("rotation") ?: 0
+                val portrait = call.argument<Boolean>("portrait") ?: isPortraitMode
+                val rotation = call.argument<Int>("rotation") ?: CameraHelper.getCameraOrientation(context)
                 if (rtmpUrl.isEmpty() || streamKey.isEmpty()) {
                     result.error("INVALID_ARGS", "Missing RTMP URL or Stream Key", null)
                     return
                 }
-                val safeW = if (width >= height) width else height
-                val safeH = if (width >= height) height else width
+                isPortraitMode = portrait
+                val shortSide = minOf(width, height)
+                val longSide = maxOf(width, height)
+                val safeW = if (portrait) shortSide else longSide
+                val safeH = if (portrait) longSide else shortSide
                 maxVideoBitrate = bitrate.coerceIn(1000000, 4500000)
                 currentVideoBitrate = maxVideoBitrate
-                val safeRotation = if (rotation in listOf(0, 90, 180, 270)) rotation else 0
+                val safeRotation = if (rotation in listOf(0, 90, 180, 270)) rotation else CameraHelper.getCameraOrientation(context)
                 var videoOk = rtmpCamera2.prepareVideo(safeW, safeH, 30, maxVideoBitrate, safeRotation)
-                activeResLabel = "${safeH}p"
-                if (!videoOk && safeW > 1280) {
+                activeResLabel = if (portrait) "${safeW}p-9:16" else "${safeH}p-16:9"
+                if (!videoOk && longSide > 1280) {
                     maxVideoBitrate = 2500000
                     currentVideoBitrate = 2500000
-                    videoOk = rtmpCamera2.prepareVideo(1280, 720, 30, maxVideoBitrate, safeRotation)
-                    activeResLabel = "720p"
+                    val fbW = if (portrait) 720 else 1280
+                    val fbH = if (portrait) 1280 else 720
+                    videoOk = rtmpCamera2.prepareVideo(fbW, fbH, 30, maxVideoBitrate, safeRotation)
+                    activeResLabel = if (portrait) "720p-9:16" else "720p-16:9"
                 }
                 // 48kHz Stereo AAC-LC with fallback to 44.1kHz Mono; hardware AEC/NS disabled to avoid buffer drift
                 var audioOk = rtmpCamera2.prepareAudio(128000, 48000, true, false, false)

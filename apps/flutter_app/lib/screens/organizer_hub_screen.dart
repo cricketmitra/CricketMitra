@@ -898,7 +898,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                               _tSecondPrizeCtrl.clear();
                               _tTrophyCtrl.clear();
                               setState(() => _showHostForm = false);
-                              _snack('Tournament saved and visible in My Tournaments');
+                              _snack('Tournament saved and visible in Tournaments');
                               _load(silent: true);
                             } else {
                               _snack(res.error ?? 'Failed to publish tournament.');

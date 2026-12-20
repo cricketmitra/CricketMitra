@@ -168,7 +168,7 @@ class _AppShellState extends State<AppShell> {
     'admin_settings': 'Platform Settings',
     'admin_email_templates': 'Email Templates',
     'org_overview': 'Organizer Overview',
-    'org_tournaments': 'My Tournaments',
+    'org_tournaments': 'Tournaments',
     'org_approvals': 'Team Approvals',
     'org_matches': 'Match Schedule',
     'org_fixtures': 'Fixtures',
@@ -264,7 +264,7 @@ class _AppShellState extends State<AppShell> {
         case AppSection.overview:
           return const _NavTarget(icon: Icons.dashboard_outlined, activeIcon: Icons.dashboard_rounded, label: 'Overview', route: 'org_overview', section: AppSection.overview);
         case AppSection.tournaments:
-          return const _NavTarget(icon: Icons.emoji_events_outlined, activeIcon: Icons.emoji_events_rounded, label: 'My Tournaments', route: 'org_tournaments', section: AppSection.tournaments);
+          return const _NavTarget(icon: Icons.emoji_events_outlined, activeIcon: Icons.emoji_events_rounded, label: 'Tournaments', route: 'org_tournaments', section: AppSection.tournaments);
         case AppSection.matches:
           return const _NavTarget(icon: Icons.sports_cricket_outlined, activeIcon: Icons.sports_cricket_rounded, label: 'Matches', route: 'org_matches', section: AppSection.matches);
         case AppSection.teams:

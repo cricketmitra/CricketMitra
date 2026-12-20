@@ -139,25 +139,56 @@ export default async function MatchesPage() {
           </div>
         ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {pastMatches.map((m) => (
+          {pastMatches.map((m) => {
+            const marginText = String(m.win_margin || '').trim();
+            const marginLower = marginText.toLowerCase();
+            const resultType = String((m as any).result_type || '').toLowerCase();
+            const isTie = resultType === 'tie' || marginLower.includes('tied');
+            const isNoResult =
+              resultType === 'no_result' ||
+              marginLower.includes('no result') ||
+              marginLower.includes('abandoned') ||
+              marginLower.includes('cancelled');
+            const winner = !isTie && !isNoResult
+              ? (m.winner_team_id === m.team_a_id
+                  ? m.team_a_name
+                  : m.winner_team_id === m.team_b_id
+                  ? m.team_b_name
+                  : null)
+              : null;
+            const statusPill = isTie ? 'Tied' : isNoResult ? (marginText || 'No Result') : 'Completed';
+            return (
             <div
               key={m.id}
               className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between space-y-3"
             >
-              <div className="flex items-center justify-between text-xs text-slate-500 border-b border-slate-100 pb-2">
-                <span className="font-bold text-[#102D24]">{tournamentById.get(m.tournament_id)?.name || m.tournament_name || 'Tournament Match'}</span>
-                <span className="bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-semibold text-[10px]">
-                  Completed
+              <div className="flex items-center justify-between text-xs text-slate-500 border-b border-slate-100 pb-2 gap-2">
+                <span className="font-bold text-[#102D24] truncate">{tournamentById.get(m.tournament_id)?.name || m.tournament_name || 'Tournament Match'}</span>
+                <span className={`px-2 py-0.5 rounded font-semibold text-[10px] shrink-0 ${
+                  isTie ? 'bg-amber-50 text-amber-800 border border-amber-200' : 'bg-slate-100 text-slate-700'
+                }`}>
+                  {statusPill}
                 </span>
               </div>
 
               <div>
-                <div className="text-base font-bold text-[#102D24]">
-                  {m.team_a_name} <span className="text-slate-400 font-normal">vs</span> {m.team_b_name}
+                <div className="text-base font-bold text-[#102D24] flex flex-wrap items-center gap-1.5">
+                  <span className={winner === m.team_a_name ? 'text-[#16A36A] font-black' : 'text-[#102D24]'}>
+                    {m.team_a_name}
+                  </span>
+                  <span className="text-slate-400 font-normal text-xs">vs</span>
+                  <span className={winner === m.team_b_name ? 'text-[#16A36A] font-black' : 'text-[#102D24]'}>
+                    {m.team_b_name}
+                  </span>
                 </div>
-                {m.win_margin && (
-                  <div className="text-xs font-semibold text-[#16A36A] mt-1">
-                    ✓ {m.win_margin}
+                {winner && (
+                  <div className="text-xs font-extrabold text-[#16A36A] mt-1">
+                    Winner: {winner} {marginText ? `• ${marginText}` : ''}
+                  </div>
+                )}
+                {!winner && marginText && (
+                  <div className="text-xs font-semibold text-slate-600 mt-1">
+                    {marginText}
                   </div>
                 )}
               </div>
@@ -173,7 +204,8 @@ export default async function MatchesPage() {
                 </Link>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
         )}
       </section>
