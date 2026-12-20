@@ -118,18 +118,35 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
 
   Future<void> _load() async {
     setState(() => _loading = true);
+    final user = AuthService.instance.user;
     final res = await Future.wait([
       SupabaseService.instance.fetchMatches(),
       SupabaseService.instance.fetchRegistrations(),
+      if (user.role == UserRole.organizer) SupabaseService.instance.fetchTournaments(),
     ]);
     if (!mounted) return;
-    final user = AuthService.instance.user;
     final allMatches = res[0] as List<MatchModel>;
-    // Scorers only ever see matches explicitly assigned to their account.
-    // Unassigned matches fail closed, matching `/api/scoring` authorization.
-    final scopedMatches = user.role == UserRole.scorer
-        ? allMatches.where((m) => m.scorerId.isNotEmpty && m.scorerId == user.id).toList()
-        : allMatches;
+    // Enforce exact match-scoping parity with `/api/scoring`:
+    // - Admin: all matches
+    // - Organizer: matches in owned tournaments (or explicitly assigned as scorer)
+    // - Scorer: only matches explicitly assigned to their account
+    List<MatchModel> scopedMatches = allMatches;
+    if (user.role == UserRole.scorer) {
+      scopedMatches = allMatches.where((m) => m.scorerId.isNotEmpty && m.scorerId == user.id).toList();
+    } else if (user.role == UserRole.organizer) {
+      final ownedTournaments = res.length > 2 ? (res[2] as List<TournamentModel>) : const <TournamentModel>[];
+      final ownedIds = ownedTournaments
+          .where((t) =>
+              (t.ownerAccountId != null && t.ownerAccountId == user.id) ||
+              (t.organizerId != null && t.organizerId == user.id))
+          .map((t) => t.id)
+          .toSet();
+      scopedMatches = allMatches
+          .where((m) =>
+              (m.scorerId.isNotEmpty && m.scorerId == user.id) ||
+              (m.tournamentId.isNotEmpty && ownedIds.contains(m.tournamentId)))
+          .toList();
+    }
     setState(() {
       _matches = scopedMatches;
       _regs = res[1] as List<RegistrationModel>;
