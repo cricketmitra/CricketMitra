@@ -47,6 +47,7 @@ class BurnInCameraView(
     private var activeAudioLabel: String = "48kHz"
     private var overlayUpdateCount: Int = 0
     private var lastScoreSignature: String = ""
+    private var previousBitmap: Bitmap? = null
     private var lanternOn = false
     private var surfaceReady = false
     private var overlayVisible = true
@@ -127,15 +128,20 @@ class BurnInCameraView(
         val overs = (lastScoreArgs["overs"] as? String) ?: "(0.0/10)"
         val crr = (lastScoreArgs["crr"] as? String) ?: "CRR 0.00"
         val proj = (lastScoreArgs["proj"] as? String) ?: ""
+        val chase = (lastScoreArgs["chase"] as? String) ?: ""
+        val recentBalls = (lastScoreArgs["recentBalls"] as? String) ?: ""
         val crease = (lastScoreArgs["crease"] as? String) ?: ""
         val flash = if (streamPaused) "STREAM PAUSED" else ((lastScoreArgs["flash"] as? String) ?: "")
 
-        val sig = "$roundName|$teams|$score|$overs|$crr|$proj|$crease|$flash"
-        if (sig == lastScoreSignature && imageFilter != null) return
+        val sig = "$roundName|$teams|$score|$overs|$crr|$proj|$chase|$recentBalls|$crease|$flash|$overlayVisible"
+        if (sig == lastScoreSignature && imageFilter != null) {
+            imageFilter?.setAlpha(1f)
+            return
+        }
         lastScoreSignature = sig
 
         val w = 1280
-        val h = 92
+        val h = 104
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
 
@@ -145,49 +151,54 @@ class BurnInCameraView(
 
         // Main compact horizontal strip (white/light glass with emerald & gold accents)
         val stripBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(232, 248, 250, 252)
+            color = Color.argb(236, 248, 250, 252)
         }
-        val stripRect = RectF(8f, 10f, (w - 8).toFloat(), (h - 10).toFloat())
+        val stripRect = RectF(8f, 10f, (w - 8).toFloat(), (h - 8).toFloat())
         canvas.drawRoundRect(stripRect, 14f, 14f, stripBg)
 
         // Left Team A emerald tag
         val leftTagPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.rgb(16, 45, 36)
         }
-        canvas.drawRoundRect(RectF(8f, 10f, 140f, (h - 10).toFloat()), 14f, 14f, leftTagPaint)
+        canvas.drawRoundRect(RectF(8f, 10f, 140f, (h - 8).toFloat()), 14f, 14f, leftTagPaint)
         val tagTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
             textSize = 18f
             typeface = Typeface.DEFAULT_BOLD
             textAlign = Paint.Align.CENTER
         }
-        canvas.drawText(teamA.take(8), 74f, 52f, tagTextPaint)
+        canvas.drawText(teamA.take(8), 74f, 56f, tagTextPaint)
 
         // Right Team B gold/amber tag
         val rightTagPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.rgb(217, 119, 6)
         }
-        canvas.drawRoundRect(RectF((w - 140).toFloat(), 10f, (w - 8).toFloat(), (h - 10).toFloat()), 14f, 14f, rightTagPaint)
-        canvas.drawText(teamB.take(8), (w - 74).toFloat(), 52f, tagTextPaint)
+        canvas.drawRoundRect(RectF((w - 140).toFloat(), 10f, (w - 8).toFloat(), (h - 8).toFloat()), 14f, 14f, rightTagPaint)
+        canvas.drawText(teamB.take(8), (w - 74).toFloat(), 56f, tagTextPaint)
 
         // Center Emerald Score Pill
         val centerBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.rgb(16, 45, 36)
         }
-        val centerRect = RectF(460f, 6f, 820f, (h - 6).toFloat())
+        val centerRect = RectF(460f, 6f, 820f, (h - 4).toFloat())
         canvas.drawRoundRect(centerRect, 14f, 14f, centerBg)
 
         val vsPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.rgb(244, 185, 66)
-            textSize = 17f
+            textSize = 16f
             typeface = Typeface.DEFAULT_BOLD
             textAlign = Paint.Align.CENTER
         }
-        canvas.drawText("${teamA.take(5)} v ${teamB.take(5)}", 640f, 28f, vsPaint)
+        canvas.drawText(
+            if (chase.isNotEmpty()) chase.take(30).uppercase() else "${teamA.take(5)} v ${teamB.take(5)} • ${roundName.take(10).uppercase()}",
+            640f,
+            29f,
+            vsPaint
+        )
 
         val scorePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
-            textSize = 30f
+            textSize = 31f
             typeface = Typeface.DEFAULT_BOLD
             textAlign = Paint.Align.CENTER
         }
@@ -196,13 +207,14 @@ class BurnInCameraView(
                 color = when {
                     flash.contains("WICKET", ignoreCase = true) || flash.contains("HAT-TRICK", ignoreCase = true) -> Color.rgb(220, 38, 38)
                     flash.contains("SIX", ignoreCase = true) -> Color.rgb(217, 119, 6)
+                    flash.contains("PAUSED", ignoreCase = true) -> Color.rgb(71, 85, 105)
                     else -> Color.rgb(22, 163, 106)
                 }
             }
             canvas.drawRoundRect(centerRect, 14f, 14f, flashBg)
-            canvas.drawText(flash.uppercase().take(12), 640f, 58f, scorePaint)
+            canvas.drawText(flash.uppercase().take(14), 640f, 64f, scorePaint)
         } else {
-            canvas.drawText("$score  $overs", 640f, 64f, scorePaint)
+            canvas.drawText("$score  $overs", 640f, 68f, scorePaint)
         }
 
         // Left batters / crease text
@@ -213,30 +225,44 @@ class BurnInCameraView(
         }
         val subDarkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.rgb(71, 85, 105)
-            textSize = 16f
+            textSize = 15f
             typeface = Typeface.DEFAULT_BOLD
         }
-        val creaseParts = crease.split("•").map { it.trim() }
-        val battersLine = creaseParts.getOrNull(0)?.take(28) ?: roundName
-        val bowlerLine = creaseParts.getOrNull(1)?.take(26) ?: crr
-        canvas.drawText(battersLine, 154f, 40f, darkTextPaint)
-        canvas.drawText("$crr${if (proj.isNotEmpty()) " • $proj" else ""}".take(30), 154f, 66f, subDarkPaint)
+        val creaseParts = crease.split("|").map { it.trim() }
+        val battersLine = creaseParts.getOrNull(0)?.take(30) ?: roundName
+        val bowlerLine = creaseParts.getOrNull(1)?.take(28) ?: crr
+        canvas.drawText(battersLine, 154f, 44f, darkTextPaint)
+        val leftSub = if (proj.isNotEmpty()) "$crr • $proj" else crr
+        canvas.drawText(leftSub.take(32), 154f, 74f, subDarkPaint)
 
-        // Right bowler & status
-        canvas.drawText(bowlerLine, 836f, 40f, darkTextPaint)
-        canvas.drawText(roundName.uppercase().take(22), 836f, 66f, subDarkPaint)
+        // Right bowler & recent balls
+        canvas.drawText(bowlerLine, 836f, 44f, darkTextPaint)
+        val rightSub = if (recentBalls.isNotEmpty()) "Last: $recentBalls" else roundName.uppercase()
+        canvas.drawText(rightSub.take(30), 836f, 74f, subDarkPaint)
 
-        // Create fresh filter & setFilter() so RootEncoder GL thread immediately binds the updated texture
+        // Update OpenGL texture cleanly and release the older bitmap after GL upload
+        val oldBmp = previousBitmap
+        previousBitmap = bmp
         try {
             val nextFilter = ImageObjectFilterRender()
             nextFilter.setImage(bmp)
-            nextFilter.setScale(100f, 9f)
+            nextFilter.setAlpha(1f)
+            nextFilter.setScale(100f, 10f)
             nextFilter.setPosition(TranslateTo.BOTTOM)
             rtmpCamera2.glInterface.setFilter(nextFilter)
             imageFilter = nextFilter
             overlayUpdateCount += 1
         } catch (_: Exception) {
             imageFilter?.setImage(bmp)
+            imageFilter?.setAlpha(1f)
+        }
+        if (oldBmp != null && oldBmp !== bmp && !oldBmp.isRecycled) {
+            mainHandler.postDelayed({
+                try {
+                    if (!oldBmp.isRecycled) oldBmp.recycle()
+                } catch (_: Exception) {
+                }
+            }, 600)
         }
     }
 
@@ -257,12 +283,13 @@ class BurnInCameraView(
                 val safeH = if (width >= height) height else width
                 maxVideoBitrate = bitrate.coerceIn(1000000, 4500000)
                 currentVideoBitrate = maxVideoBitrate
-                var videoOk = rtmpCamera2.prepareVideo(safeW, safeH, 30, maxVideoBitrate, 0)
+                val safeRotation = if (rotation in listOf(0, 90, 180, 270)) rotation else 0
+                var videoOk = rtmpCamera2.prepareVideo(safeW, safeH, 30, maxVideoBitrate, safeRotation)
                 activeResLabel = "${safeH}p"
                 if (!videoOk && safeW > 1280) {
                     maxVideoBitrate = 2500000
                     currentVideoBitrate = 2500000
-                    videoOk = rtmpCamera2.prepareVideo(1280, 720, 30, maxVideoBitrate, 0)
+                    videoOk = rtmpCamera2.prepareVideo(1280, 720, 30, maxVideoBitrate, safeRotation)
                     activeResLabel = "720p"
                 }
                 // 48kHz Stereo AAC-LC with fallback to 44.1kHz Mono; hardware AEC/NS disabled to avoid buffer drift
@@ -275,10 +302,10 @@ class BurnInCameraView(
                 if (videoOk && audioOk) {
                     val fullUrl = if (rtmpUrl.endsWith("/")) "$rtmpUrl$streamKey" else "$rtmpUrl/$streamKey"
                     BroadcastForegroundService.start(context, (lastScoreArgs["teams"] as? String) ?: "CricketMitra Live")
-                    rtmpCamera2.startStream(fullUrl)
                     lastScoreSignature = ""
-                    attachScoreFilter()
+                    if (imageFilter == null) attachScoreFilter()
                     renderScoreBitmap()
+                    rtmpCamera2.startStream(fullUrl)
                     result.success(mapOf("resolution" to activeResLabel, "audio" to activeAudioLabel))
                 } else {
                     result.error("PREPARE_FAILED", "Could not prepare video/audio encoder", null)
@@ -345,7 +372,8 @@ class BurnInCameraView(
             }
             "setOverlayVisible" -> {
                 overlayVisible = call.argument<Boolean>("visible") ?: true
-                renderScoreBitmap()
+                lastScoreSignature = ""
+                mainHandler.post { renderScoreBitmap() }
                 result.success(true)
             }
             else -> result.notImplemented()
