@@ -307,13 +307,15 @@ export default async function TournamentDetailPage({
           governance={tournament.prize_details as any}
         />
 
-        {/* Section: Points Table */}
-        <div className="space-y-4">
-          <h2 className="text-2xl font-black text-[#102D24]">
-            Tournament Standings
-          </h2>
-          <PointsTable standings={standings} tournamentName={tournament.name} />
-        </div>
+        {/* Section: Points Table (League / Group formats only — hidden for pure Knockout tournaments) */}
+        {tournament.format !== 'knockout' && (
+          <div className="space-y-4">
+            <h2 className="text-2xl font-black text-[#102D24]">
+              Tournament Standings
+            </h2>
+            <PointsTable standings={standings} tournamentName={tournament.name} />
+          </div>
+        )}
 
         {/* Section: Free Orange Cap, Purple Cap & MVP Leaderboard */}
         <TournamentLeaderboardSection players={players} tournamentName={tournament.name} />
@@ -321,31 +323,61 @@ export default async function TournamentDetailPage({
         {/* Section: Read-Only Knockout Bracket Tree (for Knockout Tournaments) */}
         {tournament.format === 'knockout' && tournamentMatches.length > 0 && (
           <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
-            <h2 className="text-xl font-black text-[#102D24] flex items-center gap-2">
-              <Trophy size={20} className="text-[#F4B942]" />
-              <span>Knockout Bracket Tree</span>
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-xl font-black text-[#102D24] flex items-center gap-2">
+                <Trophy size={20} className="text-[#F4B942]" />
+                <span>Knockout Bracket Tree</span>
+              </h2>
+              <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
+                Single Elimination • No Points Table
+              </span>
+            </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {tournamentMatches.map((km, idx) => (
-                <Link
-                  key={km.id}
-                  href={`/match/${km.id}`}
-                  className="p-4 rounded-2xl bg-[#F4F7F5] border border-slate-200 hover:border-[#16A36A] transition-colors space-y-1.5"
-                >
-                  <div className="flex items-center justify-between text-[10px] font-black uppercase text-slate-500">
-                    <span>Match #{km.match_number || idx + 1}</span>
-                    <span className={km.status === 'completed' ? 'text-emerald-700' : 'text-amber-600'}>
-                      {km.status.replace('_', ' ')}
-                    </span>
-                  </div>
-                  <div className="text-sm font-black text-[#102D24]">
-                    {km.team_a_name} <span className="text-slate-400">vs</span> {km.team_b_name}
-                  </div>
-                  {km.win_margin && (
-                    <div className="text-xs font-bold text-[#16A36A]">{km.win_margin}</div>
-                  )}
-                </Link>
-              ))}
+              {tournamentMatches.map((km, idx) => {
+                const winnerName =
+                  km.winner_team_id === km.team_a_id
+                    ? km.team_a_name
+                    : km.winner_team_id === km.team_b_id
+                    ? km.team_b_name
+                    : null;
+                return (
+                  <Link
+                    key={km.id}
+                    href={`/match/${km.id}`}
+                    className="p-4 rounded-2xl bg-[#F4F7F5] border border-slate-200 hover:border-[#16A36A] transition-colors space-y-1.5"
+                  >
+                    <div className="flex items-center justify-between gap-2 text-[10px] font-black uppercase text-slate-500">
+                      <span className="truncate">{km.round_name || `Match #${km.match_number || idx + 1}`}</span>
+                      <span className={`shrink-0 ${
+                        km.status === 'completed'
+                          ? 'text-emerald-700'
+                          : km.status === 'in_progress'
+                          ? 'text-red-600'
+                          : 'text-amber-600'
+                      }`}>
+                        {km.status === 'in_progress' ? '● LIVE' : km.status.replace('_', ' ')}
+                      </span>
+                    </div>
+                    <div className="text-sm font-black text-[#102D24] flex flex-wrap items-center gap-1">
+                      <span className={winnerName === km.team_a_name ? 'text-[#16A36A]' : ''}>
+                        {km.team_a_name}
+                      </span>
+                      <span className="text-slate-400 font-normal text-xs">vs</span>
+                      <span className={winnerName === km.team_b_name ? 'text-[#16A36A]' : ''}>
+                        {km.team_b_name}
+                      </span>
+                    </div>
+                    {winnerName && (
+                      <div className="text-xs font-extrabold text-[#16A36A]">
+                        Winner: {winnerName}{km.win_margin ? ` • ${km.win_margin}` : ''}
+                      </div>
+                    )}
+                    {!winnerName && km.win_margin && (
+                      <div className="text-xs font-bold text-slate-600">{km.win_margin}</div>
+                    )}
+                  </Link>
+                );
+              })}
             </div>
           </div>
         )}
