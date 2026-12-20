@@ -71,6 +71,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
   // Ground Scorer inline state
   bool _showScorerForm = false;
   bool _savingScorer = false;
+  String? _sTournamentId;
   final _sNameCtrl = TextEditingController();
   final _sEmailCtrl = TextEditingController();
   final _sPassCtrl = TextEditingController();
@@ -926,7 +927,19 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
           ),
           const SizedBox(height: 12),
           ..._tournaments.map(
-            (t) => Card(
+            (t) {
+              final tMatchScorerIds = _matches
+                  .where((m) => m.tournamentId == t.id && m.scorerId.isNotEmpty)
+                  .map((m) => m.scorerId)
+                  .toSet();
+              final tScorers = _accounts.where((a) {
+                if (a.role != 'scorer') return false;
+                if (a.username.toLowerCase() == AuthService.instance.user.username.toLowerCase()) return false;
+                final matchesTournamentName = a.tournamentName.trim().isNotEmpty &&
+                    a.tournamentName.trim().toLowerCase() == t.name.trim().toLowerCase();
+                return matchesTournamentName || tMatchScorerIds.contains(a.id);
+              }).toList();
+              return Card(
               margin: const EdgeInsets.only(bottom: 10),
               child: Padding(
                 padding: const EdgeInsets.all(14),
@@ -947,6 +960,41 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                     Text(
                       '1st: ₹${t.prizeFirst} • 2nd: ₹${t.prizeSecond}${t.trophySummary.isNotEmpty ? ' • 🏆 ${t.trophySummary}' : ''}',
                       style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.emeraldDark),
+                    ),
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: tScorers.isNotEmpty ? const Color(0xFFECFDF5) : const Color(0xFFFEF3C7),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: tScorers.isNotEmpty ? const Color(0xFFA7F3D0) : const Color(0xFFFCD34D),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            tScorers.isNotEmpty ? Icons.assignment_ind_rounded : Icons.person_off_outlined,
+                            size: 14,
+                            color: tScorers.isNotEmpty ? AppColors.emeraldDark : const Color(0xFF92400E),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              tScorers.isNotEmpty
+                                  ? 'Scorer: ${tScorers.map((s) => '${s.name} (${s.assignedMatch})').join(', ')}'
+                                  : 'No Scorer Assigned — open Scorers from menu to add',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: tScorers.isNotEmpty ? AppColors.emeraldDark : const Color(0xFF92400E),
+                              ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                     const SizedBox(height: 8),
                     Row(
@@ -1021,7 +1069,8 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                   ],
                 ),
               ),
-            ),
+            );
+            },
           ),
         ],
       ),
@@ -1883,6 +1932,19 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                     const SizedBox(height: 8),
                     TextField(controller: _sPhoneCtrl, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'WhatsApp / Mobile')),
                     const SizedBox(height: 10),
+                    if (_tournaments.isNotEmpty) ...[
+                      DropdownButtonFormField<String>(
+                        value: _tournaments.any((t) => t.id == _sTournamentId) ? _sTournamentId : _tournaments.first.id,
+                        decoration: const InputDecoration(labelText: 'Assigned Tournament *'),
+                        items: _tournaments
+                            .map((t) => DropdownMenuItem(value: t.id, child: Text(t.name, overflow: TextOverflow.ellipsis)))
+                            .toList(),
+                        onChanged: (v) {
+                          if (v != null) setState(() => _sTournamentId = v);
+                        },
+                      ),
+                      const SizedBox(height: 10),
+                    ],
                     DropdownButtonFormField<String>(
                       value: fixtureChoices.contains(_sFixture) ? _sFixture : 'All Tournament Matches',
                       decoration: const InputDecoration(labelText: 'Assigned Fixture'),
@@ -1897,12 +1959,18 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                           ? null
                           : () async {
                               setState(() => _savingScorer = true);
+                              final selectedTournament = _tournaments.isEmpty
+                                  ? null
+                                  : _tournaments.firstWhere(
+                                      (t) => t.id == _sTournamentId,
+                                      orElse: () => _tournaments.first,
+                                    );
                               final res = await SupabaseService.instance.createScorerAccount(
                                 name: _sNameCtrl.text,
                                 email: _sEmailCtrl.text,
                                 password: _sPassCtrl.text,
                                 phone: _sPhoneCtrl.text,
-                                tournamentName: _tournaments.isNotEmpty ? _tournaments.first.name : '',
+                                tournamentName: selectedTournament?.name ?? '',
                                 assignedMatch: _sFixture,
                               );
                               if (!mounted) return;

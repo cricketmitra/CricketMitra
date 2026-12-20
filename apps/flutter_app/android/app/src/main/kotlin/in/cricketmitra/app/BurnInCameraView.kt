@@ -54,6 +54,7 @@ class BurnInCameraView(
     private var streamPaused = false
     private var previewStarted = false
     private var isPortraitMode = false
+    private var currentFacing: CameraHelper.Facing = CameraHelper.Facing.BACK
     private var lastScoreArgs: Map<String, Any?> = emptyMap()
 
     init {
@@ -73,6 +74,7 @@ class BurnInCameraView(
     }
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+        if (width <= 0 || height <= 0) return
         val nextPortrait = height > width
         if (!previewStarted || nextPortrait != isPortraitMode) {
             isPortraitMode = nextPortrait
@@ -86,14 +88,24 @@ class BurnInCameraView(
         }
     }
 
+    private fun computePreviewRotation(): Int {
+        val sensorRot = CameraHelper.getCameraOrientation(context)
+        return if (isPortraitMode) {
+            if (sensorRot == 270) 270 else 90
+        } else {
+            if (sensorRot == 180) 180 else 0
+        }
+    }
+
     private fun startCameraPreview() {
         try {
             if (rtmpCamera2.isStreaming) return
             if (rtmpCamera2.isOnPreview) rtmpCamera2.stopPreview()
-            val rot = CameraHelper.getCameraOrientation(context)
-            val prevW = if (isPortraitMode) 720 else 1280
-            val prevH = if (isPortraitMode) 1280 else 720
-            rtmpCamera2.startPreview(CameraHelper.Facing.BACK, prevW, prevH, rot)
+            // CRITICAL: RootEncoder Camera2 ALWAYS expects landscape sensor dimensions (1280x720)
+            // and applies rotation internally. Passing (720, 1280) with rotation=90 double-swaps
+            // the feed sideways and produces huge black bars in both portrait and landscape.
+            val rot = computePreviewRotation()
+            rtmpCamera2.startPreview(currentFacing, 1280, 720, rot)
             previewStarted = true
             lastScoreSignature = ""
             attachScoreFilter()
@@ -113,7 +125,7 @@ class BurnInCameraView(
         }
     }
 
-    private fun overlayScaleHeight(): Float = if (isPortraitMode) 13.5f else 10f
+    private fun overlayScaleHeight(): Float = if (isPortraitMode) 11.5f else 10f
 
     private fun attachScoreFilter() {
         try {
@@ -392,26 +404,29 @@ class BurnInCameraView(
                     isPortraitMode = portrait
                     val shortSide = minOf(width, height)
                     val longSide = maxOf(width, height)
-                    val safeW = if (portrait) shortSide else longSide
-                    val safeH = if (portrait) longSide else shortSide
+                    // CRITICAL: Always pass landscape sensor dimensions (longSide x shortSide) to
+                    // RootEncoder prepareVideo(). When encoderRot is 90/270, RootEncoder rotates the
+                    // frame upright AND outputs true portrait (shortSide x longSide) to YouTube RTMP.
                     maxVideoBitrate = bitrate.coerceIn(1000000, 4500000)
                     currentVideoBitrate = maxVideoBitrate
-                    val safeRotation = if (rotation in listOf(0, 90, 180, 270)) rotation else CameraHelper.getCameraOrientation(context)
+                    val encoderRot = if (portrait) {
+                        if (rotation == 270) 270 else 90
+                    } else {
+                        if (rotation == 180) 180 else 0
+                    }
 
                     var videoOk = try {
-                        rtmpCamera2.prepareVideo(safeW, safeH, 30, maxVideoBitrate, safeRotation)
+                        rtmpCamera2.prepareVideo(longSide, shortSide, 30, maxVideoBitrate, encoderRot)
                     } catch (_: Exception) {
                         false
                     }
-                    activeResLabel = if (portrait) "${safeW}p-9:16" else "${safeH}p-16:9"
+                    activeResLabel = if (portrait) "${shortSide}p-9:16" else "${shortSide}p-16:9"
 
                     if (!videoOk) {
                         maxVideoBitrate = 2000000
                         currentVideoBitrate = 2000000
-                        val fbW = if (portrait) 720 else 1280
-                        val fbH = if (portrait) 1280 else 720
                         videoOk = try {
-                            rtmpCamera2.prepareVideo(fbW, fbH, 30, maxVideoBitrate, 0)
+                            rtmpCamera2.prepareVideo(1280, 720, 30, maxVideoBitrate, encoderRot)
                         } catch (_: Exception) {
                             false
                         }
@@ -420,10 +435,8 @@ class BurnInCameraView(
                     if (!videoOk) {
                         maxVideoBitrate = 1200000
                         currentVideoBitrate = 1200000
-                        val sdW = if (portrait) 480 else 854
-                        val sdH = if (portrait) 854 else 480
                         videoOk = try {
-                            rtmpCamera2.prepareVideo(sdW, sdH, 24, maxVideoBitrate, 0)
+                            rtmpCamera2.prepareVideo(854, 480, 24, maxVideoBitrate, encoderRot)
                         } catch (_: Exception) {
                             false
                         }
@@ -508,6 +521,11 @@ class BurnInCameraView(
             "switchCamera" -> {
                 try {
                     rtmpCamera2.switchCamera()
+                    currentFacing = if (currentFacing == CameraHelper.Facing.BACK) {
+                        CameraHelper.Facing.FRONT
+                    } else {
+                        CameraHelper.Facing.BACK
+                    }
                     result.success(true)
                 } catch (e: Exception) {
                     result.error("SWITCH_FAILED", e.message, null)
