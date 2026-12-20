@@ -167,7 +167,7 @@ class _AppShellState extends State<AppShell> {
     'admin_audit': 'Audit Log',
     'admin_settings': 'Platform Settings',
     'admin_email_templates': 'Email Templates',
-    'org_overview': 'Organizer Overview',
+    'org_overview': 'Dashboard',
     'org_tournaments': 'Tournaments',
     'org_approvals': 'Team Approvals',
     'org_matches': 'Match Schedule',
@@ -262,7 +262,7 @@ class _AppShellState extends State<AppShell> {
     if (canonical == 'organizer') {
       switch (section) {
         case AppSection.overview:
-          return const _NavTarget(icon: Icons.dashboard_outlined, activeIcon: Icons.dashboard_rounded, label: 'Overview', route: 'org_overview', section: AppSection.overview);
+          return const _NavTarget(icon: Icons.dashboard_outlined, activeIcon: Icons.dashboard_rounded, label: 'Dashboard', route: 'org_overview', section: AppSection.overview);
         case AppSection.tournaments:
           return const _NavTarget(icon: Icons.emoji_events_outlined, activeIcon: Icons.emoji_events_rounded, label: 'Tournaments', route: 'org_tournaments', section: AppSection.tournaments);
         case AppSection.matches:
@@ -843,7 +843,7 @@ class _AppShellState extends State<AppShell> {
                     }
                   },
                 )),
-            if (role == UserRole.admin || role == UserRole.organizer) ...[
+            if (role == UserRole.admin || role == UserRole.organizer)
               _drawerTile(
                 icon: Icons.person_add_alt_1_outlined,
                 label: 'Scorers',
@@ -853,6 +853,7 @@ class _AppShellState extends State<AppShell> {
                   _openRoute('org_scorers');
                 },
               ),
+            if (role == UserRole.admin)
               _drawerTile(
                 icon: Icons.scoreboard_outlined,
                 label: 'Live Scorer Console',
@@ -862,7 +863,6 @@ class _AppShellState extends State<AppShell> {
                   _openRoute('scorer_console', section: AppSection.assigned);
                 },
               ),
-            ],
             const Divider(color: Colors.white12, height: 16),
             if (role == UserRole.spectator)
               _drawerTile(

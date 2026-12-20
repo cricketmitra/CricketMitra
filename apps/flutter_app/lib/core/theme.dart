@@ -107,6 +107,16 @@ ThemeData buildCricketMitraTheme() {
       surface: AppColors.surface,
     ),
     scaffoldBackgroundColor: AppColors.background,
+    dialogTheme: const DialogThemeData(
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      titleTextStyle: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.w900, fontSize: 17),
+      contentTextStyle: TextStyle(color: AppColors.textPrimary, fontSize: 13),
+    ),
+    bottomSheetTheme: const BottomSheetThemeData(
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+    ),
     appBarTheme: const AppBarTheme(
       backgroundColor: AppColors.emeraldDark,
       foregroundColor: Colors.white,

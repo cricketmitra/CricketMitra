@@ -62,6 +62,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
   bool _needsNewBatter = false;
   String _pendingBatterSlot = 'striker';
   String? _lastCompletedOverBowler;
+  final Set<String> _quotaOverrideBowlers = {};
   final Map<String, List<String>> _manualTeamPlayers = {};
   final Set<String> _playingXI = {};
   final List<String> _recentBalls = [];
@@ -640,7 +641,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     };
   }
 
-  bool _selectBowler(String newName, {bool enforceRules = true}) {
+  bool _selectBowler(String newName, {bool enforceRules = true, bool allowOverQuota = false}) {
     final trimmed = newName.trim();
     if (_isPlaceholderPlayer(trimmed)) return false;
     final prev = _bowlerStats[trimmed];
@@ -651,18 +652,22 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
         trimmed.toLowerCase() == _lastCompletedOverBowler!.toLowerCase();
     final overJustEnded = _needsNewBowler || (_balls > 0 && _balls % 6 == 0);
 
+    // Consecutive overs are strictly blocked — 1-over gap is mandatory.
     if (enforceRules && overJustEnded && isLastBowler) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('$trimmed bowled the previous over. Consecutive overs are not allowed — select a different bowler.'),
+          content: Text('$trimmed bowled the previous over. A 1-over gap is required — select a different bowler.'),
         ),
       );
       return false;
     }
-    if (enforceRules && bowledOvers >= maxPerBowler) {
+    if (enforceRules &&
+        bowledOvers >= maxPerBowler &&
+        !allowOverQuota &&
+        !_quotaOverrideBowlers.contains(trimmed.toLowerCase())) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('$trimmed has already completed $bowledOvers/$maxPerBowler overs. Select a different bowler.'),
+          content: Text('$trimmed has already completed $bowledOvers/$maxPerBowler overs. Select from the bowler list to confirm override.'),
         ),
       );
       return false;
@@ -670,6 +675,9 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
 
     _saveCurrentBowlerStats();
     setState(() {
+      if (allowOverQuota) {
+        _quotaOverrideBowlers.add(trimmed.toLowerCase());
+      }
       _bowlerCtrl.text = trimmed;
       _needsNewBowler = false;
       if (!isLastBowler) {
@@ -848,40 +856,61 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                 final maxPerBowler = _effectiveMaxOversPerBowler;
                 final bowledOvers = (bStat?['balls'] ?? 0) ~/ 6;
                 final maxReached = isBowler && bowledOvers >= maxPerBowler;
-                final blocked = isLastBowler || maxReached;
+                final statusColor = isLastBowler
+                    ? AppColors.danger
+                    : (maxReached ? AppColors.warning : AppColors.emerald);
                 final bSub = bStat != null
-                    ? '${_formatOvers(bStat['balls'] ?? 0)} Ov • ${bStat['runs'] ?? 0} R • ${bStat['wickets'] ?? 0} W${isLastBowler ? ' • Bowled Last Over (Blocked)' : ''}${maxReached ? ' • Limit Full ($maxPerBowler Ov)' : ''}'
-                    : (isLastBowler ? 'Bowled Last Over (Cannot bowl consecutive)' : null);
+                    ? '${_formatOvers(bStat['balls'] ?? 0)} Ov • ${bStat['runs'] ?? 0} R • ${bStat['wickets'] ?? 0} W${isLastBowler ? ' • Bowled Last Over (1-over gap required)' : ''}${maxReached && !isLastBowler ? ' • Quota Full ($bowledOvers/$maxPerBowler Ov)' : ''}'
+                    : (isLastBowler ? 'Bowled Last Over (1-over gap required)' : null);
                 return ListTile(
                   dense: true,
                   leading: Icon(
                     isBowler ? Icons.sports_baseball_outlined : Icons.person_outline,
-                    color: blocked ? AppColors.danger : AppColors.emerald,
+                    color: statusColor,
                   ),
                   title: Text(
                     n,
                     style: TextStyle(
                       fontWeight: FontWeight.w700,
-                      color: blocked ? AppColors.textMuted : null,
+                      color: isLastBowler ? AppColors.textMuted : null,
                     ),
                   ),
-                  subtitle: bSub != null ? Text(bSub, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: blocked ? AppColors.danger : AppColors.emerald)) : null,
+                  subtitle: bSub != null ? Text(bSub, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: statusColor)) : null,
                   onTap: () async {
                     if (isLastBowler) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('$n bowled the last over. Select a different bowler or + Add New.')),
+                        SnackBar(content: Text('$n bowled the last over. A 1-over gap is required — select a different bowler.')),
                       );
                       return;
                     }
+                    bool allowOverQuota = false;
                     if (maxReached) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('$n has reached the $maxPerBowler-over limit. Select another bowler or change Bowler Rule.')),
+                      final confirmed = await showDialog<bool>(
+                        context: context,
+                        builder: (dCtx) => AlertDialog(
+                          title: const Text('Bowler Quota Reached'),
+                          content: Text(
+                            '$n has already bowled $bowledOvers/$maxPerBowler overs (quota complete).\n\nDo you still want to let $n bowl this over?',
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(dCtx, false),
+                              child: const Text('Cancel'),
+                            ),
+                            ElevatedButton(
+                              style: ElevatedButton.styleFrom(backgroundColor: AppColors.warning),
+                              onPressed: () => Navigator.pop(dCtx, true),
+                              child: const Text('Allow Anyway'),
+                            ),
+                          ],
+                        ),
                       );
-                      return;
+                      if (confirmed != true) return;
+                      allowOverQuota = true;
                     }
                     if (ctx.mounted) Navigator.pop(ctx);
                     if (isBowler) {
-                      _selectBowler(n);
+                      _selectBowler(n, allowOverQuota: allowOverQuota);
                     } else {
                       setState(() {
                         ctrl.text = n;
@@ -1135,6 +1164,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     }
     if (_active?.id != m.id) {
       _manualTeamPlayers.clear();
+      _quotaOverrideBowlers.clear();
     }
     _pendingEventQueue.clear();
     setState(() {
@@ -1230,14 +1260,19 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       _pickSquadPlayer(_bowlerCtrl, 'Bowler');
       return false;
     }
-    if (_balls > 0 && _balls % 6 == 0 && _bowlerBalls > 0 && _bowlerBalls % 6 == 0) {
+    if (_balls > 0 &&
+        _balls % 6 == 0 &&
+        _lastCompletedOverBowler != null &&
+        _bowlerCtrl.text.trim().toLowerCase() == _lastCompletedOverBowler!.toLowerCase()) {
       _showOverCompleteBowlerPrompt(lastBowlerOverride: _bowlerCtrl.text.trim());
       return false;
     }
-    if ((_bowlerBalls ~/ 6) >= _effectiveMaxOversPerBowler) {
+    final activeBowlerKey = _bowlerCtrl.text.trim().toLowerCase();
+    if ((_bowlerBalls ~/ 6) >= _effectiveMaxOversPerBowler &&
+        !_quotaOverrideBowlers.contains(activeBowlerKey)) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('${_bowlerCtrl.text.trim()} has reached the $_effectiveMaxOversPerBowler-over limit. Select another bowler.'),
+          content: Text('${_bowlerCtrl.text.trim()} has reached the $_effectiveMaxOversPerBowler-over quota. Select bowler again to confirm override.'),
         ),
       );
       _pickSquadPlayer(_bowlerCtrl, 'Bowler');
@@ -1717,6 +1752,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     final lastBowler = _isPlaceholderPlayer(rawLast) ? 'Previous Bowler' : rawLast;
     setState(() {
       _needsNewBowler = true;
+      _quotaOverrideBowlers.clear();
       if (!_isPlaceholderPlayer(rawLast)) {
         _lastCompletedOverBowler = rawLast;
       }

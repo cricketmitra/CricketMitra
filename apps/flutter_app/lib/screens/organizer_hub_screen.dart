@@ -320,20 +320,33 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlg) => AlertDialog(
-          title: const Text('Edit Tournament', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (bannerUrl != null && bannerUrl!.isNotEmpty)
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: Image.network(bannerUrl!, height: 96, width: double.infinity, fit: BoxFit.cover),
-                  ),
-                const SizedBox(height: 6),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+          contentPadding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+          actionsPadding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+          title: const Text('Edit Tournament', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
+          content: SizedBox(
+            width: 340,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (bannerUrl != null && bannerUrl!.isNotEmpty)
+                    Container(
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF0E241C),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: adaptiveBorder(ctx)),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: AspectRatio(
+                        aspectRatio: 16 / 9,
+                        child: Image.network(bannerUrl!, fit: BoxFit.contain),
+                      ),
+                    ),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
                     onPressed: uploadingBanner
                         ? null
                         : () async {
@@ -357,27 +370,90 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                             });
                             if (!up.ok) _snack(up.error ?? 'Banner upload failed');
                           },
-                    icon: Icon(uploadingBanner ? Icons.hourglass_top : Icons.add_photo_alternate_outlined, size: 16),
+                    icon: Icon(uploadingBanner ? Icons.hourglass_top : Icons.add_photo_alternate_outlined, size: 17),
                     label: Text(uploadingBanner
                         ? 'Uploading Banner...'
                         : (bannerUrl != null && bannerUrl!.isNotEmpty ? 'Change Tournament Banner' : 'Add Tournament Banner')),
                   ),
-                ),
-                const SizedBox(height: 8),
-                TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Tournament Name')),
-                const SizedBox(height: 8),
-                TextField(controller: venueCtrl, decoration: const InputDecoration(labelText: 'Venue')),
-                const SizedBox(height: 8),
-                TextField(controller: oversCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Overs')),
-                const SizedBox(height: 8),
-                TextField(controller: feeCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Entry Fee (₹)')),
-                const SizedBox(height: 8),
-                TextField(controller: p1Ctrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: '1st Prize (₹)')),
-                const SizedBox(height: 8),
-                TextField(controller: p2Ctrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: '2nd Prize (₹)')),
-                const SizedBox(height: 8),
-                TextField(controller: trophyCtrl, decoration: const InputDecoration(labelText: 'Trophy & Awards Details')),
-              ],
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: nameCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Tournament Name *',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: venueCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Venue *',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: oversCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                            labelText: 'Overs',
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextField(
+                          controller: feeCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                            labelText: 'Entry Fee (₹)',
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: p1Ctrl,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                            labelText: '1st Prize (₹)',
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextField(
+                          controller: p2Ctrl,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                            labelText: '2nd Prize (₹)',
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: trophyCtrl,
+                    maxLines: 2,
+                    decoration: const InputDecoration(
+                      labelText: 'Trophy & Awards Details',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           actions: [
@@ -1119,30 +1195,87 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                       context: context,
                       builder: (ctx) => StatefulBuilder(
                         builder: (ctx2, setD) => AlertDialog(
-                          title: const Text('Add Team (Host Direct)', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
-                          content: SingleChildScrollView(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Text('No Captain Email/Password required — team is approved directly without creating a Captain login ID.', style: TextStyle(fontSize: 11, color: AppColors.textMuted)),
-                                const SizedBox(height: 8),
-                                DropdownButtonFormField<String>(
-                                  value: tid,
-                                  decoration: const InputDecoration(labelText: 'Tournament'),
-                                  items: _tournaments.map((t) => DropdownMenuItem(value: t.id, child: Text(t.name, overflow: TextOverflow.ellipsis))).toList(),
-                                  onChanged: (v) => setD(() => tid = v ?? tid),
-                                ),
-                                const SizedBox(height: 8),
-                                TextField(controller: tNameCtrl, decoration: const InputDecoration(labelText: 'Team Name *')),
-                                const SizedBox(height: 8),
-                                TextField(controller: cNameCtrl, decoration: const InputDecoration(labelText: 'Captain Name *')),
-                                const SizedBox(height: 8),
-                                TextField(controller: cPhoneCtrl, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Captain Mobile (Optional)')),
-                                const SizedBox(height: 8),
-                                TextField(controller: cityCtrl, decoration: const InputDecoration(labelText: 'City / Locality')),
-                                const SizedBox(height: 8),
-                                TextField(controller: feeCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Entry Fee Paid (₹)')),
-                              ],
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                          titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+                          contentPadding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+                          actionsPadding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                          title: const Text('Add Team (Host Direct)', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
+                          content: SizedBox(
+                            width: 340,
+                            child: SingleChildScrollView(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                    decoration: BoxDecoration(
+                                      color: Theme.of(ctx2).brightness == Brightness.dark
+                                          ? const Color(0xFF132D23)
+                                          : AppColors.emeraldLight,
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(color: adaptiveBorder(ctx2)),
+                                    ),
+                                    child: Text(
+                                      'No Captain Email/Password required — team is approved directly without creating a Captain login ID.',
+                                      style: TextStyle(fontSize: 11, height: 1.35, color: adaptiveMuted(ctx2)),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 16),
+                                  DropdownButtonFormField<String>(
+                                    value: tid,
+                                    isExpanded: true,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Tournament *',
+                                      border: OutlineInputBorder(),
+                                    ),
+                                    items: _tournaments.map((t) => DropdownMenuItem(value: t.id, child: Text(t.name, overflow: TextOverflow.ellipsis))).toList(),
+                                    onChanged: (v) => setD(() => tid = v ?? tid),
+                                  ),
+                                  const SizedBox(height: 14),
+                                  TextField(
+                                    controller: tNameCtrl,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Team Name *',
+                                      border: OutlineInputBorder(),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 14),
+                                  TextField(
+                                    controller: cNameCtrl,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Captain Name *',
+                                      border: OutlineInputBorder(),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 14),
+                                  TextField(
+                                    controller: cPhoneCtrl,
+                                    keyboardType: TextInputType.phone,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Captain Mobile (Optional)',
+                                      border: OutlineInputBorder(),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 14),
+                                  TextField(
+                                    controller: cityCtrl,
+                                    decoration: const InputDecoration(
+                                      labelText: 'City / Locality',
+                                      border: OutlineInputBorder(),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 14),
+                                  TextField(
+                                    controller: feeCtrl,
+                                    keyboardType: TextInputType.number,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Entry Fee Paid (₹)',
+                                      border: OutlineInputBorder(),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                           actions: [
