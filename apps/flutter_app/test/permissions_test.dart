@@ -18,18 +18,18 @@ void main() {
         AppSection.overview,
         AppSection.tournaments,
         AppSection.matches,
-        AppSection.organizers,
-        AppSection.users,
         AppSection.teams,
         AppSection.players,
-        AppSection.registrations,
+        AppSection.users,
+        AppSection.organizers,
         AppSection.finance,
         AppSection.reports,
         AppSection.alerts,
         AppSection.audit,
         AppSection.settings,
       ]);
-      expect(canAccessAppSection(UserRole.organizer, AppSection.fixtures), isTrue);
+      expect(canAccessAppSection(UserRole.organizer, AppSection.matches), isTrue);
+      expect(canAccessAppSection(UserRole.organizer, AppSection.teams), isTrue);
       expect(canAccessAppSection(UserRole.organizer, AppSection.audit), isFalse);
       expect(canAccessAppSection(UserRole.scorer, AppSection.assigned), isTrue);
       expect(canAccessAppSection(UserRole.scorer, AppSection.settings), isFalse);
