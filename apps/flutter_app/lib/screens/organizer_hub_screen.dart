@@ -1879,7 +1879,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                     const SizedBox(height: 8),
                     TextField(controller: _sEmailCtrl, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Scorer Email ID *')),
                     const SizedBox(height: 8),
-                    TextField(controller: _sPassCtrl, obscureText: true, decoration: const InputDecoration(labelText: 'Password (min 6 chars) *')),
+                    TextField(controller: _sPassCtrl, obscureText: true, decoration: const InputDecoration(labelText: 'Password (min 8 chars) *')),
                     const SizedBox(height: 8),
                     TextField(controller: _sPhoneCtrl, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'WhatsApp / Mobile')),
                     const SizedBox(height: 10),
@@ -1942,7 +1942,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                       children: [
                         OutlinedButton(
                           onPressed: () {
-                            final msg = 'CricketMitra Scorer Login\nID: ${s.username}\nAssigned: ${s.assignedMatch}\nPortal: https://cricketmitra.vercel.app/login';
+                            final msg = 'CricketMitra Scorer Access\nLogin ID: ${s.username}\nAssigned: ${s.assignedMatch}\nDownload Android App: https://cricketmitra.vercel.app/download';
                             launchUrl(Uri.parse('https://wa.me/?text=${Uri.encodeComponent(msg)}'), mode: LaunchMode.externalApplication);
                           },
                           child: const Text('WhatsApp'),

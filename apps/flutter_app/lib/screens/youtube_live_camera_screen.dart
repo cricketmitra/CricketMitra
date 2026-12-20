@@ -44,9 +44,13 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
   bool _muted = false;
   bool _lanternOn = false;
   bool _isLandscape = true;
-  bool _is1080p = true;
+  bool _is1080p = false;
   bool _realtimeConnected = false;
-  String _telemetryText = '1080p';
+  String _telemetryText = '720p';
+  int _innings = 1;
+  int? _targetRuns;
+  String _recentBallsText = '';
+  bool _hasInitialBurnSync = false;
   bool _showScoreOverlay = true;
   bool _dndActive = false;
   bool _uploadingThumb = false;
@@ -277,49 +281,62 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
   Future<void> _pushScoreToBurnIn() async {
     final m = _liveMatch;
     final crr = _crrText(m);
-    final proj = m.balls > 0 ? 'Proj ${(m.runs / (m.balls / 6.0) * m.overs).round()}' : '';
+    final maxBalls = (m.overs > 0 ? m.overs : 10) * 6;
+    final proj = _innings == 1 && m.balls > 0
+        ? 'Proj ${(m.runs / (m.balls / 6.0) * m.overs).round()}'
+        : '';
+    String chase = '';
+    if (_innings >= 2 && _targetRuns != null && _targetRuns! > 0) {
+      final need = (_targetRuns! - m.runs).clamp(0, 999);
+      final left = (maxBalls - m.balls).clamp(0, 999);
+      final rrr = left > 0 ? ((need * 6.0) / left).toStringAsFixed(2) : '0.00';
+      chase = need == 0 ? 'CHASED!' : 'NEED $need IN $left • RRR $rrr';
+    }
     final runsDelta = m.runs - _lastBurnRuns;
     final wktDelta = m.wickets - _lastBurnWickets;
-    if (wktDelta > 0) {
-      _consecutiveBurnWickets += wktDelta;
-    } else if (m.balls != _lastBurnBalls) {
-      _consecutiveBurnWickets = 0;
+    final ballsDelta = m.balls - _lastBurnBalls;
+    if (_hasInitialBurnSync) {
+      if (wktDelta > 0) {
+        _consecutiveBurnWickets += wktDelta;
+      } else if (ballsDelta > 0) {
+        _consecutiveBurnWickets = 0;
+      }
     }
     String flash = '';
-    if (wktDelta > 0) {
-      flash = _consecutiveBurnWickets >= 3 ? 'HAT-TRICK!' : 'WICKET!';
-    } else if (runsDelta == 6) {
-      flash = 'SIX! 6';
-    } else if (runsDelta == 4) {
-      flash = 'FOUR! 4';
+    if (_hasInitialBurnSync) {
+      if (wktDelta > 0) {
+        flash = _consecutiveBurnWickets >= 3 ? 'HAT-TRICK!' : 'WICKET!';
+      } else if (ballsDelta >= 0 && ballsDelta <= 1 && runsDelta == 6) {
+        flash = 'SIX! 6';
+      } else if (ballsDelta >= 0 && ballsDelta <= 1 && runsDelta == 4) {
+        flash = 'FOUR! 4';
+      }
     }
+    _hasInitialBurnSync = true;
     _lastBurnRuns = m.runs;
     _lastBurnWickets = m.wickets;
     _lastBurnBalls = m.balls;
     final isPp = m.balls < (m.overs <= 10 ? 18 : 36);
     final roundTag = '${m.roundName.isNotEmpty ? m.roundName : 'LIVE'}${isPp ? ' • P1' : ''}';
+    final payload = {
+      'round': roundTag,
+      'teams': '${m.teamAName} vs ${m.teamBName}',
+      'score': '${m.runs}/${m.wickets}',
+      'overs': '(${m.oversFormatted}/${m.overs} ov)',
+      'crr': 'CRR $crr',
+      'proj': proj,
+      'chase': chase,
+      'recentBalls': _recentBallsText,
+      'crease': '${m.strikerName}* $_sRuns($_sBalls) • ${m.nonStrikerName} $_nsRuns($_nsBalls)  |  ${m.bowlerName} $_bWkts-$_bRuns',
+      'flash': flash,
+    };
     try {
-      await _cameraChannel.invokeMethod('updateScoreboard', {
-        'round': roundTag,
-        'teams': '${m.teamAName} vs ${m.teamBName}',
-        'score': '${m.runs}/${m.wickets}',
-        'overs': '(${m.oversFormatted}/${m.overs} ov)',
-        'crr': 'CRR $crr',
-        'proj': proj,
-        'crease': '${m.strikerName}* $_sRuns($_sBalls) • ${m.nonStrikerName} $_nsRuns($_nsBalls)  |  ${m.bowlerName} $_bWkts-$_bRuns',
-        'flash': flash,
-      });
+      await _cameraChannel.invokeMethod('updateScoreboard', payload);
       if (flash.isNotEmpty) {
         Future.delayed(const Duration(seconds: 3), () {
           if (!mounted) return;
           _cameraChannel.invokeMethod('updateScoreboard', {
-            'round': roundTag,
-            'teams': '${m.teamAName} vs ${m.teamBName}',
-            'score': '${m.runs}/${m.wickets}',
-            'overs': '(${m.oversFormatted}/${m.overs} ov)',
-            'crr': 'CRR $crr',
-            'proj': proj,
-            'crease': '${m.strikerName}* $_sRuns($_sBalls) • ${m.nonStrikerName} $_nsRuns($_nsBalls)  |  ${m.bowlerName} $_bWkts-$_bRuns',
+            ...payload,
             'flash': '',
           }).catchError((_) {});
         });
@@ -429,6 +446,13 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
       _nsBalls = pInt(nsObj?['balls']);
       _bWkts = pInt(bObj?['wickets']);
       _bRuns = pInt(bObj?['runs_conceded'] ?? bObj?['runs']);
+      _innings = pInt(raw['innings']) > 0 ? pInt(raw['innings']) : 1;
+      final tVal = pInt(raw['target_runs']);
+      _targetRuns = tVal > 0 ? tVal : null;
+      final rb = raw['recent_balls'];
+      if (rb is List) {
+        _recentBallsText = rb.take(6).map((e) => e.toString().replaceAll('0', '•')).join(' ');
+      }
     }
     await _pushScoreToBurnIn();
   }

@@ -220,9 +220,9 @@ export async function POST(req: Request) {
         body: JSON.stringify({
           snippet: { title: `${fullTitle} Stream`.slice(0, 95) },
           cdn: {
-            frameRate: '30fps',
+            frameRate: 'variable',
             ingestionType: 'rtmp',
-            resolution: '1080p',
+            resolution: 'variable',
           },
         }),
       }

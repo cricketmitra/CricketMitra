@@ -127,6 +127,7 @@ export async function POST(req: NextRequest) {
         return authError(req, 400, 'Invalid organizer id');
       }
 
+      const assignedMatch = String(body.assignedMatch || '').trim().slice(0, 120);
       const res = await fetch(
         `${cfg.url}/rest/v1/organizer_managed_accounts?select=${SAFE_COLUMNS}`,
         {
@@ -141,7 +142,7 @@ export async function POST(req: NextRequest) {
             password: await hashPasswordSha256(password),
             phone,
             tournament_name: tournamentName,
-            assigned_match: role === 'scorer' ? 'Live Scorer' : 'Official',
+            assigned_match: assignedMatch || (role === 'scorer' ? 'Live Scorer' : 'Official'),
             status: 'active',
           }),
         }
