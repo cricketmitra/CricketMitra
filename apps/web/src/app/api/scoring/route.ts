@@ -87,8 +87,17 @@ async function loadMatch(cfg: { url: string; key: string }, id: string): Promise
   };
 }
 
-function canScoreMatch(session: { role: string; sub: string }, match: MatchRow): boolean {
+async function canScoreMatch(
+  cfg: { url: string; key: string },
+  session: { role: string; sub: string; username: string },
+  match: MatchRow
+): Promise<boolean> {
   if (session.role === 'admin') return true;
+  if (session.role === 'organizer' && match.tournament_id) {
+    if (await canManageTournament(cfg, session as any, String(match.tournament_id))) {
+      return true;
+    }
+  }
   // Scorers must be explicitly assigned to the match. Unassigned matches fail closed.
   return canPerformAction(session.role, 'score_ball', {
     actorId: session.sub,
@@ -459,7 +468,7 @@ export async function POST(req: Request) {
     if (!match) {
       return NextResponse.json({ success: false, error: 'Match not found' }, { status: 404 });
     }
-    if (!canScoreMatch(session, match)) {
+    if (!(await canScoreMatch(cfg, session, match))) {
       return NextResponse.json({ success: false, error: 'You are not assigned to this match' }, { status: 403 });
     }
     const lockableActions = new Set(['save_snapshot', 'record_toss', 'record_event', 'delete_last_event']);

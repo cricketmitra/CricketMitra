@@ -354,7 +354,7 @@ class BurnInCameraView(
                     if (!oldBmp.isRecycled) oldBmp.recycle()
                 } catch (_: Exception) {
                 }
-            }, 600)
+            }, 2000)
         }
     }
 
@@ -369,52 +369,104 @@ class BurnInCameraView(
                 result.success(true)
             }
             "startStream" -> {
-                val rtmpUrl = call.argument<String>("rtmpUrl") ?: ""
-                val streamKey = call.argument<String>("streamKey") ?: ""
-                val width = call.argument<Int>("width") ?: 1280
-                val height = call.argument<Int>("height") ?: 720
-                val bitrate = call.argument<Int>("bitrate") ?: 2800000
-                val portrait = call.argument<Boolean>("portrait") ?: isPortraitMode
-                val rotation = call.argument<Int>("rotation") ?: CameraHelper.getCameraOrientation(context)
-                if (rtmpUrl.isEmpty() || streamKey.isEmpty()) {
-                    result.error("INVALID_ARGS", "Missing RTMP URL or Stream Key", null)
-                    return
-                }
-                isPortraitMode = portrait
-                val shortSide = minOf(width, height)
-                val longSide = maxOf(width, height)
-                val safeW = if (portrait) shortSide else longSide
-                val safeH = if (portrait) longSide else shortSide
-                maxVideoBitrate = bitrate.coerceIn(1000000, 4500000)
-                currentVideoBitrate = maxVideoBitrate
-                val safeRotation = if (rotation in listOf(0, 90, 180, 270)) rotation else CameraHelper.getCameraOrientation(context)
-                var videoOk = rtmpCamera2.prepareVideo(safeW, safeH, 30, maxVideoBitrate, safeRotation)
-                activeResLabel = if (portrait) "${safeW}p-9:16" else "${safeH}p-16:9"
-                if (!videoOk && longSide > 1280) {
-                    maxVideoBitrate = 2500000
-                    currentVideoBitrate = 2500000
-                    val fbW = if (portrait) 720 else 1280
-                    val fbH = if (portrait) 1280 else 720
-                    videoOk = rtmpCamera2.prepareVideo(fbW, fbH, 30, maxVideoBitrate, safeRotation)
-                    activeResLabel = if (portrait) "720p-9:16" else "720p-16:9"
-                }
-                // 48kHz Stereo AAC-LC with fallback to 44.1kHz Mono; hardware AEC/NS disabled to avoid buffer drift
-                var audioOk = rtmpCamera2.prepareAudio(128000, 48000, true, false, false)
-                activeAudioLabel = "48kHz Stereo"
-                if (!audioOk) {
-                    audioOk = rtmpCamera2.prepareAudio(96000, 44100, false, false, false)
-                    activeAudioLabel = "44.1kHz Mono"
-                }
-                if (videoOk && audioOk) {
-                    val fullUrl = if (rtmpUrl.endsWith("/")) "$rtmpUrl$streamKey" else "$rtmpUrl/$streamKey"
-                    BroadcastForegroundService.start(context, (lastScoreArgs["teams"] as? String) ?: "CricketMitra Live")
-                    lastScoreSignature = ""
-                    if (imageFilter == null) attachScoreFilter()
-                    renderScoreBitmap()
-                    rtmpCamera2.startStream(fullUrl)
-                    result.success(mapOf("resolution" to activeResLabel, "audio" to activeAudioLabel))
-                } else {
-                    result.error("PREPARE_FAILED", "Could not prepare video/audio encoder", null)
+                try {
+                    if (!surfaceReady) {
+                        result.error("SURFACE_NOT_READY", "Camera preview is still initializing. Wait a moment and tap LIVE again.", null)
+                        return
+                    }
+                    if (rtmpCamera2.isStreaming) {
+                        result.success(mapOf("resolution" to activeResLabel, "audio" to activeAudioLabel))
+                        return
+                    }
+                    val rtmpUrl = call.argument<String>("rtmpUrl") ?: ""
+                    val streamKey = call.argument<String>("streamKey") ?: ""
+                    val width = call.argument<Int>("width") ?: 1280
+                    val height = call.argument<Int>("height") ?: 720
+                    val bitrate = call.argument<Int>("bitrate") ?: 2500000
+                    val portrait = call.argument<Boolean>("portrait") ?: isPortraitMode
+                    val rotation = call.argument<Int>("rotation") ?: CameraHelper.getCameraOrientation(context)
+                    if (rtmpUrl.isEmpty() || streamKey.isEmpty()) {
+                        result.error("INVALID_ARGS", "Missing RTMP URL or Stream Key", null)
+                        return
+                    }
+                    isPortraitMode = portrait
+                    val shortSide = minOf(width, height)
+                    val longSide = maxOf(width, height)
+                    val safeW = if (portrait) shortSide else longSide
+                    val safeH = if (portrait) longSide else shortSide
+                    maxVideoBitrate = bitrate.coerceIn(1000000, 4500000)
+                    currentVideoBitrate = maxVideoBitrate
+                    val safeRotation = if (rotation in listOf(0, 90, 180, 270)) rotation else CameraHelper.getCameraOrientation(context)
+
+                    var videoOk = try {
+                        rtmpCamera2.prepareVideo(safeW, safeH, 30, maxVideoBitrate, safeRotation)
+                    } catch (_: Exception) {
+                        false
+                    }
+                    activeResLabel = if (portrait) "${safeW}p-9:16" else "${safeH}p-16:9"
+
+                    if (!videoOk) {
+                        maxVideoBitrate = 2000000
+                        currentVideoBitrate = 2000000
+                        val fbW = if (portrait) 720 else 1280
+                        val fbH = if (portrait) 1280 else 720
+                        videoOk = try {
+                            rtmpCamera2.prepareVideo(fbW, fbH, 30, maxVideoBitrate, 0)
+                        } catch (_: Exception) {
+                            false
+                        }
+                        activeResLabel = if (portrait) "720p-9:16" else "720p-16:9"
+                    }
+                    if (!videoOk) {
+                        maxVideoBitrate = 1200000
+                        currentVideoBitrate = 1200000
+                        val sdW = if (portrait) 480 else 854
+                        val sdH = if (portrait) 854 else 480
+                        videoOk = try {
+                            rtmpCamera2.prepareVideo(sdW, sdH, 24, maxVideoBitrate, 0)
+                        } catch (_: Exception) {
+                            false
+                        }
+                        activeResLabel = if (portrait) "480p-9:16" else "480p-16:9"
+                    }
+
+                    // 48kHz Stereo AAC-LC with fallback to 44.1kHz Mono; hardware AEC/NS disabled to avoid buffer drift
+                    var audioOk = try {
+                        rtmpCamera2.prepareAudio(128000, 48000, true, false, false)
+                    } catch (_: Exception) {
+                        false
+                    }
+                    activeAudioLabel = "48kHz Stereo"
+                    if (!audioOk) {
+                        audioOk = try {
+                            rtmpCamera2.prepareAudio(96000, 44100, false, false, false)
+                        } catch (_: Exception) {
+                            false
+                        }
+                        activeAudioLabel = "44.1kHz Mono"
+                    }
+
+                    if (videoOk && audioOk) {
+                        val fullUrl = if (rtmpUrl.endsWith("/")) "$rtmpUrl$streamKey" else "$rtmpUrl/$streamKey"
+                        try {
+                            BroadcastForegroundService.start(context, (lastScoreArgs["teams"] as? String) ?: "CricketMitra Live")
+                        } catch (_: Exception) {
+                        }
+                        rtmpCamera2.startStream(fullUrl)
+                        mainHandler.post {
+                            try {
+                                lastScoreSignature = ""
+                                if (imageFilter == null) attachScoreFilter()
+                                renderScoreBitmap()
+                            } catch (_: Exception) {
+                            }
+                        }
+                        result.success(mapOf("resolution" to activeResLabel, "audio" to activeAudioLabel))
+                    } else {
+                        result.error("PREPARE_FAILED", "Could not prepare video/audio encoder (video=$videoOk, audio=$audioOk). Check camera/mic permissions.", null)
+                    }
+                } catch (e: Exception) {
+                    result.error("STREAM_ERROR", e.message ?: "Live stream failed to start safely.", null)
                 }
             }
             "pauseStream" -> {

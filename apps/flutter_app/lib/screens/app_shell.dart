@@ -843,7 +843,16 @@ class _AppShellState extends State<AppShell> {
                     }
                   },
                 )),
-            if (role == UserRole.admin || role == UserRole.organizer)
+            if (role == UserRole.admin || role == UserRole.organizer) ...[
+              _drawerTile(
+                icon: Icons.person_add_alt_1_outlined,
+                label: 'Scorers',
+                selected: _activeRoute == 'org_scorers',
+                onTap: () {
+                  Navigator.pop(context);
+                  _openRoute('org_scorers');
+                },
+              ),
               _drawerTile(
                 icon: Icons.scoreboard_outlined,
                 label: 'Live Scorer Console',
@@ -853,6 +862,7 @@ class _AppShellState extends State<AppShell> {
                   _openRoute('scorer_console', section: AppSection.assigned);
                 },
               ),
+            ],
             const Divider(color: Colors.white12, height: 16),
             if (role == UserRole.spectator)
               _drawerTile(
