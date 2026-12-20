@@ -959,7 +959,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                     const SizedBox(height: 4),
                     Text(
                       '1st: ₹${t.prizeFirst} • 2nd: ₹${t.prizeSecond}${t.trophySummary.isNotEmpty ? ' • 🏆 ${t.trophySummary}' : ''}',
-                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.emeraldDark),
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: adaptiveHeading(context)),
                     ),
                     const SizedBox(height: 6),
                     Container(

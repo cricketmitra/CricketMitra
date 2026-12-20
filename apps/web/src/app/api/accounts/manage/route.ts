@@ -74,7 +74,37 @@ export async function GET(req: NextRequest) {
     );
     if (!res.ok) return authError(req, 502, await readSupabaseError(res, 'accounts/manage GET'));
     const accounts = await res.json();
-    return NextResponse.json({ success: true, accounts }, { headers: { ...cors(req), 'Cache-Control': 'no-store' } });
+    // Also recover any legacy scorers linked directly to the organizer's owned tournaments
+    // (where organizer_id may have been null on older records).
+    let merged = Array.isArray(accounts) ? accounts : [];
+    if (session.role === 'organizer') {
+      const tRes = await fetch(
+        `${cfg.url}/rest/v1/tournaments?select=id,name&owner_account_id=eq.${encodeURIComponent(session.sub)}&archived_at=is.null`,
+        { headers: adminHeaders(cfg), cache: 'no-store' }
+      );
+      if (tRes.ok) {
+        const owned = (await tRes.json()) as Array<{ id?: string; name?: string }>;
+        const tIds = owned.map((t) => String(t.id || '')).filter((id) => UUID_RE.test(id));
+        if (tIds.length > 0) {
+          const extraRes = await fetch(
+            `${cfg.url}/rest/v1/organizer_managed_accounts?select=${SAFE_COLUMNS}&archived_at=is.null&role=eq.scorer&tournament_id=in.(${tIds.map((id) => encodeURIComponent(id)).join(',')})&order=created_at.desc`,
+            { headers: adminHeaders(cfg), cache: 'no-store' }
+          );
+          if (extraRes.ok) {
+            const extra = (await extraRes.json()) as Array<{ id?: string }>;
+            const seen = new Set(merged.map((a: any) => String(a?.id || '')));
+            for (const row of Array.isArray(extra) ? extra : []) {
+              const rid = String(row?.id || '');
+              if (rid && !seen.has(rid)) {
+                merged.push(row);
+                seen.add(rid);
+              }
+            }
+          }
+        }
+      }
+    }
+    return NextResponse.json({ success: true, accounts: merged }, { headers: { ...cors(req), 'Cache-Control': 'no-store' } });
   } catch (err: unknown) {
     return serverError('accounts/manage GET', err);
   }

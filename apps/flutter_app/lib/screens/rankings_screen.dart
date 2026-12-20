@@ -256,7 +256,7 @@ class _RankingsScreenState extends State<RankingsScreen> {
                                   ),
                                   trailing: Text(
                                     _tab == 0 ? '${p.runs} Runs' : '${p.wickets} Wkts',
-                                    style: const TextStyle(fontWeight: FontWeight.w900, color: AppColors.emeraldDark),
+                                    style: TextStyle(fontWeight: FontWeight.w900, color: adaptiveHeading(context)),
                                   ),
                                 ),
                               );

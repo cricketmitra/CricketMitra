@@ -33,7 +33,7 @@ class YouTubeLiveCameraScreen extends StatefulWidget {
   State<YouTubeLiveCameraScreen> createState() => _YouTubeLiveCameraScreenState();
 }
 
-class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
+class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with WidgetsBindingObserver {
   static const _broadcastChannel = MethodChannel('in.cricketmitra.app/broadcast');
   static const _cameraChannel = MethodChannel('in.cricketmitra.app/burnin_camera');
 
@@ -72,6 +72,7 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
   String _netLabel = 'Checking Net...';
   bool _netGood = true;
 
+  bool _interruptedByCallOrBackground = false;
   late MatchModel _liveMatch;
   final ValueNotifier<int> _elapsedNotifier = ValueNotifier<int>(0);
   Timer? _scoreTimer;
@@ -83,6 +84,7 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _liveMatch = widget.match;
     _lastBurnRuns = _liveMatch.runs;
     _lastBurnWickets = _liveMatch.wickets;
@@ -372,31 +374,42 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
     }
   }
 
-  Future<void> _applyLandscapeMode(bool landscape) async {
-    if (_streaming) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Stop stream before switching between Portrait and Landscape.')),
-        );
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!_streaming) return;
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.inactive) {
+      if (!_interruptedByCallOrBackground) {
+        _interruptedByCallOrBackground = true;
+        if (!_muted) {
+          _cameraChannel.invokeMethod('setMuted', {'muted': true}).catchError((_) {});
+        }
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Audio paused temporarily due to call/background. Return to resume.')),
+          );
+        }
       }
-      return;
+    } else if (state == AppLifecycleState.resumed) {
+      if (_interruptedByCallOrBackground) {
+        _interruptedByCallOrBackground = false;
+        if (!_muted && !_paused) {
+          _cameraChannel.invokeMethod('setMuted', {'muted': false}).catchError((_) {});
+        }
+      }
     }
+  }
+
+  Future<void> _applyLandscapeMode(bool landscape) async {
+    // Landscape-only broadcast policy: always lock to Landscape Left / Right.
     await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-    if (landscape) {
-      await SystemChrome.setPreferredOrientations([
-        DeviceOrientation.landscapeLeft,
-        DeviceOrientation.landscapeRight,
-      ]);
-    } else {
-      await SystemChrome.setPreferredOrientations([
-        DeviceOrientation.portraitUp,
-        DeviceOrientation.portraitDown,
-      ]);
-    }
+    await SystemChrome.setPreferredOrientations([
+      DeviceOrientation.landscapeLeft,
+      DeviceOrientation.landscapeRight,
+    ]);
     try {
-      await _cameraChannel.invokeMethod('setOrientationMode', {'portrait': !landscape});
+      await _cameraChannel.invokeMethod('setOrientationMode', {'portrait': false});
     } catch (_) {}
-    if (mounted) setState(() => _isLandscape = landscape);
+    if (mounted) setState(() => _isLandscape = true);
   }
 
   Future<void> _setKeepScreenOn(bool enabled) async {
@@ -499,10 +512,10 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
       final res = await _cameraChannel.invokeMethod('startStream', {
         'rtmpUrl': widget.rtmpUrl,
         'streamKey': widget.streamKey,
-        'width': _isLandscape ? (_is1080p ? 1920 : 1280) : (_is1080p ? 1080 : 720),
-        'height': _isLandscape ? (_is1080p ? 1080 : 720) : (_is1080p ? 1920 : 1280),
-        'bitrate': _is1080p ? 3800000 : 2500000,
-        'portrait': !_isLandscape,
+        'width': _is1080p ? 1920 : 1280,
+        'height': _is1080p ? 1080 : 720,
+        'bitrate': _is1080p ? 3500000 : 2500000,
+        'portrait': false,
       });
       if (res is Map && mounted) {
         setState(() => _telemetryText = '${res['resolution'] ?? '1080p'} • ${res['audio'] ?? '48kHz'}');
@@ -659,6 +672,7 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _cameraChannel.setMethodCallHandler(null);
     _scoreTimer?.cancel();
     _durationTimer?.cancel();
@@ -825,12 +839,6 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
                     ),
                     const SizedBox(width: 6),
                     _topIconBtn(
-                      icon: _isLandscape ? Icons.screen_rotation_rounded : Icons.stay_current_landscape_rounded,
-                      tooltip: _isLandscape ? 'Switch to Portrait' : 'Switch to Landscape',
-                      onTap: () => _applyLandscapeMode(!_isLandscape),
-                    ),
-                    const SizedBox(width: 6),
-                    _topIconBtn(
                       icon: _uploadingThumb ? Icons.hourglass_top_rounded : Icons.image_rounded,
                       tooltip: 'Set YouTube Thumbnail',
                       onTap: _uploadingThumb ? null : _pickAndUploadThumbnail,
@@ -874,6 +882,34 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> {
                       style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800),
                     ),
                     const SizedBox(width: 4),
+                  ],
+                ),
+              ),
+            ),
+
+          // Rotate instruction if device is physically held upright (Landscape-only mode)
+          if (MediaQuery.of(context).orientation == Orientation.portrait)
+            Positioned.fill(
+              child: Container(
+                color: Colors.black.withValues(alpha: 0.88),
+                alignment: Alignment.center,
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: const [
+                    Icon(Icons.screen_rotation_rounded, color: AppColors.gold, size: 54),
+                    SizedBox(height: 14),
+                    Text(
+                      'Rotate Phone to Landscape',
+                      style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900),
+                      textAlign: TextAlign.center,
+                    ),
+                    SizedBox(height: 6),
+                    Text(
+                      'CricketMitra Live Studio broadcasts in 16:9 Landscape only for proper YouTube Live playback and scoreboard overlay.',
+                      style: TextStyle(color: Colors.white70, fontSize: 12),
+                      textAlign: TextAlign.center,
+                    ),
                   ],
                 ),
               ),

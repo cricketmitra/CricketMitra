@@ -82,7 +82,7 @@ class _LiveScreenState extends State<LiveScreen> {
                   onPressed: () => Share.share(
                     '${m.teamAName} vs ${m.teamBName}\nScore: ${m.runs}/${m.wickets} (${m.oversFormatted} ov)\nVenue: ${m.venue}\nLive on CricketMitra: https://cricketmitra.vercel.app/live',
                   ),
-                  icon: const Icon(Icons.share_outlined, color: AppColors.emeraldDark),
+                  icon: Icon(Icons.share_outlined, color: adaptiveHeading(context)),
                 ),
               ],
             ),

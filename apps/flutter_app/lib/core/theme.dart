@@ -189,6 +189,23 @@ ThemeData buildCricketMitraDarkTheme() {
     ),
     scaffoldBackgroundColor: const Color(0xFF07140F),
     dividerColor: const Color(0xFF1E4438),
+    textTheme: ThemeData.dark().textTheme.apply(
+      bodyColor: const Color(0xFFE5EFEA),
+      displayColor: Colors.white,
+    ),
+    dropdownMenuTheme: const DropdownMenuThemeData(
+      menuStyle: MenuStyle(
+        backgroundColor: WidgetStatePropertyAll(Color(0xFF0E241C)),
+      ),
+    ),
+    popupMenuTheme: const PopupMenuThemeData(
+      color: Color(0xFF0E241C),
+      textStyle: TextStyle(color: Colors.white),
+    ),
+    snackBarTheme: const SnackBarThemeData(
+      backgroundColor: Color(0xFF102D24),
+      contentTextStyle: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+    ),
     bottomSheetTheme: const BottomSheetThemeData(
       backgroundColor: Color(0xFF0E241C),
       surfaceTintColor: Colors.transparent,
@@ -196,6 +213,8 @@ ThemeData buildCricketMitraDarkTheme() {
     dialogTheme: const DialogThemeData(
       backgroundColor: Color(0xFF0E241C),
       surfaceTintColor: Colors.transparent,
+      titleTextStyle: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 17),
+      contentTextStyle: TextStyle(color: Color(0xFFD5E3DD), fontSize: 13),
     ),
     listTileTheme: const ListTileThemeData(
       textColor: Colors.white,
@@ -225,6 +244,9 @@ ThemeData buildCricketMitraDarkTheme() {
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: const Color(0xFF102D24),
+      labelStyle: const TextStyle(color: Color(0xFFA7B8B1), fontWeight: FontWeight.w600),
+      floatingLabelStyle: const TextStyle(color: AppColors.gold, fontWeight: FontWeight.w700),
+      hintStyle: const TextStyle(color: Color(0xFF7D948B)),
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),

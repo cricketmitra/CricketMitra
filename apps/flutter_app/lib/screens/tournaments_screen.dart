@@ -291,7 +291,7 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
                     Expanded(
                       child: Text(
                         isAdmin ? 'Admin Edit Tournament' : 'Edit Tournament',
-                        style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18, color: AppColors.emeraldDark),
+                        style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18, color: adaptiveHeading(context)),
                       ),
                     ),
                     IconButton(onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.close)),
@@ -739,7 +739,7 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
               Expanded(
                 child: Text(
                   'Join ${t.name}',
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.emeraldDark),
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: adaptiveHeading(context)),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
@@ -822,7 +822,7 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
                               children: [
                                 Text(
                                   'Scan QR or Pay ₹${t.entryFee} via UPI',
-                                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: AppColors.emeraldDark),
+                                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: adaptiveHeading(context)),
                                 ),
                                 const SizedBox(height: 8),
                                 Container(
@@ -833,7 +833,7 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
                                 const SizedBox(height: 8),
                                 Text(
                                   'Organizer UPI: $vpa',
-                                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.emeraldDark),
+                                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: adaptiveHeading(context)),
                                 ),
                                 const SizedBox(height: 8),
                                 OutlinedButton.icon(

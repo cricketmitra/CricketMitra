@@ -503,7 +503,7 @@ class _HomeScreenState extends State<HomeScreen> {
             Card(
               color: AppColors.emeraldLight,
               child: ListTile(
-                leading: const Icon(Icons.scoreboard_rounded, color: AppColors.emeraldDark),
+                leading: Icon(Icons.scoreboard_rounded, color: adaptiveHeading(context)),
                 title: Text(
                   'Score: ${featuredMatches.first.teamAName} vs ${featuredMatches.first.teamBName}',
                   style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13),
