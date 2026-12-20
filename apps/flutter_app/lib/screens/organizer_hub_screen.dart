@@ -554,7 +554,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                         dense: true,
                         leading: const Icon(Icons.groups_rounded, color: AppColors.emerald),
                         title: Text(r.teamName, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
-                        subtitle: Text('Captain: ${r.captainName} • Squad: ${r.squad.length}', style: const TextStyle(fontSize: 11)),
+                        subtitle: Text('Captain: ${r.captainName} • Players: ${r.squad.length}', style: const TextStyle(fontSize: 11)),
                       ),
                     ))
                 .toList();
@@ -1200,28 +1200,6 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Card(
-            margin: const EdgeInsets.only(bottom: 12),
-            child: ListTile(
-              leading: const CircleAvatar(
-                backgroundColor: AppColors.emeraldLight,
-                child: Icon(Icons.groups_rounded, color: AppColors.emerald),
-              ),
-              title: const Text('My Team & Squad (Home Team)', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
-              subtitle: const Text('Add, edit, or remove players in your own team', style: TextStyle(fontSize: 11)),
-              trailing: ElevatedButton(
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => Scaffold(
-                      appBar: AppBar(title: const Text('My Team & Squad')),
-                      body: OrganizerHubScreen(section: 'captain_teams', onOpenScorerMatch: widget.onOpenScorerMatch),
-                    ),
-                  ),
-                ),
-                child: const Text('Manage'),
-              ),
-            ),
-          ),
           ElevatedButton.icon(
             onPressed: _tournaments.isEmpty
                 ? null
@@ -1435,7 +1413,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                                     children: [
                                       Text(r.teamName, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
                                       const SizedBox(height: 2),
-                                      Text('Captain: ${r.captainName} (${r.captainPhone}) • UTR: ${r.utrNumber.isEmpty ? 'Cash' : r.utrNumber}', style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+                                      Text('Captain: ${r.captainName} (${r.captainPhone}) • Players: ${r.squad.length} • UTR: ${r.utrNumber.isEmpty ? 'Cash' : r.utrNumber}', style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
                                     ],
                                   ),
                                 ),
@@ -1468,6 +1446,11 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                                     },
                                     child: const Text('Reject'),
                                   ),
+                                OutlinedButton.icon(
+                                  onPressed: () => _openCaptainSquadManager(r),
+                                  icon: const Icon(Icons.groups_outlined, size: 15),
+                                  label: const Text('Manage Team & Players'),
+                                ),
                                 OutlinedButton.icon(
                                   onPressed: () {
                                     final digits = r.captainPhone.replaceAll(RegExp(r'\D'), '');
@@ -2599,7 +2582,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                   children: [
                     Expanded(
                       child: Text(
-                        'Manage Team & Squad',
+                        'Manage Team & Players',
                         style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: titleColor),
                       ),
                     ),
@@ -2613,7 +2596,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                         final pickedReg = await showDialog<RegistrationModel>(
                           context: ctx,
                           builder: (dCtx) => SimpleDialog(
-                            title: const Text('Import Squad From Team'),
+                            title: const Text('Import Players From Team'),
                             children: otherRegs
                                 .map((ot) => SimpleDialogOption(
                                       onPressed: () => Navigator.pop(dCtx, ot),
@@ -2682,7 +2665,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                 const SizedBox(height: 8),
                 TextField(controller: cityCtrl, decoration: const InputDecoration(labelText: 'City / Village')),
                 const Divider(height: 24),
-                const Text('Add Squad Player (No Player Login Needed)', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
+                const Text('Add Player (No Player Login Needed)', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
                 const SizedBox(height: 8),
                 TextField(controller: pNameCtrl, decoration: const InputDecoration(labelText: 'Player Full Name *')),
                 const SizedBox(height: 8),
@@ -2776,7 +2759,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                     });
                   },
                   icon: const Icon(Icons.person_add_outlined, size: 16),
-                  label: const Text('Add Player to Squad'),
+                  label: const Text('Add Player'),
                 ),
                 const SizedBox(height: 6),
                 OutlinedButton.icon(
@@ -2866,7 +2849,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                     showDialog<void>(
                       context: context,
                       builder: (pCtx) => AlertDialog(
-                        title: const Text('Paste Squad List (1 per line)', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
+                        title: const Text('Paste Players List (1 per line)', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
                         content: TextField(
                           controller: pasteCtrl,
                           maxLines: 6,
@@ -2906,7 +2889,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                     );
                   },
                   icon: const Icon(Icons.content_paste_go_rounded, size: 16),
-                  label: const Text('Paste Squad List'),
+                  label: const Text('Paste Players List'),
                 ),
                 const SizedBox(height: 10),
                 Row(
@@ -3073,10 +3056,10 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                           );
                           if (!ctx.mounted) return;
                           Navigator.pop(ctx);
-                          _snack(ok ? 'Team & Squad synced live!' : 'Could not update squad');
+                          _snack(ok ? 'Team & Players synced live!' : 'Could not update players');
                           if (ok) _load(silent: true);
                         },
-                  child: Text(saving ? 'Saving...' : 'Save Team & Squad'),
+                  child: Text(saving ? 'Saving...' : 'Save Team & Players'),
                 ),
               ],
             ),
@@ -3139,7 +3122,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                           Text('Captain: ${r.captainName} • Paid: ₹${r.amountPaid} • UTR: ${r.utrNumber.isEmpty ? 'Cash' : r.utrNumber}', style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
                           if (r.squad.isNotEmpty) ...[
                             const SizedBox(height: 6),
-                            Text('Squad (${r.squad.length}): ${r.squad.map((p) => p is Map ? (p['name'] ?? '') : p.toString()).join(', ')}', style: const TextStyle(fontSize: 11)),
+                            Text('Players (${r.squad.length}): ${r.squad.map((p) => p is Map ? (p['name'] ?? '') : p.toString()).join(', ')}', style: const TextStyle(fontSize: 11)),
                           ],
                           const SizedBox(height: 10),
                           SizedBox(
@@ -3147,7 +3130,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                             child: ElevatedButton.icon(
                               onPressed: () => _openCaptainSquadManager(r),
                               icon: const Icon(Icons.groups_rounded, size: 16),
-                              label: const Text('Manage Team, Logo & Squad'),
+                              label: const Text('Manage Team, Logo & Players'),
                             ),
                           ),
                           if (user.role == UserRole.admin) ...[
