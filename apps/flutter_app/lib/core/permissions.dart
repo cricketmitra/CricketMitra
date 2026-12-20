@@ -286,7 +286,6 @@ const Map<String, AppSection> _routeSections = {
   'org_matches': AppSection.matches,
   'org_fixtures': AppSection.fixtures,
   'org_scorers': AppSection.matches,
-  'org_teams': AppSection.teams,
   'org_players': AppSection.players,
   'org_points': AppSection.points,
   'org_rules': AppSection.settings,
