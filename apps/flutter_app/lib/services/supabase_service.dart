@@ -1483,6 +1483,65 @@ class SupabaseService {
     return [];
   }
 
+  Future<ActionResult<bool>> createTeam({
+    required String name,
+    String shortName = '',
+    String city = '',
+  }) async {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) {
+      return const ActionResult(ok: false, error: 'Team name is required.');
+    }
+    final short = shortName.trim().isNotEmpty
+        ? shortName.trim().toUpperCase()
+        : trimmed.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).take(3).map((w) => w[0].toUpperCase()).join();
+    final slug = '${trimmed.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-').replaceAll(RegExp(r'^-|-$'), '')}-${DateTime.now().millisecondsSinceEpoch % 10000}';
+    try {
+      final res = await _apiPost('/api/entities/manage', {
+        'entity': 'teams',
+        'action': 'create',
+        'data': {
+          'name': trimmed,
+          'short_name': short,
+          'slug': slug,
+          if (city.trim().isNotEmpty) 'city': city.trim(),
+        },
+      });
+      final ok = res.statusCode < 300;
+      return ActionResult(ok: ok, data: ok, error: ok ? null : _apiError(res, 'Could not add team.'));
+    } catch (_) {
+      return const ActionResult(ok: false, error: 'Network error while adding team.');
+    }
+  }
+
+  Future<ActionResult<bool>> updateTeam(String id, Map<String, dynamic> updates) async {
+    try {
+      final res = await _apiPost('/api/entities/manage', {
+        'entity': 'teams',
+        'action': 'update',
+        'id': id,
+        'data': updates,
+      });
+      final ok = res.statusCode < 300;
+      return ActionResult(ok: ok, data: ok, error: ok ? null : _apiError(res, 'Could not update team.'));
+    } catch (_) {
+      return const ActionResult(ok: false, error: 'Network error while updating team.');
+    }
+  }
+
+  Future<bool> archiveTeam(String id) async {
+    try {
+      final res = await _apiPost('/api/entities/manage', {
+        'entity': 'teams',
+        'action': 'delete',
+        'id': id,
+      });
+      return res.statusCode < 300;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<List<PlayerModel>> fetchPlayers({bool includeArchived = false}) async {
     final token = _sessionToken;
     if (token != null && token.isNotEmpty) {

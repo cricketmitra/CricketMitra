@@ -157,7 +157,6 @@ const Map<String, List<AppSection>> _roleSections = {
   ],
   'team_manager': [
     AppSection.myTeam,
-    AppSection.squad,
     AppSection.fixtures,
     AppSection.playingXi,
     AppSection.scorecard,
@@ -166,7 +165,6 @@ const Map<String, List<AppSection>> _roleSections = {
   ],
   'player': [
     AppSection.myTeam,
-    AppSection.squad,
     AppSection.fixtures,
     AppSection.playingXi,
     AppSection.scorecard,

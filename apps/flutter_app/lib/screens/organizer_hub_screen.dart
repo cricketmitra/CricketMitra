@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../core/permissions.dart';
 import '../core/supabase_config.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
@@ -18,8 +19,9 @@ import 'youtube_live_camera_screen.dart';
 class OrganizerHubScreen extends StatefulWidget {
   final String section; // org_overview | org_tournaments | org_approvals | org_matches | org_scorers | org_rules | org_ledger
   final void Function(MatchModel match)? onOpenScorerMatch;
+  final void Function(String route, {AppSection? section})? onOpenRoute;
 
-  const OrganizerHubScreen({super.key, required this.section, this.onOpenScorerMatch});
+  const OrganizerHubScreen({super.key, required this.section, this.onOpenScorerMatch, this.onOpenRoute});
 
   @override
   State<OrganizerHubScreen> createState() => _OrganizerHubScreenState();
@@ -653,27 +655,44 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
               _kpiCard('Ground Scorers', '$scorers', AppColors.emerald),
             ],
           ),
-          const SizedBox(height: 12),
-          Card(
-            child: ListTile(
-              leading: const CircleAvatar(
-                backgroundColor: AppColors.emeraldLight,
-                child: Icon(Icons.groups_rounded, color: AppColors.emerald),
+          const SizedBox(height: 16),
+          Text('Quick Actions', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: adaptiveHeading(context))),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              ActionChip(
+                avatar: const Icon(Icons.emoji_events_outlined, size: 16),
+                label: const Text('Tournaments'),
+                onPressed: () => widget.onOpenRoute?.call('org_tournaments', section: AppSection.tournaments),
               ),
-              title: const Text('My Team & Squad (Home Team)', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
-              subtitle: const Text('Add, edit, or remove players in your own team', style: TextStyle(fontSize: 11)),
-              trailing: ElevatedButton(
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => Scaffold(
-                      appBar: AppBar(title: const Text('My Team & Squad')),
-                      body: OrganizerHubScreen(section: 'captain_teams', onOpenScorerMatch: widget.onOpenScorerMatch),
-                    ),
-                  ),
-                ),
-                child: const Text('Manage'),
+              ActionChip(
+                avatar: const Icon(Icons.groups_outlined, size: 16),
+                label: const Text('Teams'),
+                onPressed: () => widget.onOpenRoute?.call('org_teams', section: AppSection.teams),
               ),
-            ),
+              ActionChip(
+                avatar: const Icon(Icons.sports_cricket_outlined, size: 16),
+                label: const Text('Matches'),
+                onPressed: () => widget.onOpenRoute?.call('org_matches', section: AppSection.matches),
+              ),
+              ActionChip(
+                avatar: const Icon(Icons.person_add_alt_1_outlined, size: 16),
+                label: const Text('Scorers'),
+                onPressed: () => widget.onOpenRoute?.call('org_scorers'),
+              ),
+              ActionChip(
+                avatar: const Icon(Icons.leaderboard_outlined, size: 16),
+                label: const Text('Points Table'),
+                onPressed: () => widget.onOpenRoute?.call('org_points', section: AppSection.points),
+              ),
+              ActionChip(
+                avatar: const Icon(Icons.settings_outlined, size: 16),
+                label: const Text('Rules & Settings'),
+                onPressed: () => widget.onOpenRoute?.call('org_settings', section: AppSection.settings),
+              ),
+            ],
           ),
         ],
       ),
@@ -1181,6 +1200,28 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          Card(
+            margin: const EdgeInsets.only(bottom: 12),
+            child: ListTile(
+              leading: const CircleAvatar(
+                backgroundColor: AppColors.emeraldLight,
+                child: Icon(Icons.groups_rounded, color: AppColors.emerald),
+              ),
+              title: const Text('My Team & Squad (Home Team)', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+              subtitle: const Text('Add, edit, or remove players in your own team', style: TextStyle(fontSize: 11)),
+              trailing: ElevatedButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => Scaffold(
+                      appBar: AppBar(title: const Text('My Team & Squad')),
+                      body: OrganizerHubScreen(section: 'captain_teams', onOpenScorerMatch: widget.onOpenScorerMatch),
+                    ),
+                  ),
+                ),
+                child: const Text('Manage'),
+              ),
+            ),
+          ),
           ElevatedButton.icon(
             onPressed: _tournaments.isEmpty
                 ? null

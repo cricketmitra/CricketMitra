@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../core/permissions.dart';
 import '../core/supabase_config.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
@@ -15,8 +16,9 @@ import '../widgets/skeleton_loader.dart';
 class AdminHubScreen extends StatefulWidget {
   final String section; // admin_overview | admin_tournaments | admin_users | admin_matches
   final void Function(MatchModel match)? onOpenScorerMatch;
+  final void Function(String route, {AppSection? section})? onOpenRoute;
 
-  const AdminHubScreen({super.key, required this.section, this.onOpenScorerMatch});
+  const AdminHubScreen({super.key, required this.section, this.onOpenScorerMatch, this.onOpenRoute});
 
   @override
   State<AdminHubScreen> createState() => _AdminHubScreenState();
@@ -1122,22 +1124,118 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
     }
 
     if (widget.section == 'admin_teams') {
+      Future<void> openTeamDialog([TeamModel? existing]) async {
+        final nameCtrl = TextEditingController(text: existing?.name ?? '');
+        final shortCtrl = TextEditingController(text: existing?.shortName ?? '');
+        final cityCtrl = TextEditingController(text: existing?.city ?? '');
+        bool saving = false;
+        await showDialog<void>(
+          context: context,
+          builder: (ctx) => StatefulBuilder(
+            builder: (ctx2, setD) => AlertDialog(
+              title: Text(existing == null ? 'Add Team' : 'Edit Team', style: const TextStyle(fontWeight: FontWeight.w900)),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Team Name *')),
+                  const SizedBox(height: 10),
+                  TextField(controller: shortCtrl, decoration: const InputDecoration(labelText: 'Short Name (e.g. CSK)')),
+                  const SizedBox(height: 10),
+                  TextField(controller: cityCtrl, decoration: const InputDecoration(labelText: 'City / Locality')),
+                ],
+              ),
+              actions: [
+                TextButton(onPressed: saving ? null : () => Navigator.pop(ctx), child: const Text('Cancel')),
+                ElevatedButton(
+                  onPressed: saving
+                      ? null
+                      : () async {
+                          final name = nameCtrl.text.trim();
+                          if (name.isEmpty) return;
+                          setD(() => saving = true);
+                          final res = existing == null
+                              ? await SupabaseService.instance.createTeam(
+                                  name: name,
+                                  shortName: shortCtrl.text.trim(),
+                                  city: cityCtrl.text.trim(),
+                                )
+                              : await SupabaseService.instance.updateTeam(existing.id, {
+                                  'name': name,
+                                  if (shortCtrl.text.trim().isNotEmpty) 'short_name': shortCtrl.text.trim().toUpperCase(),
+                                  'city': cityCtrl.text.trim(),
+                                });
+                          if (!ctx.mounted) return;
+                          Navigator.pop(ctx);
+                          if (!mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text(res.ok ? (existing == null ? 'Team added.' : 'Team updated.') : (res.error ?? 'Action failed.'))),
+                          );
+                          if (res.ok) _load();
+                        },
+                  child: Text(saving ? 'Saving...' : 'Save'),
+                ),
+              ],
+            ),
+          ),
+        );
+      }
+
       return _sectionShell(
         'Teams',
-        '${_teams.length} teams. Archived teams are excluded.',
-        _teams.isEmpty
-            ? const [Card(child: Padding(padding: EdgeInsets.all(14), child: Text('No teams yet.', style: TextStyle(fontSize: 12, color: AppColors.textMuted))))]
-            : _teams
-                .map((t) => Card(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      child: ListTile(
-                        dense: true,
-                        leading: const Icon(Icons.groups_outlined, color: AppColors.emerald),
-                        title: Text(t.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
-                        subtitle: Text('${t.shortName} • ${t.city.isEmpty ? '—' : t.city} • ${t.matchesWon} wins', style: const TextStyle(fontSize: 11)),
-                      ),
-                    ))
-                .toList(),
+        '${_teams.length} active teams across the platform. Add, edit or archive teams safely.',
+        [
+          Align(
+            alignment: Alignment.centerLeft,
+            child: ElevatedButton.icon(
+              onPressed: () => openTeamDialog(),
+              icon: const Icon(Icons.add_rounded, size: 18),
+              label: const Text('Add Team'),
+            ),
+          ),
+          const SizedBox(height: 12),
+          if (_teams.isEmpty)
+            const Card(child: Padding(padding: EdgeInsets.all(14), child: Text('No teams yet.', style: TextStyle(fontSize: 12, color: AppColors.textMuted))))
+          else
+            ..._teams.map((t) => Card(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  child: ListTile(
+                    dense: true,
+                    leading: const Icon(Icons.groups_outlined, color: AppColors.emerald),
+                    title: Text(t.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                    subtitle: Text('${t.shortName} • ${t.city.isEmpty ? '—' : t.city} • ${t.matchesWon} wins', style: const TextStyle(fontSize: 11)),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          tooltip: 'Edit Team',
+                          icon: const Icon(Icons.edit_outlined, size: 18),
+                          onPressed: () => openTeamDialog(t),
+                        ),
+                        IconButton(
+                          tooltip: 'Archive Team',
+                          icon: const Icon(Icons.archive_outlined, size: 18, color: AppColors.danger),
+                          onPressed: () async {
+                            final okConfirm = await showConfirmDialog(
+                              context,
+                              title: 'Archive Team?',
+                              message: 'Archive "${t.name}"? Historical matches and scorecards remain intact.',
+                              confirmLabel: 'Archive',
+                              isDanger: true,
+                            );
+                            if (!okConfirm) return;
+                            final ok = await SupabaseService.instance.archiveTeam(t.id);
+                            if (!mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text(ok ? 'Team archived.' : 'Could not archive team.')),
+                            );
+                            if (ok) _load();
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                )),
+        ],
       );
     }
 
@@ -1420,233 +1518,92 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
       );
     }
 
+    Widget kpiTile(String label, String value, Color color, String route, AppSection section) {
+      return Card(
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: () => widget.onOpenRoute?.call(route, section: section),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: adaptiveMuted(context))),
+                const SizedBox(height: 6),
+                Text(value, style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: color)),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Card(
-            child: ListTile(
-              title: const Text('Tournaments', style: TextStyle(fontWeight: FontWeight.w800)),
-              trailing: Text('${_tournaments.length}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: AppColors.emerald)),
-            ),
-          ),
-          const SizedBox(height: 10),
-          Card(
-            child: ListTile(
-              title: const Text('Registered Users & Officials', style: TextStyle(fontWeight: FontWeight.w800)),
-              trailing: Text('${visibleAccounts.length}', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: adaptiveHeading(context))),
-            ),
-          ),
-          const SizedBox(height: 10),
-          Card(
-            child: ListTile(
-              title: const Text('Matches', style: TextStyle(fontWeight: FontWeight.w800)),
-              trailing: Text('${_matches.length}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: AppColors.info)),
-            ),
-          ),
-          const SizedBox(height: 14),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(Icons.live_tv_rounded, color: AppColors.danger, size: 20),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'YouTube Broadcast Channel (Admin)',
-                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: adaptiveHeading(context)),
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: 'Refresh Channel Status',
-                        onPressed: _ytLoading ? null : _loadYouTubeStatus,
-                        icon: const Icon(Icons.refresh_rounded, size: 18),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    _ytLoading
-                        ? 'Checking connected YouTube channel...'
-                        : _ytConnected
-                            ? 'Connected: ${_ytChannelTitle.isNotEmpty ? _ytChannelTitle : "Official YouTube Channel"}'
-                            : 'Not connected. Connect your YouTube channel so Organizers & Admins can go live.',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: _ytConnected
-                          ? (Theme.of(context).brightness == Brightness.dark ? const Color(0xFF6EE7B7) : AppColors.emeraldDark)
-                          : Theme.of(context).textTheme.bodySmall?.color,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(backgroundColor: AppColors.emerald),
-                        onPressed: () => launchUrl(
-                          Uri.parse('${SupabaseConfig.webBaseUrl}/api/youtube/auth'),
-                          mode: LaunchMode.externalApplication,
-                        ),
-                        icon: const Icon(Icons.link_rounded, size: 16),
-                        label: Text(_ytConnected ? 'Switch YouTube Channel' : 'Connect YouTube Channel'),
-                      ),
-                      if (_ytConnected)
-                        OutlinedButton.icon(
-                          onPressed: _ytLoading
-                              ? null
-                              : () async {
-                                  final okConfirm = await showConfirmDialog(
-                                    context,
-                                    title: 'Disconnect YouTube Channel?',
-                                    message: 'Organizers & Admins will not be able to Go Live until you reconnect a YouTube channel.',
-                                    confirmLabel: 'Disconnect',
-                                    isDanger: true,
-                                  );
-                                  if (okConfirm) _disconnectYouTube();
-                                },
-                          icon: const Icon(Icons.link_off_rounded, size: 16, color: AppColors.danger),
-                          label: const Text('Disconnect', style: TextStyle(color: AppColors.danger)),
-                        ),
-                    ],
-                  ),
-                  if (_matches.any((m) => m.status == 'live' && (m.youtubeLiveUrl ?? '').isNotEmpty)) ...[
-                    const SizedBox(height: 10),
-                    const Divider(),
-                    const Text('Active YouTube Live Streams', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 6),
-                    ..._matches
-                        .where((m) => m.status == 'live' && (m.youtubeLiveUrl ?? '').isNotEmpty)
-                        .map((m) => Padding(
-                              padding: const EdgeInsets.only(bottom: 6),
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      '${m.teamAName} vs ${m.teamBName}',
-                                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                  OutlinedButton.icon(
-                                    onPressed: () async {
-                                      final okConfirm = await showConfirmDialog(
-                                        context,
-                                        title: 'Force Stop Live Stream?',
-                                        message: 'Immediately end the YouTube Live broadcast for "${m.teamAName} vs ${m.teamBName}"?',
-                                        confirmLabel: 'Force Stop',
-                                        isDanger: true,
-                                      );
-                                      if (!okConfirm) return;
-                                      await http.post(
-                                        Uri.parse('${SupabaseConfig.webBaseUrl}/api/youtube/stop'),
-                                        headers: SupabaseService.instance.apiHeaders,
-                                        body: jsonEncode({'matchId': m.id, 'stoppedBy': 'admin'}),
-                                      );
-                                      if (!context.mounted) return;
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        SnackBar(content: Text('Force stopped YouTube Live for ${m.teamAName} vs ${m.teamBName}')),
-                                      );
-                                      _load();
-                                    },
-                                    icon: const Icon(Icons.stop_circle_outlined, size: 14, color: AppColors.danger),
-                                    label: const Text('Force Stop', style: TextStyle(fontSize: 11, color: AppColors.danger)),
-                                  ),
-                                ],
-                              ),
-                            )),
-                  ],
-                ],
-              ),
-            ),
+          GridView.count(
+            crossAxisCount: 2,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 10,
+            childAspectRatio: 1.55,
+            children: [
+              kpiTile('Tournaments', '${_tournaments.length}', AppColors.emerald, 'admin_tournaments', AppSection.tournaments),
+              kpiTile('Teams', '${_teams.length}', adaptiveHeading(context), 'admin_teams', AppSection.teams),
+              kpiTile('Matches', '${_matches.length}', AppColors.info, 'admin_matches', AppSection.matches),
+              kpiTile('Players', '${_players.length}', AppColors.gold, 'admin_players', AppSection.players),
+              kpiTile('Users & Roles', '${visibleAccounts.length}', AppColors.emerald, 'admin_users', AppSection.users),
+              kpiTile('Registrations', '${_registrations.length}', AppColors.warning, 'admin_registrations', AppSection.registrations),
+            ],
           ),
           const SizedBox(height: 16),
-          Row(
+          Text('Quick Actions', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: adaptiveHeading(context))),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
             children: [
-              Expanded(
-                child: Text(
-                  'Email Delivery Logs',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: adaptiveHeading(context)),
-                ),
+              ActionChip(
+                avatar: const Icon(Icons.emoji_events_outlined, size: 16),
+                label: const Text('Tournaments'),
+                onPressed: () => widget.onOpenRoute?.call('admin_tournaments', section: AppSection.tournaments),
               ),
-              OutlinedButton.icon(
-                onPressed: () async {
-                  final res = await SupabaseService.instance.sendTestEmail(AuthService.instance.user.username);
-                  if (!context.mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(res.ok ? 'Test email sent to ${AuthService.instance.user.username}!' : (res.error ?? 'Failed')),
-                    ),
-                  );
-                  _load();
-                },
-                icon: const Icon(Icons.mark_email_read_outlined, size: 15),
-                label: const Text('Test Email', style: TextStyle(fontSize: 11)),
+              ActionChip(
+                avatar: const Icon(Icons.groups_outlined, size: 16),
+                label: const Text('Teams'),
+                onPressed: () => widget.onOpenRoute?.call('admin_teams', section: AppSection.teams),
+              ),
+              ActionChip(
+                avatar: const Icon(Icons.sports_cricket_outlined, size: 16),
+                label: const Text('Matches'),
+                onPressed: () => widget.onOpenRoute?.call('admin_matches', section: AppSection.matches),
+              ),
+              ActionChip(
+                avatar: const Icon(Icons.scoreboard_outlined, size: 16),
+                label: const Text('Scoring'),
+                onPressed: () => widget.onOpenRoute?.call('scorer_console', section: AppSection.assigned),
+              ),
+              ActionChip(
+                avatar: const Icon(Icons.manage_accounts_outlined, size: 16),
+                label: const Text('Users & Roles'),
+                onPressed: () => widget.onOpenRoute?.call('admin_users', section: AppSection.users),
+              ),
+              ActionChip(
+                avatar: const Icon(Icons.bar_chart_outlined, size: 16),
+                label: const Text('Reports'),
+                onPressed: () => widget.onOpenRoute?.call('admin_reports', section: AppSection.reports),
+              ),
+              ActionChip(
+                avatar: const Icon(Icons.settings_outlined, size: 16),
+                label: const Text('Settings'),
+                onPressed: () => widget.onOpenRoute?.call('admin_settings', section: AppSection.settings),
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          if (_emailLogs.isEmpty)
-            const Card(
-              child: Padding(
-                padding: EdgeInsets.all(14),
-                child: Text('No email logs recorded yet.', style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
-              ),
-            )
-          else
-            ..._emailLogs.take(10).map((log) {
-              final ok = log['status']?.toString() == 'sent';
-              return Card(
-                margin: const EdgeInsets.only(bottom: 6),
-                child: ListTile(
-                  dense: true,
-                  title: Text(log['subject']?.toString() ?? 'Email', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12), maxLines: 1, overflow: TextOverflow.ellipsis),
-                  subtitle: Text('${log['recipient_email'] ?? ''} • ${log['provider_message_id'] ?? ''}', style: const TextStyle(fontSize: 10), maxLines: 1, overflow: TextOverflow.ellipsis),
-                  trailing: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: ok ? AppColors.emeraldLight : const Color(0xFFFEE2E2),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      (log['status']?.toString() ?? 'sent').toUpperCase(),
-                      style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: ok ? AppColors.emeraldDark : AppColors.danger),
-                    ),
-                  ),
-                ),
-              );
-            }),
-          const SizedBox(height: 16),
-          Text(
-            'Recent Platform Audit Logs',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: adaptiveHeading(context)),
-          ),
-          const SizedBox(height: 8),
-          if (_auditLogs.isEmpty)
-            const Card(
-              child: Padding(
-                padding: EdgeInsets.all(14),
-                child: Text('No audit activity recorded yet.', style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
-              ),
-            )
-          else
-            ..._auditLogs.take(8).map((a) => Card(
-                  margin: const EdgeInsets.only(bottom: 6),
-                  child: ListTile(
-                    dense: true,
-                    leading: const Icon(Icons.history_rounded, size: 18, color: AppColors.emerald),
-                    title: Text(a['action']?.toString() ?? 'ACTION', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
-                    subtitle: Text('${a['entity_type'] ?? ''} • ${a['entity_id'] ?? ''}', style: const TextStyle(fontSize: 10), maxLines: 1, overflow: TextOverflow.ellipsis),
-                  ),
-                )),
         ],
       ),
     );

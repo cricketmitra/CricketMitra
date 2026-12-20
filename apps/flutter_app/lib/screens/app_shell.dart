@@ -181,7 +181,7 @@ class _AppShellState extends State<AppShell> {
     'org_reports': 'Reports',
     'org_alerts': 'Alerts',
     'org_settings': 'Rules & Settings',
-    'captain_teams': 'My Team Entries',
+    'captain_teams': 'Teams',
     'scorer_console': 'Live Scorer',
     'notification_preferences': 'Notification Preferences',
     'public_contact': 'Contact',
@@ -333,9 +333,9 @@ class _AppShellState extends State<AppShell> {
     if (canonical == 'team_manager' || canonical == 'player') {
       switch (section) {
         case AppSection.myTeam:
-          return const _NavTarget(icon: Icons.groups_outlined, activeIcon: Icons.groups_rounded, label: 'My Team', route: 'captain_teams', section: AppSection.myTeam);
+          return const _NavTarget(icon: Icons.groups_outlined, activeIcon: Icons.groups_rounded, label: 'Teams', route: 'captain_teams', section: AppSection.myTeam);
         case AppSection.squad:
-          return const _NavTarget(icon: Icons.playlist_add_check_outlined, activeIcon: Icons.playlist_add_check_rounded, label: 'Squad', route: 'captain_teams', section: AppSection.squad);
+          return const _NavTarget(icon: Icons.groups_outlined, activeIcon: Icons.groups_rounded, label: 'Teams', route: 'captain_teams', section: AppSection.myTeam);
         case AppSection.fixtures:
           return const _NavTarget(icon: Icons.calendar_month_outlined, activeIcon: Icons.calendar_month_rounded, label: 'Fixtures', tabIndex: 2, section: AppSection.fixtures);
         case AppSection.playingXi:
@@ -443,8 +443,7 @@ class _AppShellState extends State<AppShell> {
       case UserRole.captain:
       case UserRole.player:
         return const [
-          _NavTarget(icon: Icons.groups_outlined, activeIcon: Icons.groups_rounded, label: 'My Team', route: 'captain_teams', section: AppSection.myTeam),
-          _NavTarget(icon: Icons.playlist_add_check_outlined, activeIcon: Icons.playlist_add_check_rounded, label: 'Squad', route: 'captain_teams', section: AppSection.squad),
+          _NavTarget(icon: Icons.groups_outlined, activeIcon: Icons.groups_rounded, label: 'Teams', route: 'captain_teams', section: AppSection.myTeam),
           _NavTarget(icon: Icons.calendar_month_outlined, activeIcon: Icons.calendar_month_rounded, label: 'Fixtures', tabIndex: 2),
           _NavTarget(icon: Icons.leaderboard_outlined, activeIcon: Icons.leaderboard_rounded, label: 'Points', tabIndex: 3),
           _NavTarget(icon: Icons.person_outline_rounded, activeIcon: Icons.person_rounded, label: 'Profile', tabIndex: 4),
@@ -470,12 +469,14 @@ class _AppShellState extends State<AppShell> {
         return AdminHubScreen(
           section: r,
           onOpenScorerMatch: (m) => _openRoute('scorer_console', scorerMatch: m, section: AppSection.assigned),
+          onOpenRoute: (route, {section}) => _openRoute(route, section: section),
         );
       }
       if (r.startsWith('org_') || r == 'captain_teams') {
         return OrganizerHubScreen(
           section: r,
           onOpenScorerMatch: (m) => _openRoute('scorer_console', scorerMatch: m, section: AppSection.assigned),
+          onOpenRoute: (route, {section}) => _openRoute(route, section: section),
         );
       }
       if (r == 'scorer_console') {
