@@ -9,6 +9,7 @@ import { getSiteUrl, getAdminNotificationEmail } from '../../../../lib/siteConfi
 import {
   generateGroupFixtures,
   generateKnockoutFixturesFromTeams,
+  generateNextKnockoutRound,
   generateRoundRobinFixtures,
   validateFixtureInput,
   fixturePairKey,
@@ -198,7 +199,8 @@ export async function POST(req: NextRequest) {
         | 'list'
         | 'get_setting'
         | 'save_setting'
-        | 'generate_fixtures';
+        | 'generate_fixtures'
+        | 'advance_knockout';
       id?: string;
       payload?: Record<string, any>;
       key?: string;
@@ -454,6 +456,127 @@ export async function POST(req: NextRequest) {
       }
       return { valid: true, name: String(account.name || '') };
     };
+
+    if (action === 'advance_knockout') {
+      if (!['admin', 'organizer'].includes(role) || entity !== 'matches') {
+        return NextResponse.json(
+          { success: false, error: 'Only organizers/admins can advance knockout rounds' },
+          { status: 403, headers: corsHeaders(req) }
+        );
+      }
+      const input = (payload || {}) as Record<string, any>;
+      const tournamentId = String(input.tournamentId || input.tournament_id || '').trim();
+      if (!UUID_RE.test(tournamentId)) {
+        return NextResponse.json(
+          { success: false, error: 'Valid tournamentId is required' },
+          { status: 400, headers: corsHeaders(req) }
+        );
+      }
+      if (!(await tournamentOwned(tournamentId))) {
+        return NextResponse.json(
+          { success: false, error: 'You can only advance brackets for your tournaments' },
+          { status: 403, headers: corsHeaders(req) }
+        );
+      }
+      const tRes = await fetch(
+        `${cfg.url}/rest/v1/tournaments?id=eq.${encodeURIComponent(tournamentId)}&select=id,venue_name,overs,match_type,ball_type&limit=1`,
+        { headers: adminHeaders(cfg), cache: 'no-store' }
+      );
+      const tRows = tRes.ok ? await tRes.json() : [];
+      const tournament = Array.isArray(tRows) ? tRows[0] : null;
+      if (!tournament?.id) {
+        return NextResponse.json({ success: false, error: 'Tournament not found' }, { status: 404, headers: corsHeaders(req) });
+      }
+      const mRes = await fetch(
+        `${cfg.url}/rest/v1/matches?tournament_id=eq.${encodeURIComponent(tournamentId)}&select=id,match_number,round_name,status,winner_team_id,team_a_id,team_b_id&order=match_number.asc&limit=500`,
+        { headers: adminHeaders(cfg), cache: 'no-store' }
+      );
+      if (!mRes.ok) {
+        return NextResponse.json({ success: false, error: await readSupabaseError(mRes, 'advance_knockout matches') }, { status: 502, headers: corsHeaders(req) });
+      }
+      const existingMatches = (await mRes.json()) as Array<Record<string, any>>;
+      const teamIds = Array.from(
+        new Set(
+          existingMatches
+            .flatMap((m) => [String(m.winner_team_id || ''), String(m.team_a_id || ''), String(m.team_b_id || '')])
+            .filter((id) => UUID_RE.test(id))
+        )
+      );
+      const teamsById: Record<string, FixtureTeam> = {};
+      if (teamIds.length > 0) {
+        const tmRes = await fetch(
+          `${cfg.url}/rest/v1/teams?id=in.(${teamIds.map((id) => encodeURIComponent(id)).join(',')})&select=id,name,short_name`,
+          { headers: adminHeaders(cfg), cache: 'no-store' }
+        );
+        const tmRows = tmRes.ok ? await tmRes.json() : [];
+        for (const t of Array.isArray(tmRows) ? tmRows : []) {
+          if (t?.id) teamsById[String(t.id)] = { id: String(t.id), name: String(t.name || 'Team'), short_name: t.short_name || null };
+        }
+      }
+      const nextNum =
+        existingMatches.reduce((max, m) => Math.max(max, Number(m.match_number || 0)), 0) + 1;
+      const existingPairs = new Set(
+        existingMatches.map((m) => fixturePairKey(String(m.team_a_id || ''), String(m.team_b_id || '')))
+      );
+      const nextRound = generateNextKnockoutRound(existingMatches, teamsById, { startNumber: nextNum })
+        .filter((fx) => !existingPairs.has(fixturePairKey(fx.team_a_id, fx.team_b_id)));
+      if (nextRound.length === 0) {
+        return NextResponse.json(
+          { success: true, data: { created: 0, matches: [], message: 'No completed knockout round ready to advance.' } },
+          { headers: corsHeaders(req) }
+        );
+      }
+      const nowIso = new Date().toISOString();
+      const rows = nextRound.map((fx) => ({
+        tournament_id: tournamentId,
+        match_number: fx.match_number,
+        round_name: fx.round_name,
+        team_a_id: fx.team_a_id,
+        team_b_id: fx.team_b_id,
+        venue: tournament.venue_name || 'Cricket Ground',
+        match_date: nowIso,
+        overs: Number(tournament.overs || 20),
+        match_type: tournament.match_type || 'T20',
+        ball_type: tournament.ball_type || 'green_tennis',
+        status: 'scheduled',
+        created_at: nowIso,
+        updated_at: nowIso,
+      }));
+      const insRes = await fetch(`${cfg.url}/rest/v1/matches`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(rows),
+      });
+      if (!insRes.ok) {
+        return NextResponse.json(
+          { success: false, error: await readSupabaseError(insRes, 'advance_knockout insert') },
+          { status: 502, headers: corsHeaders(req) }
+        );
+      }
+      const created = await insRes.json();
+      fetch(`${cfg.url}/rest/v1/audit_logs`, {
+        method: 'POST',
+        headers: adminHeaders(cfg, { 'Content-Type': 'application/json', Prefer: 'return=minimal' }),
+        body: JSON.stringify({
+          user_id: UUID_RE.test(session.sub) ? session.sub : null,
+          action: 'KNOCKOUT_ROUND_ADVANCED',
+          entity_type: 'tournaments',
+          entity_id: tournamentId,
+          details: {
+            actor: session.username,
+            role: session.role,
+            createdCount: Array.isArray(created) ? created.length : rows.length,
+            rounds: nextRound.map((fx) => fx.round_name),
+          },
+        }),
+      }).catch((auditErr) => {
+        console.error('[entities/manage] advance_knockout audit failed', auditErr instanceof Error ? auditErr.message : 'unknown');
+      });
+      return NextResponse.json(
+        { success: true, data: { created: rows.length, matches: created } },
+        { headers: corsHeaders(req) }
+      );
+    }
 
     if (action === 'generate_fixtures') {
       if (!['admin', 'organizer'].includes(role) || entity !== 'matches') {

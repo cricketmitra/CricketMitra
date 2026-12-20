@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:share_plus/share_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../core/supabase_config.dart';
 import '../core/theme.dart';
@@ -65,6 +66,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
   final Set<String> _playingXI = {};
   final List<String> _recentBalls = [];
   final List<Map<String, dynamic>> _history = [];
+  final List<Map<String, dynamic>> _pendingEventQueue = [];
   Future<bool> Function()? _pendingEventRetry;
   final _strikerCtrl = TextEditingController();
   final _nonStrikerCtrl = TextEditingController();
@@ -914,6 +916,197 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     );
   }
 
+  String _recoveryKey(String matchId) => 'scorer_recovery_$matchId';
+  String _queueKey(String matchId) => 'scorer_pending_events_$matchId';
+
+  Future<void> _persistLocalState() async {
+    final m = _active;
+    if (m == null) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final payload = {
+        'savedAt': DateTime.now().toIso8601String(),
+        'runs': _runs,
+        'wickets': _wickets,
+        'balls': _balls,
+        'innings': _innings,
+        'target': _target,
+        'oversOverride': _oversOverride,
+        'maxOversPerBowlerOverride': _maxOversPerBowlerOverride,
+        'striker': _strikerCtrl.text,
+        'nonStriker': _nonStrikerCtrl.text,
+        'bowler': _bowlerCtrl.text,
+        'sRuns': _strikerRuns,
+        'sBalls': _strikerBalls,
+        'sFours': _strikerFours,
+        'sSixes': _strikerSixes,
+        'nsRuns': _nonStrikerRuns,
+        'nsBalls': _nonStrikerBalls,
+        'nsFours': _nonStrikerFours,
+        'nsSixes': _nonStrikerSixes,
+        'bBalls': _bowlerBalls,
+        'bRuns': _bowlerRuns,
+        'bWkts': _bowlerWickets,
+        'isFreeHit': _isFreeHit,
+        'needsNewBowler': _needsNewBowler,
+        'needsNewBatter': _needsNewBatter,
+        'pendingBatterSlot': _pendingBatterSlot,
+        'lastCompletedOverBowler': _lastCompletedOverBowler,
+        'recentBalls': _recentBalls,
+        'dismissedBatters': _dismissedBatters.toList(),
+        'bowlerStats': _bowlerStats,
+        'battingCard': _battingCard,
+        'innings1Card': _innings1Card,
+        'hasOfflinePending': _hasOfflinePending,
+      };
+      await prefs.setString(_recoveryKey(m.id), jsonEncode(payload));
+      await prefs.setString(_queueKey(m.id), jsonEncode(_pendingEventQueue));
+    } catch (_) {}
+  }
+
+  Future<void> _clearLocalState(String matchId) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_recoveryKey(matchId));
+      await prefs.remove(_queueKey(matchId));
+    } catch (_) {}
+  }
+
+  Future<void> _restoreLocalQueueIfAny(String matchId) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final qRaw = prefs.getString(_queueKey(matchId));
+      if (qRaw != null && qRaw.isNotEmpty) {
+        final decoded = jsonDecode(qRaw);
+        if (decoded is List) {
+          _pendingEventQueue
+            ..clear()
+            ..addAll(decoded.whereType<Map>().map((e) => Map<String, dynamic>.from(e)));
+        }
+      }
+      final rRaw = prefs.getString(_recoveryKey(matchId));
+      if (rRaw == null || rRaw.isEmpty || !mounted || _active?.id != matchId) return;
+      final saved = jsonDecode(rRaw);
+      if (saved is! Map) return;
+      final savedBalls = int.tryParse('${saved['balls'] ?? 0}') ?? 0;
+      final savedRuns = int.tryParse('${saved['runs'] ?? 0}') ?? 0;
+      final savedInnings = int.tryParse('${saved['innings'] ?? 1}') ?? 1;
+      final hasUnsynced = saved['hasOfflinePending'] == true || _pendingEventQueue.isNotEmpty;
+      final isAheadOfServer = savedInnings > _innings ||
+          (savedInnings == _innings && (savedBalls > _balls || savedRuns > _runs));
+      if ((isAheadOfServer || hasUnsynced) && mounted) {
+        final resume = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Resume Local Match State?'),
+            content: Text(
+              'Found saved local session: Inn $savedInnings • $savedRuns/${saved['wickets'] ?? 0} (${savedBalls ~/ 6}.${savedBalls % 6} ov)'
+              '${_pendingEventQueue.isNotEmpty ? '\n${_pendingEventQueue.length} unsynced ball event(s) queued.' : ''}',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Use Server Score'),
+              ),
+              ElevatedButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Resume & Sync'),
+              ),
+            ],
+          ),
+        );
+        if (!mounted || _active?.id != matchId) return;
+        if (resume == true) {
+          setState(() {
+            _runs = savedRuns;
+            _wickets = int.tryParse('${saved['wickets'] ?? 0}') ?? 0;
+            _balls = savedBalls;
+            _innings = savedInnings;
+            _target = saved['target'] is int ? saved['target'] as int : null;
+            _oversOverride = saved['oversOverride'] is int ? saved['oversOverride'] as int : null;
+            _maxOversPerBowlerOverride =
+                saved['maxOversPerBowlerOverride'] is int ? saved['maxOversPerBowlerOverride'] as int : null;
+            _strikerCtrl.text = _sanitizePlayerName((saved['striker'] ?? '').toString());
+            _nonStrikerCtrl.text = _sanitizePlayerName((saved['nonStriker'] ?? '').toString());
+            _bowlerCtrl.text = _sanitizePlayerName((saved['bowler'] ?? '').toString());
+            _strikerRuns = int.tryParse('${saved['sRuns'] ?? 0}') ?? 0;
+            _strikerBalls = int.tryParse('${saved['sBalls'] ?? 0}') ?? 0;
+            _strikerFours = int.tryParse('${saved['sFours'] ?? 0}') ?? 0;
+            _strikerSixes = int.tryParse('${saved['sSixes'] ?? 0}') ?? 0;
+            _nonStrikerRuns = int.tryParse('${saved['nsRuns'] ?? 0}') ?? 0;
+            _nonStrikerBalls = int.tryParse('${saved['nsBalls'] ?? 0}') ?? 0;
+            _nonStrikerFours = int.tryParse('${saved['nsFours'] ?? 0}') ?? 0;
+            _nonStrikerSixes = int.tryParse('${saved['nsSixes'] ?? 0}') ?? 0;
+            _bowlerBalls = int.tryParse('${saved['bBalls'] ?? 0}') ?? 0;
+            _bowlerRuns = int.tryParse('${saved['bRuns'] ?? 0}') ?? 0;
+            _bowlerWickets = int.tryParse('${saved['bWkts'] ?? 0}') ?? 0;
+            _isFreeHit = saved['isFreeHit'] == true;
+            _needsNewBowler = saved['needsNewBowler'] == true;
+            _needsNewBatter = saved['needsNewBatter'] == true;
+            _pendingBatterSlot = (saved['pendingBatterSlot'] ?? 'striker').toString();
+            _lastCompletedOverBowler = saved['lastCompletedOverBowler']?.toString();
+            _hasOfflinePending = hasUnsynced;
+            _recentBalls
+              ..clear()
+              ..addAll((saved['recentBalls'] as List? ?? []).map((e) => e.toString()));
+            _dismissedBatters
+              ..clear()
+              ..addAll((saved['dismissedBatters'] as List? ?? []).map((e) => e.toString()));
+            _battingCard
+              ..clear()
+              ..addAll((saved['battingCard'] as List? ?? [])
+                  .whereType<Map>()
+                  .map((e) => Map<String, dynamic>.from(e)));
+            final bMap = saved['bowlerStats'];
+            if (bMap is Map) {
+              _bowlerStats.clear();
+              for (final entry in bMap.entries) {
+                if (entry.value is Map) {
+                  _bowlerStats[entry.key.toString()] = (entry.value as Map)
+                      .map((k, v) => MapEntry(k.toString(), int.tryParse('$v') ?? 0));
+                }
+              }
+            }
+            if (saved['innings1Card'] is Map) {
+              _innings1Card = Map<String, dynamic>.from(saved['innings1Card'] as Map);
+            }
+          });
+          await _syncCurrent();
+        } else {
+          _pendingEventQueue.clear();
+          await _clearLocalState(matchId);
+        }
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _flushPendingEventQueue() async {
+    if (_pendingEventQueue.isEmpty) return;
+    final remaining = <Map<String, dynamic>>[];
+    for (final ev in _pendingEventQueue) {
+      final ok = await SupabaseService.instance.insertBallEvent(
+        matchId: (ev['matchId'] ?? '').toString(),
+        innings: int.tryParse('${ev['innings'] ?? 1}') ?? 1,
+        legalBalls: int.tryParse('${ev['legalBalls'] ?? 0}') ?? 0,
+        runsBat: int.tryParse('${ev['runsBat'] ?? 0}') ?? 0,
+        extraType: (ev['extraType'] ?? 'none').toString(),
+        extraRuns: int.tryParse('${ev['extraRuns'] ?? 0}') ?? 0,
+        isWicket: ev['isWicket'] == true,
+        isLegal: ev['isLegal'] != false,
+        strikerId: ev['strikerId']?.toString(),
+        nonStrikerId: ev['nonStrikerId']?.toString(),
+        bowlerId: ev['bowlerId']?.toString(),
+        commentary: (ev['commentary'] ?? '').toString(),
+        idempotencyKey: (ev['idempotencyKey'] ?? '').toString(),
+      );
+      if (!ok) remaining.add(ev);
+    }
+    _pendingEventQueue
+      ..clear()
+      ..addAll(remaining);
+    await _persistLocalState();
+  }
+
   Future<void> _openMatch(MatchModel m) async {
     if (!mounted) return;
     final user = AuthService.instance.user;
@@ -926,6 +1119,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     if (_active?.id != m.id) {
       _manualTeamPlayers.clear();
     }
+    _pendingEventQueue.clear();
     setState(() {
       _active = m;
       _runs = m.runs;
@@ -942,6 +1136,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       _nonStrikerCtrl.text = _sanitizePlayerName(m.nonStrikerName);
       _bowlerCtrl.text = _sanitizePlayerName(m.bowlerName);
     });
+    await _restoreLocalQueueIfAny(m.id);
   }
 
   void _swapStrike() {
@@ -1244,13 +1439,30 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       final eventOk = results.length > 1 && results[1] == true;
       if (!eventOk) {
         _pendingEventRetry = postEvent;
+        _pendingEventQueue.add({
+          'matchId': activeMatchId,
+          'innings': eventInnings,
+          'legalBalls': eventBalls,
+          'runsBat': eventRunsBat,
+          'extraType': eventExtraType,
+          'extraRuns': eventExtraRuns,
+          'isWicket': eventIsWicket,
+          'isLegal': eventIsLegal,
+          'strikerId': sId.isNotEmpty ? sId : null,
+          'nonStrikerId': nsId.isNotEmpty ? nsId : null,
+          'bowlerId': bId.isNotEmpty ? bId : null,
+          'commentary': commentary,
+          'idempotencyKey': eventKey,
+        });
+        await _persistLocalState();
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Ball-by-ball event log was not saved; score snapshot remains authoritative. Retry sync to resend the same event safely.')),
+            const SnackBar(content: Text('Ball event queued locally for safe idempotent retry. Tap retry sync when online.')),
           );
         }
       } else {
         _pendingEventRetry = null;
+        await _persistLocalState();
       }
     } finally {
       _isRecordingBall = false;
@@ -1465,6 +1677,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                   SnackBar(content: Text(ok ? 'Match completed on server: $resultSummary' : 'Could not publish match result. Please check connection and try End Match.')),
                 );
                 if (ok) {
+                  await _clearLocalState(m.id);
                   await _openMotmShortlistDialog();
                   if (mounted) {
                     setState(() => _active = null);
@@ -1620,6 +1833,9 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       );
       return;
     }
+    if (_pendingEventQueue.isNotEmpty) {
+      await _flushPendingEventQueue();
+    }
     if (_pendingEventRetry != null) {
       final retried = await _pendingEventRetry!();
       if (retried) {
@@ -1631,11 +1847,12 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       }
     }
     if (!mounted) return;
-    if (_hasOfflinePending) {
+    if (_hasOfflinePending && _pendingEventQueue.isEmpty && _pendingEventRetry == null) {
       setState(() {
         _hasOfflinePending = false;
       });
     }
+    await _persistLocalState();
   }
 
   Future<void> _openManualTossDialog() async {
