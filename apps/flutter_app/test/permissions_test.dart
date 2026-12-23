@@ -20,9 +20,13 @@ void main() {
         AppSection.teams,
         AppSection.matches,
         AppSection.players,
+        AppSection.registrations,
+        AppSection.organizers,
         AppSection.users,
         AppSection.finance,
         AppSection.reports,
+        AppSection.alerts,
+        AppSection.audit,
         AppSection.settings,
       ]);
       expect(canAccessAppSection(UserRole.organizer, AppSection.matches), isTrue);

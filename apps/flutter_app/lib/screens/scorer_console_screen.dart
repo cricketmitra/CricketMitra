@@ -107,6 +107,18 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
   }
 
   @override
+  void didUpdateWidget(covariant ScorerConsoleScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialSection != widget.initialSection) {
+      // Switching scorer hamburger menu item should show that section's view
+      // instead of staying stuck on the live scoring keypad.
+      setState(() => _active = null);
+    } else if (oldWidget.initialMatch?.id != widget.initialMatch?.id && widget.initialMatch != null) {
+      _openMatch(widget.initialMatch!);
+    }
+  }
+
+  @override
   void dispose() {
     _strikerCtrl.dispose();
     _nonStrikerCtrl.dispose();
@@ -2720,6 +2732,214 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     }
   }
 
+  Future<void> _openScorecardViewer(MatchModel m) async {
+    final snap = await SupabaseService.instance.fetchRawScoreSnapshot(m.id);
+    if (!mounted) return;
+    final batCard = (snap?['batting_card'] is List) ? (snap!['batting_card'] as List) : const [];
+    final bowlCard = (snap?['bowling_card'] is List) ? (snap!['bowling_card'] as List) : const [];
+    final runs = snap?['total_runs'] ?? m.runs;
+    final wickets = snap?['total_wickets'] ?? m.wickets;
+    final overs = snap?['overs_formatted']?.toString() ?? '${m.balls ~/ 6}.${m.balls % 6}';
+    final batTeam = snap?['batting_team_name']?.toString() ?? m.teamAName;
+    final bowlTeam = snap?['bowling_team_name']?.toString() ?? m.teamBName;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.72,
+        maxChildSize: 0.92,
+        builder: (_, ctrl) => ListView(
+          controller: ctrl,
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+          children: [
+            Text('${m.teamAName} vs ${m.teamBName}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 4),
+            Text(
+              '$batTeam: $runs/$wickets ($overs/${m.overs} Ov)${m.winMargin.isNotEmpty ? ' • ${m.winMargin}' : ''}',
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.emerald),
+            ),
+            const Divider(height: 20),
+            Text('Batting — $batTeam', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 6),
+            if (batCard.isEmpty)
+              const Text('No batting scorecard data recorded yet.', style: TextStyle(fontSize: 12, color: AppColors.textMuted))
+            else
+              ...batCard.whereType<Map>().map((b) => ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(b['player_name']?.toString() ?? 'Batter', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                    subtitle: Text(b['dismissal']?.toString() ?? 'not out', style: const TextStyle(fontSize: 11)),
+                    trailing: Text(
+                      '${b['runs'] ?? 0} (${b['balls'] ?? 0}) • 4s:${b['fours'] ?? 0} 6s:${b['sixes'] ?? 0}',
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+                    ),
+                  )),
+            const Divider(height: 20),
+            Text('Bowling — $bowlTeam', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 6),
+            if (bowlCard.isEmpty)
+              const Text('No bowling scorecard data recorded yet.', style: TextStyle(fontSize: 12, color: AppColors.textMuted))
+            else
+              ...bowlCard.whereType<Map>().map((bw) => ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(bw['player_name']?.toString() ?? 'Bowler', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                    trailing: Text(
+                      '${bw['overs_formatted'] ?? '0.0'} Ov • ${bw['runs_conceded'] ?? 0}R • ${bw['wickets'] ?? 0}W',
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+                    ),
+                  )),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openBallLogViewer(MatchModel m) async {
+    final snap = await SupabaseService.instance.fetchRawScoreSnapshot(m.id);
+    if (!mounted) return;
+    final recent = (snap?['recent_balls'] is List) ? (snap!['recent_balls'] as List) : const [];
+    final runs = snap?['total_runs'] ?? m.runs;
+    final wickets = snap?['total_wickets'] ?? m.wickets;
+    final overs = snap?['overs_formatted']?.toString() ?? '${m.balls ~/ 6}.${m.balls % 6}';
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Ball Log — ${m.teamAName} vs ${m.teamBName}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 4),
+            Text('Score: $runs/$wickets ($overs/${m.overs} Ov)', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.emerald)),
+            const SizedBox(height: 12),
+            if (recent.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 12),
+                child: Text('No balls recorded yet for this match.', style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+              )
+            else
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: recent.map((b) {
+                  final label = b.toString();
+                  final isW = label.toUpperCase().contains('W');
+                  final isFourSix = label == '4' || label == '6';
+                  return Chip(
+                    backgroundColor: isW
+                        ? const Color(0xFFFEE2E2)
+                        : isFourSix
+                            ? AppColors.emeraldLight
+                            : const Color(0xFFF1F5F9),
+                    label: Text(
+                      label,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w900,
+                        color: isW
+                            ? AppColors.danger
+                            : isFourSix
+                                ? AppColors.emerald
+                                : AppColors.textPrimary,
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  ({IconData icon, String banner, String buttonLabel}) _sectionMeta() {
+    switch (widget.initialSection) {
+      case 'upcoming':
+        return (
+          icon: Icons.schedule_outlined,
+          banner: 'Upcoming assigned matches. Tap Start / Toss to record the physical coin toss and begin.',
+          buttonLabel: 'Start / Toss',
+        );
+      case 'live':
+        return (
+          icon: Icons.sensors_outlined,
+          banner: 'Live assigned matches currently in progress. Tap Live Score to continue scoring.',
+          buttonLabel: 'Live Score',
+        );
+      case 'scorecard':
+        return (
+          icon: Icons.receipt_long_outlined,
+          banner: 'Select a match to view its live batting & bowling scorecard.',
+          buttonLabel: 'Scorecard',
+        );
+      case 'toss':
+        return (
+          icon: Icons.toll_outlined,
+          banner: 'Select a match to record or verify the manual coin toss.',
+          buttonLabel: 'Record Toss',
+        );
+      case 'playingXi':
+        return (
+          icon: Icons.groups_outlined,
+          banner: 'Select a match to review or set the Playing XI for both teams.',
+          buttonLabel: 'Playing XI',
+        );
+      case 'ballLog':
+        return (
+          icon: Icons.format_list_numbered_outlined,
+          banner: 'Select a match to inspect its ball-by-ball event log.',
+          buttonLabel: 'Ball Log',
+        );
+      case 'results':
+        return (
+          icon: Icons.emoji_events_outlined,
+          banner: 'Completed assigned matches. Tap Result to view the final scorecard.',
+          buttonLabel: 'Result',
+        );
+      default:
+        return (
+          icon: Icons.assignment_ind_outlined,
+          banner: 'All matches assigned to your scorer account. Manual physical toss is required before scoring.',
+          buttonLabel: 'Score',
+        );
+    }
+  }
+
+  Future<void> _handleSectionMatchAction(MatchModel m) async {
+    switch (widget.initialSection) {
+      case 'scorecard':
+      case 'results':
+        await _openScorecardViewer(m);
+        return;
+      case 'ballLog':
+        await _openBallLogViewer(m);
+        return;
+      case 'toss':
+        await _openMatch(m);
+        if (mounted && _active?.id == m.id) _openManualTossDialog();
+        return;
+      case 'playingXi':
+        await _openMatch(m);
+        if (mounted && _active?.id == m.id) _openPlayingXIDialog();
+        return;
+      case 'upcoming':
+        await _openMatch(m);
+        if (mounted && _active?.id == m.id && !m.hasRecordedToss) _openManualTossDialog();
+        return;
+      default:
+        if (m.status.toLowerCase() == 'completed') {
+          await _openScorecardViewer(m);
+        } else {
+          await _openMatch(m);
+        }
+        return;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_active != null) {
@@ -3275,6 +3495,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     }
 
     final visibleMatches = _visibleMatches();
+    final meta = _sectionMeta();
     return RefreshIndicator(
       onRefresh: _load,
       child: _loading && _matches.isEmpty
@@ -3287,11 +3508,11 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                     padding: const EdgeInsets.all(12),
                     child: Row(
                       children: [
-                        const Icon(Icons.assignment_ind_outlined, size: 18, color: AppColors.emerald),
+                        Icon(meta.icon, size: 18, color: AppColors.emerald),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            'Only matches assigned to your scorer account are shown. Manual physical toss is required before scoring.',
+                            meta.banner,
                             style: TextStyle(fontSize: 11, color: adaptiveMuted(context)),
                           ),
                         ),
@@ -3309,20 +3530,26 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                   )
                 else
                   ...visibleMatches.map(
-                    (m) => Card(
-                      margin: const EdgeInsets.only(bottom: 10),
-                      child: ListTile(
-                        title: Text('${m.teamAName} vs ${m.teamBName}', style: const TextStyle(fontWeight: FontWeight.w800)),
-                        subtitle: Text(
-                          '${m.venue} • ${m.overs} Ov • ${m.status.replaceAll('_', ' ').toUpperCase()}',
-                          style: const TextStyle(fontSize: 11),
+                    (m) {
+                      final isDone = m.status.toLowerCase() == 'completed';
+                      final btnText = (widget.initialSection == 'assigned' && isDone)
+                          ? 'Result'
+                          : meta.buttonLabel;
+                      return Card(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        child: ListTile(
+                          title: Text('${m.teamAName} vs ${m.teamBName}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                          subtitle: Text(
+                            '${m.venue} • ${m.overs} Ov • ${m.status.replaceAll('_', ' ').toUpperCase()}${m.winMargin.isNotEmpty ? ' • ${m.winMargin}' : ''}',
+                            style: const TextStyle(fontSize: 11),
+                          ),
+                          trailing: ElevatedButton(
+                            onPressed: () => _handleSectionMatchAction(m),
+                            child: Text(btnText),
+                          ),
                         ),
-                        trailing: ElevatedButton(
-                          onPressed: m.status.toLowerCase() == 'completed' ? null : () => _openMatch(m),
-                          child: Text(m.status.toLowerCase() == 'completed' ? 'Completed' : 'Score'),
-                        ),
-                      ),
-                    ),
+                      );
+                    },
                   ),
               ],
             ),

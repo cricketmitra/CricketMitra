@@ -1494,7 +1494,7 @@ class SupabaseService {
     if (SupabaseConfig.isConfigured) {
       try {
         final res = await http.get(
-          Uri.parse('${SupabaseConfig.url}/rest/v1/teams?select=*&archived_at=is.null&order=matches_won.desc'),
+          Uri.parse('${SupabaseConfig.url}/rest/v1/teams?select=id,name,short_name,slug,logo_url,city,district,captain_id,manager_id,matches_played,matches_won,matches_lost,matches_tied,archived_at,created_at,updated_at&archived_at=is.null&order=matches_won.desc'),
           headers: _publicHeaders,
         );
         if (res.statusCode == 200) {
@@ -1604,7 +1604,7 @@ class SupabaseService {
     try {
       final archived = includeArchived ? '' : '&archived_at=is.null';
       final res = await http.get(
-        Uri.parse('${SupabaseConfig.url}/rest/v1/players?select=*$archived&order=runs.desc'),
+        Uri.parse('${SupabaseConfig.url}/rest/v1/players?select=id,full_name,slug,city,playing_role,batting_style,bowling_style,profile_photo_url,jersey_number,matches,innings,runs,highest_score,highest_score_not_out,batting_average,batting_strike_rate,fifties,hundreds,fours,sixes,wickets,overs_bowled,runs_conceded,bowling_average,bowling_economy,best_bowling_figures,catches,run_outs,stumpings,status,archived_at,merged_into_player_id,created_at,updated_at$archived&order=runs.desc'),
         headers: _publicHeaders,
       );
       if (res.statusCode != 200) return [];

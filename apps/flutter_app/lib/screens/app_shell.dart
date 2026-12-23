@@ -269,6 +269,8 @@ class _AppShellState extends State<AppShell> {
           return const _NavTarget(icon: Icons.sports_cricket_outlined, activeIcon: Icons.sports_cricket_rounded, label: 'Matches', route: 'org_matches', section: AppSection.matches);
         case AppSection.teams:
           return const _NavTarget(icon: Icons.groups_outlined, activeIcon: Icons.groups_rounded, label: 'Teams', route: 'org_teams', section: AppSection.teams);
+        case AppSection.players:
+          return const _NavTarget(icon: Icons.person_search_outlined, activeIcon: Icons.person_search_rounded, label: 'Players', route: 'org_players', section: AppSection.players);
         case AppSection.registrations:
           return const _NavTarget(icon: Icons.groups_outlined, activeIcon: Icons.groups_rounded, label: 'Teams', route: 'org_teams', section: AppSection.teams);
         case AppSection.fixtures:
