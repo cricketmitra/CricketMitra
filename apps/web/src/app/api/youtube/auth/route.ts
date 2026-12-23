@@ -8,7 +8,7 @@ const OAUTH_COOKIE = 'cm_yt_oauth';
 function getOAuthConfig() {
   const clientId = process.env.GOOGLE_CLIENT_ID || process.env.YOUTUBE_CLIENT_ID;
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET || process.env.YOUTUBE_CLIENT_SECRET;
-  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || '').split(',')[0].trim();
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://cricketmitra.vercel.app').split(',')[0].trim().replace(/\/+$/, '');
   const redirectUri = siteUrl ? `${siteUrl}/api/youtube/auth` : '';
   return { clientId, clientSecret, redirectUri, siteUrl };
 }
@@ -36,10 +36,70 @@ function redirectWithError(siteUrl: string, code: string): NextResponse {
   return NextResponse.redirect(target);
 }
 
-export async function GET(req: NextRequest) {
+function createHandoffToken(session: { sub: string; username: string; role: string }): string {
+  const payload = Buffer.from(
+    JSON.stringify({
+      sub: session.sub,
+      username: session.username,
+      role: session.role,
+      purpose: 'youtube_oauth',
+      exp: Date.now() + 5 * 60 * 1000,
+    }),
+    'utf8'
+  ).toString('base64url');
+  return `${payload}.${signState(payload)}`;
+}
+
+function verifyHandoffToken(token: string): { sub: string; username: string; role: string } | null {
+  if (!token) return null;
+  const [payload, signature] = token.split('.');
+  if (!payload || !signature) return null;
+  try {
+    if (!timingSafeEquals(signature, signState(payload))) return null;
+    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as {
+      sub?: string;
+      username?: string;
+      role?: string;
+      purpose?: string;
+      exp?: number;
+    };
+    if (
+      parsed.purpose !== 'youtube_oauth' ||
+      parsed.role !== 'admin' ||
+      !parsed.exp ||
+      parsed.exp < Date.now() ||
+      !parsed.username
+    ) {
+      return null;
+    }
+    return { sub: String(parsed.sub || ''), username: String(parsed.username), role: 'admin' };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Generates a short-lived signed URL so mobile apps (which hold a Bearer token
+ * instead of a browser cookie) can open the Google OAuth flow in an external browser.
+ */
+export async function POST(req: NextRequest) {
   const auth = await authorizeRequest(req, { roles: ['admin'] });
   if ('response' in auth) return auth.response;
-  const session = auth.session;
+  const { clientId, clientSecret, redirectUri } = getOAuthConfig();
+  if (!clientId || !clientSecret || !redirectUri) {
+    return NextResponse.json(
+      { success: false, error: 'YouTube OAuth is not configured on the server.' },
+      { status: 503 }
+    );
+  }
+  const handoff = createHandoffToken(auth.session);
+  return NextResponse.json({
+    success: true,
+    url: `${redirectUri}?handoff=${encodeURIComponent(handoff)}`,
+  });
+}
+
+export async function GET(req: NextRequest) {
   const { clientId, clientSecret, redirectUri, siteUrl } = getOAuthConfig();
   if (!clientId || !clientSecret || !redirectUri || !siteUrl) {
     return NextResponse.json(
@@ -52,11 +112,21 @@ export async function GET(req: NextRequest) {
   const returnedState = req.nextUrl.searchParams.get('state') || '';
 
   if (!code) {
+    const handoffParam = req.nextUrl.searchParams.get('handoff') || '';
+    let actor = verifyHandoffToken(handoffParam);
+    if (!actor) {
+      const auth = await authorizeRequest(req, { roles: ['admin'] });
+      if ('response' in auth) return auth.response;
+      actor = { sub: auth.session.sub, username: auth.session.username, role: auth.session.role };
+    }
     const state = crypto.randomBytes(24).toString('base64url');
     const verifier = crypto.randomBytes(48).toString('base64url');
     const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
     const expires = Date.now() + 10 * 60 * 1000;
-    const payload = Buffer.from(JSON.stringify({ state, verifier, expires }), 'utf8').toString('base64url');
+    const payload = Buffer.from(
+      JSON.stringify({ state, verifier, expires, actor: actor.username }),
+      'utf8'
+    ).toString('base64url');
     const cookieValue = `${payload}.${signState(payload)}`;
 
     const authUrl = new URL('https://accounts.google.com/o/oauth2/v2/auth');
@@ -87,7 +157,7 @@ export async function GET(req: NextRequest) {
     if (!payload || !signature || !timingSafeEquals(signature, signState(payload))) {
       return redirectWithError(siteUrl, 'invalid_state');
     }
-    let stored: { state?: string; verifier?: string; expires?: number };
+    let stored: { state?: string; verifier?: string; expires?: number; actor?: string };
     try {
       stored = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
     } catch {
@@ -134,7 +204,7 @@ export async function GET(req: NextRequest) {
           value: {
             refresh_token: tokenData.refresh_token,
             connected_at: new Date().toISOString(),
-            connected_by: session.username,
+            connected_by: stored.actor || 'admin',
           },
         },
       ]),

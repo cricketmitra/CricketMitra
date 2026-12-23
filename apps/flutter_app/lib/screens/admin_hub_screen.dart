@@ -1515,10 +1515,26 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                     runSpacing: 8,
                     children: [
                       ElevatedButton.icon(
-                        onPressed: () => launchUrl(
-                          Uri.parse('${SupabaseConfig.webBaseUrl}/api/youtube/auth'),
-                          mode: LaunchMode.externalApplication,
-                        ),
+                        onPressed: () async {
+                          try {
+                            final res = await http.post(
+                              Uri.parse('${SupabaseConfig.webBaseUrl}/api/youtube/auth'),
+                              headers: SupabaseService.instance.apiHeaders,
+                            );
+                            final decoded = jsonDecode(res.body);
+                            final url = decoded is Map<String, dynamic> ? decoded['url']?.toString() : null;
+                            if (res.statusCode < 300 && url != null && url.isNotEmpty) {
+                              await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+                            } else {
+                              if (!mounted) return;
+                              final err = decoded is Map<String, dynamic> ? decoded['error']?.toString() : null;
+                              _snack(err ?? 'Could not start YouTube connection.');
+                            }
+                          } catch (_) {
+                            if (!mounted) return;
+                            _snack('Network error starting YouTube connection.');
+                          }
+                        },
                         icon: const Icon(Icons.link_rounded, size: 16),
                         label: Text(_ytConnected ? 'Switch YouTube Channel' : 'Connect YouTube Channel'),
                       ),
