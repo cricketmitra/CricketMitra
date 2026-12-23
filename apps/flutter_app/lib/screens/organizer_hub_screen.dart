@@ -1154,6 +1154,19 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                               if (!mounted) return;
                               _snack(ok ? 'Tournament archived' : 'Archive failed');
                               if (ok) _load(silent: true);
+                            } else if (value == 'delete_permanent') {
+                              final okConfirm = await showConfirmDialog(
+                                context,
+                                title: 'Delete Tournament Permanently?',
+                                message: 'Permanently delete "${t.name}"? This cannot be undone.',
+                                confirmLabel: 'Delete',
+                                isDanger: true,
+                              );
+                              if (!okConfirm || !mounted) return;
+                              final res = await SupabaseService.instance.permanentDeleteTournament(t.id);
+                              if (!mounted) return;
+                              _snack(res.ok ? 'Tournament deleted permanently' : (res.error ?? 'Delete failed'));
+                              if (res.ok) _load(silent: true);
                             }
                           },
                           itemBuilder: (_) => [
@@ -1167,6 +1180,10 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                             const PopupMenuItem(
                               value: 'archive',
                               child: Text('Archive', style: TextStyle(color: AppColors.danger)),
+                            ),
+                            const PopupMenuItem(
+                              value: 'delete_permanent',
+                              child: Text('Delete permanently', style: TextStyle(color: AppColors.danger, fontWeight: FontWeight.w800)),
                             ),
                           ],
                         ),
@@ -1636,8 +1653,8 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                           },
                         ),
                         IconButton(
-                          tooltip: 'Delete / Archive Team',
-                          icon: const Icon(Icons.delete_outline, size: 18, color: AppColors.danger),
+                          tooltip: 'Archive Team',
+                          icon: const Icon(Icons.archive_outlined, size: 18, color: AppColors.danger),
                           onPressed: () async {
                             final okConfirm = await showConfirmDialog(
                               context,
@@ -1650,6 +1667,23 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                             final ok = await SupabaseService.instance.archiveTeam(t.id);
                             _snack(ok ? 'Team archived.' : 'Could not archive team.');
                             if (ok) _load(silent: true);
+                          },
+                        ),
+                        IconButton(
+                          tooltip: 'Delete Team Permanently',
+                          icon: const Icon(Icons.delete_forever_outlined, size: 18, color: AppColors.danger),
+                          onPressed: () async {
+                            final okConfirm = await showConfirmDialog(
+                              context,
+                              title: 'Delete Team Permanently?',
+                              message: 'Permanently delete "${t.name}"? This cannot be undone.',
+                              confirmLabel: 'Delete',
+                              isDanger: true,
+                            );
+                            if (!okConfirm) return;
+                            final res = await SupabaseService.instance.permanentDeleteTeam(t.id);
+                            _snack(res.ok ? 'Team deleted.' : (res.error ?? 'Could not delete team.'));
+                            if (res.ok) _load(silent: true);
                           },
                         ),
                       ],
@@ -2133,6 +2167,27 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                             icon: const Icon(Icons.archive_outlined, size: 14),
                             label: const Text('Archive'),
                           ),
+                          OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: AppColors.danger,
+                              side: const BorderSide(color: AppColors.danger),
+                            ),
+                            onPressed: () async {
+                              final okConfirm = await showConfirmDialog(
+                                context,
+                                title: 'Delete Fixture Permanently?',
+                                message: 'Permanently delete "${m.teamAName} vs ${m.teamBName}"? This cannot be undone.',
+                                confirmLabel: 'Delete',
+                                isDanger: true,
+                              );
+                              if (!okConfirm) return;
+                              final res = await SupabaseService.instance.permanentDeleteMatch(m.id);
+                              _snack(res.ok ? 'Fixture deleted!' : (res.error ?? 'Could not delete fixture.'));
+                              if (res.ok) _load(silent: true);
+                            },
+                            icon: const Icon(Icons.delete_forever_outlined, size: 14),
+                            label: const Text('Delete'),
+                          ),
                           ElevatedButton.icon(
                             style: ElevatedButton.styleFrom(backgroundColor: AppColors.danger),
                             onPressed: () => _launchInAppYouTubeLive(m),
@@ -2347,6 +2402,27 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                             _load(silent: true);
                           },
                           child: const Text('Archive', style: TextStyle(color: AppColors.danger)),
+                        ),
+                        const SizedBox(width: 8),
+                        OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.danger,
+                            side: const BorderSide(color: AppColors.danger),
+                          ),
+                          onPressed: () async {
+                            final okConfirm = await showConfirmDialog(
+                              context,
+                              title: 'Delete Scorer Permanently?',
+                              message: 'Permanently delete "${s.name}" (${s.username})? After deleting, you can create a new scorer account with the same ID/email.',
+                              confirmLabel: 'Delete',
+                              isDanger: true,
+                            );
+                            if (!okConfirm) return;
+                            final res = await SupabaseService.instance.permanentDeleteAccount(s.id);
+                            _snack(res.ok ? 'Scorer deleted. Same ID can be reused.' : (res.error ?? 'Could not delete scorer.'));
+                            if (res.ok) _load(silent: true);
+                          },
+                          child: const Text('Delete', style: TextStyle(fontWeight: FontWeight.w800)),
                         ),
                       ],
                     ),

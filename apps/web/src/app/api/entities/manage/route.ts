@@ -189,12 +189,13 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { entity, action, id, payload, key, value } = body as {
+    const { entity, action, id, payload: rawPayload, data: legacyData, key, value } = body as {
       entity?: string;
       action?:
         | 'create'
         | 'update'
         | 'delete'
+        | 'delete_permanent'
         | 'restore'
         | 'list'
         | 'get_setting'
@@ -203,9 +204,11 @@ export async function POST(req: NextRequest) {
         | 'advance_knockout';
       id?: string;
       payload?: Record<string, any>;
+      data?: Record<string, any>;
       key?: string;
       value?: any;
     };
+    const payload = rawPayload ?? legacyData;
 
     const allowedEntityRoles: Record<string, Set<string>> = {
       teams: new Set(['admin', 'organizer', 'team_manager', 'captain']),
@@ -1123,7 +1126,9 @@ export async function POST(req: NextRequest) {
         delete clean.user_id;
         delete clean.captain_id;
         delete clean.manager_id;
-        delete clean.scorer_id;
+        if (!(session.role === 'organizer' && entity === 'matches')) {
+          delete clean.scorer_id;
+        }
         delete clean.tournament_id;
         delete clean.created_by_account_id;
         if (entity === 'players') {
@@ -1259,6 +1264,43 @@ export async function POST(req: NextRequest) {
         isRestore ? { success: true, restored: true } : { success: true, archived: true },
         { headers: corsHeaders(req) }
       );
+    }
+
+    if (action === 'delete_permanent') {
+      if (entity === 'players' && !['admin', 'organizer'].includes(session.role)) {
+        return NextResponse.json(
+          { success: false, error: 'Only admins or authorized organizers can permanently delete players' },
+          { status: 403, headers: corsHeaders(req) }
+        );
+      }
+      const delRes = await fetch(`${cfg.url}/rest/v1/${entity}?id=eq.${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers: adminHeaders(cfg, { Prefer: 'return=minimal' }),
+      });
+      if (!delRes.ok) {
+        const msg = await readSupabaseError(delRes, 'entities/manage delete_permanent');
+        return NextResponse.json(
+          {
+            success: false,
+            error:
+              delRes.status === 409
+                ? 'Cannot permanently delete this record because linked matches or history reference it. Archive it instead.'
+                : msg,
+          },
+          { status: delRes.status === 409 ? 409 : 502, headers: corsHeaders(req) }
+        );
+      }
+      fetch(`${cfg.url}/rest/v1/audit_logs`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          action: `${entity.toUpperCase()}_PERMANENTLY_DELETED`,
+          entity_type: entity,
+          entity_id: id,
+          details: { actor: session.username, role: session.role, deleted: true },
+        }),
+      }).catch(() => null);
+      return NextResponse.json({ success: true, deleted: true }, { headers: corsHeaders(req) });
     }
 
     return NextResponse.json(

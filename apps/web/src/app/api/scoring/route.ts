@@ -541,8 +541,7 @@ async function enforceActiveScorerLock(
 export async function POST(req: Request) {
   try {
     const auth = await authorizeRequest(req, {
-      roles: ['admin', 'scorer'],
-      permissions: ['score_assigned_matches'],
+      roles: ['admin', 'organizer', 'scorer'],
     });
     if ('response' in auth) return auth.response;
     const session = auth.session;

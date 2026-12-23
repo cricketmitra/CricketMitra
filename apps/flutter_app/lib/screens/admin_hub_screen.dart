@@ -861,6 +861,19 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                               if (!mounted) return;
                               _snack(done ? 'Tournament archived' : 'Archive failed');
                               if (done) _load();
+                            } else if (value == 'delete_permanent') {
+                              final ok = await showConfirmDialog(
+                                context,
+                                title: 'Delete Tournament Permanently?',
+                                message: 'Permanently delete "${t.name}"? This cannot be undone. Tournaments with linked matches/registrations must be cleared or archived first.',
+                                confirmLabel: 'Delete',
+                                isDanger: true,
+                              );
+                              if (!ok || !mounted) return;
+                              final res = await SupabaseService.instance.permanentDeleteTournament(t.id);
+                              if (!mounted) return;
+                              _snack(res.ok ? 'Tournament permanently deleted' : (res.error ?? 'Delete failed'));
+                              if (res.ok) _load();
                             } else if (value == 'restore') {
                               _restoreTournament(t);
                             } else if (value == 'owner') {
@@ -878,6 +891,10 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                                 value: 'archive',
                                 child: Text('Archive', style: TextStyle(color: AppColors.danger)),
                               ),
+                            const PopupMenuItem(
+                              value: 'delete_permanent',
+                              child: Text('Delete permanently', style: TextStyle(color: AppColors.danger, fontWeight: FontWeight.w800)),
+                            ),
                             if (isArchived)
                               const PopupMenuItem(value: 'restore', child: Text('Restore from archive')),
                           ],
@@ -1029,6 +1046,27 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                           },
                           child: const Text('Archive', style: TextStyle(color: AppColors.danger)),
                         ),
+                        OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.danger,
+                            side: const BorderSide(color: AppColors.danger),
+                          ),
+                          onPressed: () async {
+                            final okConfirm = await showConfirmDialog(
+                              context,
+                              title: 'Delete Account Permanently?',
+                              message: 'Permanently delete "${acc.name}" (${acc.username})? This frees the email/username so a new scorer or account can be created with the same ID.',
+                              confirmLabel: 'Delete',
+                              isDanger: true,
+                            );
+                            if (!okConfirm) return;
+                            final res = await SupabaseService.instance.permanentDeleteAccount(acc.id);
+                            if (!mounted) return;
+                            _snack(res.ok ? 'Account deleted. Same ID can be reused.' : (res.error ?? 'Could not delete account.'));
+                            if (res.ok) _load();
+                          },
+                          child: const Text('Delete', style: TextStyle(fontWeight: FontWeight.w800)),
+                        ),
                       ],
                     ),
                   ],
@@ -1086,6 +1124,24 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                                 _load();
                               },
                             ),
+                            IconButton(
+                              tooltip: 'Delete Match Permanently',
+                              icon: const Icon(Icons.delete_forever_outlined, size: 18, color: AppColors.danger),
+                              onPressed: () async {
+                                final okConfirm = await showConfirmDialog(
+                                  context,
+                                  title: 'Delete Match Permanently?',
+                                  message: 'Permanently delete "${m.teamAName} vs ${m.teamBName}"? This cannot be undone.',
+                                  confirmLabel: 'Delete',
+                                  isDanger: true,
+                                );
+                                if (!okConfirm) return;
+                                final res = await SupabaseService.instance.permanentDeleteMatch(m.id);
+                                if (!mounted) return;
+                                _snack(res.ok ? 'Match deleted.' : (res.error ?? 'Could not delete match.'));
+                                if (res.ok) _load();
+                              },
+                            ),
                           ],
                         ),
                       ),
@@ -1109,21 +1165,44 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                         leading: const Icon(Icons.campaign_outlined, color: AppColors.emerald),
                         title: Text(a.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
                         subtitle: Text('${a.username} • ${a.status.toUpperCase()}', style: const TextStyle(fontSize: 11)),
-                        trailing: IconButton(
-                          tooltip: 'Archive Organizer',
-                          icon: const Icon(Icons.archive_outlined, size: 18, color: AppColors.danger),
-                          onPressed: () async {
-                            final okConfirm = await showConfirmDialog(
-                              context,
-                              title: 'Archive Organizer?',
-                              message: 'Archive "${a.name}" (${a.username})? Their login stops working immediately and the record is retained for audit.',
-                              confirmLabel: 'Archive',
-                              isDanger: true,
-                            );
-                            if (!okConfirm) return;
-                            await SupabaseService.instance.deleteAccount(a.id);
-                            _load();
-                          },
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              tooltip: 'Archive Organizer',
+                              icon: const Icon(Icons.archive_outlined, size: 18, color: AppColors.danger),
+                              onPressed: () async {
+                                final okConfirm = await showConfirmDialog(
+                                  context,
+                                  title: 'Archive Organizer?',
+                                  message: 'Archive "${a.name}" (${a.username})? Their login stops working immediately and the record is retained for audit.',
+                                  confirmLabel: 'Archive',
+                                  isDanger: true,
+                                );
+                                if (!okConfirm) return;
+                                await SupabaseService.instance.deleteAccount(a.id);
+                                _load();
+                              },
+                            ),
+                            IconButton(
+                              tooltip: 'Delete Organizer Permanently',
+                              icon: const Icon(Icons.delete_forever_outlined, size: 18, color: AppColors.danger),
+                              onPressed: () async {
+                                final okConfirm = await showConfirmDialog(
+                                  context,
+                                  title: 'Delete Organizer Permanently?',
+                                  message: 'Permanently delete "${a.name}" (${a.username})? This frees the email/username so it can be reused.',
+                                  confirmLabel: 'Delete',
+                                  isDanger: true,
+                                );
+                                if (!okConfirm) return;
+                                final res = await SupabaseService.instance.permanentDeleteAccount(a.id);
+                                if (!mounted) return;
+                                _snack(res.ok ? 'Organizer deleted.' : (res.error ?? 'Could not delete organizer.'));
+                                if (res.ok) _load();
+                              },
+                            ),
+                          ],
                         ),
                       ),
                     ))
@@ -1237,6 +1316,24 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                               SnackBar(content: Text(ok ? 'Team archived.' : 'Could not archive team.')),
                             );
                             if (ok) _load();
+                          },
+                        ),
+                        IconButton(
+                          tooltip: 'Delete Team Permanently',
+                          icon: const Icon(Icons.delete_forever_outlined, size: 18, color: AppColors.danger),
+                          onPressed: () async {
+                            final okConfirm = await showConfirmDialog(
+                              context,
+                              title: 'Delete Team Permanently?',
+                              message: 'Permanently delete "${t.name}"? This cannot be undone.',
+                              confirmLabel: 'Delete',
+                              isDanger: true,
+                            );
+                            if (!okConfirm) return;
+                            final res = await SupabaseService.instance.permanentDeleteTeam(t.id);
+                            if (!mounted) return;
+                            _snack(res.ok ? 'Team deleted.' : (res.error ?? 'Could not delete team.'));
+                            if (res.ok) _load();
                           },
                         ),
                       ],

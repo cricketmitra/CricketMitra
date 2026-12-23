@@ -550,6 +550,16 @@ class SupabaseService {
     }
   }
 
+  Future<ActionResult<bool>> permanentDeleteTournament(String id) async {
+    try {
+      final res = await _apiPost('/api/tournaments/manage', {'action': 'delete_permanent', 'id': id});
+      final ok = res.statusCode < 300;
+      return ActionResult(ok: ok, data: ok, error: ok ? null : _apiError(res, 'Could not permanently delete tournament.'));
+    } catch (_) {
+      return const ActionResult(ok: false, error: 'Network error. Please try again.');
+    }
+  }
+
   Future<bool> restoreTournament(String id) async {
     try {
       final res = await _apiPost('/api/tournaments/manage', {'action': 'restore', 'id': id});
@@ -632,6 +642,20 @@ class SupabaseService {
       return res.statusCode < 300;
     } catch (_) {
       return false;
+    }
+  }
+
+  Future<ActionResult<bool>> permanentDeleteMatch(String id) async {
+    try {
+      final res = await _apiPost('/api/entities/manage', {
+        'entity': 'matches',
+        'action': 'delete_permanent',
+        'id': id,
+      });
+      final ok = res.statusCode < 300;
+      return ActionResult(ok: ok, data: ok, error: ok ? null : _apiError(res, 'Could not permanently delete match.'));
+    } catch (_) {
+      return const ActionResult(ok: false, error: 'Network error. Please try again.');
     }
   }
 
@@ -798,6 +822,20 @@ class SupabaseService {
       return res.statusCode < 300;
     } catch (_) {
       return false;
+    }
+  }
+
+  Future<ActionResult<bool>> permanentDeleteRegistration(String id) async {
+    try {
+      final res = await _apiPost('/api/entities/manage', {
+        'entity': 'tournament_registrations',
+        'action': 'delete_permanent',
+        'id': id,
+      });
+      final ok = res.statusCode < 300;
+      return ActionResult(ok: ok, data: ok, error: ok ? null : _apiError(res, 'Could not permanently delete registration.'));
+    } catch (_) {
+      return const ActionResult(ok: false, error: 'Network error. Please try again.');
     }
   }
 
@@ -1453,7 +1491,6 @@ class SupabaseService {
   // ==================== TEAMS, PLAYERS & ACCOUNTS ====================
 
   Future<List<TeamModel>> fetchTeams() async {
-    final token = _sessionToken;
     if (SupabaseConfig.isConfigured) {
       try {
         final res = await http.get(
@@ -1464,18 +1501,6 @@ class SupabaseService {
           final list = jsonDecode(res.body);
           if (list is List) {
             return list.whereType<Map<String, dynamic>>().map(TeamModel.fromJson).toList();
-          }
-        }
-      } catch (_) {}
-    }
-    if (token != null && token.isNotEmpty) {
-      try {
-        final res = await _apiGet('/api/entities?entity=teams');
-        if (res.statusCode == 200) {
-          final decoded = jsonDecode(res.body);
-          final data = decoded is Map<String, dynamic> ? decoded['data'] : decoded;
-          if (data is List) {
-            return data.whereType<Map<String, dynamic>>().map(TeamModel.fromJson).toList();
           }
         }
       } catch (_) {}
@@ -1500,7 +1525,7 @@ class SupabaseService {
       final res = await _apiPost('/api/entities/manage', {
         'entity': 'teams',
         'action': 'create',
-        'data': {
+        'payload': {
           'name': trimmed,
           'short_name': short,
           'slug': slug,
@@ -1520,7 +1545,7 @@ class SupabaseService {
         'entity': 'teams',
         'action': 'update',
         'id': id,
-        'data': updates,
+        'payload': updates,
       });
       final ok = res.statusCode < 300;
       return ActionResult(ok: ok, data: ok, error: ok ? null : _apiError(res, 'Could not update team.'));
@@ -1539,6 +1564,20 @@ class SupabaseService {
       return res.statusCode < 300;
     } catch (_) {
       return false;
+    }
+  }
+
+  Future<ActionResult<bool>> permanentDeleteTeam(String id) async {
+    try {
+      final res = await _apiPost('/api/entities/manage', {
+        'entity': 'teams',
+        'action': 'delete_permanent',
+        'id': id,
+      });
+      final ok = res.statusCode < 300;
+      return ActionResult(ok: ok, data: ok, error: ok ? null : _apiError(res, 'Could not permanently delete team.'));
+    } catch (_) {
+      return const ActionResult(ok: false, error: 'Network error while deleting team.');
     }
   }
 
@@ -1644,6 +1683,16 @@ class SupabaseService {
       return res.statusCode < 300;
     } catch (_) {
       return false;
+    }
+  }
+
+  Future<ActionResult<bool>> permanentDeleteAccount(String id) async {
+    try {
+      final res = await _apiPost('/api/accounts/manage', {'action': 'delete_permanent', 'id': id});
+      final ok = res.statusCode < 300;
+      return ActionResult(ok: ok, data: ok, error: ok ? null : _apiError(res, 'Could not permanently delete account.'));
+    } catch (_) {
+      return const ActionResult(ok: false, error: 'Network error. Please try again.');
     }
   }
 

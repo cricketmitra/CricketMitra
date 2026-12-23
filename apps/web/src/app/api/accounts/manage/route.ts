@@ -195,7 +195,17 @@ export async function POST(req: NextRequest) {
           }),
         }
       );
-      if (!res.ok) return authError(req, res.status === 409 ? 409 : 502, await readSupabaseError(res, 'accounts/manage create'));
+      if (!res.ok) {
+        const errText = await readSupabaseError(res, 'accounts/manage create');
+        if (res.status === 409) {
+          return authError(
+            req,
+            409,
+            'An account with this email/username already exists. Permanently delete the old or archived account first to reuse this ID.'
+          );
+        }
+        return authError(req, 502, errText);
+      }
       const rows = await res.json();
       const created = Array.isArray(rows) ? rows[0] : rows;
       if (created?.id) {
@@ -293,6 +303,36 @@ export async function POST(req: NextRequest) {
         previousRole: existing.role || null,
       });
       return NextResponse.json({ success: true, archived: true }, { headers: cors(req) });
+    }
+
+    if (action === 'delete_permanent') {
+      // Detach scorer from assigned matches before hard-deleting so the
+      // username/email ID is immediately freed and can be reused.
+      await fetch(`${cfg.url}/rest/v1/matches?scorer_id=eq.${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        headers: adminHeaders(cfg, { 'Content-Type': 'application/json', Prefer: 'return=minimal' }),
+        body: JSON.stringify({ scorer_id: null, updated_at: new Date().toISOString() }),
+      }).catch(() => null);
+
+      const delRes = await fetch(
+        `${cfg.url}/rest/v1/organizer_managed_accounts?id=eq.${encodeURIComponent(id)}`,
+        { method: 'DELETE', headers: adminHeaders(cfg, { Prefer: 'return=minimal' }) }
+      );
+      if (!delRes.ok) {
+        const msg = await readSupabaseError(delRes, 'accounts/manage delete_permanent');
+        return authError(
+          req,
+          delRes.status === 409 ? 409 : 502,
+          delRes.status === 409
+            ? 'Cannot permanently delete this account because it is still referenced by other records. Archive it instead.'
+            : msg
+        );
+      }
+      await auditAccount(cfg, session, 'ACCOUNT_PERMANENTLY_DELETED', id, {
+        username: existing.username || null,
+        previousRole: existing.role || null,
+      });
+      return NextResponse.json({ success: true, deleted: true }, { headers: cors(req) });
     }
 
     return authError(req, 400, 'Unsupported account action');

@@ -223,7 +223,7 @@ export async function POST(req: NextRequest) {
     }
 
     const { action, id, patch, status, prize_details_patch, payload, owner_account_id } = body as {
-      action?: 'create' | 'update' | 'status' | 'delete' | 'restore' | 'assign_owner';
+      action?: 'create' | 'update' | 'status' | 'delete' | 'delete_permanent' | 'restore' | 'assign_owner';
       id?: string;
       patch?: Record<string, any>;
       status?: string;
@@ -453,6 +453,28 @@ export async function POST(req: NextRequest) {
       }
       await auditTournament(cfg, session, 'TOURNAMENT_ARCHIVED', id, { archived: true });
       return NextResponse.json({ success: true, archived: true }, { headers: corsHeaders(req) });
+    }
+
+    if (action === 'delete_permanent') {
+      const delRes = await fetch(`${cfg.url}/rest/v1/tournaments?id=eq.${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers: adminHeaders(cfg, { Prefer: 'return=minimal' }),
+      });
+      if (!delRes.ok) {
+        const msg = await readSupabaseError(delRes, 'tournaments/manage delete_permanent');
+        return NextResponse.json(
+          {
+            success: false,
+            error:
+              delRes.status === 409
+                ? 'Cannot permanently delete this tournament because linked matches or registrations exist. Archive it or delete linked matches first.'
+                : msg,
+          },
+          { status: delRes.status === 409 ? 409 : 502, headers: corsHeaders(req) }
+        );
+      }
+      await auditTournament(cfg, session, 'TOURNAMENT_PERMANENTLY_DELETED', id, { deleted: true });
+      return NextResponse.json({ success: true, deleted: true }, { headers: corsHeaders(req) });
     }
 
     if (action === 'status') {
