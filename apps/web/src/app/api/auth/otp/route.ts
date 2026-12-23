@@ -87,15 +87,23 @@ async function resolveAccount(cfg: SupabaseAdminConfig, key: string): Promise<Re
   const query =
     digits.length >= 10
       ? `or=(username.ilike.${encodeURIComponent(safeId)},phone.ilike.*${encodeURIComponent(digits.slice(-10))}*)`
-      : `username.ilike.${encodeURIComponent(safeId)}`;
+      : `username=ilike.${encodeURIComponent(safeId)}`;
   const res = await fetch(
-    `${cfg.url}/rest/v1/organizer_managed_accounts?${query}&select=id,name,username,phone,role,tournament_name,assigned_match,status&limit=1`,
+    `${cfg.url}/rest/v1/organizer_managed_accounts?${query}&archived_at=is.null&select=id,name,username,phone,role,tournament_name,assigned_match,status&limit=1`,
     { headers: adminHeaders(cfg), cache: 'no-store' }
   );
   if (res.ok) {
     const rows = await res.json();
     const acc = Array.isArray(rows) ? rows[0] : null;
     if (acc) {
+      const accUsername = String(acc.username || '').toLowerCase().trim();
+      const accPhoneDigits = String(acc.phone || '').replace(/\D/g, '');
+      const exactMatch =
+        accUsername === key ||
+        (digits.length >= 10 && accPhoneDigits.length >= 10 && accPhoneDigits.endsWith(digits.slice(-10)));
+      if (!exactMatch) {
+        return null;
+      }
       return {
         id: String(acc.id),
         username: String(acc.username || ''),
