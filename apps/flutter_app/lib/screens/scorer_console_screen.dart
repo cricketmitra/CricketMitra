@@ -123,17 +123,37 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     final res = await Future.wait([
       SupabaseService.instance.fetchMatches(),
       SupabaseService.instance.fetchRegistrations(),
-      if (user.role == UserRole.organizer) SupabaseService.instance.fetchTournaments(),
+      if (user.role == UserRole.organizer || user.role == UserRole.scorer)
+        SupabaseService.instance.fetchTournaments(),
     ]);
     if (!mounted) return;
     final allMatches = res[0] as List<MatchModel>;
     // Enforce exact match-scoping parity with `/api/scoring`:
     // - Admin: all matches
     // - Organizer: matches in owned tournaments (or explicitly assigned as scorer)
-    // - Scorer: only matches explicitly assigned to their account
+    // - Scorer: matches explicitly assigned to them OR belonging to their assigned tournament
     List<MatchModel> scopedMatches = allMatches;
     if (user.role == UserRole.scorer) {
-      scopedMatches = allMatches.where((m) => m.scorerId.isNotEmpty && m.scorerId == user.id).toList();
+      final tournaments = res.length > 2 ? (res[2] as List<TournamentModel>) : const <TournamentModel>[];
+      final targetTName = user.tournamentName.trim().toLowerCase();
+      final matchedTournamentIds = targetTName.isNotEmpty
+          ? tournaments
+              .where((t) => t.name.trim().toLowerCase() == targetTName)
+              .map((t) => t.id)
+              .toSet()
+          : <String>{};
+      final assignScope = user.assignedMatch.trim().toLowerCase();
+      final allTournamentMatches = assignScope.isEmpty ||
+          assignScope.contains('all') ||
+          assignScope == 'live scorer' ||
+          assignScope == 'official';
+      scopedMatches = allMatches.where((m) {
+        if (m.scorerId.isNotEmpty && m.scorerId == user.id) return true;
+        if (allTournamentMatches && m.tournamentId.isNotEmpty && matchedTournamentIds.contains(m.tournamentId)) {
+          return true;
+        }
+        return false;
+      }).toList();
     } else if (user.role == UserRole.organizer) {
       final ownedTournaments = res.length > 2 ? (res[2] as List<TournamentModel>) : const <TournamentModel>[];
       final ownedIds = ownedTournaments

@@ -157,6 +157,23 @@ export async function POST(req: NextRequest) {
         return authError(req, 400, 'Invalid organizer id');
       }
 
+      let tournamentId =
+        body.tournamentId && UUID_RE.test(String(body.tournamentId).trim())
+          ? String(body.tournamentId).trim()
+          : null;
+      if (!tournamentId && organizerId && tournamentName && tournamentName !== 'CricketMitra') {
+        const tLookup = await fetch(
+          `${cfg.url}/rest/v1/tournaments?owner_account_id=eq.${encodeURIComponent(organizerId)}&name=ilike.${encodeURIComponent(tournamentName)}&archived_at=is.null&select=id&limit=1`,
+          { headers: adminHeaders(cfg), cache: 'no-store' }
+        );
+        if (tLookup.ok) {
+          const tRows = (await tLookup.json()) as Array<{ id?: string }>;
+          if (tRows[0]?.id && UUID_RE.test(String(tRows[0].id))) {
+            tournamentId = String(tRows[0].id);
+          }
+        }
+      }
+
       const assignedMatch = String(body.assignedMatch || '').trim().slice(0, 120);
       const res = await fetch(
         `${cfg.url}/rest/v1/organizer_managed_accounts?select=${SAFE_COLUMNS}`,
@@ -166,13 +183,14 @@ export async function POST(req: NextRequest) {
           body: JSON.stringify({
             organizer_id: organizerId,
             organizer_name: session.username,
+            tournament_id: tournamentId,
             role,
             name,
             username,
             password: await hashPasswordSha256(password),
             phone,
             tournament_name: tournamentName,
-            assigned_match: assignedMatch || (role === 'scorer' ? 'Live Scorer' : 'Official'),
+            assigned_match: assignedMatch || (role === 'scorer' ? 'All Tournament Matches' : 'Official'),
             status: 'active',
           }),
         }

@@ -98,11 +98,48 @@ async function canScoreMatch(
       return true;
     }
   }
-  // Scorers must be explicitly assigned to the match. Unassigned matches fail closed.
-  return canPerformAction(session.role, 'score_ball', {
-    actorId: session.sub,
-    assignedScorerId: match.scorer_id || null,
-  });
+  // Direct match assignment check
+  if (
+    canPerformAction(session.role, 'score_ball', {
+      actorId: session.sub,
+      assignedScorerId: match.scorer_id || null,
+    })
+  ) {
+    return true;
+  }
+  // Tournament-wide scorer assignment: active scorer linked to this match's tournament
+  // (or created by the tournament's owner organizer with "All Tournament Matches").
+  if (session.role === 'scorer' && match.tournament_id && /^[0-9a-f-]{36}$/i.test(session.sub)) {
+    const sRes = await fetch(
+      `${cfg.url}/rest/v1/organizer_managed_accounts?id=eq.${encodeURIComponent(session.sub)}&role=eq.scorer&status=eq.active&archived_at=is.null&select=id,organizer_id,tournament_id,tournament_name,assigned_match&limit=1`,
+      { headers: adminHeaders(cfg), cache: 'no-store' }
+    );
+    if (sRes.ok) {
+      const sRows = (await sRes.json()) as Array<{
+        organizer_id?: string | null;
+        tournament_id?: string | null;
+        tournament_name?: string | null;
+        assigned_match?: string | null;
+      }>;
+      const sc = Array.isArray(sRows) ? sRows[0] : null;
+      if (sc) {
+        if (sc.tournament_id && String(sc.tournament_id) === String(match.tournament_id)) {
+          return true;
+        }
+        if (sc.organizer_id) {
+          const isOwned = await canManageTournament(
+            cfg,
+            { role: 'organizer', sub: String(sc.organizer_id), username: session.username } as any,
+            String(match.tournament_id)
+          );
+          if (isOwned) {
+            return true;
+          }
+        }
+      }
+    }
+  }
+  return false;
 }
 
 async function writeAudit(
