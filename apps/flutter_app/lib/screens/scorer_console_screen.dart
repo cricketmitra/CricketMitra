@@ -32,6 +32,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
   bool _highContrastMode = false;
   List<MatchModel> _matches = [];
   List<RegistrationModel> _regs = [];
+  Set<String> _assignedTournamentIds = {};
   MatchModel? _active;
   int _runs = 0;
   int _wickets = 0;
@@ -117,6 +118,19 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     super.dispose();
   }
 
+  bool _isScorerAllowedForMatch(UserModel user, MatchModel m) {
+    if (user.role != UserRole.scorer) return true;
+    if (m.scorerId.isNotEmpty && m.scorerId == user.id) return true;
+    final assignScope = user.assignedMatch.trim().toLowerCase();
+    final allTournamentMatches = assignScope.isEmpty ||
+        assignScope.contains('all') ||
+        assignScope == 'live scorer' ||
+        assignScope == 'official';
+    return allTournamentMatches &&
+        m.tournamentId.isNotEmpty &&
+        _assignedTournamentIds.contains(m.tournamentId);
+  }
+
   Future<void> _load() async {
     setState(() => _loading = true);
     final user = AuthService.instance.user;
@@ -136,24 +150,13 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     if (user.role == UserRole.scorer) {
       final tournaments = res.length > 2 ? (res[2] as List<TournamentModel>) : const <TournamentModel>[];
       final targetTName = user.tournamentName.trim().toLowerCase();
-      final matchedTournamentIds = targetTName.isNotEmpty
+      _assignedTournamentIds = targetTName.isNotEmpty
           ? tournaments
               .where((t) => t.name.trim().toLowerCase() == targetTName)
               .map((t) => t.id)
               .toSet()
           : <String>{};
-      final assignScope = user.assignedMatch.trim().toLowerCase();
-      final allTournamentMatches = assignScope.isEmpty ||
-          assignScope.contains('all') ||
-          assignScope == 'live scorer' ||
-          assignScope == 'official';
-      scopedMatches = allMatches.where((m) {
-        if (m.scorerId.isNotEmpty && m.scorerId == user.id) return true;
-        if (allTournamentMatches && m.tournamentId.isNotEmpty && matchedTournamentIds.contains(m.tournamentId)) {
-          return true;
-        }
-        return false;
-      }).toList();
+      scopedMatches = allMatches.where((m) => _isScorerAllowedForMatch(user, m)).toList();
     } else if (user.role == UserRole.organizer) {
       final ownedTournaments = res.length > 2 ? (res[2] as List<TournamentModel>) : const <TournamentModel>[];
       final ownedIds = ownedTournaments
@@ -1176,7 +1179,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
   Future<void> _openMatch(MatchModel m) async {
     if (!mounted) return;
     final user = AuthService.instance.user;
-    if (user.role == UserRole.scorer && (m.scorerId.isEmpty || m.scorerId != user.id)) {
+    if (!_isScorerAllowedForMatch(user, m)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('You can only score matches assigned to your account.')),
       );

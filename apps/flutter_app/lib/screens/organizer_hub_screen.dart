@@ -33,6 +33,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
   List<RegistrationModel> _regs = [];
   List<MatchModel> _matches = [];
   List<ManagedAccountModel> _accounts = [];
+  List<TeamModel> _teams = [];
 
   // Host Tournament inline state (zero pre-filled amounts)
   bool _showHostForm = false;
@@ -146,6 +147,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
       SupabaseService.instance.fetchMatches(),
       SupabaseService.instance.fetchManagedAccounts(),
       SupabaseService.instance.fetchLedgerEntries(),
+      SupabaseService.instance.fetchTeams(),
     ]);
     if (!mounted) return;
     final user = AuthService.instance.user;
@@ -174,6 +176,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
       _matches = matches;
       _accounts = accounts;
       _expenses = expenses;
+      _teams = res[5] as List<TeamModel>;
       _loading = false;
     });
   }
@@ -1504,6 +1507,155 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                     );
                   },
                 ),
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'All Teams (${_teams.length})',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: adaptiveHeading(context)),
+                ),
+              ),
+              TextButton.icon(
+                onPressed: () async {
+                  final nameCtrl = TextEditingController();
+                  final shortCtrl = TextEditingController();
+                  final cityCtrl = TextEditingController();
+                  bool saving = false;
+                  await showDialog<void>(
+                    context: context,
+                    builder: (ctx) => StatefulBuilder(
+                      builder: (ctx2, setD) => AlertDialog(
+                        title: const Text('Add Team', style: TextStyle(fontWeight: FontWeight.w900)),
+                        content: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Team Name *')),
+                            const SizedBox(height: 10),
+                            TextField(controller: shortCtrl, decoration: const InputDecoration(labelText: 'Short Name (e.g. SPL)')),
+                            const SizedBox(height: 10),
+                            TextField(controller: cityCtrl, decoration: const InputDecoration(labelText: 'City / Locality')),
+                          ],
+                        ),
+                        actions: [
+                          TextButton(onPressed: saving ? null : () => Navigator.pop(ctx), child: const Text('Cancel')),
+                          ElevatedButton(
+                            onPressed: saving
+                                ? null
+                                : () async {
+                                    if (nameCtrl.text.trim().isEmpty) return;
+                                    setD(() => saving = true);
+                                    final res = await SupabaseService.instance.createTeam(
+                                      name: nameCtrl.text.trim(),
+                                      shortName: shortCtrl.text.trim(),
+                                      city: cityCtrl.text.trim(),
+                                    );
+                                    if (!ctx.mounted) return;
+                                    Navigator.pop(ctx);
+                                    _snack(res.ok ? 'Team added.' : (res.error ?? 'Could not add team.'));
+                                    if (res.ok) _load(silent: true);
+                                  },
+                            child: Text(saving ? 'Saving...' : 'Save'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.add_rounded, size: 18),
+                label: const Text('Add Team'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          if (_teams.isEmpty)
+            const Card(
+              child: Padding(
+                padding: EdgeInsets.all(14),
+                child: Text('No teams added yet.', style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+              ),
+            )
+          else
+            ..._teams.map((t) => Card(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  child: ListTile(
+                    dense: true,
+                    leading: const Icon(Icons.groups_outlined, color: AppColors.emerald),
+                    title: Text(t.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                    subtitle: Text('${t.shortName} • ${t.city.isEmpty ? '—' : t.city} • ${t.matchesWon} wins', style: const TextStyle(fontSize: 11)),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          tooltip: 'Edit Team',
+                          icon: const Icon(Icons.edit_outlined, size: 18),
+                          onPressed: () async {
+                            final nameCtrl = TextEditingController(text: t.name);
+                            final shortCtrl = TextEditingController(text: t.shortName);
+                            final cityCtrl = TextEditingController(text: t.city);
+                            bool saving = false;
+                            await showDialog<void>(
+                              context: context,
+                              builder: (ctx) => StatefulBuilder(
+                                builder: (ctx2, setD) => AlertDialog(
+                                  title: const Text('Edit Team', style: TextStyle(fontWeight: FontWeight.w900)),
+                                  content: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Team Name *')),
+                                      const SizedBox(height: 10),
+                                      TextField(controller: shortCtrl, decoration: const InputDecoration(labelText: 'Short Name')),
+                                      const SizedBox(height: 10),
+                                      TextField(controller: cityCtrl, decoration: const InputDecoration(labelText: 'City / Locality')),
+                                    ],
+                                  ),
+                                  actions: [
+                                    TextButton(onPressed: saving ? null : () => Navigator.pop(ctx), child: const Text('Cancel')),
+                                    ElevatedButton(
+                                      onPressed: saving
+                                          ? null
+                                          : () async {
+                                              if (nameCtrl.text.trim().isEmpty) return;
+                                              setD(() => saving = true);
+                                              final res = await SupabaseService.instance.updateTeam(t.id, {
+                                                'name': nameCtrl.text.trim(),
+                                                if (shortCtrl.text.trim().isNotEmpty) 'short_name': shortCtrl.text.trim().toUpperCase(),
+                                                'city': cityCtrl.text.trim(),
+                                              });
+                                              if (!ctx.mounted) return;
+                                              Navigator.pop(ctx);
+                                              _snack(res.ok ? 'Team updated.' : (res.error ?? 'Could not update team.'));
+                                              if (res.ok) _load(silent: true);
+                                            },
+                                      child: Text(saving ? 'Saving...' : 'Save'),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                        IconButton(
+                          tooltip: 'Delete / Archive Team',
+                          icon: const Icon(Icons.delete_outline, size: 18, color: AppColors.danger),
+                          onPressed: () async {
+                            final okConfirm = await showConfirmDialog(
+                              context,
+                              title: 'Archive Team?',
+                              message: 'Archive "${t.name}"? Historical matches remain safe.',
+                              confirmLabel: 'Archive',
+                              isDanger: true,
+                            );
+                            if (!okConfirm) return;
+                            final ok = await SupabaseService.instance.archiveTeam(t.id);
+                            _snack(ok ? 'Team archived.' : 'Could not archive team.');
+                            if (ok) _load(silent: true);
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                )),
         ],
       ),
     );
