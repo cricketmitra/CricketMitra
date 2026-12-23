@@ -158,16 +158,12 @@ const Map<String, List<AppSection>> _roleSections = {
   'team_manager': [
     AppSection.myTeam,
     AppSection.fixtures,
-    AppSection.playingXi,
-    AppSection.scorecard,
     AppSection.points,
     AppSection.alerts,
   ],
   'player': [
     AppSection.myTeam,
     AppSection.fixtures,
-    AppSection.playingXi,
-    AppSection.scorecard,
     AppSection.points,
     AppSection.alerts,
   ],
@@ -175,10 +171,7 @@ const Map<String, List<AppSection>> _roleSections = {
     AppSection.home,
     AppSection.tournaments,
     AppSection.live,
-    AppSection.matches,
-    AppSection.teams,
     AppSection.points,
-    AppSection.results,
     AppSection.contact,
   ],
 };

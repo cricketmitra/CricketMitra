@@ -49,6 +49,14 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
     _load();
   }
 
+  @override
+  void didUpdateWidget(covariant AdminHubScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.section != widget.section) {
+      _load();
+    }
+  }
+
   Future<void> _load() async {
     setState(() => _loading = true);
     final res = await Future.wait([

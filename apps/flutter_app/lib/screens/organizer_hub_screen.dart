@@ -111,17 +111,22 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
     _syncTimer?.cancel();
     _tNameCtrl.dispose();
     _tVenueCtrl.dispose();
+    _tCityCtrl.dispose();
     _tPhoneCtrl.dispose();
     _tOversCtrl.dispose();
     _tEntryFeeCtrl.dispose();
     _tFirstPrizeCtrl.dispose();
     _tSecondPrizeCtrl.dispose();
+    _tTrophyCtrl.dispose();
     _tTeamLimitCtrl.dispose();
     _tUpiCtrl.dispose();
+    _tStartDateCtrl.dispose();
+    _tEndDateCtrl.dispose();
     _mTeamACtrl.dispose();
     _mTeamBCtrl.dispose();
     _mVenueCtrl.dispose();
     _mOversCtrl.dispose();
+    _mYoutubeCtrl.dispose();
     _sNameCtrl.dispose();
     _sEmailCtrl.dispose();
     _sPassCtrl.dispose();
@@ -178,9 +183,11 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
       _snack('At least 2 approved teams are required.');
       return;
     }
-    final tId = _tournaments.isNotEmpty
-        ? _tournaments.first.id
-        : 'c1111111-1111-1111-1111-111111111111';
+    if (_tournaments.isEmpty) {
+      _snack('Host a tournament first.');
+      return;
+    }
+    final tId = _tournaments.first.id;
     final res = await SupabaseService.instance.generateFixtures(
       tournamentId: tId,
       mode: 'knockout',

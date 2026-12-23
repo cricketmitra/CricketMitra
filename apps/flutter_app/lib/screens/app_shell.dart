@@ -337,13 +337,13 @@ class _AppShellState extends State<AppShell> {
         case AppSection.squad:
           return const _NavTarget(icon: Icons.groups_outlined, activeIcon: Icons.groups_rounded, label: 'Teams', route: 'captain_teams', section: AppSection.myTeam);
         case AppSection.fixtures:
-          return const _NavTarget(icon: Icons.calendar_month_outlined, activeIcon: Icons.calendar_month_rounded, label: 'Fixtures', tabIndex: 2, section: AppSection.fixtures);
+          return const _NavTarget(icon: Icons.calendar_month_outlined, activeIcon: Icons.calendar_month_rounded, label: 'Fixtures & Scores', tabIndex: 2, section: AppSection.fixtures);
         case AppSection.playingXi:
           return const _NavTarget(icon: Icons.star_outline_rounded, activeIcon: Icons.star_rounded, label: 'Playing XI', route: 'captain_teams', section: AppSection.playingXi);
         case AppSection.scorecard:
           return const _NavTarget(icon: Icons.receipt_long_outlined, activeIcon: Icons.receipt_long_rounded, label: 'Scorecard', tabIndex: 2, section: AppSection.scorecard);
         case AppSection.points:
-          return const _NavTarget(icon: Icons.leaderboard_outlined, activeIcon: Icons.leaderboard_rounded, label: 'Points', tabIndex: 3, section: AppSection.points);
+          return const _NavTarget(icon: Icons.leaderboard_outlined, activeIcon: Icons.leaderboard_rounded, label: 'Teams & Points', tabIndex: 3, section: AppSection.points);
         case AppSection.alerts:
           return const _NavTarget(icon: Icons.notifications_active_outlined, activeIcon: Icons.notifications_active_rounded, label: 'Alerts', route: 'notification_preferences', section: AppSection.alerts);
         default:
@@ -357,13 +357,13 @@ class _AppShellState extends State<AppShell> {
         case AppSection.tournaments:
           return const _NavTarget(icon: Icons.emoji_events_outlined, activeIcon: Icons.emoji_events_rounded, label: 'Tournaments', tabIndex: 1, section: AppSection.tournaments);
         case AppSection.live:
-          return const _NavTarget(icon: Icons.sensors_outlined, activeIcon: Icons.sensors_rounded, label: 'Live', tabIndex: 2, section: AppSection.live);
+          return const _NavTarget(icon: Icons.sensors_outlined, activeIcon: Icons.sensors_rounded, label: 'Live & Results', tabIndex: 2, section: AppSection.live);
         case AppSection.matches:
           return const _NavTarget(icon: Icons.sports_cricket_outlined, activeIcon: Icons.sports_cricket_rounded, label: 'Matches', tabIndex: 2, section: AppSection.matches);
         case AppSection.teams:
           return const _NavTarget(icon: Icons.groups_outlined, activeIcon: Icons.groups_rounded, label: 'Teams', tabIndex: 3, section: AppSection.teams);
         case AppSection.points:
-          return const _NavTarget(icon: Icons.leaderboard_outlined, activeIcon: Icons.leaderboard_rounded, label: 'Points', tabIndex: 3, section: AppSection.points);
+          return const _NavTarget(icon: Icons.leaderboard_outlined, activeIcon: Icons.leaderboard_rounded, label: 'Teams & Points', tabIndex: 3, section: AppSection.points);
         case AppSection.results:
           return const _NavTarget(icon: Icons.emoji_events_outlined, activeIcon: Icons.emoji_events_rounded, label: 'Results', tabIndex: 2, section: AppSection.results);
         case AppSection.contact:
@@ -421,7 +421,7 @@ class _AppShellState extends State<AppShell> {
           _NavTarget(icon: Icons.home_outlined, activeIcon: Icons.home_rounded, label: 'Home', tabIndex: 0),
           _NavTarget(icon: Icons.emoji_events_outlined, activeIcon: Icons.emoji_events_rounded, label: 'Events', tabIndex: 1),
           _NavTarget(icon: Icons.manage_accounts_outlined, activeIcon: Icons.manage_accounts_rounded, label: 'Users', route: 'admin_users', section: AppSection.users),
-          _NavTarget(icon: Icons.sensors_outlined, activeIcon: Icons.sensors_rounded, label: 'Matches', tabIndex: 2),
+          _NavTarget(icon: Icons.sports_cricket_outlined, activeIcon: Icons.sports_cricket_rounded, label: 'Matches', route: 'admin_matches', section: AppSection.matches),
           _NavTarget(icon: Icons.person_outline_rounded, activeIcon: Icons.person_rounded, label: 'Profile', tabIndex: 4),
         ];
       case UserRole.organizer:

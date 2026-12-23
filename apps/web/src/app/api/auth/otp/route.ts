@@ -85,25 +85,26 @@ async function resolveAccount(cfg: SupabaseAdminConfig, key: string): Promise<Re
   if (!safeId) return null;
   const digits = key.replace(/\D/g, '');
   const query =
-    digits.length >= 10
+    digits.length >= 10 && !key.includes('@')
       ? `or=(username.ilike.${encodeURIComponent(safeId)},phone.ilike.*${encodeURIComponent(digits.slice(-10))}*)`
       : `username=ilike.${encodeURIComponent(safeId)}`;
   const res = await fetch(
-    `${cfg.url}/rest/v1/organizer_managed_accounts?${query}&archived_at=is.null&select=id,name,username,phone,role,tournament_name,assigned_match,status&limit=1`,
+    `${cfg.url}/rest/v1/organizer_managed_accounts?${query}&archived_at=is.null&select=id,name,username,phone,role,tournament_name,assigned_match,status&limit=5`,
     { headers: adminHeaders(cfg), cache: 'no-store' }
   );
   if (res.ok) {
-    const rows = await res.json();
-    const acc = Array.isArray(rows) ? rows[0] : null;
-    if (acc) {
-      const accUsername = String(acc.username || '').toLowerCase().trim();
-      const accPhoneDigits = String(acc.phone || '').replace(/\D/g, '');
-      const exactMatch =
+    const rows = (await res.json()) as any[];
+    const matches = (Array.isArray(rows) ? rows : []).filter((row) => {
+      const accUsername = String(row.username || '').toLowerCase().trim();
+      const accPhoneDigits = String(row.phone || '').replace(/\D/g, '');
+      return (
         accUsername === key ||
-        (digits.length >= 10 && accPhoneDigits.length >= 10 && accPhoneDigits.endsWith(digits.slice(-10)));
-      if (!exactMatch) {
-        return null;
-      }
+        (digits.length >= 10 && !key.includes('@') && accPhoneDigits.length >= 10 && accPhoneDigits.endsWith(digits.slice(-10)))
+      );
+    });
+    // Fail closed if multiple active accounts share a phone number (require email instead of guessing Admin)
+    const acc = matches.length === 1 ? matches[0] : null;
+    if (acc) {
       return {
         id: String(acc.id),
         username: String(acc.username || ''),

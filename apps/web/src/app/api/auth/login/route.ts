@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { verifyPasswordHash } from '../../../../shared/validation/passwordHash';
+import { hashPasswordSha256, verifyPasswordHash } from '../../../../shared/validation/passwordHash';
 import { normalizeRole, isAllowedLoginRole } from '@cricketmitra/shared';
 import {
   createServerSession,
@@ -77,26 +77,59 @@ export async function POST(req: Request) {
       );
     }
 
+    const isEmail = safeId.includes('@');
     const digits = identifier.replace(/\D/g, '');
-    const phoneFilter = digits.length >= 10 ? digits.slice(-10) : safeId;
+    const phoneFilter = digits.length >= 10 ? digits.slice(-10) : '';
+    const managedQuery = isEmail
+      ? `username=ilike.${encodeURIComponent(safeId)}`
+      : phoneFilter
+      ? `or=(username.ilike.${encodeURIComponent(safeId)},phone.ilike.*${encodeURIComponent(phoneFilter)}*)`
+      : `username=ilike.${encodeURIComponent(safeId)}`;
     const managedRes = await fetch(
-      `${cfg.url}/rest/v1/organizer_managed_accounts?or=(username.ilike.${encodeURIComponent(
-        safeId
-      )},phone.ilike.*${encodeURIComponent(phoneFilter)}*)&archived_at=is.null&select=id,organizer_name,tournament_name,role,name,username,password,phone,assigned_match,avatar_url,status&limit=1`,
+      `${cfg.url}/rest/v1/organizer_managed_accounts?${managedQuery}&archived_at=is.null&select=id,organizer_name,tournament_name,role,name,username,password,phone,assigned_match,avatar_url,status&limit=5`,
       { headers: adminHeaders(cfg), cache: 'no-store' }
     );
 
     if (managedRes.ok) {
-      const rows = await managedRes.json();
-      const acc = Array.isArray(rows) ? rows[0] : null;
-      if (acc) {
-        if (acc.status === 'suspended' || acc.status === 'disabled' || acc.status === 'deactivated') {
-          return NextResponse.json({ success: false, message: 'This account is currently disabled.' }, { status: 403 });
+      const rows = (await managedRes.json()) as any[];
+      const candidates = Array.isArray(rows) ? rows : [];
+      if (candidates.length > 0) {
+        let acc: any = null;
+        let sawDisabled = false;
+        for (const row of candidates) {
+          const rowUsername = String(row.username || '').toLowerCase().trim();
+          const rowPhoneDigits = String(row.phone || '').replace(/\D/g, '');
+          const matched = isEmail
+            ? rowUsername === safeId
+            : rowUsername === safeId || (phoneFilter && rowPhoneDigits.endsWith(phoneFilter));
+          if (!matched) continue;
+          if (row.status === 'suspended' || row.status === 'disabled' || row.status === 'deactivated') {
+            sawDisabled = true;
+            continue;
+          }
+          if (await verifyPasswordHash(password, row.password || '')) {
+            acc = row;
+            break;
+          }
         }
-        const passOk = await verifyPasswordHash(password, acc.password || '');
-        if (!passOk) {
+        if (!acc) {
+          if (sawDisabled && candidates.length === 1) {
+            return NextResponse.json({ success: false, message: 'This account is currently disabled.' }, { status: 403 });
+          }
           recordLoginFailure(safeId);
           return invalid;
+        }
+        // Seamlessly upgrade legacy unsalted sha256: hashes to salted pbkdf2-sha256 on successful login.
+        if (typeof acc.password === 'string' && acc.password.startsWith('sha256:')) {
+          hashPasswordSha256(password)
+            .then((upgraded) =>
+              fetch(`${cfg.url}/rest/v1/organizer_managed_accounts?id=eq.${encodeURIComponent(acc.id)}`, {
+                method: 'PATCH',
+                headers: adminHeaders(cfg, { 'Content-Type': 'application/json', Prefer: 'return=minimal' }),
+                body: JSON.stringify({ password: upgraded, updated_at: new Date().toISOString() }),
+              })
+            )
+            .catch(() => {});
         }
         const canonicalRole = normalizeRole(acc.role);
         if (!isAllowedLoginRole(canonicalRole)) {
