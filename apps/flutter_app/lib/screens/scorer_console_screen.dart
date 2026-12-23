@@ -118,7 +118,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     super.dispose();
   }
 
-  bool _isScorerAllowedForMatch(UserModel user, MatchModel m) {
+  bool _isScorerAllowedForMatch(UserSession user, MatchModel m) {
     if (user.role != UserRole.scorer) return true;
     if (m.scorerId.isNotEmpty && m.scorerId == user.id) return true;
     final assignScope = user.assignedMatch.trim().toLowerCase();
