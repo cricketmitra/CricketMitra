@@ -103,10 +103,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
   @override
   void initState() {
     super.initState();
-    if (widget.initialMatch != null) {
-      _openMatch(widget.initialMatch!);
-    }
-    _load();
+    _load(openInitial: widget.initialMatch != null);
   }
 
   @override
@@ -131,7 +128,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
         _assignedTournamentIds.contains(m.tournamentId);
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool openInitial = false}) async {
     setState(() => _loading = true);
     final user = AuthService.instance.user;
     final res = await Future.wait([
@@ -176,6 +173,9 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       _regs = res[1] as List<RegistrationModel>;
       _loading = false;
     });
+    if (openInitial && widget.initialMatch != null && _active == null) {
+      _openMatch(widget.initialMatch!);
+    }
   }
 
   bool _isLiveStatus(String raw) {

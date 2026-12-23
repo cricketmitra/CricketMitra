@@ -370,7 +370,7 @@ export async function POST(req: NextRequest) {
         return { valid: false, error: 'A team cannot play against itself.' };
       }
       const existingRes = await fetch(
-        `${cfg.url}/rest/v1/matches?tournament_id=eq.${encodeURIComponent(tournamentId)}&select=team_a_id,team_b_id&limit=1000`,
+        `${cfg.url}/rest/v1/matches?tournament_id=eq.${encodeURIComponent(tournamentId)}&archived_at=is.null&select=team_a_id,team_b_id&limit=1000`,
         { headers: adminHeaders(cfg), cache: 'no-store' }
       );
       const existingRows = existingRes.ok ? await existingRes.json() : [];
@@ -491,7 +491,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ success: false, error: 'Tournament not found' }, { status: 404, headers: corsHeaders(req) });
       }
       const mRes = await fetch(
-        `${cfg.url}/rest/v1/matches?tournament_id=eq.${encodeURIComponent(tournamentId)}&select=id,match_number,round_name,status,winner_team_id,team_a_id,team_b_id&order=match_number.asc&limit=500`,
+        `${cfg.url}/rest/v1/matches?tournament_id=eq.${encodeURIComponent(tournamentId)}&archived_at=is.null&select=id,match_number,round_name,status,winner_team_id,team_a_id,team_b_id&order=match_number.asc&limit=500`,
         { headers: adminHeaders(cfg), cache: 'no-store' }
       );
       if (!mRes.ok) {
@@ -690,7 +690,7 @@ export async function POST(req: NextRequest) {
         );
       }
       const existingRes = await fetch(
-        `${cfg.url}/rest/v1/matches?tournament_id=eq.${encodeURIComponent(tournamentId)}&select=match_number,team_a_id,team_b_id&order=match_number.desc&limit=1000`,
+        `${cfg.url}/rest/v1/matches?tournament_id=eq.${encodeURIComponent(tournamentId)}&archived_at=is.null&select=match_number,team_a_id,team_b_id&order=match_number.desc&limit=1000`,
         { headers: adminHeaders(cfg), cache: 'no-store' }
       );
       const existingMatches = existingRes.ok ? await existingRes.json() : [];
@@ -1158,6 +1158,78 @@ export async function POST(req: NextRequest) {
       const rows = await res.json();
       const updated = Array.isArray(rows) ? rows[0] : rows;
       if (entity === 'tournament_registrations' && updated && (clean.status === 'approved' || clean.status === 'rejected')) {
+        if (clean.status === 'approved' && updated.tournament_id) {
+          try {
+            const teamName = String(updated.team_name || '').trim();
+            let linkedTeamId = updated.team_id && UUID_RE.test(String(updated.team_id)) ? String(updated.team_id) : '';
+            if (!linkedTeamId && teamName) {
+              const findTeamRes = await fetch(
+                `${cfg.url}/rest/v1/teams?name=ilike.${encodeURIComponent(teamName)}&archived_at=is.null&select=id&limit=1`,
+                { headers: adminHeaders(cfg), cache: 'no-store' }
+              );
+              const foundTeams = findTeamRes.ok ? await findTeamRes.json() : [];
+              linkedTeamId = Array.isArray(foundTeams) && foundTeams[0]?.id ? String(foundTeams[0].id) : '';
+              if (!linkedTeamId) {
+                const shortName =
+                  teamName
+                    .split(/\s+/)
+                    .filter(Boolean)
+                    .map((w) => w[0])
+                    .join('')
+                    .toUpperCase()
+                    .slice(0, 4) || 'TM';
+                const slug = `${teamName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'team'}-${Date.now().toString(36)}`;
+                const createTeamRes = await fetch(`${cfg.url}/rest/v1/teams`, {
+                  method: 'POST',
+                  headers,
+                  body: JSON.stringify({
+                    name: teamName.slice(0, 120),
+                    short_name: shortName,
+                    slug,
+                    city: String(updated.city_village || 'Local Ground').slice(0, 100),
+                    logo_url: updated.logo_url || null,
+                    created_by_account_id: session.sub,
+                  }),
+                });
+                const createdTeams = createTeamRes.ok ? await createTeamRes.json() : [];
+                linkedTeamId = Array.isArray(createdTeams) && createdTeams[0]?.id ? String(createdTeams[0].id) : '';
+              }
+            }
+            if (linkedTeamId) {
+              if (!updated.team_id) {
+                await fetch(`${cfg.url}/rest/v1/tournament_registrations?id=eq.${encodeURIComponent(id)}`, {
+                  method: 'PATCH',
+                  headers: adminHeaders(cfg, { 'Content-Type': 'application/json', Prefer: 'return=minimal' }),
+                  body: JSON.stringify({ team_id: linkedTeamId, updated_at: new Date().toISOString() }),
+                });
+                updated.team_id = linkedTeamId;
+              }
+              await fetch(`${cfg.url}/rest/v1/tournament_teams?on_conflict=tournament_id,team_id`, {
+                method: 'POST',
+                headers: adminHeaders(cfg, {
+                  'Content-Type': 'application/json',
+                  Prefer: 'resolution=ignore-duplicates,return=minimal',
+                }),
+                body: JSON.stringify([{ tournament_id: String(updated.tournament_id), team_id: linkedTeamId, group_name: 'A' }]),
+              });
+            }
+            const countRes = await fetch(
+              `${cfg.url}/rest/v1/tournament_registrations?tournament_id=eq.${encodeURIComponent(String(updated.tournament_id))}&status=eq.approved&archived_at=is.null&select=id`,
+              { headers: adminHeaders(cfg), cache: 'no-store' }
+            );
+            if (countRes.ok) {
+              const approvedRows = await countRes.json();
+              const count = Array.isArray(approvedRows) ? approvedRows.length : 0;
+              await fetch(`${cfg.url}/rest/v1/tournaments?id=eq.${encodeURIComponent(String(updated.tournament_id))}`, {
+                method: 'PATCH',
+                headers: adminHeaders(cfg, { 'Content-Type': 'application/json', Prefer: 'return=minimal' }),
+                body: JSON.stringify({ registered_teams_count: count, updated_at: new Date().toISOString() }),
+              });
+            }
+          } catch (linkErr) {
+            console.error('[entities/manage] registration team auto-link failed', linkErr instanceof Error ? linkErr.message : 'unknown');
+          }
+        }
         (async () => {
           try {
             const phoneTail = String(updated.captain_phone || '').replace(/\D/g, '').slice(-10);
