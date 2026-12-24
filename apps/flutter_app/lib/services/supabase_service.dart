@@ -1062,7 +1062,7 @@ class SupabaseService {
       } catch (_) {}
     }
     try {
-      final short = clean.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).map((w) => w[0]).join().toUpperCase();
+      final short = clean.replaceAll(RegExp(r'[^a-zA-Z0-9\s]'), '').split(RegExp(r'\s+')).where((w) => w.isNotEmpty).map((w) => w[0]).join().toUpperCase();
       final slug = '${clean.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-')}-${DateTime.now().millisecondsSinceEpoch.toString().substring(9)}';
       final created = await _apiPost('/api/entities/manage', {
         'entity': 'teams',
@@ -1627,7 +1627,7 @@ class SupabaseService {
     }
     final short = shortName.trim().isNotEmpty
         ? shortName.trim().toUpperCase()
-        : trimmed.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).take(3).map((w) => w[0].toUpperCase()).join();
+        : trimmed.replaceAll(RegExp(r'[^a-zA-Z0-9\s]'), '').split(RegExp(r'\s+')).where((w) => w.isNotEmpty).take(3).map((w) => w[0].toUpperCase()).join();
     final slug = '${trimmed.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-').replaceAll(RegExp(r'^-|-$'), '')}-${DateTime.now().millisecondsSinceEpoch % 10000}';
     try {
       final res = await _apiPost('/api/entities/manage', {

@@ -664,7 +664,7 @@ export async function POST(req: NextRequest) {
                 headers,
                 body: JSON.stringify({
                   name: name.slice(0, 120),
-                  short_name: name.split(/\s+/).map((w) => w[0]).join('').toUpperCase().slice(0, 4) || 'TM',
+                  short_name: name.replace(/[^a-zA-Z0-9\s]/g, '').split(/\s+/).filter(Boolean).map((w) => w[0]).join('').toUpperCase().slice(0, 4) || 'TM',
                   slug: `${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'team'}-${Date.now().toString(36)}`,
                   city: 'Local Ground',
                   created_by_account_id: session.sub,
@@ -1249,6 +1249,7 @@ export async function POST(req: NextRequest) {
               if (!linkedTeamId) {
                 const shortName =
                   teamName
+                    .replace(/[^a-zA-Z0-9\s]/g, '')
                     .split(/\s+/)
                     .filter(Boolean)
                     .map((w) => w[0])
