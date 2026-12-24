@@ -214,7 +214,7 @@ export async function POST(req: NextRequest) {
       teams: new Set(['admin', 'organizer', 'team_manager', 'captain']),
       players: new Set(['admin', 'organizer', 'team_manager', 'captain', 'player']),
       matches: new Set(['admin', 'organizer']),
-      tournament_registrations: new Set(['admin', 'organizer', 'team_manager', 'captain', 'player']),
+      tournament_registrations: new Set(['admin', 'organizer', 'team_manager', 'captain', 'player', 'scorer']),
       platform_settings: new Set(['admin', 'organizer']),
     };
     if (entity && allowedEntityRoles[entity] && !allowedEntityRoles[entity].has(session.role)) {
@@ -895,6 +895,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: true, data: created }, { headers: corsHeaders(req) });
     }
 
+    if (entity === 'tournament_registrations' && role === 'scorer' && action !== 'list') {
+      return NextResponse.json(
+        { success: false, error: 'Scorers have read-only access to team registrations' },
+        { status: 403, headers: corsHeaders(req) }
+      );
+    }
+
     if (action === 'list') {
       if (entity !== 'tournament_registrations') {
         return NextResponse.json(
@@ -902,14 +909,45 @@ export async function POST(req: NextRequest) {
           { status: 400, headers: corsHeaders(req) }
         );
       }
-      if (!['admin', 'organizer', 'team_manager', 'captain', 'player'].includes(role)) {
+      if (!['admin', 'organizer', 'team_manager', 'captain', 'player', 'scorer'].includes(role)) {
         return NextResponse.json(
           { success: false, error: 'This role cannot list registrations' },
           { status: 403, headers: corsHeaders(req) }
         );
       }
       let scopeFilter = '';
-      if (role === 'organizer') {
+      if (role === 'scorer') {
+        const tIds = new Set<string>();
+        const [accRes, mRes] = await Promise.all([
+          fetch(
+            `${cfg.url}/rest/v1/organizer_managed_accounts?id=eq.${encodeURIComponent(session.sub)}&role=eq.scorer&status=eq.active&archived_at=is.null&select=tournament_id,organizer_id&limit=1`,
+            { headers: adminHeaders(cfg), cache: 'no-store' }
+          ),
+          fetch(
+            `${cfg.url}/rest/v1/matches?scorer_id=eq.${encodeURIComponent(session.sub)}&archived_at=is.null&select=tournament_id&limit=100`,
+            { headers: adminHeaders(cfg), cache: 'no-store' }
+          ),
+        ]);
+        if (accRes.ok) {
+          const accRows = (await accRes.json()) as Array<{ tournament_id?: string | null; organizer_id?: string | null }>;
+          const acc = Array.isArray(accRows) ? accRows[0] : null;
+          if (acc?.tournament_id) tIds.add(String(acc.tournament_id));
+          if (acc?.organizer_id) {
+            const ownedIds = await getOwnedTournamentIds(cfg, { role: 'organizer', sub: String(acc.organizer_id), username: session.username } as any);
+            for (const tid of ownedIds) tIds.add(tid);
+          }
+        }
+        if (mRes.ok) {
+          const mRows = (await mRes.json()) as Array<{ tournament_id?: string | null }>;
+          for (const m of Array.isArray(mRows) ? mRows : []) {
+            if (m?.tournament_id) tIds.add(String(m.tournament_id));
+          }
+        }
+        if (tIds.size === 0) {
+          return NextResponse.json({ success: true, data: [] }, { headers: corsHeaders(req) });
+        }
+        scopeFilter = `&status=eq.approved&tournament_id=in.(${Array.from(tIds).map((id) => encodeURIComponent(id)).join(',')})`;
+      } else if (role === 'organizer') {
         const ids = await getOwnedTournamentIds(cfg, session);
         if (ids.length === 0) {
           return NextResponse.json({ success: true, data: [] }, { headers: corsHeaders(req) });

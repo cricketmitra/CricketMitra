@@ -663,23 +663,40 @@ class SupabaseService {
 
   Future<List<RegistrationModel>> fetchRegistrations() async {
     if (!SupabaseConfig.isConfigured) return [];
-    if (_sessionToken == null || _sessionToken!.isEmpty) return [];
-    try {
-      final res = await _apiPost('/api/entities/manage', {
-        'entity': 'tournament_registrations',
-        'action': 'list',
-      });
-      if (res.statusCode != 200) return [];
-      final decoded = jsonDecode(res.body);
-      final list = decoded is Map<String, dynamic> ? decoded['data'] : null;
-      if (list is! List) return [];
-      return list
-          .whereType<Map<String, dynamic>>()
-          .map(RegistrationModel.fromJson)
-          .toList();
-    } catch (_) {
-      return [];
+    if (_sessionToken != null && _sessionToken!.isNotEmpty) {
+      try {
+        final res = await _apiPost('/api/entities/manage', {
+          'entity': 'tournament_registrations',
+          'action': 'list',
+        });
+        if (res.statusCode == 200) {
+          final decoded = jsonDecode(res.body);
+          final list = decoded is Map<String, dynamic> ? decoded['data'] : null;
+          if (list is List && list.isNotEmpty) {
+            return list
+                .whereType<Map<String, dynamic>>()
+                .map(RegistrationModel.fromJson)
+                .toList();
+          }
+        }
+      } catch (_) {}
     }
+    try {
+      final res = await http.get(
+        Uri.parse('${SupabaseConfig.webBaseUrl}/api/public/tournament-registrations'),
+      );
+      if (res.statusCode == 200) {
+        final decoded = jsonDecode(res.body);
+        final list = decoded is Map<String, dynamic> ? decoded['data'] : null;
+        if (list is List) {
+          return list
+              .whereType<Map<String, dynamic>>()
+              .map(RegistrationModel.fromJson)
+              .toList();
+        }
+      }
+    } catch (_) {}
+    return [];
   }
 
   Future<ActionResult<bool>> registerTeam({
