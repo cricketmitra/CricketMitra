@@ -2975,18 +2975,26 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                   ),
                 ),
                 ActionChip(
-                  backgroundColor: hc ? AppColors.gold : const Color(0xFFF1F5F9),
+                  backgroundColor: hc
+                      ? AppColors.gold
+                      : (Theme.of(context).brightness == Brightness.dark
+                          ? const Color(0xFF132D23)
+                          : const Color(0xFFF1F5F9)),
                   avatar: Icon(
                     hc ? Icons.wb_sunny : Icons.contrast,
                     size: 14,
-                    color: hc ? AppColors.emeraldDark : AppColors.textPrimary,
+                    color: hc
+                        ? AppColors.emeraldDark
+                        : (Theme.of(context).brightness == Brightness.dark ? Colors.white : AppColors.textPrimary),
                   ),
                   label: Text(
                     hc ? 'Sun Mode ON' : 'Sun Mode',
                     style: TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.w900,
-                      color: hc ? AppColors.emeraldDark : AppColors.textPrimary,
+                      color: hc
+                          ? AppColors.emeraldDark
+                          : (Theme.of(context).brightness == Brightness.dark ? Colors.white : AppColors.textPrimary),
                     ),
                   ),
                   onPressed: () => setState(() => _highContrastMode = !_highContrastMode),
@@ -3543,10 +3551,13 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                       return Card(
                         margin: const EdgeInsets.only(bottom: 10),
                         child: ListTile(
-                          title: Text('${m.teamAName} vs ${m.teamBName}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                          title: Text(
+                            '${m.teamAName} vs ${m.teamBName}',
+                            style: TextStyle(fontWeight: FontWeight.w800, color: adaptiveBodyText(context)),
+                          ),
                           subtitle: Text(
                             '${m.venue} • ${m.overs} Ov • ${m.status.replaceAll('_', ' ').toUpperCase()}${m.winMargin.isNotEmpty ? ' • ${m.winMargin}' : ''}',
-                            style: const TextStyle(fontSize: 11),
+                            style: TextStyle(fontSize: 11, color: adaptiveMuted(context)),
                           ),
                           trailing: ElevatedButton(
                             onPressed: () => _handleSectionMatchAction(m),

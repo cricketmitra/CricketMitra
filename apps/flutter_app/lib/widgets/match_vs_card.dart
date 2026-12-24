@@ -156,7 +156,7 @@ class _MatchCountdownBadgeState extends State<MatchCountdownBadge> {
           if (dtText.isNotEmpty)
             Text(
               '📅 $dtText',
-              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.textMuted),
+              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: adaptiveMuted(context)),
             ),
           if (countdown.isNotEmpty)
             Container(

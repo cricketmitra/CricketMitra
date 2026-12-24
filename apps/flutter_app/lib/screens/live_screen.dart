@@ -334,7 +334,7 @@ class _LiveScreenState extends State<LiveScreen> {
                                       Expanded(
                                         child: Text(
                                           '${m.venue} • ${m.overs} Ov',
-                                          style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+                                          style: TextStyle(fontSize: 11, color: adaptiveMuted(context)),
                                           overflow: TextOverflow.ellipsis,
                                         ),
                                       ),

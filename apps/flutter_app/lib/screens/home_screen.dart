@@ -501,14 +501,23 @@ class _HomeScreenState extends State<HomeScreen> {
           if (role == UserRole.scorer && featuredMatches.isNotEmpty) ...[
             const SizedBox(height: 14),
             Card(
-              color: AppColors.emeraldLight,
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? const Color(0xFF102D24)
+                  : AppColors.emeraldLight,
               child: ListTile(
                 leading: Icon(Icons.scoreboard_rounded, color: adaptiveHeading(context)),
                 title: Text(
                   'Score: ${featuredMatches.first.teamAName} vs ${featuredMatches.first.teamBName}',
-                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w900,
+                    fontSize: 13,
+                    color: adaptiveBodyText(context),
+                  ),
                 ),
-                subtitle: Text('${featuredMatches.first.venue} • ${featuredMatches.first.runs}/${featuredMatches.first.wickets} (${featuredMatches.first.oversFormatted})', style: const TextStyle(fontSize: 11)),
+                subtitle: Text(
+                  '${featuredMatches.first.venue} • ${featuredMatches.first.runs}/${featuredMatches.first.wickets} (${featuredMatches.first.oversFormatted})',
+                  style: TextStyle(fontSize: 11, color: adaptiveMuted(context)),
+                ),
                 trailing: ElevatedButton(
                   onPressed: () => widget.onOpenScorerMatch(featuredMatches.first),
                   child: const Text('Score Now'),
@@ -606,7 +615,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                               const SizedBox(width: 8),
                               Expanded(
-                                child: Text('${m.venue} • ${m.overs} Ov', style: const TextStyle(fontSize: 11, color: AppColors.textMuted), overflow: TextOverflow.ellipsis),
+                                child: Text('${m.venue} • ${m.overs} Ov', style: TextStyle(fontSize: 11, color: adaptiveMuted(context)), overflow: TextOverflow.ellipsis),
                               ),
                               Text(
                                 '${m.runs}/${m.wickets} (${m.oversFormatted})',

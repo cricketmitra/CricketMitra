@@ -2021,7 +2021,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                           ),
                           const SizedBox(width: 8),
                           Expanded(
-                            child: Text('${m.venue} • ${m.overs} Ov', style: const TextStyle(fontSize: 11, color: AppColors.textMuted), overflow: TextOverflow.ellipsis),
+                            child: Text('${m.venue} • ${m.overs} Ov', style: TextStyle(fontSize: 11, color: adaptiveMuted(context)), overflow: TextOverflow.ellipsis),
                           ),
                           Text('Score: ${m.runs}/${m.wickets}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: adaptiveHeading(context))),
                         ],
