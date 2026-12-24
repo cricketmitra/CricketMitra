@@ -1407,8 +1407,11 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     final isLegal = !isExtra || isByeOrLb;
     final runsOffBat = isExtra ? 0 : addRuns;
     final extraRuns = isExtra ? addRuns : 0;
+    final ballsBefore = _balls;
+    final sNameBefore = _strikerCtrl.text.trim();
+    final nsNameBefore = _nonStrikerCtrl.text.trim();
     final activeBowlerBeforeOverEnd = _bowlerCtrl.text.trim();
-    final commentary = '${_bowlerCtrl.text} to ${_strikerCtrl.text}: $tag';
+    final commentary = '$activeBowlerBeforeOverEnd to $sNameBefore: $tag';
 
     setState(() {
       _runs += addRuns;
@@ -1494,15 +1497,17 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     }
     final activeMatchId = _active!.id;
     final eventInnings = _innings;
-    final eventBalls = _balls;
+    // Pass 0-indexed ballsBefore so server computes over_number = floor(ballsBefore/6)
+    // and ball_number_in_over = (ballsBefore % 6) + 1 (ball 1 => 0.1, ball 6 => 0.6).
+    final eventBalls = ballsBefore;
     final eventRunsBat = runsOffBat;
     final eventExtraType = extraType;
     final eventExtraRuns = extraRuns;
     final eventIsWicket = isWicket;
     final eventIsLegal = isLegal;
-    final sId = _resolvePlayerId(_strikerCtrl.text.trim());
-    final nsId = _resolvePlayerId(_nonStrikerCtrl.text.trim());
-    final bId = _resolvePlayerId(_bowlerCtrl.text.trim());
+    final sId = _resolvePlayerId(sNameBefore);
+    final nsId = _resolvePlayerId(nsNameBefore);
+    final bId = _resolvePlayerId(activeBowlerBeforeOverEnd);
     Future<bool> postEvent() => SupabaseService.instance.insertBallEvent(
           matchId: activeMatchId,
           innings: eventInnings,
