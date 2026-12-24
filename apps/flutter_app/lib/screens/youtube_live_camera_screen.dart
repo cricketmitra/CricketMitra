@@ -53,6 +53,12 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
   bool _showScoreOverlay = true;
   bool _dndActive = false;
   bool _uploadingThumb = false;
+  bool _autoThumbDone = false;
+  bool _autoThumbInFlight = false;
+  int _autoThumbAttempts = 0;
+  int _thumbUploadSeq = 0;
+  String _thumbStatus = '';
+  Timer? _autoThumbTimer;
   bool _touchLocked = false;
   bool _userStopped = false;
   int _reconnectAttempts = 0;
@@ -71,6 +77,7 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
   String _bowlingTeamName = '';
   bool _isFreeHit = false;
   Uint8List? _thumbPreview;
+  bool _manualThumbRequested = false;
   String? _error;
   String _netLabel = 'Checking Net...';
   bool _netGood = true;
@@ -100,6 +107,13 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
     _runSpeedCheck();
     _refreshScore();
     _connectSupabaseRealtime();
+    // Automatically set a "Team A vs Team B" YouTube thumbnail as soon as the
+    // broadcast starts. Manual camera/gallery photo can still replace it later.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && widget.broadcastId.isNotEmpty) {
+        _autoUploadMatchThumbnail();
+      }
+    });
     // Guaranteed live overlay sync: instant via Supabase Realtime, plus a
     // lightweight 4s fallback whenever Realtime isn't verified or hasn't ticked recently.
     _scoreTimer = Timer.periodic(const Duration(seconds: 4), (_) {
@@ -253,6 +267,9 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
     });
     _toggleDndMode(true, promptIfDenied: true);
     _refreshScore();
+    if (!_autoThumbDone && !_autoThumbInFlight) {
+      _autoUploadMatchThumbnail();
+    }
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
@@ -634,6 +651,12 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
       );
       return;
     }
+    if (_uploadingThumb) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Thumbnail upload in progress...')),
+      );
+      return;
+    }
     final action = await showModalBottomSheet<String>(
       context: context,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
@@ -644,6 +667,12 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
             mainAxisSize: MainAxisSize.min,
             children: [
               const Text('Set YouTube Live Thumbnail', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 4),
+              Text(
+                '${_liveMatch.teamAName} vs ${_liveMatch.teamBName}',
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.gold),
+                textAlign: TextAlign.center,
+              ),
               const SizedBox(height: 10),
               ListTile(
                 leading: const Icon(Icons.auto_awesome_rounded, color: AppColors.gold),
@@ -654,11 +683,13 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
               ListTile(
                 leading: const Icon(Icons.camera_alt_rounded, color: AppColors.emerald),
                 title: const Text('Click Photo with Camera', style: TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: const Text('Take a new photo and set it on YouTube', style: TextStyle(fontSize: 11)),
                 onTap: () => Navigator.pop(ctx, 'camera'),
               ),
               ListTile(
                 leading: const Icon(Icons.photo_library_rounded, color: AppColors.emerald),
                 title: const Text('Choose from Gallery', style: TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: const Text('Pick an existing photo for YouTube thumbnail', style: TextStyle(fontSize: 11)),
                 onTap: () => Navigator.pop(ctx, 'gallery'),
               ),
             ],
@@ -667,6 +698,9 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
       ),
     );
     if (action == null) return;
+    _manualThumbRequested = true;
+    _autoThumbDone = true;
+    _autoThumbTimer?.cancel();
 
     Uint8List bytes;
     String mime = 'image/jpeg';
@@ -683,42 +717,107 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
       );
       if (picked == null) return;
       bytes = await picked.readAsBytes();
-      if (picked.path.toLowerCase().endsWith('.png')) mime = 'image/png';
+      final lowerPath = picked.path.toLowerCase();
+      if (lowerPath.endsWith('.png')) mime = 'image/png';
     }
 
-    if (!mounted) return;
+    await _uploadThumbnailBytes(bytes, mime, isAuto: false);
+  }
+
+  Future<bool> _uploadThumbnailBytes(Uint8List bytes, String mime, {required bool isAuto}) async {
+    if (!mounted) return false;
+    final seq = ++_thumbUploadSeq;
     setState(() {
       _thumbPreview = bytes;
       _uploadingThumb = true;
+      _thumbStatus = isAuto ? 'Auto Thumb...' : 'Uploading...';
     });
 
     try {
-      final res = await http.post(
-        Uri.parse('${SupabaseConfig.webBaseUrl}/api/youtube/thumbnail'),
-        headers: SupabaseService.instance.apiHeaders,
-        body: jsonEncode({
-          'broadcastId': widget.broadcastId,
-          'imageBase64': base64Encode(bytes),
-          'mimeType': mime,
-        }),
-      );
-      final data = jsonDecode(res.body);
-      if (!mounted) return;
-      if (res.statusCode < 300 && data['success'] == true) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('YouTube Live Thumbnail updated!')),
-        );
+      final res = await http
+          .post(
+            Uri.parse('${SupabaseConfig.webBaseUrl}/api/youtube/thumbnail'),
+            headers: SupabaseService.instance.apiHeaders,
+            body: jsonEncode({
+              'broadcastId': widget.broadcastId,
+              'imageBase64': base64Encode(bytes),
+              'mimeType': mime,
+            }),
+          )
+          .timeout(const Duration(seconds: 45));
+      Map<String, dynamic> data = {};
+      try {
+        final parsed = jsonDecode(res.body);
+        if (parsed is Map) data = Map<String, dynamic>.from(parsed);
+      } catch (_) {}
+      if (!mounted || seq != _thumbUploadSeq) return false;
+      final ok = res.statusCode < 300 && data['success'] == true;
+      if (ok) {
+        final label = isAuto ? 'Auto Thumb Set' : 'Thumb Set';
+        setState(() => _thumbStatus = label);
+        if (!_manualThumbRequested || !isAuto) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                isAuto ? 'Match thumbnail automatically set on YouTube!' : 'YouTube Live Thumbnail updated!',
+              ),
+            ),
+          );
+        }
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(data['error']?.toString() ?? 'Thumbnail upload failed')),
-        );
+        setState(() => _thumbStatus = 'Thumb failed');
+        if (!isAuto || _manualThumbRequested) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(data['error']?.toString() ?? 'Thumbnail upload failed')),
+          );
+        }
       }
+      return ok;
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Thumbnail upload error: $e')));
+      if (mounted && seq == _thumbUploadSeq) {
+        setState(() => _thumbStatus = 'Thumb failed');
+        if (!isAuto || _manualThumbRequested) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Thumbnail upload error: $e')));
+        }
       }
+      return false;
     } finally {
-      if (mounted) setState(() => _uploadingThumb = false);
+      if (mounted && seq == _thumbUploadSeq) {
+        setState(() => _uploadingThumb = false);
+      }
+    }
+  }
+
+  Future<void> _autoUploadMatchThumbnail() async {
+    if (!mounted || widget.broadcastId.isEmpty) return;
+    if (_manualThumbRequested || _autoThumbDone || _autoThumbInFlight) return;
+    if (_autoThumbAttempts >= 4) return;
+    _autoThumbAttempts++;
+    _autoThumbInFlight = true;
+    _autoThumbTimer?.cancel();
+    try {
+      final bytes = await _buildAutoMatchThumbnailBytes();
+      if (!mounted || _manualThumbRequested || _autoThumbDone) return;
+      final ok = await _uploadThumbnailBytes(bytes, 'image/png', isAuto: true);
+      if (ok) {
+        _autoThumbDone = true;
+        return;
+      }
+    } catch (_) {
+      // Retry below while broadcast is starting up.
+    } finally {
+      _autoThumbInFlight = false;
+    }
+    if (!mounted || _manualThumbRequested || _autoThumbDone) return;
+    if (_autoThumbAttempts < 4) {
+      _autoThumbTimer?.cancel();
+      _autoThumbTimer = Timer(const Duration(seconds: 6), () {
+        if (mounted && !_autoThumbDone) _autoUploadMatchThumbnail();
+      });
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Auto thumbnail could not be set. Tap the thumbnail icon to set it manually.')),
+      );
     }
   }
 
@@ -739,6 +838,7 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _cameraChannel.setMethodCallHandler(null);
+    _autoThumbTimer?.cancel();
     _scoreTimer?.cancel();
     _durationTimer?.cancel();
     _rtHeartbeatTimer?.cancel();
@@ -755,33 +855,174 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
   }
 
   Future<Uint8List> _buildAutoMatchThumbnailBytes() async {
+    const w = 1280.0;
+    const h = 720.0;
     final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder, const Rect.fromLTWH(0, 0, 1280, 720));
-    final bg = Paint()..color = const Color(0xFF102D24);
-    canvas.drawRect(const Rect.fromLTWH(0, 0, 1280, 720), bg);
-    final accent = Paint()..color = const Color(0xFFF4B942);
-    canvas.drawRect(const Rect.fromLTWH(0, 0, 1280, 14), accent);
-    canvas.drawRect(const Rect.fromLTWH(0, 706, 1280, 14), accent);
+    final canvas = Canvas(recorder, const Rect.fromLTWH(0, 0, w, h));
+    const rect = Rect.fromLTWH(0, 0, w, h);
 
-    void drawCenteredText(String text, double y, double size, Color color) {
-      final tp = TextPainter(
-        text: TextSpan(
-          text: text,
-          style: TextStyle(color: color, fontSize: size, fontWeight: FontWeight.w900),
-        ),
-        textDirection: TextDirection.ltr,
-        textAlign: TextAlign.center,
-      )..layout(maxWidth: 1160);
-      tp.paint(canvas, Offset((1280 - tp.width) / 2, y));
+    // Branded dark-emerald gradient background
+    final bgPaint = Paint()
+      ..shader = const LinearGradient(
+        colors: [Color(0xFF091E16), Color(0xFF102D24), Color(0xFF16382E)],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ).createShader(rect);
+    canvas.drawRect(rect, bgPaint);
+
+    // Subtle cricket field rings
+    final arcPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3
+      ..color = const Color(0xFF6EE7B7).withValues(alpha: 0.12);
+    for (final r in [210.0, 320.0, 450.0]) {
+      canvas.drawCircle(const Offset(640, 360), r, arcPaint);
     }
 
-    drawCenteredText('🔴 LIVE CRICKET • CRICKETMITRA', 120, 34, const Color(0xFFF4B942));
-    drawCenteredText(_liveMatch.teamAName.toUpperCase(), 240, 64, Colors.white);
-    drawCenteredText('VS', 330, 42, const Color(0xFF16A36A));
-    drawCenteredText(_liveMatch.teamBName.toUpperCase(), 400, 64, Colors.white);
-    drawCenteredText('${_liveMatch.overs} Overs • ${_liveMatch.venue}', 540, 30, Colors.white70);
+    // Gold top/bottom accent bars
+    final accent = Paint()..color = const Color(0xFFF4B942);
+    canvas.drawRect(const Rect.fromLTWH(0, 0, w, 12), accent);
+    canvas.drawRect(const Rect.fromLTWH(0, h - 12, w, 12), accent);
 
-    final img = await recorder.endRecording().toImage(1280, 720);
+    // App icon
+    try {
+      final data = await rootBundle.load('assets/icon.png');
+      final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
+      final frame = await codec.getNextFrame();
+      final icon = frame.image;
+      canvas.drawImageRect(
+        icon,
+        Rect.fromLTWH(0, 0, icon.width.toDouble(), icon.height.toDouble()),
+        const Rect.fromLTWH(64, 42, 88, 88),
+        Paint()..filterQuality = FilterQuality.high,
+      );
+      icon.dispose();
+    } catch (_) {}
+
+    TextPainter makeTP(
+      String text,
+      TextStyle style, {
+      double? maxWidth,
+      bool ellipsis = false,
+    }) {
+      return TextPainter(
+        text: TextSpan(text: text, style: style),
+        textDirection: TextDirection.ltr,
+        maxLines: 1,
+        ellipsis: ellipsis ? '…' : null,
+      )..layout(maxWidth: maxWidth ?? double.infinity);
+    }
+
+    // Header: CricketMitra wordmark
+    final brandTp = makeTP(
+      'CRICKETMITRA',
+      const TextStyle(
+        color: Color(0xFFF4B942),
+        fontSize: 36,
+        fontWeight: FontWeight.w900,
+        letterSpacing: 1.0,
+      ),
+    );
+    brandTp.paint(canvas, const Offset(170, 64));
+
+    // Header: LIVE pill (right)
+    final livePill = RRect.fromRectAndRadius(
+      const Rect.fromLTWH(1024, 48, 192, 62),
+      const Radius.circular(31),
+    );
+    canvas.drawRRect(livePill, Paint()..color = const Color(0xFFDC2626));
+    canvas.drawCircle(const Offset(1062, 79), 8, Paint()..color = Colors.white);
+    final liveTp = makeTP(
+      'LIVE',
+      const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w900, letterSpacing: 1.5),
+    );
+    liveTp.paint(canvas, const Offset(1082, 58));
+
+    void drawTeamPanel(String rawName, double top) {
+      final panel = RRect.fromRectAndRadius(
+        Rect.fromLTWH(92, top, w - 184, 112),
+        const Radius.circular(26),
+      );
+      canvas.drawRRect(panel, Paint()..color = Colors.white.withValues(alpha: 0.07));
+      canvas.drawRRect(
+        panel,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5
+          ..color = Colors.white.withValues(alpha: 0.14),
+      );
+
+      final upper = (rawName.trim().isEmpty ? 'TEAM' : rawName.trim()).toUpperCase();
+      const maxW = w - 260;
+      double size = 76;
+      late TextPainter tp;
+      while (true) {
+        tp = makeTP(
+          upper,
+          TextStyle(color: Colors.white, fontSize: size, fontWeight: FontWeight.w900, letterSpacing: 0.5),
+        );
+        if (tp.width <= maxW || size <= 34) break;
+        size -= 4;
+      }
+      if (tp.width > maxW) {
+        tp = makeTP(
+          upper,
+          TextStyle(color: Colors.white, fontSize: size, fontWeight: FontWeight.w900, letterSpacing: 0.5),
+          maxWidth: maxW,
+          ellipsis: true,
+        );
+      }
+      tp.paint(canvas, Offset((w - tp.width) / 2, top + (112 - tp.height) / 2));
+    }
+
+    drawTeamPanel(_liveMatch.teamAName, 160);
+
+    // VS badge
+    const vsCenter = Offset(640, 360);
+    canvas.drawCircle(vsCenter, 38, Paint()..color = const Color(0xFFF4B942));
+    final vsTp = makeTP(
+      'VS',
+      const TextStyle(color: Color(0xFF102D24), fontSize: 30, fontWeight: FontWeight.w900),
+    );
+    vsTp.paint(canvas, Offset(vsCenter.dx - vsTp.width / 2, vsCenter.dy - vsTp.height / 2));
+
+    drawTeamPanel(_liveMatch.teamBName, 448);
+
+    // Footer meta: overs + venue
+    final metaParts = <String>[];
+    if (_liveMatch.overs > 0) metaParts.add('${_liveMatch.overs} OVERS');
+    final venue = _liveMatch.venue.trim();
+    if (venue.isNotEmpty) metaParts.add(venue.toUpperCase());
+    final meta = metaParts.join('  •  ');
+    if (meta.isNotEmpty) {
+      final tp = makeTP(
+        meta,
+        const TextStyle(
+          color: Color(0xFFD1FAE5),
+          fontSize: 28,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 0.8,
+        ),
+        maxWidth: 920,
+        ellipsis: true,
+      );
+      final pillW = tp.width + 72;
+      final pill = RRect.fromRectAndRadius(
+        Rect.fromLTWH((w - pillW) / 2, 604, pillW, 64),
+        const Radius.circular(32),
+      );
+      canvas.drawRRect(pill, Paint()..color = const Color(0xFF102D24).withValues(alpha: 0.9));
+      canvas.drawRRect(
+        pill,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..color = const Color(0xFF16A36A),
+      );
+      tp.paint(canvas, Offset((w - tp.width) / 2, 604 + (64 - tp.height) / 2));
+    }
+
+    final img = await recorder.endRecording().toImage(w.toInt(), h.toInt());
     final data = await img.toByteData(format: ui.ImageByteFormat.png);
     return data!.buffer.asUint8List();
   }
@@ -922,32 +1163,41 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
             ),
           ),
 
-          // Selected Thumbnail Mini Badge
+          // Selected Thumbnail Mini Badge (tap to change photo / auto thumbnail)
           if (_thumbPreview != null)
             Positioned(
               top: 64,
               right: 16,
-              child: Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: Colors.black54,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppColors.emerald, width: 1.5),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(6),
-                      child: Image.memory(_thumbPreview!, width: 48, height: 28, fit: BoxFit.cover),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      _uploadingThumb ? 'Uploading...' : 'Thumb Set',
-                      style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800),
-                    ),
-                    const SizedBox(width: 4),
-                  ],
+              child: InkWell(
+                onTap: _uploadingThumb ? null : _pickAndUploadThumbnail,
+                borderRadius: BorderRadius.circular(10),
+                child: Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: Colors.black54,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: AppColors.emerald, width: 1.5),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(6),
+                        child: Image.memory(_thumbPreview!, width: 48, height: 28, fit: BoxFit.cover),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        _uploadingThumb
+                            ? 'Uploading...'
+                            : (_thumbStatus.isNotEmpty ? _thumbStatus : 'Thumb Set'),
+                        style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800),
+                      ),
+                      const SizedBox(width: 4),
+                      if (!_uploadingThumb)
+                        const Icon(Icons.edit_rounded, color: Colors.white70, size: 12),
+                      const SizedBox(width: 2),
+                    ],
+                  ),
                 ),
               ),
             ),

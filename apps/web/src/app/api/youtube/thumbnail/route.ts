@@ -74,8 +74,12 @@ export async function POST(req: Request) {
     );
     const uploadData = await uploadRes.json().catch(() => ({}));
     if (!uploadRes.ok) {
-      console.error('[youtube/thumbnail] upload failed', uploadRes.status);
-      return NextResponse.json({ success: false, error: 'Failed to upload YouTube thumbnail.' }, { status: 502 });
+      const ytError = String(uploadData?.error?.message || '').trim();
+      console.error('[youtube/thumbnail] upload failed', uploadRes.status, ytError || 'unknown');
+      return NextResponse.json(
+        { success: false, error: ytError ? `Failed to upload YouTube thumbnail: ${ytError}` : 'Failed to upload YouTube thumbnail.' },
+        { status: 502 }
+      );
     }
     return NextResponse.json({ success: true, items: uploadData?.items || [] });
   } catch (err: unknown) {
