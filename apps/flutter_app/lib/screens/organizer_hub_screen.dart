@@ -1139,6 +1139,10 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                               _openSeriesAwardsDialog(t);
                             } else if (value == 'publish') {
                               _changeTournamentStatus(t, 'published', 'Publish');
+                            } else if (value == 'open_entry') {
+                              _changeTournamentStatus(t, 'registration_open', 'Re-open Team Entry');
+                            } else if (value == 'close_entry') {
+                              _changeTournamentStatus(t, 'registration_closed', 'Close Team Entry');
                             } else if (value == 'pause') {
                               _changeTournamentStatus(t, 'suspended', 'Pause');
                             } else if (value == 'archive') {
@@ -1175,6 +1179,10 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                             const PopupMenuItem(value: 'awards', child: Text('Series awards & honors')),
                             if (t.status != 'draft' && t.status != 'suspended')
                               const PopupMenuItem(value: 'pause', child: Text('Pause / suspend')),
+                            if (t.status == 'ongoing' || t.status == 'registration_closed' || t.status == 'published')
+                              const PopupMenuItem(value: 'open_entry', child: Text('Re-open Team Entry')),
+                            if (t.status == 'registration_open')
+                              const PopupMenuItem(value: 'close_entry', child: Text('Close Team Entry')),
                             if (t.status == 'suspended' || t.status == 'postponed' || t.status == 'cancelled')
                               const PopupMenuItem(value: 'publish', child: Text('Publish / resume')),
                             const PopupMenuItem(

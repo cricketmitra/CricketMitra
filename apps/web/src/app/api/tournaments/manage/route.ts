@@ -188,8 +188,40 @@ export async function GET(req: NextRequest) {
       );
     }
     const rows = await res.json();
+    const list = Array.isArray(rows) ? (rows as Array<Record<string, any>>) : [];
+    // Auto-transition approved tournaments to `ongoing` once start_date arrives (IST),
+    // closing team entries automatically unless organizer manually re-opened them.
+    const todayIst = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+    const toStart: Array<Record<string, any>> = list.filter((t) => {
+      const st = String(t.status || '').toLowerCase();
+      if (t.archived_at || !['registration_open', 'published'].includes(st)) return false;
+      const start = String(t.start_date || '').slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || start > todayIst) return false;
+      const details = t.prize_details && typeof t.prize_details === 'object' ? t.prize_details : {};
+      if (details.manual_registration_override === true) return false;
+      return true;
+    });
+    if (toStart.length > 0) {
+      const nowIso = new Date().toISOString();
+      await Promise.all(
+        toStart.map(async (t) => {
+          const patchRes = await fetch(
+            `${cfg.url}/rest/v1/tournaments?id=eq.${encodeURIComponent(String(t.id))}`,
+            {
+              method: 'PATCH',
+              headers: adminHeaders(cfg, { 'Content-Type': 'application/json', Prefer: 'return=minimal' }),
+              body: JSON.stringify({ status: 'ongoing', updated_at: nowIso }),
+            }
+          ).catch(() => null);
+          if (patchRes?.ok) {
+            t.status = 'ongoing';
+            t.updated_at = nowIso;
+          }
+        })
+      );
+    }
     return NextResponse.json(
-      { success: true, data: Array.isArray(rows) ? rows : [] },
+      { success: true, data: list },
       { headers: corsHeaders(req) }
     );
   } catch (err: unknown) {
@@ -541,6 +573,8 @@ export async function POST(req: NextRequest) {
       updateBody.prize_details = {
         ...currentDetails,
         approval_state: derivedApproval,
+        // Preserve organizer's explicit choice to re-open entries after start_date.
+        manual_registration_override: normalizedStatus === 'registration_open' ? true : false,
         ...(prize_details_patch && typeof prize_details_patch === 'object' ? prize_details_patch : {}),
       };
 

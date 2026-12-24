@@ -45,6 +45,7 @@ const DISMISSAL_TYPES = new Set([
 interface MatchRow {
   id: string;
   tournament_id: string;
+  round_name?: string | null;
   team_a_id: string;
   team_b_id: string;
   team_a_name?: string;
@@ -63,7 +64,7 @@ interface MatchRow {
 async function loadMatch(cfg: { url: string; key: string }, id: string): Promise<MatchRow | null> {
   if (!UUID_RE.test(id)) return null;
   const res = await fetch(
-    `${cfg.url}/rest/v1/matches?id=eq.${encodeURIComponent(id)}&select=id,tournament_id,team_a_id,team_b_id,scorer_id,status,toss_winner_team_id,toss_decision,winner_team_id,win_margin,result_type,player_of_the_match_id,result_published_at&limit=1`,
+    `${cfg.url}/rest/v1/matches?id=eq.${encodeURIComponent(id)}&select=id,tournament_id,round_name,team_a_id,team_b_id,scorer_id,status,toss_winner_team_id,toss_decision,winner_team_id,win_margin,result_type,player_of_the_match_id,result_published_at&limit=1`,
     { headers: adminHeaders(cfg), cache: 'no-store' }
   );
   if (!res.ok) throw new Error(await readSupabaseError(res, 'scoring load match'));
@@ -805,6 +806,28 @@ export async function POST(req: Request) {
           tournamentId: match.tournament_id,
           alreadyCompleted: result.alreadyCompleted,
         });
+        // Auto-complete the tournament once the Final / Grand Final finishes.
+        const roundLabel = String(match.round_name || '').trim();
+        const isFinalMatch =
+          /(grand\s*final|\bfinal\b|\bfinale\b)/i.test(roundLabel) &&
+          !/(semi|quarter|round of)/i.test(roundLabel);
+        if (isFinalMatch && match.tournament_id && !result.alreadyCompleted) {
+          const tDoneRes = await fetch(
+            `${cfg.url}/rest/v1/tournaments?id=eq.${encodeURIComponent(match.tournament_id)}&status=neq.completed`,
+            {
+              method: 'PATCH',
+              headers: adminHeaders(cfg, { 'Content-Type': 'application/json', Prefer: 'return=minimal' }),
+              body: JSON.stringify({ status: 'completed', updated_at: new Date().toISOString() }),
+            }
+          ).catch(() => null);
+          if (tDoneRes?.ok) {
+            await writeAudit(cfg, session, 'TOURNAMENT_AUTO_COMPLETED_AFTER_FINAL', 'tournaments', match.tournament_id, {
+              finalMatchId: matchId,
+              roundName: roundLabel,
+              winnerTeamId,
+            });
+          }
+        }
         return NextResponse.json({ success: true, data: result });
       }
       const result = await applyCompletion(cfg, match, {
