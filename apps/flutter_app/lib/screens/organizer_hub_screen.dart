@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../core/permissions.dart';
 import '../core/supabase_config.dart';
@@ -1170,12 +1171,15 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                               if (!mounted) return;
                               _snack(res.ok ? 'Tournament deleted permanently' : (res.error ?? 'Delete failed'));
                               if (res.ok) _load(silent: true);
+                            } else if (value == 'ledger') {
+                              _openExpenseLedgerDialog(t);
                             }
                           },
                           itemBuilder: (_) => [
                             if (t.status != 'draft')
                               const PopupMenuItem(value: 'edit', child: Text('Edit tournament')),
                             const PopupMenuItem(value: 'awards', child: Text('Series awards & honors')),
+                            const PopupMenuItem(value: 'ledger', child: Text('Hisaab / Expense Ledger')),
                             if (t.status != 'draft' && t.status != 'suspended')
                               const PopupMenuItem(value: 'pause', child: Text('Pause / suspend')),
                             if (t.status == 'ongoing' || t.status == 'registration_closed' || t.status == 'published')
@@ -1225,6 +1229,189 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
     if (!mounted) return;
     _snack(res.ok ? '$label applied to ${t.name}' : (res.error ?? '$label failed'));
     if (res.ok) _load(silent: true);
+  }
+
+  Future<void> _openExpenseLedgerDialog(TournamentModel t) async {
+    final prefs = await SharedPreferences.getInstance();
+    final key = 'cm_ledger_${t.id}';
+    final raw = prefs.getString(key);
+    final List<Map<String, dynamic>> items = [];
+    if (raw != null && raw.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is List) {
+          for (final e in decoded) {
+            if (e is Map) {
+              items.add({
+                'title': e['title']?.toString() ?? 'Expense',
+                'amount': (e['amount'] is num) ? (e['amount'] as num).toInt() : (int.tryParse(e['amount']?.toString() ?? '0') ?? 0),
+                'type': e['type']?.toString() == 'income' ? 'income' : 'expense',
+              });
+            }
+          }
+        }
+      } catch (_) {}
+    }
+
+    final approvedRegs = _regs.where((r) => r.tournamentId == t.id && r.status == 'approved').toList();
+    final autoEntryIncome = approvedRegs.fold<int>(0, (sum, r) => sum + r.amountPaid);
+
+    Future<void> save() async {
+      await prefs.setString(key, jsonEncode(items));
+    }
+
+    if (!mounted) return;
+    final titleCtrl = TextEditingController();
+    final amountCtrl = TextEditingController();
+    String entryType = 'expense';
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx2, setD) {
+          final extraIncome = items.where((e) => e['type'] == 'income').fold<int>(0, (s, e) => s + (e['amount'] as int));
+          final totalExpense = items.where((e) => e['type'] == 'expense').fold<int>(0, (s, e) => s + (e['amount'] as int));
+          final totalIncome = autoEntryIncome + extraIncome;
+          final balance = totalIncome - totalExpense;
+          return AlertDialog(
+            title: Text('Hisaab: ${t.name}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+            content: SizedBox(
+              width: 340,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppColors.emeraldLight,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: adaptiveBorder(ctx2)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Entry Fees (${approvedRegs.length} approved): ₹$autoEntryIncome', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                          Text('Total Income: ₹$totalIncome', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.emerald)),
+                          Text('Total Expense: ₹$totalExpense', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.danger)),
+                          const Divider(height: 12),
+                          Text(
+                            'Net Balance: ₹$balance',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w900,
+                              color: balance >= 0 ? AppColors.emeraldDark : AppColors.danger,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: titleCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Item (e.g. Umpire, Balls, Prize, Sponsor)',
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: amountCtrl,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(
+                              labelText: 'Amount (₹)',
+                              border: OutlineInputBorder(),
+                              isDense: true,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        DropdownButton<String>(
+                          value: entryType,
+                          items: const [
+                            DropdownMenuItem(value: 'expense', child: Text('Expense')),
+                            DropdownMenuItem(value: 'income', child: Text('Income')),
+                          ],
+                          onChanged: (v) => setD(() => entryType = v ?? 'expense'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    ElevatedButton.icon(
+                      onPressed: () async {
+                        final nm = titleCtrl.text.trim();
+                        final amt = int.tryParse(amountCtrl.text.trim()) ?? 0;
+                        if (nm.isEmpty || amt <= 0) return;
+                        setD(() {
+                          items.insert(0, {'title': nm, 'amount': amt, 'type': entryType});
+                          titleCtrl.clear();
+                          amountCtrl.clear();
+                        });
+                        await save();
+                      },
+                      icon: const Icon(Icons.add_rounded, size: 16),
+                      label: const Text('Add Entry'),
+                    ),
+                    const SizedBox(height: 10),
+                    if (items.isEmpty)
+                      Text('No custom entries yet.', style: TextStyle(fontSize: 11, color: adaptiveMuted(ctx2)), textAlign: TextAlign.center)
+                    else
+                      ...items.asMap().entries.map((entry) {
+                        final idx = entry.key;
+                        final it = entry.value;
+                        final isInc = it['type'] == 'income';
+                        return ListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          title: Text('${it['title']}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                '${isInc ? '+' : '-'}₹${it['amount']}',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w900,
+                                  color: isInc ? AppColors.emerald : AppColors.danger,
+                                ),
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.close, size: 15),
+                                onPressed: () async {
+                                  setD(() => items.removeAt(idx));
+                                  await save();
+                                },
+                              ),
+                            ],
+                          ),
+                        );
+                      }),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton.icon(
+                onPressed: () {
+                  final lines = items.map((e) => '• ${e['title']}: ${e['type'] == 'income' ? '+' : '-'}₹${e['amount']}').join('\n');
+                  Share.share(
+                    '💰 *${t.name} — Hisaab Summary*\n\nEntry Fees (${approvedRegs.length} teams): ₹$autoEntryIncome\nTotal Income: ₹$totalIncome\nTotal Expense: ₹$totalExpense\nNet Balance: ₹$balance${lines.isNotEmpty ? '\n\nEntries:\n$lines' : ''}',
+                  );
+                },
+                icon: const Icon(Icons.share_rounded, size: 16),
+                label: const Text('Share'),
+              ),
+              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+            ],
+          );
+        },
+      ),
+    );
   }
 
   Widget _buildApprovals() {

@@ -3617,10 +3617,167 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
               ),
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.info,
+                  side: const BorderSide(color: AppColors.info),
+                ),
+                onPressed: () {
+                  final ovCtrl = TextEditingController(
+                    text: '${_oversOverride ?? _active?.overs ?? 10}',
+                  );
+                  final tgtCtrl = TextEditingController(
+                    text: _target != null ? '$_target' : '',
+                  );
+                  showDialog<void>(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      title: const Text(
+                        'Adjust Overs (Rain / Light)',
+                        style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
+                      ),
+                      content: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Text(
+                            'Reduce or revise match overs for rain/bad light. Required run rate updates automatically.',
+                            style: TextStyle(fontSize: 12),
+                          ),
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: ovCtrl,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(
+                              labelText: 'Revised Overs',
+                              border: OutlineInputBorder(),
+                            ),
+                          ),
+                          if (_innings >= 2) ...[
+                            const SizedBox(height: 10),
+                            TextField(
+                              controller: tgtCtrl,
+                              keyboardType: TextInputType.number,
+                              decoration: const InputDecoration(
+                                labelText: 'Revised Target (Optional)',
+                                border: OutlineInputBorder(),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          child: const Text('Cancel'),
+                        ),
+                        ElevatedButton(
+                          onPressed: () {
+                            final newOv = int.tryParse(ovCtrl.text.trim());
+                            if (newOv == null || newOv < 1 || newOv > 50) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('Enter valid overs (1–50).')),
+                              );
+                              return;
+                            }
+                            final newTgt = int.tryParse(tgtCtrl.text.trim());
+                            Navigator.pop(ctx);
+                            setState(() {
+                              _oversOverride = newOv;
+                              if (_innings >= 2 && newTgt != null && newTgt > 0) {
+                                _target = newTgt;
+                              }
+                            });
+                            _syncCurrent();
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  'Overs updated to $newOv${_target != null && _innings >= 2 ? ' • Target: $_target' : ''}',
+                                ),
+                              ),
+                            );
+                          },
+                          child: const Text('Apply'),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.cloud_outlined, size: 16),
+                label: const Text('Adjust Overs'),
+              ),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
                   foregroundColor: adaptiveHeading(context),
                   side: BorderSide(color: adaptiveHeading(context)),
                 ),
-                onPressed: _openEndMatchSheet,
+                onPressed: () async {
+                  final isScoreTied =
+                      _innings == 2 && _target != null && _runs == (_target! - 1);
+                  if (isScoreTied) {
+                    final startSuperOver = await showDialog<bool>(
+                      context: context,
+                      builder: (ctx) => AlertDialog(
+                        title: const Text(
+                          '⚡ Match Tied!',
+                          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17),
+                        ),
+                        content: Text(
+                          'Scores are level at $_runs runs each.\n\nWould you like to start a Super Over (1 over), or record the match as a Tie?',
+                          style: const TextStyle(fontSize: 13),
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(ctx, false),
+                            child: const Text('Record as Tie'),
+                          ),
+                          ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(backgroundColor: AppColors.emerald),
+                            onPressed: () => Navigator.pop(ctx, true),
+                            icon: const Icon(Icons.bolt_rounded, size: 16),
+                            label: const Text('Start Super Over'),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (startSuperOver == true) {
+                      setState(() {
+                        _innings = 3;
+                        _oversOverride = 1;
+                        _target = null;
+                        _runs = 0;
+                        _wickets = 0;
+                        _balls = 0;
+                        _strikerRuns = 0;
+                        _strikerBalls = 0;
+                        _strikerFours = 0;
+                        _strikerSixes = 0;
+                        _nonStrikerRuns = 0;
+                        _nonStrikerBalls = 0;
+                        _nonStrikerFours = 0;
+                        _nonStrikerSixes = 0;
+                        _bowlerBalls = 0;
+                        _bowlerRuns = 0;
+                        _bowlerWickets = 0;
+                        _isFreeHit = false;
+                        _recentBalls.clear();
+                        _dismissedBatters.clear();
+                        _bowlerStats.clear();
+                        _strikerCtrl.text = '';
+                        _nonStrikerCtrl.text = '';
+                        _bowlerCtrl.text = '';
+                        _needsNewBatter = false;
+                        _needsNewBowler = false;
+                        _lastCompletedOverBowler = null;
+                      });
+                      _syncCurrent();
+                      if (mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('⚡ Super Over (1 Over) Started!')),
+                        );
+                      }
+                      return;
+                    }
+                  }
+                  if (mounted) _openEndMatchSheet();
+                },
                 icon: const Icon(Icons.flag_outlined, size: 16),
                 label: const Text('End Match'),
               ),

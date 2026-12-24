@@ -15,6 +15,9 @@ import { TournamentRulesTabs } from '../../../components/TournamentRulesTabs';
 import TournamentLeaderboardSection from '../../../components/TournamentLeaderboardSection';
 import ParticipatingTeamsGrid from '../../../components/ParticipatingTeamsGrid';
 import TournamentPosterModal from '../../../components/TournamentPosterModal';
+import TournamentQrButton from '../../../components/TournamentQrButton';
+import TournamentSponsorStrip from '../../../components/TournamentSponsorStrip';
+import TournamentCapsTracker from '../../../components/TournamentCapsTracker';
 import MatchCountdownBadge from '../../../components/MatchCountdownBadge';
 import { formatDateDMY } from '../../../lib/dateUtils';
 import {
@@ -229,9 +232,22 @@ export default async function TournamentDetailPage({
                 }
                 logoUrl={tournament.logo_url}
               />
+              <TournamentQrButton
+                tournamentName={tournament.name}
+                slug={tournament.slug}
+              />
             </div>
           </div>
         </div>
+
+        {/* Official Sponsor Banner Slot */}
+        <TournamentSponsorStrip
+          tournamentName={tournament.name}
+          sponsors={Array.isArray((tournament as any).sponsors) ? (tournament as any).sponsors : []}
+        />
+
+        {/* Live Orange Cap, Purple Cap, Most Sixes & MVP Tracker */}
+        <TournamentCapsTracker players={players as any} />
 
         {/* Tournament Winner Trophy & Season Archive Banner (for completed tournaments) */}
         {tournament.status === 'completed' && standings.length > 0 && (
