@@ -900,9 +900,8 @@ class SupabaseService {
   Future<MatchModel?> fetchSingleMatchSnapshot(MatchModel current) async {
     if (!SupabaseConfig.isConfigured) return null;
     try {
-      final cb = DateTime.now().millisecondsSinceEpoch;
       final res = await http.get(
-        Uri.parse('${SupabaseConfig.url}/rest/v1/match_score_snapshots?match_id=eq.${Uri.encodeComponent(current.id)}&select=snapshot&limit=1&_cb=$cb'),
+        Uri.parse('${SupabaseConfig.url}/rest/v1/match_score_snapshots?match_id=eq.${Uri.encodeComponent(current.id)}&select=snapshot&limit=1'),
         headers: {..._publicHeaders, 'Cache-Control': 'no-cache, no-store', 'Pragma': 'no-cache'},
       );
       if (res.statusCode != 200) return null;
@@ -916,17 +915,26 @@ class SupabaseService {
       final nonStrikerObj = snap['current_non_striker'];
       final bowlerObj = snap['current_bowler'];
       int parseNum(dynamic v, int fb) => v is num ? v.toInt() : (int.tryParse(v?.toString() ?? '') ?? fb);
+      final snapStatus = snap['status']?.toString();
+      final snapMargin = snap['result_text']?.toString() ?? snap['win_margin']?.toString();
+      final snapOvers = parseNum(snap['max_overs'], current.overs);
       return MatchModel(
         id: current.id,
         tournamentId: current.tournamentId,
         roundName: current.roundName,
         matchType: current.matchType,
         venue: current.venue,
-        overs: current.overs,
-        status: current.status,
+        overs: snapOvers > 0 ? snapOvers : current.overs,
+        status: (snapStatus != null && snapStatus.isNotEmpty) ? snapStatus : current.status,
         scorerId: current.scorerId,
+        teamAId: current.teamAId,
+        teamBId: current.teamBId,
         teamAName: current.teamAName,
         teamBName: current.teamBName,
+        tossWinnerTeamId: current.tossWinnerTeamId,
+        tossDecision: current.tossDecision,
+        tossRecordedBy: current.tossRecordedBy,
+        tossRecordedAt: current.tossRecordedAt,
         youtubeLiveUrl: current.youtubeLiveUrl,
         runs: parseNum(snap['total_runs'] ?? snap['runs'], current.runs),
         wickets: parseNum(snap['total_wickets'] ?? snap['wickets'], current.wickets),
@@ -934,7 +942,7 @@ class SupabaseService {
         strikerName: (strikerObj is Map ? strikerObj['player_name'] : snap['striker'])?.toString() ?? current.strikerName,
         nonStrikerName: (nonStrikerObj is Map ? nonStrikerObj['player_name'] : snap['non_striker'])?.toString() ?? current.nonStrikerName,
         bowlerName: (bowlerObj is Map ? bowlerObj['player_name'] : snap['bowler'])?.toString() ?? current.bowlerName,
-        winMargin: current.winMargin,
+        winMargin: (snapMargin != null && snapMargin.isNotEmpty) ? snapMargin : current.winMargin,
         matchDate: current.matchDate,
       );
     } catch (_) {
@@ -945,9 +953,8 @@ class SupabaseService {
   Future<Map<String, dynamic>?> fetchRawScoreSnapshot(String matchId) async {
     if (!SupabaseConfig.isConfigured) return null;
     try {
-      final cb = DateTime.now().millisecondsSinceEpoch;
       final res = await http.get(
-        Uri.parse('${SupabaseConfig.url}/rest/v1/match_score_snapshots?match_id=eq.${Uri.encodeComponent(matchId)}&select=snapshot&limit=1&_cb=$cb'),
+        Uri.parse('${SupabaseConfig.url}/rest/v1/match_score_snapshots?match_id=eq.${Uri.encodeComponent(matchId)}&select=snapshot&limit=1'),
         headers: {..._publicHeaders, 'Cache-Control': 'no-cache, no-store', 'Pragma': 'no-cache'},
       );
       if (res.statusCode != 200) return null;

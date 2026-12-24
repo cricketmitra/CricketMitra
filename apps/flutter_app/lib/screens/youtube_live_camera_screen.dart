@@ -66,6 +66,10 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
   int _nsBalls = 0;
   int _bWkts = 0;
   int _bRuns = 0;
+  String _bOvers = '';
+  String _battingTeamName = '';
+  String _bowlingTeamName = '';
+  bool _isFreeHit = false;
   Uint8List? _thumbPreview;
   String? _error;
   String _netLabel = 'Checking Net...';
@@ -339,10 +343,23 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
     _lastBurnWickets = m.wickets;
     _lastBurnBalls = m.balls;
     final isPp = m.balls < (m.overs <= 10 ? 18 : 36);
-    final roundTag = '${m.roundName.isNotEmpty ? m.roundName : 'LIVE'}${isPp ? ' • P1' : ''}';
+    final roundParts = <String>[
+      m.roundName.isNotEmpty ? m.roundName : 'LIVE',
+      if (isPp) 'P1',
+      if (_isFreeHit) 'FREE HIT',
+    ];
+    final roundTag = roundParts.join(' • ');
+    final teamsLabel = (_battingTeamName.isNotEmpty && _bowlingTeamName.isNotEmpty)
+        ? '$_battingTeamName vs $_bowlingTeamName'
+        : '${m.teamAName} vs ${m.teamBName}';
+    final sLabel = m.strikerName.isNotEmpty ? '${m.strikerName}* $_sRuns($_sBalls)' : '';
+    final nsLabel = m.nonStrikerName.isNotEmpty ? '${m.nonStrikerName} $_nsRuns($_nsBalls)' : '';
+    final battersPart = [sLabel, nsLabel].where((e) => e.isNotEmpty).join(' • ');
+    final bowlerOversPart = _bOvers.isNotEmpty ? ' ($_bOvers)' : '';
+    final bowlerPart = m.bowlerName.isNotEmpty ? '${m.bowlerName} $_bWkts-$_bRuns$bowlerOversPart' : '';
     final payload = {
       'round': roundTag,
-      'teams': '${m.teamAName} vs ${m.teamBName}',
+      'teams': teamsLabel,
       'score': '${m.runs}/${m.wickets}',
       'overs': '(${m.oversFormatted}/${m.overs} ov)',
       'crr': 'CRR $crr',
@@ -353,7 +370,7 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
       'result': m.status.toLowerCase() == 'completed'
           ? (m.winMargin.isNotEmpty ? m.winMargin : 'MATCH COMPLETE')
           : '',
-      'crease': '${m.strikerName}* $_sRuns($_sBalls) • ${m.nonStrikerName} $_nsRuns($_nsBalls)  |  ${m.bowlerName} $_bWkts-$_bRuns',
+      'crease': '$battersPart  |  $bowlerPart',
       'flash': flash,
     };
     try {
@@ -473,38 +490,62 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
     if (_refreshingScore) return;
     _refreshingScore = true;
     try {
-      final results = await Future.wait([
-        SupabaseService.instance.fetchSingleMatchSnapshot(_liveMatch),
-        SupabaseService.instance.fetchRawScoreSnapshot(_liveMatch.id),
-      ]);
-      final updated = results[0] as MatchModel?;
-      final raw = results[1] as Map<String, dynamic>?;
-      if (!mounted) return;
-      if (updated != null) {
-        if (updated.balls < _lastSyncedBalls && updated.runs == _liveMatch.runs) return;
-        _lastSyncedBalls = updated.balls;
-        _liveMatch = updated;
-      }
-      if (raw != null) {
-        int pInt(dynamic v) => v is num ? v.toInt() : (int.tryParse(v?.toString() ?? '') ?? 0);
-        final sObj = raw['current_striker'] as Map<String, dynamic>?;
-        final nsObj = raw['current_non_striker'] as Map<String, dynamic>?;
-        final bObj = raw['current_bowler'] as Map<String, dynamic>?;
-        _sRuns = pInt(sObj?['runs']);
-        _sBalls = pInt(sObj?['balls']);
-        _nsRuns = pInt(nsObj?['runs']);
-        _nsBalls = pInt(nsObj?['balls']);
-        _bWkts = pInt(bObj?['wickets']);
-        _bRuns = pInt(bObj?['runs_conceded'] ?? bObj?['runs']);
-        final innVal = pInt(raw['current_innings'] ?? raw['innings']);
-        _innings = innVal > 0 ? innVal : 1;
-        final tVal = pInt(raw['target_runs'] ?? raw['target']);
-        _targetRuns = tVal > 0 ? tVal : null;
-        final rb = raw['recent_balls'];
-        if (rb is List && rb.isNotEmpty) {
-          final start = rb.length > 6 ? rb.length - 6 : 0;
-          _recentBallsText = rb.sublist(start).map((e) => e.toString().replaceAll('0', '•')).join(' ');
-        }
+      final raw = await SupabaseService.instance.fetchRawScoreSnapshot(_liveMatch.id);
+      if (!mounted || raw == null) return;
+      int pInt(dynamic v, [int fb = 0]) => v is num ? v.toInt() : (int.tryParse(v?.toString() ?? '') ?? fb);
+      final sObj = raw['current_striker'] is Map ? raw['current_striker'] as Map : null;
+      final nsObj = raw['current_non_striker'] is Map ? raw['current_non_striker'] as Map : null;
+      final bObj = raw['current_bowler'] is Map ? raw['current_bowler'] as Map : null;
+      final current = _liveMatch;
+      final snapStatus = raw['status']?.toString();
+      final snapMargin = raw['result_text']?.toString() ?? raw['win_margin']?.toString();
+      final snapOvers = pInt(raw['max_overs'], current.overs);
+      _liveMatch = MatchModel(
+        id: current.id,
+        tournamentId: current.tournamentId,
+        roundName: current.roundName,
+        matchType: current.matchType,
+        venue: current.venue,
+        overs: snapOvers > 0 ? snapOvers : current.overs,
+        status: (snapStatus != null && snapStatus.isNotEmpty) ? snapStatus : current.status,
+        scorerId: current.scorerId,
+        teamAId: current.teamAId,
+        teamBId: current.teamBId,
+        teamAName: current.teamAName,
+        teamBName: current.teamBName,
+        tossWinnerTeamId: current.tossWinnerTeamId,
+        tossDecision: current.tossDecision,
+        tossRecordedBy: current.tossRecordedBy,
+        tossRecordedAt: current.tossRecordedAt,
+        youtubeLiveUrl: current.youtubeLiveUrl,
+        runs: pInt(raw['total_runs'] ?? raw['runs'], current.runs),
+        wickets: pInt(raw['total_wickets'] ?? raw['wickets'], current.wickets),
+        balls: pInt(raw['legal_balls'] ?? raw['balls'], current.balls),
+        strikerName: (sObj?['player_name'] ?? raw['striker'])?.toString() ?? current.strikerName,
+        nonStrikerName: (nsObj?['player_name'] ?? raw['non_striker'])?.toString() ?? current.nonStrikerName,
+        bowlerName: (bObj?['player_name'] ?? raw['bowler'])?.toString() ?? current.bowlerName,
+        winMargin: (snapMargin != null && snapMargin.isNotEmpty) ? snapMargin : current.winMargin,
+        matchDate: current.matchDate,
+      );
+      _lastSyncedBalls = _liveMatch.balls;
+      _sRuns = pInt(sObj?['runs']);
+      _sBalls = pInt(sObj?['balls']);
+      _nsRuns = pInt(nsObj?['runs']);
+      _nsBalls = pInt(nsObj?['balls']);
+      _bWkts = pInt(bObj?['wickets']);
+      _bRuns = pInt(bObj?['runs_conceded'] ?? bObj?['runs']);
+      _bOvers = bObj?['overs_formatted']?.toString() ?? '';
+      _battingTeamName = raw['batting_team_name']?.toString() ?? '';
+      _bowlingTeamName = raw['bowling_team_name']?.toString() ?? '';
+      _isFreeHit = raw['is_free_hit'] == true;
+      final innVal = pInt(raw['current_innings'] ?? raw['innings']);
+      _innings = innVal > 0 ? innVal : 1;
+      final tVal = pInt(raw['target_runs'] ?? raw['target']);
+      _targetRuns = tVal > 0 ? tVal : null;
+      final rb = raw['recent_balls'];
+      if (rb is List && rb.isNotEmpty) {
+        final start = rb.length > 6 ? rb.length - 6 : 0;
+        _recentBallsText = rb.sublist(start).map((e) => e.toString().replaceAll('0', '•')).join(' ');
       }
       await _pushScoreToBurnIn();
     } finally {
