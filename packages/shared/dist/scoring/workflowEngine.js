@@ -279,6 +279,8 @@ function generateKnockoutFixturesFromTeams(teams, options = {}) {
     const bracket = (0, tournamentUtils_1.generateKnockoutFixtures)(standings);
     const fixtures = [];
     let number = options.startNumber ?? 1;
+    const isSixteenTeamSplit = teams.length === 16;
+    let definiteIdx = 0;
     for (const fx of bracket) {
         if (!fx.team_a_id || !fx.team_b_id)
             continue;
@@ -286,11 +288,16 @@ function generateKnockoutFixturesFromTeams(teams, options = {}) {
             continue;
         if (fx.team_a_name === 'TBD' || fx.team_b_name === 'TBD')
             continue;
+        const groupName = isSixteenTeamSplit ? (definiteIdx < 4 ? 'A' : 'B') : null;
+        const roundName = isSixteenTeamSplit
+            ? `Round of 16 - Group-${groupName} Match ${definiteIdx + 1}`
+            : fx.round_name;
+        definiteIdx++;
         fixtures.push({
             match_number: number++,
-            round_name: fx.round_name,
+            round_name: roundName,
             stage: 'Knockout',
-            group_name: null,
+            group_name: groupName,
             team_a_id: fx.team_a_id,
             team_b_id: fx.team_b_id,
             team_a_name: fx.team_a_name,
@@ -339,9 +346,11 @@ function generateNextKnockoutRound(matches, teamsById, options = {}) {
         const winners = quarters.map((m) => String(m.winner_team_id || '')).filter(Boolean);
         if (winners.length !== 4)
             return [];
+        // Sequential bracket pairing: Group-A QF1 vs QF2 -> Semi-Final 1,
+        // Group-B QF1 vs QF2 -> Semi-Final 2.
         const pairs = [
-            [0, 3],
-            [1, 2],
+            [0, 1],
+            [2, 3],
         ];
         return pairs
             .map(([a, b], idx) => {
@@ -354,6 +363,37 @@ function generateNextKnockoutRound(matches, teamsById, options = {}) {
                 round_name: `Semi-Final ${idx + 1}`,
                 stage: 'Knockout',
                 group_name: null,
+                team_a_id: teamA.id,
+                team_b_id: teamB.id,
+                team_a_name: teamA.name,
+                team_b_name: teamB.name,
+            };
+            return fixture;
+        })
+            .filter((fx) => Boolean(fx));
+    }
+    const roundOf16 = knockout.filter((m) => /round of\s*16|r16/i.test(String(m.round_name || '')));
+    if (roundOf16.length === 8 && quarters.length === 0) {
+        const winners = roundOf16.map((m) => String(m.winner_team_id || '')).filter(Boolean);
+        if (winners.length !== 8)
+            return [];
+        const qfDefs = [
+            { pair: [0, 1], group: 'A', label: 'Group-A Quarter Final 1' },
+            { pair: [2, 3], group: 'A', label: 'Group-A Quarter Final 2' },
+            { pair: [4, 5], group: 'B', label: 'Group-B Quarter Final 1' },
+            { pair: [6, 7], group: 'B', label: 'Group-B Quarter Final 2' },
+        ];
+        return qfDefs
+            .map(({ pair: [a, b], group, label }, idx) => {
+            const teamA = teamsById[winners[a]];
+            const teamB = teamsById[winners[b]];
+            if (!teamA || !teamB)
+                return null;
+            const fixture = {
+                match_number: (options.startNumber ?? 1) + idx,
+                round_name: label,
+                stage: 'Knockout',
+                group_name: group,
                 team_a_id: teamA.id,
                 team_b_id: teamB.id,
                 team_a_name: teamA.name,

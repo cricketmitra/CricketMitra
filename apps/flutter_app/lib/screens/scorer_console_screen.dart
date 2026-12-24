@@ -1790,6 +1790,33 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                 if (ok) {
                   await _clearLocalState(m.id);
                   await _openMotmShortlistDialog();
+                  if (mounted &&
+                      RegExp(r'grand final|final$', caseSensitive: false).hasMatch(m.roundName.trim()) &&
+                      m.tournamentId.isNotEmpty) {
+                    final seriesRes = await SupabaseService.instance.computeSeriesAwards(
+                      matchId: m.id,
+                      tournamentId: m.tournamentId,
+                    );
+                    if (mounted && seriesRes['ok'] == true) {
+                      final cats = (seriesRes['data'] is Map && seriesRes['data']['categories'] is List)
+                          ? (seriesRes['data']['categories'] as List)
+                          : const [];
+                      final mosCat = cats.whereType<Map>().where((c) => c['category'] == 'player_of_series').firstOrNull;
+                      final topMos = (mosCat != null && mosCat['shortlist'] is List && (mosCat['shortlist'] as List).isNotEmpty)
+                          ? (mosCat['shortlist'] as List).first as Map
+                          : null;
+                      if (topMos != null) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            duration: const Duration(seconds: 6),
+                            content: Text(
+                              'Tournament Complete! Top Man of the Series: ${topMos['playerName']} (${topMos['summary']}) — confirm in Series Awards.',
+                            ),
+                          ),
+                        );
+                      }
+                    }
+                  }
                   if (mounted) {
                     setState(() => _active = null);
                     _load();

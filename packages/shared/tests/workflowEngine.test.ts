@@ -86,6 +86,38 @@ describe('Workflow Engine', () => {
     assert.equal(next[0].team_b_id, 't2');
   });
 
+  it('advances 16-team Group-A / Group-B knockout bracket R16 -> QF -> SF -> Grand Final', () => {
+    const teams16 = Array.from({ length: 16 }, (_, i) => ({ id: `t${i + 1}`, name: `Team ${i + 1}` }));
+    const byId = Object.fromEntries(teams16.map((t) => [t.id, t]));
+    const r16 = generateKnockoutFixturesFromTeams(teams16);
+    assert.equal(r16.length, 8);
+    assert.equal(r16.filter((f) => f.group_name === 'A').length, 4);
+    assert.equal(r16.filter((f) => f.group_name === 'B').length, 4);
+
+    const r16Done = r16.map((f) => ({ ...f, status: 'completed', winner_team_id: f.team_a_id }));
+    const qfs = generateNextKnockoutRound(r16Done, byId, { startNumber: 9 });
+    assert.equal(qfs.length, 4);
+    assert.equal(qfs[0].round_name, 'Group-A Quarter Final 1');
+    assert.equal(qfs[1].round_name, 'Group-A Quarter Final 2');
+    assert.equal(qfs[2].round_name, 'Group-B Quarter Final 1');
+    assert.equal(qfs[3].round_name, 'Group-B Quarter Final 2');
+
+    const qfsDone = qfs.map((f) => ({ ...f, status: 'completed', winner_team_id: f.team_a_id }));
+    const sfs = generateNextKnockoutRound([...r16Done, ...qfsDone], byId, { startNumber: 13 });
+    assert.equal(sfs.length, 2);
+    assert.equal(sfs[0].round_name, 'Semi-Final 1');
+    assert.equal(sfs[1].round_name, 'Semi-Final 2');
+    assert.equal(sfs[0].team_a_id, qfsDone[0].winner_team_id);
+    assert.equal(sfs[0].team_b_id, qfsDone[1].winner_team_id);
+    assert.equal(sfs[1].team_a_id, qfsDone[2].winner_team_id);
+    assert.equal(sfs[1].team_b_id, qfsDone[3].winner_team_id);
+
+    const sfsDone = sfs.map((f) => ({ ...f, status: 'completed', winner_team_id: f.team_a_id }));
+    const grandFinal = generateNextKnockoutRound([...r16Done, ...qfsDone, ...sfsDone], byId, { startNumber: 15 });
+    assert.equal(grandFinal.length, 1);
+    assert.equal(grandFinal[0].round_name, 'Grand Final');
+  });
+
   it('validates fixture input for self-match, membership and duplicates', () => {
     assert.equal(validateFixtureInput({ teamAId: 'a', teamBId: 'a' }).valid, false);
     assert.equal(validateFixtureInput({ teamAId: '', teamBId: 'b' }).valid, false);
