@@ -9,9 +9,12 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 
 class BroadcastForegroundService : Service() {
+    private var wakeLock: PowerManager.WakeLock? = null
+
     companion object {
         const val CHANNEL_ID = "cricketmitra_live_broadcast"
         const val NOTIF_ID = 9042
@@ -81,6 +84,28 @@ class BroadcastForegroundService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        try {
+            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+            if (wakeLock?.isHeld != true) {
+                wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "CricketMitra::LiveBroadcastWakeLock").apply {
+                    setReferenceCounted(false)
+                    // 4-hour safety cap so a crash can never leak wake lock forever
+                    acquire(4 * 60 * 60 * 1000L)
+                }
+            }
+        } catch (_: Exception) {
+        }
         return START_STICKY
+    }
+
+    override fun onDestroy() {
+        try {
+            if (wakeLock?.isHeld == true) {
+                wakeLock?.release()
+            }
+            wakeLock = null
+        } catch (_: Exception) {
+        }
+        super.onDestroy()
     }
 }
