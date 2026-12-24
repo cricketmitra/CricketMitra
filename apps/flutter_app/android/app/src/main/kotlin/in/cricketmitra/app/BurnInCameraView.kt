@@ -260,21 +260,36 @@ class BurnInCameraView(
         val rightSub = if (recentBalls.isNotEmpty()) "Last: $recentBalls" else roundName.uppercase()
         canvas.drawText(rightSub.take(30), 836f, 74f, subDarkPaint)
 
-        // Update OpenGL texture cleanly and release the older bitmap after GL upload
+        // Update OpenGL texture cleanly in place to avoid shader recompilation flicker during live stream
         val oldBmp = previousBitmap
         previousBitmap = bmp
         try {
-            val nextFilter = ImageObjectFilterRender()
-            nextFilter.setImage(bmp)
-            nextFilter.setAlpha(1f)
-            nextFilter.setScale(100f, overlayScaleHeight())
-            nextFilter.setPosition(TranslateTo.BOTTOM)
-            rtmpCamera2.glInterface.setFilter(nextFilter)
-            imageFilter = nextFilter
+            val existing = imageFilter
+            if (existing != null) {
+                existing.setImage(bmp)
+                existing.setAlpha(1f)
+            } else {
+                val nextFilter = ImageObjectFilterRender()
+                nextFilter.setImage(bmp)
+                nextFilter.setAlpha(1f)
+                nextFilter.setScale(100f, overlayScaleHeight())
+                nextFilter.setPosition(TranslateTo.BOTTOM)
+                rtmpCamera2.glInterface.setFilter(nextFilter)
+                imageFilter = nextFilter
+            }
             overlayUpdateCount += 1
         } catch (_: Exception) {
-            imageFilter?.setImage(bmp)
-            imageFilter?.setAlpha(1f)
+            try {
+                val nextFilter = ImageObjectFilterRender()
+                nextFilter.setImage(bmp)
+                nextFilter.setAlpha(1f)
+                nextFilter.setScale(100f, overlayScaleHeight())
+                nextFilter.setPosition(TranslateTo.BOTTOM)
+                rtmpCamera2.glInterface.setFilter(nextFilter)
+                imageFilter = nextFilter
+                overlayUpdateCount += 1
+            } catch (_: Exception) {
+            }
         }
         if (oldBmp != null && oldBmp !== bmp && !oldBmp.isRecycled) {
             mainHandler.postDelayed({

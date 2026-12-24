@@ -79,6 +79,8 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
   Timer? _rtHeartbeatTimer;
   WebSocket? _rtSocket;
   int _lastSyncedBalls = -1;
+  DateTime _lastRealtimeAt = DateTime.fromMillisecondsSinceEpoch(0);
+  bool _refreshingScore = false;
 
   @override
   void initState() {
@@ -96,8 +98,13 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
     _runSpeedCheck();
     _refreshScore();
     _connectSupabaseRealtime();
-    _scoreTimer = Timer.periodic(const Duration(seconds: 15), (_) {
-      if (!_realtimeConnected) _refreshScore();
+    // Guaranteed live overlay sync: instant via Supabase Realtime, plus a
+    // lightweight 4s fallback whenever Realtime isn't verified or hasn't ticked recently.
+    _scoreTimer = Timer.periodic(const Duration(seconds: 4), (_) {
+      final staleRt = DateTime.now().difference(_lastRealtimeAt).inSeconds >= 5;
+      if (!_realtimeConnected || staleRt) {
+        _refreshScore();
+      }
     });
   }
 
@@ -113,7 +120,7 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
         return;
       }
       _rtSocket = ws;
-      setState(() => _realtimeConnected = true);
+      // Only mark _realtimeConnected = true AFTER Supabase confirms phx_reply status == 'ok'!
       ws.add(jsonEncode({
         'topic': 'realtime:public:match_score_snapshots:match_id=eq.${widget.match.id}',
         'event': 'phx_join',
@@ -125,7 +132,13 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
                 'schema': 'public',
                 'table': 'match_score_snapshots',
                 'filter': 'match_id=eq.${widget.match.id}',
-              }
+              },
+              {
+                'event': 'UPDATE',
+                'schema': 'public',
+                'table': 'matches',
+                'filter': 'id=eq.${widget.match.id}',
+              },
             ]
           }
         },
@@ -141,8 +154,15 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
         (rawMsg) {
           try {
             final msg = jsonDecode(rawMsg.toString());
-            if (msg is Map && msg['event'] == 'postgres_changes') {
-              _refreshScore();
+            if (msg is Map) {
+              if (msg['event'] == 'phx_reply' && msg['ref'] == '1') {
+                final ok = msg['payload'] is Map && msg['payload']['status'] == 'ok';
+                if (mounted) setState(() => _realtimeConnected = ok);
+                if (ok) _lastRealtimeAt = DateTime.now();
+              } else if (msg['event'] == 'postgres_changes') {
+                _lastRealtimeAt = DateTime.now();
+                _refreshScore();
+              }
             }
           } catch (_) {}
         },
@@ -230,6 +250,7 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
       }
     });
     _toggleDndMode(true, promptIfDenied: true);
+    _refreshScore();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
@@ -449,38 +470,46 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
   }
 
   Future<void> _refreshScore() async {
-    final results = await Future.wait([
-      SupabaseService.instance.fetchSingleMatchSnapshot(_liveMatch),
-      SupabaseService.instance.fetchRawScoreSnapshot(_liveMatch.id),
-    ]);
-    final updated = results[0] as MatchModel?;
-    final raw = results[1] as Map<String, dynamic>?;
-    if (!mounted) return;
-    if (updated != null) {
-      if (updated.balls < _lastSyncedBalls && updated.runs == _liveMatch.runs) return;
-      _lastSyncedBalls = updated.balls;
-      _liveMatch = updated;
-    }
-    if (raw != null) {
-      int pInt(dynamic v) => v is num ? v.toInt() : (int.tryParse(v?.toString() ?? '') ?? 0);
-      final sObj = raw['current_striker'] as Map<String, dynamic>?;
-      final nsObj = raw['current_non_striker'] as Map<String, dynamic>?;
-      final bObj = raw['current_bowler'] as Map<String, dynamic>?;
-      _sRuns = pInt(sObj?['runs']);
-      _sBalls = pInt(sObj?['balls']);
-      _nsRuns = pInt(nsObj?['runs']);
-      _nsBalls = pInt(nsObj?['balls']);
-      _bWkts = pInt(bObj?['wickets']);
-      _bRuns = pInt(bObj?['runs_conceded'] ?? bObj?['runs']);
-      _innings = pInt(raw['innings']) > 0 ? pInt(raw['innings']) : 1;
-      final tVal = pInt(raw['target_runs']);
-      _targetRuns = tVal > 0 ? tVal : null;
-      final rb = raw['recent_balls'];
-      if (rb is List) {
-        _recentBallsText = rb.take(6).map((e) => e.toString().replaceAll('0', '•')).join(' ');
+    if (_refreshingScore) return;
+    _refreshingScore = true;
+    try {
+      final results = await Future.wait([
+        SupabaseService.instance.fetchSingleMatchSnapshot(_liveMatch),
+        SupabaseService.instance.fetchRawScoreSnapshot(_liveMatch.id),
+      ]);
+      final updated = results[0] as MatchModel?;
+      final raw = results[1] as Map<String, dynamic>?;
+      if (!mounted) return;
+      if (updated != null) {
+        if (updated.balls < _lastSyncedBalls && updated.runs == _liveMatch.runs) return;
+        _lastSyncedBalls = updated.balls;
+        _liveMatch = updated;
       }
+      if (raw != null) {
+        int pInt(dynamic v) => v is num ? v.toInt() : (int.tryParse(v?.toString() ?? '') ?? 0);
+        final sObj = raw['current_striker'] as Map<String, dynamic>?;
+        final nsObj = raw['current_non_striker'] as Map<String, dynamic>?;
+        final bObj = raw['current_bowler'] as Map<String, dynamic>?;
+        _sRuns = pInt(sObj?['runs']);
+        _sBalls = pInt(sObj?['balls']);
+        _nsRuns = pInt(nsObj?['runs']);
+        _nsBalls = pInt(nsObj?['balls']);
+        _bWkts = pInt(bObj?['wickets']);
+        _bRuns = pInt(bObj?['runs_conceded'] ?? bObj?['runs']);
+        final innVal = pInt(raw['current_innings'] ?? raw['innings']);
+        _innings = innVal > 0 ? innVal : 1;
+        final tVal = pInt(raw['target_runs'] ?? raw['target']);
+        _targetRuns = tVal > 0 ? tVal : null;
+        final rb = raw['recent_balls'];
+        if (rb is List && rb.isNotEmpty) {
+          final start = rb.length > 6 ? rb.length - 6 : 0;
+          _recentBallsText = rb.sublist(start).map((e) => e.toString().replaceAll('0', '•')).join(' ');
+        }
+      }
+      await _pushScoreToBurnIn();
+    } finally {
+      _refreshingScore = false;
     }
-    await _pushScoreToBurnIn();
   }
 
   void _attemptAutoReconnect(String reason) {
