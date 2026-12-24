@@ -2378,7 +2378,9 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                     Text(s.name, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
                     Text('ID: ${s.username} • ${s.assignedMatch}', style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
                     const SizedBox(height: 8),
-                    Row(
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
                       children: [
                         OutlinedButton(
                           onPressed: () {
@@ -2387,7 +2389,35 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                           },
                           child: const Text('WhatsApp'),
                         ),
-                        const SizedBox(width: 8),
+                        OutlinedButton.icon(
+                          onPressed: () async {
+                            final passCtrl = TextEditingController();
+                            final newPass = await showDialog<String>(
+                              context: context,
+                              builder: (ctx) => AlertDialog(
+                                title: Text('Change Password: ${s.name}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+                                content: TextField(
+                                  controller: passCtrl,
+                                  obscureText: true,
+                                  decoration: const InputDecoration(labelText: 'New Password (min 8 chars)'),
+                                ),
+                                actions: [
+                                  TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+                                  ElevatedButton(
+                                    onPressed: () => Navigator.pop(ctx, passCtrl.text),
+                                    child: const Text('Update'),
+                                  ),
+                                ],
+                              ),
+                            );
+                            if (newPass == null || newPass.isEmpty) return;
+                            final res = await SupabaseService.instance.resetAccountPassword(s.id, newPass);
+                            if (!mounted) return;
+                            _snack(res.ok ? 'Password updated for ${s.name}.' : (res.error ?? 'Could not update password.'));
+                          },
+                          icon: const Icon(Icons.lock_reset_rounded, size: 15),
+                          label: const Text('Password'),
+                        ),
                         OutlinedButton(
                           onPressed: () async {
                             final okConfirm = await showConfirmDialog(
@@ -2403,7 +2433,6 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                           },
                           child: const Text('Archive', style: TextStyle(color: AppColors.danger)),
                         ),
-                        const SizedBox(width: 8),
                         OutlinedButton(
                           style: OutlinedButton.styleFrom(
                             foregroundColor: AppColors.danger,

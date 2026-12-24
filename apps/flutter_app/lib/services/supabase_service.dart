@@ -1802,6 +1802,23 @@ class SupabaseService {
     }
   }
 
+  Future<ActionResult<bool>> resetAccountPassword(String id, String newPassword) async {
+    if (newPassword.length < 8) {
+      return const ActionResult(ok: false, error: 'Password must be at least 8 characters.');
+    }
+    try {
+      final res = await _apiPost('/api/accounts/manage', {
+        'action': 'reset_password',
+        'id': id,
+        'newPassword': newPassword,
+      });
+      final ok = res.statusCode < 300;
+      return ActionResult(ok: ok, data: ok, error: ok ? null : _apiError(res, 'Could not change password.'));
+    } catch (_) {
+      return const ActionResult(ok: false, error: 'Network error. Please try again.');
+    }
+  }
+
   Future<bool> deleteAccount(String id) async {
     try {
       final res = await _apiPost('/api/accounts/manage', {'action': 'delete', 'id': id});

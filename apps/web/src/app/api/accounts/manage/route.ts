@@ -293,6 +293,57 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: true }, { headers: cors(req) });
     }
 
+    if (action === 'update') {
+      const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+      if (body.name !== undefined) {
+        const cleanName = String(body.name || '').trim().slice(0, 120);
+        if (!cleanName) return authError(req, 400, 'Name cannot be empty');
+        patch.name = cleanName;
+      }
+      if (body.phone !== undefined) {
+        patch.phone = String(body.phone || '').trim().slice(0, 30);
+      }
+      if (body.tournamentName !== undefined) {
+        patch.tournament_name = String(body.tournamentName || '').trim().slice(0, 160);
+      }
+      if (body.assignedMatch !== undefined) {
+        patch.assigned_match = String(body.assignedMatch || '').trim().slice(0, 120);
+      }
+      const res = await fetch(
+        `${cfg.url}/rest/v1/organizer_managed_accounts?id=eq.${encodeURIComponent(id)}&select=${SAFE_COLUMNS}`,
+        { method: 'PATCH', headers, body: JSON.stringify(patch) }
+      );
+      if (!res.ok) return authError(req, 502, await readSupabaseError(res, 'accounts/manage update'));
+      await auditAccount(cfg, session, 'ACCOUNT_UPDATED', id, {
+        username: existing.username || null,
+        fields: Object.keys(patch).filter((k) => k !== 'updated_at'),
+      });
+      return NextResponse.json({ success: true }, { headers: cors(req) });
+    }
+
+    if (action === 'reset_password') {
+      const newPassword = String(body.newPassword || body.password || '');
+      if (newPassword.length < 8) {
+        return authError(req, 400, 'New password must be at least 8 characters');
+      }
+      const res = await fetch(
+        `${cfg.url}/rest/v1/organizer_managed_accounts?id=eq.${encodeURIComponent(id)}`,
+        {
+          method: 'PATCH',
+          headers,
+          body: JSON.stringify({
+            password: await hashPasswordSha256(newPassword),
+            updated_at: new Date().toISOString(),
+          }),
+        }
+      );
+      if (!res.ok) return authError(req, 502, await readSupabaseError(res, 'accounts/manage reset_password'));
+      await auditAccount(cfg, session, 'ACCOUNT_PASSWORD_RESET', id, {
+        username: existing.username || null,
+      });
+      return NextResponse.json({ success: true }, { headers: cors(req) });
+    }
+
     if (action === 'role') {
       if (session.role !== 'admin') return authError(req, 403, 'Only administrators can change account roles');
       const role = String(body.role || '').trim().toLowerCase();

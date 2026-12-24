@@ -76,7 +76,9 @@ describe('Workflow engine rules', () => {
   });
 
   it('guards tournament lifecycle transitions by role', () => {
-    assert.equal(canTransitionTournamentStatus('draft', 'published', 'organizer'), true);
+    assert.equal(canTransitionTournamentStatus('draft', 'published', 'organizer'), false);
+    assert.equal(canTransitionTournamentStatus('draft', 'registration_open', 'organizer'), false);
+    assert.equal(canTransitionTournamentStatus('draft', 'published', 'admin'), true);
     assert.equal(canTransitionTournamentStatus('draft', 'completed', 'organizer'), false);
     assert.equal(canTransitionTournamentStatus('completed', 'draft', 'admin'), false);
     assert.equal(canTransitionTournamentStatus('draft', 'published', 'player'), false);

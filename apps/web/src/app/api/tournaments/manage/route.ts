@@ -519,12 +519,16 @@ export async function POST(req: NextRequest) {
         );
       }
       if (!canTransitionTournamentStatus(existingTournament.status, normalizedStatus, session.role)) {
+        const needsAdminApproval =
+          session.role !== 'admin' && String(existingTournament.status || 'draft').toLowerCase() === 'draft';
         return NextResponse.json(
           {
             success: false,
-            error: `Invalid tournament status transition from ${existingTournament.status || 'draft'} to ${normalizedStatus}`,
+            error: needsAdminApproval
+              ? 'Waiting for admin approval before this tournament can be published or opened for registration.'
+              : `Invalid tournament status transition from ${existingTournament.status || 'draft'} to ${normalizedStatus}`,
           },
-          { status: 409, headers: corsHeaders(req) }
+          { status: needsAdminApproval ? 403 : 409, headers: corsHeaders(req) }
         );
       }
       const currentDetails = existingTournament.prize_details || {};

@@ -182,7 +182,8 @@ describe('Grassroots cricket scoring & NRR scenarios', () => {
 
   it('guards lifecycle transitions and statistical award shortlists', () => {
     assert.equal(canTransitionMatchStatus('scheduled', 'completed', 'scorer'), false);
-    assert.equal(canTransitionTournamentStatus('draft', 'published', 'organizer'), true);
+    assert.equal(canTransitionTournamentStatus('draft', 'published', 'organizer'), false);
+    assert.equal(canTransitionTournamentStatus('draft', 'published', 'admin'), true);
     assert.equal(canIssueMatchAward('scheduled'), false);
     assert.equal(canIssueMatchAward('completed'), true);
     assert.equal(canIssueSeriesAward('completed'), true);

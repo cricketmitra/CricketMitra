@@ -1033,6 +1033,35 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                               ),
                             ),
                           ),
+                        OutlinedButton.icon(
+                          onPressed: () async {
+                            final passCtrl = TextEditingController();
+                            final newPass = await showDialog<String>(
+                              context: context,
+                              builder: (ctx) => AlertDialog(
+                                title: Text('Change Password: ${acc.name}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+                                content: TextField(
+                                  controller: passCtrl,
+                                  obscureText: true,
+                                  decoration: const InputDecoration(labelText: 'New Password (min 8 chars)'),
+                                ),
+                                actions: [
+                                  TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+                                  ElevatedButton(
+                                    onPressed: () => Navigator.pop(ctx, passCtrl.text),
+                                    child: const Text('Update'),
+                                  ),
+                                ],
+                              ),
+                            );
+                            if (newPass == null || newPass.isEmpty) return;
+                            final res = await SupabaseService.instance.resetAccountPassword(acc.id, newPass);
+                            if (!mounted) return;
+                            _snack(res.ok ? 'Password updated for ${acc.name}.' : (res.error ?? 'Could not update password.'));
+                          },
+                          icon: const Icon(Icons.lock_reset_rounded, size: 15),
+                          label: const Text('Password', style: TextStyle(fontSize: 11)),
+                        ),
                         OutlinedButton(
                           onPressed: () async {
                             final okConfirm = await showConfirmDialog(

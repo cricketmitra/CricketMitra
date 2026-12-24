@@ -93,9 +93,12 @@ function canTransitionTournamentStatus(fromRaw, toRaw, role = 'admin') {
         return true;
     if (normalizedRole !== 'organizer')
         return false;
-    // Organizers cannot self-complete, un-cancel or force-publish a hidden event.
+    // Organizers cannot self-approve/publish drafts, self-complete, un-cancel or force-publish a hidden event.
     if (from === 'completed' || from === 'cancelled' || from === 'hidden')
         return false;
+    if (from === 'draft' && ['published', 'registration_open', 'registration_closed', 'ongoing', 'completed'].includes(to)) {
+        return false;
+    }
     if (to === 'completed')
         return false;
     return true;
