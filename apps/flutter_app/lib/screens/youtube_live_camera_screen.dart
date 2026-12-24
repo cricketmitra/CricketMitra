@@ -82,7 +82,6 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
   Timer? _durationTimer;
   Timer? _rtHeartbeatTimer;
   WebSocket? _rtSocket;
-  int _lastSyncedBalls = -1;
   DateTime _lastRealtimeAt = DateTime.fromMillisecondsSinceEpoch(0);
   bool _refreshingScore = false;
 
@@ -94,7 +93,6 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
     _lastBurnRuns = _liveMatch.runs;
     _lastBurnWickets = _liveMatch.wickets;
     _lastBurnBalls = _liveMatch.balls;
-    _lastSyncedBalls = _liveMatch.balls;
     _cameraChannel.setMethodCallHandler(_handleNativeCameraEvent);
     _applyLandscapeMode(true);
     _setKeepScreenOn(true);
@@ -527,7 +525,6 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
         winMargin: (snapMargin != null && snapMargin.isNotEmpty) ? snapMargin : current.winMargin,
         matchDate: current.matchDate,
       );
-      _lastSyncedBalls = _liveMatch.balls;
       _sRuns = pInt(sObj?['runs']);
       _sBalls = pInt(sObj?['balls']);
       _nsRuns = pInt(nsObj?['runs']);
