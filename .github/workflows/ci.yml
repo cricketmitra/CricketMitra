@@ -5,6 +5,7 @@ on:
     branches: [main, master]
     paths:
       - 'apps/web/**'
+      - 'apps/flutter_app/**'
       - 'packages/**'
       - 'package*.json'
       - '.github/workflows/ci.yml'
@@ -12,6 +13,7 @@ on:
     branches: [main, master]
     paths:
       - 'apps/web/**'
+      - 'apps/flutter_app/**'
       - 'packages/**'
       - 'package*.json'
       - '.github/workflows/ci.yml'
@@ -53,3 +55,23 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
           CRICKETMITRA_SESSION_SECRET: ${{ secrets.CRICKETMITRA_SESSION_SECRET }}
+
+  flutter-analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+
+      - name: Install Flutter dependencies
+        working-directory: apps/flutter_app
+        run: flutter pub get
+
+      - name: Analyze Dart code
+        working-directory: apps/flutter_app
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings

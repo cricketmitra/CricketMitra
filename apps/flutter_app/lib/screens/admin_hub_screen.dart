@@ -629,13 +629,20 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
     bool danger = false,
     Map<String, dynamic> extra = const {},
   }) async {
-    final ok = await showConfirmDialog(
-      context,
-      title: '$label Player?',
-      message: confirmMessage,
-      confirmLabel: label,
-      isDanger: danger,
-    );
+    final ok = action == 'delete_permanent'
+        ? await showDoubleConfirmDeleteDialog(
+            context,
+            title: '$label Player?',
+            message: confirmMessage,
+            itemLabel: 'player "${p.fullName}"',
+          )
+        : await showConfirmDialog(
+            context,
+            title: '$label Player?',
+            message: confirmMessage,
+            confirmLabel: label,
+            isDanger: danger,
+          );
     if (!ok || !mounted) return;
     final res = await SupabaseService.instance.managePlayer(action, p.id, extra: extra);
     if (!mounted) return;
@@ -867,12 +874,11 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                               _snack(done ? 'Tournament archived' : 'Archive failed');
                               if (done) _load();
                             } else if (value == 'delete_permanent') {
-                              final ok = await showConfirmDialog(
+                              final ok = await showDoubleConfirmDeleteDialog(
                                 context,
                                 title: 'Delete Tournament Permanently?',
                                 message: 'Permanently delete "${t.name}"? This cannot be undone. Tournaments with linked matches/registrations must be cleared or archived first.',
-                                confirmLabel: 'Delete',
-                                isDanger: true,
+                                itemLabel: 'tournament "${t.name}"',
                               );
                               if (!ok || !mounted) return;
                               final res = await SupabaseService.instance.permanentDeleteTournament(t.id);
@@ -1095,12 +1101,11 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                             side: const BorderSide(color: AppColors.danger),
                           ),
                           onPressed: () async {
-                            final okConfirm = await showConfirmDialog(
+                            final okConfirm = await showDoubleConfirmDeleteDialog(
                               context,
                               title: 'Delete Account Permanently?',
                               message: 'Permanently delete "${acc.name}" (${acc.username})? This frees the email/username so a new scorer or account can be created with the same ID.',
-                              confirmLabel: 'Delete',
-                              isDanger: true,
+                              itemLabel: 'account "${acc.name}" (${acc.username})',
                             );
                             if (!okConfirm) return;
                             final res = await SupabaseService.instance.permanentDeleteAccount(acc.id);
@@ -1171,12 +1176,11 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                               tooltip: 'Delete Match Permanently',
                               icon: const Icon(Icons.delete_forever_outlined, size: 18, color: AppColors.danger),
                               onPressed: () async {
-                                final okConfirm = await showConfirmDialog(
+                                final okConfirm = await showDoubleConfirmDeleteDialog(
                                   context,
                                   title: 'Delete Match Permanently?',
                                   message: 'Permanently delete "${m.teamAName} vs ${m.teamBName}"? This cannot be undone.',
-                                  confirmLabel: 'Delete',
-                                  isDanger: true,
+                                  itemLabel: 'match "${m.teamAName} vs ${m.teamBName}"',
                                 );
                                 if (!okConfirm) return;
                                 final res = await SupabaseService.instance.permanentDeleteMatch(m.id);
@@ -1231,12 +1235,11 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                               tooltip: 'Delete Organizer Permanently',
                               icon: const Icon(Icons.delete_forever_outlined, size: 18, color: AppColors.danger),
                               onPressed: () async {
-                                final okConfirm = await showConfirmDialog(
+                                final okConfirm = await showDoubleConfirmDeleteDialog(
                                   context,
                                   title: 'Delete Organizer Permanently?',
                                   message: 'Permanently delete "${a.name}" (${a.username})? This frees the email/username so it can be reused.',
-                                  confirmLabel: 'Delete',
-                                  isDanger: true,
+                                  itemLabel: 'organizer "${a.name}" (${a.username})',
                                 );
                                 if (!okConfirm) return;
                                 final res = await SupabaseService.instance.permanentDeleteAccount(a.id);
@@ -1365,12 +1368,11 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                           tooltip: 'Delete Team Permanently',
                           icon: const Icon(Icons.delete_forever_outlined, size: 18, color: AppColors.danger),
                           onPressed: () async {
-                            final okConfirm = await showConfirmDialog(
+                            final okConfirm = await showDoubleConfirmDeleteDialog(
                               context,
                               title: 'Delete Team Permanently?',
                               message: 'Permanently delete "${t.name}"? This cannot be undone.',
-                              confirmLabel: 'Delete',
-                              isDanger: true,
+                              itemLabel: 'team "${t.name}"',
                             );
                             if (!okConfirm) return;
                             final res = await SupabaseService.instance.permanentDeleteTeam(t.id);

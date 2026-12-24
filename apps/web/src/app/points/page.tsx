@@ -44,7 +44,7 @@ export default async function PointsPage() {
           {withStandings.map(({ tournament, standings }) => (
             <section
               key={tournament.id}
-              className="bg-[var(--surface)] rounded-3xl border border-[var(--border)] p-5 space-y-4"
+              className="cm-card p-5 space-y-4"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="font-black text-base text-[var(--text-primary)]">{tournament.name}</h2>

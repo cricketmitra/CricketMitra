@@ -123,7 +123,7 @@ export default async function TournamentsPage({
         </div>
         <button
           type="submit"
-          className="px-4 py-2.5 rounded-xl bg-[#102D24] hover:bg-[#163F33] text-white text-xs sm:text-sm font-black transition-colors shrink-0"
+          className="cm-btn-secondary !text-xs sm:!text-sm shrink-0"
         >
           Search
         </button>
@@ -156,7 +156,7 @@ export default async function TournamentsPage({
       </div>
 
       {/* Organized Filter Bar */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3 text-xs">
+      <div className="cm-card p-4 space-y-3 text-xs">
         <div className="flex items-center justify-between border-b border-slate-100 pb-2">
           <div className="flex items-center gap-1.5 font-black text-[#102D24] uppercase tracking-wider text-[11px]">
             <Filter size={13} className="text-[#16A36A]" />

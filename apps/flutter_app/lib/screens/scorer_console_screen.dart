@@ -3106,13 +3106,66 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                 ),
               ],
             ),
-            if (_hasOfflinePending)
+            if (_hasOfflinePending || _pendingEventQueue.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: ActionChip(
                   avatar: const Icon(Icons.cloud_off_rounded, size: 14, color: AppColors.danger),
-                  label: const Text('Score not saved • Tap to retry server save', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
-                  onPressed: _syncCurrent,
+                  label: Text(
+                    _pendingEventQueue.isNotEmpty
+                        ? 'Pending sync: ${_pendingEventQueue.length} ball(s) • Tap to retry'
+                        : 'Score not saved • Tap to retry server save',
+                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
+                  ),
+                  onPressed: () async {
+                    await _flushPendingEventQueue();
+                    await _syncCurrent();
+                  },
+                ),
+              ),
+            if (!_active!.hasRecordedToss)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: ActionChip(
+                  avatar: const Icon(Icons.checklist_rounded, size: 14, color: AppColors.emeraldDark),
+                  label: const Text('Pre-Match Checklist', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                  onPressed: () {
+                    final checks = [false, false, false, false];
+                    const items = [
+                      'Both teams Playing XI selected?',
+                      'Toss winner & decision ready?',
+                      'Phone battery & mobile data OK?',
+                      'Match overs limit verified?',
+                    ];
+                    showDialog<void>(
+                      context: context,
+                      builder: (ctx) => StatefulBuilder(
+                        builder: (ctx2, setD) => AlertDialog(
+                          title: const Text('Pre-Match Checklist', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+                          content: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: List.generate(
+                              items.length,
+                              (i) => CheckboxListTile(
+                                dense: true,
+                                contentPadding: EdgeInsets.zero,
+                                value: checks[i],
+                                title: Text(items[i], style: const TextStyle(fontSize: 13)),
+                                onChanged: (v) => setD(() => checks[i] = v ?? false),
+                              ),
+                            ),
+                          ),
+                          actions: [
+                            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+                            ElevatedButton(
+                              onPressed: checks.every((c) => c) ? () => Navigator.pop(ctx) : null,
+                              child: const Text('All Ready'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
                 ),
               ),
             const SizedBox(height: 10),

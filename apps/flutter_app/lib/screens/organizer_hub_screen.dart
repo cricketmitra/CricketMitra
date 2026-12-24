@@ -1159,12 +1159,11 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                               _snack(ok ? 'Tournament archived' : 'Archive failed');
                               if (ok) _load(silent: true);
                             } else if (value == 'delete_permanent') {
-                              final okConfirm = await showConfirmDialog(
+                              final okConfirm = await showDoubleConfirmDeleteDialog(
                                 context,
                                 title: 'Delete Tournament Permanently?',
                                 message: 'Permanently delete "${t.name}"? This cannot be undone.',
-                                confirmLabel: 'Delete',
-                                isDanger: true,
+                                itemLabel: 'tournament "${t.name}"',
                               );
                               if (!okConfirm || !mounted) return;
                               final res = await SupabaseService.instance.permanentDeleteTournament(t.id);
@@ -1233,7 +1232,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
     final eligibleTournaments = _tournaments.where((t) {
       if (t.archivedAt != null && t.archivedAt!.isNotEmpty) return false;
       final st = t.status.trim().toLowerCase();
-      return st == 'ongoing' || st == 'published';
+      return st == 'ongoing' || st == 'published' || st == 'registration_open';
     }).toList();
     return RefreshIndicator(
       onRefresh: _load,
@@ -1243,151 +1242,255 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
           ElevatedButton.icon(
             onPressed: () {
               if (eligibleTournaments.isEmpty) {
-                _snack('No ongoing or published tournament available. Only ongoing/published tournaments accept teams.');
+                _snack('No open, published, or ongoing tournament available. Only registration_open, published, or ongoing tournaments accept teams.');
                 return;
               }
               String tid = eligibleTournaments.first.id;
-                    final tNameCtrl = TextEditingController();
-                    final cNameCtrl = TextEditingController();
-                    final cPhoneCtrl = TextEditingController();
-                    final cityCtrl = TextEditingController();
-                    final feeCtrl = TextEditingController(text: '0');
-                    bool saving = false;
-                    showDialog<void>(
-                      context: context,
-                      builder: (ctx) => StatefulBuilder(
-                        builder: (ctx2, setD) => AlertDialog(
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                          titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
-                          contentPadding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
-                          actionsPadding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                          title: const Text('Add Team (Host Direct)', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
-                          content: SizedBox(
-                            width: 340,
-                            child: SingleChildScrollView(
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                                    decoration: BoxDecoration(
-                                      color: Theme.of(ctx2).brightness == Brightness.dark
-                                          ? const Color(0xFF132D23)
-                                          : AppColors.emeraldLight,
-                                      borderRadius: BorderRadius.circular(10),
-                                      border: Border.all(color: adaptiveBorder(ctx2)),
-                                    ),
-                                    child: Text(
-                                      'No Captain Email/Password required — team is approved directly without creating a Captain login ID.',
-                                      style: TextStyle(fontSize: 11, height: 1.35, color: adaptiveMuted(ctx2)),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 16),
-                                  DropdownButtonFormField<String>(
-                                    value: tid,
-                                    isExpanded: true,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Tournament * (Ongoing / Published)',
-                                      border: OutlineInputBorder(),
-                                    ),
-                                    items: eligibleTournaments
-                                        .map(
-                                          (t) => DropdownMenuItem(
-                                            value: t.id,
-                                            child: Text(
-                                              '${t.name} (${t.status.trim().toUpperCase()})',
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
-                                          ),
-                                        )
-                                        .toList(),
-                                    onChanged: (v) => setD(() => tid = v ?? tid),
-                                  ),
-                                  const SizedBox(height: 14),
-                                  TextField(
-                                    controller: tNameCtrl,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Team Name *',
-                                      border: OutlineInputBorder(),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 14),
-                                  TextField(
-                                    controller: cNameCtrl,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Captain Name *',
-                                      border: OutlineInputBorder(),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 14),
-                                  TextField(
-                                    controller: cPhoneCtrl,
-                                    keyboardType: TextInputType.phone,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Captain Mobile (Optional)',
-                                      border: OutlineInputBorder(),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 14),
-                                  TextField(
-                                    controller: cityCtrl,
-                                    decoration: const InputDecoration(
-                                      labelText: 'City / Locality',
-                                      border: OutlineInputBorder(),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 14),
-                                  TextField(
-                                    controller: feeCtrl,
-                                    keyboardType: TextInputType.number,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Entry Fee Paid (₹)',
-                                      border: OutlineInputBorder(),
-                                    ),
-                                  ),
-                                ],
+              final tNameCtrl = TextEditingController();
+              final shortNameCtrl = TextEditingController();
+              final cNameCtrl = TextEditingController();
+              final cPhoneCtrl = TextEditingController();
+              final cityCtrl = TextEditingController();
+              final feeCtrl = TextEditingController(text: '0');
+              final quickSquadCtrl = TextEditingController();
+              String? logoUrl;
+              bool uploadingLogo = false;
+              bool saving = false;
+              showDialog<void>(
+                context: context,
+                builder: (ctx) => StatefulBuilder(
+                  builder: (ctx2, setD) => AlertDialog(
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                    titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+                    contentPadding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+                    actionsPadding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                    title: const Text('Add Team (Host Direct)', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
+                    content: SizedBox(
+                      width: 340,
+                      child: SingleChildScrollView(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: Theme.of(ctx2).brightness == Brightness.dark
+                                    ? const Color(0xFF132D23)
+                                    : AppColors.emeraldLight,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: adaptiveBorder(ctx2)),
+                              ),
+                              child: Text(
+                                'No Captain Email/Password required — team is approved directly without creating a Captain login ID.',
+                                style: TextStyle(fontSize: 11, height: 1.35, color: adaptiveMuted(ctx2)),
                               ),
                             ),
-                          ),
-                          actions: [
-                            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-                            ElevatedButton(
-                              onPressed: saving
-                                  ? null
-                                  : () async {
-                                      if (tNameCtrl.text.trim().isEmpty || cNameCtrl.text.trim().isEmpty) {
-                                        _snack('Enter Team Name & Captain Name.');
-                                        return;
-                                      }
-                                      setD(() => saving = true);
-                                      final res = await SupabaseService.instance.registerTeam(
-                                        tournamentId: tid,
-                                        teamName: tNameCtrl.text.trim(),
-                                        captainName: cNameCtrl.text.trim(),
-                                        captainPhone: cPhoneCtrl.text.trim().isEmpty ? '0000000000' : cPhoneCtrl.text.trim(),
-                                        cityVillage: cityCtrl.text.trim().isEmpty ? 'Local Ground' : cityCtrl.text.trim(),
-                                        utrNumber: '',
-                                        amountPaid: int.tryParse(feeCtrl.text.trim()) ?? 0,
-                                        paymentMethod: 'cash',
-                                        squad: const [],
-                                      );
-                                      if (res.ok) {
-                                        await _load(silent: true);
-                                        if (ctx.mounted) Navigator.pop(ctx);
-                                        _snack('Team "${tNameCtrl.text.trim()}" added directly by Host!');
-                                      } else {
-                                        setD(() => saving = false);
-                                        _snack(res.error ?? 'Failed to add team');
-                                      }
-                                    },
-                              child: Text(saving ? 'Adding...' : 'Add Team'),
+                            const SizedBox(height: 16),
+                            DropdownButtonFormField<String>(
+                              value: tid,
+                              isExpanded: true,
+                              decoration: const InputDecoration(
+                                labelText: 'Tournament * (Open / Published / Ongoing)',
+                                border: OutlineInputBorder(),
+                              ),
+                              items: eligibleTournaments
+                                  .map(
+                                    (t) => DropdownMenuItem(
+                                      value: t.id,
+                                      child: Text(
+                                        '${t.name} (${t.status.trim().toUpperCase()})',
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  )
+                                  .toList(),
+                              onChanged: (v) => setD(() => tid = v ?? tid),
+                            ),
+                            const SizedBox(height: 14),
+                            TextField(
+                              controller: tNameCtrl,
+                              decoration: const InputDecoration(
+                                labelText: 'Team Name *',
+                                border: OutlineInputBorder(),
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: TextField(
+                                    controller: shortNameCtrl,
+                                    maxLength: 5,
+                                    textCapitalization: TextCapitalization.characters,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Short Name (Optional)',
+                                      hintText: 'e.g. SPL',
+                                      counterText: '',
+                                      border: OutlineInputBorder(),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                OutlinedButton.icon(
+                                  onPressed: uploadingLogo
+                                      ? null
+                                      : () async {
+                                          final picked = await ImagePicker().pickImage(
+                                            source: ImageSource.gallery,
+                                            imageQuality: 70,
+                                            maxWidth: 600,
+                                          );
+                                          if (picked == null) return;
+                                          setD(() => uploadingLogo = true);
+                                          final up = await SupabaseService.instance.uploadImage(
+                                            fileName: 'team_logo_${DateTime.now().millisecondsSinceEpoch}.jpg',
+                                            base64Data: base64Encode(await picked.readAsBytes()),
+                                            folder: 'teams',
+                                          );
+                                          if (!ctx2.mounted) return;
+                                          setD(() {
+                                            uploadingLogo = false;
+                                            if (up.ok && up.data != null) {
+                                              logoUrl = up.data;
+                                            }
+                                          });
+                                          if (!up.ok) {
+                                            _snack(up.error ?? 'Could not upload team logo');
+                                          }
+                                        },
+                                  icon: Icon(
+                                    logoUrl != null ? Icons.check_circle_rounded : Icons.image_outlined,
+                                    size: 16,
+                                    color: logoUrl != null ? AppColors.emerald : null,
+                                  ),
+                                  label: Text(
+                                    uploadingLogo
+                                        ? 'Uploading...'
+                                        : (logoUrl != null ? 'Logo ✓' : 'Logo'),
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 14),
+                            TextField(
+                              controller: cNameCtrl,
+                              decoration: const InputDecoration(
+                                labelText: 'Captain Name *',
+                                border: OutlineInputBorder(),
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            TextField(
+                              controller: cPhoneCtrl,
+                              keyboardType: TextInputType.phone,
+                              decoration: const InputDecoration(
+                                labelText: 'Captain Mobile (Optional)',
+                                border: OutlineInputBorder(),
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            TextField(
+                              controller: cityCtrl,
+                              decoration: const InputDecoration(
+                                labelText: 'City / Locality',
+                                border: OutlineInputBorder(),
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            TextField(
+                              controller: feeCtrl,
+                              keyboardType: TextInputType.number,
+                              decoration: const InputDecoration(
+                                labelText: 'Entry Fee Paid (₹)',
+                                border: OutlineInputBorder(),
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            TextField(
+                              controller: quickSquadCtrl,
+                              maxLines: 2,
+                              decoration: const InputDecoration(
+                                labelText: 'Quick-Add Squad (Optional)',
+                                hintText: 'Comma-separated names, e.g. Rohit, Virat, Bumrah',
+                                border: OutlineInputBorder(),
+                              ),
                             ),
                           ],
                         ),
                       ),
-                    );
-                  },
+                    ),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+                      ElevatedButton(
+                        onPressed: saving || uploadingLogo
+                            ? null
+                            : () async {
+                                final desiredName = tNameCtrl.text.trim();
+                                if (desiredName.isEmpty || cNameCtrl.text.trim().isEmpty) {
+                                  _snack('Enter Team Name & Captain Name.');
+                                  return;
+                                }
+                                final duplicateExists = _regs.any(
+                                  (r) =>
+                                      r.tournamentId == tid &&
+                                      r.status.toLowerCase() != 'rejected' &&
+                                      r.teamName.trim().toLowerCase() == desiredName.toLowerCase(),
+                                );
+                                if (duplicateExists) {
+                                  _snack('Team "$desiredName" already exists in this tournament.');
+                                  return;
+                                }
+                                setD(() => saving = true);
+                                final quickSquad = quickSquadCtrl.text
+                                    .split(RegExp(r'[,\n]+'))
+                                    .map((s) => s.trim())
+                                    .where((s) => s.isNotEmpty)
+                                    .map((name) => <String, dynamic>{
+                                          'name': name,
+                                          'role': 'All-Rounder',
+                                          'batting_style': 'Right-Handed',
+                                          'bowling_style': 'Right-Arm Medium',
+                                        })
+                                    .toList();
+                                final res = await SupabaseService.instance.registerTeam(
+                                  tournamentId: tid,
+                                  teamName: tNameCtrl.text.trim(),
+                                  captainName: cNameCtrl.text.trim(),
+                                  captainPhone: cPhoneCtrl.text.trim().isEmpty ? '0000000000' : cPhoneCtrl.text.trim(),
+                                  cityVillage: cityCtrl.text.trim().isEmpty ? 'Local Ground' : cityCtrl.text.trim(),
+                                  utrNumber: '',
+                                  amountPaid: int.tryParse(feeCtrl.text.trim()) ?? 0,
+                                  paymentMethod: 'cash',
+                                  logoUrl: logoUrl,
+                                  squad: quickSquad,
+                                );
+                                if (res.ok) {
+                                  final desiredShort = shortNameCtrl.text.trim().toUpperCase();
+                                  if (desiredShort.isNotEmpty) {
+                                    await SupabaseService.instance.createTeam(
+                                      name: tNameCtrl.text.trim(),
+                                      shortName: desiredShort,
+                                      city: cityCtrl.text.trim().isEmpty ? 'Local Ground' : cityCtrl.text.trim(),
+                                      logoUrl: logoUrl,
+                                    );
+                                  }
+                                  await _load(silent: true);
+                                  if (ctx.mounted) Navigator.pop(ctx);
+                                  _snack('Team "${tNameCtrl.text.trim()}" added directly by Host!');
+                                } else {
+                                  setD(() => saving = false);
+                                  _snack(res.error ?? 'Failed to add team');
+                                }
+                              },
+                        child: Text(saving ? 'Adding...' : 'Add Team'),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
             icon: const Icon(Icons.group_add_rounded, size: 18),
             label: const Text('Add Team'),
           ),
@@ -1649,12 +1752,11 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                           tooltip: 'Delete Team Permanently',
                           icon: const Icon(Icons.delete_forever_outlined, size: 18, color: AppColors.danger),
                           onPressed: () async {
-                            final okConfirm = await showConfirmDialog(
+                            final okConfirm = await showDoubleConfirmDeleteDialog(
                               context,
                               title: 'Delete Team Permanently?',
                               message: 'Permanently delete "${t.name}"? This cannot be undone.',
-                              confirmLabel: 'Delete',
-                              isDanger: true,
+                              itemLabel: 'team "${t.name}"',
                             );
                             if (!okConfirm) return;
                             final res = await SupabaseService.instance.permanentDeleteTeam(t.id);
@@ -2149,12 +2251,11 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                               side: const BorderSide(color: AppColors.danger),
                             ),
                             onPressed: () async {
-                              final okConfirm = await showConfirmDialog(
+                              final okConfirm = await showDoubleConfirmDeleteDialog(
                                 context,
                                 title: 'Delete Fixture Permanently?',
                                 message: 'Permanently delete "${m.teamAName} vs ${m.teamBName}"? This cannot be undone.',
-                                confirmLabel: 'Delete',
-                                isDanger: true,
+                                itemLabel: 'fixture "${m.teamAName} vs ${m.teamBName}"',
                               );
                               if (!okConfirm) return;
                               final res = await SupabaseService.instance.permanentDeleteMatch(m.id);
@@ -2415,12 +2516,11 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                             side: const BorderSide(color: AppColors.danger),
                           ),
                           onPressed: () async {
-                            final okConfirm = await showConfirmDialog(
+                            final okConfirm = await showDoubleConfirmDeleteDialog(
                               context,
                               title: 'Delete Scorer Permanently?',
                               message: 'Permanently delete "${s.name}" (${s.username})? After deleting, you can create a new scorer account with the same ID/email.',
-                              confirmLabel: 'Delete',
-                              isDanger: true,
+                              itemLabel: 'scorer "${s.name}" (${s.username})',
                             );
                             if (!okConfirm) return;
                             final res = await SupabaseService.instance.permanentDeleteAccount(s.id);

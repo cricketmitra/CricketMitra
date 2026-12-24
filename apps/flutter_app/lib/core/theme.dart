@@ -81,6 +81,121 @@ Future<bool> showConfirmDialog(
   return res == true;
 }
 
+/// Requires two sequential explicit confirmations before any permanent delete.
+/// Returns true only if the user confirms both Warning 1/2 and Final Warning 2/2.
+Future<bool> showDoubleConfirmDeleteDialog(
+  BuildContext context, {
+  required String title,
+  required String message,
+  String itemLabel = 'this item',
+  String firstConfirmLabel = 'Continue (1/2)',
+  String finalConfirmLabel = 'Delete Permanently',
+}) async {
+  final first = await showDialog<bool>(
+    context: context,
+    barrierDismissible: false,
+    builder: (ctx) => AlertDialog(
+      title: Row(
+        children: [
+          const Icon(Icons.warning_amber_rounded, color: AppColors.warning, size: 22),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              title,
+              style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
+            ),
+          ),
+        ],
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'WARNING 1 OF 2',
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 0.8,
+              color: AppColors.warning,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(message, style: const TextStyle(fontSize: 13, height: 1.4)),
+          const SizedBox(height: 10),
+          Text(
+            'Tip: Export a Supabase backup / CSV before permanently deleting live tournament data.',
+            style: TextStyle(fontSize: 11, color: adaptiveMuted(ctx), height: 1.35),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, false),
+          child: const Text('Cancel'),
+        ),
+        ElevatedButton(
+          style: ElevatedButton.styleFrom(backgroundColor: AppColors.warning),
+          onPressed: () => Navigator.pop(ctx, true),
+          child: Text(firstConfirmLabel),
+        ),
+      ],
+    ),
+  );
+  if (first != true || !context.mounted) return false;
+
+  final second = await showDialog<bool>(
+    context: context,
+    barrierDismissible: false,
+    builder: (ctx) => AlertDialog(
+      title: Row(
+        children: [
+          const Icon(Icons.delete_forever_rounded, color: AppColors.danger, size: 22),
+          const SizedBox(width: 8),
+          const Expanded(
+            child: Text(
+              'Final Confirmation (2/2)',
+              style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: AppColors.danger),
+            ),
+          ),
+        ],
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'WARNING 2 OF 2 — IRREVERSIBLE ACTION',
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 0.8,
+              color: AppColors.danger,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Are you absolutely sure you want to permanently delete $itemLabel? This action CANNOT be undone.',
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.4),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, false),
+          child: const Text('Cancel (Keep Safe)'),
+        ),
+        ElevatedButton(
+          style: ElevatedButton.styleFrom(backgroundColor: AppColors.danger),
+          onPressed: () => Navigator.pop(ctx, true),
+          child: Text(finalConfirmLabel),
+        ),
+      ],
+    ),
+  );
+  return second == true;
+}
+
 class AppColors {
   static const Color emeraldDark = Color(0xFF102D24);
   static const Color emerald = Color(0xFF16A36A);

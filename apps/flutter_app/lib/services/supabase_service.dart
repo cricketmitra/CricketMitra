@@ -1620,6 +1620,7 @@ class SupabaseService {
     required String name,
     String shortName = '',
     String city = '',
+    String? logoUrl,
   }) async {
     final trimmed = name.trim();
     if (trimmed.isEmpty) {
@@ -1638,6 +1639,7 @@ class SupabaseService {
           'short_name': short,
           'slug': slug,
           if (city.trim().isNotEmpty) 'city': city.trim(),
+          if (logoUrl != null && logoUrl.isNotEmpty) 'logo_url': logoUrl,
         },
       });
       final ok = res.statusCode < 300;

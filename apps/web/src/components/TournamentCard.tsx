@@ -64,7 +64,7 @@ export default function TournamentCard({ tournament }: TournamentCardProps) {
     '';
 
   return (
-    <div className="bg-white rounded-xl border-2 border-slate-200 shadow-sm hover:shadow-lg hover:border-[#16A36A] transition-all duration-200 overflow-hidden flex flex-col justify-between group">
+    <div className="cm-card-interactive overflow-hidden flex flex-col justify-between group">
       <div>
         {/* Clean 16:9 YouTube-Thumbnail Poster (Zero text/badges/logos on poster; click opens Tournament) */}
         <Link
@@ -194,14 +194,14 @@ export default function TournamentCard({ tournament }: TournamentCardProps) {
           <div className="grid grid-cols-2 gap-2">
             <Link
               href={`/tournament/${tournament.slug}/register`}
-              className="bg-[#16A36A] hover:bg-emerald-600 text-white font-extrabold py-2.5 px-3 rounded-lg text-xs flex items-center justify-center gap-1.5 transition-all min-h-[42px]"
+              className="cm-btn-primary !text-xs !px-3 min-h-[42px]"
             >
               <span>Join Team</span>
               <ArrowRight size={14} />
             </Link>
             <Link
               href={`/tournament/${tournament.slug}`}
-              className="bg-[#102D24] hover:bg-emerald-950 text-white font-extrabold py-2.5 px-3 rounded-lg text-xs flex items-center justify-center transition-all min-h-[42px]"
+              className="cm-btn-secondary !text-xs !px-3 min-h-[42px]"
             >
               View Details
             </Link>
@@ -209,7 +209,7 @@ export default function TournamentCard({ tournament }: TournamentCardProps) {
         ) : (
           <Link
             href={`/tournament/${tournament.slug}`}
-            className="w-full bg-[#102D24] hover:bg-emerald-950 text-white font-extrabold py-2.5 px-4 rounded-lg text-xs flex items-center justify-center gap-1.5 transition-all min-h-[42px]"
+            className="cm-btn-secondary w-full !text-xs min-h-[42px]"
           >
             <span>View Tournament</span>
             <ArrowRight size={14} />

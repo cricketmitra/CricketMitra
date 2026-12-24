@@ -52,3 +52,6 @@ android/.gradle/
 
 # Firebase configuration contains project keys; provide via CI secret
 apps/flutter_app/android/app/google-services.json
+
+# Local Supabase backup exports
+backups/

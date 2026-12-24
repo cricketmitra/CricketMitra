@@ -83,7 +83,7 @@ export default async function MatchesPage() {
             {upcomingMatches.map((m) => (
               <div
                 key={m.id}
-                className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex flex-col justify-between space-y-3"
+                className="cm-card-interactive p-5 flex flex-col justify-between space-y-3"
               >
                 <div className="flex items-center justify-between text-xs text-slate-500 border-b border-slate-100 pb-2">
                   <span className="font-bold text-[#102D24]">
@@ -115,7 +115,7 @@ export default async function MatchesPage() {
                   <span className="text-slate-500 truncate">{m.venue || 'Cricket Ground'}</span>
                   <Link
                     href={`/match/${m.id}`}
-                    className="bg-[#102D24] hover:bg-[#16A36A] text-white font-bold px-3.5 py-2 rounded-xl text-xs flex items-center gap-1.5 shrink-0"
+                    className="cm-btn-secondary !px-3.5 !py-2 !text-xs shrink-0"
                   >
                     <span>Match Center</span>
                     <ArrowRight size={14} />

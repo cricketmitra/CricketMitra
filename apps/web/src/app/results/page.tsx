@@ -70,7 +70,7 @@ export default async function ResultsPage() {
               <Link
                 key={m.id}
                 href={`/match/${m.id}`}
-                className="block bg-[var(--surface)] rounded-2xl border border-[var(--border)] p-4 hover:border-[var(--brand-action)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-action)]"
+                className="cm-card-interactive block p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-action)]"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="min-w-0">
