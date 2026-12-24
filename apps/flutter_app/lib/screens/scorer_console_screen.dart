@@ -3059,11 +3059,13 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                   },
                   icon: Icon(Icons.share_rounded, size: 18, color: hc ? AppColors.gold : adaptiveHeading(context)),
                 ),
-                IconButton(
-                  tooltip: 'Go Live on YouTube',
-                  onPressed: _openYouTubeLiveSheet,
-                  icon: const Icon(Icons.live_tv_rounded, color: AppColors.danger),
-                ),
+                if (AuthService.instance.user.role == UserRole.admin ||
+                    AuthService.instance.user.role == UserRole.organizer)
+                  IconButton(
+                    tooltip: 'Go Live on YouTube',
+                    onPressed: _openYouTubeLiveSheet,
+                    icon: const Icon(Icons.live_tv_rounded, color: AppColors.danger),
+                  ),
                 IconButton(
                   tooltip: 'Copy Live Overlay URL (OBS / Prism)',
                   onPressed: () {

@@ -101,4 +101,40 @@ body {
   letter-spacing: -0.03em;
 }
 
+/* Modern Unified Design System Utilities (Buttons, Cards, Surfaces) */
+@layer components {
+  .cm-card {
+    @apply rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-[0_1px_3px_rgba(15,31,23,0.04),0_8px_24px_-12px_rgba(15,31,23,0.08)] transition-all duration-200;
+  }
+
+  .cm-card-interactive {
+    @apply cm-card hover:-translate-y-0.5 hover:border-emerald-300/70 hover:shadow-[0_4px_12px_rgba(15,31,23,0.06),0_14px_30px_-14px_rgba(16,45,36,0.16)];
+  }
+
+  .cm-btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--brand-action)] px-4 py-2.5 text-sm font-bold text-white shadow-[0_2px_8px_rgba(22,163,106,0.28)] transition-all duration-150 hover:bg-[var(--brand-action-hover)] hover:shadow-[0_4px_14px_rgba(22,163,106,0.34)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-action)] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60;
+  }
+
+  .cm-btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--brand-emerald)] px-4 py-2.5 text-sm font-bold text-white shadow-sm transition-all duration-150 hover:bg-[#163d31] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-emerald)] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60;
+  }
+
+  .cm-btn-outline {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-sm transition-all duration-150 hover:border-emerald-500/60 hover:bg-emerald-50/50 hover:text-[var(--brand-emerald)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-action)] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60;
+  }
+
+  .cm-btn-danger {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--danger)] px-4 py-2.5 text-sm font-bold text-white shadow-sm transition-all duration-150 hover:bg-red-700 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--danger)] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60;
+  }
+}
+
+/* Polished global button feel */
+button,
+[role='button'],
+a {
+  transition-property: color, background-color, border-color, box-shadow, transform, opacity;
+  transition-duration: 150ms;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
 /* Public website is Light Mode only. Do not add OS dark-mode overrides. */

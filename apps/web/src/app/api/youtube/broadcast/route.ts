@@ -5,7 +5,7 @@ import { getSiteUrl } from '../../../../lib/siteConfig';
 
 export async function POST(req: Request) {
   try {
-    const auth = await authorizeRequest(req, { roles: ['admin', 'organizer', 'scorer'] });
+    const auth = await authorizeRequest(req, { roles: ['admin', 'organizer'] });
     if ('response' in auth) return auth.response;
     const session = auth.session;
     const body = await req.json().catch(() => null);
@@ -65,10 +65,16 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, error: 'You can only broadcast assigned matches' }, { status: 403 });
     }
 
-    // Check Admin-controlled YouTube Live permission for non-admin users
-    if (startedByRole !== 'admin' && startedByEmail) {
+    // Check Admin-controlled YouTube Live allowlist for non-admin users (default: DENY).
+    if (startedByRole !== 'admin') {
+      if (startedByRole !== 'organizer' || !startedByEmail) {
+        return NextResponse.json(
+          { success: false, error: 'YouTube Live broadcast is only available for Admin and explicitly allowed organizers.' },
+          { status: 403 }
+        );
+      }
       const permRes = await fetch(
-        `${cfg.url}/rest/v1/platform_settings?key=eq.youtube_blocked_organizers&select=value&limit=1`,
+        `${cfg.url}/rest/v1/platform_settings?key=eq.youtube_allowed_organizers&select=value&limit=1`,
         { headers, cache: 'no-store' }
       );
       if (!permRes.ok) {
@@ -78,14 +84,14 @@ export async function POST(req: Request) {
         );
       }
       const permRows = await permRes.json();
-      const blockedList: string[] = Array.isArray(permRows) && Array.isArray(permRows[0]?.value?.blocked)
-        ? permRows[0].value.blocked.map((x: any) => String(x).toLowerCase())
+      const allowedList: string[] = Array.isArray(permRows) && Array.isArray(permRows[0]?.value?.allowed)
+        ? permRows[0].value.allowed.map((x: any) => String(x).toLowerCase())
         : [];
-      if (blockedList.includes(startedByEmail)) {
+      if (!allowedList.includes(startedByEmail)) {
         return NextResponse.json(
           {
             success: false,
-            error: 'Your YouTube Live broadcast permission is currently disabled by Admin.',
+            error: 'YouTube Live is disabled for your account by default. Ask Admin to allow YouTube Live access.',
           },
           { status: 403 }
         );

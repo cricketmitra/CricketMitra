@@ -10,7 +10,7 @@ function extractVideoId(url?: string | null): string {
 
 export async function POST(req: Request) {
   try {
-    const auth = await authorizeRequest(req, { roles: ['admin', 'organizer', 'scorer'] });
+    const auth = await authorizeRequest(req, { roles: ['admin', 'organizer'] });
     if ('response' in auth) return auth.response;
     const session = auth.session;
     const body = await req.json().catch(() => null);

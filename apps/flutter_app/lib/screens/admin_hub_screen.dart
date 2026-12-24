@@ -38,7 +38,7 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
   bool _ytLoading = false;
   bool _ytConnected = false;
   String _ytChannelTitle = '';
-  Set<String> _ytBlockedUsers = {};
+  Set<String> _ytAllowedUsers = {};
   String _playerSearch = '';
   String _userRoleFilter = 'all';
   bool _includeArchivedTournaments = true;
@@ -83,7 +83,10 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
       _ledger = res[8] as List<Map<String, dynamic>>;
       _loading = false;
     });
-    if (widget.section == 'admin_settings' || widget.section == 'admin_overview') {
+    if (widget.section == 'admin_settings' ||
+        widget.section == 'admin_overview' ||
+        widget.section == 'admin_users' ||
+        widget.section == 'admin_organizers') {
       _loadYouTubeStatus();
     }
   }
@@ -106,10 +109,10 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
       }
       if (results[1].statusCode < 300) {
         final pData = jsonDecode(results[1].body);
-        final list = pData['blocked'];
+        final list = pData['allowed'];
         if (mounted && list is List) {
           setState(() {
-            _ytBlockedUsers = list.map((e) => e.toString().toLowerCase()).toSet();
+            _ytAllowedUsers = list.map((e) => e.toString().toLowerCase()).toSet();
           });
         }
       }
@@ -997,39 +1000,48 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                           },
                           child: Text(acc.status == 'active' ? 'Deactivate' : 'Activate'),
                         ),
-                        if (['organizer', 'scorer'].contains(acc.role))
+                        if (acc.role == 'organizer')
                           OutlinedButton.icon(
                             onPressed: () async {
                               final uname = acc.username.toLowerCase();
-                              final currentlyBlocked = _ytBlockedUsers.contains(uname);
-                              final nextAllowed = currentlyBlocked;
-                              await http.post(
+                              final currentlyAllowed = _ytAllowedUsers.contains(uname);
+                              final nextAllowed = !currentlyAllowed;
+                              final resp = await http.post(
                                 Uri.parse('${SupabaseConfig.webBaseUrl}/api/youtube/permissions'),
                                 headers: SupabaseService.instance.apiHeaders,
                                 body: jsonEncode({'username': uname, 'allowed': nextAllowed}),
                               );
                               if (!mounted) return;
+                              if (resp.statusCode >= 300) {
+                                String err = 'Could not update YouTube permission.';
+                                try {
+                                  final j = jsonDecode(resp.body);
+                                  if (j['error'] != null) err = j['error'].toString();
+                                } catch (_) {}
+                                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
+                                return;
+                              }
                               setState(() {
                                 if (nextAllowed) {
-                                  _ytBlockedUsers.remove(uname);
+                                  _ytAllowedUsers.add(uname);
                                 } else {
-                                  _ytBlockedUsers.add(uname);
+                                  _ytAllowedUsers.remove(uname);
                                 }
                               });
                               ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text('${acc.name}: YouTube Live ${nextAllowed ? "Allowed" : "Blocked"}')),
+                                SnackBar(content: Text('${acc.name}: YouTube Live ${nextAllowed ? "Allowed" : "Disabled"}')),
                               );
                             },
                             icon: Icon(
-                              _ytBlockedUsers.contains(acc.username.toLowerCase()) ? Icons.videocam_off_outlined : Icons.live_tv_rounded,
+                              _ytAllowedUsers.contains(acc.username.toLowerCase()) ? Icons.live_tv_rounded : Icons.videocam_off_outlined,
                               size: 14,
-                              color: _ytBlockedUsers.contains(acc.username.toLowerCase()) ? AppColors.danger : AppColors.emerald,
+                              color: _ytAllowedUsers.contains(acc.username.toLowerCase()) ? AppColors.emerald : AppColors.danger,
                             ),
                             label: Text(
-                              _ytBlockedUsers.contains(acc.username.toLowerCase()) ? 'YT: Blocked' : 'YT: Allowed',
+                              _ytAllowedUsers.contains(acc.username.toLowerCase()) ? 'YT: Allowed' : 'YT: Off',
                               style: TextStyle(
                                 fontSize: 11,
-                                color: _ytBlockedUsers.contains(acc.username.toLowerCase()) ? AppColors.danger : adaptiveHeading(context),
+                                color: _ytAllowedUsers.contains(acc.username.toLowerCase()) ? adaptiveHeading(context) : AppColors.danger,
                               ),
                             ),
                           ),

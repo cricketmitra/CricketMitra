@@ -1372,7 +1372,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                     );
                   },
             icon: const Icon(Icons.group_add_rounded, size: 18),
-            label: const Text('+ Add Team (Host Direct • No ID/Password)'),
+            label: const Text('Add Team'),
           ),
           const SizedBox(height: 12),
           if (pendingList.length > 1)
@@ -1540,55 +1540,6 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                   'All Teams (${_teams.length})',
                   style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: adaptiveHeading(context)),
                 ),
-              ),
-              TextButton.icon(
-                onPressed: () async {
-                  final nameCtrl = TextEditingController();
-                  final shortCtrl = TextEditingController();
-                  final cityCtrl = TextEditingController();
-                  bool saving = false;
-                  await showDialog<void>(
-                    context: context,
-                    builder: (ctx) => StatefulBuilder(
-                      builder: (ctx2, setD) => AlertDialog(
-                        title: const Text('Add Team', style: TextStyle(fontWeight: FontWeight.w900)),
-                        content: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Team Name *')),
-                            const SizedBox(height: 10),
-                            TextField(controller: shortCtrl, decoration: const InputDecoration(labelText: 'Short Name (e.g. SPL)')),
-                            const SizedBox(height: 10),
-                            TextField(controller: cityCtrl, decoration: const InputDecoration(labelText: 'City / Locality')),
-                          ],
-                        ),
-                        actions: [
-                          TextButton(onPressed: saving ? null : () => Navigator.pop(ctx), child: const Text('Cancel')),
-                          ElevatedButton(
-                            onPressed: saving
-                                ? null
-                                : () async {
-                                    if (nameCtrl.text.trim().isEmpty) return;
-                                    setD(() => saving = true);
-                                    final res = await SupabaseService.instance.createTeam(
-                                      name: nameCtrl.text.trim(),
-                                      shortName: shortCtrl.text.trim(),
-                                      city: cityCtrl.text.trim(),
-                                    );
-                                    if (!ctx.mounted) return;
-                                    Navigator.pop(ctx);
-                                    _snack(res.ok ? 'Team added.' : (res.error ?? 'Could not add team.'));
-                                    if (res.ok) _load(silent: true);
-                                  },
-                            child: Text(saving ? 'Saving...' : 'Save'),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-                icon: const Icon(Icons.add_rounded, size: 18),
-                label: const Text('Add Team'),
               ),
             ],
           ),
