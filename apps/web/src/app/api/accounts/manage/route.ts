@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { hashPasswordSha256 } from '../../../../shared/validation/passwordHash';
 import { sendEmailViaGoogleAppsScript } from '../../../../lib/notificationEngine';
 import { adminHeaders, authorizeRequest, getSupabaseAdminConfig, readSupabaseError, serverError } from '../../../../lib/apiAuth';
+import { canManageTournament } from '../../../../lib/tournamentOwnership';
 import { getSiteUrl } from '../../../../lib/siteConfig';
 
 const CORS = {
@@ -171,6 +172,34 @@ export async function POST(req: NextRequest) {
           if (tRows[0]?.id && UUID_RE.test(String(tRows[0].id))) {
             tournamentId = String(tRows[0].id);
           }
+        }
+      }
+
+      // A scorer account may only be bound to a tournament the creator owns
+      // (or, for admins, an existing tournament).
+      if (tournamentId) {
+        const tInfoRes = await fetch(
+          `${cfg.url}/rest/v1/tournaments?id=eq.${encodeURIComponent(tournamentId)}&select=id,owner_account_id,organizer_id,archived_at&limit=1`,
+          { headers: adminHeaders(cfg), cache: 'no-store' }
+        );
+        const tInfoRows = tInfoRes.ok ? await tInfoRes.json() : [];
+        const tInfo = Array.isArray(tInfoRows) ? tInfoRows[0] : null;
+        if (!tInfo || tInfo.archived_at) {
+          return authError(req, 400, 'Tournament not found');
+        }
+        if (session.role !== 'admin' && !(await canManageTournament(cfg, session, tournamentId))) {
+          return authError(req, 403, 'You can only assign scorers to your own tournaments');
+        }
+      }
+      if (organizerId) {
+        const orgAccRes = await fetch(
+          `${cfg.url}/rest/v1/organizer_managed_accounts?id=eq.${encodeURIComponent(organizerId)}&select=id,role,status,archived_at&limit=1`,
+          { headers: adminHeaders(cfg), cache: 'no-store' }
+        );
+        const orgRows = orgAccRes.ok ? await orgAccRes.json() : [];
+        const orgAcc = Array.isArray(orgRows) ? orgRows[0] : null;
+        if (!orgAcc || orgAcc.archived_at || String(orgAcc.status || 'active') !== 'active') {
+          return authError(req, 400, 'Organizer account not found or inactive');
         }
       }
 

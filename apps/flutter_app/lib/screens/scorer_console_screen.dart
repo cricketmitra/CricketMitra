@@ -13,6 +13,16 @@ import '../services/supabase_service.dart';
 import '../widgets/skeleton_loader.dart';
 import 'youtube_live_camera_screen.dart';
 
+/// Matches wicket symbols such as `W`, `W+1`, `W (Bowled)` without treating
+/// wide/no-ball symbols (`WD`, `wd`, `NB`) as wickets.
+bool _isWicketBallSymbol(String label) {
+  final u = label.trim().toUpperCase();
+  return u == 'W' ||
+      u.startsWith('W+') ||
+      u.startsWith('W ') ||
+      u.startsWith('W(');
+}
+
 class ScorerConsoleScreen extends StatefulWidget {
   final MatchModel? initialMatch;
   final String initialSection;
@@ -1406,7 +1416,13 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     final isByeOrLb = extraType == 'bye' || extraType == 'leg_bye';
     final isLegal = !isExtra || isByeOrLb;
     final runsOffBat = isExtra ? 0 : addRuns;
-    final extraRuns = isExtra ? addRuns : 0;
+    // Ball-event contract: wides and no-balls carry an automatic +1 penalty in
+    // the scoring engine, so `extra_runs` must exclude it.
+    final extraRuns = !isExtra
+        ? 0
+        : (extraType == 'wide' || extraType == 'no_ball')
+            ? (addRuns > 0 ? addRuns - 1 : 0)
+            : addRuns;
     final ballsBefore = _balls;
     final sNameBefore = _strikerCtrl.text.trim();
     final nsNameBefore = _nonStrikerCtrl.text.trim();
@@ -1474,7 +1490,10 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       } else if (isLegal) {
         _isFreeHit = false;
       }
-      if (addRuns % 2 == 1) {
+      // Wides and no-balls here add only the 1-run penalty (no bat runs or
+      // byes recorded), so the batters have not crossed and strike stays put.
+      final isWideOrNoBall = extraType == 'wide' || extraType == 'no_ball';
+      if (addRuns % 2 == 1 && !isWideOrNoBall) {
         _swapStrike();
       }
       if (isLegal && _balls % 6 == 0) {
@@ -2833,7 +2852,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                 runSpacing: 8,
                 children: recent.map((b) {
                   final label = b.toString();
-                  final isW = label.toUpperCase().contains('W');
+                  final isW = _isWicketBallSymbol(label);
                   final isFourSix = label == '4' || label == '6';
                   return Chip(
                     backgroundColor: isW
@@ -3171,7 +3190,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                       runSpacing: 6,
                       alignment: WrapAlignment.center,
                       children: _recentBalls.take(6).toList().reversed.map((b) {
-                        final isW = b.contains('W');
+                        final isW = _isWicketBallSymbol(b);
                         final isSix = b == '6';
                         final isFour = b == '4';
                         return Container(

@@ -127,17 +127,11 @@ export async function fetchActiveAccountState(
   cfg: SupabaseAdminConfig,
   session: ServerSession
 ): Promise<{ ok: true; account: ActiveAccountState } | { ok: false; status: number; error: string }> {
-  if (normalizeRole(session.role) === 'admin') {
-    return {
-      ok: true,
-      account: { id: String(session.sub), role: 'admin', status: 'active', username: session.username },
-    };
-  }
   try {
     const managedRes = await fetch(
       `${cfg.url}/rest/v1/organizer_managed_accounts?id=eq.${encodeURIComponent(
         session.sub
-      )}&select=id,username,role,status&limit=1`,
+      )}&select=id,username,role,status,archived_at&limit=1`,
       { headers: adminHeaders(cfg), cache: 'no-store' }
     );
     if (!managedRes.ok) {
@@ -148,17 +142,18 @@ export async function fetchActiveAccountState(
     const managed = Array.isArray(managedRows) ? managedRows[0] : null;
     if (managed) {
       const status = String(managed.status || 'active').trim().toLowerCase();
-      if (['suspended', 'disabled', 'deactivated', 'blocked'].includes(status)) {
+      if (managed.archived_at || status !== 'active') {
         return { ok: false, status: 403, error: 'Account is disabled or suspended' };
       }
-      if (normalizeRole(managed.role) !== normalizeRole(session.role)) {
+      const currentRole = normalizeRole(managed.role);
+      if (currentRole !== normalizeRole(session.role)) {
         return { ok: false, status: 401, error: 'Account role changed. Please sign in again.' };
       }
       return {
         ok: true,
         account: {
           id: String(managed.id),
-          role: normalizeRole(managed.role),
+          role: currentRole,
           status,
           username: managed.username ? String(managed.username) : undefined,
         },
@@ -178,12 +173,13 @@ export async function fetchActiveAccountState(
     if (!profile) {
       return { ok: false, status: 401, error: 'Account not found. Please sign in again.' };
     }
-    if (normalizeRole(profile.role) !== normalizeRole(session.role)) {
+    const profileRole = normalizeRole(profile.role);
+    if (profileRole !== normalizeRole(session.role)) {
       return { ok: false, status: 401, error: 'Account role changed. Please sign in again.' };
     }
     return {
       ok: true,
-      account: { id: String(profile.id), role: normalizeRole(profile.role), status: 'active' },
+      account: { id: String(profile.id), role: profileRole, status: 'active' },
     };
   } catch (err: unknown) {
     console.error('[apiAuth] session verification error', err instanceof Error ? err.message : 'unknown');

@@ -181,12 +181,49 @@ export async function POST(req: NextRequest) {
       if (!access.allowed) {
         return NextResponse.json({ ok: false, error: 'Forbidden' }, { status: 403, headers: corsHeaders(req) });
       }
+      if (!access.tournamentId) {
+        return NextResponse.json(
+          { ok: false, error: 'Match is not linked to a tournament' },
+          { status: 409, headers: corsHeaders(req) }
+        );
+      }
+      const targetRes = await fetch(
+        `${cfg.url}/rest/v1/organizer_managed_accounts?id=eq.${encodeURIComponent(
+          toScorerId
+        )}&select=id,name,username,role,status,archived_at,tournament_id&limit=1`,
+        { headers: adminHeaders(cfg), cache: 'no-store' }
+      );
+      if (!targetRes.ok) {
+        return NextResponse.json(
+          { ok: false, error: 'Unable to validate target scorer' },
+          { status: 502, headers: corsHeaders(req) }
+        );
+      }
+      const targetRows = (await targetRes.json()) as Array<Record<string, unknown>>;
+      const target = Array.isArray(targetRows) ? targetRows[0] : null;
+      const targetActive =
+        Boolean(target) &&
+        String(target?.status || 'active').toLowerCase() === 'active' &&
+        !target?.archived_at;
+      if (
+        !target ||
+        !targetActive ||
+        String(target.role || '').toLowerCase() !== 'scorer' ||
+        String(target.tournament_id || '') !== String(access.tournamentId)
+      ) {
+        return NextResponse.json(
+          { ok: false, error: 'Target must be an active scorer assigned to this tournament' },
+          { status: 400, headers: corsHeaders(req) }
+        );
+      }
+      const resolvedTargetName =
+        String(target.name || target.username || '').trim() || toScorerName;
       const { data } = await callRpc(cfg, 'request_scoring_handover', {
         p_match_id: matchId,
         p_from_id: session.sub,
         p_from_name: actorName,
         p_to_id: toScorerId,
-        p_to_name: toScorerName,
+        p_to_name: resolvedTargetName,
         p_expected_version: Math.trunc(expectedVersion),
         p_reason: reason,
       });

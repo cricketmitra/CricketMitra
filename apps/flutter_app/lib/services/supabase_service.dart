@@ -24,10 +24,43 @@ class SupabaseService {
   static final SupabaseService instance = SupabaseService._();
 
   static String? _sessionToken;
+  static final http.Client _httpClient = http.Client();
+  static const Duration _requestTimeout = Duration(seconds: 15);
+
+  // Short-lived in-memory caches to keep screen transitions instant while
+  // staying fresh. Cleared automatically on every write/mutation or logout.
+  static List<TournamentModel>? _tournamentsCache;
+  static String _tournamentsCacheKey = '';
+  static DateTime? _tournamentsCacheAt;
+  static List<MatchModel>? _matchesCache;
+  static DateTime? _matchesCacheAt;
+  static List<TeamModel>? _teamsCache;
+  static DateTime? _teamsCacheAt;
+  static List<PlayerModel>? _playersCache;
+  static String _playersCacheKey = '';
+  static DateTime? _playersCacheAt;
+
+  void invalidateCache() {
+    _tournamentsCache = null;
+    _tournamentsCacheAt = null;
+    _matchesCache = null;
+    _matchesCacheAt = null;
+    _teamsCache = null;
+    _teamsCacheAt = null;
+    _playersCache = null;
+    _playersCacheAt = null;
+  }
+
+  bool _isFresh(DateTime? ts, Duration ttl) {
+    return ts != null && DateTime.now().difference(ts) < ttl;
+  }
 
   String? get sessionToken => _sessionToken;
 
   void setSessionToken(String? token) {
+    if (_sessionToken != token) {
+      invalidateCache();
+    }
     _sessionToken = token;
   }
 
@@ -48,27 +81,48 @@ class SupabaseService {
     };
   }
 
-  Future<http.Response> _apiPost(String path, Map<String, dynamic> body) {
-    return http.post(
-      Uri.parse('${SupabaseConfig.webBaseUrl}$path'),
-      headers: apiHeaders,
-      body: jsonEncode(body),
-    );
+  Future<http.Response> _apiPost(String path, Map<String, dynamic> body) async {
+    final res = await _httpClient
+        .post(
+          Uri.parse('${SupabaseConfig.webBaseUrl}$path'),
+          headers: apiHeaders,
+          body: jsonEncode(body),
+        )
+        .timeout(_requestTimeout);
+    if (res.statusCode < 300) {
+      final action = body['action']?.toString() ?? '';
+      if (action != 'list' && action != 'get_setting') {
+        invalidateCache();
+      }
+    }
+    return res;
   }
 
-  Future<http.Response> _apiPatch(String path, Map<String, dynamic> body) {
-    return http.patch(
-      Uri.parse('${SupabaseConfig.webBaseUrl}$path'),
-      headers: apiHeaders,
-      body: jsonEncode(body),
-    );
+  Future<http.Response> _apiPatch(String path, Map<String, dynamic> body) async {
+    final res = await _httpClient
+        .patch(
+          Uri.parse('${SupabaseConfig.webBaseUrl}$path'),
+          headers: apiHeaders,
+          body: jsonEncode(body),
+        )
+        .timeout(_requestTimeout);
+    if (res.statusCode < 300) invalidateCache();
+    return res;
   }
 
   Future<http.Response> _apiGet(String path) {
-    return http.get(
-      Uri.parse('${SupabaseConfig.webBaseUrl}$path'),
-      headers: apiHeaders,
-    );
+    return _httpClient
+        .get(
+          Uri.parse('${SupabaseConfig.webBaseUrl}$path'),
+          headers: apiHeaders,
+        )
+        .timeout(_requestTimeout);
+  }
+
+  Future<http.Response> _publicGet(String url, {Map<String, String>? headers}) {
+    return _httpClient
+        .get(Uri.parse(url), headers: headers ?? _publicHeaders)
+        .timeout(_requestTimeout);
   }
 
   String _apiError(http.Response res, String fallback) {
@@ -387,7 +441,15 @@ class SupabaseService {
   Future<List<TournamentModel>> fetchTournaments({
     bool includeDrafts = true,
     bool includeArchived = false,
+    bool forceRefresh = false,
   }) async {
+    final cacheKey = '${_sessionToken ?? ''}|$includeDrafts|$includeArchived';
+    if (!forceRefresh &&
+        _tournamentsCache != null &&
+        _tournamentsCacheKey == cacheKey &&
+        _isFresh(_tournamentsCacheAt, const Duration(seconds: 25))) {
+      return _tournamentsCache!;
+    }
     // Signed-in users read through the authorized API so organizers always see
     // their owned drafts/paused/archived records and admins see everything.
     final token = _sessionToken;
@@ -400,10 +462,14 @@ class SupabaseService {
           final decoded = jsonDecode(res.body);
           final data = decoded is Map<String, dynamic> ? decoded['data'] : null;
           if (data is List) {
-            return data
+            final parsed = data
                 .whereType<Map<String, dynamic>>()
                 .map(TournamentModel.fromJson)
                 .toList();
+            _tournamentsCache = parsed;
+            _tournamentsCacheKey = cacheKey;
+            _tournamentsCacheAt = DateTime.now();
+            return parsed;
           }
         }
       } catch (_) {}
@@ -412,16 +478,19 @@ class SupabaseService {
     try {
       final filter = includeDrafts ? '' : '&status=neq.draft';
       final archived = includeArchived ? '' : '&archived_at=is.null';
-      final res = await http.get(
-        Uri.parse('${SupabaseConfig.url}/rest/v1/tournaments?select=*$archived&order=created_at.desc$filter'),
-        headers: _publicHeaders,
+      final res = await _publicGet(
+        '${SupabaseConfig.url}/rest/v1/tournaments?select=*$archived&order=created_at.desc$filter',
       );
       if (res.statusCode != 200) return [];
       final list = jsonDecode(res.body);
       if (list is! List) return [];
-      return list.map((e) => TournamentModel.fromJson(e as Map<String, dynamic>)).toList();
+      final parsed = list.map((e) => TournamentModel.fromJson(e as Map<String, dynamic>)).toList();
+      _tournamentsCache = parsed;
+      _tournamentsCacheKey = cacheKey;
+      _tournamentsCacheAt = DateTime.now();
+      return parsed;
     } catch (_) {
-      return [];
+      return _tournamentsCache ?? [];
     }
   }
 
@@ -858,15 +927,20 @@ class SupabaseService {
 
   // ==================== MATCHES & LIVE SCORING ====================
 
-  Future<List<MatchModel>> fetchMatches() async {
+  Future<List<MatchModel>> fetchMatches({bool forceRefresh = false}) async {
     if (!SupabaseConfig.isConfigured) return [];
+    if (!forceRefresh &&
+        _matchesCache != null &&
+        _isFresh(_matchesCacheAt, const Duration(seconds: 10))) {
+      return _matchesCache!;
+    }
     try {
       final results = await Future.wait([
-        http.get(Uri.parse('${SupabaseConfig.url}/rest/v1/matches?select=*&archived_at=is.null&order=created_at.desc'), headers: _publicHeaders),
-        http.get(Uri.parse('${SupabaseConfig.url}/rest/v1/teams?select=id,name'), headers: _publicHeaders),
-        http.get(Uri.parse('${SupabaseConfig.url}/rest/v1/match_score_snapshots?select=*'), headers: _publicHeaders),
+        _publicGet('${SupabaseConfig.url}/rest/v1/matches?select=*&archived_at=is.null&order=created_at.desc'),
+        _publicGet('${SupabaseConfig.url}/rest/v1/teams?select=id,name'),
+        _publicGet('${SupabaseConfig.url}/rest/v1/match_score_snapshots?select=*'),
       ]);
-      if (results[0].statusCode != 200) return [];
+      if (results[0].statusCode != 200) return _matchesCache ?? [];
       final mList = jsonDecode(results[0].body) as List<dynamic>;
       final tList = results[1].statusCode == 200 ? jsonDecode(results[1].body) as List<dynamic> : <dynamic>[];
       final sList = results[2].statusCode == 200 ? jsonDecode(results[2].body) as List<dynamic> : <dynamic>[];
@@ -884,7 +958,7 @@ class SupabaseService {
         }
       }
 
-      return mList
+      final parsed = mList
           .whereType<Map<String, dynamic>>()
           .map((m) => MatchModel.fromJson(
                 m,
@@ -892,8 +966,11 @@ class SupabaseService {
                 snapshot: snapshots[m['id'].toString()],
               ))
           .toList();
+      _matchesCache = parsed;
+      _matchesCacheAt = DateTime.now();
+      return parsed;
     } catch (_) {
-      return [];
+      return _matchesCache ?? [];
     }
   }
 
@@ -1514,22 +1591,29 @@ class SupabaseService {
 
   // ==================== TEAMS, PLAYERS & ACCOUNTS ====================
 
-  Future<List<TeamModel>> fetchTeams() async {
+  Future<List<TeamModel>> fetchTeams({bool forceRefresh = false}) async {
+    if (!forceRefresh &&
+        _teamsCache != null &&
+        _isFresh(_teamsCacheAt, const Duration(seconds: 25))) {
+      return _teamsCache!;
+    }
     if (SupabaseConfig.isConfigured) {
       try {
-        final res = await http.get(
-          Uri.parse('${SupabaseConfig.url}/rest/v1/teams?select=id,name,short_name,slug,logo_url,city,district,captain_id,manager_id,matches_played,matches_won,matches_lost,matches_tied,archived_at,created_at,updated_at&archived_at=is.null&order=matches_won.desc'),
-          headers: _publicHeaders,
+        final res = await _publicGet(
+          '${SupabaseConfig.url}/rest/v1/teams?select=id,name,short_name,slug,logo_url,city,district,captain_id,manager_id,matches_played,matches_won,matches_lost,matches_tied,archived_at,created_at,updated_at&archived_at=is.null&order=matches_won.desc',
         );
         if (res.statusCode == 200) {
           final list = jsonDecode(res.body);
           if (list is List) {
-            return list.whereType<Map<String, dynamic>>().map(TeamModel.fromJson).toList();
+            final parsed = list.whereType<Map<String, dynamic>>().map(TeamModel.fromJson).toList();
+            _teamsCache = parsed;
+            _teamsCacheAt = DateTime.now();
+            return parsed;
           }
         }
       } catch (_) {}
     }
-    return [];
+    return _teamsCache ?? [];
   }
 
   Future<ActionResult<bool>> createTeam({
@@ -1605,7 +1689,17 @@ class SupabaseService {
     }
   }
 
-  Future<List<PlayerModel>> fetchPlayers({bool includeArchived = false}) async {
+  Future<List<PlayerModel>> fetchPlayers({
+    bool includeArchived = false,
+    bool forceRefresh = false,
+  }) async {
+    final cacheKey = '${_sessionToken ?? ''}|$includeArchived';
+    if (!forceRefresh &&
+        _playersCache != null &&
+        _playersCacheKey == cacheKey &&
+        _isFresh(_playersCacheAt, const Duration(seconds: 25))) {
+      return _playersCache!;
+    }
     final token = _sessionToken;
     if (token != null && token.isNotEmpty) {
       try {
@@ -1616,10 +1710,14 @@ class SupabaseService {
           final decoded = jsonDecode(res.body);
           final data = decoded is Map<String, dynamic> ? decoded['data'] : null;
           if (data is List) {
-            return data
+            final parsed = data
                 .whereType<Map<String, dynamic>>()
                 .map(PlayerModel.fromJson)
                 .toList();
+            _playersCache = parsed;
+            _playersCacheKey = cacheKey;
+            _playersCacheAt = DateTime.now();
+            return parsed;
           }
         }
       } catch (_) {}
@@ -1627,16 +1725,19 @@ class SupabaseService {
     if (!SupabaseConfig.isConfigured) return [];
     try {
       final archived = includeArchived ? '' : '&archived_at=is.null';
-      final res = await http.get(
-        Uri.parse('${SupabaseConfig.url}/rest/v1/players?select=id,full_name,slug,city,playing_role,batting_style,bowling_style,profile_photo_url,jersey_number,matches,innings,runs,highest_score,highest_score_not_out,batting_average,batting_strike_rate,fifties,hundreds,fours,sixes,wickets,overs_bowled,runs_conceded,bowling_average,bowling_economy,best_bowling_figures,catches,run_outs,stumpings,status,archived_at,merged_into_player_id,created_at,updated_at$archived&order=runs.desc'),
-        headers: _publicHeaders,
+      final res = await _publicGet(
+        '${SupabaseConfig.url}/rest/v1/players?select=id,full_name,slug,city,playing_role,batting_style,bowling_style,profile_photo_url,jersey_number,matches,innings,runs,highest_score,highest_score_not_out,batting_average,batting_strike_rate,fifties,hundreds,fours,sixes,wickets,overs_bowled,runs_conceded,bowling_average,bowling_economy,best_bowling_figures,catches,run_outs,stumpings,status,archived_at,merged_into_player_id,created_at,updated_at$archived&order=runs.desc',
       );
-      if (res.statusCode != 200) return [];
+      if (res.statusCode != 200) return _playersCache ?? [];
       final list = jsonDecode(res.body);
-      if (list is! List) return [];
-      return list.whereType<Map<String, dynamic>>().map(PlayerModel.fromJson).toList();
+      if (list is! List) return _playersCache ?? [];
+      final parsed = list.whereType<Map<String, dynamic>>().map(PlayerModel.fromJson).toList();
+      _playersCache = parsed;
+      _playersCacheKey = cacheKey;
+      _playersCacheAt = DateTime.now();
+      return parsed;
     } catch (_) {
-      return [];
+      return _playersCache ?? [];
     }
   }
 

@@ -252,9 +252,13 @@ export async function POST(req: NextRequest) {
           { status: 403, headers: corsHeaders(req) }
         );
       }
+      // Organizer-scoped keys are namespaced per authenticated account so one
+      // organizer can never read or overwrite another organizer's ledger,
+      // sponsors, settings, or rules.
+      const persistedKey = isAdmin ? settingKey : `${settingKey}__${session.sub}`;
       if (action === 'get_setting') {
         const res = await fetch(
-          `${cfg.url}/rest/v1/platform_settings?key=eq.${encodeURIComponent(settingKey)}&select=value&limit=1`,
+          `${cfg.url}/rest/v1/platform_settings?key=eq.${encodeURIComponent(persistedKey)}&select=value&limit=1`,
           { headers: adminHeaders(cfg), cache: 'no-store' }
         );
         if (!res.ok) {
@@ -273,7 +277,7 @@ export async function POST(req: NextRequest) {
         const res = await fetch(`${cfg.url}/rest/v1/platform_settings?on_conflict=key`, {
           method: 'POST',
           headers: { ...headers, Prefer: 'resolution=merge-duplicates,return=representation' },
-          body: JSON.stringify([{ key: settingKey, value }]),
+          body: JSON.stringify([{ key: persistedKey, value }]),
         });
         if (!res.ok) {
           return NextResponse.json(
@@ -832,12 +836,12 @@ export async function POST(req: NextRequest) {
       if (entity === 'tournament_registrations') {
         const targetTournament = clean.tournament_id;
         const tRes = await fetch(
-          `${cfg.url}/rest/v1/tournaments?id=eq.${encodeURIComponent(String(targetTournament || ''))}&select=id,organizer_id,status&limit=1`,
+          `${cfg.url}/rest/v1/tournaments?id=eq.${encodeURIComponent(String(targetTournament || ''))}&select=id,organizer_id,status,archived_at&limit=1`,
           { headers: adminHeaders(cfg), cache: 'no-store' }
         );
         const tRows = tRes.ok ? await tRes.json() : [];
         const tournament = Array.isArray(tRows) ? tRows[0] : null;
-        if (!tournament) {
+        if (!tournament || tournament.archived_at) {
           return NextResponse.json(
             { success: false, error: 'Tournament not found' },
             { status: 404, headers: corsHeaders(req) }
@@ -847,6 +851,12 @@ export async function POST(req: NextRequest) {
           return NextResponse.json(
             { success: false, error: 'You can only manage registrations for your tournaments' },
             { status: 403, headers: corsHeaders(req) }
+          );
+        }
+        if (!['admin', 'organizer'].includes(role) && String(tournament.status || '') !== 'registration_open') {
+          return NextResponse.json(
+            { success: false, error: 'Registration is not open for this tournament' },
+            { status: 409, headers: corsHeaders(req) }
           );
         }
         if (role !== 'admin') {
@@ -898,6 +908,20 @@ export async function POST(req: NextRequest) {
     if (entity === 'tournament_registrations' && role === 'scorer' && action !== 'list') {
       return NextResponse.json(
         { success: false, error: 'Scorers have read-only access to team registrations' },
+        { status: 403, headers: corsHeaders(req) }
+      );
+    }
+
+    // Registration approval/payment/squad edits and removals are restricted to
+    // admins and the owning organizer. Players, captains, and team managers may
+    // only submit a pending self-registration through `create`.
+    if (
+      entity === 'tournament_registrations' &&
+      ['update', 'delete', 'restore', 'delete_permanent'].includes(String(action)) &&
+      !['admin', 'organizer'].includes(role)
+    ) {
+      return NextResponse.json(
+        { success: false, error: 'Only admins or tournament organizers can modify registrations' },
         { status: 403, headers: corsHeaders(req) }
       );
     }
@@ -992,17 +1016,13 @@ export async function POST(req: NextRequest) {
           console.error('[entities/manage] captain scope lookup failed', scopeErr instanceof Error ? scopeErr.message : 'unknown');
         }
         const phoneTail = phone.replace(/\D/g, '').slice(-10);
-        const orClauses: string[] = [];
+        // Match only the caller's verified phone number; do not fall back to
+        // name substrings, which can expose another team's registration.
         if (phoneTail.length === 10) {
-          orClauses.push(`captain_phone.ilike.*${encodeURIComponent(phoneTail)}*`);
-        }
-        if (name.trim().length >= 2) {
-          orClauses.push(`captain_name.ilike.${encodeURIComponent(name.trim().slice(0, 80))}`);
-        }
-        if (orClauses.length === 0) {
+          scopeFilter = `&captain_phone=ilike.*${encodeURIComponent(phoneTail)}*`;
+        } else {
           return NextResponse.json({ success: true, data: [] }, { headers: corsHeaders(req) });
         }
-        scopeFilter = `&or=(${orClauses.join(',')})`;
       }
       const listRes = await fetch(
         `${cfg.url}/rest/v1/tournament_registrations?select=*&order=created_at.desc&limit=500&archived_at=is.null${scopeFilter}`,
@@ -1015,7 +1035,26 @@ export async function POST(req: NextRequest) {
         );
       }
       const rows = await listRes.json();
-      const list = Array.isArray(rows) ? rows : [];
+      let list = Array.isArray(rows) ? rows : [];
+      if (['team_manager', 'captain', 'player'].includes(role) && list.length > 0) {
+        let callerPhone = '';
+        try {
+          const accRes = await fetch(
+            `${cfg.url}/rest/v1/organizer_managed_accounts?id=eq.${encodeURIComponent(session.sub)}&select=phone,username&limit=1`,
+            { headers: adminHeaders(cfg), cache: 'no-store' }
+          );
+          const accRows = accRes.ok ? await accRes.json() : [];
+          const acc = Array.isArray(accRows) ? accRows[0] : null;
+          callerPhone = String(acc?.phone || acc?.username || '').replace(/\D/g, '');
+        } catch {
+          callerPhone = '';
+        }
+        const tail = callerPhone.slice(-10);
+        list = list.filter((r: any) => {
+          const rowDigits = String(r?.captain_phone || '').replace(/\D/g, '');
+          return tail.length === 10 && rowDigits.slice(-10) === tail;
+        });
+      }
       // Enrich with tournament name (tournament_registrations has no such column).
       const tournamentIdSet = new Set(list.map((r: any) => String(r.tournament_id || '')).filter(Boolean));
       const nameById = new Map<string, string>();

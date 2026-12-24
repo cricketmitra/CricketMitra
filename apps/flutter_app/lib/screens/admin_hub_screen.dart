@@ -58,7 +58,7 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
+    setState(() => _loading = _tournaments.isEmpty && _matches.isEmpty);
     final res = await Future.wait([
       SupabaseService.instance.fetchTournaments(includeDrafts: true, includeArchived: _includeArchivedTournaments),
       SupabaseService.instance.fetchManagedAccounts(),
@@ -83,7 +83,9 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
       _ledger = res[8] as List<Map<String, dynamic>>;
       _loading = false;
     });
-    _loadYouTubeStatus();
+    if (widget.section == 'admin_settings' || widget.section == 'admin_overview') {
+      _loadYouTubeStatus();
+    }
   }
 
   Future<void> _loadYouTubeStatus() async {
