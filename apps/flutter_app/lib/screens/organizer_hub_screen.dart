@@ -2021,6 +2021,70 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
               ),
             ),
           ],
+          if (approvedTeams.length >= 4) ...[
+            const SizedBox(height: 6),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () async {
+                  final t = _tournaments.isNotEmpty
+                      ? _tournaments.firstWhere(
+                          (x) => x.id == _mTournamentId,
+                          orElse: () => _tournaments.first,
+                        )
+                      : null;
+                  if (t == null) {
+                    _snack('Create a tournament first.');
+                    return;
+                  }
+                  final wins = <String, int>{for (final nm in approvedTeams) nm: 0};
+                  for (final m in _matches.where((m) => m.tournamentId == t.id && m.status == 'completed')) {
+                    final wm = m.winMargin.toLowerCase();
+                    if (wm.contains(m.teamAName.toLowerCase()) && wins.containsKey(m.teamAName)) {
+                      wins[m.teamAName] = (wins[m.teamAName] ?? 0) + 1;
+                    } else if (wm.contains(m.teamBName.toLowerCase()) && wins.containsKey(m.teamBName)) {
+                      wins[m.teamBName] = (wins[m.teamBName] ?? 0) + 1;
+                    }
+                  }
+                  final ranked = [...approvedTeams]..sort((a, b) => (wins[b] ?? 0).compareTo(wins[a] ?? 0));
+                  final ok = await showConfirmDialog(
+                    context,
+                    title: 'Seed Semi-Finals?',
+                    message:
+                        'Create 2 Semi-Final fixtures from current standings:\n\n• SF 1: ${ranked[0]} (#1) vs ${ranked[3]} (#4)\n• SF 2: ${ranked[1]} (#2) vs ${ranked[2]} (#3)',
+                    confirmLabel: 'Create Semi-Finals',
+                  );
+                  if (!ok || !mounted) return;
+                  final baseNum = _matches.where((m) => m.tournamentId == t.id).length;
+                  final r1 = await SupabaseService.instance.createMatch(
+                    tournamentId: t.id,
+                    teamA: ranked[0],
+                    teamB: ranked[3],
+                    venue: t.venueName,
+                    overs: t.overs,
+                    matchNumber: baseNum + 1,
+                  );
+                  final r2 = await SupabaseService.instance.createMatch(
+                    tournamentId: t.id,
+                    teamA: ranked[1],
+                    teamB: ranked[2],
+                    venue: t.venueName,
+                    overs: t.overs,
+                    matchNumber: baseNum + 2,
+                  );
+                  if (!mounted) return;
+                  if (r1.ok && r2.ok) {
+                    _snack('Semi-Finals seeded (#1 vs #4, #2 vs #3)!');
+                    _load(silent: true);
+                  } else {
+                    _snack(r1.error ?? r2.error ?? 'Could not create semi-finals.');
+                  }
+                },
+                icon: const Icon(Icons.emoji_events_outlined, size: 15),
+                label: const Text('Seed Semi-Finals (#1 vs #4, #2 vs #3)', style: TextStyle(fontSize: 12)),
+              ),
+            ),
+          ],
           if (_showMatchForm) ...[
             const SizedBox(height: 10),
             Card(

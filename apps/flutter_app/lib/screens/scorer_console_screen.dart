@@ -2991,6 +2991,51 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     }
   }
 
+  Future<void> _openDisciplineNotesDialog() async {
+    final m = _active;
+    if (m == null) return;
+    final prefs = await SharedPreferences.getInstance();
+    final key = 'cm_discipline_${m.id}';
+    final noteCtrl = TextEditingController(text: prefs.getString(key) ?? '');
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text(
+          'Fair-Play / Discipline Notes',
+          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
+        ),
+        content: TextField(
+          controller: noteCtrl,
+          maxLines: 4,
+          decoration: const InputDecoration(
+            labelText: 'Umpire / Over-Rate / Warning Notes',
+            hintText: 'e.g. Team A slow over-rate warning in over 8',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              await prefs.setString(key, noteCtrl.text.trim());
+              if (ctx.mounted) Navigator.pop(ctx);
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Fair-play / discipline note saved.')),
+                );
+              }
+            },
+            child: const Text('Save Note'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_active != null) {
@@ -3117,6 +3162,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                     if (v == 'motm') _openMotmShortlistDialog();
                     if (v == 'rain') _openRainOversDialog();
                     if (v == 'walkover') _openWalkoverAbandonDialog();
+                    if (v == 'discipline') _openDisciplineNotesDialog();
                   },
                   itemBuilder: (_) => const [
                     PopupMenuItem(value: 'toss', child: Text('Toss Winner & Decision')),
@@ -3124,11 +3170,40 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                     PopupMenuItem(value: 'bowler_rule', child: Text('Bowler Over Limit Rule')),
                     PopupMenuItem(value: 'motm', child: Text('Man of the Match (MOTM)')),
                     PopupMenuItem(value: 'rain', child: Text('Rain / Revise Overs & Target')),
+                    PopupMenuItem(value: 'discipline', child: Text('Fair-Play / Discipline Notes')),
                     PopupMenuItem(value: 'walkover', child: Text('Walkover / Abandon Match')),
                   ],
                 ),
               ],
             ),
+            Builder(builder: (_) {
+              final totalOv = _oversOverride ?? _active!.overs;
+              final ppOvers = totalOv >= 20 ? 6 : (totalOv >= 11 ? 3 : (totalOv >= 6 ? 2 : 1));
+              final curOver = _balls ~/ 6;
+              if (_innings > 2 || curOver >= ppOvers) return const SizedBox.shrink();
+              return Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: AppColors.emeraldDark,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      'P1 • POWERPLAY (Overs 1–$ppOvers)',
+                      style: const TextStyle(
+                        color: AppColors.gold,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 0.6,
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }),
             if (_hasOfflinePending || _pendingEventQueue.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
@@ -3620,86 +3695,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                   foregroundColor: AppColors.info,
                   side: const BorderSide(color: AppColors.info),
                 ),
-                onPressed: () {
-                  final ovCtrl = TextEditingController(
-                    text: '${_oversOverride ?? _active?.overs ?? 10}',
-                  );
-                  final tgtCtrl = TextEditingController(
-                    text: _target != null ? '$_target' : '',
-                  );
-                  showDialog<void>(
-                    context: context,
-                    builder: (ctx) => AlertDialog(
-                      title: const Text(
-                        'Adjust Overs (Rain / Light)',
-                        style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
-                      ),
-                      content: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Text(
-                            'Reduce or revise match overs for rain/bad light. Required run rate updates automatically.',
-                            style: TextStyle(fontSize: 12),
-                          ),
-                          const SizedBox(height: 12),
-                          TextField(
-                            controller: ovCtrl,
-                            keyboardType: TextInputType.number,
-                            decoration: const InputDecoration(
-                              labelText: 'Revised Overs',
-                              border: OutlineInputBorder(),
-                            ),
-                          ),
-                          if (_innings >= 2) ...[
-                            const SizedBox(height: 10),
-                            TextField(
-                              controller: tgtCtrl,
-                              keyboardType: TextInputType.number,
-                              decoration: const InputDecoration(
-                                labelText: 'Revised Target (Optional)',
-                                border: OutlineInputBorder(),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(ctx),
-                          child: const Text('Cancel'),
-                        ),
-                        ElevatedButton(
-                          onPressed: () {
-                            final newOv = int.tryParse(ovCtrl.text.trim());
-                            if (newOv == null || newOv < 1 || newOv > 50) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('Enter valid overs (1–50).')),
-                              );
-                              return;
-                            }
-                            final newTgt = int.tryParse(tgtCtrl.text.trim());
-                            Navigator.pop(ctx);
-                            setState(() {
-                              _oversOverride = newOv;
-                              if (_innings >= 2 && newTgt != null && newTgt > 0) {
-                                _target = newTgt;
-                              }
-                            });
-                            _syncCurrent();
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  'Overs updated to $newOv${_target != null && _innings >= 2 ? ' • Target: $_target' : ''}',
-                                ),
-                              ),
-                            );
-                          },
-                          child: const Text('Apply'),
-                        ),
-                      ],
-                    ),
-                  );
-                },
+                onPressed: _openRainOversDialog,
                 icon: const Icon(Icons.cloud_outlined, size: 16),
                 label: const Text('Adjust Overs'),
               ),

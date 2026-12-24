@@ -7,6 +7,7 @@ import { getYouTubeEmbedUrl } from '../../../shared/scoring/youtubeHelper';
 import { LiveMatchAutoRefresh } from '../../../components/LiveMatchAutoRefresh';
 import MatchShareButton from '../../../components/MatchShareButton';
 import MatchCenterTabs from '../../../components/MatchCenterTabs';
+import MatchWeatherNote from '../../../components/MatchWeatherNote';
 import {
   Trophy,
   Activity,
@@ -146,7 +147,7 @@ export default async function MatchDetailPage({
         })()}
 
         {/* Match Header Information */}
-        <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
+        <div className="cm-card p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
             <div className="flex items-center gap-2">
               <span className="text-xs font-black text-white bg-red-600 px-2 py-0.5 rounded-full flex items-center gap-1">
@@ -168,6 +169,8 @@ export default async function MatchDetailPage({
               <span>{match.venue} ↗</span>
             </a>
           </div>
+
+          <MatchWeatherNote venue={match.venue} matchDate={match.match_date} />
 
           {/* Toss Result Banner */}
           {match.toss_winner_team_id && (
