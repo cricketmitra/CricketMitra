@@ -1230,16 +1230,23 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
 
   Widget _buildApprovals() {
     final pendingList = _regs.where((r) => r.status != 'approved' && r.status != 'rejected').toList();
+    final eligibleTournaments = _tournaments.where((t) {
+      if (t.archivedAt != null && t.archivedAt!.isNotEmpty) return false;
+      final st = t.status.trim().toLowerCase();
+      return st == 'ongoing' || st == 'published';
+    }).toList();
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           ElevatedButton.icon(
-            onPressed: _tournaments.isEmpty
-                ? null
-                : () {
-                    String tid = _tournaments.first.id;
+            onPressed: () {
+              if (eligibleTournaments.isEmpty) {
+                _snack('No ongoing or published tournament available. Only ongoing/published tournaments accept teams.');
+                return;
+              }
+              String tid = eligibleTournaments.first.id;
                     final tNameCtrl = TextEditingController();
                     final cNameCtrl = TextEditingController();
                     final cPhoneCtrl = TextEditingController();
@@ -1281,10 +1288,20 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                                     value: tid,
                                     isExpanded: true,
                                     decoration: const InputDecoration(
-                                      labelText: 'Tournament *',
+                                      labelText: 'Tournament * (Ongoing / Published)',
                                       border: OutlineInputBorder(),
                                     ),
-                                    items: _tournaments.map((t) => DropdownMenuItem(value: t.id, child: Text(t.name, overflow: TextOverflow.ellipsis))).toList(),
+                                    items: eligibleTournaments
+                                        .map(
+                                          (t) => DropdownMenuItem(
+                                            value: t.id,
+                                            child: Text(
+                                              '${t.name} (${t.status.trim().toUpperCase()})',
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                        )
+                                        .toList(),
                                     onChanged: (v) => setD(() => tid = v ?? tid),
                                   ),
                                   const SizedBox(height: 14),
