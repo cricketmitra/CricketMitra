@@ -272,7 +272,7 @@ export default async function TournamentDetailPage({
         )}
 
         {/* Section: Live Slots Counter & Participating Teams Directory */}
-        <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
+        <div className="cm-card p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-xl font-black text-[#102D24]">
@@ -322,7 +322,7 @@ export default async function TournamentDetailPage({
 
         {/* Section: Read-Only Knockout Bracket Tree (for Knockout Tournaments) */}
         {tournament.format === 'knockout' && tournamentMatches.length > 0 && (
-          <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
+          <div className="cm-card p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-xl font-black text-[#102D24] flex items-center gap-2">
                 <Trophy size={20} className="text-[#F4B942]" />

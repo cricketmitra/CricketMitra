@@ -2,32 +2,65 @@
 
 import { useEffect, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { RefreshCw } from 'lucide-react';
+import { RefreshCw, WifiOff } from 'lucide-react';
 
 const AUTO_REFRESH_MS = 15000;
 
 export function LiveMatchAutoRefresh({ isLive }: { isLive: boolean }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
-  const [refreshedAt, setRefreshedAt] = useState<string | null>(null);
+  const [lastUpdatedMs, setLastUpdatedMs] = useState<number>(() => Date.now());
+  const [secondsAgo, setSecondsAgo] = useState<number>(0);
+  const [isOnline, setIsOnline] = useState<boolean>(true);
 
   const refresh = () => {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setIsOnline(false);
+      return;
+    }
     startTransition(() => {
       router.refresh();
-      setRefreshedAt(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+      const now = Date.now();
+      setLastUpdatedMs(now);
+      setSecondsAgo(0);
     });
   };
 
   useEffect(() => {
+    if (typeof window === 'undefined') return;
+    setIsOnline(navigator.onLine);
+    const handleOnline = () => {
+      setIsOnline(true);
+      refresh();
+    };
+    const handleOffline = () => setIsOnline(false);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
+  useEffect(() => {
     if (!isLive) return;
-    const timer = setInterval(() => {
+    const tickTimer = setInterval(() => {
+      setSecondsAgo(Math.max(0, Math.floor((Date.now() - lastUpdatedMs) / 1000)));
+    }, 1000);
+    const refreshTimer = setInterval(() => {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return;
       startTransition(() => {
         router.refresh();
-        setRefreshedAt(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+        const now = Date.now();
+        setLastUpdatedMs(now);
+        setSecondsAgo(0);
       });
     }, AUTO_REFRESH_MS);
-    return () => clearInterval(timer);
-  }, [isLive, router]);
+    return () => {
+      clearInterval(tickTimer);
+      clearInterval(refreshTimer);
+    };
+  }, [isLive, router, lastUpdatedMs]);
 
   if (!isLive) return null;
 
@@ -36,11 +69,25 @@ export function LiveMatchAutoRefresh({ isLive }: { isLive: boolean }) {
       type="button"
       onClick={refresh}
       disabled={isPending}
-      className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider bg-emerald-600/90 hover:bg-emerald-500 text-white border border-emerald-400/50 px-3 py-1.5 rounded-xl transition-colors disabled:opacity-60"
-      title={refreshedAt ? `Last refreshed at ${refreshedAt}` : 'Auto-refreshes every 15 seconds'}
+      className={`inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider px-3 py-1.5 rounded-xl border transition-colors disabled:opacity-60 ${
+        isOnline
+          ? 'bg-emerald-600/90 hover:bg-emerald-500 text-white border-emerald-400/50'
+          : 'bg-amber-600 text-white border-amber-400/60'
+      }`}
+      title={isOnline ? 'Auto-refreshes every 15 seconds. Tap to refresh now.' : 'Offline — will reconnect automatically'}
     >
-      <RefreshCw size={13} className={isPending ? 'animate-spin' : ''} />
-      <span>{isPending ? 'Refreshing...' : 'Auto Refresh (15s)'}</span>
+      {isOnline ? (
+        <RefreshCw size={13} className={isPending ? 'animate-spin' : ''} />
+      ) : (
+        <WifiOff size={13} />
+      )}
+      <span>
+        {!isOnline
+          ? 'Reconnecting…'
+          : isPending
+          ? 'Refreshing…'
+          : `Live • Updated ${secondsAgo}s ago`}
+      </span>
     </button>
   );
 }

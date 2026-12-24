@@ -2996,7 +2996,30 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     if (_active != null) {
       final hc = _highContrastMode;
       final fg = (hc || Theme.of(context).brightness == Brightness.dark) ? Colors.white : AppColors.textPrimary;
-      return Container(
+      final shouldConfirmExit =
+          _active!.status == 'in_progress' || _hasOfflinePending || _pendingEventQueue.isNotEmpty;
+      Future<void> confirmAndExit() async {
+        if (!shouldConfirmExit) {
+          setState(() => _active = null);
+          return;
+        }
+        final ok = await showConfirmDialog(
+          context,
+          title: 'Exit Live Scoring?',
+          message: _pendingEventQueue.isNotEmpty || _hasOfflinePending
+              ? 'You have unsynced ball updates saved locally. Exiting will keep them queued until you reopen this match.'
+              : 'Match is currently live. Current over progress is saved — exit to match list?',
+          confirmLabel: 'Exit',
+        );
+        if (ok && mounted) setState(() => _active = null);
+      }
+
+      return PopScope(
+        canPop: !shouldConfirmExit,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) confirmAndExit();
+        },
+        child: Container(
         color: hc ? const Color(0xFF07140F) : Colors.transparent,
         child: ListView(
           padding: const EdgeInsets.all(16),
@@ -3008,7 +3031,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                     foregroundColor: hc ? AppColors.gold : null,
                     side: hc ? const BorderSide(color: AppColors.gold) : null,
                   ),
-                  onPressed: () => setState(() => _active = null),
+                  onPressed: confirmAndExit,
                   icon: const Icon(Icons.arrow_back, size: 16),
                   label: const Text('Matches'),
                 ),
@@ -3604,6 +3627,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
             ],
           ),
         ],
+      ),
       ),
       );
     }

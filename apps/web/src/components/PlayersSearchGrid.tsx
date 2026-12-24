@@ -50,7 +50,7 @@ export default function PlayersSearchGrid({ players }: { players: Player[] }) {
             <Link
               key={p.id}
               href={`/player/${p.slug}`}
-              className="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm hover:shadow-md hover:border-[#16A36A] transition-all flex flex-col justify-between space-y-4"
+              className="cm-card-interactive p-5 flex flex-col justify-between space-y-4"
             >
               <div>
                 {p.profile_photo_url &&

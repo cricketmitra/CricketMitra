@@ -224,7 +224,7 @@ export default function RankingsPage() {
 
         <Link
           href="/players"
-          className="bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 font-bold px-4 py-2.5 rounded-xl text-xs flex items-center gap-2 shadow-sm self-start sm:self-auto transition-all"
+          className="cm-btn-outline !text-xs self-start sm:self-auto"
         >
           <User size={15} className="text-[#16A36A]" />
           <span>Browse All Players Directory</span>
@@ -254,7 +254,7 @@ export default function RankingsPage() {
       </div>
 
       {/* Active Top 10 Table */}
-      <div className="bg-white rounded-3xl border border-slate-200 shadow-md overflow-hidden">
+      <div className="cm-card overflow-hidden">
         <div className="bg-gradient-to-r from-[#102D24] via-[#16382e] to-[#102D24] text-white p-5 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-2xl bg-white/10 flex items-center justify-center">
