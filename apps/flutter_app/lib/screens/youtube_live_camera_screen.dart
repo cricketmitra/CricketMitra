@@ -67,6 +67,8 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
   int _lastBurnBalls = 0;
   int _consecutiveBurnWickets = 0;
   int _burnUpdateSeq = 0;
+  String _celebrationLabel = '';
+  String _creditBannerText = '';
   double _currentZoom = 1.0;
   double _maxZoom = 4.0;
   int _sRuns = 0;
@@ -358,19 +360,28 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
       }
     }
     String flash = '';
+    bool overJustCompleted = false;
     if (_hasInitialBurnSync) {
       if (wktDelta > 0) {
         flash = _consecutiveBurnWickets >= 3 ? 'HAT-TRICK!' : 'WICKET!';
+      } else if (ballsDelta == 0 && runsDelta == 7) {
+        flash = 'SIX! (NB/EX)';
+      } else if (ballsDelta == 0 && runsDelta == 5) {
+        flash = 'FOUR! (EX)';
       } else if (ballsDelta >= 0 && ballsDelta <= 1 && runsDelta == 6) {
         flash = 'SIX! 6';
       } else if (ballsDelta >= 0 && ballsDelta <= 1 && runsDelta == 4) {
         flash = 'FOUR! 4';
+      }
+      if (ballsDelta > 0 && m.balls > 0 && m.balls % 6 == 0) {
+        overJustCompleted = true;
       }
     }
     _hasInitialBurnSync = true;
     _lastBurnRuns = m.runs;
     _lastBurnWickets = m.wickets;
     _lastBurnBalls = m.balls;
+    const creditText = 'Designed & Developed by Muzaffar Iqbal Ishaati';
     final isPp = m.balls < (m.overs <= 10 ? 18 : 36);
     final roundParts = <String>[
       m.roundName.isNotEmpty ? m.roundName : 'LIVE',
@@ -386,6 +397,7 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
     final battersPart = [sLabel, nsLabel].where((e) => e.isNotEmpty).join(' • ');
     final bowlerOversPart = _bOvers.isNotEmpty ? ' ($_bOvers)' : '';
     final bowlerPart = m.bowlerName.isNotEmpty ? '${m.bowlerName} $_bWkts-$_bRuns$bowlerOversPart' : '';
+    final showCreditNow = overJustCompleted && flash.isEmpty;
     final payload = {
       'round': roundTag,
       'teams': teamsLabel,
@@ -401,16 +413,52 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
           : '',
       'crease': '$battersPart  |  $bowlerPart',
       'flash': flash,
+      'credit': showCreditNow ? creditText : '',
     };
     final mySeq = ++_burnUpdateSeq;
+    if (flash.isNotEmpty && mounted) {
+      setState(() => _celebrationLabel = flash);
+    }
+    if (showCreditNow && mounted) {
+      setState(() => _creditBannerText = creditText);
+    }
     try {
       await _cameraChannel.invokeMethod('updateScoreboard', payload);
       if (flash.isNotEmpty) {
         Future.delayed(const Duration(seconds: 3), () {
           if (!mounted || _burnUpdateSeq != mySeq) return;
+          setState(() => _celebrationLabel = '');
+          if (overJustCompleted) {
+            setState(() => _creditBannerText = creditText);
+            _cameraChannel.invokeMethod('updateScoreboard', {
+              ...payload,
+              'flash': '',
+              'credit': creditText,
+            }).catchError((_) {});
+            Future.delayed(const Duration(seconds: 5), () {
+              if (!mounted || _burnUpdateSeq != mySeq) return;
+              setState(() => _creditBannerText = '');
+              _cameraChannel.invokeMethod('updateScoreboard', {
+                ...payload,
+                'flash': '',
+                'credit': '',
+              }).catchError((_) {});
+            });
+          } else {
+            _cameraChannel.invokeMethod('updateScoreboard', {
+              ...payload,
+              'flash': '',
+              'credit': '',
+            }).catchError((_) {});
+          }
+        });
+      } else if (showCreditNow) {
+        Future.delayed(const Duration(seconds: 5), () {
+          if (!mounted || _burnUpdateSeq != mySeq) return;
+          setState(() => _creditBannerText = '');
           _cameraChannel.invokeMethod('updateScoreboard', {
             ...payload,
-            'flash': '',
+            'credit': '',
           }).catchError((_) {});
         });
       }
@@ -1071,6 +1119,118 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
               key: ValueKey('yt_burnin_cam'),
               child: AndroidView(
                 viewType: 'in.cricketmitra.app/burnin_camera_view',
+              ),
+            ),
+
+          // Full-screen animated FOUR / SIX / WICKET celebration overlay
+          if (_celebrationLabel.isNotEmpty)
+            IgnorePointer(
+              child: TweenAnimationBuilder<double>(
+                key: ValueKey('cel_$_celebrationLabel$_burnUpdateSeq'),
+                tween: Tween(begin: 0.6, end: 1.0),
+                duration: const Duration(milliseconds: 350),
+                curve: Curves.elasticOut,
+                builder: (_, scale, child) {
+                  final upper = _celebrationLabel.toUpperCase();
+                  final isSix = upper.contains('SIX');
+                  final isFour = upper.contains('FOUR');
+                  final baseColor = isSix
+                      ? const Color(0xFF7E22CE)
+                      : isFour
+                          ? const Color(0xFF2563EB)
+                          : AppColors.danger;
+                  return Container(
+                    decoration: BoxDecoration(
+                      gradient: RadialGradient(
+                        radius: 0.95,
+                        colors: [
+                          baseColor.withValues(alpha: 0.65),
+                          baseColor.withValues(alpha: 0.25),
+                          Colors.transparent,
+                        ],
+                      ),
+                    ),
+                    child: Center(
+                      child: Transform.scale(
+                        scale: scale,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 18),
+                          decoration: BoxDecoration(
+                            color: baseColor.withValues(alpha: 0.92),
+                            borderRadius: BorderRadius.circular(24),
+                            border: Border.all(color: AppColors.gold, width: 4),
+                            boxShadow: [
+                              BoxShadow(
+                                color: baseColor.withValues(alpha: 0.7),
+                                blurRadius: 32,
+                                spreadRadius: 6,
+                              ),
+                            ],
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                isSix ? 'CRICKETMITRA • MAXIMUM' : isFour ? 'CRICKETMITRA • BOUNDARY' : 'CRICKETMITRA • OUT',
+                                style: const TextStyle(
+                                  color: AppColors.gold,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 1.8,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                upper,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 48,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 2,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+
+          // End-of-over CricketMitra Developer Credit Banner
+          if (_creditBannerText.isNotEmpty && _celebrationLabel.isEmpty)
+            Positioned(
+              left: 24,
+              right: 24,
+              bottom: 72,
+              child: IgnorePointer(
+                child: Center(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF0B241C).withValues(alpha: 0.92),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: AppColors.gold, width: 2),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text(
+                          'CRICKETMITRA • LIVE BROADCAST',
+                          style: TextStyle(color: AppColors.gold, fontSize: 10.5, fontWeight: FontWeight.w900, letterSpacing: 1.2),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          _creditBannerText,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ),
 

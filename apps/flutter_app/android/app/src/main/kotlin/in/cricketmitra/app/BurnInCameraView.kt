@@ -174,7 +174,7 @@ class BurnInCameraView(
         }
     }
 
-    private fun overlayScaleHeight(): Float = 10f
+    private fun overlayScaleHeight(): Float = 11.5f
 
     private fun attachScoreFilter() {
         try {
@@ -204,6 +204,7 @@ class BurnInCameraView(
         val crease = (lastScoreArgs["crease"] as? String) ?: ""
         val matchResult = (lastScoreArgs["result"] as? String) ?: ""
         val toss = (lastScoreArgs["toss"] as? String) ?: ""
+        val credit = (lastScoreArgs["credit"] as? String) ?: ""
         val flash = if (streamPaused) {
             "STREAM PAUSED"
         } else if (matchResult.isNotEmpty()) {
@@ -212,7 +213,7 @@ class BurnInCameraView(
             (lastScoreArgs["flash"] as? String) ?: ""
         }
 
-        val sig = "$roundName|$teams|$score|$overs|$crr|$proj|$chase|$recentBalls|$crease|$toss|$flash|$overlayVisible"
+        val sig = "$roundName|$teams|$score|$overs|$crr|$proj|$chase|$recentBalls|$crease|$toss|$flash|$credit|$overlayVisible"
         if (sig == lastScoreSignature && imageFilter != null) {
             imageFilter?.setAlpha(1f)
             return
@@ -223,95 +224,174 @@ class BurnInCameraView(
         val teamA = (teamParts.getOrNull(0) ?: "TEAM A").trim().take(12).uppercase()
         val teamB = (teamParts.getOrNull(1) ?: "TEAM B").trim().take(12).uppercase()
         val creaseParts = crease.split("|").map { it.trim() }
-        val battersLine = creaseParts.getOrNull(0)?.take(30) ?: roundName
-        val bowlerLine = creaseParts.getOrNull(1)?.take(28) ?: crr
+        val battersLine = creaseParts.getOrNull(0)?.take(32) ?: roundName
+        val bowlerLine = creaseParts.getOrNull(1)?.take(30) ?: crr
 
-        // Landscape-only 16:9 horizontal broadcast strip (1280x104)
+        // Landscape 16:9 broadcast strip (1280x116) — CricketMitra Emerald & Gold theme
         val w = 1280
-        val h = 104
+        val h = 116
         val bmp: Bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
 
-        val stripBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(236, 248, 250, 252)
-        }
-        canvas.drawRoundRect(RectF(8f, 10f, (w - 8).toFloat(), (h - 8).toFloat()), 14f, 14f, stripBg)
+        val emeraldDeep = Color.argb(246, 8, 28, 22)
+        val emeraldMid = Color.argb(246, 16, 45, 36)
+        val emeraldBright = Color.rgb(22, 163, 106)
+        val goldColor = Color.rgb(244, 185, 66)
+        val mintLight = Color.rgb(167, 243, 208)
 
-        val leftTagPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(16, 45, 36) }
-        canvas.drawRoundRect(RectF(8f, 10f, 140f, (h - 8).toFloat()), 14f, 14f, leftTagPaint)
-        val tagTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
-            textSize = 18f
-            typeface = Typeface.DEFAULT_BOLD
-            textAlign = Paint.Align.CENTER
-        }
-        canvas.drawText(teamA.take(8), 74f, 56f, tagTextPaint)
+        val outerRect = RectF(8f, 6f, (w - 8).toFloat(), (h - 6).toFloat())
 
-        val rightTagPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(217, 119, 6) }
-        canvas.drawRoundRect(RectF((w - 140).toFloat(), 10f, (w - 8).toFloat(), (h - 8).toFloat()), 14f, 14f, rightTagPaint)
-        canvas.drawText(teamB.take(8), (w - 74).toFloat(), 56f, tagTextPaint)
-
-        val centerBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(16, 45, 36) }
-        val centerRect = RectF(460f, 6f, 820f, (h - 4).toFloat())
-        canvas.drawRoundRect(centerRect, 14f, 14f, centerBg)
-
-        val vsPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(244, 185, 66)
-            textSize = 16f
-            typeface = Typeface.DEFAULT_BOLD
-            textAlign = Paint.Align.CENTER
-        }
-        canvas.drawText(
-            if (chase.isNotEmpty()) chase.take(30).uppercase() else "${teamA.take(5)} v ${teamB.take(5)} • ${roundName.take(10).uppercase()}",
-            640f,
-            29f,
-            vsPaint
-        )
-
-        val scorePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
-            textSize = 31f
-            typeface = Typeface.DEFAULT_BOLD
-            textAlign = Paint.Align.CENTER
-        }
-        if (flash.isNotEmpty()) {
-            val flashBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = when {
-                    flash.contains("WICKET", ignoreCase = true) || flash.contains("HAT-TRICK", ignoreCase = true) -> Color.rgb(220, 38, 38)
-                    flash.contains("SIX", ignoreCase = true) -> Color.rgb(217, 119, 6)
-                    flash.contains("PAUSED", ignoreCase = true) -> Color.rgb(71, 85, 105)
-                    else -> Color.rgb(22, 163, 106)
-                }
+        // If developer credit banner is active (shown briefly after every completed over)
+        if (credit.isNotEmpty() && flash.isEmpty()) {
+            val creditBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = emeraldDeep }
+            canvas.drawRoundRect(outerRect, 16f, 16f, creditBg)
+            val creditBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 3f
+                color = goldColor
             }
-            canvas.drawRoundRect(centerRect, 14f, 14f, flashBg)
-            val flashSize = if (flash.length > 16) 20f else 30f
-            canvas.drawText(flash.uppercase().take(24), 640f, 64f, Paint(scorePaint).apply { textSize = flashSize })
+            canvas.drawRoundRect(outerRect, 16f, 16f, creditBorder)
+            val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = goldColor
+                textSize = 20f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                textAlign = Paint.Align.CENTER
+                letterSpacing = 0.08f
+            }
+            val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                textSize = 30f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                textAlign = Paint.Align.CENTER
+            }
+            canvas.drawText("CRICKETMITRA • LIVE BROADCAST", 640f, 42f, titlePaint)
+            canvas.drawText(credit.take(54), 640f, 84f, bodyPaint)
+        } else if (flash.isNotEmpty() && !flash.contains("PAUSED", ignoreCase = true) && matchResult.isEmpty()) {
+            // Vivid full-strip celebration banner for FOUR / SIX / WICKET / HAT-TRICK
+            val flashColor = when {
+                flash.contains("WICKET", ignoreCase = true) || flash.contains("HAT-TRICK", ignoreCase = true) -> Color.rgb(220, 38, 38)
+                flash.contains("SIX", ignoreCase = true) -> Color.rgb(126, 34, 206)
+                flash.contains("FOUR", ignoreCase = true) -> Color.rgb(37, 99, 235)
+                else -> emeraldBright
+            }
+            val flashBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = flashColor }
+            canvas.drawRoundRect(outerRect, 16f, 16f, flashBg)
+            val flashBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 4f
+                color = goldColor
+            }
+            canvas.drawRoundRect(outerRect, 16f, 16f, flashBorder)
+            val topTag = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = goldColor
+                textSize = 18f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                textAlign = Paint.Align.CENTER
+                letterSpacing = 0.1f
+            }
+            val bigFlash = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                textSize = 46f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                textAlign = Paint.Align.CENTER
+                letterSpacing = 0.04f
+            }
+            canvas.drawText("$score  $overs  •  $teams", 640f, 36f, topTag)
+            canvas.drawText(flash.uppercase().take(28), 640f, 88f, bigFlash)
         } else {
-            canvas.drawText("$score  $overs", 640f, 68f, scorePaint)
-        }
+            // Normal broadcast scoreboard strip — deep emerald-dark with gold accents
+            val stripBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = emeraldDeep }
+            canvas.drawRoundRect(outerRect, 16f, 16f, stripBg)
+            val stripBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 2.5f
+                color = emeraldBright
+            }
+            canvas.drawRoundRect(outerRect, 16f, 16f, stripBorder)
 
-        val darkTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(15, 23, 42)
-            textSize = 18f
-            typeface = Typeface.DEFAULT_BOLD
-        }
-        val subDarkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(71, 85, 105)
-            textSize = 15f
-            typeface = Typeface.DEFAULT_BOLD
-        }
-        canvas.drawText(
-            if (toss.isNotEmpty() && score == "0/0") "TOSS: $toss".take(30) else battersLine,
-            154f,
-            44f,
-            darkTextPaint
-        )
-        val leftSub = if (proj.isNotEmpty()) "$crr • $proj" else crr
-        canvas.drawText(leftSub.take(32), 154f, 74f, subDarkPaint)
+            // Left Team Badge (Emerald)
+            val leftTagPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = emeraldBright }
+            canvas.drawRoundRect(RectF(10f, 8f, 146f, (h - 8).toFloat()), 14f, 14f, leftTagPaint)
+            val tagTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                textSize = 22f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                textAlign = Paint.Align.CENTER
+            }
+            canvas.drawText(teamA.take(7), 78f, 66f, tagTextPaint)
 
-        canvas.drawText(bowlerLine, 836f, 44f, darkTextPaint)
-        val rightSub = if (recentBalls.isNotEmpty()) "Last: $recentBalls" else roundName.uppercase()
-        canvas.drawText(rightSub.take(30), 836f, 74f, subDarkPaint)
+            // Right Team Badge (Royal Gold)
+            val rightTagPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = goldColor }
+            canvas.drawRoundRect(RectF((w - 146).toFloat(), 8f, (w - 10).toFloat(), (h - 8).toFloat()), 14f, 14f, rightTagPaint)
+            val rightTagText = Paint(tagTextPaint).apply { color = Color.rgb(11, 36, 28) }
+            canvas.drawText(teamB.take(7), (w - 78).toFloat(), 66f, rightTagText)
+
+            // Center Hero Score Box
+            val centerRect = RectF(440f, 4f, 840f, (h - 4).toFloat())
+            val centerBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = emeraldMid }
+            canvas.drawRoundRect(centerRect, 16f, 16f, centerBg)
+            val centerBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 2.5f
+                color = goldColor
+            }
+            canvas.drawRoundRect(centerRect, 16f, 16f, centerBorder)
+
+            val vsPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = goldColor
+                textSize = 17f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                textAlign = Paint.Align.CENTER
+            }
+            canvas.drawText(
+                if (chase.isNotEmpty()) chase.take(32).uppercase() else "${teamA.take(5)} v ${teamB.take(5)} • ${roundName.take(12).uppercase()}",
+                640f,
+                32f,
+                vsPaint
+            )
+
+            val scorePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                textSize = 36f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                textAlign = Paint.Align.CENTER
+            }
+            if (flash.isNotEmpty()) {
+                val statusBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = if (flash.contains("PAUSED", ignoreCase = true)) Color.rgb(71, 85, 105) else emeraldBright
+                }
+                canvas.drawRoundRect(centerRect, 16f, 16f, statusBg)
+                val statusSize = if (flash.length > 18) 22f else 30f
+                canvas.drawText(flash.uppercase().take(26), 640f, 70f, Paint(scorePaint).apply { textSize = statusSize })
+            } else {
+                canvas.drawText("$score  $overs", 640f, 79f, scorePaint)
+            }
+
+            // Left Info Panel (Batters + CRR/Proj)
+            val brightTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                textSize = 20f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            }
+            val subMintPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = mintLight
+                textSize = 16f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            }
+            canvas.drawText(
+                if (toss.isNotEmpty() && score == "0/0") "TOSS: $toss".take(26) else battersLine.take(26),
+                158f,
+                48f,
+                brightTextPaint
+            )
+            val leftSub = if (proj.isNotEmpty()) "$crr • $proj" else crr
+            canvas.drawText(leftSub.take(28), 158f, 82f, subMintPaint)
+
+            // Right Info Panel (Bowler + Recent Balls)
+            canvas.drawText(bowlerLine.take(26), 854f, 48f, brightTextPaint)
+            val rightSub = if (recentBalls.isNotEmpty()) "LAST: $recentBalls" else roundName.uppercase()
+            canvas.drawText(rightSub.take(28), 854f, 82f, Paint(subMintPaint).apply { color = goldColor })
+        }
 
         // Update OpenGL texture cleanly in place to avoid shader recompilation flicker during live stream
         val oldBmp = previousBitmap

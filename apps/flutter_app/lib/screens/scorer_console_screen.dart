@@ -2409,10 +2409,14 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                 crossAxisSpacing: 8,
                 childAspectRatio: 2.1,
                 children: [
-                  for (final extra in [0, 1, 2, 3, 4])
+                  for (final extra in [0, 1, 2, 3, 4, 6])
                     ElevatedButton(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: extra == 4 ? const Color(0xFF2563EB) : AppColors.warning,
+                        backgroundColor: extra == 4
+                            ? const Color(0xFF2563EB)
+                            : extra == 6
+                                ? const Color(0xFF7E22CE)
+                                : AppColors.warning,
                         foregroundColor: Colors.white,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                       ),
@@ -2433,25 +2437,23 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                         ],
                       ),
                     ),
-                  ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.danger,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                    ),
-                    onPressed: () {
-                      Navigator.pop(ctx);
-                      _openWicketSheet(initialExtraType: 'wide', initialWicketType: 'Stumped');
-                    },
-                    child: const Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text('WD+OUT', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
-                        Text('Stump/RO', style: TextStyle(fontSize: 9.5, color: Colors.white70)),
-                      ],
-                    ),
-                  ),
                 ],
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.danger,
+                    side: const BorderSide(color: AppColors.danger),
+                  ),
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    _openWicketSheet(initialExtraType: 'wide', initialWicketType: 'Stumped');
+                  },
+                  icon: const Icon(Icons.sports_cricket_rounded, size: 16),
+                  label: const Text('WD + OUT (Stumped / Run Out)', style: TextStyle(fontWeight: FontWeight.w900)),
+                ),
               ),
             ],
           ),
