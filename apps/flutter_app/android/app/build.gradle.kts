@@ -25,6 +25,9 @@ android {
         targetSdk = 35
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
     }
 
     val keystorePath = System.getenv("ANDROID_KEYSTORE_PATH")?.trim().orEmpty()

@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 
 import 'core/theme.dart';
@@ -7,14 +10,29 @@ import 'services/push_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Future.wait([
-    AuthService.instance.hydrate(),
-    hydrateThemeMode(),
-  ]);
-  if (AuthService.instance.isAuthenticated) {
-    PushService.init(userId: AuthService.instance.user.id);
+  FlutterError.onError = (details) {
+    FlutterError.presentError(details);
+    debugPrint('FlutterError: ${details.exceptionAsString()}');
+  };
+  PlatformDispatcher.instance.onError = (error, stack) {
+    debugPrint('Uncaught error: $error\n$stack');
+    return true;
+  };
+  try {
+    await hydrateThemeMode();
+  } catch (e) {
+    debugPrint('hydrateThemeMode failed: $e');
   }
   runApp(const CricketMitraApp());
+  unawaited(
+    AuthService.instance.hydrate().then((_) {
+      if (AuthService.instance.isAuthenticated) {
+        PushService.init(userId: AuthService.instance.user.id);
+      }
+    }).catchError((Object e) {
+      debugPrint('Auth hydrate failed: $e');
+    }),
+  );
 }
 
 class CricketMitraApp extends StatelessWidget {

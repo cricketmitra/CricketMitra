@@ -166,7 +166,7 @@ jobs:
               redirectCentral(proj.repositories)
           }
           EOF
-          flutter build apk --release --target-platform android-arm64 \
+          flutter build apk --release --target-platform android-arm,android-arm64 \
             --dart-define=SUPABASE_URL="$SUPABASE_URL" \
             --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
             --dart-define=CRICKETMITRA_WEB_URL="${CRICKETMITRA_WEB_URL:-https://cricketmitra.vercel.app}"
