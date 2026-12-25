@@ -66,6 +66,9 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
   int _lastBurnWickets = 0;
   int _lastBurnBalls = 0;
   int _consecutiveBurnWickets = 0;
+  int _burnUpdateSeq = 0;
+  double _currentZoom = 1.0;
+  double _maxZoom = 4.0;
   int _sRuns = 0;
   int _sBalls = 0;
   int _nsRuns = 0;
@@ -200,6 +203,17 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
   Future<dynamic> _handleNativeCameraEvent(MethodCall call) async {
     if (!mounted) return;
     switch (call.method) {
+      case 'onZoomChanged':
+        final args = call.arguments as Map?;
+        final z = (args?['zoom'] as num?)?.toDouble();
+        final mz = (args?['maxZoom'] as num?)?.toDouble();
+        if (mounted && z != null) {
+          setState(() {
+            _currentZoom = z;
+            if (mz != null && mz >= 1.0) _maxZoom = mz;
+          });
+        }
+        break;
       case 'onConnectionSuccess':
         _reconnectAttempts = 0;
         _elapsedNotifier.value = 0;
@@ -388,11 +402,12 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
       'crease': '$battersPart  |  $bowlerPart',
       'flash': flash,
     };
+    final mySeq = ++_burnUpdateSeq;
     try {
       await _cameraChannel.invokeMethod('updateScoreboard', payload);
       if (flash.isNotEmpty) {
         Future.delayed(const Duration(seconds: 3), () {
-          if (!mounted) return;
+          if (!mounted || _burnUpdateSeq != mySeq) return;
           _cameraChannel.invokeMethod('updateScoreboard', {
             ...payload,
             'flash': '',
@@ -1110,6 +1125,22 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
                     icon: _netGood ? Icons.network_check_rounded : Icons.signal_cellular_alt_1_bar_rounded,
                     active: _netGood,
                     onTap: _runSpeedCheck,
+                  ),
+                  const SizedBox(width: 6),
+                  _pillBtn(
+                    label: '${_currentZoom.toStringAsFixed(1)}x',
+                    icon: Icons.zoom_in_rounded,
+                    active: _currentZoom > 1.05,
+                    onTap: () async {
+                      try {
+                        if (_currentZoom > 1.05) {
+                          await _cameraChannel.invokeMethod('resetZoom');
+                        } else if (_maxZoom > 1.1) {
+                          final target = _maxZoom >= 2.0 ? 2.0 : _maxZoom;
+                          await _cameraChannel.invokeMethod('setZoom', {'zoom': target});
+                        }
+                      } catch (_) {}
+                    },
                   ),
                   const Spacer(),
                   _topIconBtn(

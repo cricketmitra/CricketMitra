@@ -9,6 +9,8 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.os.Handler
 import android.os.Looper
+import android.view.MotionEvent
+import android.view.ScaleGestureDetector
 import android.view.SurfaceHolder
 import android.view.View
 import com.pedro.common.ConnectChecker
@@ -55,11 +57,57 @@ class BurnInCameraView(
     private var previewStarted = false
     private var currentFacing: CameraHelper.Facing = CameraHelper.Facing.BACK
     private var lastScoreArgs: Map<String, Any?> = emptyMap()
+    private var currentZoom: Float = 1f
+    private val scaleGestureDetector: ScaleGestureDetector
 
     init {
         rtmpCamera2 = RtmpCamera2(openGlView, this)
+        scaleGestureDetector = ScaleGestureDetector(
+            context,
+            object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+                override fun onScale(detector: ScaleGestureDetector): Boolean {
+                    try {
+                        val range = rtmpCamera2.zoomRange
+                        val minZ = range.lower.coerceAtLeast(1f)
+                        val maxZ = range.upper.coerceAtLeast(minZ)
+                        val next = (currentZoom * detector.scaleFactor).coerceIn(minZ, maxZ)
+                        if (next != currentZoom) {
+                            currentZoom = next
+                            rtmpCamera2.setZoom(next)
+                            notifyZoomChanged(next, maxZ)
+                        }
+                    } catch (_: Exception) {
+                    }
+                    return true
+                }
+            }
+        )
+        openGlView.setOnTouchListener { v, event ->
+            if (event.pointerCount >= 2 || scaleGestureDetector.isInProgress) {
+                scaleGestureDetector.onTouchEvent(event)
+                if (event.actionMasked == MotionEvent.ACTION_UP) {
+                    v.performClick()
+                }
+                true
+            } else {
+                scaleGestureDetector.onTouchEvent(event)
+                false
+            }
+        }
         openGlView.holder.addCallback(this)
         channel.setMethodCallHandler(this)
+    }
+
+    private fun notifyZoomChanged(zoom: Float, maxZoom: Float) {
+        mainHandler.post {
+            try {
+                channel.invokeMethod("onZoomChanged", mapOf(
+                    "zoom" to zoom.toDouble(),
+                    "maxZoom" to maxZoom.toDouble(),
+                ))
+            } catch (_: Exception) {
+            }
+        }
     }
 
     override fun getView(): View = openGlView
@@ -447,9 +495,50 @@ class BurnInCameraView(
                     } else {
                         CameraHelper.Facing.BACK
                     }
+                    currentZoom = 1f
+                    try {
+                        rtmpCamera2.setZoom(1f)
+                        val maxZ = rtmpCamera2.zoomRange.upper.coerceAtLeast(1f)
+                        notifyZoomChanged(1f, maxZ)
+                    } catch (_: Exception) {
+                    }
+                    mainHandler.post {
+                        lastScoreSignature = ""
+                        if (imageFilter == null) attachScoreFilter()
+                        renderScoreBitmap()
+                    }
                     result.success(true)
                 } catch (e: Exception) {
                     result.error("SWITCH_FAILED", e.message, null)
+                }
+            }
+            "setZoom" -> {
+                try {
+                    val requested = (call.argument<Double>("zoom") ?: 1.0).toFloat()
+                    val range = rtmpCamera2.zoomRange
+                    val minZ = range.lower.coerceAtLeast(1f)
+                    val maxZ = range.upper.coerceAtLeast(minZ)
+                    val clamped = requested.coerceIn(minZ, maxZ)
+                    currentZoom = clamped
+                    rtmpCamera2.setZoom(clamped)
+                    notifyZoomChanged(clamped, maxZ)
+                    result.success(clamped.toDouble())
+                } catch (e: Exception) {
+                    result.success(currentZoom.toDouble())
+                }
+            }
+            "resetZoom" -> {
+                try {
+                    val range = rtmpCamera2.zoomRange
+                    val minZ = range.lower.coerceAtLeast(1f)
+                    val maxZ = range.upper.coerceAtLeast(minZ)
+                    currentZoom = minZ
+                    rtmpCamera2.setZoom(minZ)
+                    notifyZoomChanged(minZ, maxZ)
+                    result.success(minZ.toDouble())
+                } catch (_: Exception) {
+                    currentZoom = 1f
+                    result.success(1.0)
                 }
             }
             "setMuted" -> {
