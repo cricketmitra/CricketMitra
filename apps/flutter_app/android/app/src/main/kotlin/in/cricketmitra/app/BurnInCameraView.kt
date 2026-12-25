@@ -270,6 +270,7 @@ class BurnInCameraView(
             // Vivid full-strip celebration banner for FOUR / SIX / WICKET / HAT-TRICK
             val flashColor = when {
                 flash.contains("WICKET", ignoreCase = true) || flash.contains("HAT-TRICK", ignoreCase = true) -> Color.rgb(220, 38, 38)
+                flash.contains("FREE HIT", ignoreCase = true) || flash.contains("NO BALL", ignoreCase = true) -> Color.rgb(217, 119, 6)
                 flash.contains("SIX", ignoreCase = true) -> Color.rgb(126, 34, 206)
                 flash.contains("FOUR", ignoreCase = true) -> Color.rgb(37, 99, 235)
                 else -> emeraldBright
@@ -465,7 +466,7 @@ class BurnInCameraView(
                     // Strictly Landscape 16:9 broadcast output
                     val shortSide = minOf(width, height)
                     val longSide = maxOf(width, height)
-                    maxVideoBitrate = bitrate.coerceIn(1000000, 4500000)
+                    maxVideoBitrate = bitrate.coerceIn(1200000, 6000000)
                     currentVideoBitrate = maxVideoBitrate
                     val encoderRot = computeLandscapeRotation()
 
@@ -477,8 +478,8 @@ class BurnInCameraView(
                     activeResLabel = "${shortSide}p 16:9"
 
                     if (!videoOk) {
-                        maxVideoBitrate = 2000000
-                        currentVideoBitrate = 2000000
+                        maxVideoBitrate = 2500000
+                        currentVideoBitrate = 2500000
                         videoOk = try {
                             rtmpCamera2.prepareVideo(1280, 720, 30, maxVideoBitrate, encoderRot)
                         } catch (_: Exception) {
@@ -487,30 +488,30 @@ class BurnInCameraView(
                         activeResLabel = "720p 16:9"
                     }
                     if (!videoOk) {
-                        maxVideoBitrate = 1200000
-                        currentVideoBitrate = 1200000
+                        maxVideoBitrate = 1400000
+                        currentVideoBitrate = 1400000
                         videoOk = try {
-                            rtmpCamera2.prepareVideo(854, 480, 24, maxVideoBitrate, encoderRot)
+                            rtmpCamera2.prepareVideo(854, 480, 30, maxVideoBitrate, encoderRot)
                         } catch (_: Exception) {
                             false
                         }
                         activeResLabel = "480p 16:9"
                     }
 
-                    // 48kHz Stereo AAC-LC with fallback to 44.1kHz Mono; hardware AEC/NS disabled to avoid buffer drift
+                    // 48kHz Stereo AAC-LC @ 192kbps (YouTube optimal broadcast audio) with fallback to 44.1kHz Mono @ 128kbps
                     var audioOk = try {
-                        rtmpCamera2.prepareAudio(128000, 48000, true, false, false)
+                        rtmpCamera2.prepareAudio(192000, 48000, true, false, false)
                     } catch (_: Exception) {
                         false
                     }
-                    activeAudioLabel = "48kHz Stereo"
+                    activeAudioLabel = "48kHz Stereo 192k"
                     if (!audioOk) {
                         audioOk = try {
-                            rtmpCamera2.prepareAudio(96000, 44100, false, false, false)
+                            rtmpCamera2.prepareAudio(128000, 44100, false, false, false)
                         } catch (_: Exception) {
                             false
                         }
-                        activeAudioLabel = "44.1kHz Mono"
+                        activeAudioLabel = "44.1kHz Mono 128k"
                     }
 
                     if (videoOk && audioOk) {

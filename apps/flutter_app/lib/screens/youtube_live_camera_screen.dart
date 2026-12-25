@@ -69,6 +69,8 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
   int _burnUpdateSeq = 0;
   String _celebrationLabel = '';
   String _creditBannerText = '';
+  String _latestBallTag = '';
+  bool _lastBurnFreeHit = false;
   double _currentZoom = 1.0;
   double _maxZoom = 4.0;
   int _sRuns = 0;
@@ -363,15 +365,23 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
     bool overJustCompleted = false;
     if (_hasInitialBurnSync) {
       if (wktDelta > 0) {
-        flash = _consecutiveBurnWickets >= 3 ? 'HAT-TRICK!' : 'WICKET!';
+        String howOut = '';
+        final match = RegExp(r'\(([^)]+)\)').firstMatch(_latestBallTag);
+        if (match != null) {
+          howOut = (match.group(1) ?? '').trim().toUpperCase();
+        }
+        final baseWkt = _consecutiveBurnWickets >= 3 ? 'HAT-TRICK!' : 'WICKET!';
+        flash = howOut.isNotEmpty ? '$baseWkt $howOut' : baseWkt;
       } else if (ballsDelta == 0 && runsDelta == 7) {
-        flash = 'SIX! (NB/EX)';
+        flash = _isFreeHit ? 'SIX! NB • FREE HIT' : 'SIX! (NB/EX)';
       } else if (ballsDelta == 0 && runsDelta == 5) {
-        flash = 'FOUR! (EX)';
+        flash = _isFreeHit ? 'FOUR! NB • FREE HIT' : 'FOUR! (EX)';
       } else if (ballsDelta >= 0 && ballsDelta <= 1 && runsDelta == 6) {
         flash = 'SIX! 6';
       } else if (ballsDelta >= 0 && ballsDelta <= 1 && runsDelta == 4) {
         flash = 'FOUR! 4';
+      } else if (_isFreeHit && !_lastBurnFreeHit) {
+        flash = 'NO BALL • FREE HIT!';
       }
       if (ballsDelta > 0 && m.balls > 0 && m.balls % 6 == 0) {
         overJustCompleted = true;
@@ -381,6 +391,7 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
     _lastBurnRuns = m.runs;
     _lastBurnWickets = m.wickets;
     _lastBurnBalls = m.balls;
+    _lastBurnFreeHit = _isFreeHit;
     const creditText = 'Designed & Developed by Muzaffar Iqbal Ishaati';
     final isPp = m.balls < (m.overs <= 10 ? 18 : 36);
     final roundParts = <String>[
@@ -625,6 +636,7 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
         final lastSix = isAsc
             ? (rb.length > 6 ? rb.sublist(rb.length - 6) : rb)
             : rb.take(6).toList().reversed.toList();
+        _latestBallTag = lastSix.isNotEmpty ? lastSix.last.toString().trim() : '';
         _recentBallsText = lastSix
             .map((e) {
               final s = e.toString().trim();
@@ -1134,11 +1146,22 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
                   final upper = _celebrationLabel.toUpperCase();
                   final isSix = upper.contains('SIX');
                   final isFour = upper.contains('FOUR');
-                  final baseColor = isSix
-                      ? const Color(0xFF7E22CE)
-                      : isFour
-                          ? const Color(0xFF2563EB)
-                          : AppColors.danger;
+                  final isFreeHitAnim = upper.contains('FREE HIT') && !isSix && !isFour;
+                  final baseColor = isFreeHitAnim
+                      ? const Color(0xFFD97706)
+                      : isSix
+                          ? const Color(0xFF7E22CE)
+                          : isFour
+                              ? const Color(0xFF2563EB)
+                              : AppColors.danger;
+                  final headingText = isFreeHitAnim
+                      ? 'CRICKETMITRA • NO BALL'
+                      : isSix
+                          ? 'CRICKETMITRA • MAXIMUM'
+                          : isFour
+                              ? 'CRICKETMITRA • BOUNDARY'
+                              : 'CRICKETMITRA • OUT';
+                  final fontSize = upper.length > 16 ? 34.0 : (upper.length > 10 ? 40.0 : 48.0);
                   return Container(
                     decoration: BoxDecoration(
                       gradient: RadialGradient(
@@ -1171,7 +1194,7 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(
-                                isSix ? 'CRICKETMITRA • MAXIMUM' : isFour ? 'CRICKETMITRA • BOUNDARY' : 'CRICKETMITRA • OUT',
+                                headingText,
                                 style: const TextStyle(
                                   color: AppColors.gold,
                                   fontSize: 13,
@@ -1182,11 +1205,12 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
                               const SizedBox(height: 4),
                               Text(
                                 upper,
-                                style: const TextStyle(
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
                                   color: Colors.white,
-                                  fontSize: 48,
+                                  fontSize: fontSize,
                                   fontWeight: FontWeight.w900,
-                                  letterSpacing: 2,
+                                  letterSpacing: 1.5,
                                 ),
                               ),
                             ],
