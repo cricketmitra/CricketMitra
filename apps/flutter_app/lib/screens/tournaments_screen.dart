@@ -362,7 +362,7 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
                 if (isAdmin) ...[
                   const SizedBox(height: 10),
                   DropdownButtonFormField<String>(
-                    initialValue: statusVal,
+                    value: statusVal,
                     decoration: const InputDecoration(labelText: 'Status'),
                     items: const [
                       DropdownMenuItem(value: 'draft', child: Text('Pending Approval')),

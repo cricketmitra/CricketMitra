@@ -1199,7 +1199,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                                         Text('Transfer "${t.name}" to a verified active account. This action is audited.', style: const TextStyle(fontSize: 12)),
                                         const SizedBox(height: 12),
                                         DropdownButtonFormField<String>(
-                                          initialValue: selectedId,
+                                          value: selectedId,
                                           isExpanded: true,
                                           decoration: const InputDecoration(labelText: 'New owner account'),
                                           items: available
@@ -1528,7 +1528,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                                   ),
                                   const SizedBox(height: 12),
                                   DropdownButtonFormField<String>(
-                                    initialValue: tid,
+                                    value: tid,
                                     isExpanded: true,
                                     decoration: const InputDecoration(
                                       labelText: 'Tournament * (Open / Published / Ongoing)',
@@ -2233,7 +2233,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                   children: [
                     if (_tournaments.isNotEmpty) ...[
                       DropdownButtonFormField<String>(
-                        initialValue: _tournaments.any((t) => t.id == _mTournamentId)
+                        value: _tournaments.any((t) => t.id == _mTournamentId)
                             ? _mTournamentId
                             : _tournaments.first.id,
                         decoration: const InputDecoration(labelText: 'Tournament'),
@@ -2772,7 +2772,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                     const SizedBox(height: 10),
                     if (_tournaments.isNotEmpty) ...[
                       DropdownButtonFormField<String>(
-                        initialValue: _tournaments.any((t) => t.id == _sTournamentId) ? _sTournamentId : _tournaments.first.id,
+                        value: _tournaments.any((t) => t.id == _sTournamentId) ? _sTournamentId : _tournaments.first.id,
                         decoration: const InputDecoration(labelText: 'Assigned Tournament *'),
                         items: _tournaments
                             .map((t) => DropdownMenuItem(value: t.id, child: Text(t.name, overflow: TextOverflow.ellipsis)))
@@ -2784,7 +2784,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                       const SizedBox(height: 10),
                     ],
                     DropdownButtonFormField<String>(
-                      initialValue: fixtureChoices.contains(_sFixture) ? _sFixture : 'All Tournament Matches',
+                      value: fixtureChoices.contains(_sFixture) ? _sFixture : 'All Tournament Matches',
                       decoration: const InputDecoration(labelText: 'Assigned Fixture'),
                       items: fixtureChoices.map((c) => DropdownMenuItem(value: c, child: Text(c, overflow: TextOverflow.ellipsis))).toList(),
                       onChanged: (v) {
@@ -3402,7 +3402,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                   children: [
                     Expanded(
                       child: DropdownButtonFormField<String>(
-                        initialValue: pRole,
+                        value: pRole,
                         decoration: const InputDecoration(labelText: 'Role'),
                         items: const [
                           DropdownMenuItem(value: 'Batsman', child: Text('Batsman', style: TextStyle(fontSize: 12))),
@@ -3418,7 +3418,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: DropdownButtonFormField<String>(
-                        initialValue: pBat,
+                        value: pBat,
                         decoration: const InputDecoration(labelText: 'Batting'),
                         items: const [
                           DropdownMenuItem(value: 'Right-Handed', child: Text('Right-Hand', style: TextStyle(fontSize: 12))),
@@ -3436,7 +3436,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                   children: [
                     Expanded(
                       child: DropdownButtonFormField<String>(
-                        initialValue: pBowl,
+                        value: pBowl,
                         decoration: const InputDecoration(labelText: 'Bowling'),
                         items: const [
                           DropdownMenuItem(value: 'None', child: Text('None', style: TextStyle(fontSize: 12))),
