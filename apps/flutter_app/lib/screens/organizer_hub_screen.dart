@@ -1498,232 +1498,233 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
               String? logoUrl;
               bool uploadingLogo = false;
               bool saving = false;
-              showDialog<void>(
-                context: context,
-                builder: (ctx) => StatefulBuilder(
-                  builder: (ctx2, setD) => AlertDialog(
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                    titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
-                    contentPadding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
-                    actionsPadding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                    title: const Text('Add Team', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
-                    content: SizedBox(
-                      width: 360,
-                      child: SingleChildScrollView(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                              decoration: BoxDecoration(
-                                color: adaptiveEmeraldBg(ctx2),
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: AppColors.emerald.withValues(alpha: 0.35)),
-                              ),
-                              child: Text(
-                                'No Captain Email/Password required — team is approved directly without creating a Captain login ID.',
-                                style: TextStyle(fontSize: 11, height: 1.35, color: adaptiveEmeraldFg(ctx2)),
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            DropdownButtonFormField<String>(
-                              initialValue: tid,
-                              isExpanded: true,
-                              decoration: const InputDecoration(
-                                labelText: 'Tournament * (Open / Published / Ongoing)',
-                              ),
-                              items: eligibleTournaments
-                                  .map(
-                                    (t) => DropdownMenuItem(
-                                      value: t.id,
-                                      child: Text(
-                                        '${t.name} (${t.status.trim().toUpperCase()})',
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
+              Navigator.of(context).push<void>(
+                MaterialPageRoute(
+                  builder: (ctx) => StatefulBuilder(
+                    builder: (ctx2, setD) => Scaffold(
+                      appBar: AppBar(
+                        title: const Text('Add Team', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+                      ),
+                      body: ListView(
+                        padding: const EdgeInsets.all(16),
+                        children: [
+                          Card(
+                            child: Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                    decoration: BoxDecoration(
+                                      color: adaptiveEmeraldBg(ctx2),
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(color: AppColors.emerald.withValues(alpha: 0.35)),
                                     ),
-                                  )
-                                  .toList(),
-                              onChanged: (v) => setD(() => tid = v ?? tid),
-                            ),
-                            const SizedBox(height: 10),
-                            TextField(
-                              controller: tNameCtrl,
-                              decoration: const InputDecoration(
-                                labelText: 'Team Name *',
-                                hintText: 'Enter team name',
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: TextField(
-                                    controller: shortNameCtrl,
-                                    maxLength: 5,
-                                    textCapitalization: TextCapitalization.characters,
+                                    child: Text(
+                                      'No Captain Email/Password required — team is approved directly without creating a Captain login ID.',
+                                      style: TextStyle(fontSize: 11, height: 1.35, color: adaptiveEmeraldFg(ctx2)),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 12),
+                                  DropdownButtonFormField<String>(
+                                    initialValue: tid,
+                                    isExpanded: true,
                                     decoration: const InputDecoration(
-                                      labelText: 'Short Name (Optional)',
-                                      hintText: 'e.g. SPL',
-                                      counterText: '',
+                                      labelText: 'Tournament * (Open / Published / Ongoing)',
+                                    ),
+                                    items: eligibleTournaments
+                                        .map(
+                                          (t) => DropdownMenuItem(
+                                            value: t.id,
+                                            child: Text(
+                                              '${t.name} (${t.status.trim().toUpperCase()})',
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                        )
+                                        .toList(),
+                                    onChanged: (v) => setD(() => tid = v ?? tid),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  TextField(
+                                    controller: tNameCtrl,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Team Name *',
+                                      hintText: 'Enter team name',
                                     ),
                                   ),
-                                ),
-                                const SizedBox(width: 10),
-                                OutlinedButton.icon(
-                                  onPressed: uploadingLogo
-                                      ? null
-                                      : () async {
-                                          final picked = await ImagePicker().pickImage(
-                                            source: ImageSource.gallery,
-                                            imageQuality: 70,
-                                            maxWidth: 600,
-                                          );
-                                          if (picked == null) return;
-                                          setD(() => uploadingLogo = true);
-                                          final up = await SupabaseService.instance.uploadImage(
-                                            fileName: 'team_logo_${DateTime.now().millisecondsSinceEpoch}.jpg',
-                                            base64Data: base64Encode(await picked.readAsBytes()),
-                                            folder: 'teams',
-                                          );
-                                          if (!ctx2.mounted) return;
-                                          setD(() {
-                                            uploadingLogo = false;
-                                            if (up.ok && up.data != null) {
-                                              logoUrl = up.data;
+                                  const SizedBox(height: 10),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: TextField(
+                                          controller: shortNameCtrl,
+                                          maxLength: 5,
+                                          textCapitalization: TextCapitalization.characters,
+                                          decoration: const InputDecoration(
+                                            labelText: 'Short Name (Optional)',
+                                            hintText: 'e.g. SPL',
+                                            counterText: '',
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      OutlinedButton.icon(
+                                        onPressed: uploadingLogo
+                                            ? null
+                                            : () async {
+                                                final picked = await ImagePicker().pickImage(
+                                                  source: ImageSource.gallery,
+                                                  imageQuality: 70,
+                                                  maxWidth: 600,
+                                                );
+                                                if (picked == null) return;
+                                                setD(() => uploadingLogo = true);
+                                                final up = await SupabaseService.instance.uploadImage(
+                                                  fileName: 'team_logo_${DateTime.now().millisecondsSinceEpoch}.jpg',
+                                                  base64Data: base64Encode(await picked.readAsBytes()),
+                                                  folder: 'teams',
+                                                );
+                                                if (!ctx2.mounted) return;
+                                                setD(() {
+                                                  uploadingLogo = false;
+                                                  if (up.ok && up.data != null) {
+                                                    logoUrl = up.data;
+                                                  }
+                                                });
+                                                if (!up.ok) {
+                                                  _snack(up.error ?? 'Could not upload team logo');
+                                                }
+                                              },
+                                        icon: Icon(
+                                          logoUrl != null ? Icons.check_circle_rounded : Icons.image_outlined,
+                                          size: 16,
+                                          color: logoUrl != null ? AppColors.emerald : null,
+                                        ),
+                                        label: Text(
+                                          uploadingLogo
+                                              ? 'Uploading...'
+                                              : (logoUrl != null ? 'Logo ✓' : 'Logo'),
+                                          style: const TextStyle(fontSize: 12),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 10),
+                                  TextField(
+                                    controller: cNameCtrl,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Captain Name *',
+                                      hintText: 'Enter captain full name',
+                                    ),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  TextField(
+                                    controller: cPhoneCtrl,
+                                    keyboardType: TextInputType.phone,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Captain Mobile (Optional)',
+                                      hintText: '10-digit mobile number',
+                                    ),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  TextField(
+                                    controller: cityCtrl,
+                                    decoration: const InputDecoration(
+                                      labelText: 'City / Locality',
+                                      hintText: 'Enter ground or city',
+                                    ),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  TextField(
+                                    controller: feeCtrl,
+                                    keyboardType: TextInputType.number,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Entry Fee Paid (₹)',
+                                      hintText: '0',
+                                    ),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  TextField(
+                                    controller: quickSquadCtrl,
+                                    maxLines: 2,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Quick-Add Squad (Optional)',
+                                      hintText: 'Comma-separated names, e.g. Rohit, Virat, Bumrah',
+                                    ),
+                                  ),
+                                  const SizedBox(height: 16),
+                                  ElevatedButton(
+                                    onPressed: saving || uploadingLogo
+                                        ? null
+                                        : () async {
+                                            final desiredName = tNameCtrl.text.trim();
+                                            if (desiredName.isEmpty || cNameCtrl.text.trim().isEmpty) {
+                                              _snack('Enter Team Name & Captain Name.');
+                                              return;
                                             }
-                                          });
-                                          if (!up.ok) {
-                                            _snack(up.error ?? 'Could not upload team logo');
-                                          }
-                                        },
-                                  icon: Icon(
-                                    logoUrl != null ? Icons.check_circle_rounded : Icons.image_outlined,
-                                    size: 16,
-                                    color: logoUrl != null ? AppColors.emerald : null,
+                                            final duplicateExists = _regs.any(
+                                              (r) =>
+                                                  r.tournamentId == tid &&
+                                                  r.status.toLowerCase() != 'rejected' &&
+                                                  r.teamName.trim().toLowerCase() == desiredName.toLowerCase(),
+                                            );
+                                            if (duplicateExists) {
+                                              _snack('Team "$desiredName" already exists in this tournament.');
+                                              return;
+                                            }
+                                            setD(() => saving = true);
+                                            final quickSquad = quickSquadCtrl.text
+                                                .split(RegExp(r'[,\n]+'))
+                                                .map((s) => s.trim())
+                                                .where((s) => s.isNotEmpty)
+                                                .map((name) => <String, dynamic>{
+                                                      'name': name,
+                                                      'role': 'All-Rounder',
+                                                      'batting_style': 'Right-Handed',
+                                                      'bowling_style': 'Right-Arm Medium',
+                                                    })
+                                                .toList();
+                                            final res = await SupabaseService.instance.registerTeam(
+                                              tournamentId: tid,
+                                              teamName: tNameCtrl.text.trim(),
+                                              captainName: cNameCtrl.text.trim(),
+                                              captainPhone: cPhoneCtrl.text.trim().isEmpty ? '0000000000' : cPhoneCtrl.text.trim(),
+                                              cityVillage: cityCtrl.text.trim().isEmpty ? 'Local Ground' : cityCtrl.text.trim(),
+                                              utrNumber: '',
+                                              amountPaid: int.tryParse(feeCtrl.text.trim()) ?? 0,
+                                              paymentMethod: 'cash',
+                                              logoUrl: logoUrl,
+                                              squad: quickSquad,
+                                            );
+                                            if (res.ok) {
+                                              final desiredShort = shortNameCtrl.text.trim().toUpperCase();
+                                              if (desiredShort.isNotEmpty) {
+                                                await SupabaseService.instance.createTeam(
+                                                  name: tNameCtrl.text.trim(),
+                                                  shortName: desiredShort,
+                                                  city: cityCtrl.text.trim().isEmpty ? 'Local Ground' : cityCtrl.text.trim(),
+                                                  logoUrl: logoUrl,
+                                                );
+                                              }
+                                              await _load(silent: true);
+                                              if (ctx.mounted) Navigator.pop(ctx);
+                                              _snack('Team "${tNameCtrl.text.trim()}" added directly by Host!');
+                                            } else {
+                                              setD(() => saving = false);
+                                              _snack(res.error ?? 'Failed to add team');
+                                            }
+                                          },
+                                    child: Text(saving ? 'Adding...' : 'Add Team'),
                                   ),
-                                  label: Text(
-                                    uploadingLogo
-                                        ? 'Uploading...'
-                                        : (logoUrl != null ? 'Logo ✓' : 'Logo'),
-                                    style: const TextStyle(fontSize: 12),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 10),
-                            TextField(
-                              controller: cNameCtrl,
-                              decoration: const InputDecoration(
-                                labelText: 'Captain Name *',
-                                hintText: 'Enter captain full name',
+                                ],
                               ),
                             ),
-                            const SizedBox(height: 10),
-                            TextField(
-                              controller: cPhoneCtrl,
-                              keyboardType: TextInputType.phone,
-                              decoration: const InputDecoration(
-                                labelText: 'Captain Mobile (Optional)',
-                                hintText: '10-digit mobile number',
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            TextField(
-                              controller: cityCtrl,
-                              decoration: const InputDecoration(
-                                labelText: 'City / Locality',
-                                hintText: 'Enter ground or city',
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            TextField(
-                              controller: feeCtrl,
-                              keyboardType: TextInputType.number,
-                              decoration: const InputDecoration(
-                                labelText: 'Entry Fee Paid (₹)',
-                                hintText: '0',
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            TextField(
-                              controller: quickSquadCtrl,
-                              maxLines: 2,
-                              decoration: const InputDecoration(
-                                labelText: 'Quick-Add Squad (Optional)',
-                                hintText: 'Comma-separated names, e.g. Rohit, Virat, Bumrah',
-                              ),
-                            ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
-                    actions: [
-                      TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-                      ElevatedButton(
-                        onPressed: saving || uploadingLogo
-                            ? null
-                            : () async {
-                                final desiredName = tNameCtrl.text.trim();
-                                if (desiredName.isEmpty || cNameCtrl.text.trim().isEmpty) {
-                                  _snack('Enter Team Name & Captain Name.');
-                                  return;
-                                }
-                                final duplicateExists = _regs.any(
-                                  (r) =>
-                                      r.tournamentId == tid &&
-                                      r.status.toLowerCase() != 'rejected' &&
-                                      r.teamName.trim().toLowerCase() == desiredName.toLowerCase(),
-                                );
-                                if (duplicateExists) {
-                                  _snack('Team "$desiredName" already exists in this tournament.');
-                                  return;
-                                }
-                                setD(() => saving = true);
-                                final quickSquad = quickSquadCtrl.text
-                                    .split(RegExp(r'[,\n]+'))
-                                    .map((s) => s.trim())
-                                    .where((s) => s.isNotEmpty)
-                                    .map((name) => <String, dynamic>{
-                                          'name': name,
-                                          'role': 'All-Rounder',
-                                          'batting_style': 'Right-Handed',
-                                          'bowling_style': 'Right-Arm Medium',
-                                        })
-                                    .toList();
-                                final res = await SupabaseService.instance.registerTeam(
-                                  tournamentId: tid,
-                                  teamName: tNameCtrl.text.trim(),
-                                  captainName: cNameCtrl.text.trim(),
-                                  captainPhone: cPhoneCtrl.text.trim().isEmpty ? '0000000000' : cPhoneCtrl.text.trim(),
-                                  cityVillage: cityCtrl.text.trim().isEmpty ? 'Local Ground' : cityCtrl.text.trim(),
-                                  utrNumber: '',
-                                  amountPaid: int.tryParse(feeCtrl.text.trim()) ?? 0,
-                                  paymentMethod: 'cash',
-                                  logoUrl: logoUrl,
-                                  squad: quickSquad,
-                                );
-                                if (res.ok) {
-                                  final desiredShort = shortNameCtrl.text.trim().toUpperCase();
-                                  if (desiredShort.isNotEmpty) {
-                                    await SupabaseService.instance.createTeam(
-                                      name: tNameCtrl.text.trim(),
-                                      shortName: desiredShort,
-                                      city: cityCtrl.text.trim().isEmpty ? 'Local Ground' : cityCtrl.text.trim(),
-                                      logoUrl: logoUrl,
-                                    );
-                                  }
-                                  await _load(silent: true);
-                                  if (ctx.mounted) Navigator.pop(ctx);
-                                  _snack('Team "${tNameCtrl.text.trim()}" added directly by Host!');
-                                } else {
-                                  setD(() => saving = false);
-                                  _snack(res.error ?? 'Failed to add team');
-                                }
-                              },
-                        child: Text(saving ? 'Adding...' : 'Add Team'),
-                      ),
-                    ],
                   ),
                 ),
               );
@@ -1952,94 +1953,104 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                             String? logoUrl = t.logoUrl;
                             bool uploadingLogo = false;
                             bool saving = false;
-                            await showDialog<void>(
-                              context: context,
-                              builder: (ctx) => StatefulBuilder(
-                                builder: (ctx2, setD) => AlertDialog(
-                                  title: const Text('Edit Team', style: TextStyle(fontWeight: FontWeight.w900)),
-                                  content: SizedBox(
-                                    width: 340,
-                                    child: SingleChildScrollView(
-                                      child: Column(
-                                        mainAxisSize: MainAxisSize.min,
-                                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                                        children: [
-                                          TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Team Name *')),
-                                          const SizedBox(height: 10),
-                                          Row(
-                                            children: [
-                                              Expanded(
-                                                child: TextField(
-                                                  controller: shortCtrl,
-                                                  maxLength: 5,
-                                                  textCapitalization: TextCapitalization.characters,
-                                                  decoration: const InputDecoration(labelText: 'Short Name', counterText: ''),
+                            await Navigator.of(context).push<void>(
+                              MaterialPageRoute(
+                                builder: (ctx) => StatefulBuilder(
+                                  builder: (ctx2, setD) => Scaffold(
+                                    appBar: AppBar(
+                                      title: const Text('Edit Team', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+                                    ),
+                                    body: ListView(
+                                      padding: const EdgeInsets.all(16),
+                                      children: [
+                                        Card(
+                                          child: Padding(
+                                            padding: const EdgeInsets.all(16),
+                                            child: Column(
+                                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                                              children: [
+                                                TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Team Name *', hintText: 'Enter team name')),
+                                                const SizedBox(height: 10),
+                                                Row(
+                                                  children: [
+                                                    Expanded(
+                                                      child: TextField(
+                                                        controller: shortCtrl,
+                                                        maxLength: 5,
+                                                        textCapitalization: TextCapitalization.characters,
+                                                        decoration: const InputDecoration(labelText: 'Short Name', hintText: 'e.g. SPL', counterText: ''),
+                                                      ),
+                                                    ),
+                                                    const SizedBox(width: 10),
+                                                    OutlinedButton.icon(
+                                                      onPressed: uploadingLogo
+                                                          ? null
+                                                          : () async {
+                                                              final picked = await ImagePicker().pickImage(
+                                                                source: ImageSource.gallery,
+                                                                imageQuality: 70,
+                                                                maxWidth: 600,
+                                                              );
+                                                              if (picked == null) return;
+                                                              setD(() => uploadingLogo = true);
+                                                              final up = await SupabaseService.instance.uploadImage(
+                                                                fileName: 'team_logo_${DateTime.now().millisecondsSinceEpoch}.jpg',
+                                                                base64Data: base64Encode(await picked.readAsBytes()),
+                                                                folder: 'teams',
+                                                              );
+                                                              if (!ctx2.mounted) return;
+                                                              setD(() {
+                                                                uploadingLogo = false;
+                                                                if (up.ok && up.data != null) logoUrl = up.data;
+                                                              });
+                                                              if (!up.ok) _snack(up.error ?? 'Could not upload team logo');
+                                                            },
+                                                      icon: Icon(
+                                                        logoUrl != null && logoUrl!.isNotEmpty ? Icons.check_circle_rounded : Icons.image_outlined,
+                                                        size: 16,
+                                                        color: logoUrl != null && logoUrl!.isNotEmpty ? AppColors.emerald : null,
+                                                      ),
+                                                      label: Text(
+                                                        uploadingLogo ? 'Uploading...' : (logoUrl != null && logoUrl!.isNotEmpty ? 'Logo ✓' : 'Logo'),
+                                                        style: const TextStyle(fontSize: 12),
+                                                      ),
+                                                    ),
+                                                  ],
                                                 ),
-                                              ),
-                                              const SizedBox(width: 10),
-                                              OutlinedButton.icon(
-                                                onPressed: uploadingLogo
-                                                    ? null
-                                                    : () async {
-                                                        final picked = await ImagePicker().pickImage(
-                                                          source: ImageSource.gallery,
-                                                          imageQuality: 70,
-                                                          maxWidth: 600,
-                                                        );
-                                                        if (picked == null) return;
-                                                        setD(() => uploadingLogo = true);
-                                                        final up = await SupabaseService.instance.uploadImage(
-                                                          fileName: 'team_logo_${DateTime.now().millisecondsSinceEpoch}.jpg',
-                                                          base64Data: base64Encode(await picked.readAsBytes()),
-                                                          folder: 'teams',
-                                                        );
-                                                        if (!ctx2.mounted) return;
-                                                        setD(() {
-                                                          uploadingLogo = false;
-                                                          if (up.ok && up.data != null) logoUrl = up.data;
-                                                        });
-                                                        if (!up.ok) _snack(up.error ?? 'Could not upload team logo');
-                                                      },
-                                                icon: Icon(
-                                                  logoUrl != null && logoUrl!.isNotEmpty ? Icons.check_circle_rounded : Icons.image_outlined,
-                                                  size: 16,
-                                                  color: logoUrl != null && logoUrl!.isNotEmpty ? AppColors.emerald : null,
+                                                const SizedBox(height: 10),
+                                                TextField(controller: cityCtrl, decoration: const InputDecoration(labelText: 'City / Locality', hintText: 'Enter ground or city')),
+                                                const SizedBox(height: 16),
+                                                ElevatedButton(
+                                                  onPressed: saving || uploadingLogo
+                                                      ? null
+                                                      : () async {
+                                                          if (nameCtrl.text.trim().isEmpty) return;
+                                                          setD(() => saving = true);
+                                                          final res = await SupabaseService.instance.updateTeam(t.id, {
+                                                            'name': nameCtrl.text.trim(),
+                                                            if (shortCtrl.text.trim().isNotEmpty) 'short_name': shortCtrl.text.trim().toUpperCase(),
+                                                            'city': cityCtrl.text.trim(),
+                                                            if (logoUrl != null && logoUrl!.isNotEmpty) 'logo_url': logoUrl,
+                                                          });
+                                                          if (!ctx.mounted) return;
+                                                          if (res.ok) {
+                                                            Navigator.pop(ctx);
+                                                            _snack('Team updated.');
+                                                            _load(silent: true);
+                                                          } else {
+                                                            setD(() => saving = false);
+                                                            _snack(res.error ?? 'Could not update team.');
+                                                          }
+                                                        },
+                                                  child: Text(saving ? 'Saving...' : 'Save Changes'),
                                                 ),
-                                                label: Text(
-                                                  uploadingLogo ? 'Uploading...' : (logoUrl != null && logoUrl!.isNotEmpty ? 'Logo ✓' : 'Logo'),
-                                                  style: const TextStyle(fontSize: 12),
-                                                ),
-                                              ),
-                                            ],
+                                              ],
+                                            ),
                                           ),
-                                          const SizedBox(height: 10),
-                                          TextField(controller: cityCtrl, decoration: const InputDecoration(labelText: 'City / Locality')),
-                                        ],
-                                      ),
+                                        ),
+                                      ],
                                     ),
                                   ),
-                                  actions: [
-                                    TextButton(onPressed: saving ? null : () => Navigator.pop(ctx), child: const Text('Cancel')),
-                                    ElevatedButton(
-                                      onPressed: saving || uploadingLogo
-                                          ? null
-                                          : () async {
-                                              if (nameCtrl.text.trim().isEmpty) return;
-                                              setD(() => saving = true);
-                                              final res = await SupabaseService.instance.updateTeam(t.id, {
-                                                'name': nameCtrl.text.trim(),
-                                                if (shortCtrl.text.trim().isNotEmpty) 'short_name': shortCtrl.text.trim().toUpperCase(),
-                                                'city': cityCtrl.text.trim(),
-                                                if (logoUrl != null && logoUrl!.isNotEmpty) 'logo_url': logoUrl,
-                                              });
-                                              if (!ctx.mounted) return;
-                                              Navigator.pop(ctx);
-                                              _snack(res.ok ? 'Team updated.' : (res.error ?? 'Could not update team.'));
-                                              if (res.ok) _load(silent: true);
-                                            },
-                                      child: Text(saving ? 'Saving...' : 'Save'),
-                                    ),
-                                  ],
                                 ),
                               ),
                             );

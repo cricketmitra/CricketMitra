@@ -343,7 +343,7 @@ export default function BroadcastOverlayTicker({
           </div>
         </div>
         <div
-          className={`px-4 py-1 text-white text-[10px] font-black tracking-wider flex items-center justify-between ${
+          className={`px-4 py-1 text-white text-[10px] font-black tracking-wider flex items-center justify-between gap-3 flex-wrap ${
             overlayTheme === 'gold'
               ? 'bg-amber-600'
               : overlayTheme === 'neon'
@@ -351,9 +351,23 @@ export default function BroadcastOverlayTicker({
               : 'bg-[#16A36A]'
           }`}
         >
-          <div className="flex items-center gap-2">
-
+          <div className="flex items-center gap-3 flex-wrap">
             <span>CRICKETMITRA LIVE OVERLAY</span>
+            {snapshot.partnership && (snapshot.partnership.runs > 0 || snapshot.partnership.balls > 0) ? (
+              <span className="bg-black/25 px-2 py-0.5 rounded">
+                P&apos;SHIP {snapshot.partnership.runs} ({snapshot.partnership.balls})
+              </span>
+            ) : null}
+            {typeof (snapshot as any)?.extras_total === 'number' && (snapshot as any).extras_total > 0 ? (
+              <span className="bg-black/25 px-2 py-0.5 rounded">
+                EXT {(snapshot as any).extras_total}
+              </span>
+            ) : null}
+            {(snapshot as any)?.last_wicket ? (
+              <span className="bg-red-700/80 px-2 py-0.5 rounded truncate max-w-[260px]">
+                LAST WKT: {(snapshot as any).last_wicket}
+              </span>
+            ) : null}
           </div>
           <div className="flex items-center gap-2">
             {!isTransparentMode && (['green', 'gold', 'neon'] as const).map((t) => (

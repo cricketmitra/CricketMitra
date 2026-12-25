@@ -60,6 +60,10 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
   int _bowlerBalls = 0;
   int _bowlerRuns = 0;
   int _bowlerWickets = 0;
+  int _partnershipRuns = 0;
+  int _partnershipBalls = 0;
+  int _extrasTotal = 0;
+  String _lastWicketText = '';
   bool _isFreeHit = false;
   final Set<String> _dismissedBatters = {};
   final Map<String, Map<String, int>> _bowlerStats = {};
@@ -1038,6 +1042,10 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
         'bBalls': _bowlerBalls,
         'bRuns': _bowlerRuns,
         'bWkts': _bowlerWickets,
+        'pRuns': _partnershipRuns,
+        'pBalls': _partnershipBalls,
+        'extrasTotal': _extrasTotal,
+        'lastWicket': _lastWicketText,
         'isFreeHit': _isFreeHit,
         'needsNewBowler': _needsNewBowler,
         'needsNewBatter': _needsNewBatter,
@@ -1131,6 +1139,10 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
             _bowlerBalls = int.tryParse('${saved['bBalls'] ?? 0}') ?? 0;
             _bowlerRuns = int.tryParse('${saved['bRuns'] ?? 0}') ?? 0;
             _bowlerWickets = int.tryParse('${saved['bWkts'] ?? 0}') ?? 0;
+            _partnershipRuns = int.tryParse('${saved['pRuns'] ?? 0}') ?? 0;
+            _partnershipBalls = int.tryParse('${saved['pBalls'] ?? 0}') ?? 0;
+            _extrasTotal = int.tryParse('${saved['extrasTotal'] ?? 0}') ?? 0;
+            _lastWicketText = (saved['lastWicket'] ?? '').toString();
             _isFreeHit = saved['isFreeHit'] == true;
             _needsNewBowler = saved['needsNewBowler'] == true;
             _needsNewBatter = saved['needsNewBatter'] == true;
@@ -1218,6 +1230,10 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       _wickets = m.wickets;
       _balls = m.balls;
       _recentBalls.clear();
+                _partnershipRuns = 0;
+                _partnershipBalls = 0;
+                _extrasTotal = 0;
+                _lastWicketText = '';
       _history.clear();
       _pendingEventRetry = null;
       _hasOfflinePending = false;
@@ -1409,6 +1425,10 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       'bBalls': _bowlerBalls,
       'bRuns': _bowlerRuns,
       'bWkts': _bowlerWickets,
+      'pRuns': _partnershipRuns,
+      'pBalls': _partnershipBalls,
+      'extrasTotal': _extrasTotal,
+      'lastWicket': _lastWicketText,
       'freeHit': _isFreeHit,
       'recent': List<String>.from(_recentBalls),
     });
@@ -1431,10 +1451,15 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
 
     setState(() {
       _runs += addRuns;
+      _partnershipRuns += addRuns;
+      if (isExtra) {
+        _extrasTotal += addRuns;
+      }
       if (isLegal) {
         _balls += 1;
         _bowlerBalls += 1;
         _strikerBalls += 1;
+        _partnershipBalls += 1;
       }
       if (!isExtra) {
         final prevRuns = _strikerRuns;
@@ -1484,6 +1509,9 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       if (isWicket && _wickets < 10) {
         _wickets += 1;
         _bowlerWickets += 1;
+        _lastWicketText = '$sNameBefore $_strikerRuns($_strikerBalls) • $_runs/$_wickets';
+        _partnershipRuns = 0;
+        _partnershipBalls = 0;
       }
       if (extraType == 'no_ball') {
         _isFreeHit = true;
@@ -1682,6 +1710,10 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                 _bowlerWickets = 0;
                 _isFreeHit = false;
                 _recentBalls.clear();
+                _partnershipRuns = 0;
+                _partnershipBalls = 0;
+                _extrasTotal = 0;
+                _lastWicketText = '';
                 _dismissedBatters.clear();
                 _bowlerStats.clear();
                 _battingCard.clear();
@@ -1741,6 +1773,10 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                   _bowlerRuns = 0;
                   _bowlerWickets = 0;
                   _recentBalls.clear();
+                _partnershipRuns = 0;
+                _partnershipBalls = 0;
+                _extrasTotal = 0;
+                _lastWicketText = '';
                   _dismissedBatters.clear();
                   _bowlerStats.clear();
                   _strikerCtrl.text = '';
@@ -1892,6 +1928,10 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       _bowlerBalls = (prev['bBalls'] as int?) ?? 0;
       _bowlerRuns = (prev['bRuns'] as int?) ?? 0;
       _bowlerWickets = (prev['bWkts'] as int?) ?? 0;
+      _partnershipRuns = (prev['pRuns'] as int?) ?? 0;
+      _partnershipBalls = (prev['pBalls'] as int?) ?? 0;
+      _extrasTotal = (prev['extrasTotal'] as int?) ?? 0;
+      _lastWicketText = (prev['lastWicket'] as String?) ?? '';
       _isFreeHit = (prev['freeHit'] as bool?) ?? false;
       _needsNewBowler = false;
       _needsNewBatter = false;
@@ -1947,6 +1987,10 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       bowlerWickets: _bowlerWickets,
       bowlerBalls: _bowlerBalls,
       isFreeHit: _isFreeHit,
+      partnershipRuns: _partnershipRuns,
+      partnershipBalls: _partnershipBalls,
+      extrasTotal: _extrasTotal,
+      lastWicket: _lastWicketText,
       battingCard: _battingCard,
       bowlingCard: _bowlerStats.entries
           .map((e) => {
@@ -3674,6 +3718,10 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                     _bowlerWickets = 0;
                     _isFreeHit = false;
                     _recentBalls.clear();
+                _partnershipRuns = 0;
+                _partnershipBalls = 0;
+                _extrasTotal = 0;
+                _lastWicketText = '';
                     _history.clear();
                     _dismissedBatters.clear();
                     _bowlerStats.clear();
@@ -3754,6 +3802,10 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                         _bowlerWickets = 0;
                         _isFreeHit = false;
                         _recentBalls.clear();
+                _partnershipRuns = 0;
+                _partnershipBalls = 0;
+                _extrasTotal = 0;
+                _lastWicketText = '';
                         _dismissedBatters.clear();
                         _bowlerStats.clear();
                         _strikerCtrl.text = '';

@@ -482,149 +482,152 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
     String selectedStatus = existing != null && statuses.contains(existing.status) ? existing.status : 'active';
     bool saving = false;
 
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx2, setD) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-          title: Text(
-            existing == null ? 'Add User Account' : 'Edit User Account',
-            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
-          ),
-          content: SizedBox(
-            width: 340,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextField(
-                    controller: nameCtrl,
-                    decoration: const InputDecoration(labelText: 'Full Name *', border: OutlineInputBorder(), isDense: true),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: usernameCtrl,
-                    keyboardType: TextInputType.emailAddress,
-                    decoration: const InputDecoration(
-                      labelText: 'Email / Username *',
-                      border: OutlineInputBorder(),
-                      isDense: true,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: phoneCtrl,
-                    keyboardType: TextInputType.phone,
-                    decoration: const InputDecoration(labelText: 'Phone Number', border: OutlineInputBorder(), isDense: true),
-                  ),
-                  const SizedBox(height: 10),
-                  DropdownButtonFormField<String>(
-                    initialValue: selectedRole,
-                    decoration: const InputDecoration(labelText: 'Role *', border: OutlineInputBorder(), isDense: true),
-                    items: const [
-                      DropdownMenuItem(value: 'organizer', child: Text('Organizer')),
-                      DropdownMenuItem(value: 'team_manager', child: Text('Captain / Team Manager')),
-                      DropdownMenuItem(value: 'scorer', child: Text('Scorer')),
-                      DropdownMenuItem(value: 'player', child: Text('Player')),
-                    ],
-                    onChanged: (v) {
-                      if (v != null) setD(() => selectedRole = v);
-                    },
-                  ),
-                  if (existing != null) ...[
-                    const SizedBox(height: 10),
-                    DropdownButtonFormField<String>(
-                      initialValue: selectedStatus,
-                      decoration: const InputDecoration(labelText: 'Status', border: OutlineInputBorder(), isDense: true),
-                      items: const [
-                        DropdownMenuItem(value: 'active', child: Text('Active')),
-                        DropdownMenuItem(value: 'disabled', child: Text('Disabled')),
-                        DropdownMenuItem(value: 'suspended', child: Text('Suspended')),
-                      ],
-                      onChanged: (v) {
-                        if (v != null) setD(() => selectedStatus = v);
-                      },
-                    ),
-                  ],
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: tournamentCtrl,
-                    decoration: const InputDecoration(labelText: 'Tournament Name (Optional)', border: OutlineInputBorder(), isDense: true),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: assignedMatchCtrl,
-                    decoration: const InputDecoration(labelText: 'Assigned Match / Label (Optional)', border: OutlineInputBorder(), isDense: true),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: passwordCtrl,
-                    obscureText: true,
-                    decoration: InputDecoration(
-                      labelText: existing == null ? 'Password * (min 8 chars)' : 'New Password (optional)',
-                      border: const OutlineInputBorder(),
-                      isDense: true,
-                    ),
-                  ),
-                ],
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx2, setD) => Scaffold(
+            appBar: AppBar(
+              title: Text(
+                existing == null ? 'Add User Account' : 'Edit User Account',
+                style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
               ),
             ),
-          ),
-          actions: [
-            TextButton(onPressed: saving ? null : () => Navigator.pop(ctx), child: const Text('Cancel')),
-            ElevatedButton(
-              onPressed: saving
-                  ? null
-                  : () async {
-                      final name = nameCtrl.text.trim();
-                      final username = usernameCtrl.text.trim().toLowerCase();
-                      final pass = passwordCtrl.text;
-                      if (name.isEmpty || username.isEmpty) {
-                        _snack('Name and Email/Username are required.');
-                        return;
-                      }
-                      if (existing == null && pass.length < 8) {
-                        _snack('Password must be at least 8 characters.');
-                        return;
-                      }
-                      if (existing != null && pass.isNotEmpty && pass.length < 8) {
-                        _snack('New password must be at least 8 characters.');
-                        return;
-                      }
-                      setD(() => saving = true);
-                      final res = existing == null
-                          ? await SupabaseService.instance.createManagedAccount(
-                              name: name,
-                              username: username,
-                              password: pass,
-                              role: selectedRole,
-                              phone: phoneCtrl.text.trim(),
-                              tournamentName: tournamentCtrl.text.trim(),
-                              assignedMatch: assignedMatchCtrl.text.trim(),
-                            )
-                          : await SupabaseService.instance.updateAccountDetails(existing.id, {
-                              'name': name,
-                              'username': username,
-                              'phone': phoneCtrl.text.trim(),
-                              'role': selectedRole,
-                              'status': selectedStatus,
-                              'tournamentName': tournamentCtrl.text.trim(),
-                              'assignedMatch': assignedMatchCtrl.text.trim(),
-                              if (pass.isNotEmpty) 'newPassword': pass,
-                            });
-                      if (!ctx.mounted) return;
-                      if (res.ok) {
-                        Navigator.pop(ctx);
-                        _snack(existing == null ? 'User account created.' : 'User account updated.');
-                        _load();
-                      } else {
-                        setD(() => saving = false);
-                        _snack(res.error ?? 'Could not save user account.');
-                      }
-                    },
-              child: Text(saving ? 'Saving...' : 'Save'),
+            body: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        TextField(
+                          controller: nameCtrl,
+                          decoration: const InputDecoration(labelText: 'Full Name *', hintText: 'Enter full name'),
+                        ),
+                        const SizedBox(height: 10),
+                        TextField(
+                          controller: usernameCtrl,
+                          keyboardType: TextInputType.emailAddress,
+                          decoration: const InputDecoration(
+                            labelText: 'Email / Username *',
+                            hintText: 'user@example.com',
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        TextField(
+                          controller: phoneCtrl,
+                          keyboardType: TextInputType.phone,
+                          decoration: const InputDecoration(labelText: 'Phone Number', hintText: '10-digit mobile number'),
+                        ),
+                        const SizedBox(height: 10),
+                        DropdownButtonFormField<String>(
+                          initialValue: selectedRole,
+                          decoration: const InputDecoration(labelText: 'Role *'),
+                          items: const [
+                            DropdownMenuItem(value: 'organizer', child: Text('Organizer')),
+                            DropdownMenuItem(value: 'team_manager', child: Text('Captain / Team Manager')),
+                            DropdownMenuItem(value: 'scorer', child: Text('Scorer')),
+                            DropdownMenuItem(value: 'player', child: Text('Player')),
+                          ],
+                          onChanged: (v) {
+                            if (v != null) setD(() => selectedRole = v);
+                          },
+                        ),
+                        if (existing != null) ...[
+                          const SizedBox(height: 10),
+                          DropdownButtonFormField<String>(
+                            initialValue: selectedStatus,
+                            decoration: const InputDecoration(labelText: 'Status'),
+                            items: const [
+                              DropdownMenuItem(value: 'active', child: Text('Active')),
+                              DropdownMenuItem(value: 'disabled', child: Text('Disabled')),
+                              DropdownMenuItem(value: 'suspended', child: Text('Suspended')),
+                            ],
+                            onChanged: (v) {
+                              if (v != null) setD(() => selectedStatus = v);
+                            },
+                          ),
+                        ],
+                        const SizedBox(height: 10),
+                        TextField(
+                          controller: tournamentCtrl,
+                          decoration: const InputDecoration(labelText: 'Tournament Name (Optional)'),
+                        ),
+                        const SizedBox(height: 10),
+                        TextField(
+                          controller: assignedMatchCtrl,
+                          decoration: const InputDecoration(labelText: 'Assigned Match / Label (Optional)'),
+                        ),
+                        const SizedBox(height: 10),
+                        TextField(
+                          controller: passwordCtrl,
+                          obscureText: true,
+                          decoration: InputDecoration(
+                            labelText: existing == null ? 'Password * (min 8 chars)' : 'New Password (optional)',
+                            hintText: 'Min 8 characters',
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        ElevatedButton(
+                          onPressed: saving
+                              ? null
+                              : () async {
+                                  final name = nameCtrl.text.trim();
+                                  final username = usernameCtrl.text.trim().toLowerCase();
+                                  final pass = passwordCtrl.text;
+                                  if (name.isEmpty || username.isEmpty) {
+                                    _snack('Name and Email/Username are required.');
+                                    return;
+                                  }
+                                  if (existing == null && pass.length < 8) {
+                                    _snack('Password must be at least 8 characters.');
+                                    return;
+                                  }
+                                  if (existing != null && pass.isNotEmpty && pass.length < 8) {
+                                    _snack('New password must be at least 8 characters.');
+                                    return;
+                                  }
+                                  setD(() => saving = true);
+                                  final res = existing == null
+                                      ? await SupabaseService.instance.createManagedAccount(
+                                          name: name,
+                                          username: username,
+                                          password: pass,
+                                          role: selectedRole,
+                                          phone: phoneCtrl.text.trim(),
+                                          tournamentName: tournamentCtrl.text.trim(),
+                                          assignedMatch: assignedMatchCtrl.text.trim(),
+                                        )
+                                      : await SupabaseService.instance.updateAccountDetails(existing.id, {
+                                          'name': name,
+                                          'username': username,
+                                          'phone': phoneCtrl.text.trim(),
+                                          'role': selectedRole,
+                                          'status': selectedStatus,
+                                          'tournamentName': tournamentCtrl.text.trim(),
+                                          'assignedMatch': assignedMatchCtrl.text.trim(),
+                                          if (pass.isNotEmpty) 'newPassword': pass,
+                                        });
+                                  if (!ctx.mounted) return;
+                                  if (res.ok) {
+                                    Navigator.pop(ctx);
+                                    _snack(existing == null ? 'User account created.' : 'User account updated.');
+                                    _load();
+                                  } else {
+                                    setD(() => saving = false);
+                                    _snack(res.error ?? 'Could not save user account.');
+                                  }
+                                },
+                          child: Text(saving ? 'Saving...' : (existing == null ? 'Create Account' : 'Save Changes')),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -651,123 +654,128 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
     String status = existing != null && ['active', 'inactive'].contains(existing.status) ? existing.status : 'active';
     bool saving = false;
 
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx2, setD) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-          title: Text(
-            existing == null ? 'Add Player' : 'Edit Player',
-            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
-          ),
-          content: SizedBox(
-            width: 340,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextField(
-                    controller: nameCtrl,
-                    decoration: const InputDecoration(labelText: 'Full Name *', border: OutlineInputBorder(), isDense: true),
-                  ),
-                  const SizedBox(height: 10),
-                  DropdownButtonFormField<String>(
-                    initialValue: role,
-                    decoration: const InputDecoration(labelText: 'Playing Role', border: OutlineInputBorder(), isDense: true),
-                    items: playingRoles.map((r) => DropdownMenuItem(value: r, child: Text(r))).toList(),
-                    onChanged: (v) {
-                      if (v != null) setD(() => role = v);
-                    },
-                  ),
-                  const SizedBox(height: 10),
-                  DropdownButtonFormField<String>(
-                    initialValue: batStyle,
-                    decoration: const InputDecoration(labelText: 'Batting Style', border: OutlineInputBorder(), isDense: true),
-                    items: battingStyles.map((r) => DropdownMenuItem(value: r, child: Text(r))).toList(),
-                    onChanged: (v) {
-                      if (v != null) setD(() => batStyle = v);
-                    },
-                  ),
-                  const SizedBox(height: 10),
-                  DropdownButtonFormField<String>(
-                    initialValue: bowlStyle,
-                    decoration: const InputDecoration(labelText: 'Bowling Style', border: OutlineInputBorder(), isDense: true),
-                    items: bowlingStyles.map((r) => DropdownMenuItem(value: r, child: Text(r))).toList(),
-                    onChanged: (v) {
-                      if (v != null) setD(() => bowlStyle = v);
-                    },
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: cityCtrl,
-                    decoration: const InputDecoration(labelText: 'City / Locality', border: OutlineInputBorder(), isDense: true),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: phoneCtrl,
-                    keyboardType: TextInputType.phone,
-                    decoration: const InputDecoration(labelText: 'Phone Number', border: OutlineInputBorder(), isDense: true),
-                  ),
-                  const SizedBox(height: 10),
-                  DropdownButtonFormField<String>(
-                    initialValue: status,
-                    decoration: const InputDecoration(labelText: 'Status', border: OutlineInputBorder(), isDense: true),
-                    items: const [
-                      DropdownMenuItem(value: 'active', child: Text('Active')),
-                      DropdownMenuItem(value: 'inactive', child: Text('Inactive')),
-                    ],
-                    onChanged: (v) {
-                      if (v != null) setD(() => status = v);
-                    },
-                  ),
-                ],
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx2, setD) => Scaffold(
+            appBar: AppBar(
+              title: Text(
+                existing == null ? 'Add Player' : 'Edit Player',
+                style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
               ),
             ),
-          ),
-          actions: [
-            TextButton(onPressed: saving ? null : () => Navigator.pop(ctx), child: const Text('Cancel')),
-            ElevatedButton(
-              onPressed: saving
-                  ? null
-                  : () async {
-                      final fullName = nameCtrl.text.trim();
-                      if (fullName.isEmpty) {
-                        _snack('Player name is required.');
-                        return;
-                      }
-                      setD(() => saving = true);
-                      final res = existing == null
-                          ? await SupabaseService.instance.createPlayer(
-                              fullName: fullName,
-                              playingRole: role,
-                              battingStyle: batStyle,
-                              bowlingStyle: bowlStyle,
-                              city: cityCtrl.text.trim(),
-                              phone: phoneCtrl.text.trim(),
-                              status: status,
-                            )
-                          : await SupabaseService.instance.updatePlayer(existing.id, {
-                              'full_name': fullName,
-                              'playing_role': role,
-                              'batting_style': batStyle,
-                              'bowling_style': bowlStyle,
-                              'city': cityCtrl.text.trim(),
-                              'phone': phoneCtrl.text.trim(),
-                              'status': status,
-                            });
-                      if (!ctx.mounted) return;
-                      if (res.ok) {
-                        Navigator.pop(ctx);
-                        _snack(existing == null ? 'Player added.' : 'Player updated.');
-                        _load();
-                      } else {
-                        setD(() => saving = false);
-                        _snack(res.error ?? 'Could not save player.');
-                      }
-                    },
-              child: Text(saving ? 'Saving...' : 'Save'),
+            body: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        TextField(
+                          controller: nameCtrl,
+                          decoration: const InputDecoration(labelText: 'Full Name *', hintText: 'Enter player name'),
+                        ),
+                        const SizedBox(height: 10),
+                        DropdownButtonFormField<String>(
+                          initialValue: role,
+                          decoration: const InputDecoration(labelText: 'Playing Role'),
+                          items: playingRoles.map((r) => DropdownMenuItem(value: r, child: Text(r))).toList(),
+                          onChanged: (v) {
+                            if (v != null) setD(() => role = v);
+                          },
+                        ),
+                        const SizedBox(height: 10),
+                        DropdownButtonFormField<String>(
+                          initialValue: batStyle,
+                          decoration: const InputDecoration(labelText: 'Batting Style'),
+                          items: battingStyles.map((r) => DropdownMenuItem(value: r, child: Text(r))).toList(),
+                          onChanged: (v) {
+                            if (v != null) setD(() => batStyle = v);
+                          },
+                        ),
+                        const SizedBox(height: 10),
+                        DropdownButtonFormField<String>(
+                          initialValue: bowlStyle,
+                          decoration: const InputDecoration(labelText: 'Bowling Style'),
+                          items: bowlingStyles.map((r) => DropdownMenuItem(value: r, child: Text(r))).toList(),
+                          onChanged: (v) {
+                            if (v != null) setD(() => bowlStyle = v);
+                          },
+                        ),
+                        const SizedBox(height: 10),
+                        TextField(
+                          controller: cityCtrl,
+                          decoration: const InputDecoration(labelText: 'City / Locality', hintText: 'Enter city or ground'),
+                        ),
+                        const SizedBox(height: 10),
+                        TextField(
+                          controller: phoneCtrl,
+                          keyboardType: TextInputType.phone,
+                          decoration: const InputDecoration(labelText: 'Phone Number', hintText: '10-digit mobile number'),
+                        ),
+                        const SizedBox(height: 10),
+                        DropdownButtonFormField<String>(
+                          initialValue: status,
+                          decoration: const InputDecoration(labelText: 'Status'),
+                          items: const [
+                            DropdownMenuItem(value: 'active', child: Text('Active')),
+                            DropdownMenuItem(value: 'inactive', child: Text('Inactive')),
+                          ],
+                          onChanged: (v) {
+                            if (v != null) setD(() => status = v);
+                          },
+                        ),
+                        const SizedBox(height: 16),
+                        ElevatedButton(
+                          onPressed: saving
+                              ? null
+                              : () async {
+                                  final fullName = nameCtrl.text.trim();
+                                  if (fullName.isEmpty) {
+                                    _snack('Player name is required.');
+                                    return;
+                                  }
+                                  setD(() => saving = true);
+                                  final res = existing == null
+                                      ? await SupabaseService.instance.createPlayer(
+                                          fullName: fullName,
+                                          playingRole: role,
+                                          battingStyle: batStyle,
+                                          bowlingStyle: bowlStyle,
+                                          city: cityCtrl.text.trim(),
+                                          phone: phoneCtrl.text.trim(),
+                                          status: status,
+                                        )
+                                      : await SupabaseService.instance.updatePlayer(existing.id, {
+                                          'full_name': fullName,
+                                          'playing_role': role,
+                                          'batting_style': batStyle,
+                                          'bowling_style': bowlStyle,
+                                          'city': cityCtrl.text.trim(),
+                                          'phone': phoneCtrl.text.trim(),
+                                          'status': status,
+                                        });
+                                  if (!ctx.mounted) return;
+                                  if (res.ok) {
+                                    Navigator.pop(ctx);
+                                    _snack(existing == null ? 'Player added.' : 'Player updated.');
+                                    _load();
+                                  } else {
+                                    setD(() => saving = false);
+                                    _snack(res.error ?? 'Could not save player.');
+                                  }
+                                },
+                          child: Text(saving ? 'Saving...' : (existing == null ? 'Add Player' : 'Save Changes')),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
