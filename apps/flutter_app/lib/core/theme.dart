@@ -49,8 +49,44 @@ Color adaptiveCardSurface(BuildContext context) {
 
 Color adaptiveBorder(BuildContext context) {
   return Theme.of(context).brightness == Brightness.dark
-      ? const Color(0xFF1E4438)
+      ? const Color(0xFF234B3E)
       : AppColors.border;
+}
+
+Color adaptiveEmeraldBg(BuildContext context) {
+  return Theme.of(context).brightness == Brightness.dark
+      ? const Color(0xFF113227)
+      : AppColors.emeraldLight;
+}
+
+Color adaptiveEmeraldFg(BuildContext context) {
+  return Theme.of(context).brightness == Brightness.dark
+      ? const Color(0xFF6EE7B7)
+      : AppColors.emeraldDark;
+}
+
+Color adaptiveWarningBg(BuildContext context) {
+  return Theme.of(context).brightness == Brightness.dark
+      ? const Color(0xFF3B2A0C)
+      : const Color(0xFFFEF3C7);
+}
+
+Color adaptiveWarningFg(BuildContext context) {
+  return Theme.of(context).brightness == Brightness.dark
+      ? const Color(0xFFFCD34D)
+      : const Color(0xFF92400E);
+}
+
+Color adaptiveDangerBg(BuildContext context) {
+  return Theme.of(context).brightness == Brightness.dark
+      ? const Color(0xFF3A1618)
+      : const Color(0xFFFEE2E2);
+}
+
+Color adaptiveDangerFg(BuildContext context) {
+  return Theme.of(context).brightness == Brightness.dark
+      ? const Color(0xFFFCA5A5)
+      : AppColors.danger;
 }
 
 Future<bool> showConfirmDialog(
@@ -346,53 +382,53 @@ ThemeData buildCricketMitraDarkTheme() {
       secondary: AppColors.gold,
       surface: const Color(0xFF0E241C),
     ),
-    scaffoldBackgroundColor: const Color(0xFF07140F),
-    dividerColor: const Color(0xFF1E4438),
+    scaffoldBackgroundColor: const Color(0xFF07120E),
+    dividerColor: const Color(0xFF234B3E),
     textTheme: ThemeData.dark().textTheme.apply(
-      bodyColor: const Color(0xFFE5EFEA),
+      bodyColor: const Color(0xFFEAF3EF),
       displayColor: Colors.white,
     ),
     dropdownMenuTheme: const DropdownMenuThemeData(
       menuStyle: MenuStyle(
-        backgroundColor: WidgetStatePropertyAll(Color(0xFF0E241C)),
+        backgroundColor: WidgetStatePropertyAll(Color(0xFF10241D)),
       ),
     ),
     popupMenuTheme: const PopupMenuThemeData(
-      color: Color(0xFF0E241C),
+      color: Color(0xFF10241D),
       textStyle: TextStyle(color: Colors.white),
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: const Color(0xFF102D24),
+      backgroundColor: const Color(0xFF14352A),
       contentTextStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
     ),
     bottomSheetTheme: const BottomSheetThemeData(
-      backgroundColor: Color(0xFF0E241C),
+      backgroundColor: Color(0xFF10241D),
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
     ),
     dialogTheme: DialogThemeData(
-      backgroundColor: const Color(0xFF0E241C),
+      backgroundColor: const Color(0xFF10241D),
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       titleTextStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 17, letterSpacing: -0.2),
-      contentTextStyle: const TextStyle(color: Color(0xFFD5E3DD), fontSize: 13, height: 1.45),
+      contentTextStyle: const TextStyle(color: Color(0xFFDCEAE4), fontSize: 13, height: 1.45),
     ),
     listTileTheme: const ListTileThemeData(
       textColor: Colors.white,
       iconColor: AppColors.gold,
     ),
     chipTheme: ChipThemeData(
-      backgroundColor: const Color(0xFF102D24),
+      backgroundColor: const Color(0xFF132C24),
       selectedColor: AppColors.emerald,
       labelStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12),
-      side: const BorderSide(color: Color(0xFF1E4438)),
+      side: const BorderSide(color: Color(0xFF234B3E)),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
     ),
     appBarTheme: const AppBarTheme(
-      backgroundColor: Color(0xFF091A13),
+      backgroundColor: Color(0xFF0A1B15),
       foregroundColor: Colors.white,
       elevation: 0,
       scrolledUnderElevation: 0,
@@ -400,32 +436,32 @@ ThemeData buildCricketMitraDarkTheme() {
       titleTextStyle: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 18, letterSpacing: -0.2),
     ),
     cardTheme: CardThemeData(
-      color: const Color(0xFF0E241C),
+      color: const Color(0xFF10241D),
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
-        side: const BorderSide(color: Color(0xFF1E4438)),
+        side: const BorderSide(color: Color(0xFF234B3E)),
       ),
       margin: EdgeInsets.zero,
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: const Color(0xFF102D24),
-      labelStyle: const TextStyle(color: Color(0xFFA7B8B1), fontWeight: FontWeight.w600, fontSize: 13),
-      floatingLabelStyle: const TextStyle(color: AppColors.gold, fontWeight: FontWeight.w700, fontSize: 13),
-      hintStyle: const TextStyle(color: Color(0xFF7D948B), fontSize: 13),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      fillColor: const Color(0xFF091813),
+      labelStyle: const TextStyle(color: Color(0xFFB7C9C2), fontWeight: FontWeight.w600, fontSize: 13),
+      floatingLabelStyle: const TextStyle(color: Color(0xFF6EE7B7), fontWeight: FontWeight.w700, fontSize: 12.5),
+      hintStyle: const TextStyle(color: Color(0xFF708980), fontSize: 13),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Color(0xFF1E4438)),
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Color(0xFF234B3E)),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Color(0xFF1E4438)),
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Color(0xFF234B3E)),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: AppColors.gold, width: 1.8),
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: AppColors.emerald, width: 1.6),
       ),
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(

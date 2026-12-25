@@ -558,8 +558,16 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
       _targetRuns = tVal > 0 ? tVal : null;
       final rb = raw['recent_balls'];
       if (rb is List && rb.isNotEmpty) {
-        // _recentBalls is stored newest-first via insert(0, tag); take newest 6 and display chronologically.
-        _recentBallsText = rb.take(6).toList().reversed.map((e) => e.toString().replaceAll('0', '•')).join(' ');
+        final isAsc = raw['recent_balls_order']?.toString() == 'asc';
+        final lastSix = isAsc
+            ? (rb.length > 6 ? rb.sublist(rb.length - 6) : rb)
+            : rb.take(6).toList().reversed.toList();
+        _recentBallsText = lastSix
+            .map((e) {
+              final s = e.toString().trim();
+              return s == '0' ? '•' : s;
+            })
+            .join(' ');
       }
       await _pushScoreToBurnIn();
     } finally {

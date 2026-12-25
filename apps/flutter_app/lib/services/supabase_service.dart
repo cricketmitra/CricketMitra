@@ -1578,7 +1578,8 @@ class SupabaseService {
             'economy': bowlerBalls > 0 ? double.parse(((bowlerRuns * 6) / bowlerBalls).toStringAsFixed(2)) : crr,
           },
           'partnership': {'runs': runs, 'balls': balls},
-          'recent_balls': recentBalls,
+          'recent_balls': recentBalls.reversed.toList(),
+          'recent_balls_order': 'asc',
           'status': 'in_progress',
           'last_updated': DateTime.now().toIso8601String(),
         },
@@ -1743,6 +1744,69 @@ class SupabaseService {
     }
   }
 
+  Future<ActionResult<bool>> createPlayer({
+    required String fullName,
+    String playingRole = 'All-Rounder',
+    String battingStyle = 'Right-Handed',
+    String bowlingStyle = 'Right-Arm Medium',
+    String city = '',
+    String phone = '',
+    String status = 'active',
+  }) async {
+    final cleanName = fullName.trim();
+    if (cleanName.isEmpty) {
+      return const ActionResult(ok: false, error: 'Player name is required.');
+    }
+    final slugBase = cleanName
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
+        .replaceAll(RegExp(r'^-+|-+$'), '');
+    final slug = '${slugBase.isEmpty ? 'player' : slugBase}-${DateTime.now().millisecondsSinceEpoch % 100000}';
+    try {
+      final res = await _apiPost('/api/entities/manage', {
+        'entity': 'players',
+        'action': 'create',
+        'payload': {
+          'full_name': cleanName,
+          'slug': slug,
+          'playing_role': playingRole.trim().isEmpty ? 'All-Rounder' : playingRole.trim(),
+          'batting_style': battingStyle.trim().isEmpty ? 'Right-Handed' : battingStyle.trim(),
+          'bowling_style': bowlingStyle.trim().isEmpty ? 'Right-Arm Medium' : bowlingStyle.trim(),
+          'city': city.trim(),
+          'phone': phone.trim(),
+          'status': status.trim().isEmpty ? 'active' : status.trim(),
+        },
+      });
+      final ok = res.statusCode < 300;
+      return ActionResult(
+        ok: ok,
+        data: ok,
+        error: ok ? null : _apiError(res, 'Could not create player.'),
+      );
+    } catch (_) {
+      return const ActionResult(ok: false, error: 'Network error. Please try again.');
+    }
+  }
+
+  Future<ActionResult<bool>> updatePlayer(String id, Map<String, dynamic> updates) async {
+    try {
+      final res = await _apiPost('/api/entities/manage', {
+        'entity': 'players',
+        'action': 'update',
+        'id': id,
+        'payload': updates,
+      });
+      final ok = res.statusCode < 300;
+      return ActionResult(
+        ok: ok,
+        data: ok,
+        error: ok ? null : _apiError(res, 'Could not update player.'),
+      );
+    } catch (_) {
+      return const ActionResult(ok: false, error: 'Network error. Please try again.');
+    }
+  }
+
   Future<List<ManagedAccountModel>> fetchManagedAccounts() async {
     try {
       final res = await _apiGet('/api/accounts/manage');
@@ -1753,6 +1817,41 @@ class SupabaseService {
       return list.whereType<Map<String, dynamic>>().map(ManagedAccountModel.fromJson).toList();
     } catch (_) {
       return [];
+    }
+  }
+
+  Future<ActionResult<bool>> createManagedAccount({
+    required String name,
+    required String username,
+    required String password,
+    required String role,
+    String phone = '',
+    String tournamentName = 'CricketMitra',
+    String assignedMatch = '',
+  }) async {
+    final cleanUsername = username.trim().toLowerCase();
+    if (name.trim().isEmpty || cleanUsername.isEmpty || password.length < 8) {
+      return const ActionResult(ok: false, error: 'Enter name, valid email/username & 8+ character password.');
+    }
+    try {
+      final res = await _apiPost('/api/accounts/manage', {
+        'action': 'create',
+        'role': role.trim().toLowerCase(),
+        'name': name.trim(),
+        'username': cleanUsername,
+        'password': password,
+        'phone': phone.trim(),
+        'tournamentName': tournamentName.trim().isEmpty ? 'CricketMitra' : tournamentName.trim(),
+        'assignedMatch': assignedMatch.trim(),
+      });
+      final ok = res.statusCode < 300;
+      return ActionResult(
+        ok: ok,
+        data: ok,
+        error: ok ? null : _apiError(res, 'Could not create account.'),
+      );
+    } catch (_) {
+      return const ActionResult(ok: false, error: 'Network error. Please try again.');
     }
   }
 
@@ -1788,11 +1887,29 @@ class SupabaseService {
     }
   }
 
+  Future<ActionResult<bool>> updateAccountDetails(String id, Map<String, dynamic> patch) async {
+    try {
+      final res = await _apiPost('/api/accounts/manage', {
+        'action': 'update',
+        'id': id,
+        ...patch,
+      });
+      final ok = res.statusCode < 300;
+      return ActionResult(
+        ok: ok,
+        data: ok,
+        error: ok ? null : _apiError(res, 'Could not update account.'),
+      );
+    } catch (_) {
+      return const ActionResult(ok: false, error: 'Network error. Please try again.');
+    }
+  }
+
   Future<bool> updateAccount(String id, Map<String, dynamic> patch) async {
     try {
-      final action = patch.containsKey('role')
+      final action = patch.length == 1 && patch.containsKey('role')
           ? 'role'
-          : (patch.containsKey('status') ? 'status' : 'update');
+          : (patch.length == 1 && patch.containsKey('status') ? 'status' : 'update');
       final res = await _apiPost('/api/accounts/manage', {
         'action': action,
         'id': id,

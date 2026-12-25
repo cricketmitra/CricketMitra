@@ -295,13 +295,49 @@ export async function POST(req: NextRequest) {
 
     if (action === 'update') {
       const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+      const auditDetails: Record<string, unknown> = {};
       if (body.name !== undefined) {
         const cleanName = String(body.name || '').trim().slice(0, 120);
         if (!cleanName) return authError(req, 400, 'Name cannot be empty');
         patch.name = cleanName;
       }
+      if (body.username !== undefined) {
+        if (session.role !== 'admin') {
+          return authError(req, 403, 'Only administrators can change account email or username');
+        }
+        const cleanUsername = String(body.username || '').trim().toLowerCase().slice(0, 160);
+        if (!cleanUsername || !/^[a-z0-9@._+-]+$/.test(cleanUsername)) {
+          return authError(req, 400, 'Valid email or username is required');
+        }
+        if (cleanUsername !== String(existing.username || '').toLowerCase()) {
+          patch.username = cleanUsername;
+          auditDetails.previousUsername = existing.username || null;
+          auditDetails.username = cleanUsername;
+        }
+      }
       if (body.phone !== undefined) {
         patch.phone = String(body.phone || '').trim().slice(0, 30);
+      }
+      if (body.role !== undefined) {
+        if (session.role !== 'admin') {
+          return authError(req, 403, 'Only administrators can change account roles');
+        }
+        const cleanRole = String(body.role || '').trim().toLowerCase();
+        if (!['organizer', 'team_manager', 'scorer', 'player'].includes(cleanRole)) {
+          return authError(req, 400, 'Invalid account role');
+        }
+        patch.role = cleanRole;
+        auditDetails.previousRole = existing.role || null;
+        auditDetails.role = cleanRole;
+      }
+      if (body.status !== undefined) {
+        const cleanStatus = String(body.status || '').trim().toLowerCase();
+        if (!['active', 'disabled', 'suspended'].includes(cleanStatus)) {
+          return authError(req, 400, 'Invalid account status');
+        }
+        patch.status = cleanStatus;
+        auditDetails.previousStatus = existing.status || null;
+        auditDetails.status = cleanStatus;
       }
       if (body.tournamentName !== undefined) {
         patch.tournament_name = String(body.tournamentName || '').trim().slice(0, 160);
@@ -309,16 +345,37 @@ export async function POST(req: NextRequest) {
       if (body.assignedMatch !== undefined) {
         patch.assigned_match = String(body.assignedMatch || '').trim().slice(0, 120);
       }
+      const nextPassword = body.newPassword !== undefined ? String(body.newPassword || '') : body.password !== undefined ? String(body.password || '') : '';
+      if (nextPassword) {
+        if (nextPassword.length < 8) {
+          return authError(req, 400, 'New password must be at least 8 characters');
+        }
+        patch.password = await hashPasswordSha256(nextPassword);
+        auditDetails.passwordChanged = true;
+      }
       const res = await fetch(
         `${cfg.url}/rest/v1/organizer_managed_accounts?id=eq.${encodeURIComponent(id)}&select=${SAFE_COLUMNS}`,
         { method: 'PATCH', headers, body: JSON.stringify(patch) }
       );
-      if (!res.ok) return authError(req, 502, await readSupabaseError(res, 'accounts/manage update'));
+      if (!res.ok) {
+        const errText = await readSupabaseError(res, 'accounts/manage update');
+        if (res.status === 409) {
+          return authError(
+            req,
+            409,
+            'Another account already uses this email/username. Choose a different one or permanently delete the old account.'
+          );
+        }
+        return authError(req, 502, errText);
+      }
+      const updatedRows = await res.json().catch(() => null);
+      const updated = Array.isArray(updatedRows) ? updatedRows[0] : updatedRows;
       await auditAccount(cfg, session, 'ACCOUNT_UPDATED', id, {
-        username: existing.username || null,
-        fields: Object.keys(patch).filter((k) => k !== 'updated_at'),
+        username: (patch.username as string) || existing.username || null,
+        fields: Object.keys(patch).filter((k) => k !== 'updated_at' && k !== 'password'),
+        ...auditDetails,
       });
-      return NextResponse.json({ success: true }, { headers: cors(req) });
+      return NextResponse.json({ success: true, data: updated }, { headers: cors(req) });
     }
 
     if (action === 'reset_password') {

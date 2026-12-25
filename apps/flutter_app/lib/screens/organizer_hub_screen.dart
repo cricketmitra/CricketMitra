@@ -1072,10 +1072,12 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
                       decoration: BoxDecoration(
-                        color: tScorers.isNotEmpty ? const Color(0xFFECFDF5) : const Color(0xFFFEF3C7),
+                        color: tScorers.isNotEmpty ? adaptiveEmeraldBg(context) : adaptiveWarningBg(context),
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(
-                          color: tScorers.isNotEmpty ? const Color(0xFFA7F3D0) : const Color(0xFFFCD34D),
+                          color: tScorers.isNotEmpty
+                              ? AppColors.emerald.withValues(alpha: 0.45)
+                              : const Color(0xFFF59E0B).withValues(alpha: 0.6),
                         ),
                       ),
                       child: Row(
@@ -1083,7 +1085,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                           Icon(
                             tScorers.isNotEmpty ? Icons.assignment_ind_rounded : Icons.person_off_outlined,
                             size: 14,
-                            color: tScorers.isNotEmpty ? AppColors.emeraldDark : const Color(0xFF92400E),
+                            color: tScorers.isNotEmpty ? adaptiveEmeraldFg(context) : adaptiveWarningFg(context),
                           ),
                           const SizedBox(width: 6),
                           Expanded(
@@ -1094,7 +1096,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
-                                color: tScorers.isNotEmpty ? AppColors.emeraldDark : const Color(0xFF92400E),
+                                color: tScorers.isNotEmpty ? adaptiveEmeraldFg(context) : adaptiveWarningFg(context),
                               ),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
@@ -1173,6 +1175,57 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                               if (res.ok) _load(silent: true);
                             } else if (value == 'ledger') {
                               _openExpenseLedgerDialog(t);
+                            } else if (value == 'owner') {
+                              final available = _accounts
+                                  .where((a) =>
+                                      ['organizer', 'admin'].contains(a.role.toLowerCase()) &&
+                                      a.status == 'active' &&
+                                      a.id != t.ownerAccountId)
+                                  .toList();
+                              if (available.isEmpty) {
+                                _snack('No other active organizer account is available.');
+                                return;
+                              }
+                              String selectedId = available.first.id;
+                              final confirmed = await showDialog<bool>(
+                                context: context,
+                                builder: (ctx) => StatefulBuilder(
+                                  builder: (ctx2, setDlg) => AlertDialog(
+                                    title: const Text('Assign Tournament Owner', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+                                    content: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text('Transfer "${t.name}" to a verified active account. This action is audited.', style: const TextStyle(fontSize: 12)),
+                                        const SizedBox(height: 12),
+                                        DropdownButtonFormField<String>(
+                                          value: selectedId,
+                                          isExpanded: true,
+                                          decoration: const InputDecoration(labelText: 'New owner account'),
+                                          items: available
+                                              .map((a) => DropdownMenuItem(
+                                                    value: a.id,
+                                                    child: Text('${a.name} (${a.role}) • ${a.username}', overflow: TextOverflow.ellipsis),
+                                                  ))
+                                              .toList(),
+                                          onChanged: (v) {
+                                            if (v != null) setDlg(() => selectedId = v);
+                                          },
+                                        ),
+                                      ],
+                                    ),
+                                    actions: [
+                                      TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+                                      ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Assign Owner')),
+                                    ],
+                                  ),
+                                ),
+                              );
+                              if (confirmed != true || !mounted) return;
+                              final res = await SupabaseService.instance.assignTournamentOwner(t.id, selectedId);
+                              if (!mounted) return;
+                              _snack(res.ok ? 'Tournament ownership transferred' : (res.error ?? 'Assignment failed'));
+                              if (res.ok) _load(silent: true);
                             }
                           },
                           itemBuilder: (_) => [
@@ -1180,6 +1233,8 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                               const PopupMenuItem(value: 'edit', child: Text('Edit tournament')),
                             const PopupMenuItem(value: 'awards', child: Text('Series awards & honors')),
                             const PopupMenuItem(value: 'ledger', child: Text('Hisaab / Expense Ledger')),
+                            if (AuthService.instance.user.role == UserRole.admin)
+                              const PopupMenuItem(value: 'owner', child: Text('Assign / transfer owner')),
                             if (t.status != 'draft' && t.status != 'suspended')
                               const PopupMenuItem(value: 'pause', child: Text('Pause / suspend')),
                             if (t.status == 'ongoing' || t.status == 'registration_closed' || t.status == 'published')
@@ -1451,35 +1506,32 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                     titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
                     contentPadding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
                     actionsPadding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                    title: const Text('Add Team (Host Direct)', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
+                    title: const Text('Add Team', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
                     content: SizedBox(
-                      width: 340,
+                      width: 360,
                       child: SingleChildScrollView(
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                               decoration: BoxDecoration(
-                                color: Theme.of(ctx2).brightness == Brightness.dark
-                                    ? const Color(0xFF132D23)
-                                    : AppColors.emeraldLight,
+                                color: adaptiveEmeraldBg(ctx2),
                                 borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: adaptiveBorder(ctx2)),
+                                border: Border.all(color: AppColors.emerald.withValues(alpha: 0.35)),
                               ),
                               child: Text(
                                 'No Captain Email/Password required — team is approved directly without creating a Captain login ID.',
-                                style: TextStyle(fontSize: 11, height: 1.35, color: adaptiveMuted(ctx2)),
+                                style: TextStyle(fontSize: 11, height: 1.35, color: adaptiveEmeraldFg(ctx2)),
                               ),
                             ),
-                            const SizedBox(height: 16),
+                            const SizedBox(height: 12),
                             DropdownButtonFormField<String>(
                               value: tid,
                               isExpanded: true,
                               decoration: const InputDecoration(
                                 labelText: 'Tournament * (Open / Published / Ongoing)',
-                                border: OutlineInputBorder(),
                               ),
                               items: eligibleTournaments
                                   .map(
@@ -1494,15 +1546,15 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                                   .toList(),
                               onChanged: (v) => setD(() => tid = v ?? tid),
                             ),
-                            const SizedBox(height: 14),
+                            const SizedBox(height: 10),
                             TextField(
                               controller: tNameCtrl,
                               decoration: const InputDecoration(
                                 labelText: 'Team Name *',
-                                border: OutlineInputBorder(),
+                                hintText: 'Enter team name',
                               ),
                             ),
-                            const SizedBox(height: 14),
+                            const SizedBox(height: 10),
                             Row(
                               children: [
                                 Expanded(
@@ -1514,7 +1566,6 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                                       labelText: 'Short Name (Optional)',
                                       hintText: 'e.g. SPL',
                                       counterText: '',
-                                      border: OutlineInputBorder(),
                                     ),
                                   ),
                                 ),
@@ -1560,48 +1611,47 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 14),
+                            const SizedBox(height: 10),
                             TextField(
                               controller: cNameCtrl,
                               decoration: const InputDecoration(
                                 labelText: 'Captain Name *',
-                                border: OutlineInputBorder(),
+                                hintText: 'Enter captain full name',
                               ),
                             ),
-                            const SizedBox(height: 14),
+                            const SizedBox(height: 10),
                             TextField(
                               controller: cPhoneCtrl,
                               keyboardType: TextInputType.phone,
                               decoration: const InputDecoration(
                                 labelText: 'Captain Mobile (Optional)',
-                                border: OutlineInputBorder(),
+                                hintText: '10-digit mobile number',
                               ),
                             ),
-                            const SizedBox(height: 14),
+                            const SizedBox(height: 10),
                             TextField(
                               controller: cityCtrl,
                               decoration: const InputDecoration(
                                 labelText: 'City / Locality',
-                                border: OutlineInputBorder(),
+                                hintText: 'Enter ground or city',
                               ),
                             ),
-                            const SizedBox(height: 14),
+                            const SizedBox(height: 10),
                             TextField(
                               controller: feeCtrl,
                               keyboardType: TextInputType.number,
                               decoration: const InputDecoration(
                                 labelText: 'Entry Fee Paid (₹)',
-                                border: OutlineInputBorder(),
+                                hintText: '0',
                               ),
                             ),
-                            const SizedBox(height: 14),
+                            const SizedBox(height: 10),
                             TextField(
                               controller: quickSquadCtrl,
                               maxLines: 2,
                               decoration: const InputDecoration(
                                 labelText: 'Quick-Add Squad (Optional)',
                                 hintText: 'Comma-separated names, e.g. Rohit, Virat, Bumrah',
-                                border: OutlineInputBorder(),
                               ),
                             ),
                           ],
@@ -1724,15 +1774,15 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                     final isRejected = st == 'rejected';
                     final badgeLabel = isApproved ? 'APPROVED' : isRejected ? 'REJECTED' : 'PENDING';
                     final badgeBg = isApproved
-                        ? AppColors.emeraldLight
+                        ? adaptiveEmeraldBg(context)
                         : isRejected
-                            ? const Color(0xFFFEE2E2)
-                            : const Color(0xFFFEF3C7);
+                            ? adaptiveDangerBg(context)
+                            : adaptiveWarningBg(context);
                     final badgeFg = isApproved
-                        ? AppColors.emerald
+                        ? adaptiveEmeraldFg(context)
                         : isRejected
-                            ? AppColors.danger
-                            : AppColors.warning;
+                            ? adaptiveDangerFg(context)
+                            : adaptiveWarningFg(context);
                     return Card(
                       margin: const EdgeInsets.only(bottom: 10),
                       child: Padding(
@@ -1831,6 +1881,24 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                                   },
                                   icon: const Icon(Icons.archive_outlined, color: AppColors.danger, size: 20),
                                 ),
+                                if (AuthService.instance.user.role == UserRole.admin)
+                                  IconButton(
+                                    tooltip: 'Delete Team Entry Permanently',
+                                    onPressed: () async {
+                                      final okConfirm = await showDoubleConfirmDeleteDialog(
+                                        context,
+                                        title: 'Delete Registration Permanently?',
+                                        message: 'Permanently delete "${r.teamName}" registration? This cannot be undone.',
+                                        itemLabel: 'registration "${r.teamName}"',
+                                      );
+                                      if (!okConfirm) return;
+                                      final res = await SupabaseService.instance.permanentDeleteRegistration(r.id);
+                                      if (!mounted) return;
+                                      _snack(res.ok ? 'Registration deleted permanently.' : (res.error ?? 'Delete failed.'));
+                                      if (res.ok) _load(silent: true);
+                                    },
+                                    icon: const Icon(Icons.delete_forever_outlined, color: AppColors.danger, size: 20),
+                                  ),
                               ],
                             ),
                           ],
@@ -2340,12 +2408,12 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                             decoration: BoxDecoration(
-                              color: isLive ? const Color(0xFFFEE2E2) : AppColors.emeraldLight,
+                              color: isLive ? adaptiveDangerBg(context) : adaptiveEmeraldBg(context),
                               borderRadius: BorderRadius.circular(10),
                             ),
                             child: Text(
                               isLive ? '● LIVE' : m.status.toUpperCase(),
-                              style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: isLive ? AppColors.danger : AppColors.emeraldDark),
+                              style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: isLive ? adaptiveDangerFg(context) : adaptiveEmeraldFg(context)),
                             ),
                           ),
                           const SizedBox(width: 8),

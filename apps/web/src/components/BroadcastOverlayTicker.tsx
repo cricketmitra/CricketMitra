@@ -11,15 +11,20 @@ interface BroadcastOverlayTickerProps {
 }
 
 export default function BroadcastOverlayTicker({
-  match,
+  match: initialMatch,
   snapshot: initialSnapshot,
 }: BroadcastOverlayTickerProps) {
   const router = useRouter();
+  const [match, setMatch] = useState<Match>(initialMatch);
   const [snapshot, setSnapshot] = useState<MatchScoreSnapshot>(initialSnapshot);
   const [isTransparentMode, setIsTransparentMode] = useState(false);
   const [isBreakMode, setIsBreakMode] = useState(false);
   const [overlayTheme, setOverlayTheme] = useState<'green' | 'gold' | 'neon'>('green');
   const [celebrationVisible, setCelebrationVisible] = useState(false);
+
+  useEffect(() => {
+    setMatch(initialMatch);
+  }, [initialMatch]);
 
   useEffect(() => {
     setSnapshot(initialSnapshot);
@@ -45,31 +50,61 @@ export default function BroadcastOverlayTicker({
     }
   }, []);
 
-  // Supabase Realtime (<200ms) + 20s fallback refresh when visible
+  // Supabase Realtime (<200ms) + 8s fallback refresh when visible
   useEffect(() => {
     const id = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
       router.refresh();
-    }, 20000);
+    }, 8000);
 
     if (!isSupabaseConfigured || !supabase) {
       return () => clearInterval(id);
     }
 
     const channel = supabase
-      .channel(`overlay-${match.id}`)
+      .channel(`overlay-${initialMatch.id}`)
       .on(
         'postgres_changes',
         {
           event: '*',
           schema: 'public',
           table: 'match_score_snapshots',
-          filter: `match_id=eq.${match.id}`,
+          filter: `match_id=eq.${initialMatch.id}`,
         },
         (payload) => {
           const nextSnap = (payload.new as { snapshot?: Partial<MatchScoreSnapshot> })?.snapshot;
-          if (nextSnap) {
-            setSnapshot((prev) => ({ ...prev, ...nextSnap }));
+          if (nextSnap && typeof nextSnap === 'object') {
+            setSnapshot((prev) => ({
+              ...prev,
+              ...nextSnap,
+              current_striker: nextSnap.current_striker
+                ? { ...prev.current_striker, ...nextSnap.current_striker }
+                : prev.current_striker,
+              current_non_striker: nextSnap.current_non_striker
+                ? { ...prev.current_non_striker, ...nextSnap.current_non_striker }
+                : prev.current_non_striker,
+              current_bowler: nextSnap.current_bowler
+                ? { ...prev.current_bowler, ...nextSnap.current_bowler }
+                : prev.current_bowler,
+              recent_balls: Array.isArray(nextSnap.recent_balls)
+                ? nextSnap.recent_balls
+                : prev.recent_balls,
+            }));
+          }
+        }
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'matches',
+          filter: `id=eq.${initialMatch.id}`,
+        },
+        (payload) => {
+          const nextMatch = payload.new as Partial<Match> | undefined;
+          if (nextMatch && typeof nextMatch === 'object') {
+            setMatch((prev) => ({ ...prev, ...nextMatch }));
           }
         }
       )
@@ -79,9 +114,10 @@ export default function BroadcastOverlayTicker({
       clearInterval(id);
       supabase?.removeChannel(channel);
     };
-  }, [router, match.id]);
+  }, [router, initialMatch.id]);
 
-  const lastBall = snapshot.recent_balls[snapshot.recent_balls.length - 1] || '';
+  const recentBalls = Array.isArray(snapshot.recent_balls) ? snapshot.recent_balls : [];
+  const lastBall = recentBalls[recentBalls.length - 1] || '';
 
   useEffect(() => {
     if (!lastBall || (!lastBall.includes('W') && lastBall !== '6' && lastBall !== '4')) {

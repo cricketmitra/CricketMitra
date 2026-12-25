@@ -466,6 +466,313 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
     if (res.ok) _load();
   }
 
+  Future<void> _openAccountDialog({
+    ManagedAccountModel? existing,
+    String defaultRole = 'organizer',
+  }) async {
+    final nameCtrl = TextEditingController(text: existing?.name ?? '');
+    final usernameCtrl = TextEditingController(text: existing?.username ?? '');
+    final phoneCtrl = TextEditingController(text: existing?.phone ?? '');
+    final tournamentCtrl = TextEditingController(text: existing?.tournamentName ?? 'CricketMitra');
+    final assignedMatchCtrl = TextEditingController(text: existing?.assignedMatch ?? '');
+    final passwordCtrl = TextEditingController();
+    const roles = ['organizer', 'team_manager', 'scorer', 'player'];
+    const statuses = ['active', 'disabled', 'suspended'];
+    String selectedRole = existing != null && roles.contains(existing.role) ? existing.role : defaultRole;
+    String selectedStatus = existing != null && statuses.contains(existing.status) ? existing.status : 'active';
+    bool saving = false;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx2, setD) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          title: Text(
+            existing == null ? 'Add User Account' : 'Edit User Account',
+            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
+          ),
+          content: SizedBox(
+            width: 340,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: nameCtrl,
+                    decoration: const InputDecoration(labelText: 'Full Name *', border: OutlineInputBorder(), isDense: true),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: usernameCtrl,
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: const InputDecoration(
+                      labelText: 'Email / Username *',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: phoneCtrl,
+                    keyboardType: TextInputType.phone,
+                    decoration: const InputDecoration(labelText: 'Phone Number', border: OutlineInputBorder(), isDense: true),
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    value: selectedRole,
+                    decoration: const InputDecoration(labelText: 'Role *', border: OutlineInputBorder(), isDense: true),
+                    items: const [
+                      DropdownMenuItem(value: 'organizer', child: Text('Organizer')),
+                      DropdownMenuItem(value: 'team_manager', child: Text('Captain / Team Manager')),
+                      DropdownMenuItem(value: 'scorer', child: Text('Scorer')),
+                      DropdownMenuItem(value: 'player', child: Text('Player')),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) setD(() => selectedRole = v);
+                    },
+                  ),
+                  if (existing != null) ...[
+                    const SizedBox(height: 10),
+                    DropdownButtonFormField<String>(
+                      value: selectedStatus,
+                      decoration: const InputDecoration(labelText: 'Status', border: OutlineInputBorder(), isDense: true),
+                      items: const [
+                        DropdownMenuItem(value: 'active', child: Text('Active')),
+                        DropdownMenuItem(value: 'disabled', child: Text('Disabled')),
+                        DropdownMenuItem(value: 'suspended', child: Text('Suspended')),
+                      ],
+                      onChanged: (v) {
+                        if (v != null) setD(() => selectedStatus = v);
+                      },
+                    ),
+                  ],
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: tournamentCtrl,
+                    decoration: const InputDecoration(labelText: 'Tournament Name (Optional)', border: OutlineInputBorder(), isDense: true),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: assignedMatchCtrl,
+                    decoration: const InputDecoration(labelText: 'Assigned Match / Label (Optional)', border: OutlineInputBorder(), isDense: true),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: passwordCtrl,
+                    obscureText: true,
+                    decoration: InputDecoration(
+                      labelText: existing == null ? 'Password * (min 8 chars)' : 'New Password (optional)',
+                      border: const OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: saving ? null : () => Navigator.pop(ctx), child: const Text('Cancel')),
+            ElevatedButton(
+              onPressed: saving
+                  ? null
+                  : () async {
+                      final name = nameCtrl.text.trim();
+                      final username = usernameCtrl.text.trim().toLowerCase();
+                      final pass = passwordCtrl.text;
+                      if (name.isEmpty || username.isEmpty) {
+                        _snack('Name and Email/Username are required.');
+                        return;
+                      }
+                      if (existing == null && pass.length < 8) {
+                        _snack('Password must be at least 8 characters.');
+                        return;
+                      }
+                      if (existing != null && pass.isNotEmpty && pass.length < 8) {
+                        _snack('New password must be at least 8 characters.');
+                        return;
+                      }
+                      setD(() => saving = true);
+                      final res = existing == null
+                          ? await SupabaseService.instance.createManagedAccount(
+                              name: name,
+                              username: username,
+                              password: pass,
+                              role: selectedRole,
+                              phone: phoneCtrl.text.trim(),
+                              tournamentName: tournamentCtrl.text.trim(),
+                              assignedMatch: assignedMatchCtrl.text.trim(),
+                            )
+                          : await SupabaseService.instance.updateAccountDetails(existing.id, {
+                              'name': name,
+                              'username': username,
+                              'phone': phoneCtrl.text.trim(),
+                              'role': selectedRole,
+                              'status': selectedStatus,
+                              'tournamentName': tournamentCtrl.text.trim(),
+                              'assignedMatch': assignedMatchCtrl.text.trim(),
+                              if (pass.isNotEmpty) 'newPassword': pass,
+                            });
+                      if (!ctx.mounted) return;
+                      if (res.ok) {
+                        Navigator.pop(ctx);
+                        _snack(existing == null ? 'User account created.' : 'User account updated.');
+                        _load();
+                      } else {
+                        setD(() => saving = false);
+                        _snack(res.error ?? 'Could not save user account.');
+                      }
+                    },
+              child: Text(saving ? 'Saving...' : 'Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openPlayerDialog({PlayerModel? existing}) async {
+    final nameCtrl = TextEditingController(text: existing?.fullName ?? '');
+    final cityCtrl = TextEditingController(text: existing?.city ?? '');
+    final phoneCtrl = TextEditingController(text: existing?.phone ?? '');
+    const playingRoles = ['Batter', 'Bowler', 'All-Rounder', 'Wicket-Keeper'];
+    const battingStyles = ['Right-Handed', 'Left-Handed'];
+    const bowlingStyles = [
+      'Right-Arm Medium',
+      'Right-Arm Fast',
+      'Right-Arm Spin',
+      'Left-Arm Medium',
+      'Left-Arm Fast',
+      'Left-Arm Spin',
+      'None',
+    ];
+    String role = existing != null && playingRoles.contains(existing.playingRole) ? existing.playingRole : 'All-Rounder';
+    String batStyle = existing != null && battingStyles.contains(existing.battingStyle) ? existing.battingStyle : 'Right-Handed';
+    String bowlStyle = existing != null && bowlingStyles.contains(existing.bowlingStyle) ? existing.bowlingStyle : 'Right-Arm Medium';
+    String status = existing != null && ['active', 'inactive'].contains(existing.status) ? existing.status : 'active';
+    bool saving = false;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx2, setD) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          title: Text(
+            existing == null ? 'Add Player' : 'Edit Player',
+            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
+          ),
+          content: SizedBox(
+            width: 340,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: nameCtrl,
+                    decoration: const InputDecoration(labelText: 'Full Name *', border: OutlineInputBorder(), isDense: true),
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    value: role,
+                    decoration: const InputDecoration(labelText: 'Playing Role', border: OutlineInputBorder(), isDense: true),
+                    items: playingRoles.map((r) => DropdownMenuItem(value: r, child: Text(r))).toList(),
+                    onChanged: (v) {
+                      if (v != null) setD(() => role = v);
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    value: batStyle,
+                    decoration: const InputDecoration(labelText: 'Batting Style', border: OutlineInputBorder(), isDense: true),
+                    items: battingStyles.map((r) => DropdownMenuItem(value: r, child: Text(r))).toList(),
+                    onChanged: (v) {
+                      if (v != null) setD(() => batStyle = v);
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    value: bowlStyle,
+                    decoration: const InputDecoration(labelText: 'Bowling Style', border: OutlineInputBorder(), isDense: true),
+                    items: bowlingStyles.map((r) => DropdownMenuItem(value: r, child: Text(r))).toList(),
+                    onChanged: (v) {
+                      if (v != null) setD(() => bowlStyle = v);
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: cityCtrl,
+                    decoration: const InputDecoration(labelText: 'City / Locality', border: OutlineInputBorder(), isDense: true),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: phoneCtrl,
+                    keyboardType: TextInputType.phone,
+                    decoration: const InputDecoration(labelText: 'Phone Number', border: OutlineInputBorder(), isDense: true),
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    value: status,
+                    decoration: const InputDecoration(labelText: 'Status', border: OutlineInputBorder(), isDense: true),
+                    items: const [
+                      DropdownMenuItem(value: 'active', child: Text('Active')),
+                      DropdownMenuItem(value: 'inactive', child: Text('Inactive')),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) setD(() => status = v);
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: saving ? null : () => Navigator.pop(ctx), child: const Text('Cancel')),
+            ElevatedButton(
+              onPressed: saving
+                  ? null
+                  : () async {
+                      final fullName = nameCtrl.text.trim();
+                      if (fullName.isEmpty) {
+                        _snack('Player name is required.');
+                        return;
+                      }
+                      setD(() => saving = true);
+                      final res = existing == null
+                          ? await SupabaseService.instance.createPlayer(
+                              fullName: fullName,
+                              playingRole: role,
+                              battingStyle: batStyle,
+                              bowlingStyle: bowlStyle,
+                              city: cityCtrl.text.trim(),
+                              phone: phoneCtrl.text.trim(),
+                              status: status,
+                            )
+                          : await SupabaseService.instance.updatePlayer(existing.id, {
+                              'full_name': fullName,
+                              'playing_role': role,
+                              'batting_style': batStyle,
+                              'bowling_style': bowlStyle,
+                              'city': cityCtrl.text.trim(),
+                              'phone': phoneCtrl.text.trim(),
+                              'status': status,
+                            });
+                      if (!ctx.mounted) return;
+                      if (res.ok) {
+                        Navigator.pop(ctx);
+                        _snack(existing == null ? 'Player added.' : 'Player updated.');
+                        _load();
+                      } else {
+                        setD(() => saving = false);
+                        _snack(res.error ?? 'Could not save player.');
+                      }
+                    },
+              child: Text(saving ? 'Saving...' : 'Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _openPlayerLifetime(PlayerModel p) async {
     final res = await SupabaseService.instance.fetchPlayerLifetime(p.id);
     if (!mounted) return;
@@ -528,6 +835,14 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      _openPlayerDialog(existing: p);
+                    },
+                    icon: const Icon(Icons.edit_outlined, size: 15),
+                    label: const Text('Edit Details'),
+                  ),
                   if (archived)
                     ElevatedButton(
                       onPressed: () {
@@ -788,12 +1103,16 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                           decoration: BoxDecoration(
-                            color: isArchived ? AppColors.danger.withValues(alpha: 0.12) : AppColors.emeraldLight,
+                            color: isArchived ? adaptiveDangerBg(context) : adaptiveEmeraldBg(context),
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
                             isArchived ? 'ARCHIVED' : t.status.toUpperCase(),
-                            style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900),
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w900,
+                              color: isArchived ? adaptiveDangerFg(context) : adaptiveEmeraldFg(context),
+                            ),
                           ),
                         ),
                       ],
@@ -811,13 +1130,13 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFEF3C7),
+                          color: adaptiveWarningBg(context),
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(color: const Color(0xFFF59E0B)),
                         ),
-                        child: const Text(
+                        child: Text(
                           'Ownership review required — assign a verified organizer',
-                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF92400E)),
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: adaptiveWarningFg(context)),
                         ),
                       ),
                     ],
@@ -938,6 +1257,17 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: ElevatedButton.icon(
+                  onPressed: () => _openAccountDialog(defaultRole: _userRoleFilter == 'all' ? 'organizer' : _userRoleFilter),
+                  icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
+                  label: const Text('Add User'),
+                ),
+              ),
+            ),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
@@ -980,6 +1310,11 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                       runSpacing: 6,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
+                        OutlinedButton.icon(
+                          onPressed: () => _openAccountDialog(existing: acc),
+                          icon: const Icon(Icons.edit_outlined, size: 15),
+                          label: const Text('Edit', style: TextStyle(fontSize: 11)),
+                        ),
                         DropdownButton<String>(
                           value: ['organizer', 'team_manager', 'scorer', 'player'].contains(acc.role)
                               ? acc.role
@@ -1202,57 +1537,72 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
       return _sectionShell(
         'Organizers',
         '${organizers.length} organizer accounts. Ownership checks are enforced server-side.',
-        organizers.isEmpty
-            ? const [Card(child: Padding(padding: EdgeInsets.all(14), child: Text('No organizer accounts yet.', style: TextStyle(fontSize: 12, color: AppColors.textMuted))))]
-            : organizers
-                .map((a) => Card(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      child: ListTile(
-                        dense: true,
-                        leading: const Icon(Icons.campaign_outlined, color: AppColors.emerald),
-                        title: Text(a.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
-                        subtitle: Text('${a.username} • ${a.status.toUpperCase()}', style: const TextStyle(fontSize: 11)),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              tooltip: 'Archive Organizer',
-                              icon: const Icon(Icons.archive_outlined, size: 18, color: AppColors.danger),
-                              onPressed: () async {
-                                final okConfirm = await showConfirmDialog(
-                                  context,
-                                  title: 'Archive Organizer?',
-                                  message: 'Archive "${a.name}" (${a.username})? Their login stops working immediately and the record is retained for audit.',
-                                  confirmLabel: 'Archive',
-                                  isDanger: true,
-                                );
-                                if (!okConfirm) return;
-                                await SupabaseService.instance.deleteAccount(a.id);
-                                _load();
-                              },
-                            ),
-                            IconButton(
-                              tooltip: 'Delete Organizer Permanently',
-                              icon: const Icon(Icons.delete_forever_outlined, size: 18, color: AppColors.danger),
-                              onPressed: () async {
-                                final okConfirm = await showDoubleConfirmDeleteDialog(
-                                  context,
-                                  title: 'Delete Organizer Permanently?',
-                                  message: 'Permanently delete "${a.name}" (${a.username})? This frees the email/username so it can be reused.',
-                                  itemLabel: 'organizer "${a.name}" (${a.username})',
-                                );
-                                if (!okConfirm) return;
-                                final res = await SupabaseService.instance.permanentDeleteAccount(a.id);
-                                if (!mounted) return;
-                                _snack(res.ok ? 'Organizer deleted.' : (res.error ?? 'Could not delete organizer.'));
-                                if (res.ok) _load();
-                              },
-                            ),
-                          ],
+        [
+          Align(
+            alignment: Alignment.centerLeft,
+            child: ElevatedButton.icon(
+              onPressed: () => _openAccountDialog(defaultRole: 'organizer'),
+              icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
+              label: const Text('Add Organizer'),
+            ),
+          ),
+          const SizedBox(height: 10),
+          if (organizers.isEmpty)
+            const Card(child: Padding(padding: EdgeInsets.all(14), child: Text('No organizer accounts yet.', style: TextStyle(fontSize: 12, color: AppColors.textMuted))))
+          else
+            ...organizers.map((a) => Card(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  child: ListTile(
+                    dense: true,
+                    leading: const Icon(Icons.campaign_outlined, color: AppColors.emerald),
+                    title: Text(a.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                    subtitle: Text('${a.username} • ${a.status.toUpperCase()}', style: const TextStyle(fontSize: 11)),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          tooltip: 'Edit Organizer',
+                          icon: const Icon(Icons.edit_outlined, size: 18),
+                          onPressed: () => _openAccountDialog(existing: a),
                         ),
-                      ),
-                    ))
-                .toList(),
+                        IconButton(
+                          tooltip: 'Archive Organizer',
+                          icon: const Icon(Icons.archive_outlined, size: 18, color: AppColors.danger),
+                          onPressed: () async {
+                            final okConfirm = await showConfirmDialog(
+                              context,
+                              title: 'Archive Organizer?',
+                              message: 'Archive "${a.name}" (${a.username})? Their login stops working immediately and the record is retained for audit.',
+                              confirmLabel: 'Archive',
+                              isDanger: true,
+                            );
+                            if (!okConfirm) return;
+                            await SupabaseService.instance.deleteAccount(a.id);
+                            _load();
+                          },
+                        ),
+                        IconButton(
+                          tooltip: 'Delete Organizer Permanently',
+                          icon: const Icon(Icons.delete_forever_outlined, size: 18, color: AppColors.danger),
+                          onPressed: () async {
+                            final okConfirm = await showDoubleConfirmDeleteDialog(
+                              context,
+                              title: 'Delete Organizer Permanently?',
+                              message: 'Permanently delete "${a.name}" (${a.username})? This frees the email/username so it can be reused.',
+                              itemLabel: 'organizer "${a.name}" (${a.username})',
+                            );
+                            if (!okConfirm) return;
+                            final res = await SupabaseService.instance.permanentDeleteAccount(a.id);
+                            if (!mounted) return;
+                            _snack(res.ok ? 'Organizer deleted.' : (res.error ?? 'Could not delete organizer.'));
+                            if (res.ok) _load();
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                )),
+        ],
       );
     }
 
@@ -1401,6 +1751,15 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
         'Players',
         '${visiblePlayers.length} of ${_players.length} players. Tap a player for lifetime records and lifecycle controls.',
         [
+          Align(
+            alignment: Alignment.centerLeft,
+            child: ElevatedButton.icon(
+              onPressed: () => _openPlayerDialog(),
+              icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
+              label: const Text('Add Player'),
+            ),
+          ),
+          const SizedBox(height: 10),
           TextField(
             decoration: const InputDecoration(
               prefixIcon: Icon(Icons.search_rounded),
@@ -1429,7 +1788,17 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                   '${p.playingRole} • ${p.matches} mat • ${p.runs} runs • ${p.wickets} wkts • ${archived ? 'ARCHIVED' : p.status.toUpperCase()}',
                   style: const TextStyle(fontSize: 11),
                 ),
-                trailing: const Icon(Icons.chevron_right_rounded),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      tooltip: 'Edit Player',
+                      icon: const Icon(Icons.edit_outlined, size: 18),
+                      onPressed: () => _openPlayerDialog(existing: p),
+                    ),
+                    const Icon(Icons.chevron_right_rounded),
+                  ],
+                ),
               ),
             );
           }),

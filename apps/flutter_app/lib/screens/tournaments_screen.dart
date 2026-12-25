@@ -814,7 +814,7 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
                             padding: const EdgeInsets.all(14),
                             margin: const EdgeInsets.only(bottom: 10),
                             decoration: BoxDecoration(
-                              color: AppColors.emeraldLight,
+                              color: adaptiveEmeraldBg(context),
                               borderRadius: BorderRadius.circular(12),
                               border: Border.all(color: AppColors.emerald.withValues(alpha: 0.4)),
                             ),
@@ -851,12 +851,12 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
                           padding: const EdgeInsets.all(12),
                           margin: const EdgeInsets.only(bottom: 10),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFFEF3C7),
+                            color: adaptiveWarningBg(context),
                             borderRadius: BorderRadius.circular(10),
                           ),
-                          child: const Text(
+                          child: Text(
                             'Organizer UPI ID not configured. Select Cash on Ground or contact Organizer.',
-                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF92400E)),
+                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: adaptiveWarningFg(context)),
                           ),
                         ),
                       ],
@@ -881,13 +881,13 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
                         width: double.infinity,
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFEF3C7),
+                          color: adaptiveWarningBg(context),
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(color: const Color(0xFFF59E0B)),
                         ),
                         child: Text(
                           'Cash on Ground Selected: No UTR required. Submit ₹${t.entryFee} in cash directly to the organizer on ground.',
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF92400E)),
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: adaptiveWarningFg(context)),
                         ),
                       ),
                     ],
@@ -896,12 +896,12 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
                       width: double.infinity,
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: AppColors.emeraldLight,
+                        color: adaptiveEmeraldBg(context),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: const Text(
+                      child: Text(
                         'Free Entry Tournament — No Payment or UTR Required.',
-                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.emeraldDark),
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: adaptiveEmeraldFg(context)),
                       ),
                     ),
                   ],

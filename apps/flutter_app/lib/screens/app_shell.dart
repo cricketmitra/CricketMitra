@@ -467,6 +467,20 @@ class _AppShellState extends State<AppShell> {
       if (r == 'admin_email_templates') {
         return const EmailTemplatesScreen();
       }
+      const sharedAdminToOrg = <String, String>{
+        'admin_tournaments': 'org_tournaments',
+        'admin_teams': 'org_teams',
+        'admin_registrations': 'org_registrations',
+        'admin_matches': 'org_matches',
+        'admin_finance': 'org_finance',
+      };
+      if (sharedAdminToOrg.containsKey(r)) {
+        return OrganizerHubScreen(
+          section: sharedAdminToOrg[r]!,
+          onOpenScorerMatch: (m) => _openRoute('scorer_console', scorerMatch: m, section: AppSection.assigned),
+          onOpenRoute: (route, {section}) => _openRoute(route, section: section),
+        );
+      }
       if (r.startsWith('admin_')) {
         return AdminHubScreen(
           section: r,
