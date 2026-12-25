@@ -178,7 +178,7 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         DropdownButtonFormField<String>(
-                          value: category,
+                          initialValue: category,
                           decoration: const InputDecoration(labelText: 'Award Category', border: OutlineInputBorder(), isDense: true),
                           items: const [
                             DropdownMenuItem(value: 'player_of_series', child: Text('Man of the Series')),
@@ -327,7 +327,7 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                 TextField(controller: trophyCtrl, decoration: const InputDecoration(labelText: 'Trophy & Awards Details')),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
-                  value: ['draft', 'registration_open', 'published', 'ongoing', 'completed', 'cancelled'].contains(statusVal) ? statusVal : 'registration_open',
+                  initialValue: ['draft', 'registration_open', 'published', 'ongoing', 'completed', 'cancelled'].contains(statusVal) ? statusVal : 'registration_open',
                   decoration: const InputDecoration(labelText: 'Status'),
                   items: const [
                     DropdownMenuItem(value: 'draft', child: Text('Pending Approval')),
@@ -437,7 +437,7 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
               Text('Transfer "${t.name}" to a verified active account. This action is audited.', style: const TextStyle(fontSize: 12)),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
-                value: selectedId,
+                initialValue: selectedId,
                 isExpanded: true,
                 decoration: const InputDecoration(labelText: 'New owner account'),
                 items: available
@@ -519,7 +519,7 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                   ),
                   const SizedBox(height: 10),
                   DropdownButtonFormField<String>(
-                    value: selectedRole,
+                    initialValue: selectedRole,
                     decoration: const InputDecoration(labelText: 'Role *', border: OutlineInputBorder(), isDense: true),
                     items: const [
                       DropdownMenuItem(value: 'organizer', child: Text('Organizer')),
@@ -534,7 +534,7 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                   if (existing != null) ...[
                     const SizedBox(height: 10),
                     DropdownButtonFormField<String>(
-                      value: selectedStatus,
+                      initialValue: selectedStatus,
                       decoration: const InputDecoration(labelText: 'Status', border: OutlineInputBorder(), isDense: true),
                       items: const [
                         DropdownMenuItem(value: 'active', child: Text('Active')),
@@ -672,7 +672,7 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                   ),
                   const SizedBox(height: 10),
                   DropdownButtonFormField<String>(
-                    value: role,
+                    initialValue: role,
                     decoration: const InputDecoration(labelText: 'Playing Role', border: OutlineInputBorder(), isDense: true),
                     items: playingRoles.map((r) => DropdownMenuItem(value: r, child: Text(r))).toList(),
                     onChanged: (v) {
@@ -681,7 +681,7 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                   ),
                   const SizedBox(height: 10),
                   DropdownButtonFormField<String>(
-                    value: batStyle,
+                    initialValue: batStyle,
                     decoration: const InputDecoration(labelText: 'Batting Style', border: OutlineInputBorder(), isDense: true),
                     items: battingStyles.map((r) => DropdownMenuItem(value: r, child: Text(r))).toList(),
                     onChanged: (v) {
@@ -690,7 +690,7 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                   ),
                   const SizedBox(height: 10),
                   DropdownButtonFormField<String>(
-                    value: bowlStyle,
+                    initialValue: bowlStyle,
                     decoration: const InputDecoration(labelText: 'Bowling Style', border: OutlineInputBorder(), isDense: true),
                     items: bowlingStyles.map((r) => DropdownMenuItem(value: r, child: Text(r))).toList(),
                     onChanged: (v) {
@@ -710,7 +710,7 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                   ),
                   const SizedBox(height: 10),
                   DropdownButtonFormField<String>(
-                    value: status,
+                    initialValue: status,
                     decoration: const InputDecoration(labelText: 'Status', border: OutlineInputBorder(), isDense: true),
                     items: const [
                       DropdownMenuItem(value: 'active', child: Text('Active')),
@@ -986,7 +986,7 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
               Text('Merge "${p.fullName}" into the surviving player. Stats are combined, squads/history move over, and the source record is archived with an audit trail.', style: const TextStyle(fontSize: 12)),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
-                value: selectedId,
+                initialValue: selectedId,
                 isExpanded: true,
                 decoration: const InputDecoration(labelText: 'Surviving player'),
                 items: targets

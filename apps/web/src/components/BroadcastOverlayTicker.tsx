@@ -274,7 +274,17 @@ export default function BroadcastOverlayTicker({
             </div>
             <div className="text-xs font-bold">
               <div>OV {snapshot.overs_formatted} ({match.overs})</div>
-              <div className="text-[11px] text-emerald-300">CRR {snapshot.current_run_rate}</div>
+              <div className="text-[11px] text-emerald-300">
+                CRR {snapshot.current_run_rate}
+                {snapshot.required_run_rate !== undefined && snapshot.target_runs ? (
+                  <span className="text-[#F4B942]"> • RRR {snapshot.required_run_rate}</span>
+                ) : null}
+              </div>
+              {snapshot.target_runs ? (
+                <div className="text-[10px] font-black text-amber-300">
+                  Target {snapshot.target_runs}
+                </div>
+              ) : null}
             </div>
           </div>
 

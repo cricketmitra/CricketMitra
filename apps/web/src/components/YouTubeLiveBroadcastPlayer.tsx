@@ -34,11 +34,13 @@ export default function YouTubeLiveBroadcastPlayer({
     }
   };
 
+  const liveUrl = match.youtube_stream_url || extraMatch.youtube_live_url || '';
   useEffect(() => {
-    const url = match.youtube_stream_url || extraMatch.youtube_live_url || '';
-    setSavedUrl(url);
-    setStreamInput(url);
-  }, [match.youtube_stream_url, match]);
+    setSavedUrl(liveUrl);
+    if (!editing) {
+      setStreamInput(liveUrl);
+    }
+  }, [liveUrl, editing]);
 
   const embedUrl = getYouTubeEmbedUrl(savedUrl);
 

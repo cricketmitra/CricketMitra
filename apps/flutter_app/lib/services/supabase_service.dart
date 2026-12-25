@@ -1577,7 +1577,10 @@ class SupabaseService {
             'wickets': bowlerWickets,
             'economy': bowlerBalls > 0 ? double.parse(((bowlerRuns * 6) / bowlerBalls).toStringAsFixed(2)) : crr,
           },
-          'partnership': {'runs': runs, 'balls': balls},
+          'partnership': {
+            'runs': strikerRuns + nonStrikerRuns,
+            'balls': strikerBalls + nonStrikerBalls,
+          },
           'recent_balls': recentBalls.reversed.toList(),
           'recent_balls_order': 'asc',
           'status': 'in_progress',

@@ -362,7 +362,7 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
                 if (isAdmin) ...[
                   const SizedBox(height: 10),
                   DropdownButtonFormField<String>(
-                    value: statusVal,
+                    initialValue: statusVal,
                     decoration: const InputDecoration(labelText: 'Status'),
                     items: const [
                       DropdownMenuItem(value: 'draft', child: Text('Pending Approval')),
@@ -1110,8 +1110,8 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
                                 Text('M:${row.p}  W:${row.w}  L:${row.l}  ', style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                                  decoration: BoxDecoration(color: AppColors.emeraldLight, borderRadius: BorderRadius.circular(5)),
-                                  child: Text('${row.pts} pts', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: AppColors.emeraldDark)),
+                                  decoration: BoxDecoration(color: adaptiveEmeraldBg(context), borderRadius: BorderRadius.circular(5)),
+                                  child: Text('${row.pts} pts', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: adaptiveEmeraldFg(context))),
                                 ),
                               ],
                             ),
@@ -1370,9 +1370,9 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
                                                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                                     decoration: BoxDecoration(
                                                       color: t.isPendingApproval
-                                                          ? const Color(0xFFFEF3C7)
+                                                          ? adaptiveWarningBg(context)
                                                           : t.isRejected
-                                                              ? const Color(0xFFFEE2E2)
+                                                              ? adaptiveDangerBg(context)
                                                               : AppColors.gold,
                                                       borderRadius: BorderRadius.circular(6),
                                                     ),
@@ -1382,9 +1382,9 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
                                                         fontSize: 9,
                                                         fontWeight: FontWeight.w900,
                                                         color: t.isPendingApproval
-                                                            ? AppColors.warning
+                                                            ? adaptiveWarningFg(context)
                                                             : t.isRejected
-                                                                ? AppColors.danger
+                                                                ? adaptiveDangerFg(context)
                                                                 : AppColors.emeraldDark,
                                                       ),
                                                     ),
@@ -1472,13 +1472,13 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
                                             margin: const EdgeInsets.only(bottom: 8),
                                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                                             decoration: BoxDecoration(
-                                              color: const Color(0xFFFFFBEB),
+                                              color: adaptiveWarningBg(context),
                                               borderRadius: BorderRadius.circular(6),
-                                              border: Border.all(color: const Color(0xFFFDE68A)),
+                                              border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.5)),
                                             ),
                                             child: Text(
                                               '🏆 ${t.trophySummary}',
-                                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF92400E)),
+                                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: adaptiveWarningFg(context)),
                                             ),
                                           ),
                                         Text('📍 ${t.venueName}\n📅 Start: ${formatDateDMY(t.startDate)} • End: ${formatDateDMY(t.endDate)}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.textMuted)),

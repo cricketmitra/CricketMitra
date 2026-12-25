@@ -1199,7 +1199,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                                         Text('Transfer "${t.name}" to a verified active account. This action is audited.', style: const TextStyle(fontSize: 12)),
                                         const SizedBox(height: 12),
                                         DropdownButtonFormField<String>(
-                                          value: selectedId,
+                                          initialValue: selectedId,
                                           isExpanded: true,
                                           decoration: const InputDecoration(labelText: 'New owner account'),
                                           items: available
@@ -1340,7 +1340,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: AppColors.emeraldLight,
+                        color: adaptiveEmeraldBg(ctx2),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(color: adaptiveBorder(ctx2)),
                       ),
@@ -1528,7 +1528,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                             ),
                             const SizedBox(height: 12),
                             DropdownButtonFormField<String>(
-                              value: tid,
+                              initialValue: tid,
                               isExpanded: true,
                               decoration: const InputDecoration(
                                 labelText: 'Tournament * (Open / Published / Ongoing)',
@@ -1931,7 +1931,12 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                   margin: const EdgeInsets.only(bottom: 8),
                   child: ListTile(
                     dense: true,
-                    leading: const Icon(Icons.groups_outlined, color: AppColors.emerald),
+                    leading: (t.logoUrl != null && t.logoUrl!.startsWith('http'))
+                        ? ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: Image.network(t.logoUrl!, width: 34, height: 34, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.groups_outlined, color: AppColors.emerald)),
+                          )
+                        : const Icon(Icons.groups_outlined, color: AppColors.emerald),
                     title: Text(t.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
                     subtitle: Text('${t.shortName} • ${t.city.isEmpty ? '—' : t.city} • ${t.matchesWon} wins', style: const TextStyle(fontSize: 11)),
                     trailing: Row(
@@ -1944,26 +1949,79 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                             final nameCtrl = TextEditingController(text: t.name);
                             final shortCtrl = TextEditingController(text: t.shortName);
                             final cityCtrl = TextEditingController(text: t.city);
+                            String? logoUrl = t.logoUrl;
+                            bool uploadingLogo = false;
                             bool saving = false;
                             await showDialog<void>(
                               context: context,
                               builder: (ctx) => StatefulBuilder(
                                 builder: (ctx2, setD) => AlertDialog(
                                   title: const Text('Edit Team', style: TextStyle(fontWeight: FontWeight.w900)),
-                                  content: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Team Name *')),
-                                      const SizedBox(height: 10),
-                                      TextField(controller: shortCtrl, decoration: const InputDecoration(labelText: 'Short Name')),
-                                      const SizedBox(height: 10),
-                                      TextField(controller: cityCtrl, decoration: const InputDecoration(labelText: 'City / Locality')),
-                                    ],
+                                  content: SizedBox(
+                                    width: 340,
+                                    child: SingleChildScrollView(
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                                        children: [
+                                          TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Team Name *')),
+                                          const SizedBox(height: 10),
+                                          Row(
+                                            children: [
+                                              Expanded(
+                                                child: TextField(
+                                                  controller: shortCtrl,
+                                                  maxLength: 5,
+                                                  textCapitalization: TextCapitalization.characters,
+                                                  decoration: const InputDecoration(labelText: 'Short Name', counterText: ''),
+                                                ),
+                                              ),
+                                              const SizedBox(width: 10),
+                                              OutlinedButton.icon(
+                                                onPressed: uploadingLogo
+                                                    ? null
+                                                    : () async {
+                                                        final picked = await ImagePicker().pickImage(
+                                                          source: ImageSource.gallery,
+                                                          imageQuality: 70,
+                                                          maxWidth: 600,
+                                                        );
+                                                        if (picked == null) return;
+                                                        setD(() => uploadingLogo = true);
+                                                        final up = await SupabaseService.instance.uploadImage(
+                                                          fileName: 'team_logo_${DateTime.now().millisecondsSinceEpoch}.jpg',
+                                                          base64Data: base64Encode(await picked.readAsBytes()),
+                                                          folder: 'teams',
+                                                        );
+                                                        if (!ctx2.mounted) return;
+                                                        setD(() {
+                                                          uploadingLogo = false;
+                                                          if (up.ok && up.data != null) logoUrl = up.data;
+                                                        });
+                                                        if (!up.ok) _snack(up.error ?? 'Could not upload team logo');
+                                                      },
+                                                icon: Icon(
+                                                  logoUrl != null && logoUrl!.isNotEmpty ? Icons.check_circle_rounded : Icons.image_outlined,
+                                                  size: 16,
+                                                  color: logoUrl != null && logoUrl!.isNotEmpty ? AppColors.emerald : null,
+                                                ),
+                                                label: Text(
+                                                  uploadingLogo ? 'Uploading...' : (logoUrl != null && logoUrl!.isNotEmpty ? 'Logo ✓' : 'Logo'),
+                                                  style: const TextStyle(fontSize: 12),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 10),
+                                          TextField(controller: cityCtrl, decoration: const InputDecoration(labelText: 'City / Locality')),
+                                        ],
+                                      ),
+                                    ),
                                   ),
                                   actions: [
                                     TextButton(onPressed: saving ? null : () => Navigator.pop(ctx), child: const Text('Cancel')),
                                     ElevatedButton(
-                                      onPressed: saving
+                                      onPressed: saving || uploadingLogo
                                           ? null
                                           : () async {
                                               if (nameCtrl.text.trim().isEmpty) return;
@@ -1972,6 +2030,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                                                 'name': nameCtrl.text.trim(),
                                                 if (shortCtrl.text.trim().isNotEmpty) 'short_name': shortCtrl.text.trim().toUpperCase(),
                                                 'city': cityCtrl.text.trim(),
+                                                if (logoUrl != null && logoUrl!.isNotEmpty) 'logo_url': logoUrl,
                                               });
                                               if (!ctx.mounted) return;
                                               Navigator.pop(ctx);
@@ -2163,7 +2222,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                   children: [
                     if (_tournaments.isNotEmpty) ...[
                       DropdownButtonFormField<String>(
-                        value: _tournaments.any((t) => t.id == _mTournamentId)
+                        initialValue: _tournaments.any((t) => t.id == _mTournamentId)
                             ? _mTournamentId
                             : _tournaments.first.id,
                         decoration: const InputDecoration(labelText: 'Tournament'),
@@ -2702,7 +2761,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                     const SizedBox(height: 10),
                     if (_tournaments.isNotEmpty) ...[
                       DropdownButtonFormField<String>(
-                        value: _tournaments.any((t) => t.id == _sTournamentId) ? _sTournamentId : _tournaments.first.id,
+                        initialValue: _tournaments.any((t) => t.id == _sTournamentId) ? _sTournamentId : _tournaments.first.id,
                         decoration: const InputDecoration(labelText: 'Assigned Tournament *'),
                         items: _tournaments
                             .map((t) => DropdownMenuItem(value: t.id, child: Text(t.name, overflow: TextOverflow.ellipsis)))
@@ -2714,7 +2773,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                       const SizedBox(height: 10),
                     ],
                     DropdownButtonFormField<String>(
-                      value: fixtureChoices.contains(_sFixture) ? _sFixture : 'All Tournament Matches',
+                      initialValue: fixtureChoices.contains(_sFixture) ? _sFixture : 'All Tournament Matches',
                       decoration: const InputDecoration(labelText: 'Assigned Fixture'),
                       items: fixtureChoices.map((c) => DropdownMenuItem(value: c, child: Text(c, overflow: TextOverflow.ellipsis))).toList(),
                       onChanged: (v) {
@@ -3332,7 +3391,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                   children: [
                     Expanded(
                       child: DropdownButtonFormField<String>(
-                        value: pRole,
+                        initialValue: pRole,
                         decoration: const InputDecoration(labelText: 'Role'),
                         items: const [
                           DropdownMenuItem(value: 'Batsman', child: Text('Batsman', style: TextStyle(fontSize: 12))),
@@ -3348,7 +3407,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: DropdownButtonFormField<String>(
-                        value: pBat,
+                        initialValue: pBat,
                         decoration: const InputDecoration(labelText: 'Batting'),
                         items: const [
                           DropdownMenuItem(value: 'Right-Handed', child: Text('Right-Hand', style: TextStyle(fontSize: 12))),
@@ -3366,7 +3425,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                   children: [
                     Expanded(
                       child: DropdownButtonFormField<String>(
-                        value: pBowl,
+                        initialValue: pBowl,
                         decoration: const InputDecoration(labelText: 'Bowling'),
                         items: const [
                           DropdownMenuItem(value: 'None', child: Text('None', style: TextStyle(fontSize: 12))),
