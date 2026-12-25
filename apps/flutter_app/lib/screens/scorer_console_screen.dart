@@ -395,7 +395,10 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     for (final entry in _bowlerStats.entries) {
       mergeEntry(name: entry.key, wickets: entry.value['wickets'] ?? 0);
     }
-    mergeEntry(name: _bowlerCtrl.text, wickets: _bowlerWickets);
+    final activeBowlerKey = _bowlerCtrl.text.trim();
+    if (activeBowlerKey.isNotEmpty && !_bowlerStats.containsKey(activeBowlerKey)) {
+      mergeEntry(name: activeBowlerKey, wickets: _bowlerWickets);
+    }
     return byKey.values.toList();
   }
 
@@ -1389,6 +1392,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     int runsOffBatOverride = 0,
     bool noBallByes = false,
     bool isWicket = false,
+    bool creditBowlerWicket = true,
     bool skipPlayerReadyCheck = false,
     required String tag,
   }) async {
@@ -2914,6 +2918,12 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                         final targetCtrl = outTarget == 'striker' ? _strikerCtrl : _nonStrikerCtrl;
                         final isExtraBall = extraOnBall != 'none';
                         final totalRuns = (isExtraBall ? 1 : 0) + (wicketType == 'Run Out' ? completedRuns : 0);
+                        final runsOffBatForOut = extraOnBall == 'no_ball' && wicketType == 'Run Out' ? completedRuns : 0;
+                        final outIsStriker = outTarget == 'striker';
+                        final outRunsBefore = (outIsStriker ? _strikerRuns : _nonStrikerRuns) + (outIsStriker ? runsOffBatForOut : 0);
+                        final outBallsBefore = (outIsStriker ? _strikerBalls : _nonStrikerBalls) + (outIsStriker && extraOnBall != 'wide' ? 1 : 0);
+                        final outFoursBefore = outIsStriker ? _strikerFours : _nonStrikerFours;
+                        final outSixesBefore = outIsStriker ? _strikerSixes : _nonStrikerSixes;
                         final tagPrefix = extraOnBall == 'wide'
                             ? 'WD+W'
                             : extraOnBall == 'no_ball'
@@ -2927,8 +2937,9 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                           addRuns: totalRuns,
                           isExtra: isExtraBall,
                           extraType: extraOnBall,
-                          runsOffBatOverride: extraOnBall == 'no_ball' && wicketType == 'Run Out' ? completedRuns : 0,
+                          runsOffBatOverride: runsOffBatForOut,
                           isWicket: true,
+                          creditBowlerWicket: wicketType != 'Run Out',
                           skipPlayerReadyCheck: true,
                           tag: tag,
                         );
@@ -2940,10 +2951,10 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                           _dismissedBatters.add(outName);
                           _battingCard.add({
                             'player_name': outName,
-                            'runs': outTarget == 'striker' ? _strikerRuns : _nonStrikerRuns,
-                            'balls': outTarget == 'striker' ? _strikerBalls : _nonStrikerBalls,
-                            'fours': outTarget == 'striker' ? _strikerFours : _nonStrikerFours,
-                            'sixes': outTarget == 'striker' ? _strikerSixes : _nonStrikerSixes,
+                            'runs': outRunsBefore,
+                            'balls': outBallsBefore,
+                            'fours': outFoursBefore,
+                            'sixes': outSixesBefore,
                             'dismissal': wicketType,
                           });
                         }
