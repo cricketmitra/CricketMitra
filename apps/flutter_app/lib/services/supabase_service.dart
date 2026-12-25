@@ -146,11 +146,13 @@ class SupabaseService {
       return const ActionResult(ok: false, error: 'App is not configured with Supabase credentials.');
     }
     try {
-      final res = await http.post(
-        Uri.parse('${SupabaseConfig.webBaseUrl}/api/auth/login'),
-        headers: const {'Content-Type': 'application/json'},
-        body: jsonEncode({'identifier': cleanId, 'password': cleanPass}),
-      );
+      final res = await _httpClient
+          .post(
+            Uri.parse('${SupabaseConfig.webBaseUrl}/api/auth/login'),
+            headers: const {'Content-Type': 'application/json'},
+            body: jsonEncode({'identifier': cleanId, 'password': cleanPass}),
+          )
+          .timeout(_requestTimeout);
       final data = jsonDecode(res.body);
       if (res.statusCode >= 300 || data is! Map<String, dynamic> || data['success'] != true) {
         final msg = data is Map<String, dynamic>
@@ -196,17 +198,19 @@ class SupabaseService {
       return const ActionResult(ok: false, error: 'Fill valid Name, Email, 10-digit Mobile & 8+ character Password.');
     }
     try {
-      final res = await http.post(
-        Uri.parse('${SupabaseConfig.webBaseUrl}/api/auth/register'),
-        headers: const {'Content-Type': 'application/json'},
-        body: jsonEncode({
-          'name': name.trim(),
-          'email': cleanEmail,
-          'phone': phone.trim(),
-          'password': password,
-          'roleChoice': roleChoice,
-        }),
-      );
+      final res = await _httpClient
+          .post(
+            Uri.parse('${SupabaseConfig.webBaseUrl}/api/auth/register'),
+            headers: const {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'name': name.trim(),
+              'email': cleanEmail,
+              'phone': phone.trim(),
+              'password': password,
+              'roleChoice': roleChoice,
+            }),
+          )
+          .timeout(_requestTimeout);
       final data = jsonDecode(res.body);
       if (res.statusCode >= 300 || data is! Map<String, dynamic> || data['success'] != true) {
         return ActionResult(ok: false, error: _apiError(res, 'Registration failed.'));
@@ -238,16 +242,18 @@ class SupabaseService {
       return const ActionResult(ok: false, error: 'Please enter a valid Email ID. OTP is sent to Email only.');
     }
     try {
-      final res = await http.post(
-        Uri.parse('${SupabaseConfig.webBaseUrl}/api/auth/otp'),
-        headers: const {'Content-Type': 'application/json'},
-        body: jsonEncode({
-          'action': 'request',
-          'purpose': purpose,
-          'identifier': clean,
-          'email': clean,
-        }),
-      );
+      final res = await _httpClient
+          .post(
+            Uri.parse('${SupabaseConfig.webBaseUrl}/api/auth/otp'),
+            headers: const {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'action': 'request',
+              'purpose': purpose,
+              'identifier': clean,
+              'email': clean,
+            }),
+          )
+          .timeout(_requestTimeout);
       final data = jsonDecode(res.body);
       if (res.statusCode < 300 && data['success'] == true) {
         return const ActionResult(ok: true, data: true);
@@ -264,16 +270,18 @@ class SupabaseService {
   }) async {
     final clean = email.trim().toLowerCase();
     try {
-      final res = await http.post(
-        Uri.parse('${SupabaseConfig.webBaseUrl}/api/auth/otp'),
-        headers: const {'Content-Type': 'application/json'},
-        body: jsonEncode({
-          'action': 'verify',
-          'purpose': 'login',
-          'identifier': clean,
-          'otp': code.trim(),
-        }),
-      );
+      final res = await _httpClient
+          .post(
+            Uri.parse('${SupabaseConfig.webBaseUrl}/api/auth/otp'),
+            headers: const {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'action': 'verify',
+              'purpose': 'login',
+              'identifier': clean,
+              'otp': code.trim(),
+            }),
+          )
+          .timeout(_requestTimeout);
       final data = jsonDecode(res.body);
       if (res.statusCode < 300 && data['success'] == true && data['user'] is Map) {
         final token = data['sessionToken']?.toString();
@@ -311,17 +319,19 @@ class SupabaseService {
       return const ActionResult(ok: false, error: 'New password must be at least 8 characters.');
     }
     try {
-      final res = await http.post(
-        Uri.parse('${SupabaseConfig.webBaseUrl}/api/auth/otp'),
-        headers: const {'Content-Type': 'application/json'},
-        body: jsonEncode({
-          'action': 'reset',
-          'purpose': 'reset',
-          'identifier': clean,
-          'otp': code.trim(),
-          'newPassword': newPassword,
-        }),
-      );
+      final res = await _httpClient
+          .post(
+            Uri.parse('${SupabaseConfig.webBaseUrl}/api/auth/otp'),
+            headers: const {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'action': 'reset',
+              'purpose': 'reset',
+              'identifier': clean,
+              'otp': code.trim(),
+              'newPassword': newPassword,
+            }),
+          )
+          .timeout(_requestTimeout);
       final data = jsonDecode(res.body);
       if (res.statusCode < 300 && data['success'] == true) {
         return const ActionResult(ok: true, data: true);

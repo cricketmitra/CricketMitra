@@ -32,7 +32,14 @@ export async function GET() {
           const directUrl = val.fileId
             ? `https://drive.usercontent.google.com/download?id=${val.fileId}&export=download&confirm=t`
             : String(val.apkUrl);
-          return NextResponse.json({ ...val, apkUrl: directUrl });
+          return NextResponse.json(
+            { ...val, apkUrl: directUrl },
+            {
+              headers: {
+                'Cache-Control': 'public, max-age=15, s-maxage=30, stale-while-revalidate=120',
+              },
+            }
+          );
         }
       }
     } catch {

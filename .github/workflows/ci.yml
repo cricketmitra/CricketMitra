@@ -6,9 +6,13 @@ on:
   pull_request:
     branches: [main]
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   flutter-analyze:
-    name: Flutter Analyze
+    name: Flutter Analyze & Test
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -21,6 +25,7 @@ jobs:
           cache: true
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
+      - run: flutter test
 
   web-typecheck-and-test:
     name: Web Typecheck & Tests

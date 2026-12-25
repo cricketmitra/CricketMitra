@@ -31,10 +31,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: 'npm'
 
       - name: Setup Java 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
           java-version: '17'
@@ -215,27 +214,32 @@ jobs:
               let apkUrl = "";
               let driveUrl = "";
 
-              try {
-                const objectPath = "Cricket%20Mitra.apk";
-                const uploadRes = await fetch(`${sbUrl}/storage/v1/object/apk-releases/${objectPath}`, {
-                  method: "PUT",
-                  headers: {
-                    apikey: sbServiceKey,
-                    Authorization: `Bearer ${sbServiceKey}`,
-                    "Content-Type": "application/vnd.android.package-archive",
-                    "x-upsert": "true",
-                  },
-                  body: apkBuffer,
-                });
-                if (uploadRes.ok) {
-                  apkUrl = `${sbUrl}/storage/v1/object/public/apk-releases/Cricket%20Mitra.apk`;
-                  driveUrl = apkUrl;
-                  console.log("Uploaded APK to Supabase Storage");
-                } else {
-                  console.log("Supabase Storage upload failed with HTTP", uploadRes.status);
+              const maxSupabaseUploadBytes = 49 * 1024 * 1024;
+              if (apkBuffer.length <= maxSupabaseUploadBytes) {
+                try {
+                  const objectPath = "Cricket%20Mitra.apk";
+                  const uploadRes = await fetch(`${sbUrl}/storage/v1/object/apk-releases/${objectPath}`, {
+                    method: "PUT",
+                    headers: {
+                      apikey: sbServiceKey,
+                      Authorization: `Bearer ${sbServiceKey}`,
+                      "Content-Type": "application/vnd.android.package-archive",
+                      "x-upsert": "true",
+                    },
+                    body: apkBuffer,
+                  });
+                  if (uploadRes.ok) {
+                    apkUrl = `${sbUrl}/storage/v1/object/public/apk-releases/Cricket%20Mitra.apk`;
+                    driveUrl = apkUrl;
+                    console.log("Uploaded APK to Supabase Storage");
+                  } else {
+                    console.log("Supabase Storage upload failed with HTTP", uploadRes.status);
+                  }
+                } catch (storageError) {
+                  console.log("Supabase Storage upload unavailable:", storageError.message);
                 }
-              } catch (storageError) {
-                console.log("Supabase Storage upload unavailable:", storageError.message);
+              } else {
+                console.log(`APK is ${(apkBuffer.length / (1024 * 1024)).toFixed(1)} MB (>49 MB Supabase Storage cap); using GitHub Release CDN directly.`);
               }
 
               if (!apkUrl && process.env.GITHUB_REPOSITORY) {
