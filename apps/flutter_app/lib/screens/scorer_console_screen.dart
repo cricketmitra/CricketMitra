@@ -114,9 +114,18 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     return _isPlaceholderPlayer(value) ? '' : value.trim();
   }
 
+  static const _broadcastChannel = MethodChannel('in.cricketmitra.app/broadcast');
+
+  Future<void> _setKeepScreenOn(bool enabled) async {
+    try {
+      await _broadcastChannel.invokeMethod('setKeepScreenOn', {'enabled': enabled});
+    } catch (_) {}
+  }
+
   @override
   void initState() {
     super.initState();
+    _setKeepScreenOn(true);
     _load(openInitial: widget.initialMatch != null);
   }
 
@@ -134,6 +143,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
 
   @override
   void dispose() {
+    _setKeepScreenOn(false);
     _strikerCtrl.dispose();
     _nonStrikerCtrl.dispose();
     _bowlerCtrl.dispose();
@@ -1376,6 +1386,8 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     required int addRuns,
     bool isExtra = false,
     String extraType = 'none',
+    int runsOffBatOverride = 0,
+    bool noBallByes = false,
     bool isWicket = false,
     bool skipPlayerReadyCheck = false,
     required String tag,
@@ -1433,16 +1445,31 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       'recent': List<String>.from(_recentBalls),
     });
 
+    final isWide = extraType == 'wide';
+    final isNoBall = extraType == 'no_ball';
+    final isPenalty = extraType == 'penalty';
     final isByeOrLb = extraType == 'bye' || extraType == 'leg_bye';
     final isLegal = !isExtra || isByeOrLb;
-    final runsOffBat = isExtra ? 0 : addRuns;
+    final runsOffBat = isExtra ? (isNoBall ? runsOffBatOverride : 0) : addRuns;
     // Ball-event contract: wides and no-balls carry an automatic +1 penalty in
-    // the scoring engine, so `extra_runs` must exclude it.
+    // the scoring engine, so `extra_runs` holds only additional extra runs.
+    // On a no-ball with bat runs, bat runs live in `runs_bat` and `extra_runs` is 0.
+    // On a no-ball with bye/leg-bye runs, `runs_bat` is 0 and `extra_runs` holds the byes.
     final extraRuns = !isExtra
         ? 0
-        : (extraType == 'wide' || extraType == 'no_ball')
+        : isWide
             ? (addRuns > 0 ? addRuns - 1 : 0)
+            : isNoBall
+                ? (noBallByes && addRuns > 1 ? addRuns - 1 : 0)
+                : addRuns;
+    final totalExtraForDisplay = !isExtra
+        ? 0
+        : isNoBall
+            ? (1 + (noBallByes ? extraRuns : 0))
             : addRuns;
+    final bowlerRunsDelta = (isByeOrLb || isPenalty)
+        ? 0
+        : (isNoBall && noBallByes ? 1 : addRuns);
     final ballsBefore = _balls;
     final sNameBefore = _strikerCtrl.text.trim();
     final nsNameBefore = _nonStrikerCtrl.text.trim();
@@ -1453,31 +1480,34 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       _runs += addRuns;
       _partnershipRuns += addRuns;
       if (isExtra) {
-        _extrasTotal += addRuns;
+        _extrasTotal += totalExtraForDisplay;
       }
       if (isLegal) {
         _balls += 1;
         _bowlerBalls += 1;
-        _strikerBalls += 1;
         _partnershipBalls += 1;
       }
-      if (!isExtra) {
+      // ICC Laws: wide and penalty do not count as a ball faced; no-ball does.
+      if (isLegal || isNoBall) {
+        _strikerBalls += 1;
+      }
+      if (runsOffBat > 0) {
         final prevRuns = _strikerRuns;
-        _strikerRuns += addRuns;
-        if (addRuns == 4) _strikerFours += 1;
-        if (addRuns == 6) _strikerSixes += 1;
-        if ((addRuns == 4 || addRuns == 6) && mounted) {
+        _strikerRuns += runsOffBat;
+        if (runsOffBat == 4) _strikerFours += 1;
+        if (runsOffBat == 6) _strikerSixes += 1;
+        if ((runsOffBat == 4 || runsOffBat == 6) && mounted) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (!mounted) return;
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
                 duration: const Duration(seconds: 2),
-                content: Text('${addRuns == 6 ? "SIX!" : "FOUR!"} Tag shot zone?'),
+                content: Text('${runsOffBat == 6 ? "SIX!" : "FOUR!"}${isNoBall ? " (Off No Ball)" : ""} Tag shot zone?'),
                 action: SnackBarAction(
                   label: 'Off / Leg',
                   onPressed: () {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(duration: const Duration(seconds: 1), content: Text('${_strikerCtrl.text} $addRuns • Shot recorded')),
+                      SnackBar(duration: const Duration(seconds: 1), content: Text('${_strikerCtrl.text} $runsOffBat • Shot recorded')),
                     );
                   },
                 ),
@@ -1503,9 +1533,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
           });
         }
       }
-      if (!isByeOrLb) {
-        _bowlerRuns += addRuns;
-      }
+      _bowlerRuns += bowlerRunsDelta;
       if (isWicket && _wickets < 10) {
         _wickets += 1;
         _bowlerWickets += 1;
@@ -1513,15 +1541,20 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
         _partnershipRuns = 0;
         _partnershipBalls = 0;
       }
-      if (extraType == 'no_ball') {
+      if (isNoBall) {
         _isFreeHit = true;
       } else if (isLegal) {
         _isFreeHit = false;
       }
-      // Wides and no-balls here add only the 1-run penalty (no bat runs or
-      // byes recorded), so the batters have not crossed and strike stays put.
-      final isWideOrNoBall = extraType == 'wide' || extraType == 'no_ball';
-      if (addRuns % 2 == 1 && !isWideOrNoBall) {
+      // Rotate strike based on actual runs crossed by batters (excluding the +1 penalty on WD/NB).
+      final runsCrossed = isWide
+          ? extraRuns
+          : isNoBall
+              ? (noBallByes ? extraRuns : runsOffBat)
+              : isPenalty
+                  ? 0
+                  : addRuns;
+      if (runsCrossed % 2 == 1) {
         _swapStrike();
       }
       if (isLegal && _balls % 6 == 0) {
@@ -2341,7 +2374,297 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     );
   }
 
-  Future<void> _openWicketSheet() async {
+  Future<void> _openWideSheet() async {
+    if (!_ensurePlayersReadyForScoring()) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.swap_horiz_rounded, color: AppColors.warning, size: 20),
+                  const SizedBox(width: 8),
+                  Text('Wide Ball (Ball Count Nahi Hota)', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: adaptiveHeading(context))),
+                ],
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                '+1 wide extra automatic milta hai. Running / boundary runs alag se select karein.',
+                style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+              ),
+              const SizedBox(height: 12),
+              GridView.count(
+                crossAxisCount: 3,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                mainAxisSpacing: 8,
+                crossAxisSpacing: 8,
+                childAspectRatio: 2.1,
+                children: [
+                  for (final extra in [0, 1, 2, 3, 4])
+                    ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: extra == 4 ? const Color(0xFF2563EB) : AppColors.warning,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        _recordBall(
+                          addRuns: 1 + extra,
+                          isExtra: true,
+                          extraType: 'wide',
+                          tag: extra == 0 ? 'WD' : 'WD+$extra',
+                        );
+                      },
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(extra == 0 ? 'WD' : 'WD+$extra', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
+                          Text('${1 + extra} run', style: const TextStyle(fontSize: 9.5, color: Colors.white70)),
+                        ],
+                      ),
+                    ),
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.danger,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      _openWicketSheet(initialExtraType: 'wide', initialWicketType: 'Stumped');
+                    },
+                    child: const Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text('WD+OUT', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
+                        Text('Stump/RO', style: TextStyle(fontSize: 9.5, color: Colors.white70)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openNoBallSheet() async {
+    if (!_ensurePlayersReadyForScoring()) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.bolt_rounded, color: AppColors.info, size: 20),
+                    const SizedBox(width: 8),
+                    Text('No Ball (Ball Count Nahi • Next Free Hit)', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w900, color: adaptiveHeading(context))),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                const Text('Bat Se Runs (Batter ke khate mein + 1 NB Extra)', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.textMuted)),
+                const SizedBox(height: 6),
+                GridView.count(
+                  crossAxisCount: 3,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  mainAxisSpacing: 8,
+                  crossAxisSpacing: 8,
+                  childAspectRatio: 2.15,
+                  children: [
+                    for (final bat in [0, 1, 2, 3, 4, 6])
+                      ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: bat == 4
+                              ? const Color(0xFF2563EB)
+                              : bat == 6
+                                  ? const Color(0xFF7E22CE)
+                                  : AppColors.info,
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          _recordBall(
+                            addRuns: 1 + bat,
+                            isExtra: true,
+                            extraType: 'no_ball',
+                            runsOffBatOverride: bat,
+                            tag: bat == 0 ? 'NB' : 'NB+$bat',
+                          );
+                        },
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(bat == 0 ? 'NB' : 'NB+$bat', style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900)),
+                            Text('${1 + bat} tot', style: const TextStyle(fontSize: 9.5, color: Colors.white70)),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                const Text('Bye / Leg-Bye On No Ball (Sab Extra • Bowler sirf +1 NB)', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.textMuted)),
+                const SizedBox(height: 6),
+                GridView.count(
+                  crossAxisCount: 4,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  mainAxisSpacing: 8,
+                  crossAxisSpacing: 8,
+                  childAspectRatio: 1.9,
+                  children: [
+                    for (final b in [1, 2, 3, 4])
+                      ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF475569),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          _recordBall(
+                            addRuns: 1 + b,
+                            isExtra: true,
+                            extraType: 'no_ball',
+                            noBallByes: true,
+                            tag: 'NB+${b}B',
+                          );
+                        },
+                        child: Text('NB+${b}B', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900)),
+                      ),
+                    for (final lb in [1, 2, 3, 4])
+                      ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF334155),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          _recordBall(
+                            addRuns: 1 + lb,
+                            isExtra: true,
+                            extraType: 'no_ball',
+                            noBallByes: true,
+                            tag: 'NB+${lb}LB',
+                          );
+                        },
+                        child: Text('NB+${lb}LB', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.danger,
+                      side: const BorderSide(color: AppColors.danger),
+                    ),
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      _openWicketSheet(initialExtraType: 'no_ball', initialWicketType: 'Run Out');
+                    },
+                    icon: const Icon(Icons.directions_run_rounded, size: 16),
+                    label: const Text('NB + Run Out', style: TextStyle(fontWeight: FontWeight.w900)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openByeSheet({required bool isLegBye}) async {
+    if (!_ensurePlayersReadyForScoring()) return;
+    final prefix = isLegBye ? 'LB' : 'B';
+    final title = isLegBye ? 'Leg-Bye Runs (Legal Ball)' : 'Bye Runs (Legal Ball)';
+    final color = isLegBye ? const Color(0xFF334155) : const Color(0xFF475569);
+    await showModalBottomSheet<void>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: adaptiveHeading(context))),
+              const SizedBox(height: 4),
+              const Text(
+                'Legal ball count hoga • Bowler ke runs mein nahi judega.',
+                style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  for (final r in [1, 2, 3, 4, 5])
+                    Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.only(right: r == 5 ? 0 : 6),
+                        child: ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: r == 4 ? const Color(0xFF2563EB) : color,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          ),
+                          onPressed: () {
+                            Navigator.pop(ctx);
+                            _recordBall(
+                              addRuns: r,
+                              isExtra: true,
+                              extraType: isLegBye ? 'leg_bye' : 'bye',
+                              tag: '$prefix$r',
+                            );
+                          },
+                          child: Text('$prefix$r', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openWicketSheet({
+    String initialExtraType = 'none',
+    String? initialWicketType,
+  }) async {
     if (!_ensurePlayersReadyForScoring()) return;
     final maxBalls = (_oversOverride ?? (_active!.overs > 0 ? _active!.overs : 10)) * 6;
     if (_innings >= 2 && _target != null && _runs >= _target!) {
@@ -2361,7 +2684,11 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       return;
     }
     String outTarget = 'striker';
-    String wicketType = 'Bowled';
+    String extraOnBall = initialExtraType;
+    int completedRuns = 0;
+    String wicketType = _isFreeHit || extraOnBall == 'no_ball'
+        ? 'Run Out'
+        : (initialWicketType ?? (extraOnBall == 'wide' ? 'Stumped' : 'Bowled'));
     String fielderName = '';
     final nextCtrl = TextEditingController();
     final battingTeam = _active == null ? '' : (_innings == 2 ? _active!.secondBattingTeamName : _active!.firstBattingTeamName);
@@ -2377,149 +2704,232 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModal) => Padding(
-          padding: EdgeInsets.fromLTRB(
-            16,
-            16,
-            16,
-            MediaQuery.of(ctx).viewInsets.bottom + 20,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Record Wicket', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: adaptiveHeading(context))),
-                const SizedBox(height: 10),
-                const Text('Out Batter', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.textMuted)),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    ChoiceChip(
-                      label: Text('Striker (${_strikerCtrl.text})'),
-                      selected: outTarget == 'striker',
-                      onSelected: (_) => setModal(() => outTarget = 'striker'),
-                    ),
-                    ChoiceChip(
-                      label: Text('Non-Striker (${_nonStrikerCtrl.text})'),
-                      selected: outTarget == 'non_striker',
-                      onSelected: (_) => setModal(() => outTarget = 'non_striker'),
+        builder: (ctx, setModal) {
+          final onlyRunOut = _isFreeHit || extraOnBall == 'no_ball';
+          final allowedTypes = onlyRunOut
+              ? const ['Run Out']
+              : extraOnBall == 'wide'
+                  ? const ['Stumped', 'Run Out', 'Hit Wicket']
+                  : const ['Bowled', 'Caught', 'Run Out', 'Stumped', 'LBW', 'Hit Wicket'];
+          if (!allowedTypes.contains(wicketType)) {
+            wicketType = allowedTypes.first;
+          }
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              16,
+              16,
+              MediaQuery.of(ctx).viewInsets.bottom + 20,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Record Wicket', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: adaptiveHeading(context))),
+                  if (_isFreeHit) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: AppColors.gold.withValues(alpha: 0.25),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: AppColors.gold),
+                      ),
+                      child: const Text(
+                        '⚡ FREE HIT: Sirf Run Out maanya hai (Bowled/Caught/Stumped nahi).',
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
+                      ),
                     ),
                   ],
-                ),
-                const SizedBox(height: 10),
-                const Text('Dismissal Type', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.textMuted)),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: ['Bowled', 'Caught', 'Run Out', 'Stumped', 'Hit Wicket']
-                      .map((t) => ChoiceChip(
-                            label: Text(t, style: const TextStyle(fontSize: 11)),
-                            selected: wicketType == t,
-                            onSelected: (_) => setModal(() => wicketType = t),
-                          ))
-                      .toList(),
-                ),
-                if ((wicketType == 'Caught' || wicketType == 'Run Out' || wicketType == 'Stumped') && bowlingSquad.isNotEmpty) ...[
                   const SizedBox(height: 10),
-                  const Text('Fielder (Optional)', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                  const Text('Delivery Type', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.textMuted)),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    children: [
+                      ChoiceChip(
+                        label: const Text('Legal', style: TextStyle(fontSize: 11)),
+                        selected: extraOnBall == 'none',
+                        onSelected: (_) => setModal(() => extraOnBall = 'none'),
+                      ),
+                      ChoiceChip(
+                        label: const Text('Wide (WD)', style: TextStyle(fontSize: 11)),
+                        selected: extraOnBall == 'wide',
+                        onSelected: (_) => setModal(() {
+                          extraOnBall = 'wide';
+                          if (wicketType != 'Stumped' && wicketType != 'Run Out' && wicketType != 'Hit Wicket') {
+                            wicketType = 'Stumped';
+                          }
+                        }),
+                      ),
+                      ChoiceChip(
+                        label: const Text('No Ball (NB)', style: TextStyle(fontSize: 11)),
+                        selected: extraOnBall == 'no_ball',
+                        onSelected: (_) => setModal(() {
+                          extraOnBall = 'no_ball';
+                          wicketType = 'Run Out';
+                        }),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  const Text('Out Batter', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.textMuted)),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      ChoiceChip(
+                        label: Text('Striker (${_strikerCtrl.text})'),
+                        selected: outTarget == 'striker',
+                        onSelected: (_) => setModal(() => outTarget = 'striker'),
+                      ),
+                      ChoiceChip(
+                        label: Text('Non-Striker (${_nonStrikerCtrl.text})'),
+                        selected: outTarget == 'non_striker',
+                        onSelected: (_) => setModal(() => outTarget = 'non_striker'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  const Text('Dismissal Type', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.textMuted)),
                   const SizedBox(height: 6),
                   Wrap(
                     spacing: 6,
                     runSpacing: 6,
-                    children: bowlingSquad.take(8).map((fn) {
-                      return ChoiceChip(
-                        label: Text(fn, style: const TextStyle(fontSize: 11)),
-                        selected: fielderName == fn,
-                        onSelected: (_) => setModal(() => fielderName = fielderName == fn ? '' : fn),
-                      );
-                    }).toList(),
+                    children: allowedTypes
+                        .map((t) => ChoiceChip(
+                              label: Text(t, style: const TextStyle(fontSize: 11)),
+                              selected: wicketType == t,
+                              onSelected: (_) => setModal(() => wicketType = t),
+                            ))
+                        .toList(),
                   ),
-                ],
-                const SizedBox(height: 10),
-                TextField(
-                  controller: nextCtrl,
-                  readOnly: true,
-                  enableInteractiveSelection: false,
-                  onTap: () => _promptManualPlayerName(
-                    nextCtrl,
-                    'New Batter',
-                    isBowler: false,
-                    teamName: battingTeam,
-                    updateCreaseStats: false,
-                    onSelected: (name) => setModal(() => nextCtrl.text = name),
-                  ),
-                  decoration: InputDecoration(
-                    labelText: 'New Batter (Optional — tap chip or Add New)',
-                    hintText: 'Select from list below or Add New',
-                    suffixIcon: nextCtrl.text.isNotEmpty
-                        ? IconButton(
-                            tooltip: 'Clear selected batter',
-                            icon: const Icon(Icons.clear, size: 18),
-                            onPressed: () => setModal(() => nextCtrl.clear()),
-                          )
-                        : const Icon(Icons.person_add_alt_1_outlined, size: 18),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    ...squadNames.take(8).map((n) {
-                      return ChoiceChip(
-                        label: Text(n, style: const TextStyle(fontSize: 11)),
-                        selected: nextCtrl.text.trim() == n,
-                        onSelected: (_) => setModal(() => nextCtrl.text = nextCtrl.text.trim() == n ? '' : n),
-                      );
-                    }),
-                    ActionChip(
-                      avatar: const Icon(Icons.add, size: 14, color: AppColors.emerald),
-                      label: const Text('Add New Batter', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.emerald)),
-                      onPressed: () => _promptManualPlayerName(
-                        nextCtrl,
-                        'New Batter',
-                        isBowler: false,
-                        teamName: battingTeam,
-                        updateCreaseStats: false,
-                        onSelected: (name) => setModal(() => nextCtrl.text = name),
-                      ),
+                  if (wicketType == 'Run Out') ...[
+                    const SizedBox(height: 10),
+                    const Text('Completed Runs Before Run Out', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.textMuted)),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      children: [0, 1, 2, 3].map((cr) => ChoiceChip(
+                        label: Text('$cr', style: const TextStyle(fontSize: 11)),
+                        selected: completedRuns == cr,
+                        onSelected: (_) => setModal(() => completedRuns = cr),
+                      )).toList(),
                     ),
                   ],
-                ),
-                const SizedBox(height: 14),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(backgroundColor: AppColors.danger),
-                    onPressed: () async {
-                      final newName = nextCtrl.text.trim();
-                      final otherBatter = outTarget == 'striker' ? _nonStrikerCtrl.text.trim() : _strikerCtrl.text.trim();
-                      if (newName.isNotEmpty) {
-                        if (_isPlaceholderPlayer(newName)) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Please enter a valid player name or leave empty to pick after.')),
-                          );
-                          return;
+                  if ((wicketType == 'Caught' || wicketType == 'Run Out' || wicketType == 'Stumped') && bowlingSquad.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    const Text('Fielder (Optional)', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: bowlingSquad.take(8).map((fn) {
+                        return ChoiceChip(
+                          label: Text(fn, style: const TextStyle(fontSize: 11)),
+                          selected: fielderName == fn,
+                          onSelected: (_) => setModal(() => fielderName = fielderName == fn ? '' : fn),
+                        );
+                      }).toList(),
+                    ),
+                  ],
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: nextCtrl,
+                    readOnly: true,
+                    enableInteractiveSelection: false,
+                    onTap: () => _promptManualPlayerName(
+                      nextCtrl,
+                      'New Batter',
+                      isBowler: false,
+                      teamName: battingTeam,
+                      updateCreaseStats: false,
+                      onSelected: (name) => setModal(() => nextCtrl.text = name),
+                    ),
+                    decoration: InputDecoration(
+                      labelText: 'New Batter (Optional — tap chip or Add New)',
+                      hintText: 'Select from list below or Add New',
+                      suffixIcon: nextCtrl.text.isNotEmpty
+                          ? IconButton(
+                              tooltip: 'Clear selected batter',
+                              icon: const Icon(Icons.clear, size: 18),
+                              onPressed: () => setModal(() => nextCtrl.clear()),
+                            )
+                          : const Icon(Icons.person_add_alt_1_outlined, size: 18),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      ...squadNames.take(8).map((n) {
+                        return ChoiceChip(
+                          label: Text(n, style: const TextStyle(fontSize: 11)),
+                          selected: nextCtrl.text.trim() == n,
+                          onSelected: (_) => setModal(() => nextCtrl.text = nextCtrl.text.trim() == n ? '' : n),
+                        );
+                      }),
+                      ActionChip(
+                        avatar: const Icon(Icons.add, size: 14, color: AppColors.emerald),
+                        label: const Text('Add New Batter', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.emerald)),
+                        onPressed: () => _promptManualPlayerName(
+                          nextCtrl,
+                          'New Batter',
+                          isBowler: false,
+                          teamName: battingTeam,
+                          updateCreaseStats: false,
+                          onSelected: (name) => setModal(() => nextCtrl.text = name),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(backgroundColor: AppColors.danger),
+                      onPressed: () async {
+                        final newName = nextCtrl.text.trim();
+                        final otherBatter = outTarget == 'striker' ? _nonStrikerCtrl.text.trim() : _strikerCtrl.text.trim();
+                        if (newName.isNotEmpty) {
+                          if (_isPlaceholderPlayer(newName)) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Please enter a valid player name or leave empty to pick after.')),
+                            );
+                            return;
+                          }
+                          if (newName.toLowerCase() == otherBatter.toLowerCase()) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('New batter cannot be the same as the batter at the other end.')),
+                            );
+                            return;
+                          }
                         }
-                        if (newName.toLowerCase() == otherBatter.toLowerCase()) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('New batter cannot be the same as the batter at the other end.')),
-                          );
-                          return;
-                        }
-                      }
-                      final outName = outTarget == 'striker' ? _strikerCtrl.text.trim() : _nonStrikerCtrl.text.trim();
-                      final targetCtrl = outTarget == 'striker' ? _strikerCtrl : _nonStrikerCtrl;
-                      Navigator.pop(ctx);
-                      await _recordBall(
-                        addRuns: 0,
-                        isWicket: true,
-                        skipPlayerReadyCheck: true,
-                        tag: 'W ($wicketType)',
-                      );
+                        final outName = outTarget == 'striker' ? _strikerCtrl.text.trim() : _nonStrikerCtrl.text.trim();
+                        final targetCtrl = outTarget == 'striker' ? _strikerCtrl : _nonStrikerCtrl;
+                        final isExtraBall = extraOnBall != 'none';
+                        final totalRuns = (isExtraBall ? 1 : 0) + (wicketType == 'Run Out' ? completedRuns : 0);
+                        final tagPrefix = extraOnBall == 'wide'
+                            ? 'WD+W'
+                            : extraOnBall == 'no_ball'
+                                ? 'NB+W'
+                                : 'W';
+                        final tag = completedRuns > 0 && wicketType == 'Run Out'
+                            ? '$tagPrefix+$completedRuns ($wicketType)'
+                            : '$tagPrefix ($wicketType)';
+                        Navigator.pop(ctx);
+                        await _recordBall(
+                          addRuns: totalRuns,
+                          isExtra: isExtraBall,
+                          extraType: extraOnBall,
+                          runsOffBatOverride: extraOnBall == 'no_ball' && wicketType == 'Run Out' ? completedRuns : 0,
+                          isWicket: true,
+                          skipPlayerReadyCheck: true,
+                          tag: tag,
+                        );
                       if (!mounted) return;
                       final inningsEnded = (_innings == 1 && (_balls >= maxBalls || _wickets >= 10)) ||
                           (_innings >= 2 && (_balls >= maxBalls || _wickets >= 10 || (_target != null && _runs >= _target!)));
@@ -2573,8 +2983,9 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                 ),
               ],
             ),
-          ),
-        ),
+            ),
+          );
+      },
       ),
     );
   }
@@ -3614,7 +4025,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
-                  onPressed: () => _recordBall(addRuns: 1, isExtra: true, extraType: 'wide', tag: 'WD'),
+                  onPressed: _openWideSheet,
                   child: Text('WD', style: TextStyle(fontSize: hc ? 17 : 15, fontWeight: FontWeight.w900)),
                 ),
                 ElevatedButton(
@@ -3623,7 +4034,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
-                  onPressed: () => _recordBall(addRuns: 1, isExtra: true, extraType: 'no_ball', tag: 'NB'),
+                  onPressed: _openNoBallSheet,
                   child: Text('NB', style: TextStyle(fontSize: hc ? 17 : 15, fontWeight: FontWeight.w900)),
                 ),
                 ElevatedButton(
@@ -3641,7 +4052,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
-                  onPressed: () => _recordBall(addRuns: 1, isExtra: true, extraType: 'bye', tag: 'B1'),
+                  onPressed: () => _openByeSheet(isLegBye: false),
                   child: Text('BYE', style: TextStyle(fontSize: hc ? 16 : 14, fontWeight: FontWeight.w900)),
                 ),
                 ElevatedButton(
@@ -3650,7 +4061,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
-                  onPressed: () => _recordBall(addRuns: 1, isExtra: true, extraType: 'leg_bye', tag: 'LB1'),
+                  onPressed: () => _openByeSheet(isLegBye: true),
                   child: Text('LB', style: TextStyle(fontSize: hc ? 16 : 14, fontWeight: FontWeight.w900)),
                 ),
                 OutlinedButton(
@@ -3686,6 +4097,20 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                 onPressed: _history.isEmpty ? null : _undoLastBall,
                 icon: const Icon(Icons.undo_rounded, size: 16),
                 label: const Text('Undo Ball'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () async {
+                  final ok = await showConfirmDialog(
+                    context,
+                    title: 'Award 5 Penalty Runs?',
+                    message: 'Adds +5 penalty runs to the batting team without counting a legal ball or charging the bowler.',
+                    confirmLabel: 'Add +5 PEN',
+                  );
+                  if (!ok) return;
+                  await _recordBall(addRuns: 5, isExtra: true, extraType: 'penalty', tag: 'PEN+5');
+                },
+                icon: const Icon(Icons.gavel_rounded, size: 15),
+                label: const Text('PEN +5'),
               ),
               OutlinedButton.icon(
                 onPressed: () async {

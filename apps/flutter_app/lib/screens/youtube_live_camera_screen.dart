@@ -1133,12 +1133,17 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
                     active: _currentZoom > 1.05,
                     onTap: () async {
                       try {
-                        if (_currentZoom > 1.05) {
+                        if (_maxZoom <= 1.05) return;
+                        double target;
+                        if (_currentZoom < 1.5 && _maxZoom >= 1.5) {
+                          target = _maxZoom >= 2.0 ? 2.0 : _maxZoom;
+                        } else if (_currentZoom < 2.5 && _maxZoom >= 2.5) {
+                          target = _maxZoom >= 3.0 ? 3.0 : _maxZoom;
+                        } else {
                           await _cameraChannel.invokeMethod('resetZoom');
-                        } else if (_maxZoom > 1.1) {
-                          final target = _maxZoom >= 2.0 ? 2.0 : _maxZoom;
-                          await _cameraChannel.invokeMethod('setZoom', {'zoom': target});
+                          return;
                         }
+                        await _cameraChannel.invokeMethod('setZoom', {'zoom': target});
                       } catch (_) {}
                     },
                   ),

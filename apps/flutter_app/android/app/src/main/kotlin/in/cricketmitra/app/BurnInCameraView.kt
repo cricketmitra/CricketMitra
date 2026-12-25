@@ -151,6 +151,11 @@ class BurnInCameraView(
             } catch (_: Exception) {
             }
             previewStarted = true
+            try {
+                val maxZ = rtmpCamera2.zoomRange.upper.coerceAtLeast(1f)
+                notifyZoomChanged(currentZoom, maxZ)
+            } catch (_: Exception) {
+            }
             lastScoreSignature = ""
             attachScoreFilter()
             renderScoreBitmap()

@@ -950,7 +950,7 @@ export async function POST(req: Request) {
         return s;
       };
       const isLegalDelivery =
-        ev.is_legal_delivery !== false && extraType !== 'wide' && extraType !== 'no_ball';
+        ev.is_legal_delivery !== false && extraType !== 'wide' && extraType !== 'no_ball' && extraType !== 'penalty';
       const eventRes = await fetch(`${cfg.url}/rest/v1/match_ball_events?on_conflict=match_id,idempotency_key`, {
         method: 'POST',
         headers: adminHeaders(cfg, {

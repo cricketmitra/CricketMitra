@@ -795,7 +795,7 @@ class _AppShellState extends State<AppShell> {
             ),
             drawer: _buildDrawer(context, user, role),
             body: SafeArea(child: _buildBody()),
-            bottomNavigationBar: _buildRoleBottomNav(role),
+            bottomNavigationBar: _activeRoute == 'scorer_console' ? null : _buildRoleBottomNav(role),
           ),
         );
       },
