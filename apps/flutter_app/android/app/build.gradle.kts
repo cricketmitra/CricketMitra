@@ -56,8 +56,9 @@ android {
         release {
             // Never fall back to debug signing for a release build.
             signingConfig = if (hasReleaseSigning) signingConfigs.getByName("release") else null
-            isMinifyEnabled = true
-            isShrinkResources = true
+            // Disable R8 shrinking to avoid startup crashes from missing plugin/reflection keep rules.
+            isMinifyEnabled = false
+            isShrinkResources = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
