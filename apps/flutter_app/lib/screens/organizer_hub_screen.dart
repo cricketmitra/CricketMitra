@@ -66,6 +66,8 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
   bool _showMatchForm = false;
   bool _savingMatch = false;
   String? _mTournamentId;
+  String _mStage = 'League';
+  bool _mShowAllTeams = false;
   final _mTeamACtrl = TextEditingController();
   final _mTeamBCtrl = TextEditingController();
   final _mVenueCtrl = TextEditingController();
@@ -2098,6 +2100,154 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
     );
   }
 
+  ({List<String> teams, Map<String, String> badges, String hint}) _eligibleTeamsForStage(
+    String tournamentId,
+    String stage,
+    List<String> allApproved,
+  ) {
+    final completed = _matches
+        .where((m) =>
+            m.tournamentId == tournamentId &&
+            m.status.toLowerCase() == 'completed')
+        .toList();
+
+    final wins = <String, int>{};
+    final played = <String, int>{};
+    final leagueWins = <String, int>{};
+    final qfWins = <String, int>{};
+    final sfWins = <String, int>{};
+    final eliminated = <String>{};
+
+    String? detectWinner(MatchModel m) {
+      final wm = m.winMargin.toLowerCase();
+      if (wm.isEmpty) return null;
+      final a = m.teamAName.trim();
+      final b = m.teamBName.trim();
+      if (a.isNotEmpty && wm.contains(a.toLowerCase())) return a;
+      if (b.isNotEmpty && wm.contains(b.toLowerCase())) return b;
+      return null;
+    }
+
+    for (final m in completed) {
+      final a = m.teamAName.trim();
+      final b = m.teamBName.trim();
+      if (a.isNotEmpty) played[a] = (played[a] ?? 0) + 1;
+      if (b.isNotEmpty) played[b] = (played[b] ?? 0) + 1;
+      final winner = detectWinner(m);
+      if (winner == null) continue;
+      final loser = winner == a ? b : a;
+      wins[winner] = (wins[winner] ?? 0) + 1;
+
+      final rn = m.roundName.toLowerCase();
+      final isSf = rn.contains('semi');
+      final isQf = !isSf && rn.contains('quarter');
+      final isFinal = !isSf && !isQf && rn.contains('final');
+      if (isSf) {
+        sfWins[winner] = (sfWins[winner] ?? 0) + 1;
+        if (loser.isNotEmpty) eliminated.add(loser);
+      } else if (isQf) {
+        qfWins[winner] = (qfWins[winner] ?? 0) + 1;
+        if (loser.isNotEmpty) eliminated.add(loser);
+      } else if (!isFinal) {
+        leagueWins[winner] = (leagueWins[winner] ?? 0) + 1;
+      }
+    }
+
+    final badges = <String, String>{};
+    for (final t in allApproved) {
+      final w = wins[t] ?? 0;
+      final p = played[t] ?? 0;
+      if ((sfWins[t] ?? 0) > 0) {
+        badges[t] = 'SF Winner';
+      } else if ((qfWins[t] ?? 0) > 0) {
+        badges[t] = 'QF Winner';
+      } else if (eliminated.contains(t)) {
+        badges[t] = 'Eliminated';
+      } else if (p > 0) {
+        badges[t] = '${w}W/$p';
+      }
+    }
+
+    final stLower = stage.toLowerCase();
+    if (stLower.contains('semi')) {
+      final qfWinners = allApproved
+          .where((t) => (qfWins[t] ?? 0) > 0 && !eliminated.contains(t))
+          .toList();
+      if (qfWinners.isNotEmpty) {
+        return (
+          teams: qfWinners,
+          badges: badges,
+          hint: 'Quarter Final winners eligible for Semi Final (${qfWinners.length}).',
+        );
+      }
+      final lgWinners = allApproved
+          .where((t) => (leagueWins[t] ?? 0) > 0 && !eliminated.contains(t))
+          .toList();
+      if (lgWinners.isNotEmpty) {
+        return (
+          teams: lgWinners,
+          badges: badges,
+          hint: 'No QF results yet — showing League winners (${lgWinners.length}).',
+        );
+      }
+      return (
+        teams: allApproved,
+        badges: badges,
+        hint: 'No knockout results yet — showing all approved teams.',
+      );
+    }
+
+    if (stLower.contains('quarter')) {
+      final lgWinners = allApproved
+          .where((t) => (leagueWins[t] ?? 0) > 0 && !eliminated.contains(t))
+          .toList();
+      if (lgWinners.isNotEmpty) {
+        return (
+          teams: lgWinners,
+          badges: badges,
+          hint: 'League winners eligible for Quarter Final (${lgWinners.length}).',
+        );
+      }
+      return (
+        teams: allApproved,
+        badges: badges,
+        hint: 'No League results yet — showing all approved teams.',
+      );
+    }
+
+    if (stLower.contains('final')) {
+      final sfWinners = allApproved.where((t) => (sfWins[t] ?? 0) > 0).toList();
+      if (sfWinners.isNotEmpty) {
+        return (
+          teams: sfWinners,
+          badges: badges,
+          hint: 'Semi Final winners eligible for Final (${sfWinners.length}).',
+        );
+      }
+      final qfWinners = allApproved
+          .where((t) => (qfWins[t] ?? 0) > 0 && !eliminated.contains(t))
+          .toList();
+      if (qfWinners.isNotEmpty) {
+        return (
+          teams: qfWinners,
+          badges: badges,
+          hint: 'No SF results yet — showing QF winners (${qfWinners.length}).',
+        );
+      }
+      return (
+        teams: allApproved,
+        badges: badges,
+        hint: 'No Semi Final results yet — showing all approved teams.',
+      );
+    }
+
+    return (
+      teams: allApproved,
+      badges: badges,
+      hint: 'All approved teams eligible for $stage (${allApproved.length}).',
+    );
+  }
+
   Widget _buildMatches() {
     final approvedTeams = _regs.where((r) => r.status == 'approved').map((r) => r.teamName).toSet().toList();
 
@@ -2344,6 +2494,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                                         teamB: uniqueWinners[i + 1],
                                         venue: t.venueName,
                                         overs: t.overs,
+                                        roundName: roundLabel,
                                         matchNumber: _matches.where((m) => m.tournamentId == t.id).length + created + 1,
                                       );
                                       if (res.ok) created++;
@@ -2362,27 +2513,110 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                       const Text('Or Create Manual Fixture:', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
                       const SizedBox(height: 6),
                     ],
-                    if (approvedTeams.isNotEmpty) ...[
-                      const Text('Tap Approved Teams:', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
-                      const SizedBox(height: 6),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: approvedTeams
-                            .map((team) => ActionChip(
-                                  label: Text(team),
-                                  onPressed: () {
-                                    if (_mTeamACtrl.text.isEmpty) {
-                                      _mTeamACtrl.text = team;
-                                    } else if (_mTeamBCtrl.text.isEmpty && _mTeamACtrl.text != team) {
-                                      _mTeamBCtrl.text = team;
-                                    }
+                    Builder(
+                      builder: (_) {
+                        final tid = _mTournamentId ?? (_tournaments.isNotEmpty ? _tournaments.first.id : '');
+                        final stageInfo = _eligibleTeamsForStage(tid, _mStage, approvedTeams);
+                        final displayTeams = _mShowAllTeams ? approvedTeams : stageInfo.teams;
+                        const stages = [
+                          'League',
+                          'Group-A League',
+                          'Group-B League',
+                          'Quarter Final',
+                          'Semi Final',
+                          'Final',
+                        ];
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const Text('1. Select Match Stage:', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                            const SizedBox(height: 6),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: stages.map((st) {
+                                final selected = _mStage == st;
+                                return ChoiceChip(
+                                  label: Text(st, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                                  selected: selected,
+                                  onSelected: (_) {
+                                    setState(() {
+                                      _mStage = st;
+                                      _mShowAllTeams = false;
+                                      final nextEligible = _eligibleTeamsForStage(tid, st, approvedTeams).teams;
+                                      if (_mTeamACtrl.text.isNotEmpty && !nextEligible.contains(_mTeamACtrl.text.trim())) {
+                                        _mTeamACtrl.clear();
+                                      }
+                                      if (_mTeamBCtrl.text.isNotEmpty && !nextEligible.contains(_mTeamBCtrl.text.trim())) {
+                                        _mTeamBCtrl.clear();
+                                      }
+                                    });
                                   },
-                                ))
-                            .toList(),
-                      ),
-                      const SizedBox(height: 10),
-                    ],
+                                );
+                              }).toList(),
+                            ),
+                            const SizedBox(height: 8),
+                            if (approvedTeams.isNotEmpty) ...[
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      stageInfo.hint,
+                                      style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: AppColors.emerald),
+                                    ),
+                                  ),
+                                  if (stageInfo.teams.length < approvedTeams.length)
+                                    TextButton(
+                                      onPressed: () => setState(() => _mShowAllTeams = !_mShowAllTeams),
+                                      style: TextButton.styleFrom(
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                        minimumSize: Size.zero,
+                                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                      ),
+                                      child: Text(
+                                        _mShowAllTeams ? 'Eligible Only' : 'Show All',
+                                        style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              const Text('2. Tap Eligible Teams:', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                              const SizedBox(height: 6),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 6,
+                                children: displayTeams.map((team) {
+                                  final badge = stageInfo.badges[team];
+                                  final isPicked = _mTeamACtrl.text.trim() == team || _mTeamBCtrl.text.trim() == team;
+                                  return ActionChip(
+                                    backgroundColor: isPicked ? AppColors.emerald.withValues(alpha: 0.16) : null,
+                                    side: isPicked ? const BorderSide(color: AppColors.emerald, width: 1.5) : null,
+                                    label: Text(badge != null ? '$team ($badge)' : team, style: const TextStyle(fontSize: 11)),
+                                    onPressed: () {
+                                      setState(() {
+                                        if (_mTeamACtrl.text.trim() == team) {
+                                          _mTeamACtrl.clear();
+                                        } else if (_mTeamBCtrl.text.trim() == team) {
+                                          _mTeamBCtrl.clear();
+                                        } else if (_mTeamACtrl.text.trim().isEmpty) {
+                                          _mTeamACtrl.text = team;
+                                        } else if (_mTeamBCtrl.text.trim().isEmpty) {
+                                          _mTeamBCtrl.text = team;
+                                        } else {
+                                          _mTeamBCtrl.text = team;
+                                        }
+                                      });
+                                    },
+                                  );
+                                }).toList(),
+                              ),
+                              const SizedBox(height: 10),
+                            ],
+                          ],
+                        );
+                      },
+                    ),
                     TextField(controller: _mTeamACtrl, decoration: const InputDecoration(labelText: 'Team A *')),
                     const SizedBox(height: 8),
                     TextField(controller: _mTeamBCtrl, decoration: const InputDecoration(labelText: 'Team B *')),
@@ -2424,8 +2658,14 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                       onPressed: _savingMatch
                           ? null
                           : () async {
-                              if (_mTeamACtrl.text.trim().isEmpty || _mTeamBCtrl.text.trim().isEmpty) {
+                              final teamA = _mTeamACtrl.text.trim();
+                              final teamB = _mTeamBCtrl.text.trim();
+                              if (teamA.isEmpty || teamB.isEmpty) {
                                 _snack('Enter both Team A and Team B.');
+                                return;
+                              }
+                              if (teamA.toLowerCase() == teamB.toLowerCase()) {
+                                _snack('Team A and Team B cannot be the same.');
                                 return;
                               }
                               setState(() => _savingMatch = true);
@@ -2433,10 +2673,11 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                               final tObj = _tournaments.where((t) => t.id == tid).firstOrNull;
                               final res = await SupabaseService.instance.createMatch(
                                 tournamentId: tid,
-                                teamA: _mTeamACtrl.text,
-                                teamB: _mTeamBCtrl.text,
+                                teamA: teamA,
+                                teamB: teamB,
                                 venue: tObj?.venueName ?? _mVenueCtrl.text,
                                 overs: int.tryParse(_mOversCtrl.text.trim()) ?? 10,
+                                roundName: _mStage,
                                 youtubeStreamUrl: '',
                                 matchDate: _mMatchDate,
                               );
@@ -2446,14 +2687,17 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                                 _mTeamACtrl.clear();
                                 _mTeamBCtrl.clear();
                                 _mYoutubeCtrl.clear();
-                                setState(() => _showMatchForm = false);
-                                _snack('Match fixture created!');
+                                setState(() {
+                                  _showMatchForm = false;
+                                  _mShowAllTeams = false;
+                                });
+                                _snack('$_mStage fixture created!');
                                 _load(silent: true);
                               } else {
                                 _snack(res.error ?? 'Failed');
                               }
                             },
-                      child: Text(_savingMatch ? 'Creating...' : 'Create Match Fixture'),
+                      child: Text(_savingMatch ? 'Creating...' : 'Create $_mStage Fixture'),
                     ),
                   ],
                 ),
@@ -2654,12 +2898,16 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                             icon: const Icon(Icons.delete_forever_outlined, size: 14),
                             label: const Text('Delete'),
                           ),
-                          ElevatedButton.icon(
-                            style: ElevatedButton.styleFrom(backgroundColor: AppColors.danger),
-                            onPressed: () => _launchInAppYouTubeLive(m),
-                            icon: const Icon(Icons.live_tv_rounded, size: 14),
-                            label: const Text('Go Live'),
-                          ),
+                          if (!isDone &&
+                              st != 'abandoned' &&
+                              st != 'no_result' &&
+                              st != 'cancelled')
+                            ElevatedButton.icon(
+                              style: ElevatedButton.styleFrom(backgroundColor: AppColors.danger),
+                              onPressed: () => _launchInAppYouTubeLive(m),
+                              icon: const Icon(Icons.live_tv_rounded, size: 14),
+                              label: const Text('Go Live'),
+                            ),
                           OutlinedButton.icon(
                             onPressed: () {
                               final url = '${SupabaseConfig.webBaseUrl}/match/${m.id}/overlay?transparent=1';
@@ -2673,7 +2921,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                             OutlinedButton.icon(
                               onPressed: () => launchUrl(Uri.parse(m.youtubeLiveUrl!), mode: LaunchMode.externalApplication),
                               icon: const Icon(Icons.play_circle_outline, size: 14, color: AppColors.danger),
-                              label: const Text('YouTube'),
+                              label: Text(isDone ? 'Watch Replay' : 'YouTube'),
                             ),
                         ],
                       ),
@@ -2689,6 +2937,11 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
   }
 
   Future<void> _launchInAppYouTubeLive(MatchModel m) async {
+    final st = m.status.toLowerCase();
+    if (st == 'completed' || st == 'abandoned' || st == 'no_result' || st == 'cancelled') {
+      _snack('Match complete ho chuka hai — YouTube Go Live unavailable hai.');
+      return;
+    }
     _snack('Preparing YouTube Live broadcast...');
     try {
       final user = AuthService.instance.user;

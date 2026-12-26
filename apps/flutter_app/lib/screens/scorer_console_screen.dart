@@ -3155,6 +3155,13 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
   Future<void> _openYouTubeLiveSheet() async {
     if (_active == null) return;
     final m = _active!;
+    final st = m.status.toLowerCase();
+    if (st == 'completed' || st == 'abandoned' || st == 'no_result' || st == 'cancelled') {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Match complete ho chuka hai — YouTube Go Live unavailable hai.')),
+      );
+      return;
+    }
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Connecting to YouTube Live Broadcast API...')),
     );
@@ -3606,8 +3613,10 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                   },
                   icon: Icon(Icons.share_rounded, size: 18, color: hc ? AppColors.gold : adaptiveHeading(context)),
                 ),
-                if (AuthService.instance.user.role == UserRole.admin ||
-                    AuthService.instance.user.role == UserRole.organizer)
+                if ((AuthService.instance.user.role == UserRole.admin ||
+                        AuthService.instance.user.role == UserRole.organizer) &&
+                    !['completed', 'abandoned', 'no_result', 'cancelled']
+                        .contains((_active?.status ?? '').toLowerCase()))
                   IconButton(
                     tooltip: 'Go Live on YouTube',
                     onPressed: _openYouTubeLiveSheet,

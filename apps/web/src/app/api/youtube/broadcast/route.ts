@@ -44,7 +44,7 @@ export async function POST(req: Request) {
 
     // Verify match exists and caller may broadcast it.
     const matchCheck = await fetch(
-      `${cfg.url}/rest/v1/matches?id=eq.${encodeURIComponent(matchId)}&select=id,scorer_id,tournament_id&limit=1`,
+      `${cfg.url}/rest/v1/matches?id=eq.${encodeURIComponent(matchId)}&select=id,scorer_id,tournament_id,status&limit=1`,
       { headers: adminHeaders(cfg), cache: 'no-store' }
     );
     if (!matchCheck.ok) {
@@ -54,6 +54,13 @@ export async function POST(req: Request) {
     const matchRow = Array.isArray(matchRows) ? matchRows[0] : null;
     if (!matchRow) {
       return NextResponse.json({ success: false, error: 'Match not found' }, { status: 404 });
+    }
+    const matchStatus = String(matchRow.status || '').toLowerCase();
+    if (['completed', 'abandoned', 'no_result', 'cancelled'].includes(matchStatus)) {
+      return NextResponse.json(
+        { success: false, error: 'Cannot start YouTube Live for a completed or closed match.' },
+        { status: 400 }
+      );
     }
     if (startedByRole === 'organizer') {
       const ownsTournament = await canManageTournament(cfg, session, String(matchRow.tournament_id || ''));

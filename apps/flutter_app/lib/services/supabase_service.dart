@@ -1101,6 +1101,7 @@ class SupabaseService {
     required int overs,
     int? matchNumber,
     String? matchType,
+    String? roundName,
     String? youtubeStreamUrl,
     String? scorerId,
     DateTime? matchDate,
@@ -1143,6 +1144,7 @@ class SupabaseService {
         _resolveOrCreateTeamId(teamB),
       ]);
       final normalizedType = overs == 10 ? 'T10' : (overs == 20 ? 'T20' : 'CUSTOM');
+      final cleanRound = (roundName ?? '').trim();
       final res = await _apiPost('/api/entities/manage', {
         'entity': 'matches',
         'action': 'create',
@@ -1151,7 +1153,7 @@ class SupabaseService {
           'match_number': nextMatchNumber,
           if (teamIds[0] != null) 'team_a_id': teamIds[0],
           if (teamIds[1] != null) 'team_b_id': teamIds[1],
-          'round_name': '${teamA.trim()} vs ${teamB.trim()}',
+          'round_name': cleanRound.isNotEmpty ? cleanRound : '${teamA.trim()} vs ${teamB.trim()}',
           'match_type': matchType ?? normalizedType,
           'ball_type': 'green_tennis',
           'venue': venue.trim().isEmpty ? 'Cricket Ground' : venue.trim(),
