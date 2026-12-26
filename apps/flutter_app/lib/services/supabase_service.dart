@@ -451,7 +451,7 @@ class SupabaseService {
   Future<List<TournamentModel>> fetchTournaments({
     bool includeDrafts = true,
     bool includeArchived = false,
-    bool forceRefresh = false,
+    bool forceRefresh = true,
   }) async {
     final cacheKey = '${_sessionToken ?? ''}|$includeDrafts|$includeArchived';
     if (!forceRefresh &&
@@ -937,7 +937,7 @@ class SupabaseService {
 
   // ==================== MATCHES & LIVE SCORING ====================
 
-  Future<List<MatchModel>> fetchMatches({bool forceRefresh = false}) async {
+  Future<List<MatchModel>> fetchMatches({bool forceRefresh = true}) async {
     if (!SupabaseConfig.isConfigured) return [];
     if (!forceRefresh &&
         _matchesCache != null &&
@@ -1613,7 +1613,7 @@ class SupabaseService {
 
   // ==================== TEAMS, PLAYERS & ACCOUNTS ====================
 
-  Future<List<TeamModel>> fetchTeams({bool forceRefresh = false}) async {
+  Future<List<TeamModel>> fetchTeams({bool forceRefresh = true}) async {
     if (!forceRefresh &&
         _teamsCache != null &&
         _isFresh(_teamsCacheAt, const Duration(seconds: 25))) {
@@ -1715,7 +1715,7 @@ class SupabaseService {
 
   Future<List<PlayerModel>> fetchPlayers({
     bool includeArchived = false,
-    bool forceRefresh = false,
+    bool forceRefresh = true,
   }) async {
     final cacheKey = '${_sessionToken ?? ''}|$includeArchived';
     if (!forceRefresh &&

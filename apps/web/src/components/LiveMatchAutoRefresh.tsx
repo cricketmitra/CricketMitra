@@ -4,7 +4,7 @@ import { useEffect, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { RefreshCw, WifiOff } from 'lucide-react';
 
-const AUTO_REFRESH_MS = 15000;
+const AUTO_REFRESH_MS = 4000;
 
 export function LiveMatchAutoRefresh({ isLive }: { isLive: boolean }) {
   const router = useRouter();
@@ -34,11 +34,16 @@ export function LiveMatchAutoRefresh({ isLive }: { isLive: boolean }) {
       refresh();
     };
     const handleOffline = () => setIsOnline(false);
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') refresh();
+    };
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
+    document.addEventListener('visibilitychange', handleVisibility);
     return () => {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
+      document.removeEventListener('visibilitychange', handleVisibility);
     };
   }, []);
 
@@ -49,6 +54,7 @@ export function LiveMatchAutoRefresh({ isLive }: { isLive: boolean }) {
     }, 1000);
     const refreshTimer = setInterval(() => {
       if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
       startTransition(() => {
         router.refresh();
         const now = Date.now();
@@ -74,7 +80,7 @@ export function LiveMatchAutoRefresh({ isLive }: { isLive: boolean }) {
           ? 'bg-emerald-600/90 hover:bg-emerald-500 text-white border-emerald-400/50'
           : 'bg-amber-600 text-white border-amber-400/60'
       }`}
-      title={isOnline ? 'Auto-refreshes every 15 seconds. Tap to refresh now.' : 'Offline — will reconnect automatically'}
+      title={isOnline ? 'Auto-refreshes every 4 seconds. Tap to refresh now.' : 'Offline — will reconnect automatically'}
     >
       {isOnline ? (
         <RefreshCw size={13} className={isPending ? 'animate-spin' : ''} />
