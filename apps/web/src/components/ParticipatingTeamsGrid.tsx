@@ -129,10 +129,6 @@ export default function ParticipatingTeamsGrid({ teams }: { teams: ApprovedTeamR
                               </span>
                             )}
                           </div>
-                          <div className="text-[10px] text-slate-500 truncate">
-                            {p.role || p.playing_role || 'Player'}
-                            {p.batting_style ? ` • ${p.batting_style}` : ''}
-                          </div>
                         </div>
                       </div>
                     ))}

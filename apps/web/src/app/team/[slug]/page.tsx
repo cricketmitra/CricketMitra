@@ -154,8 +154,7 @@ export default async function TeamDetailPage({
                       </span>
                     ))}
                   </div>
-                  <p className="text-xs text-slate-500">{player.playing_role}</p>
-                  <p className="text-[11px] text-slate-400">{player.batting_style}</p>
+                  {player.city && <p className="text-xs text-slate-500">{player.city}</p>}
                 </div>
                 <div className="text-right shrink-0">
                   <span className="text-sm font-black text-[#16A36A]">{player.runs} Runs</span>

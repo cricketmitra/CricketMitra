@@ -637,20 +637,9 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
     final nameCtrl = TextEditingController(text: existing?.fullName ?? '');
     final cityCtrl = TextEditingController(text: existing?.city ?? '');
     final phoneCtrl = TextEditingController(text: existing?.phone ?? '');
-    const playingRoles = ['Batter', 'Bowler', 'All-Rounder', 'Wicket-Keeper'];
-    const battingStyles = ['Right-Handed', 'Left-Handed'];
-    const bowlingStyles = [
-      'Right-Arm Medium',
-      'Right-Arm Fast',
-      'Right-Arm Spin',
-      'Left-Arm Medium',
-      'Left-Arm Fast',
-      'Left-Arm Spin',
-      'None',
-    ];
-    String role = existing != null && playingRoles.contains(existing.playingRole) ? existing.playingRole : 'All-Rounder';
-    String batStyle = existing != null && battingStyles.contains(existing.battingStyle) ? existing.battingStyle : 'Right-Handed';
-    String bowlStyle = existing != null && bowlingStyles.contains(existing.bowlingStyle) ? existing.bowlingStyle : 'Right-Arm Medium';
+    final String role = existing?.playingRole.isNotEmpty == true ? existing!.playingRole : 'Player';
+    final String batStyle = existing?.battingStyle.isNotEmpty == true ? existing!.battingStyle : 'Right-Handed';
+    final String bowlStyle = existing?.bowlingStyle.isNotEmpty == true ? existing!.bowlingStyle : 'None';
     String status = existing != null && ['active', 'inactive'].contains(existing.status) ? existing.status : 'active';
     bool saving = false;
 
@@ -676,33 +665,6 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                         TextField(
                           controller: nameCtrl,
                           decoration: const InputDecoration(labelText: 'Full Name *', hintText: 'Enter player name'),
-                        ),
-                        const SizedBox(height: 10),
-                        DropdownButtonFormField<String>(
-                          value: role,
-                          decoration: const InputDecoration(labelText: 'Playing Role'),
-                          items: playingRoles.map((r) => DropdownMenuItem(value: r, child: Text(r))).toList(),
-                          onChanged: (v) {
-                            if (v != null) setD(() => role = v);
-                          },
-                        ),
-                        const SizedBox(height: 10),
-                        DropdownButtonFormField<String>(
-                          value: batStyle,
-                          decoration: const InputDecoration(labelText: 'Batting Style'),
-                          items: battingStyles.map((r) => DropdownMenuItem(value: r, child: Text(r))).toList(),
-                          onChanged: (v) {
-                            if (v != null) setD(() => batStyle = v);
-                          },
-                        ),
-                        const SizedBox(height: 10),
-                        DropdownButtonFormField<String>(
-                          value: bowlStyle,
-                          decoration: const InputDecoration(labelText: 'Bowling Style'),
-                          items: bowlingStyles.map((r) => DropdownMenuItem(value: r, child: Text(r))).toList(),
-                          onChanged: (v) {
-                            if (v != null) setD(() => bowlStyle = v);
-                          },
                         ),
                         const SizedBox(height: 10),
                         TextField(
@@ -809,7 +771,7 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
               Text(p.fullName, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
               const SizedBox(height: 2),
               Text(
-                '${p.playingRole} • ${archived ? 'ARCHIVED' : status.toUpperCase()} • Lifetime record',
+                '${archived ? 'ARCHIVED' : status.toUpperCase()} • Tournament record',
                 style: const TextStyle(fontSize: 12),
               ),
               const SizedBox(height: 12),

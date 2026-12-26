@@ -72,7 +72,7 @@ export default async function TournamentDetailPage({
     getStandings(tournament.id),
     getTeams(),
     getAllMatches(),
-    getPlayers(),
+    getPlayers(tournament.id),
     getPublicApprovedRegistrations().catch(() => []),
     getConfirmedTournamentAwards(tournament.id),
   ]);

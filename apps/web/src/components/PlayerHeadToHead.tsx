@@ -35,7 +35,7 @@ export default function PlayerHeadToHead({ players }: PlayerHeadToHeadProps) {
           <span>Player Head-to-Head Comparison</span>
         </h2>
         <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full">
-          Permanent Career Stats
+          Tournament Stats
         </span>
       </div>
 
@@ -47,7 +47,7 @@ export default function PlayerHeadToHead({ players }: PlayerHeadToHeadProps) {
         >
           {players.map((p) => (
             <option key={p.id} value={p.id}>
-              {p.full_name} ({p.playing_role})
+              {p.full_name}
             </option>
           ))}
         </select>
@@ -58,7 +58,7 @@ export default function PlayerHeadToHead({ players }: PlayerHeadToHeadProps) {
         >
           {players.map((p) => (
             <option key={p.id} value={p.id}>
-              {p.full_name} ({p.playing_role})
+              {p.full_name}
             </option>
           ))}
         </select>

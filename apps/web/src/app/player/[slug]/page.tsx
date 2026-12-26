@@ -70,11 +70,8 @@ export default async function PlayerDetailPage({
 
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-              <span className="bg-[#16A36A] text-white text-[11px] font-black px-2.5 py-0.5 rounded-full uppercase">
-                {player.playing_role}
-              </span>
               <span className="bg-emerald-950 text-emerald-300 text-[11px] font-bold px-2 py-0.5 rounded-full border border-emerald-800">
-                Verified Grassroots Player
+                Tournament Player
               </span>
               {archetypes.map((badge) => (
                 <span
@@ -87,13 +84,13 @@ export default async function PlayerDetailPage({
               ))}
             </div>
             <h1 className="text-2xl sm:text-4xl font-black text-white">{player.full_name}</h1>
-            <p className="text-xs text-emerald-200/90 font-medium">
-              {player.city} • {player.batting_style} • {player.bowling_style}
-            </p>
+            {player.city && (
+              <p className="text-xs text-emerald-200/90 font-medium">{player.city}</p>
+            )}
             <div className="flex flex-wrap gap-1.5 pt-1">
               {player.runs >= 100 && (
                 <span className="text-[10px] font-black bg-emerald-900/90 text-emerald-200 border border-emerald-700 px-2 py-0.5 rounded-full">
-                  🏏 {player.runs}+ Career Runs
+                  🏏 {player.runs}+ Runs
                 </span>
               )}
               {player.wickets >= 5 && (
@@ -114,7 +111,7 @@ export default async function PlayerDetailPage({
         <div className="flex flex-col sm:flex-row lg:flex-col gap-3 shrink-0">
           <div className="bg-emerald-950/70 border border-emerald-800/70 rounded-2xl p-4 text-center sm:text-right">
             <div className="text-2xl font-black text-[#F4B942]">{player.matches}</div>
-            <div className="text-[11px] text-emerald-300 font-bold uppercase tracking-wider">Career Matches</div>
+            <div className="text-[11px] text-emerald-300 font-bold uppercase tracking-wider">Matches</div>
             {player.last_match_date && (
               <div className="text-[10px] text-slate-300 mt-1">
                 Last Played: <span className="text-white font-bold">{formatDateDMY(player.last_match_date)}</span>

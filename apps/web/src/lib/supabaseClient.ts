@@ -39,7 +39,7 @@ const PUBLIC_TEAM_COLUMNS =
   'id, name, short_name, slug, logo_url, city, district, captain_id, manager_id, matches_played, matches_won, matches_lost, matches_tied, created_at, updated_at';
 
 const PUBLIC_PLAYER_COLUMNS =
-  'id, full_name, slug, profile_photo_url, batting_style, bowling_style, playing_role, city, jersey_number, matches, innings, runs, highest_score, highest_score_not_out, batting_average, batting_strike_rate, fifties, hundreds, fours, sixes, wickets, overs_bowled, runs_conceded, bowling_average, bowling_economy, best_bowling_figures, catches, run_outs, stumpings, created_at, updated_at';
+  'id, tournament_id, full_name, slug, profile_photo_url, batting_style, bowling_style, playing_role, city, jersey_number, matches, innings, runs, highest_score, highest_score_not_out, batting_average, batting_strike_rate, fifties, hundreds, fours, sixes, wickets, overs_bowled, runs_conceded, bowling_average, bowling_economy, best_bowling_figures, catches, run_outs, stumpings, created_at, updated_at';
 
 export async function getTournaments(options?: { includeDrafts?: boolean }): Promise<Tournament[]> {
   if (isSupabaseConfigured && supabase) {
@@ -736,16 +736,21 @@ export async function getTeams(): Promise<Team[]> {
   return [];
 }
 
-export async function getPlayers(): Promise<Player[]> {
+export async function getPlayers(tournamentId?: string): Promise<Player[]> {
   if (isSupabaseConfigured && supabase) {
     try {
-      const { data, error } = await supabase
+      let query = supabase
         .from('players')
         .select(PUBLIC_PLAYER_COLUMNS)
         .is('archived_at', null)
         .eq('status', 'active')
-        .is('merged_into_player_id', null)
-        .order('runs', { ascending: false });
+        .is('merged_into_player_id', null);
+
+      if (tournamentId) {
+        query = query.eq('tournament_id', tournamentId);
+      }
+
+      const { data, error } = await query.order('runs', { ascending: false });
 
       if (!error && data) {
         return data as unknown as Player[];

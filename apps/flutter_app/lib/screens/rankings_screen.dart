@@ -63,11 +63,8 @@ class _RankingsScreenState extends State<RankingsScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(p.fullName, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
-                            Text('${p.playingRole} • ${p.city.isEmpty ? 'CricketMitra' : p.city}', style: const TextStyle(color: AppColors.gold, fontSize: 12, fontWeight: FontWeight.w700)),
-                            Text(
-                              '${p.battingStyle}${p.bowlingStyle != 'None' && p.bowlingStyle.isNotEmpty ? ' • ${p.bowlingStyle}' : ''}',
-                              style: const TextStyle(color: Colors.white70, fontSize: 11),
-                            ),
+                            if (p.city.isNotEmpty)
+                              Text(p.city, style: const TextStyle(color: AppColors.gold, fontSize: 12, fontWeight: FontWeight.w700)),
                           ],
                         ),
                       ),
@@ -120,8 +117,7 @@ class _RankingsScreenState extends State<RankingsScreen> {
               child: ElevatedButton.icon(
                 onPressed: () {
                   final msg = '🏏 *CricketMitra Player Card*\n\n'
-                      '*${p.fullName}* (${p.playingRole})\n'
-                      'Batting: ${p.battingStyle}${p.bowlingStyle != 'None' && p.bowlingStyle.isNotEmpty ? ' | Bowling: ${p.bowlingStyle}' : ''}\n'
+                      '*${p.fullName}*${p.city.isNotEmpty ? ' • ${p.city}' : ''}\n'
                       'Matches: ${p.matches} • Runs: ${p.runs} • Wickets: ${p.wickets} • MVP: ${p.mvpPoints}\n'
                       'View on CricketMitra: https://cricketmitra.in/players';
                   launchUrl(Uri.parse('https://wa.me/?text=${Uri.encodeComponent(msg)}'), mode: LaunchMode.externalApplication);
@@ -251,7 +247,7 @@ class _RankingsScreenState extends State<RankingsScreen> {
                                         ),
                                   title: Text(p.fullName, style: const TextStyle(fontWeight: FontWeight.w800)),
                                   subtitle: Text(
-                                    '${p.playingRole} • ${p.battingStyle}${p.bowlingStyle != 'None' && p.bowlingStyle.isNotEmpty ? ' • ${p.bowlingStyle}' : ''}',
+                                    '${p.city.isNotEmpty ? '${p.city} • ' : ''}${p.matches} Matches',
                                     style: const TextStyle(fontSize: 11),
                                   ),
                                   trailing: Text(

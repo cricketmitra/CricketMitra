@@ -13,9 +13,7 @@ export default function PlayersSearchGrid({ players }: { players: Player[] }) {
     ? players.filter(
         (p) =>
           p.full_name.toLowerCase().includes(q) ||
-          (p.playing_role || '').toLowerCase().includes(q) ||
-          (p.city || '').toLowerCase().includes(q) ||
-          (p.batting_style || '').toLowerCase().includes(q)
+          (p.city || '').toLowerCase().includes(q)
       )
     : players;
 
@@ -27,7 +25,7 @@ export default function PlayersSearchGrid({ players }: { players: Player[] }) {
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search player name, role, or city..."
+          placeholder="Search player name or city..."
           className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm font-medium text-slate-800 focus:outline-none focus:border-[#16A36A] shadow-xs"
         />
       </div>
@@ -40,8 +38,8 @@ export default function PlayersSearchGrid({ players }: { players: Player[] }) {
           </h2>
           <p className="text-xs text-slate-500">
             {players.length === 0
-              ? 'Players will appear here automatically once teams register squads for tournaments.'
-              : 'Try a different player name, role, or city.'}
+              ? 'Players will appear here automatically once teams register squads for this tournament.'
+              : 'Try a different player name or city.'}
           </p>
         </div>
       ) : (
@@ -67,12 +65,9 @@ export default function PlayersSearchGrid({ players }: { players: Player[] }) {
                   </div>
                 )}
                 <h3 className="font-bold text-base text-[#102D24]">{p.full_name}</h3>
-                <p className="text-xs text-[#16A36A] font-semibold">{p.playing_role}</p>
-                <p className="text-[11px] text-slate-400 mt-0.5">
-                  {p.batting_style || 'Right-Hand'}
-                  {p.bowling_style && p.bowling_style !== 'None' ? ` • ${p.bowling_style}` : ''}
-                  {p.city ? ` • ${p.city}` : ''}
-                </p>
+                {p.city && (
+                  <p className="text-[11px] text-slate-500 font-medium mt-0.5">{p.city}</p>
+                )}
               </div>
 
               <div className="flex flex-wrap gap-1.5">

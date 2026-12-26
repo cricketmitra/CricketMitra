@@ -3744,74 +3744,22 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                 const SizedBox(height: 8),
                 TextField(controller: pNameCtrl, decoration: const InputDecoration(labelText: 'Player Full Name *')),
                 const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: DropdownButtonFormField<String>(
-                        value: pRole,
-                        decoration: const InputDecoration(labelText: 'Role'),
-                        items: const [
-                          DropdownMenuItem(value: 'Batsman', child: Text('Batsman', style: TextStyle(fontSize: 12))),
-                          DropdownMenuItem(value: 'Bowler', child: Text('Bowler', style: TextStyle(fontSize: 12))),
-                          DropdownMenuItem(value: 'All-Rounder', child: Text('All-Rounder', style: TextStyle(fontSize: 12))),
-                          DropdownMenuItem(value: 'Wicket-Keeper', child: Text('Keeper', style: TextStyle(fontSize: 12))),
-                        ],
-                        onChanged: (v) {
-                          if (v != null) setDlg(() => pRole = v);
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: DropdownButtonFormField<String>(
-                        value: pBat,
-                        decoration: const InputDecoration(labelText: 'Batting'),
-                        items: const [
-                          DropdownMenuItem(value: 'Right-Handed', child: Text('Right-Hand', style: TextStyle(fontSize: 12))),
-                          DropdownMenuItem(value: 'Left-Handed', child: Text('Left-Hand', style: TextStyle(fontSize: 12))),
-                        ],
-                        onChanged: (v) {
-                          if (v != null) setDlg(() => pBat = v);
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: DropdownButtonFormField<String>(
-                        value: pBowl,
-                        decoration: const InputDecoration(labelText: 'Bowling'),
-                        items: const [
-                          DropdownMenuItem(value: 'None', child: Text('None', style: TextStyle(fontSize: 12))),
-                          DropdownMenuItem(value: 'Right-Arm Fast', child: Text('Right Fast', style: TextStyle(fontSize: 12))),
-                          DropdownMenuItem(value: 'Right-Arm Spin', child: Text('Right Spin', style: TextStyle(fontSize: 12))),
-                          DropdownMenuItem(value: 'Left-Arm Fast', child: Text('Left Fast', style: TextStyle(fontSize: 12))),
-                          DropdownMenuItem(value: 'Left-Arm Spin', child: Text('Left Spin', style: TextStyle(fontSize: 12))),
-                        ],
-                        onChanged: (v) {
-                          if (v != null) setDlg(() => pBowl = v);
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    OutlinedButton.icon(
-                      onPressed: () async {
-                        final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 70, maxWidth: 500);
-                        if (picked == null) return;
-                        final up = await SupabaseService.instance.uploadImage(
-                          fileName: 'player_${DateTime.now().millisecondsSinceEpoch}.jpg',
-                          base64Data: base64Encode(await picked.readAsBytes()),
-                          folder: 'players',
-                        );
-                        if (up.ok && up.data != null) setDlg(() => pPhoto = up.data);
-                      },
-                      icon: const Icon(Icons.camera_alt_outlined, size: 16),
-                      label: Text(pPhoto != null ? 'Photo ✓' : 'Photo', style: const TextStyle(fontSize: 12)),
-                    ),
-                  ],
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: OutlinedButton.icon(
+                    onPressed: () async {
+                      final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 70, maxWidth: 500);
+                      if (picked == null) return;
+                      final up = await SupabaseService.instance.uploadImage(
+                        fileName: 'player_${DateTime.now().millisecondsSinceEpoch}.jpg',
+                        base64Data: base64Encode(await picked.readAsBytes()),
+                        folder: 'players',
+                      );
+                      if (up.ok && up.data != null) setDlg(() => pPhoto = up.data);
+                    },
+                    icon: const Icon(Icons.camera_alt_outlined, size: 16),
+                    label: Text(pPhoto != null ? 'Photo ✓' : 'Photo (Optional)', style: const TextStyle(fontSize: 12)),
+                  ),
                 ),
                 const SizedBox(height: 8),
                 OutlinedButton.icon(
@@ -3880,7 +3828,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                                               return ListTile(
                                                 dense: true,
                                                 title: Text(pl.fullName, style: const TextStyle(fontWeight: FontWeight.w800)),
-                                                subtitle: Text('${pl.playingRole} • ${pl.city} • ${pl.runs}R / ${pl.wickets}W', style: const TextStyle(fontSize: 11)),
+                                                subtitle: Text('${pl.city.isNotEmpty ? '${pl.city} • ' : ''}${pl.runs}R / ${pl.wickets}W', style: const TextStyle(fontSize: 11)),
                                                 trailing: alreadyAdded
                                                     ? const Text('Added', style: TextStyle(color: AppColors.emerald, fontWeight: FontWeight.w800, fontSize: 11))
                                                     : const Icon(Icons.add_circle_outline, color: AppColors.emerald),
@@ -4033,10 +3981,6 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(p['name']?.toString() ?? 'Player', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: textColor)),
-                                    Text(
-                                      '${p['role'] ?? 'Player'} • ${p['batting_style'] ?? 'Right-Handed'}${(p['bowling_style'] != null && p['bowling_style'] != 'None') ? ' • ${p['bowling_style']}' : ''}',
-                                      style: TextStyle(fontSize: 10, color: mutedColor),
-                                    ),
                                   ],
                                 ),
                               ),
