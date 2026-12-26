@@ -310,6 +310,7 @@ class MatchModel {
   final String? tossRecordedBy;
   final String? tossRecordedAt;
   final String? youtubeLiveUrl;
+  final String? winnerTeamId;
   final int runs;
   final int wickets;
   final int balls;
@@ -338,6 +339,7 @@ class MatchModel {
     this.tossRecordedBy,
     this.tossRecordedAt,
     this.youtubeLiveUrl,
+    this.winnerTeamId,
     this.runs = 0,
     this.wickets = 0,
     this.balls = 0,
@@ -467,6 +469,7 @@ class MatchModel {
       tossRecordedBy: j['toss_recorded_by']?.toString(),
       tossRecordedAt: j['toss_recorded_at']?.toString(),
       youtubeLiveUrl: j['youtube_stream_url']?.toString() ?? j['youtube_live_url']?.toString(),
+      winnerTeamId: j['winner_team_id']?.toString(),
       runs: _parseInt(snap['total_runs'] ?? snap['runs']),
       wickets: _parseInt(snap['total_wickets'] ?? snap['wickets']),
       balls: _parseInt(snap['legal_balls'] ?? snap['balls']),

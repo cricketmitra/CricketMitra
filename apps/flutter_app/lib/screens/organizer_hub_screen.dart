@@ -2105,6 +2105,15 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
     String stage,
     List<String> allApproved,
   ) {
+    final tObj = _tournaments.where((t) => t.id == tournamentId).firstOrNull;
+    final rawFmt =
+        (tObj?.prizeDetails['format'] ?? tObj?.prizeDetails['tournament_format'] ?? '')
+            .toString()
+            .toLowerCase();
+    final isKnockoutTournament = rawFmt.isEmpty ||
+        rawFmt.contains('knockout') ||
+        rawFmt.contains('elimination');
+
     final completed = _matches
         .where((m) =>
             m.tournamentId == tournamentId &&
@@ -2112,139 +2121,202 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
         .toList();
 
     final wins = <String, int>{};
+    final losses = <String, int>{};
     final played = <String, int>{};
     final leagueWins = <String, int>{};
     final qfWins = <String, int>{};
     final sfWins = <String, int>{};
-    final eliminated = <String>{};
+    final eliminatedKeys = <String>{};
 
-    String? detectWinner(MatchModel m) {
+    String norm(String s) => s.trim().toLowerCase();
+
+    // Map lowercase approved team name -> canonical approved display name
+    final canonicalByKey = <String, String>{
+      for (final t in allApproved) norm(t): t,
+    };
+
+    String canonicalFor(String rawName) {
+      final k = norm(rawName);
+      if (canonicalByKey.containsKey(k)) return canonicalByKey[k]!;
+      // Fuzzy prefix match (e.g. "Zafar Electronics" vs "Zafar Electronics (Sahibganj)")
+      for (final entry in canonicalByKey.entries) {
+        if (k.isNotEmpty &&
+            (entry.key.startsWith(k) || k.startsWith(entry.key))) {
+          return entry.value;
+        }
+      }
+      return rawName.trim();
+    }
+
+    ({String? winner, String? loser}) detectOutcome(MatchModel m) {
+      final aName = canonicalFor(m.teamAName);
+      final bName = canonicalFor(m.teamBName);
+      final wId = (m.winnerTeamId ?? '').trim();
+      if (wId.isNotEmpty) {
+        if (wId == m.teamAId && aName.isNotEmpty) {
+          return (winner: aName, loser: bName.isNotEmpty ? bName : null);
+        }
+        if (wId == m.teamBId && bName.isNotEmpty) {
+          return (winner: bName, loser: aName.isNotEmpty ? aName : null);
+        }
+      }
       final wm = m.winMargin.toLowerCase();
-      if (wm.isEmpty) return null;
-      final a = m.teamAName.trim();
-      final b = m.teamBName.trim();
-      if (a.isNotEmpty && wm.contains(a.toLowerCase())) return a;
-      if (b.isNotEmpty && wm.contains(b.toLowerCase())) return b;
-      return null;
+      if (wm.isEmpty ||
+          wm.contains('tied') ||
+          wm.contains('no result') ||
+          wm.contains('abandoned')) {
+        return (winner: null, loser: null);
+      }
+      final aLow = norm(m.teamAName);
+      final bLow = norm(m.teamBName);
+      final aMatch = aLow.isNotEmpty && wm.contains(aLow);
+      final bMatch = bLow.isNotEmpty && wm.contains(bLow);
+      if (aMatch && !bMatch) return (winner: aName, loser: bName.isNotEmpty ? bName : null);
+      if (bMatch && !aMatch) return (winner: bName, loser: aName.isNotEmpty ? aName : null);
+      return (winner: null, loser: null);
     }
 
     for (final m in completed) {
-      final a = m.teamAName.trim();
-      final b = m.teamBName.trim();
-      if (a.isNotEmpty) played[a] = (played[a] ?? 0) + 1;
-      if (b.isNotEmpty) played[b] = (played[b] ?? 0) + 1;
-      final winner = detectWinner(m);
-      if (winner == null) continue;
-      final loser = winner == a ? b : a;
-      wins[winner] = (wins[winner] ?? 0) + 1;
+      final a = canonicalFor(m.teamAName);
+      final b = canonicalFor(m.teamBName);
+      final aKey = norm(a);
+      final bKey = norm(b);
+      if (aKey.isNotEmpty) played[aKey] = (played[aKey] ?? 0) + 1;
+      if (bKey.isNotEmpty) played[bKey] = (played[bKey] ?? 0) + 1;
+
+      final outcome = detectOutcome(m);
+      if (outcome.winner == null) continue;
+      final wKey = norm(outcome.winner!);
+      final lKey = outcome.loser != null ? norm(outcome.loser!) : '';
+      wins[wKey] = (wins[wKey] ?? 0) + 1;
+      if (lKey.isNotEmpty) {
+        losses[lKey] = (losses[lKey] ?? 0) + 1;
+      }
 
       final rn = m.roundName.toLowerCase();
       final isSf = rn.contains('semi');
       final isQf = !isSf && rn.contains('quarter');
       final isFinal = !isSf && !isQf && rn.contains('final');
       if (isSf) {
-        sfWins[winner] = (sfWins[winner] ?? 0) + 1;
-        if (loser.isNotEmpty) eliminated.add(loser);
+        sfWins[wKey] = (sfWins[wKey] ?? 0) + 1;
+        if (lKey.isNotEmpty) eliminatedKeys.add(lKey);
       } else if (isQf) {
-        qfWins[winner] = (qfWins[winner] ?? 0) + 1;
-        if (loser.isNotEmpty) eliminated.add(loser);
-      } else if (!isFinal) {
-        leagueWins[winner] = (leagueWins[winner] ?? 0) + 1;
+        qfWins[wKey] = (qfWins[wKey] ?? 0) + 1;
+        if (lKey.isNotEmpty) eliminatedKeys.add(lKey);
+      } else if (isFinal) {
+        if (lKey.isNotEmpty) eliminatedKeys.add(lKey);
+      } else {
+        leagueWins[wKey] = (leagueWins[wKey] ?? 0) + 1;
+        // In a knockout tournament, losing any Round 1 / League match knocks the team out!
+        if (isKnockoutTournament && lKey.isNotEmpty) {
+          eliminatedKeys.add(lKey);
+        }
       }
     }
 
     final badges = <String, String>{};
     for (final t in allApproved) {
-      final w = wins[t] ?? 0;
-      final p = played[t] ?? 0;
-      if ((sfWins[t] ?? 0) > 0) {
+      final k = norm(t);
+      final w = wins[k] ?? 0;
+      final l = losses[k] ?? 0;
+      final p = played[k] ?? 0;
+      if ((sfWins[k] ?? 0) > 0) {
         badges[t] = 'SF Winner';
-      } else if ((qfWins[t] ?? 0) > 0) {
+      } else if ((qfWins[k] ?? 0) > 0 && !eliminatedKeys.contains(k)) {
         badges[t] = 'QF Winner';
-      } else if (eliminated.contains(t)) {
-        badges[t] = 'Eliminated';
+      } else if (eliminatedKeys.contains(k)) {
+        badges[t] = 'OUT • ${w}W-${l}L';
       } else if (p > 0) {
-        badges[t] = '${w}W/$p';
+        badges[t] = '${w}W-${l}L';
       }
     }
 
+    final activeTeams = allApproved
+        .where((t) => !eliminatedKeys.contains(norm(t)))
+        .toList();
+    final knockedOutCount = allApproved.length - activeTeams.length;
+    final outNote =
+        knockedOutCount > 0 ? ' • $knockedOutCount knocked-out hidden' : '';
+
     final stLower = stage.toLowerCase();
     if (stLower.contains('semi')) {
-      final qfWinners = allApproved
-          .where((t) => (qfWins[t] ?? 0) > 0 && !eliminated.contains(t))
+      final qfWinners = activeTeams
+          .where((t) => (qfWins[norm(t)] ?? 0) > 0)
           .toList();
       if (qfWinners.isNotEmpty) {
         return (
           teams: qfWinners,
           badges: badges,
-          hint: 'Quarter Final winners eligible for Semi Final (${qfWinners.length}).',
+          hint: 'QF winners eligible for Semi Final (${qfWinners.length})$outNote.',
         );
       }
-      final lgWinners = allApproved
-          .where((t) => (leagueWins[t] ?? 0) > 0 && !eliminated.contains(t))
+      final lgWinners = activeTeams
+          .where((t) => (leagueWins[norm(t)] ?? 0) > 0)
           .toList();
       if (lgWinners.isNotEmpty) {
         return (
           teams: lgWinners,
           badges: badges,
-          hint: 'No QF results yet — showing League winners (${lgWinners.length}).',
+          hint: 'No QF results yet — League winners (${lgWinners.length})$outNote.',
         );
       }
       return (
-        teams: allApproved,
+        teams: activeTeams,
         badges: badges,
-        hint: 'No knockout results yet — showing all approved teams.',
+        hint: 'Active teams for Semi Final (${activeTeams.length})$outNote.',
       );
     }
 
     if (stLower.contains('quarter')) {
-      final lgWinners = allApproved
-          .where((t) => (leagueWins[t] ?? 0) > 0 && !eliminated.contains(t))
+      final lgWinners = activeTeams
+          .where((t) => (leagueWins[norm(t)] ?? 0) > 0)
           .toList();
       if (lgWinners.isNotEmpty) {
         return (
           teams: lgWinners,
           badges: badges,
-          hint: 'League winners eligible for Quarter Final (${lgWinners.length}).',
+          hint: 'League winners eligible for Quarter Final (${lgWinners.length})$outNote.',
         );
       }
       return (
-        teams: allApproved,
+        teams: activeTeams,
         badges: badges,
-        hint: 'No League results yet — showing all approved teams.',
+        hint: 'Active teams for Quarter Final (${activeTeams.length})$outNote.',
       );
     }
 
     if (stLower.contains('final')) {
-      final sfWinners = allApproved.where((t) => (sfWins[t] ?? 0) > 0).toList();
+      final sfWinners = activeTeams
+          .where((t) => (sfWins[norm(t)] ?? 0) > 0)
+          .toList();
       if (sfWinners.isNotEmpty) {
         return (
           teams: sfWinners,
           badges: badges,
-          hint: 'Semi Final winners eligible for Final (${sfWinners.length}).',
+          hint: 'Semi Final winners eligible for Final (${sfWinners.length})$outNote.',
         );
       }
-      final qfWinners = allApproved
-          .where((t) => (qfWins[t] ?? 0) > 0 && !eliminated.contains(t))
+      final qfWinners = activeTeams
+          .where((t) => (qfWins[norm(t)] ?? 0) > 0)
           .toList();
       if (qfWinners.isNotEmpty) {
         return (
           teams: qfWinners,
           badges: badges,
-          hint: 'No SF results yet — showing QF winners (${qfWinners.length}).',
+          hint: 'No SF results yet — QF winners (${qfWinners.length})$outNote.',
         );
       }
       return (
-        teams: allApproved,
+        teams: activeTeams,
         badges: badges,
-        hint: 'No Semi Final results yet — showing all approved teams.',
+        hint: 'Active teams for Final (${activeTeams.length})$outNote.',
       );
     }
 
     return (
-      teams: allApproved,
+      teams: activeTeams,
       badges: badges,
-      hint: 'All approved teams eligible for $stage (${allApproved.length}).',
+      hint: 'Eligible teams for $stage (${activeTeams.length})$outNote.',
     );
   }
 
@@ -2455,28 +2527,49 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                                     final t = _tournaments.where((x) => x.id == tid).firstOrNull;
                                     if (t == null) return;
                                     final completed = _matches
-                                        .where((m) => m.tournamentId == t.id && m.status == 'completed' && m.winMargin.isNotEmpty)
+                                        .where((m) => m.tournamentId == t.id && m.status.toLowerCase() == 'completed')
                                         .toList();
-                                    final winners = <String>[];
+                                    final winners = <String>{};
+                                    final losers = <String>{};
                                     for (final cm in completed) {
-                                      final wm = cm.winMargin.toLowerCase();
-                                      if (wm.contains(cm.teamAName.toLowerCase())) {
-                                        winners.add(cm.teamAName);
-                                      } else if (wm.contains(cm.teamBName.toLowerCase())) {
-                                        winners.add(cm.teamBName);
+                                      String? wName;
+                                      String? lName;
+                                      final wId = (cm.winnerTeamId ?? '').trim();
+                                      if (wId.isNotEmpty) {
+                                        if (wId == cm.teamAId) {
+                                          wName = cm.teamAName;
+                                          lName = cm.teamBName;
+                                        } else if (wId == cm.teamBId) {
+                                          wName = cm.teamBName;
+                                          lName = cm.teamAName;
+                                        }
                                       }
+                                      if (wName == null) {
+                                        final wm = cm.winMargin.toLowerCase();
+                                        if (wm.contains(cm.teamAName.toLowerCase())) {
+                                          wName = cm.teamAName;
+                                          lName = cm.teamBName;
+                                        } else if (wm.contains(cm.teamBName.toLowerCase())) {
+                                          wName = cm.teamBName;
+                                          lName = cm.teamAName;
+                                        }
+                                      }
+                                      if (wName != null && wName.isNotEmpty) winners.add(wName);
+                                      if (lName != null && lName.isNotEmpty) losers.add(lName.toLowerCase());
                                     }
-                                    final uniqueWinners = winners.toSet().toList();
+                                    final uniqueWinners = winners
+                                        .where((w) => !losers.contains(w.toLowerCase()))
+                                        .toList();
                                     if (uniqueWinners.length < 2) {
-                                      _snack('Need at least 2 completed match winners for Next Knockout Round.');
+                                      _snack('Need at least 2 active (non-eliminated) winners for Next Knockout Round.');
                                       return;
                                     }
                                     final byeTeam = uniqueWinners.length.isOdd ? uniqueWinners.last : null;
                                     final roundLabel = uniqueWinners.length == 2
-                                        ? 'Grand Final'
+                                        ? 'Final'
                                         : uniqueWinners.length <= 4
-                                            ? 'Semi-Final'
-                                            : 'Knockout Next';
+                                            ? 'Semi Final'
+                                            : 'Quarter Final';
                                     final ok = await showConfirmDialog(
                                       context,
                                       title: 'Generate $roundLabel?',

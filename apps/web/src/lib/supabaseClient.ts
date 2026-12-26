@@ -92,6 +92,53 @@ export async function getTournamentBySlug(slug: string): Promise<Tournament | nu
   return null;
 }
 
+function normalizeMatchRow(row: any, teamNameById?: Map<string, string>): Match {
+  const m = { ...(row || {}) };
+  const aId = String(m.team_a_id || '');
+  const bId = String(m.team_b_id || '');
+  if (teamNameById) {
+    if (aId && teamNameById.has(aId)) m.team_a_name = teamNameById.get(aId);
+    if (bId && teamNameById.has(bId)) m.team_b_name = teamNameById.get(bId);
+  }
+  const round = String(m.round_name || '').trim();
+  if ((!m.team_a_name || !m.team_b_name) && round.toLowerCase().includes(' vs ')) {
+    const parts = round.split(/\s+vs\s+/i);
+    if (!m.team_a_name && parts[0]) m.team_a_name = parts[0].trim();
+    if (!m.team_b_name && parts[1]) m.team_b_name = parts[1].trim();
+  }
+  return m as Match;
+}
+
+async function resolveTeamNamesOnMatches(rows: any[]): Promise<Match[]> {
+  if (!Array.isArray(rows) || rows.length === 0) return [];
+  const teamNameById = new Map<string, string>();
+  if (isSupabaseConfigured && supabase) {
+    const ids = Array.from(
+      new Set(
+        rows
+          .flatMap((r) => [String(r?.team_a_id || ''), String(r?.team_b_id || '')])
+          .filter((id) => id.length > 0)
+      )
+    );
+    if (ids.length > 0) {
+      try {
+        const { data: teamRows } = await supabase
+          .from('teams')
+          .select('id, name')
+          .in('id', ids);
+        if (Array.isArray(teamRows)) {
+          for (const t of teamRows) {
+            if (t?.id && t?.name) teamNameById.set(String(t.id), String(t.name));
+          }
+        }
+      } catch (err) {
+        console.warn('resolveTeamNamesOnMatches error:', err);
+      }
+    }
+  }
+  return rows.map((r) => normalizeMatchRow(r, teamNameById));
+}
+
 export async function getLiveMatches(): Promise<Match[]> {
   if (isSupabaseConfigured && supabase) {
     try {
@@ -102,7 +149,7 @@ export async function getLiveMatches(): Promise<Match[]> {
         .eq('status', 'in_progress');
 
       if (!error && data) {
-        return data as Match[];
+        return resolveTeamNamesOnMatches(data as any[]);
       }
     } catch (err) {
       console.warn('Supabase getLiveMatches error:', err);
@@ -110,17 +157,6 @@ export async function getLiveMatches(): Promise<Match[]> {
     return [];
   }
   return [];
-}
-
-function normalizeMatchRow(row: any): Match {
-  const m = { ...(row || {}) };
-  const round = String(m.round_name || '').trim();
-  if ((!m.team_a_name || !m.team_b_name) && round.toLowerCase().includes(' vs ')) {
-    const parts = round.split(/\s+vs\s+/i);
-    if (!m.team_a_name && parts[0]) m.team_a_name = parts[0].trim();
-    if (!m.team_b_name && parts[1]) m.team_b_name = parts[1].trim();
-  }
-  return m as Match;
 }
 
 export async function getAllMatches(): Promise<Match[]> {
@@ -133,7 +169,7 @@ export async function getAllMatches(): Promise<Match[]> {
         .order('match_date', { ascending: false });
 
       if (!error && data) {
-        return (data as any[]).map(normalizeMatchRow);
+        return resolveTeamNamesOnMatches(data as any[]);
       }
     } catch (err) {
       console.warn('Supabase getAllMatches error:', err);
@@ -154,7 +190,8 @@ export async function getMatchById(id: string): Promise<Match | null> {
         .single();
 
       if (!error && data) {
-        return normalizeMatchRow(data);
+        const resolved = await resolveTeamNamesOnMatches([data]);
+        return resolved[0] || normalizeMatchRow(data);
       }
     } catch (err) {
       console.warn('Supabase getMatchById error:', err);
@@ -601,14 +638,68 @@ export async function changeUserPasswordInDb(input: {
 export async function getTeams(): Promise<Team[]> {
   if (isSupabaseConfigured && supabase) {
     try {
-      const { data, error } = await supabase
-        .from('teams')
-        .select(PUBLIC_TEAM_COLUMNS)
-        .is('archived_at', null)
-        .order('matches_won', { ascending: false });
+      const [{ data, error }, { data: completedMatches }] = await Promise.all([
+        supabase
+          .from('teams')
+          .select(PUBLIC_TEAM_COLUMNS)
+          .is('archived_at', null)
+          .order('matches_won', { ascending: false }),
+        supabase
+          .from('matches')
+          .select('team_a_id, team_b_id, winner_team_id, win_margin, result_type')
+          .is('archived_at', null)
+          .eq('status', 'completed'),
+      ]);
 
       if (!error && data) {
-        return data as unknown as Team[];
+        const statsByTeam = new Map<string, { played: number; won: number; lost: number; tied: number }>();
+        const ensure = (id: string) => {
+          if (!statsByTeam.has(id)) statsByTeam.set(id, { played: 0, won: 0, lost: 0, tied: 0 });
+          return statsByTeam.get(id)!;
+        };
+        if (Array.isArray(completedMatches)) {
+          for (const m of completedMatches as any[]) {
+            const aId = String(m?.team_a_id || '');
+            const bId = String(m?.team_b_id || '');
+            const wId = String(m?.winner_team_id || '');
+            const marginLower = String(m?.win_margin || '').toLowerCase();
+            const rt = String(m?.result_type || '').toLowerCase();
+            const isNoResult =
+              rt === 'no_result' ||
+              marginLower.includes('no result') ||
+              marginLower.includes('abandoned') ||
+              marginLower.includes('cancelled');
+            if (isNoResult) continue;
+            const isTie = rt === 'tie' || marginLower.includes('tied');
+            if (aId) {
+              const s = ensure(aId);
+              s.played += 1;
+              if (isTie) s.tied += 1;
+              else if (wId && wId === aId) s.won += 1;
+              else if (wId && wId === bId) s.lost += 1;
+            }
+            if (bId) {
+              const s = ensure(bId);
+              s.played += 1;
+              if (isTie) s.tied += 1;
+              else if (wId && wId === bId) s.won += 1;
+              else if (wId && wId === aId) s.lost += 1;
+            }
+          }
+        }
+        return (data as unknown as Team[])
+          .map((t) => {
+            const live = statsByTeam.get(String(t.id));
+            if (!live) return t;
+            return {
+              ...t,
+              matches_played: live.played,
+              matches_won: live.won,
+              matches_lost: live.lost,
+              matches_tied: live.tied,
+            };
+          })
+          .sort((a, b) => Number(b.matches_won || 0) - Number(a.matches_won || 0) || Number(b.matches_played || 0) - Number(a.matches_played || 0));
       }
     } catch (err) {
       console.warn('Supabase getTeams error:', err);
@@ -650,7 +741,34 @@ export async function getStandings(tournamentId?: string): Promise<StandingsRow[
         .order('points', { ascending: false });
 
       if (!error && data) {
-        return data as StandingsRow[];
+        const rows = data as StandingsRow[];
+        const missingIds = Array.from(
+          new Set(
+            rows
+              .filter((r) => !String((r as any).team_name || '').trim() && r.team_id)
+              .map((r) => String(r.team_id))
+          )
+        );
+        const nameMap = new Map<string, string>();
+        if (missingIds.length > 0) {
+          const { data: teamRows } = await supabase.from('teams').select('id, name').in('id', missingIds);
+          if (Array.isArray(teamRows)) {
+            for (const t of teamRows) {
+              if (t?.id && t?.name) nameMap.set(String(t.id), String(t.name));
+            }
+          }
+        }
+        return rows
+          .map((r) => ({
+            ...r,
+            team_name: String((r as any).team_name || '').trim() || nameMap.get(String(r.team_id)) || 'Team',
+          }))
+          .sort(
+            (a, b) =>
+              Number(b.points || 0) - Number(a.points || 0) ||
+              Number(b.net_run_rate || 0) - Number(a.net_run_rate || 0) ||
+              Number(b.won || 0) - Number(a.won || 0)
+          );
       }
     } catch (err) {
       console.warn('Supabase getStandings error:', err);
