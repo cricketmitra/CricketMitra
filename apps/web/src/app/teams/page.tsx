@@ -6,6 +6,13 @@ import { EmptyStateCard } from '../../components/UiStates';
 
 export const revalidate = 0;
 
+export const metadata = {
+  title: 'Cricket Teams & Squads Directory',
+  description:
+    'Explore registered cricket teams, captains, win-loss records, and squad lists across tournaments on CricketMitra.',
+  alternates: { canonical: '/teams' },
+};
+
 export default async function TeamsPage({
   searchParams,
 }: {

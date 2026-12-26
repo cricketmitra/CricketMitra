@@ -5,6 +5,13 @@ import { getTournaments } from '../../lib/supabaseClient';
 
 export const revalidate = 0;
 
+export const metadata = {
+  title: 'Tournament Organizers',
+  description:
+    'Connect with verified local cricket tournament organizers hosting tennis ball and grassroots tournaments on CricketMitra.',
+  alternates: { canonical: '/organizers' },
+};
+
 export default async function OrganizersPage() {
   const tournaments = await getTournaments().catch(() => []);
   const seen = new Set<string>();

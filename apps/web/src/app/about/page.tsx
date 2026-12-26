@@ -2,6 +2,13 @@ import React from 'react';
 import Link from 'next/link';
 import { ArrowLeft, MapPin, Heart, Shield, Award } from 'lucide-react';
 
+export const metadata = {
+  title: 'About CricketMitra',
+  description:
+    'Learn about CricketMitra — the grassroots cricket tournament management, live scoring, and streaming platform built for local cricket communities.',
+  alternates: { canonical: '/about' },
+};
+
 export default function AboutPage() {
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">

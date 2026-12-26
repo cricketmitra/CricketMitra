@@ -8,6 +8,13 @@ import { Trophy, Filter, Search, PlusCircle } from 'lucide-react';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
+export const metadata = {
+  title: 'Cricket Tournaments – Live, Upcoming & Completed',
+  description:
+    'Browse live, upcoming, and completed local & tennis ball cricket tournaments on CricketMitra. Check fixtures, prizes, rules, points tables, and join teams.',
+  alternates: { canonical: '/tournaments' },
+};
+
 export default async function TournamentsPage({
   searchParams,
 }: {

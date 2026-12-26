@@ -9,6 +9,13 @@ import MatchCountdownBadge from '../../components/MatchCountdownBadge';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
+export const metadata = {
+  title: 'Live Cricket Scores & Match Fixtures',
+  description:
+    'Follow live ball-by-ball cricket scores, upcoming fixtures, match timings, and YouTube live streams across grassroots cricket tournaments on CricketMitra.',
+  alternates: { canonical: '/matches' },
+};
+
 export default async function MatchesPage() {
   const [matches, tournaments] = await Promise.all([
     getAllMatches(),

@@ -5,6 +5,13 @@ import PlayersSearchGrid from '../../components/PlayersSearchGrid';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
+export const metadata = {
+  title: 'Players Directory & Tournament Stats',
+  description:
+    'Search cricket players and view their tournament runs, wickets, highest scores, best bowling figures, and MVP stats on CricketMitra.',
+  alternates: { canonical: '/players' },
+};
+
 export default async function PlayersPage() {
   const players = await getPlayers();
 
