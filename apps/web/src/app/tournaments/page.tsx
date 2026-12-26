@@ -129,12 +129,12 @@ export default async function TournamentsPage({
         </button>
       </form>
 
-      {/* Mobile-Friendly Horizontal Filter Tabs */}
-      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-3 -mx-4 px-4 sm:mx-0 sm:px-0 border-b border-slate-200">
+      {/* Compact Status Tabs — wraps cleanly on mobile without clipping */}
+      <div className="flex flex-wrap items-center gap-1.5 pb-3 border-b border-slate-200">
         {[
-          { label: `All Tournaments (${tabCounts.all})`, value: 'all', href: '/tournaments' },
-          { label: `Live / Ongoing (${tabCounts.live})`, value: 'live', href: '/tournaments?status=live' },
-          { label: `Registration Open (${tabCounts.registration_open})`, value: 'registration_open', href: '/tournaments?status=registration_open' },
+          { label: `All (${tabCounts.all})`, value: 'all', href: '/tournaments' },
+          { label: `Live (${tabCounts.live})`, value: 'live', href: '/tournaments?status=live' },
+          { label: `Open (${tabCounts.registration_open})`, value: 'registration_open', href: '/tournaments?status=registration_open' },
           { label: `Upcoming (${tabCounts.published})`, value: 'published', href: '/tournaments?status=published' },
           { label: `Completed (${tabCounts.completed})`, value: 'completed', href: '/tournaments?status=completed' },
         ].map((tab) => {
@@ -143,10 +143,10 @@ export default async function TournamentsPage({
             <Link
               key={tab.value}
               href={tab.href}
-              className={`shrink-0 px-4 py-2 rounded-xl text-xs font-bold transition-all min-h-[38px] flex items-center active:scale-95 ${
+              className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all active:scale-95 ${
                 isActive
-                  ? 'bg-[#102D24] text-white shadow-md'
-                  : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200'
+                  ? 'bg-[#102D24] text-white shadow-sm'
+                  : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
               }`}
             >
               {tab.label}
@@ -155,27 +155,40 @@ export default async function TournamentsPage({
         })}
       </div>
 
-      {/* Organized Filter Bar */}
-      <div className="cm-card p-4 space-y-3 text-xs">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-          <div className="flex items-center gap-1.5 font-black text-[#102D24] uppercase tracking-wider text-[11px]">
-            <Filter size={13} className="text-[#16A36A]" />
-            <span>Filter Tournaments</span>
+      {/* Sleek Collapsible Filter Bar — unified brand colors, keeps tournaments above the fold */}
+      <details
+        open={hasActiveFilters || undefined}
+        className="group bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden text-xs"
+      >
+        <summary className="list-none cursor-pointer px-4 py-2.5 flex items-center justify-between gap-2 select-none hover:bg-slate-50 transition-colors">
+          <div className="flex items-center gap-2 font-bold text-[#102D24]">
+            <Filter size={14} className="text-[#16A36A] shrink-0" />
+            <span>Filters</span>
+            {hasActiveFilters && (
+              <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-[#102D24] text-[10px] font-black">
+                {[ballFilter !== 'all', feeFilter !== 'all', timingFilter !== 'all', cityFilter !== 'all'].filter(Boolean).length} active
+              </span>
+            )}
           </div>
-          {hasActiveFilters && (
-            <Link
-              href={statusFilter === 'all' ? '/tournaments' : `/tournaments?status=${statusFilter}`}
-              className="text-[11px] font-bold text-red-600 hover:underline"
-            >
-              Reset Filters
-            </Link>
-          )}
-        </div>
+          <div className="flex items-center gap-3">
+            {hasActiveFilters && (
+              <Link
+                href={statusFilter === 'all' ? '/tournaments' : `/tournaments?status=${statusFilter}`}
+                className="text-[11px] font-bold text-red-600 hover:underline"
+              >
+                Reset
+              </Link>
+            )}
+            <span className="text-[11px] font-semibold text-slate-400 group-open:rotate-180 transition-transform">
+              ▾
+            </span>
+          </div>
+        </summary>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="px-4 pb-4 pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
           {/* Ball Type */}
           <div className="space-y-1.5">
-            <span className="font-bold text-slate-500 text-[11px] block">Ball Type</span>
+            <span className="font-bold text-slate-500 text-[10.5px] uppercase tracking-wider block">Ball Type</span>
             <div className="flex flex-wrap gap-1.5">
               {[
                 { label: 'All', value: 'all' },
@@ -186,9 +199,9 @@ export default async function TournamentsPage({
                 <Link
                   key={b.value}
                   href={`/tournaments?status=${statusFilter}&ball=${b.value}&city=${cityFilter}&fee=${feeFilter}&timing=${timingFilter}`}
-                  className={`px-2.5 py-1 rounded-lg font-bold transition-colors ${
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors ${
                     ballFilter === b.value
-                      ? 'bg-[#16A36A] text-white'
+                      ? 'bg-[#102D24] text-white'
                       : 'bg-slate-50 text-slate-600 border border-slate-200 hover:bg-slate-100'
                   }`}
                 >
@@ -200,7 +213,7 @@ export default async function TournamentsPage({
 
           {/* Entry Fee */}
           <div className="space-y-1.5">
-            <span className="font-bold text-slate-500 text-[11px] block">Entry Fee</span>
+            <span className="font-bold text-slate-500 text-[10.5px] uppercase tracking-wider block">Entry Fee</span>
             <div className="flex flex-wrap gap-1.5">
               {[
                 { label: 'All', value: 'all' },
@@ -210,7 +223,7 @@ export default async function TournamentsPage({
                 <Link
                   key={f.value}
                   href={`/tournaments?status=${statusFilter}&ball=${ballFilter}&city=${cityFilter}&fee=${f.value}&timing=${timingFilter}`}
-                  className={`px-2.5 py-1 rounded-lg font-bold transition-colors ${
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors ${
                     feeFilter === f.value
                       ? 'bg-[#102D24] text-white'
                       : 'bg-slate-50 text-slate-600 border border-slate-200 hover:bg-slate-100'
@@ -224,15 +237,15 @@ export default async function TournamentsPage({
 
           {/* Timing */}
           <div className="space-y-1.5">
-            <span className="font-bold text-slate-500 text-[11px] block">Match Timing</span>
+            <span className="font-bold text-slate-500 text-[10.5px] uppercase tracking-wider block">Match Timing</span>
             <div className="flex flex-wrap gap-1.5">
               {['all', 'Day', 'Day-Night', 'Night'].map((tm) => (
                 <Link
                   key={tm}
                   href={`/tournaments?status=${statusFilter}&ball=${ballFilter}&city=${cityFilter}&fee=${feeFilter}&timing=${tm}`}
-                  className={`px-2.5 py-1 rounded-lg font-bold transition-colors ${
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors ${
                     timingFilter === tm
-                      ? 'bg-emerald-700 text-white'
+                      ? 'bg-[#102D24] text-white'
                       : 'bg-slate-50 text-slate-600 border border-slate-200 hover:bg-slate-100'
                   }`}
                 >
@@ -244,15 +257,15 @@ export default async function TournamentsPage({
 
           {/* Dynamic Cities from Real Tournaments */}
           <div className="space-y-1.5">
-            <span className="font-bold text-slate-500 text-[11px] block">City / Location</span>
+            <span className="font-bold text-slate-500 text-[10.5px] uppercase tracking-wider block">City / Location</span>
             <div className="flex flex-wrap gap-1.5">
               {['all', ...availableCities].map((c) => (
                 <Link
                   key={c}
                   href={`/tournaments?status=${statusFilter}&ball=${ballFilter}&city=${encodeURIComponent(c)}&fee=${feeFilter}&timing=${timingFilter}`}
-                  className={`px-2.5 py-1 rounded-lg font-bold transition-colors ${
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors ${
                     cityFilter === c
-                      ? 'bg-[#F4B942] text-[#102D24]'
+                      ? 'bg-[#102D24] text-white'
                       : 'bg-slate-50 text-slate-600 border border-slate-200 hover:bg-slate-100'
                   }`}
                 >
@@ -262,7 +275,7 @@ export default async function TournamentsPage({
             </div>
           </div>
         </div>
-      </div>
+      </details>
 
       {/* Grid of Tournaments */}
       {filteredTournaments.length > 0 ? (
