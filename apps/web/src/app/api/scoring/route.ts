@@ -52,6 +52,7 @@ interface MatchRow {
   team_b_name?: string;
   scorer_id?: string | null;
   status?: string;
+  current_innings?: number | null;
   toss_winner_team_id?: string | null;
   toss_decision?: 'bat' | 'bowl' | null;
   winner_team_id?: string | null;
@@ -64,7 +65,7 @@ interface MatchRow {
 async function loadMatch(cfg: { url: string; key: string }, id: string): Promise<MatchRow | null> {
   if (!UUID_RE.test(id)) return null;
   const res = await fetch(
-    `${cfg.url}/rest/v1/matches?id=eq.${encodeURIComponent(id)}&select=id,tournament_id,round_name,team_a_id,team_b_id,scorer_id,status,toss_winner_team_id,toss_decision,winner_team_id,win_margin,result_type,player_of_the_match_id,result_published_at&limit=1`,
+    `${cfg.url}/rest/v1/matches?id=eq.${encodeURIComponent(id)}&select=id,tournament_id,round_name,team_a_id,team_b_id,scorer_id,status,current_innings,toss_winner_team_id,toss_decision,winner_team_id,win_margin,result_type,player_of_the_match_id,result_published_at&limit=1`,
     { headers: adminHeaders(cfg), cache: 'no-store' }
   );
   if (!res.ok) throw new Error(await readSupabaseError(res, 'scoring load match'));
