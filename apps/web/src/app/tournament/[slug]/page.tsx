@@ -7,6 +7,7 @@ import {
   getTeams,
   getAllMatches,
   getPlayers,
+  getConfirmedTournamentAwards,
 } from '../../../lib/supabaseClient';
 import { getPublicApprovedRegistrations } from '../../../lib/serverPublicData';
 import type { Metadata } from 'next';
@@ -67,12 +68,13 @@ export default async function TournamentDetailPage({
     notFound();
   }
 
-  const [standings, teams, matches, players, registrations] = await Promise.all([
+  const [standings, teams, matches, players, registrations, tournamentAwards] = await Promise.all([
     getStandings(tournament.id),
     getTeams(),
     getAllMatches(),
     getPlayers(),
     getPublicApprovedRegistrations().catch(() => []),
+    getConfirmedTournamentAwards(tournament.id),
   ]);
 
   const approvedTeams = registrations.filter(
@@ -249,23 +251,39 @@ export default async function TournamentDetailPage({
         {/* Live Orange Cap, Purple Cap, Most Sixes & MVP Tracker */}
         <TournamentCapsTracker players={players as any} />
 
-        {/* Tournament Winner Trophy & Season Archive Banner (for completed tournaments) */}
-        {tournament.status === 'completed' && standings.length > 0 && (
+        {/* Tournament Winner Trophy & Official Man of the Series Banner */}
+        {(tournament.status === 'completed' || tournamentAwards.manOfTheSeries) && (
           <div className="bg-gradient-to-r from-[#102D24] to-[#163D31] text-white rounded-3xl p-6 border-2 border-[#F4B942] shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1">
               <div className="text-[11px] font-black uppercase tracking-widest text-[#F4B942]">
-                Tournament Champions • Season Archive
+                {tournament.status === 'completed'
+                  ? 'Tournament Champions • Official Awards'
+                  : 'Official Tournament Award'}
               </div>
-              <div className="text-2xl font-black flex items-center gap-2">
-                <Trophy size={22} className="text-[#F4B942]" />
-                <span>Champion: {standings[0].team_name}</span>
-              </div>
-              {standings[1] && (
-                <div className="text-xs text-emerald-200 font-semibold">
-                  Runner-Up: {standings[1].team_name} • {standings[0].points} Points (NRR {standings[0].net_run_rate})
-                </div>
+              {tournament.status === 'completed' && standings.length > 0 && (
+                <>
+                  <div className="text-2xl font-black flex items-center gap-2">
+                    <Trophy size={22} className="text-[#F4B942]" />
+                    <span>Champion: {standings[0].team_name}</span>
+                  </div>
+                  {standings[1] && (
+                    <div className="text-xs text-emerald-200 font-semibold">
+                      Runner-Up: {standings[1].team_name} • {standings[0].points} Points (NRR {standings[0].net_run_rate})
+                    </div>
+                  )}
+                </>
               )}
               {(() => {
+                if (tournamentAwards.manOfTheSeries) {
+                  return (
+                    <div className="text-sm sm:text-base text-[#F4B942] font-black pt-1">
+                      🌟 Man of the Series: {tournamentAwards.manOfTheSeries.playerName}
+                      {tournamentAwards.manOfTheSeries.summary
+                        ? ` • ${tournamentAwards.manOfTheSeries.summary}`
+                        : ''}
+                    </div>
+                  );
+                }
                 const topSeries = [...players].sort(
                   (a, b) =>
                     b.runs + b.wickets * 25 + (b.catches || 0) * 10 -

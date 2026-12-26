@@ -316,6 +316,8 @@ class BurnInCameraView(
         val bowlerLineArg = (lastScoreArgs["bowlerLine"] as? String) ?: ""
         val crease = (lastScoreArgs["crease"] as? String) ?: ""
         val matchResult = (lastScoreArgs["result"] as? String) ?: ""
+        val motmText = (lastScoreArgs["motm"] as? String)?.trim() ?: ""
+        val motsText = (lastScoreArgs["mots"] as? String)?.trim() ?: ""
         val inningsBreak = (lastScoreArgs["inningsBreak"] as? String) ?: ""
         val toss = (lastScoreArgs["toss"] as? String) ?: ""
         val credit = (lastScoreArgs["credit"] as? String) ?: ""
@@ -327,7 +329,7 @@ class BurnInCameraView(
             (lastScoreArgs["flash"] as? String) ?: ""
         }
 
-        val sig = "$roundName|$teams|$score|$overs|$crr|$proj|$chase|$recentBalls|$strikerLine|$nonStrikerLine|$bowlerLineArg|$crease|$toss|$flash|$inningsBreak|$credit|$overlayVisible"
+        val sig = "$roundName|$teams|$score|$overs|$crr|$proj|$chase|$recentBalls|$strikerLine|$nonStrikerLine|$bowlerLineArg|$crease|$toss|$flash|$inningsBreak|$credit|$motmText|$motsText|$overlayVisible"
         if (sig == lastScoreSignature && imageFilter != null) {
             imageFilter?.setAlpha(1f)
             return
@@ -367,24 +369,33 @@ class BurnInCameraView(
             canvas.drawRoundRect(outerRect, 18f, 18f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE; strokeWidth = 4f; color = iplGold
             })
-            drawTrophyIcon(canvas, 130f, 74f, 1.45f, iplGold)
-            drawTrophyIcon(canvas, (w - 130).toFloat(), 74f, 1.45f, iplGold)
+            drawTrophyIcon(canvas, 112f, 74f, 1.45f, iplGold)
+            drawTrophyIcon(canvas, (w - 112).toFloat(), 74f, 1.45f, iplGold)
 
             val topTag = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = iplGold; textSize = 19f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                color = iplGold; textSize = 18f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
                 textAlign = Paint.Align.CENTER; letterSpacing = 0.08f
             }
             val mainWin = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.WHITE; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); textAlign = Paint.Align.CENTER
             }
-            fitTextSize(mainWin, matchResult.uppercase(), 860f, 38f, 22f)
-            val subWin = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = cyanBright; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); textAlign = Paint.Align.CENTER
+            val hasAwards = motmText.isNotEmpty() || motsText.isNotEmpty()
+            fitTextSize(mainWin, matchResult.uppercase(), 900f, if (hasAwards) 34f else 38f, 20f)
+            val awardsParts = mutableListOf<String>()
+            if (motmText.isNotEmpty()) awardsParts.add("MOTM: ${motmText.uppercase()}")
+            if (motsText.isNotEmpty()) awardsParts.add("MOTS: ${motsText.uppercase()}")
+            val subText = if (awardsParts.isNotEmpty()) {
+                awardsParts.joinToString("  •  ")
+            } else {
+                "$teams  •  FINAL: $score ${overs.replace("(", "").replace(")", "")}"
             }
-            val subText = "$teams  •  FINAL: $score ${overs.replace("(", "").replace(")", "")}"
-            fitTextSize(subWin, subText, 920f, 18f, 13f)
-            canvas.drawText("MATCH COMPLETE  •  ${roundName.uppercase()}", 640f, 38f, topTag)
-            canvas.drawText(matchResult.uppercase(), 640f, 88f, mainWin)
+            val subWin = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = if (hasAwards) iplGold else cyanBright
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); textAlign = Paint.Align.CENTER
+            }
+            fitTextSize(subWin, subText, 960f, if (hasAwards) 20f else 18f, 13f)
+            canvas.drawText("MATCH COMPLETE  •  ${roundName.uppercase()}", 640f, 36f, topTag)
+            canvas.drawText(matchResult.uppercase(), 640f, 84f, mainWin)
             canvas.drawText(subText, 640f, 122f, subWin)
         } else if (inningsBreak.isNotEmpty() && flash.isEmpty()) {
             canvas.drawRoundRect(outerRect, 18f, 18f, navyGradPaint)

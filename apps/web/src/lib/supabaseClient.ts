@@ -92,13 +92,29 @@ export async function getTournamentBySlug(slug: string): Promise<Tournament | nu
   return null;
 }
 
-function normalizeMatchRow(row: any, teamNameById?: Map<string, string>): Match {
+function extractMotmFromMargin(margin: string): string {
+  const m = String(margin || '').match(/motm\s*:\s*([^•|\n]+)/i);
+  return m && m[1] ? m[1].trim() : '';
+}
+
+function normalizeMatchRow(
+  row: any,
+  teamNameById?: Map<string, string>,
+  playerNameById?: Map<string, string>
+): Match {
   const m = { ...(row || {}) };
   const aId = String(m.team_a_id || '');
   const bId = String(m.team_b_id || '');
   if (teamNameById) {
     if (aId && teamNameById.has(aId)) m.team_a_name = teamNameById.get(aId);
     if (bId && teamNameById.has(bId)) m.team_b_name = teamNameById.get(bId);
+  }
+  const potmId = String(m.player_of_the_match_id || '');
+  if (potmId && playerNameById?.has(potmId)) {
+    m.player_of_the_match_name = playerNameById.get(potmId);
+  } else if (!m.player_of_the_match_name) {
+    const parsed = extractMotmFromMargin(String(m.win_margin || ''));
+    if (parsed) m.player_of_the_match_name = parsed;
   }
   const round = String(m.round_name || '').trim();
   if ((!m.team_a_name || !m.team_b_name) && round.toLowerCase().includes(' vs ')) {
@@ -112,6 +128,7 @@ function normalizeMatchRow(row: any, teamNameById?: Map<string, string>): Match 
 async function resolveTeamNamesOnMatches(rows: any[]): Promise<Match[]> {
   if (!Array.isArray(rows) || rows.length === 0) return [];
   const teamNameById = new Map<string, string>();
+  const playerNameById = new Map<string, string>();
   if (isSupabaseConfigured && supabase) {
     const ids = Array.from(
       new Set(
@@ -120,23 +137,33 @@ async function resolveTeamNamesOnMatches(rows: any[]): Promise<Match[]> {
           .filter((id) => id.length > 0)
       )
     );
-    if (ids.length > 0) {
-      try {
-        const { data: teamRows } = await supabase
-          .from('teams')
-          .select('id, name')
-          .in('id', ids);
-        if (Array.isArray(teamRows)) {
-          for (const t of teamRows) {
-            if (t?.id && t?.name) teamNameById.set(String(t.id), String(t.name));
-          }
+    const potmIds = Array.from(
+      new Set(
+        rows
+          .map((r) => String(r?.player_of_the_match_id || ''))
+          .filter((id) => id.length > 0)
+      )
+    );
+    try {
+      const [teamRes, playerRes] = await Promise.all([
+        ids.length > 0 ? supabase.from('teams').select('id, name').in('id', ids) : Promise.resolve({ data: [] }),
+        potmIds.length > 0 ? supabase.from('players').select('id, full_name').in('id', potmIds) : Promise.resolve({ data: [] }),
+      ]);
+      if (Array.isArray((teamRes as any)?.data)) {
+        for (const t of (teamRes as any).data) {
+          if (t?.id && t?.name) teamNameById.set(String(t.id), String(t.name));
         }
-      } catch (err) {
-        console.warn('resolveTeamNamesOnMatches error:', err);
       }
+      if (Array.isArray((playerRes as any)?.data)) {
+        for (const p of (playerRes as any).data) {
+          if (p?.id && p?.full_name) playerNameById.set(String(p.id), String(p.full_name));
+        }
+      }
+    } catch (err) {
+      console.warn('resolveTeamNamesOnMatches error:', err);
     }
   }
-  return rows.map((r) => normalizeMatchRow(r, teamNameById));
+  return rows.map((r) => normalizeMatchRow(r, teamNameById, playerNameById));
 }
 
 export async function getLiveMatches(): Promise<Match[]> {
@@ -776,6 +803,60 @@ export async function getStandings(tournamentId?: string): Promise<StandingsRow[
     return [];
   }
   return [];
+}
+
+export async function getConfirmedTournamentAwards(tournamentId?: string): Promise<{
+  manOfTheSeries?: { playerId: string; playerName: string; summary?: string };
+  motmByMatchId: Record<string, { playerId: string; playerName: string; summary?: string }>;
+}> {
+  const empty = { motmByMatchId: {} as Record<string, { playerId: string; playerName: string; summary?: string }> };
+  if (!isSupabaseConfigured || !supabase || !tournamentId) return empty;
+  try {
+    const { data, error } = await supabase
+      .from('awards')
+      .select('category, player_id, match_id, summary, status')
+      .eq('tournament_id', tournamentId)
+      .eq('status', 'confirmed');
+    if (error || !Array.isArray(data) || data.length === 0) return empty;
+    const playerIds = Array.from(
+      new Set(data.map((a: any) => String(a?.player_id || '')).filter(Boolean))
+    );
+    const nameMap = new Map<string, string>();
+    if (playerIds.length > 0) {
+      const { data: pRows } = await supabase
+        .from('players')
+        .select('id, full_name')
+        .in('id', playerIds);
+      if (Array.isArray(pRows)) {
+        for (const p of pRows as any[]) {
+          if (p?.id && p?.full_name) nameMap.set(String(p.id), String(p.full_name));
+        }
+      }
+    }
+    let manOfTheSeries: { playerId: string; playerName: string; summary?: string } | undefined;
+    const motmByMatchId: Record<string, { playerId: string; playerName: string; summary?: string }> = {};
+    for (const a of data as any[]) {
+      const pid = String(a?.player_id || '');
+      const pname = nameMap.get(pid) || '';
+      if (!pname) continue;
+      if (a.category === 'player_of_the_series' || a.category === 'man_of_the_series') {
+        manOfTheSeries = {
+          playerId: pid,
+          playerName: pname,
+          summary: a.summary ? String(a.summary) : undefined,
+        };
+      } else if (a.category === 'player_of_the_match' && a.match_id) {
+        motmByMatchId[String(a.match_id)] = {
+          playerId: pid,
+          playerName: pname,
+          summary: a.summary ? String(a.summary) : undefined,
+        };
+      }
+    }
+    return { manOfTheSeries, motmByMatchId };
+  } catch {
+    return empty;
+  }
 }
 
 export interface SiteBranding {

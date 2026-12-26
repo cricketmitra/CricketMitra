@@ -86,6 +86,8 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
   int _inningsCompletedWickets = 0;
   String _inningsCompletedOvers = '0.0';
   String _inningsCompletedTeam = '';
+  String _motmName = '';
+  String _motsName = '';
   String _latestBallTag = '';
   bool _lastBurnFreeHit = false;
   double _currentZoom = 1.0;
@@ -691,6 +693,10 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
         ? '$_inningsCompletedTeam $_inningsCompletedRuns/$_inningsCompletedWickets ($_inningsCompletedOvers) • TARGET ${_inningsCompletedRuns + 1}'
         : '';
 
+    final rLow = m.roundName.toLowerCase();
+    final isFinalMatch = rLow.contains('final') && !rLow.contains('semi') && !rLow.contains('quarter');
+    final motmFromMargin = RegExp(r'motm\s*:\s*([^•|\n]+)', caseSensitive: false).firstMatch(m.winMargin)?.group(1)?.trim() ?? '';
+    final effectiveMotm = _motmName.isNotEmpty ? _motmName : motmFromMargin;
     final payload = {
       'round': roundTag,
       'teams': teamsLabel,
@@ -708,6 +714,8 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
       'result': isMatchCompleted
           ? (m.winMargin.isNotEmpty ? m.winMargin : 'MATCH COMPLETE')
           : '',
+      'motm': isMatchCompleted ? effectiveMotm : '',
+      'mots': (isMatchCompleted && isFinalMatch) ? _motsName : '',
       'crease': '$battersPart  |  $bowlerPart',
       'flash': _activeFlash,
       'credit': _activeCredit,
@@ -911,6 +919,73 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
               return s == '0' ? '•' : s;
             })
             .join(' ');
+      }
+      if (_liveMatch.status.toLowerCase() == 'completed' && SupabaseConfig.isConfigured) {
+        final rLow = _liveMatch.roundName.toLowerCase();
+        final isFinalMatch = rLow.contains('final') && !rLow.contains('semi') && !rLow.contains('quarter');
+        final rawMotm = (raw['player_of_the_match_name'] ?? raw['motm'] ?? raw['man_of_the_match'])?.toString().trim() ?? '';
+        if (rawMotm.isNotEmpty) {
+          _motmName = rawMotm;
+        } else if (_motmName.isEmpty) {
+          final parsed = RegExp(r'motm\s*:\s*([^•|\n]+)', caseSensitive: false).firstMatch(_liveMatch.winMargin)?.group(1)?.trim() ?? '';
+          if (parsed.isNotEmpty) _motmName = parsed;
+        }
+        try {
+          final awRes = await http
+              .get(
+                Uri.parse(
+                  '${SupabaseConfig.url}/rest/v1/awards?tournament_id=eq.${Uri.encodeComponent(_liveMatch.tournamentId)}&status=eq.confirmed&select=category,match_id,player_id&limit=50',
+                ),
+                headers: {
+                  'apikey': SupabaseConfig.anonKey,
+                  'Authorization': 'Bearer ${SupabaseConfig.anonKey}',
+                },
+              )
+              .timeout(const Duration(seconds: 4));
+          if (awRes.statusCode == 200) {
+            final rows = jsonDecode(awRes.body);
+            if (rows is List && rows.isNotEmpty) {
+              String? motmId;
+              String? motsId;
+              for (final r in rows) {
+                if (r is Map) {
+                  final cat = r['category']?.toString() ?? '';
+                  if (cat == 'player_of_the_match' && r['match_id']?.toString() == _liveMatch.id) {
+                    motmId = r['player_id']?.toString();
+                  } else if (isFinalMatch && (cat == 'player_of_the_series' || cat == 'man_of_the_series')) {
+                    motsId = r['player_id']?.toString();
+                  }
+                }
+              }
+              final pIds = [if (motmId != null && motmId.isNotEmpty) motmId, if (motsId != null && motsId.isNotEmpty) motsId];
+              if (pIds.isNotEmpty) {
+                final pRes = await http
+                    .get(
+                      Uri.parse('${SupabaseConfig.url}/rest/v1/players?id=in.(${pIds.map(Uri.encodeComponent).join(",")})&select=id,full_name'),
+                      headers: {
+                        'apikey': SupabaseConfig.anonKey,
+                        'Authorization': 'Bearer ${SupabaseConfig.anonKey}',
+                      },
+                    )
+                    .timeout(const Duration(seconds: 4));
+                if (pRes.statusCode == 200) {
+                  final pRows = jsonDecode(pRes.body);
+                  if (pRows is List) {
+                    for (final pr in pRows) {
+                      if (pr is Map) {
+                        final id = pr['id']?.toString();
+                        final nm = pr['full_name']?.toString().trim() ?? '';
+                        if (id == motmId && nm.isNotEmpty) _motmName = nm;
+                        if (id == motsId && nm.isNotEmpty) _motsName = nm;
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        } catch (_) {}
+        if (mounted) setState(() {});
       }
       await _pushScoreToBurnIn();
     } finally {
@@ -1855,6 +1930,45 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
                         fontWeight: FontWeight.w800,
                       ),
                     ),
+                    if (_motmName.isNotEmpty || _motsName.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        alignment: WrapAlignment.center,
+                        children: [
+                          if (_motmName.isNotEmpty)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: AppColors.gold.withValues(alpha: 0.18),
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(color: AppColors.gold, width: 1.5),
+                              ),
+                              child: Text(
+                                '🏅 MAN OF THE MATCH: ${_motmName.toUpperCase()}',
+                                style: const TextStyle(color: AppColors.gold, fontSize: 12, fontWeight: FontWeight.w900),
+                              ),
+                            ),
+                          if (_motsName.isNotEmpty &&
+                              _liveMatch.roundName.toLowerCase().contains('final') &&
+                              !_liveMatch.roundName.toLowerCase().contains('semi') &&
+                              !_liveMatch.roundName.toLowerCase().contains('quarter'))
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF0EA5E9).withValues(alpha: 0.22),
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(color: const Color(0xFF38BDF8), width: 1.5),
+                              ),
+                              child: Text(
+                                '🌟 MAN OF THE SERIES: ${_motsName.toUpperCase()}',
+                                style: const TextStyle(color: Color(0xFFBAE6FD), fontSize: 12, fontWeight: FontWeight.w900),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
                     if (_matchEndCountdown > 0 && _streaming) ...[
                       const SizedBox(height: 12),
                       Row(

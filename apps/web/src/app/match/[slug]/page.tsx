@@ -2,7 +2,7 @@ import React from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { getMatchById, getScoreSnapshot, supabase, isSupabaseConfigured } from '../../../lib/supabaseClient';
+import { getMatchById, getScoreSnapshot, getConfirmedTournamentAwards, supabase, isSupabaseConfigured } from '../../../lib/supabaseClient';
 import { getYouTubeEmbedUrl } from '../../../shared/scoring/youtubeHelper';
 import { LiveMatchAutoRefresh } from '../../../components/LiveMatchAutoRefresh';
 import MatchShareButton from '../../../components/MatchShareButton';
@@ -81,7 +81,17 @@ export default async function MatchDetailPage({
     notFound();
   }
 
-  const snapshot = await getScoreSnapshot(match.id);
+  const [snapshot, tournamentAwards] = await Promise.all([
+    getScoreSnapshot(match.id),
+    getConfirmedTournamentAwards(match.tournament_id),
+  ]);
+  const roundLower = String(match.round_name || '').toLowerCase();
+  const isFinalMatch = roundLower.includes('final') && !roundLower.includes('semi') && !roundLower.includes('quarter');
+  const confirmedMotm = tournamentAwards.motmByMatchId[match.id];
+  const officialMotmName = String(
+    confirmedMotm?.playerName || (match as any)?.player_of_the_match_name || ''
+  ).trim();
+  const officialMots = isFinalMatch ? tournamentAwards.manOfTheSeries : undefined;
   let streamUrl =
     (match as any)?.youtube_live_url ||
     (match as any)?.youtube_stream_url ||
@@ -196,34 +206,55 @@ export default async function MatchDetailPage({
                 </div>
                 {(() => {
                   const snapAny = snapshot as any;
-                  const batCard = Array.isArray(snapAny.batting_card) ? snapAny.batting_card : [];
-                  const bowlCard = Array.isArray(snapAny.bowling_card) ? snapAny.bowling_card : [];
-                  const batTop = [...batCard].sort((a: any, b: any) => (b.runs || 0) - (a.runs || 0))[0];
-                  const bowlTop = [...bowlCard].sort((a: any, b: any) => (b.wickets || 0) - (a.wickets || 0))[0];
+                  const inn1Card = snapAny.innings_1_card || {};
+                  const batCard = [
+                    ...(Array.isArray(snapAny.batting_card) ? snapAny.batting_card : []),
+                    ...(Array.isArray(inn1Card.batters) ? inn1Card.batters : []),
+                    ...(Array.isArray(snapAny.batters) ? snapAny.batters : []),
+                  ];
+                  const bowlCard = [
+                    ...(Array.isArray(snapAny.bowling_card) ? snapAny.bowling_card : []),
+                    ...(Array.isArray(inn1Card.bowlers) ? inn1Card.bowlers : []),
+                    ...(Array.isArray(snapAny.bowlers) ? snapAny.bowlers : []),
+                  ];
+                  const batTop = [...batCard].sort((a: any, b: any) => Number(b.runs || 0) - Number(a.runs || 0))[0];
+                  const bowlTop = [...bowlCard].sort((a: any, b: any) => Number(b.wickets || 0) - Number(a.wickets || 0))[0];
                   const batPts = batTop ? Number(batTop.runs || 0) : Number(snapAny.striker_runs || 0);
                   const bowlPts = bowlTop ? Number(bowlTop.wickets || 0) * 25 : 0;
-                  const mvpName =
+                  const fallbackName =
                     batPts >= bowlPts
                       ? (batTop?.name || snapAny.striker_name)
                       : bowlTop?.name;
-                  const mvpStat =
-                    batPts >= bowlPts && (batTop || snapAny.striker_name)
-                      ? `${batTop?.runs ?? snapAny.striker_runs ?? 0} runs (${batTop?.balls ?? snapAny.striker_balls ?? 0}b)`
-                      : bowlTop
-                      ? `${bowlTop.wickets} wkts (${bowlTop.runs} runs)`
-                      : null;
-                  if (!mvpName) return null;
+                  const mvpName = officialMotmName || fallbackName;
+                  const mvpStat = officialMotmName
+                    ? confirmedMotm?.summary || null
+                    : (batPts >= bowlPts && (batTop || snapAny.striker_name)
+                        ? `${batTop?.runs ?? snapAny.striker_runs ?? 0} runs (${batTop?.balls ?? snapAny.striker_balls ?? 0}b)`
+                        : bowlTop
+                        ? `${bowlTop.wickets} wkts (${bowlTop.runs} runs)`
+                        : null);
+                  if (!mvpName && !officialMots) return null;
                   return (
-                    <div className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-bold text-[#F4B942]">
-                      <span>🏅 Man of the Match: {mvpName}</span>
-                      {mvpStat && <span className="text-emerald-200 font-semibold">• {mvpStat}</span>}
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {mvpName && (
+                        <div className="inline-flex items-center gap-1.5 text-xs font-black bg-[#F4B942]/15 border border-[#F4B942]/60 text-[#F4B942] px-2.5 py-1 rounded-lg">
+                          <span>🏅 Man of the Match: {mvpName}</span>
+                          {mvpStat && <span className="text-emerald-200 font-semibold">• {mvpStat}</span>}
+                        </div>
+                      )}
+                      {officialMots && (
+                        <div className="inline-flex items-center gap-1.5 text-xs font-black bg-sky-400/15 border border-sky-300/60 text-sky-200 px-2.5 py-1 rounded-lg">
+                          <span>🌟 Man of the Series: {officialMots.playerName}</span>
+                          {officialMots.summary && <span className="text-white/80 font-semibold">• {officialMots.summary}</span>}
+                        </div>
+                      )}
                     </div>
                   );
                 })()}
               </div>
               <a
                 href={`https://wa.me/?text=${encodeURIComponent(
-                  `🏆 *Match Result — CricketMitra*\n${match.team_a_name} vs ${match.team_b_name}\n${match.win_margin || `Score: ${snapshot.total_runs}/${snapshot.total_wickets} (${snapshot.overs_formatted} ov)`}\nView Scorecard: https://cricketmitra.vercel.app/match/${match.id}`
+                  `🏆 *Match Result — CricketMitra*\n${match.team_a_name} vs ${match.team_b_name}\n${match.win_margin || `Score: ${snapshot.total_runs}/${snapshot.total_wickets} (${snapshot.overs_formatted} ov)`}\n${officialMotmName ? `🏅 Man of the Match: ${officialMotmName}\n` : ''}${officialMots ? `🌟 Man of the Series: ${officialMots.playerName}\n` : ''}View Scorecard: https://cricketmitra.vercel.app/match/${match.id}`
                 )}`}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -234,43 +265,61 @@ export default async function MatchDetailPage({
             </div>
           )}
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
-            {/* Team A */}
-            <div className="p-4 rounded-2xl bg-[#F4F7F5] border border-slate-200 flex justify-between items-center">
-              <div>
-                <h2 className="text-lg font-black text-[#102D24]">{match.team_a_name}</h2>
-                <span className="text-xs text-slate-500">
-                  {match.toss_winner_team_id === match.team_a_id ? 'Toss Winner' : ''}
-                </span>
-              </div>
-              <div className="text-right">
-                <div className="text-2xl font-black text-[#16A36A]">
-                  {snapshot.total_runs}/{snapshot.total_wickets}
-                </div>
-                <div className="text-xs font-bold text-slate-500">
-                  ({snapshot.overs_formatted} ov)
-                </div>
-              </div>
-            </div>
+          {(() => {
+            const snapAny = snapshot as any;
+            const inn1 = snapAny.innings_1_card || null;
+            const teamALow = String(match.team_a_name || '').trim().toLowerCase();
+            const teamBLow = String(match.team_b_name || '').trim().toLowerCase();
+            const batNowLow = String(snapshot.batting_team_name || '').trim().toLowerCase();
+            const inn1TeamLow = String(inn1?.batting_team || inn1?.team_name || '').trim().toLowerCase();
 
-            {/* Team B */}
-            <div className="p-4 rounded-2xl bg-[#F4F7F5] border border-slate-200 flex justify-between items-center">
-              <div>
-                <h2 className="text-lg font-black text-[#102D24]">{match.team_b_name}</h2>
-                <span className="text-xs text-slate-500">
-                  {match.toss_winner_team_id === match.team_b_id ? 'Toss Winner' : ''}
-                </span>
-              </div>
-              <div className="text-right">
-                <div className="text-2xl font-black text-slate-700">
-                  {snapshot.target_runs ? `Target ${snapshot.target_runs}` : 'Yet to bat'}
+            const teamAIsBattingNow = batNowLow && teamALow && (batNowLow === teamALow || batNowLow.includes(teamALow) || teamALow.includes(batNowLow));
+            const teamBIsBattingNow = batNowLow && teamBLow && (batNowLow === teamBLow || batNowLow.includes(teamBLow) || teamBLow.includes(batNowLow));
+            const teamAIsInn1 = inn1TeamLow && teamALow && (inn1TeamLow === teamALow || inn1TeamLow.includes(teamALow) || teamALow.includes(inn1TeamLow));
+            const teamBIsInn1 = inn1TeamLow && teamBLow && (inn1TeamLow === teamBLow || inn1TeamLow.includes(teamBLow) || teamBLow.includes(inn1TeamLow));
+
+            const curScore = `${snapshot.total_runs}/${snapshot.total_wickets}`;
+            const curOv = `(${snapshot.overs_formatted} ov)`;
+            const inn1Score = inn1 ? `${inn1.runs ?? inn1.total_runs ?? 0}/${inn1.wickets ?? inn1.total_wickets ?? 0}` : null;
+            const inn1Ov = inn1 ? `(${inn1.overs ?? inn1.overs_formatted ?? '0.0'} ov)` : null;
+
+            const aScore = teamAIsBattingNow && !teamAIsInn1 ? curScore : (teamAIsInn1 && inn1Score ? inn1Score : (Number(snapshot.current_innings || 1) === 1 ? curScore : (snapshot.target_runs ? `Target ${snapshot.target_runs}` : 'Yet to bat')));
+            const aOv = teamAIsBattingNow && !teamAIsInn1 ? curOv : (teamAIsInn1 && inn1Ov ? inn1Ov : (Number(snapshot.current_innings || 1) === 1 ? curOv : `${match.overs} Ov Match`));
+            const bScore = teamBIsBattingNow && !teamBIsInn1 ? curScore : (teamBIsInn1 && inn1Score ? inn1Score : (Number(snapshot.current_innings || 1) >= 2 ? curScore : (snapshot.target_runs ? `Target ${snapshot.target_runs}` : 'Yet to bat')));
+            const bOv = teamBIsBattingNow && !teamBIsInn1 ? curOv : (teamBIsInn1 && inn1Ov ? inn1Ov : (Number(snapshot.current_innings || 1) >= 2 ? curOv : `${match.overs} Ov Match`));
+
+            return (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
+                {/* Team A */}
+                <div className="p-4 rounded-2xl bg-[#F4F7F5] border border-slate-200 flex justify-between items-center">
+                  <div>
+                    <h2 className="text-lg font-black text-[#102D24]">{match.team_a_name}</h2>
+                    <span className="text-xs text-slate-500">
+                      {match.toss_winner_team_id === match.team_a_id ? 'Toss Winner' : ''}
+                    </span>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-2xl font-black text-[#16A36A]">{aScore}</div>
+                    <div className="text-xs font-bold text-slate-500">{aOv}</div>
+                  </div>
                 </div>
-                <div className="text-xs font-bold text-slate-500">
-                  {snapshot.target_runs ? `(${match.overs}.0 ov)` : `${match.overs} Ov Match`}
+
+                {/* Team B */}
+                <div className="p-4 rounded-2xl bg-[#F4F7F5] border border-slate-200 flex justify-between items-center">
+                  <div>
+                    <h2 className="text-lg font-black text-[#102D24]">{match.team_b_name}</h2>
+                    <span className="text-xs text-slate-500">
+                      {match.toss_winner_team_id === match.team_b_id ? 'Toss Winner' : ''}
+                    </span>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-2xl font-black text-slate-700">{bScore}</div>
+                    <div className="text-xs font-bold text-slate-500">{bOv}</div>
+                  </div>
                 </div>
               </div>
-            </div>
-          </div>
+            );
+          })()}
 
           {/* Boxy Match Insights & Top Performer Strip */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">

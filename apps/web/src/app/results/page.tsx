@@ -104,6 +104,11 @@ export default async function ResultsPage() {
                       {badgeText}
                     </div>
                     <div className="text-[11px] text-[var(--text-muted)] mt-1">{marginText || 'Completed'}</div>
+                    {(m as any).player_of_the_match_name && (
+                      <div className="text-[11px] font-bold text-amber-700 mt-1">
+                        🏅 MOTM: {(m as any).player_of_the_match_name}
+                      </div>
+                    )}
                   </div>
                 </div>
               </Link>
