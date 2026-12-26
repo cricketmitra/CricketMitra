@@ -50,12 +50,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.9,
     }));
 
-  const matchRoutes: MetadataRoute.Sitemap = matches.map((m) => ({
-    url: `${siteUrl}/match/${m.id}`,
-    lastModified: m.updated_at ? new Date(m.updated_at) : now,
-    changeFrequency: m.status === 'live' ? ('always' as const) : ('daily' as const),
-    priority: m.status === 'live' ? 0.95 : 0.8,
-  }));
+  const matchRoutes: MetadataRoute.Sitemap = matches.map((m) => {
+    const isActive =
+      m.status === 'in_progress' ||
+      m.status === 'innings_break' ||
+      m.status === 'super_over' ||
+      m.status === 'toss';
+    return {
+      url: `${siteUrl}/match/${m.id}`,
+      lastModified: m.updated_at ? new Date(m.updated_at) : now,
+      changeFrequency: isActive ? ('always' as const) : ('daily' as const),
+      priority: isActive ? 0.95 : 0.8,
+    };
+  });
 
   const teamRoutes: MetadataRoute.Sitemap = teams
     .filter((team) => Boolean(team.slug))
