@@ -329,9 +329,9 @@ export default async function HomePage() {
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
               {standings.length > 0 && ongoingTournament && (
-                <div className="lg:col-span-7 bg-[var(--surface)] rounded-3xl border border-[var(--border)] p-5 shadow-sm">
-                  <div className="flex items-center justify-between gap-2 mb-4">
-                    <h3 className="font-black text-[var(--text-primary)] text-base">
+                <div className="lg:col-span-7 bg-[var(--surface)] rounded-3xl border border-[var(--border)] p-2.5 sm:p-5 shadow-sm">
+                  <div className="flex items-center justify-between gap-2 mb-3 sm:mb-4 px-1 sm:px-0">
+                    <h3 className="font-black text-[var(--text-primary)] text-sm sm:text-base">
                       {ongoingTournament.name} — Points Table
                     </h3>
                     <Link
@@ -341,7 +341,7 @@ export default async function HomePage() {
                       Full Table →
                     </Link>
                   </div>
-                  <PointsTable standings={standings} />
+                  <PointsTable standings={standings} tournamentName={ongoingTournament.name} />
                 </div>
               )}
 

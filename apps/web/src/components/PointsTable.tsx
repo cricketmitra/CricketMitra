@@ -25,17 +25,17 @@ export default function PointsTable({
         </span>
       </div>
 
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-[11px] sm:text-sm table-auto">
+      <div className="w-full overflow-hidden">
+        <table className="w-full table-fixed text-left text-[11px] sm:text-sm">
           <thead className="bg-[#F4F7F5] text-slate-600 font-bold border-b border-slate-200 uppercase text-[10px] sm:text-[11px]">
             <tr>
-              <th className="py-2.5 pl-2.5 pr-1 text-center w-7">#</th>
-              <th className="py-2.5 px-2">Team</th>
-              <th className="py-2.5 px-1.5 text-center w-7">P</th>
-              <th className="py-2.5 px-1.5 text-center w-7">W</th>
-              <th className="py-2.5 px-1.5 text-center w-7">L</th>
-              <th className="py-2.5 px-1.5 text-center font-black text-slate-900 w-9">PTS</th>
-              <th className="py-2.5 pl-1.5 pr-2.5 text-right w-16 whitespace-nowrap">NRR</th>
+              <th className="py-2.5 pl-1.5 pr-0.5 text-center w-6 sm:w-9">#</th>
+              <th className="py-2.5 px-1.5 sm:px-3">Team</th>
+              <th className="py-2.5 px-0.5 text-center w-6 sm:w-9">P</th>
+              <th className="py-2.5 px-0.5 text-center w-6 sm:w-9">W</th>
+              <th className="py-2.5 px-0.5 text-center w-6 sm:w-9">L</th>
+              <th className="py-2.5 px-0.5 text-center font-black text-slate-900 w-8 sm:w-11">PTS</th>
+              <th className="py-2.5 pl-0.5 pr-2 sm:pr-3 text-right w-[56px] sm:w-[78px] whitespace-nowrap">NRR</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -63,11 +63,11 @@ export default function PointsTable({
                     isTopTwo ? 'bg-emerald-50/30' : ''
                   }`}
                 >
-                  <td className="py-2.5 pl-2.5 pr-1 text-center font-black text-slate-500 tabular-nums">
+                  <td className="py-2.5 pl-1.5 pr-0.5 text-center font-black text-slate-500 tabular-nums">
                     {index + 1}
                   </td>
-                  <td className="py-2.5 px-2 font-bold text-[#102D24]">
-                    <div className="flex items-center gap-1.5 min-w-0">
+                  <td className="py-2.5 px-1.5 sm:px-3 font-bold text-[#102D24] min-w-0">
+                    <div className="flex items-center gap-1 sm:gap-1.5 min-w-0">
                       {isTopTwo && (
                         <span className="w-1.5 h-1.5 rounded-full bg-[#16A36A] shrink-0"></span>
                       )}
@@ -80,7 +80,7 @@ export default function PointsTable({
                       {isQualified && (
                         <span
                           title="Qualified for Knockouts"
-                          className="text-[9px] font-black bg-emerald-600 text-white px-1 py-0.5 rounded shrink-0"
+                          className="text-[8.5px] sm:text-[9px] font-black bg-emerald-600 text-white px-1 py-0.5 rounded shrink-0 leading-none"
                         >
                           Q
                         </span>
@@ -88,21 +88,21 @@ export default function PointsTable({
                       {isEliminated && (
                         <span
                           title="Eliminated from Knockout Race"
-                          className="text-[9px] font-black bg-red-100 text-red-700 border border-red-200 px-1 py-0.5 rounded shrink-0"
+                          className="text-[8.5px] sm:text-[9px] font-black bg-red-100 text-red-700 border border-red-200 px-1 py-0.5 rounded shrink-0 leading-none"
                         >
                           E
                         </span>
                       )}
                     </div>
                   </td>
-                  <td className="py-2.5 px-1.5 text-center text-slate-700 tabular-nums">{row.played}</td>
-                  <td className="py-2.5 px-1.5 text-center text-emerald-700 font-bold tabular-nums">{row.won}</td>
-                  <td className="py-2.5 px-1.5 text-center text-red-600 tabular-nums">{row.lost}</td>
-                  <td className="py-2.5 px-1.5 text-center font-black text-xs sm:text-base text-[#102D24] tabular-nums">
+                  <td className="py-2.5 px-0.5 text-center text-slate-700 tabular-nums">{row.played}</td>
+                  <td className="py-2.5 px-0.5 text-center text-emerald-700 font-bold tabular-nums">{row.won}</td>
+                  <td className="py-2.5 px-0.5 text-center text-red-600 tabular-nums">{row.lost}</td>
+                  <td className="py-2.5 px-0.5 text-center font-black text-xs sm:text-base text-[#102D24] tabular-nums">
                     {row.points}
                   </td>
                   <td
-                    className={`py-2.5 pl-1.5 pr-2.5 text-right font-mono font-bold tabular-nums whitespace-nowrap ${
+                    className={`py-2.5 pl-0.5 pr-2 sm:pr-3 text-right font-mono text-[10px] sm:text-sm font-bold tabular-nums whitespace-nowrap ${
                       isPositiveNRR ? 'text-emerald-700' : 'text-red-600'
                     }`}
                   >
