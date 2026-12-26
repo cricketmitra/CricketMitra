@@ -1,7 +1,8 @@
 import React from 'react';
 import Link from 'next/link';
-import { ListChecks, MapPin } from 'lucide-react';
+import { ListChecks, MapPin, CalendarDays } from 'lucide-react';
 import { getAllMatches } from '../../lib/supabaseClient';
+import { formatDateDMY } from '../../lib/dateUtils';
 import { EmptyStateCard } from '../../components/UiStates';
 
 export const dynamic = 'force-dynamic';
@@ -58,7 +59,6 @@ export default async function ResultsPage() {
                   ? teamB
                   : null)
               : null;
-            const loser = winner ? (winner === teamA ? teamB : teamA) : null;
             const badgeText = isTie
               ? 'Match Tied'
               : isNoResult
@@ -66,14 +66,24 @@ export default async function ResultsPage() {
               : winner
               ? `Winner: ${winner}`
               : 'Result Recorded';
+            const marginClean =
+              winner && marginLower.startsWith(winner.toLowerCase())
+                ? marginText.slice(winner.length).trim()
+                : marginText;
+            const dateLabel = m.match_date ? formatDateDMY(m.match_date) : '';
             return (
               <Link
                 key={m.id}
                 href={`/match/${m.id}`}
                 className="cm-card-interactive block p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-action)]"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                   <div className="min-w-0">
+                    {m.round_name && !m.round_name.toLowerCase().includes(' vs ') && (
+                      <div className="text-[10px] font-black uppercase tracking-wider text-slate-400 mb-0.5">
+                        {m.round_name}
+                      </div>
+                    )}
                     <div className="font-black text-sm sm:text-base text-[var(--text-primary)] flex flex-wrap items-center gap-1.5">
                       <span className={winner === teamA ? 'text-[var(--brand-action)]' : 'text-[var(--text-primary)]'}>
                         {teamA}
@@ -83,12 +93,15 @@ export default async function ResultsPage() {
                         {teamB}
                       </span>
                     </div>
-                    <div className="text-xs text-[var(--text-secondary)] mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <div className="text-xs text-[var(--text-secondary)] mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
                       <span className="inline-flex items-center gap-1">
-                        <MapPin className="w-3.5 h-3.5" aria-hidden="true" /> {m.venue || 'Cricket Ground'}
+                        <MapPin className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> {m.venue || 'Cricket Ground'}
                       </span>
-                      {loser && <span className="text-[var(--text-muted)]">• Runner-up: {loser}</span>}
-                      <span>{m.match_date || ''}</span>
+                      {dateLabel && dateLabel !== 'TBD' && (
+                        <span className="inline-flex items-center gap-1 text-[var(--text-muted)]">
+                          <CalendarDays className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> {dateLabel}
+                        </span>
+                      )}
                     </div>
                   </div>
                   <div className="text-left sm:text-right shrink-0">
@@ -103,7 +116,9 @@ export default async function ResultsPage() {
                     >
                       {badgeText}
                     </div>
-                    <div className="text-[11px] text-[var(--text-muted)] mt-1">{marginText || 'Completed'}</div>
+                    {marginClean && (
+                      <div className="text-[11px] text-[var(--text-muted)] mt-1">{marginClean}</div>
+                    )}
                     {(m as any).player_of_the_match_name && (
                       <div className="text-[11px] font-bold text-amber-700 mt-1">
                         🏅 MOTM: {(m as any).player_of_the_match_name}

@@ -122,12 +122,15 @@ export default async function HomePage() {
             <MapPin className="w-3 h-3" aria-hidden="true" /> {m.venue || 'Cricket Ground'}
           </span>
           <span className="inline-flex items-center gap-1">
-            <CalendarDays className="w-3 h-3" aria-hidden="true" /> {m.match_date || 'Date TBC'}
+            <CalendarDays className="w-3 h-3" aria-hidden="true" />{' '}
+            {m.match_date ? String(m.match_date).slice(0, 10) : 'Date TBC'}
           </span>
         </div>
         {winner && (
           <div className="text-[11px] font-bold text-[var(--brand-action)]">
-            {winner} won{m.win_margin ? ` • ${m.win_margin}` : ''}
+            {m.win_margin && String(m.win_margin).toLowerCase().includes(winner.toLowerCase())
+              ? `🏆 ${m.win_margin}`
+              : `🏆 ${winner} won${m.win_margin ? ` • ${m.win_margin}` : ''}`}
           </div>
         )}
         {!isLive && m.status === 'scheduled' && (

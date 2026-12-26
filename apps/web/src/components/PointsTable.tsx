@@ -15,25 +15,27 @@ export default function PointsTable({
 }: PointsTableProps) {
   return (
     <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-      <div className="bg-[#102D24] text-white px-5 py-3.5 flex items-center justify-between">
-        <h3 className="font-bold text-sm tracking-wide flex items-center gap-2">
-          <Trophy size={16} className="text-amber-400" />
-          <span>Tournament Standings & Points Table – {tournamentName}</span>
+      <div className="bg-[#102D24] text-white px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5">
+        <h3 className="font-bold text-xs sm:text-sm tracking-wide flex items-center gap-2">
+          <Trophy size={15} className="text-amber-400 shrink-0" />
+          <span className="leading-snug">{tournamentName}</span>
         </h3>
-        <span className="text-xs text-amber-300 font-medium">Top 2 Teams Qualify for Semifinals</span>
+        <span className="text-[11px] text-amber-300 font-semibold shrink-0">
+          Top 2 Qualify for Semifinals
+        </span>
       </div>
 
-      <div className="overflow-x-auto no-scrollbar">
-        <table className="w-full text-left text-xs sm:text-sm">
-          <thead className="bg-[#F4F7F5] text-slate-600 font-bold border-b border-slate-200 uppercase text-[11px]">
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-[11px] sm:text-sm table-auto">
+          <thead className="bg-[#F4F7F5] text-slate-600 font-bold border-b border-slate-200 uppercase text-[10px] sm:text-[11px]">
             <tr>
-              <th className="py-3 px-3 text-center w-10">#</th>
-              <th className="py-3 px-4">Team</th>
-              <th className="py-3 px-2 text-center">P</th>
-              <th className="py-3 px-2 text-center">W</th>
-              <th className="py-3 px-2 text-center">L</th>
-              <th className="py-3 px-3 text-center font-black text-slate-900">PTS</th>
-              <th className="py-3 px-4 text-right">NRR</th>
+              <th className="py-2.5 pl-2.5 pr-1 text-center w-7">#</th>
+              <th className="py-2.5 px-2">Team</th>
+              <th className="py-2.5 px-1.5 text-center w-7">P</th>
+              <th className="py-2.5 px-1.5 text-center w-7">W</th>
+              <th className="py-2.5 px-1.5 text-center w-7">L</th>
+              <th className="py-2.5 px-1.5 text-center font-black text-slate-900 w-9">PTS</th>
+              <th className="py-2.5 pl-1.5 pr-2.5 text-right w-16 whitespace-nowrap">NRR</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -46,58 +48,65 @@ export default function PointsTable({
             ) : (
             standings.map((row, index) => {
               const isTopTwo = index < 2;
-              const isQualified = isTopTwo && row.played > 0;
+              const isQualified = isTopTwo && Number(row.played || 0) > 0;
               const isEliminated =
                 !isTopTwo &&
-                row.played >= 3 &&
+                Number(row.played || 0) >= 3 &&
                 standings[1] &&
-                row.points + 2 < standings[1].points;
-              const isPositiveNRR = row.net_run_rate >= 0;
+                Number(row.points || 0) + 2 < Number(standings[1].points || 0);
+              const nrr = Number(row.net_run_rate || 0);
+              const isPositiveNRR = nrr >= 0;
               return (
                 <tr
                   key={row.team_id}
                   className={`hover:bg-emerald-50/50 transition-colors ${
-                    isTopTwo ? 'bg-emerald-50/20 font-medium' : ''
+                    isTopTwo ? 'bg-emerald-50/30' : ''
                   }`}
                 >
-                  <td className="py-3 px-3 text-center font-bold text-slate-500">
-                    {row.rank}
+                  <td className="py-2.5 pl-2.5 pr-1 text-center font-black text-slate-500 tabular-nums">
+                    {index + 1}
                   </td>
-                  <td className="py-3 px-4 font-bold text-[#102D24] flex items-center gap-2">
-                    {isTopTwo && (
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#16A36A]"></span>
-                    )}
-                    <span>{row.team_name}</span>
-                    <span className="text-xs text-slate-400 font-normal">({row.team_short_name})</span>
-                    {isQualified && (
-                      <span
-                        title="Qualified for Knockouts"
-                        className="text-[10px] font-black bg-emerald-600 text-white px-1.5 py-0.5 rounded"
-                      >
-                        Q
-                      </span>
-                    )}
-                    {isEliminated && (
-                      <span
-                        title="Eliminated from Knockout Race"
-                        className="text-[10px] font-black bg-red-100 text-red-700 border border-red-200 px-1.5 py-0.5 rounded"
-                      >
-                        E
-                      </span>
-                    )}
+                  <td className="py-2.5 px-2 font-bold text-[#102D24]">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      {isTopTwo && (
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#16A36A] shrink-0"></span>
+                      )}
+                      <span className="truncate leading-tight">{row.team_name}</span>
+                      {row.team_short_name && (
+                        <span className="hidden sm:inline text-[11px] text-slate-400 font-normal shrink-0">
+                          ({row.team_short_name})
+                        </span>
+                      )}
+                      {isQualified && (
+                        <span
+                          title="Qualified for Knockouts"
+                          className="text-[9px] font-black bg-emerald-600 text-white px-1 py-0.5 rounded shrink-0"
+                        >
+                          Q
+                        </span>
+                      )}
+                      {isEliminated && (
+                        <span
+                          title="Eliminated from Knockout Race"
+                          className="text-[9px] font-black bg-red-100 text-red-700 border border-red-200 px-1 py-0.5 rounded shrink-0"
+                        >
+                          E
+                        </span>
+                      )}
+                    </div>
                   </td>
-                  <td className="py-3 px-2 text-center text-slate-700">{row.played}</td>
-                  <td className="py-3 px-2 text-center text-emerald-700 font-bold">{row.won}</td>
-                  <td className="py-3 px-2 text-center text-red-600">{row.lost}</td>
-                  <td className="py-3 px-3 text-center font-black text-base text-[#102D24]">
+                  <td className="py-2.5 px-1.5 text-center text-slate-700 tabular-nums">{row.played}</td>
+                  <td className="py-2.5 px-1.5 text-center text-emerald-700 font-bold tabular-nums">{row.won}</td>
+                  <td className="py-2.5 px-1.5 text-center text-red-600 tabular-nums">{row.lost}</td>
+                  <td className="py-2.5 px-1.5 text-center font-black text-xs sm:text-base text-[#102D24] tabular-nums">
                     {row.points}
                   </td>
                   <td
-                    className={`py-3 px-4 text-right font-mono font-bold ${
-                      isPositiveNRR ? 'text-emerald-700' : 'text-slate-600'
+                    className={`py-2.5 pl-1.5 pr-2.5 text-right font-mono font-bold tabular-nums whitespace-nowrap ${
+                      isPositiveNRR ? 'text-emerald-700' : 'text-red-600'
                     }`}
                   >
-                    {isPositiveNRR ? `+${row.net_run_rate.toFixed(3)}` : row.net_run_rate.toFixed(3)}
+                    {isPositiveNRR ? `+${nrr.toFixed(3)}` : nrr.toFixed(3)}
                   </td>
                 </tr>
               );
@@ -106,9 +115,9 @@ export default function PointsTable({
           </tbody>
         </table>
       </div>
-      <div className="bg-slate-50 px-4 py-2 border-t border-slate-100 text-[11px] text-slate-500 flex justify-between">
-        <span>NRR = (Runs Scored / Overs Faced) - (Runs Conceded / Overs Bowled)</span>
-        <span>Updated: Real-time sync</span>
+      <div className="bg-slate-50 px-3 sm:px-4 py-2 border-t border-slate-100 text-[10px] sm:text-[11px] text-slate-500 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
+        <span>NRR = (Runs/Overs Faced) − (Runs/Overs Bowled)</span>
+        <span className="text-emerald-700 font-semibold shrink-0">Live sync</span>
       </div>
     </div>
   );

@@ -183,12 +183,19 @@ export default async function MatchesPage() {
                 </div>
                 {winner && (
                   <div className="text-xs font-extrabold text-[#16A36A] mt-1">
-                    Winner: {winner} {marginText ? `• ${marginText}` : ''}
+                    {marginText && marginText.toLowerCase().includes(winner.toLowerCase())
+                      ? `🏆 ${marginText}`
+                      : `🏆 Winner: ${winner}${marginText ? ` • ${marginText}` : ''}`}
                   </div>
                 )}
                 {!winner && marginText && (
                   <div className="text-xs font-semibold text-slate-600 mt-1">
                     {marginText}
+                  </div>
+                )}
+                {(m as any).player_of_the_match_name && (
+                  <div className="text-[11px] font-bold text-amber-700 mt-1">
+                    🏅 MOTM: {(m as any).player_of_the_match_name}
                   </div>
                 )}
               </div>
