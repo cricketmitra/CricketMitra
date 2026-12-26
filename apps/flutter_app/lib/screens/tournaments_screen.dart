@@ -976,14 +976,14 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
                       '🥇 1st Prize: ₹${t.prizeFirst} | 🥈 2nd Prize: ₹${t.prizeSecond}\n'
                       '${t.trophySummary.isNotEmpty ? '🏆 ${t.trophySummary}\n' : ''}'
                       '💰 Entry Fee: ₹${t.entryFee} • ${t.overs} Overs\n'
-                      'Join on CricketMitra: https://cricketmitra.vercel.app/tournament/${t.slug}';
+                      'Join on CricketMitra: https://cricketmitra.in/tournament/${t.slug}';
                   launchUrl(Uri.parse('https://wa.me/?text=${Uri.encodeComponent(msg)}'), mode: LaunchMode.externalApplication);
                 },
                 icon: const Icon(Icons.chat_outlined, color: AppColors.emerald),
               ),
               IconButton(
                 onPressed: () => Share.share(
-                  '${t.name}\nVenue: ${t.venueName}\nOvers: ${t.overs} • 1st Prize: ₹${t.prizeFirst} • 2nd Prize: ₹${t.prizeSecond}\nJoin on CricketMitra: https://cricketmitra.vercel.app/tournament/${t.slug}',
+                  '${t.name}\nVenue: ${t.venueName}\nOvers: ${t.overs} • 1st Prize: ₹${t.prizeFirst} • 2nd Prize: ₹${t.prizeSecond}\nJoin on CricketMitra: https://cricketmitra.in/tournament/${t.slug}',
                 ),
                 icon: Icon(Icons.share_outlined, color: adaptiveHeading(context)),
               ),
@@ -1065,7 +1065,7 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
                       '🥇 1st Prize: ₹${t.prizeFirst} | 🥈 2nd Prize: ₹${t.prizeSecond}\n\n'
                       'Approved Teams (${approvedTeams.length}):\n$teamsTxt\n\n'
                       'Key Rules:\n$rulesTxt\n\n'
-                      'Portal: https://cricketmitra.vercel.app/tournament/${t.slug}',
+                      'Portal: https://cricketmitra.in/tournament/${t.slug}',
                     );
                   },
                   icon: const Icon(Icons.picture_as_pdf_outlined, size: 15, color: AppColors.gold),

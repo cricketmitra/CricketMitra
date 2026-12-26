@@ -8,7 +8,7 @@ const OAUTH_COOKIE = 'cm_yt_oauth';
 function getOAuthConfig() {
   const clientId = process.env.GOOGLE_CLIENT_ID || process.env.YOUTUBE_CLIENT_ID;
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET || process.env.YOUTUBE_CLIENT_SECRET;
-  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://cricketmitra.vercel.app').split(',')[0].trim().replace(/\/+$/, '');
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://cricketmitra.in').split(',')[0].trim().replace(/\/+$/, '');
   const redirectUri = siteUrl ? `${siteUrl}/api/youtube/auth` : '';
   return { clientId, clientSecret, redirectUri, siteUrl };
 }

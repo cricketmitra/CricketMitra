@@ -15,7 +15,7 @@ class SupabaseConfig {
 
   static const String webBaseUrl = String.fromEnvironment(
     'CRICKETMITRA_WEB_URL',
-    defaultValue: 'https://cricketmitra.vercel.app',
+    defaultValue: 'https://cricketmitra.in',
   );
 
   static const String supportEmail = String.fromEnvironment(

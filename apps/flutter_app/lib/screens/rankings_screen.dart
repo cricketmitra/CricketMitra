@@ -123,7 +123,7 @@ class _RankingsScreenState extends State<RankingsScreen> {
                       '*${p.fullName}* (${p.playingRole})\n'
                       'Batting: ${p.battingStyle}${p.bowlingStyle != 'None' && p.bowlingStyle.isNotEmpty ? ' | Bowling: ${p.bowlingStyle}' : ''}\n'
                       'Matches: ${p.matches} • Runs: ${p.runs} • Wickets: ${p.wickets} • MVP: ${p.mvpPoints}\n'
-                      'View on CricketMitra: https://cricketmitra.vercel.app/players';
+                      'View on CricketMitra: https://cricketmitra.in/players';
                   launchUrl(Uri.parse('https://wa.me/?text=${Uri.encodeComponent(msg)}'), mode: LaunchMode.externalApplication);
                 },
                 icon: const Icon(Icons.chat_outlined, size: 16),

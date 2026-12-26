@@ -80,7 +80,7 @@ class _LiveScreenState extends State<LiveScreen> {
                 const Spacer(),
                 IconButton(
                   onPressed: () => Share.share(
-                    '${m.teamAName} vs ${m.teamBName}\nScore: ${m.runs}/${m.wickets} (${m.oversFormatted} ov)\nVenue: ${m.venue}\nLive on CricketMitra: https://cricketmitra.vercel.app/live',
+                    '${m.teamAName} vs ${m.teamBName}\nScore: ${m.runs}/${m.wickets} (${m.oversFormatted} ov)\nVenue: ${m.venue}\nLive on CricketMitra: https://cricketmitra.in/live',
                   ),
                   icon: Icon(Icons.share_outlined, color: adaptiveHeading(context)),
                 ),
@@ -141,7 +141,7 @@ class _LiveScreenState extends State<LiveScreen> {
                           final msg = '🏆 *Match Result — CricketMitra*\n'
                               '${m.teamAName} vs ${m.teamBName}\n'
                               '${m.winMargin.isNotEmpty ? m.winMargin : 'Score: ${m.runs}/${m.wickets} (${m.oversFormatted} ov)'}\n'
-                              'View Scorecard: https://cricketmitra.vercel.app/match/${m.id}';
+                              'View Scorecard: https://cricketmitra.in/match/${m.id}';
                           launchUrl(Uri.parse('https://wa.me/?text=${Uri.encodeComponent(msg)}'), mode: LaunchMode.externalApplication);
                         },
                         icon: const Icon(Icons.chat_outlined, size: 16),

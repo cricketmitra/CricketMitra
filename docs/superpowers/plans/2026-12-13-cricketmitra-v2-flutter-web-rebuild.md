@@ -12,7 +12,7 @@
 - Preserve existing Supabase database, tables, and live data (`tournaments`, `tournament_registrations`, `matches`, `match_score_snapshots`, `teams`, `players`, `organizer_managed_accounts`, `platform_settings`, `audit_logs`).
 - Web & Flutter App must share the exact same Supabase database and stay 2-way synced.
 - Zero hardcoded demo players, fake teams, or pre-filled prize/fee numbers.
-- Web deploys to `cricketmitra.vercel.app` via GitHub `main`; Flutter APK builds via `.github/workflows/android-apk.yml` and publishes to Supabase Storage (`apk-releases`) + `platform_settings.mobile_app_latest`.
+- Web deploys to `cricketmitra.in` via GitHub `main`; Flutter APK builds via `.github/workflows/android-apk.yml` and publishes to Supabase Storage (`apk-releases`) + `platform_settings.mobile_app_latest`.
 - Every UI screen in Flutter must keep the persistent App Header & Bottom Navigation visible (inline navigation, no full-screen modal overlays hiding navigation).
 
 ---

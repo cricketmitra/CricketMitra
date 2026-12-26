@@ -1856,7 +1856,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                                         'Status: $badgeLabel\n'
                                         'Paid: ₹${r.amountPaid}\n'
                                         'UTR: ${r.utrNumber.isEmpty ? 'Cash on Ground' : r.utrNumber}\n'
-                                        'Portal: https://cricketmitra.vercel.app/tournaments';
+                                        'Portal: https://cricketmitra.in/tournaments';
                                     final uri = Uri.parse(
                                       phone.isNotEmpty
                                           ? 'https://wa.me/$phone?text=${Uri.encodeComponent(msg)}'
@@ -3196,7 +3196,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                       children: [
                         OutlinedButton(
                           onPressed: () {
-                            final msg = 'CricketMitra Scorer Access\nLogin ID: ${s.username}\nAssigned: ${s.assignedMatch}\nDownload Android App: https://cricketmitra.vercel.app/download';
+                            final msg = 'CricketMitra Scorer Access\nLogin ID: ${s.username}\nAssigned: ${s.assignedMatch}\nDownload Android App: https://cricketmitra.in/download';
                             launchUrl(Uri.parse('https://wa.me/?text=${Uri.encodeComponent(msg)}'), mode: LaunchMode.externalApplication);
                           },
                           child: const Text('WhatsApp'),
