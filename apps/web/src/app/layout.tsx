@@ -133,7 +133,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className="h-full" data-theme="light" style={{ colorScheme: 'light' }}>
+    <html lang="en-IN" className="h-full" data-theme="light" style={{ colorScheme: 'light' }}>
       <head>
         <script
           type="application/ld+json"

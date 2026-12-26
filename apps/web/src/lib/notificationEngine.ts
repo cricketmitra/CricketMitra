@@ -204,7 +204,7 @@ export function buildJobIdempotencyKey(params: {
   channel: string;
   occurrenceKey?: string;
 }): string {
-  const occurrence = String(params.occurrenceKey || '').trim() || new Date().toISOString().slice(0, 10);
+  const occurrence = String(params.occurrenceKey || '').trim() || new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
   return [
     params.channel,
     params.eventType,

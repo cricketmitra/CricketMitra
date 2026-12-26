@@ -320,7 +320,7 @@ export async function POST(req: NextRequest) {
         }
         cleanPayload.locality_id = localityId;
       }
-      const today = new Date().toISOString().slice(0, 10);
+      const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
       if (!cleanPayload.venue_name) cleanPayload.venue_name = 'Cricket Ground';
       if (!cleanPayload.start_date) cleanPayload.start_date = today;
       if (!cleanPayload.end_date) cleanPayload.end_date = cleanPayload.start_date;

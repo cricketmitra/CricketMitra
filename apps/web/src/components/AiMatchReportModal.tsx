@@ -45,7 +45,7 @@ export function AiMatchReportModal({
       performance: 'Pending',
       points: 0,
     },
-    date: matchData?.date || new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }),
+    date: matchData?.date || new Date().toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'long', year: 'numeric' }),
   };
 
   const report = generateNewspaperReport(resolvedMatch, lang);

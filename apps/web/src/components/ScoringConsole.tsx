@@ -522,7 +522,7 @@ export default function ScoringConsole({ initialSnapshot }: ScoringConsoleProps)
                 a.download = `cricketmitra-match-${snapshot.match_id}.json`;
                 a.click();
                 URL.revokeObjectURL(url);
-                setLastActionMessage(`💾 Match JSON backup exported (${new Date().toLocaleTimeString('en-IN')})`);
+                setLastActionMessage(`💾 Match JSON backup exported (${new Date().toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' })} IST)`);
               }}
               className="flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-emerald-100 border border-white/20 cursor-pointer"
               title="Download offline JSON backup of this match"

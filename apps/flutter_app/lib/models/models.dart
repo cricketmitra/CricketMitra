@@ -414,18 +414,20 @@ class MatchModel {
   String get oversFormatted => '${balls ~/ 6}.${balls % 6}';
 
   DateTime? get matchDateTime =>
-      (matchDate != null && matchDate!.isNotEmpty) ? DateTime.tryParse(matchDate!)?.toLocal() : null;
+      (matchDate != null && matchDate!.isNotEmpty) ? DateTime.tryParse(matchDate!)?.toUtc() : null;
 
   String get formattedDateTime {
-    final dt = matchDateTime;
-    if (dt == null) return '';
+    final utc = matchDateTime;
+    if (utc == null) return '';
+    // Asia/Kolkata (IST) is fixed UTC+05:30 with no daylight saving.
+    final dt = utc.add(const Duration(hours: 5, minutes: 30));
     final d = dt.day.toString().padLeft(2, '0');
     final m = dt.month.toString().padLeft(2, '0');
     final y = dt.year.toString();
     final hour12 = dt.hour % 12 == 0 ? 12 : dt.hour % 12;
     final min = dt.minute.toString().padLeft(2, '0');
     final ampm = dt.hour >= 12 ? 'PM' : 'AM';
-    return '$d/$m/$y • ${hour12.toString().padLeft(2, '0')}:$min $ampm';
+    return '$d/$m/$y • ${hour12.toString().padLeft(2, '0')}:$min $ampm IST';
   }
 
   factory MatchModel.fromJson(
