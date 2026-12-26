@@ -44,6 +44,7 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
   bool _muted = false;
   bool _lanternOn = false;
   bool _is1080p = false;
+  bool _clarityFilterOn = true;
   bool _realtimeConnected = false;
   String _telemetryText = '720p';
   int _innings = 1;
@@ -879,7 +880,7 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
         'streamKey': widget.streamKey,
         'width': _is1080p ? 1920 : 1280,
         'height': _is1080p ? 1080 : 720,
-        'bitrate': _is1080p ? 3500000 : 2500000,
+        'bitrate': _is1080p ? 4500000 : 3200000,
         'portrait': false,
       });
       if (res is Map && mounted) {
@@ -923,7 +924,7 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
     }
     setState(() => _is1080p = !_is1080p);
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Video quality set to ${_is1080p ? "1080p Full HD (3.8 Mbps)" : "720p HD (2.8 Mbps)"}')),
+      SnackBar(content: Text('Video quality set to ${_is1080p ? "1080p Full HD (4.5 Mbps)" : "720p HD (3.2 Mbps)"}')),
     );
   }
 
@@ -1474,41 +1475,50 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
               ),
             ),
 
-          // Full-screen animated FOUR / SIX / WICKET celebration overlay
+          // Full-screen IPL-style centered event-themed celebration animation (FOUR / SIX / WICKET / FREE HIT)
           if (_celebrationLabel.isNotEmpty)
             IgnorePointer(
               child: TweenAnimationBuilder<double>(
                 key: ValueKey('cel_$_celebrationLabel$_celebrationSeq'),
-                tween: Tween(begin: 0.6, end: 1.0),
-                duration: const Duration(milliseconds: 350),
+                tween: Tween(begin: 0.45, end: 1.0),
+                duration: const Duration(milliseconds: 420),
                 curve: Curves.elasticOut,
                 builder: (_, scale, child) {
                   final upper = _celebrationLabel.toUpperCase();
                   final isSix = upper.contains('SIX');
                   final isFour = upper.contains('FOUR');
                   final isFreeHitAnim = upper.contains('FREE HIT') && !isSix && !isFour;
-                  final baseColor = isFreeHitAnim
-                      ? const Color(0xFFD97706)
+                  final gradColors = isFreeHitAnim
+                      ? const [Color(0xFFB45309), Color(0xFFF59E0B)]
                       : isSix
-                          ? const Color(0xFF7E22CE)
+                          ? const [Color(0xFF581C87), Color(0xFFA855F7)]
                           : isFour
-                              ? const Color(0xFF2563EB)
-                              : AppColors.danger;
+                              ? const [Color(0xFF1D4ED8), Color(0xFF0EA5E9)]
+                              : const [Color(0xFF9F1239), Color(0xFFE11D48)];
                   final headingText = isFreeHitAnim
                       ? 'CRICKETMITRA • NO BALL'
                       : isSix
                           ? 'CRICKETMITRA • MAXIMUM'
                           : isFour
                               ? 'CRICKETMITRA • BOUNDARY'
-                              : 'CRICKETMITRA • OUT';
-                  final fontSize = upper.length > 16 ? 34.0 : (upper.length > 10 ? 40.0 : 48.0);
+                              : 'CRICKETMITRA • HOWZZAT!';
+                  final heroIcon = isFreeHitAnim
+                      ? Icons.bolt_rounded
+                      : isSix
+                          ? Icons.local_fire_department_rounded
+                          : isFour
+                              ? Icons.sports_cricket_rounded
+                              : Icons.sports_baseball_rounded;
+                  final heroNumber = isSix ? '6' : (isFour ? '4' : '');
+                  final iplGold = const Color(0xFFFFC700);
+                  final fontSize = upper.length > 16 ? 28.0 : (upper.length > 10 ? 34.0 : 40.0);
                   return Container(
                     decoration: BoxDecoration(
                       gradient: RadialGradient(
                         radius: 0.95,
                         colors: [
-                          baseColor.withValues(alpha: 0.65),
-                          baseColor.withValues(alpha: 0.25),
+                          gradColors.last.withValues(alpha: 0.60),
+                          gradColors.first.withValues(alpha: 0.25),
                           Colors.transparent,
                         ],
                       ),
@@ -1517,41 +1527,81 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
                       child: Transform.scale(
                         scale: scale,
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 18),
+                          padding: const EdgeInsets.symmetric(horizontal: 34, vertical: 20),
                           decoration: BoxDecoration(
-                            color: baseColor.withValues(alpha: 0.92),
-                            borderRadius: BorderRadius.circular(24),
-                            border: Border.all(color: AppColors.gold, width: 4),
+                            gradient: LinearGradient(
+                              colors: gradColors,
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            ),
+                            borderRadius: BorderRadius.circular(28),
+                            border: Border.all(color: iplGold, width: 4),
                             boxShadow: [
                               BoxShadow(
-                                color: baseColor.withValues(alpha: 0.7),
-                                blurRadius: 32,
-                                spreadRadius: 6,
+                                color: gradColors.last.withValues(alpha: 0.72),
+                                blurRadius: 36,
+                                spreadRadius: 8,
                               ),
                             ],
                           ),
-                          child: Column(
+                          child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text(
-                                headingText,
-                                style: const TextStyle(
-                                  color: AppColors.gold,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: 1.8,
+                              // Left Hero Circle Badge (4 / 6 / Event Icon)
+                              Container(
+                                width: 76,
+                                height: 76,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF091436),
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: iplGold, width: 3.5),
                                 ),
+                                alignment: Alignment.center,
+                                child: heroNumber.isNotEmpty
+                                    ? Text(
+                                        heroNumber,
+                                        style: TextStyle(
+                                          color: iplGold,
+                                          fontSize: 44,
+                                          fontWeight: FontWeight.w900,
+                                          height: 1,
+                                        ),
+                                      )
+                                    : Icon(heroIcon, color: iplGold, size: 40),
                               ),
-                              const SizedBox(height: 4),
-                              Text(
-                                upper,
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: fontSize,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: 1.5,
-                                ),
+                              const SizedBox(width: 18),
+                              Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(heroIcon, color: iplGold, size: 15),
+                                      const SizedBox(width: 5),
+                                      Text(
+                                        headingText,
+                                        style: TextStyle(
+                                          color: iplGold,
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w900,
+                                          letterSpacing: 1.6,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    upper,
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: fontSize,
+                                      fontWeight: FontWeight.w900,
+                                      letterSpacing: 1.2,
+                                      height: 1.05,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
@@ -1844,6 +1894,24 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
                         }
                         await _cameraChannel.invokeMethod('setZoom', {'zoom': target});
                       } catch (_) {}
+                    },
+                  ),
+                  const SizedBox(width: 6),
+                  _pillBtn(
+                    label: _clarityFilterOn ? 'HD+' : 'RAW',
+                    icon: Icons.auto_fix_high_rounded,
+                    active: _clarityFilterOn,
+                    onTap: () async {
+                      final next = !_clarityFilterOn;
+                      setState(() => _clarityFilterOn = next);
+                      try {
+                        await _cameraChannel.invokeMethod('setClarityFilter', {'enabled': next});
+                      } catch (_) {}
+                      if (mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(next ? 'HD+ Video Clarity Filter ON' : 'HD+ Video Clarity Filter OFF')),
+                        );
+                      }
                     },
                   ),
                   const Spacer(),
