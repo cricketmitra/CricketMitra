@@ -66,9 +66,25 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
   int _lastBurnWickets = 0;
   int _lastBurnBalls = 0;
   int _consecutiveBurnWickets = 0;
-  int _burnUpdateSeq = 0;
+  int _celebrationSeq = 0;
   String _celebrationLabel = '';
   String _creditBannerText = '';
+  String _activeFlash = '';
+  String _activeCredit = '';
+  Map<String, dynamic> _lastBurnPayload = {};
+  Timer? _celebrationTimer;
+  Timer? _creditTimer;
+  Timer? _inningsPauseTimer;
+  Timer? _matchEndTimer;
+  int _inningsPauseCountdown = 0;
+  int _matchEndCountdown = 0;
+  bool _inningsAutoPauseTriggered = false;
+  bool _matchAutoEndTriggered = false;
+  bool _inningsBreakCardActive = false;
+  int _inningsCompletedRuns = 0;
+  int _inningsCompletedWickets = 0;
+  String _inningsCompletedOvers = '0.0';
+  String _inningsCompletedTeam = '';
   String _latestBallTag = '';
   bool _lastBurnFreeHit = false;
   double _currentZoom = 1.0;
@@ -337,10 +353,224 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
     Future.delayed(const Duration(milliseconds: 500), _pushScoreToBurnIn);
   }
 
+  String _matchYearText(MatchModel m) {
+    final raw = (m.matchDate ?? '').trim();
+    final match = RegExp(r'\b(20\d{2})\b').firstMatch(raw);
+    if (match != null) return match.group(1)!;
+    return DateTime.now().year.toString();
+  }
+
+  String _stageWithYear(MatchModel m) {
+    final yr = _matchYearText(m);
+    final base = m.roundName.trim().isNotEmpty ? m.roundName.trim() : 'LIVE MATCH';
+    if (base.contains(yr)) return base.toUpperCase();
+    return '${base.toUpperCase()} • $yr';
+  }
+
+  void _triggerFlashAnimation(String flash, {bool showCreditAfter = false}) {
+    const creditText = 'Designed & Developed by Muzaffar Iqbal Ishaati';
+    _celebrationTimer?.cancel();
+    _activeFlash = flash;
+    _celebrationSeq++;
+    if (mounted) {
+      setState(() => _celebrationLabel = flash);
+    }
+    _celebrationTimer = Timer(const Duration(seconds: 3), () {
+      _activeFlash = '';
+      if (mounted) setState(() => _celebrationLabel = '');
+      if (showCreditAfter) {
+        _triggerCreditBanner(creditText);
+      } else {
+        _repushLastPayload();
+      }
+    });
+  }
+
+  void _triggerCreditBanner(String creditText) {
+    _creditTimer?.cancel();
+    _activeCredit = creditText;
+    if (mounted) {
+      setState(() => _creditBannerText = creditText);
+    }
+    _repushLastPayload();
+    _creditTimer = Timer(const Duration(seconds: 5), () {
+      _activeCredit = '';
+      if (mounted) setState(() => _creditBannerText = '');
+      _repushLastPayload();
+    });
+  }
+
+  void _repushLastPayload() {
+    if (_lastBurnPayload.isEmpty) return;
+    final next = {
+      ..._lastBurnPayload,
+      'flash': _activeFlash,
+      'credit': _activeCredit,
+    };
+    _lastBurnPayload = next;
+    _cameraChannel.invokeMethod('updateScoreboard', next).catchError((_) {});
+  }
+
+  void _startInningsBreakAutoPauseCountdown() {
+    if (_inningsPauseTimer != null || _inningsAutoPauseTriggered) return;
+    if (!_streaming || _paused) return;
+    _inningsPauseCountdown = 60;
+    if (mounted) setState(() {});
+    _inningsPauseTimer = Timer.periodic(const Duration(seconds: 1), (timer) async {
+      if (!mounted || !_streaming || _paused || !_inningsBreakCardActive) {
+        timer.cancel();
+        _inningsPauseTimer = null;
+        if (mounted) setState(() => _inningsPauseCountdown = 0);
+        return;
+      }
+      if (_inningsPauseCountdown <= 1) {
+        timer.cancel();
+        _inningsPauseTimer = null;
+        _inningsAutoPauseTriggered = true;
+        if (mounted) {
+          setState(() {
+            _inningsPauseCountdown = 0;
+            _paused = true;
+          });
+        }
+        try {
+          await _cameraChannel.invokeMethod('pauseStream');
+        } catch (_) {}
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Innings break: Stream auto-paused. It will auto-resume when 2nd innings starts.'),
+            ),
+          );
+        }
+      } else {
+        if (mounted) {
+          setState(() => _inningsPauseCountdown--);
+        }
+      }
+    });
+  }
+
+  void _cancelInningsAutoPause() {
+    _inningsPauseTimer?.cancel();
+    _inningsPauseTimer = null;
+    if (mounted) setState(() => _inningsPauseCountdown = 0);
+  }
+
+  void _startMatchEndAutoStopCountdown() {
+    if (_matchEndTimer != null || _matchAutoEndTriggered) return;
+    if (!_streaming) return;
+    _matchEndCountdown = 60;
+    if (mounted) setState(() {});
+    _matchEndTimer = Timer.periodic(const Duration(seconds: 1), (timer) async {
+      if (!mounted || !_streaming) {
+        timer.cancel();
+        _matchEndTimer = null;
+        if (mounted) setState(() => _matchEndCountdown = 0);
+        return;
+      }
+      if (_matchEndCountdown <= 1) {
+        timer.cancel();
+        _matchEndTimer = null;
+        _matchAutoEndTriggered = true;
+        if (mounted) setState(() => _matchEndCountdown = 0);
+        await _endStreamAndBroadcast();
+      } else {
+        if (mounted) {
+          setState(() => _matchEndCountdown--);
+        }
+      }
+    });
+  }
+
+  void _cancelMatchEndAutoStop() {
+    _matchEndTimer?.cancel();
+    _matchEndTimer = null;
+    if (mounted) setState(() => _matchEndCountdown = 0);
+  }
+
+  Future<void> _endStreamAndBroadcast() async {
+    _userStopped = true;
+    try {
+      await _cameraChannel.invokeMethod('stopStream');
+    } catch (_) {}
+    _durationTimer?.cancel();
+    await _toggleDndMode(false, promptIfDenied: false);
+    if (widget.broadcastId.isNotEmpty) {
+      try {
+        await http
+            .post(
+              Uri.parse('${SupabaseConfig.webBaseUrl}/api/youtube/stop'),
+              headers: SupabaseService.instance.apiHeaders,
+              body: jsonEncode({'broadcastId': widget.broadcastId}),
+            )
+            .timeout(const Duration(seconds: 10));
+      } catch (_) {}
+    }
+    if (mounted) {
+      setState(() {
+        _streaming = false;
+        _paused = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Match complete: YouTube Live stream ended automatically.')),
+      );
+    }
+  }
+
   Future<void> _pushScoreToBurnIn() async {
     final m = _liveMatch;
     final crr = _crrText(m);
     final maxBalls = (m.overs > 0 ? m.overs : 10) * 6;
+    final statusLower = m.status.toLowerCase();
+    final isMatchCompleted = statusLower == 'completed';
+    final isInnings1Complete = !isMatchCompleted &&
+        _innings == 1 &&
+        (statusLower == 'innings_break' ||
+            (m.balls > 0 && m.balls >= maxBalls) ||
+            m.wickets >= 10);
+    final isSecondInningsStarted =
+        _innings >= 2 && (m.balls > 0 || m.runs > 0 || m.wickets > 0);
+
+    if (isInnings1Complete) {
+      _inningsCompletedRuns = m.runs;
+      _inningsCompletedWickets = m.wickets;
+      _inningsCompletedOvers = m.oversFormatted;
+      _inningsCompletedTeam = _battingTeamName.isNotEmpty ? _battingTeamName : m.teamAName;
+      if (!_inningsBreakCardActive && mounted) {
+        setState(() => _inningsBreakCardActive = true);
+      } else {
+        _inningsBreakCardActive = true;
+      }
+      _startInningsBreakAutoPauseCountdown();
+    } else if (isSecondInningsStarted || isMatchCompleted) {
+      if (_inningsBreakCardActive) {
+        if (mounted) {
+          setState(() => _inningsBreakCardActive = false);
+        } else {
+          _inningsBreakCardActive = false;
+        }
+      }
+      _cancelInningsAutoPause();
+      if (isSecondInningsStarted && _paused && _streaming && _inningsAutoPauseTriggered) {
+        _inningsAutoPauseTriggered = false;
+        if (mounted) setState(() => _paused = false);
+        _cameraChannel.invokeMethod('resumeStream').catchError((_) {});
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('2nd innings started — Stream auto-resumed!')),
+          );
+        }
+      }
+    }
+
+    if (isMatchCompleted) {
+      _startMatchEndAutoStopCountdown();
+    } else {
+      _cancelMatchEndAutoStop();
+      _matchAutoEndTriggered = false;
+    }
+
     final proj = _innings == 1 && m.balls > 0
         ? 'Proj ${(m.runs / (m.balls / 6.0) * m.overs).round()}'
         : '';
@@ -363,7 +593,7 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
     }
     String flash = '';
     bool overJustCompleted = false;
-    if (_hasInitialBurnSync) {
+    if (_hasInitialBurnSync && !isMatchCompleted && !isInnings1Complete) {
       if (wktDelta > 0) {
         String howOut = '';
         final match = RegExp(r'\(([^)]+)\)').firstMatch(_latestBallTag);
@@ -392,23 +622,33 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
     _lastBurnWickets = m.wickets;
     _lastBurnBalls = m.balls;
     _lastBurnFreeHit = _isFreeHit;
+
     const creditText = 'Designed & Developed by Muzaffar Iqbal Ishaati';
+    if (flash.isNotEmpty) {
+      _triggerFlashAnimation(flash, showCreditAfter: overJustCompleted);
+    } else if (overJustCompleted) {
+      _triggerCreditBanner(creditText);
+    }
+
     final isPp = m.balls < (m.overs <= 10 ? 18 : 36);
     final roundParts = <String>[
-      m.roundName.isNotEmpty ? m.roundName : 'LIVE',
-      if (isPp) 'P1',
-      if (_isFreeHit) 'FREE HIT',
+      _stageWithYear(m),
+      if (isPp && !isMatchCompleted && !isInnings1Complete) 'P1',
+      if (_isFreeHit && !isMatchCompleted && !isInnings1Complete) 'FREE HIT',
     ];
     final roundTag = roundParts.join(' • ');
     final teamsLabel = (_battingTeamName.isNotEmpty && _bowlingTeamName.isNotEmpty)
         ? '$_battingTeamName vs $_bowlingTeamName'
         : '${m.teamAName} vs ${m.teamBName}';
-    final sLabel = m.strikerName.isNotEmpty ? '${m.strikerName}* $_sRuns($_sBalls)' : '';
-    final nsLabel = m.nonStrikerName.isNotEmpty ? '${m.nonStrikerName} $_nsRuns($_nsBalls)' : '';
+    final sLabel = m.strikerName.isNotEmpty ? '${m.strikerName}* $_sRuns ($_sBalls)' : '';
+    final nsLabel = m.nonStrikerName.isNotEmpty ? '${m.nonStrikerName} $_nsRuns ($_nsBalls)' : '';
     final battersPart = [sLabel, nsLabel].where((e) => e.isNotEmpty).join(' • ');
     final bowlerOversPart = _bOvers.isNotEmpty ? ' ($_bOvers)' : '';
     final bowlerPart = m.bowlerName.isNotEmpty ? '${m.bowlerName} $_bWkts-$_bRuns$bowlerOversPart' : '';
-    final showCreditNow = overJustCompleted && flash.isEmpty;
+    final inningsBreakSummary = _inningsBreakCardActive
+        ? '$_inningsCompletedTeam $_inningsCompletedRuns/$_inningsCompletedWickets ($_inningsCompletedOvers) • TARGET ${_inningsCompletedRuns + 1}'
+        : '';
+
     final payload = {
       'round': roundTag,
       'teams': teamsLabel,
@@ -418,61 +658,21 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
       'proj': proj,
       'chase': chase,
       'recentBalls': _recentBallsText,
+      'strikerLine': sLabel,
+      'nonStrikerLine': nsLabel,
+      'bowlerLine': bowlerPart,
       'toss': m.hasRecordedToss ? m.tossSummary : '',
-      'result': m.status.toLowerCase() == 'completed'
+      'inningsBreak': inningsBreakSummary,
+      'result': isMatchCompleted
           ? (m.winMargin.isNotEmpty ? m.winMargin : 'MATCH COMPLETE')
           : '',
       'crease': '$battersPart  |  $bowlerPart',
-      'flash': flash,
-      'credit': showCreditNow ? creditText : '',
+      'flash': _activeFlash,
+      'credit': _activeCredit,
     };
-    final mySeq = ++_burnUpdateSeq;
-    if (flash.isNotEmpty && mounted) {
-      setState(() => _celebrationLabel = flash);
-    }
-    if (showCreditNow && mounted) {
-      setState(() => _creditBannerText = creditText);
-    }
+    _lastBurnPayload = payload;
     try {
       await _cameraChannel.invokeMethod('updateScoreboard', payload);
-      if (flash.isNotEmpty) {
-        Future.delayed(const Duration(seconds: 3), () {
-          if (!mounted || _burnUpdateSeq != mySeq) return;
-          setState(() => _celebrationLabel = '');
-          if (overJustCompleted) {
-            setState(() => _creditBannerText = creditText);
-            _cameraChannel.invokeMethod('updateScoreboard', {
-              ...payload,
-              'flash': '',
-              'credit': creditText,
-            }).catchError((_) {});
-            Future.delayed(const Duration(seconds: 5), () {
-              if (!mounted || _burnUpdateSeq != mySeq) return;
-              setState(() => _creditBannerText = '');
-              _cameraChannel.invokeMethod('updateScoreboard', {
-                ...payload,
-                'flash': '',
-                'credit': '',
-              }).catchError((_) {});
-            });
-          } else {
-            _cameraChannel.invokeMethod('updateScoreboard', {
-              ...payload,
-              'flash': '',
-              'credit': '',
-            }).catchError((_) {});
-          }
-        });
-      } else if (showCreditNow) {
-        Future.delayed(const Duration(seconds: 5), () {
-          if (!mounted || _burnUpdateSeq != mySeq) return;
-          setState(() => _creditBannerText = '');
-          _cameraChannel.invokeMethod('updateScoreboard', {
-            ...payload,
-            'credit': '',
-          }).catchError((_) {});
-        });
-      }
     } catch (_) {}
   }
 
@@ -922,6 +1122,10 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
     WidgetsBinding.instance.removeObserver(this);
     _cameraChannel.setMethodCallHandler(null);
     _autoThumbTimer?.cancel();
+    _celebrationTimer?.cancel();
+    _creditTimer?.cancel();
+    _inningsPauseTimer?.cancel();
+    _matchEndTimer?.cancel();
     _scoreTimer?.cancel();
     _durationTimer?.cancel();
     _rtHeartbeatTimer?.cancel();
@@ -944,25 +1148,131 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
     final canvas = Canvas(recorder, const Rect.fromLTWH(0, 0, w, h));
     const rect = Rect.fromLTWH(0, 0, w, h);
 
-    // Branded dark-emerald gradient background
+    final yr = _matchYearText(_liveMatch);
+    final stageLabel = _stageWithYear(_liveMatch);
+
+    // 1. Deep stadium night-to-turf gradient background
     final bgPaint = Paint()
-      ..shader = const LinearGradient(
-        colors: [Color(0xFF091E16), Color(0xFF102D24), Color(0xFF16382E)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
+      ..shader = const RadialGradient(
+        center: Alignment(0, 0.25),
+        radius: 1.05,
+        colors: [
+          Color(0xFF14532D), // rich stadium turf center
+          Color(0xFF0C3323),
+          Color(0xFF051811), // deep night edges
+        ],
       ).createShader(rect);
     canvas.drawRect(rect, bgPaint);
 
-    // Subtle cricket field rings
-    final arcPaint = Paint()
+    // 2. Subtle stadium floodlight cones from top corners
+    final leftLight = Paint()
+      ..shader = RadialGradient(
+        center: Alignment.center,
+        radius: 0.65,
+        colors: [
+          const Color(0xFFFEF08A).withValues(alpha: 0.22),
+          const Color(0xFF6EE7B7).withValues(alpha: 0.05),
+          Colors.transparent,
+        ],
+      ).createShader(const Rect.fromLTWH(-200, -180, 620, 520));
+    canvas.drawOval(const Rect.fromLTWH(-200, -180, 620, 520), leftLight);
+
+    final rightLight = Paint()
+      ..shader = RadialGradient(
+        center: Alignment.center,
+        radius: 0.65,
+        colors: [
+          const Color(0xFFFEF08A).withValues(alpha: 0.22),
+          const Color(0xFF6EE7B7).withValues(alpha: 0.05),
+          Colors.transparent,
+        ],
+      ).createShader(const Rect.fromLTWH(w - 420, -180, 620, 520));
+    canvas.drawOval(const Rect.fromLTWH(w - 420, -180, 620, 520), rightLight);
+
+    // 3. Mow stripes / subtle cricket outfield oval rings
+    final ringPaint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 3
-      ..color = const Color(0xFF6EE7B7).withValues(alpha: 0.12);
-    for (final r in [210.0, 320.0, 450.0]) {
-      canvas.drawCircle(const Offset(640, 360), r, arcPaint);
-    }
+      ..color = Colors.white.withValues(alpha: 0.09);
+    canvas.drawOval(const Rect.fromLTWH(90, 90, w - 180, h - 180), ringPaint);
+    canvas.drawOval(const Rect.fromLTWH(280, 175, w - 560, h - 350), ringPaint);
 
-    // Gold top/bottom accent bars
+    // 4. Center 22-yard cricket pitch strip
+    final pitchRect = RRect.fromRectAndRadius(
+      const Rect.fromLTWH(515, 195, 250, 390),
+      const Radius.circular(18),
+    );
+    canvas.drawRRect(
+      pitchRect,
+      Paint()..color = const Color(0xFFD6B98C).withValues(alpha: 0.20),
+    );
+    canvas.drawRRect(
+      pitchRect,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..color = Colors.white.withValues(alpha: 0.22),
+    );
+    // Popping creases
+    final creasePaint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.35)
+      ..strokeWidth = 3;
+    canvas.drawLine(const Offset(530, 232), const Offset(750, 232), creasePaint);
+    canvas.drawLine(const Offset(530, 548), const Offset(750, 548), creasePaint);
+
+    // 5. Left & Right wooden cricket stumps + bails silhouettes
+    void drawStumps(double baseX, double baseY, double scale) {
+      final stumpPaint = Paint()
+        ..color = const Color(0xFFFDE68A).withValues(alpha: 0.36)
+        ..strokeWidth = 6 * scale
+        ..strokeCap = StrokeCap.round;
+      final bailPaint = Paint()
+        ..color = const Color(0xFFF4B942).withValues(alpha: 0.55)
+        ..strokeWidth = 5 * scale
+        ..strokeCap = StrokeCap.round;
+      final hS = 115 * scale;
+      final gap = 20 * scale;
+      canvas.drawLine(Offset(baseX - gap, baseY), Offset(baseX - gap, baseY - hS), stumpPaint);
+      canvas.drawLine(Offset(baseX, baseY), Offset(baseX, baseY - hS), stumpPaint);
+      canvas.drawLine(Offset(baseX + gap, baseY), Offset(baseX + gap, baseY - hS), stumpPaint);
+      // bails
+      canvas.drawLine(Offset(baseX - gap - 2, baseY - hS - 3), Offset(baseX - 2, baseY - hS - 3), bailPaint);
+      canvas.drawLine(Offset(baseX + 2, baseY - hS - 3), Offset(baseX + gap + 2, baseY - hS - 3), bailPaint);
+    }
+    drawStumps(110, 620, 1.35);
+    drawStumps(w - 110, 620, 1.35);
+
+    // 6. Decorative red leather cricket ball with stitched white seam (bottom-left accent)
+    void drawCricketBall(Offset center, double r) {
+      final ballPaint = Paint()
+        ..shader = const RadialGradient(
+          center: Alignment(-0.35, -0.35),
+          radius: 0.9,
+          colors: [Color(0xFFEF4444), Color(0xFFB91C1C), Color(0xFF7F1D1D)],
+        ).createShader(Rect.fromCircle(center: center, radius: r));
+      canvas.drawCircle(center, r, ballPaint);
+      // Gloss highlight
+      canvas.drawCircle(
+        Offset(center.dx - r * 0.28, center.dy - r * 0.30),
+        r * 0.22,
+        Paint()..color = Colors.white.withValues(alpha: 0.18),
+      );
+      // Diagonal white seam
+      final seamPaint = Paint()
+        ..color = Colors.white.withValues(alpha: 0.85)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3.0;
+      canvas.save();
+      canvas.translate(center.dx, center.dy);
+      canvas.rotate(-0.55);
+      canvas.drawLine(Offset(-r * 0.92, -3), Offset(r * 0.92, -3), seamPaint);
+      canvas.drawLine(Offset(-r * 0.92, 3), Offset(r * 0.92, 3), seamPaint);
+      canvas.restore();
+    }
+    drawCricketBall(const Offset(104, 212), 42);
+    drawCricketBall(const Offset(w - 104, 212), 42);
+
+    // 7. Gold top & bottom broadcast accent bars
     final accent = Paint()..color = const Color(0xFFF4B942);
     canvas.drawRect(const Rect.fromLTWH(0, 0, w, 12), accent);
     canvas.drawRect(const Rect.fromLTWH(0, h - 12, w, 12), accent);
@@ -976,7 +1286,7 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
       canvas.drawImageRect(
         icon,
         Rect.fromLTWH(0, 0, icon.width.toDouble(), icon.height.toDouble()),
-        const Rect.fromLTWH(64, 42, 88, 88),
+        const Rect.fromLTWH(56, 36, 76, 76),
         Paint()..filterQuality = FilterQuality.high,
       );
       icon.dispose();
@@ -1001,109 +1311,139 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
       'CRICKETMITRA',
       const TextStyle(
         color: Color(0xFFF4B942),
-        fontSize: 36,
+        fontSize: 34,
         fontWeight: FontWeight.w900,
-        letterSpacing: 1.0,
+        letterSpacing: 1.4,
       ),
     );
-    brandTp.paint(canvas, const Offset(170, 64));
+    brandTp.paint(canvas, const Offset(148, 54));
 
-    // Header: LIVE pill (right)
+    // Header: LIVE CRICKET • YEAR pill (right)
+    final liveText = 'LIVE CRICKET • $yr';
+    final liveTp = makeTP(
+      liveText,
+      const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w900, letterSpacing: 1.0),
+    );
+    final livePillW = liveTp.width + 72;
+    final liveLeft = w - livePillW - 52;
     final livePill = RRect.fromRectAndRadius(
-      const Rect.fromLTWH(1024, 48, 192, 62),
-      const Radius.circular(31),
+      Rect.fromLTWH(liveLeft, 44, livePillW, 58),
+      const Radius.circular(29),
     );
     canvas.drawRRect(livePill, Paint()..color = const Color(0xFFDC2626));
-    canvas.drawCircle(const Offset(1062, 79), 8, Paint()..color = Colors.white);
-    final liveTp = makeTP(
-      'LIVE',
-      const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w900, letterSpacing: 1.5),
+    canvas.drawRRect(
+      livePill,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.5
+        ..color = const Color(0xFFFDE047),
     );
-    liveTp.paint(canvas, const Offset(1082, 58));
+    canvas.drawCircle(Offset(liveLeft + 30, 73), 8, Paint()..color = Colors.white);
+    liveTp.paint(canvas, Offset(liveLeft + 50, 44 + (58 - liveTp.height) / 2));
 
-    void drawTeamPanel(String rawName, double top) {
+    // Prominent Stage / Round Badge centered near top
+    final stageTp = makeTP(
+      stageLabel,
+      const TextStyle(
+        color: Color(0xFF071A14),
+        fontSize: 26,
+        fontWeight: FontWeight.w900,
+        letterSpacing: 1.2,
+      ),
+      maxWidth: 960,
+      ellipsis: true,
+    );
+    final stageW = stageTp.width + 74;
+    final stageRect = RRect.fromRectAndRadius(
+      Rect.fromLTWH((w - stageW) / 2, 134, stageW, 54),
+      const Radius.circular(27),
+    );
+    canvas.drawRRect(stageRect, Paint()..color = const Color(0xFFF4B942));
+    stageTp.paint(canvas, Offset((w - stageTp.width) / 2, 134 + (54 - stageTp.height) / 2));
+
+    void drawTeamPanel(String rawName, double top, Color edgeColor) {
       final panel = RRect.fromRectAndRadius(
-        Rect.fromLTWH(92, top, w - 184, 112),
-        const Radius.circular(26),
+        Rect.fromLTWH(166, top, w - 332, 122),
+        const Radius.circular(24),
       );
-      canvas.drawRRect(panel, Paint()..color = Colors.white.withValues(alpha: 0.07));
+      canvas.drawRRect(panel, Paint()..color = const Color(0xFF062018).withValues(alpha: 0.88));
       canvas.drawRRect(
         panel,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.5
-          ..color = Colors.white.withValues(alpha: 0.14),
+          ..strokeWidth = 3.5
+          ..color = edgeColor,
       );
 
       final upper = (rawName.trim().isEmpty ? 'TEAM' : rawName.trim()).toUpperCase();
-      const maxW = w - 260;
-      double size = 76;
+      const maxW = w - 392;
+      double size = 68;
       late TextPainter tp;
       while (true) {
         tp = makeTP(
           upper,
-          TextStyle(color: Colors.white, fontSize: size, fontWeight: FontWeight.w900, letterSpacing: 0.5),
+          TextStyle(color: Colors.white, fontSize: size, fontWeight: FontWeight.w900, letterSpacing: 0.8),
         );
-        if (tp.width <= maxW || size <= 34) break;
+        if (tp.width <= maxW || size <= 30) break;
         size -= 4;
       }
       if (tp.width > maxW) {
         tp = makeTP(
           upper,
-          TextStyle(color: Colors.white, fontSize: size, fontWeight: FontWeight.w900, letterSpacing: 0.5),
+          TextStyle(color: Colors.white, fontSize: size, fontWeight: FontWeight.w900, letterSpacing: 0.8),
           maxWidth: maxW,
           ellipsis: true,
         );
       }
-      tp.paint(canvas, Offset((w - tp.width) / 2, top + (112 - tp.height) / 2));
+      tp.paint(canvas, Offset((w - tp.width) / 2, top + (122 - tp.height) / 2));
     }
 
-    drawTeamPanel(_liveMatch.teamAName, 160);
+    drawTeamPanel(_liveMatch.teamAName, 224, const Color(0xFF16A36A));
 
-    // VS badge
-    const vsCenter = Offset(640, 360);
-    canvas.drawCircle(vsCenter, 38, Paint()..color = const Color(0xFFF4B942));
+    // VS badge with gold ring
+    const vsCenter = Offset(640, 396);
+    canvas.drawCircle(vsCenter, 44, Paint()..color = const Color(0xFF062018));
+    canvas.drawCircle(vsCenter, 40, Paint()..color = const Color(0xFFF4B942));
     final vsTp = makeTP(
       'VS',
-      const TextStyle(color: Color(0xFF102D24), fontSize: 30, fontWeight: FontWeight.w900),
+      const TextStyle(color: Color(0xFF071A14), fontSize: 32, fontWeight: FontWeight.w900),
     );
     vsTp.paint(canvas, Offset(vsCenter.dx - vsTp.width / 2, vsCenter.dy - vsTp.height / 2));
 
-    drawTeamPanel(_liveMatch.teamBName, 448);
+    drawTeamPanel(_liveMatch.teamBName, 446, const Color(0xFFF4B942));
 
     // Footer meta: overs + venue
     final metaParts = <String>[];
     if (_liveMatch.overs > 0) metaParts.add('${_liveMatch.overs} OVERS');
     final venue = _liveMatch.venue.trim();
     if (venue.isNotEmpty) metaParts.add(venue.toUpperCase());
+    metaParts.add('SAROTIYA PREMIER LEAGUE $yr');
     final meta = metaParts.join('  •  ');
-    if (meta.isNotEmpty) {
-      final tp = makeTP(
-        meta,
-        const TextStyle(
-          color: Color(0xFFD1FAE5),
-          fontSize: 28,
-          fontWeight: FontWeight.w800,
-          letterSpacing: 0.8,
-        ),
-        maxWidth: 920,
-        ellipsis: true,
-      );
-      final pillW = tp.width + 72;
-      final pill = RRect.fromRectAndRadius(
-        Rect.fromLTWH((w - pillW) / 2, 604, pillW, 64),
-        const Radius.circular(32),
-      );
-      canvas.drawRRect(pill, Paint()..color = const Color(0xFF102D24).withValues(alpha: 0.9));
-      canvas.drawRRect(
-        pill,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2
-          ..color = const Color(0xFF16A36A),
-      );
-      tp.paint(canvas, Offset((w - tp.width) / 2, 604 + (64 - tp.height) / 2));
-    }
+    final tp = makeTP(
+      meta,
+      const TextStyle(
+        color: Color(0xFFD1FAE5),
+        fontSize: 23,
+        fontWeight: FontWeight.w900,
+        letterSpacing: 0.8,
+      ),
+      maxWidth: 1080,
+      ellipsis: true,
+    );
+    final pillW = tp.width + 64;
+    final pill = RRect.fromRectAndRadius(
+      Rect.fromLTWH((w - pillW) / 2, 610, pillW, 56),
+      const Radius.circular(28),
+    );
+    canvas.drawRRect(pill, Paint()..color = const Color(0xFF071A14).withValues(alpha: 0.94));
+    canvas.drawRRect(
+      pill,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.5
+        ..color = const Color(0xFF16A36A),
+    );
+    tp.paint(canvas, Offset((w - tp.width) / 2, 610 + (56 - tp.height) / 2));
 
     final img = await recorder.endRecording().toImage(w.toInt(), h.toInt());
     final data = await img.toByteData(format: ui.ImageByteFormat.png);
@@ -1138,7 +1478,7 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
           if (_celebrationLabel.isNotEmpty)
             IgnorePointer(
               child: TweenAnimationBuilder<double>(
-                key: ValueKey('cel_$_celebrationLabel$_burnUpdateSeq'),
+                key: ValueKey('cel_$_celebrationLabel$_celebrationSeq'),
                 tween: Tween(begin: 0.6, end: 1.0),
                 duration: const Duration(milliseconds: 350),
                 curve: Curves.elasticOut,
@@ -1254,6 +1594,181 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
                       ],
                     ),
                   ),
+                ),
+              ),
+            ),
+
+          // Clear Innings Complete Summary Card + 60s Auto-Pause Countdown
+          if (_inningsBreakCardActive && _liveMatch.status.toLowerCase() != 'completed')
+            Center(
+              child: Container(
+                margin: const EdgeInsets.symmetric(horizontal: 40),
+                padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 20),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF071A14).withValues(alpha: 0.94),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: AppColors.gold, width: 3),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.55),
+                      blurRadius: 24,
+                      spreadRadius: 4,
+                    ),
+                  ],
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'INNINGS COMPLETE • ${_stageWithYear(_liveMatch)}',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: AppColors.gold,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1.4,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      '${_inningsCompletedTeam.toUpperCase()}  $_inningsCompletedRuns/$_inningsCompletedWickets  ($_inningsCompletedOvers ov)',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'TARGET ${_inningsCompletedRuns + 1} IN ${_liveMatch.overs} OVERS',
+                      style: const TextStyle(
+                        color: Color(0xFF6EE7B7),
+                        fontSize: 15,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 0.8,
+                      ),
+                    ),
+                    if (_inningsPauseCountdown > 0 && _streaming && !_paused) ...[
+                      const SizedBox(height: 12),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'Stream auto-pauses in ${_inningsPauseCountdown}s',
+                            style: const TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w700),
+                          ),
+                          const SizedBox(width: 10),
+                          TextButton(
+                            onPressed: _cancelInningsAutoPause,
+                            style: TextButton.styleFrom(
+                              backgroundColor: Colors.white12,
+                              foregroundColor: AppColors.gold,
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            child: const Text('Cancel', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                          ),
+                        ],
+                      ),
+                    ] else if (_paused && _inningsAutoPauseTriggered) ...[
+                      const SizedBox(height: 10),
+                      const Text(
+                        'Stream paused — auto-resumes when 2nd innings scoring starts',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: AppColors.gold, fontSize: 12, fontWeight: FontWeight.w800),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+
+          // Clear Match Complete Winner Card + 60s Auto-End Countdown
+          if (_liveMatch.status.toLowerCase() == 'completed')
+            Center(
+              child: Container(
+                margin: const EdgeInsets.symmetric(horizontal: 40),
+                padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 22),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF071A14).withValues(alpha: 0.95),
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(color: AppColors.gold, width: 3.5),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.gold.withValues(alpha: 0.25),
+                      blurRadius: 28,
+                      spreadRadius: 4,
+                    ),
+                  ],
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.emoji_events_rounded, color: AppColors.gold, size: 40),
+                    const SizedBox(height: 6),
+                    Text(
+                      'MATCH COMPLETE • ${_stageWithYear(_liveMatch)}',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: AppColors.gold,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1.4,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      (_liveMatch.winMargin.isNotEmpty ? _liveMatch.winMargin : 'MATCH COMPLETE').toUpperCase(),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      '${_liveMatch.teamAName} vs ${_liveMatch.teamBName}  •  FINAL ${_liveMatch.runs}/${_liveMatch.wickets} (${_liveMatch.oversFormatted} ov)',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Color(0xFFA7F3D0),
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    if (_matchEndCountdown > 0 && _streaming) ...[
+                      const SizedBox(height: 12),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'Stream auto-ends in ${_matchEndCountdown}s',
+                            style: const TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w700),
+                          ),
+                          const SizedBox(width: 10),
+                          TextButton(
+                            onPressed: _cancelMatchEndAutoStop,
+                            style: TextButton.styleFrom(
+                              backgroundColor: Colors.white12,
+                              foregroundColor: AppColors.gold,
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            child: const Text('Keep Live', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                          ),
+                        ],
+                      ),
+                    ] else if (!_streaming && _matchAutoEndTriggered) ...[
+                      const SizedBox(height: 10),
+                      const Text(
+                        'YouTube Live stream ended automatically',
+                        style: TextStyle(color: AppColors.gold, fontSize: 12, fontWeight: FontWeight.w800),
+                      ),
+                    ],
+                  ],
                 ),
               ),
             ),

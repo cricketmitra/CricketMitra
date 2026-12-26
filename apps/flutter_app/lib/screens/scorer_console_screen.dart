@@ -1100,10 +1100,21 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       if (rRaw == null || rRaw.isEmpty || !mounted || _active?.id != matchId) return;
       final saved = jsonDecode(rRaw);
       if (saved is! Map) return;
+      // Never offer stale local state on an already-completed match.
+      if (_active!.status.toLowerCase() == 'completed') {
+        _pendingEventQueue.clear();
+        await _clearLocalState(matchId);
+        return;
+      }
       final savedBalls = int.tryParse('${saved['balls'] ?? 0}') ?? 0;
       final savedRuns = int.tryParse('${saved['runs'] ?? 0}') ?? 0;
       final savedInnings = int.tryParse('${saved['innings'] ?? 1}') ?? 1;
       final hasUnsynced = saved['hasOfflinePending'] == true || _pendingEventQueue.isNotEmpty;
+      // If server was cleanly reset to scheduled (0/0, 0 balls) and there are no unsynced offline events, drop stale cache.
+      if (_active!.status.toLowerCase() == 'scheduled' && _balls == 0 && _runs == 0 && _wickets == 0 && !hasUnsynced) {
+        await _clearLocalState(matchId);
+        return;
+      }
       final isAheadOfServer = savedInnings > _innings ||
           (savedInnings == _innings && (savedBalls > _balls || savedRuns > _runs));
       if ((isAheadOfServer || hasUnsynced) && mounted) {

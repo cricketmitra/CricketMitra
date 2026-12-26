@@ -607,14 +607,21 @@ export async function POST(req: Request) {
           { status: 502 }
         );
       }
-      if (
+      const snapInnings = Number(snapshot.current_innings) >= 2 ? 2 : 1;
+      const needsStatusUpdate =
         scoringStarted &&
-        ['scheduled', 'toss', 'toss_pending', 'toss_recorded', 'delayed'].includes(String(match.status || ''))
-      ) {
+        ['scheduled', 'toss', 'toss_pending', 'toss_recorded', 'delayed'].includes(String(match.status || ''));
+      const needsInningsUpdate = Number(match.current_innings || 1) !== snapInnings;
+      if (needsStatusUpdate || needsInningsUpdate) {
+        const matchPatch: Record<string, unknown> = {
+          updated_at: new Date().toISOString(),
+        };
+        if (needsStatusUpdate) matchPatch.status = 'in_progress';
+        if (needsInningsUpdate) matchPatch.current_innings = snapInnings;
         const upd = await fetch(`${cfg.url}/rest/v1/matches?id=eq.${encodeURIComponent(matchId)}`, {
           method: 'PATCH',
           headers: adminHeaders(cfg, { 'Content-Type': 'application/json' }),
-          body: JSON.stringify({ status: 'in_progress', updated_at: new Date().toISOString() }),
+          body: JSON.stringify(matchPatch),
         });
         if (!upd.ok) {
           return NextResponse.json(

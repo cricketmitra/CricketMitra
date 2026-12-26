@@ -122,17 +122,26 @@ export async function POST(req: Request) {
       );
     }
 
-    // Fetch match & tournament info for auto-description
+    // Fetch match & tournament info for auto-description and stage/year in title
     let tournamentName = tournamentNameInput;
     let venueName = '';
+    let roundName = '';
+    let matchYear = String(new Date().getFullYear());
     try {
       const mRes = await fetch(
-        `${cfg.url}/rest/v1/matches?id=eq.${encodeURIComponent(matchId)}&select=venue,tournament_id&limit=1`,
+        `${cfg.url}/rest/v1/matches?id=eq.${encodeURIComponent(matchId)}&select=venue,round_name,match_date,tournament_id&limit=1`,
         { headers, cache: 'no-store' }
       );
       const mRows = mRes.ok ? await mRes.json() : [];
       if (Array.isArray(mRows) && mRows[0]) {
         venueName = String(mRows[0].venue || '').trim();
+        roundName = String(mRows[0].round_name || '').trim();
+        if (mRows[0].match_date) {
+          const parsedYear = new Date(String(mRows[0].match_date)).getFullYear();
+          if (Number.isFinite(parsedYear) && parsedYear >= 2020) {
+            matchYear = String(parsedYear);
+          }
+        }
         if (!tournamentName && mRows[0].tournament_id) {
           const tRes = await fetch(
             `${cfg.url}/rest/v1/tournaments?id=eq.${encodeURIComponent(mRows[0].tournament_id)}&select=name&limit=1`,
@@ -149,11 +158,14 @@ export async function POST(req: Request) {
     }
 
     const siteUrl = getSiteUrl();
-    const fullTitle = tournamentName
-      ? `${title.replace(' • Live Cricket', '')} | ${tournamentName}`.slice(0, 95)
-      : title;
+    const baseTitle = title.replace(' • Live Cricket', '').trim();
+    const stagePart = roundName && !baseTitle.toLowerCase().includes(roundName.toLowerCase())
+      ? `${roundName} ${matchYear}`
+      : matchYear;
+    const fullTitle = [baseTitle, stagePart, tournamentName].filter(Boolean).join(' | ').slice(0, 98);
     const description = [
-      `Watch ${title} LIVE on CricketMitra!`,
+      `Watch ${baseTitle} LIVE on CricketMitra!`,
+      roundName ? `Stage: ${roundName} (${matchYear})` : `Season: ${matchYear}`,
       tournamentName ? `Tournament: ${tournamentName}` : '',
       venueName ? `Venue: ${venueName}` : '',
       '',
