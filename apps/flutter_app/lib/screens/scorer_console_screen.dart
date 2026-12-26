@@ -3439,8 +3439,8 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
         );
       default:
         return (
-          icon: Icons.assignment_ind_outlined,
-          banner: 'All matches assigned to your scorer account. Manual physical toss is required before scoring.',
+          icon: Icons.scoreboard_outlined,
+          banner: 'Scheduled & live matches. Tap a match to start scoring (toss is asked first if pending).',
           buttonLabel: 'Score',
         );
     }
@@ -3472,6 +3472,9 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
           await _openScorecardViewer(m);
         } else {
           await _openMatch(m);
+          if (mounted && _active?.id == m.id && !(_active?.hasRecordedToss ?? false)) {
+            _openManualTossDialog();
+          }
         }
         return;
     }

@@ -641,11 +641,52 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
     final teamsLabel = (_battingTeamName.isNotEmpty && _bowlingTeamName.isNotEmpty)
         ? '$_battingTeamName vs $_bowlingTeamName'
         : '${m.teamAName} vs ${m.teamBName}';
-    final sLabel = m.strikerName.isNotEmpty ? '${m.strikerName}* $_sRuns ($_sBalls)' : '';
-    final nsLabel = m.nonStrikerName.isNotEmpty ? '${m.nonStrikerName} $_nsRuns ($_nsBalls)' : '';
-    final battersPart = [sLabel, nsLabel].where((e) => e.isNotEmpty).join(' • ');
+    bool isPlaceholder(String name) {
+      final low = name.trim().toLowerCase();
+      return low.isEmpty ||
+          low == 'striker' ||
+          low == 'non-striker' ||
+          low == 'non striker' ||
+          low == 'bowler' ||
+          low == 'batter' ||
+          low == 'batsman' ||
+          low == 'tbd';
+    }
+
+    final hasStriker = !isPlaceholder(m.strikerName);
+    final hasNonStriker = !isPlaceholder(m.nonStrikerName);
+    final hasBowler = !isPlaceholder(m.bowlerName);
+    final preMatch = !isMatchCompleted &&
+        !isInnings1Complete &&
+        m.runs == 0 &&
+        m.balls == 0 &&
+        m.wickets == 0 &&
+        (!hasStriker && !hasNonStriker && !hasBowler);
+
+    final String sLabel;
+    final String nsLabel;
+    final String bowlerPart;
     final bowlerOversPart = _bOvers.isNotEmpty ? ' ($_bOvers)' : '';
-    final bowlerPart = m.bowlerName.isNotEmpty ? '${m.bowlerName} $_bWkts-$_bRuns$bowlerOversPart' : '';
+
+    if (preMatch) {
+      sLabel = 'MATCH STARTING SOON';
+      nsLabel = m.hasRecordedToss
+          ? 'TOSS DONE • PLAYERS TO COME'
+          : 'TOSS & LINEUP UPDATING...';
+      bowlerPart = 'SCORECARD UPDATING...';
+    } else {
+      sLabel = hasStriker
+          ? '${m.strikerName}* $_sRuns ($_sBalls)'
+          : 'NEXT BATTER TO COME';
+      nsLabel = hasNonStriker
+          ? '${m.nonStrikerName} $_nsRuns ($_nsBalls)'
+          : (m.runs == 0 && m.balls == 0 ? 'LINEUP UPDATING...' : '');
+      bowlerPart = hasBowler
+          ? '${m.bowlerName} $_bWkts-$_bRuns$bowlerOversPart'
+          : 'BOWLER UPDATING...';
+    }
+
+    final battersPart = [sLabel, nsLabel].where((e) => e.isNotEmpty).join(' • ');
     final inningsBreakSummary = _inningsBreakCardActive
         ? '$_inningsCompletedTeam $_inningsCompletedRuns/$_inningsCompletedWickets ($_inningsCompletedOvers) • TARGET ${_inningsCompletedRuns + 1}'
         : '';
@@ -790,6 +831,31 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
       final snapStatus = raw['status']?.toString();
       final snapMargin = raw['result_text']?.toString() ?? raw['win_margin']?.toString();
       final snapOvers = pInt(raw['max_overs'], current.overs);
+      String? tossWinnerId = current.tossWinnerTeamId;
+      String? tossDecision = current.tossDecision;
+      if ((tossWinnerId == null || tossWinnerId.isEmpty) && SupabaseConfig.isConfigured) {
+        try {
+          final mRes = await http
+              .get(
+                Uri.parse('${SupabaseConfig.url}/rest/v1/matches?id=eq.${Uri.encodeComponent(current.id)}&select=toss_winner_team_id,toss_decision,status,win_margin&limit=1'),
+                headers: {
+                  'apikey': SupabaseConfig.anonKey,
+                  'Authorization': 'Bearer ${SupabaseConfig.anonKey}',
+                },
+              )
+              .timeout(const Duration(seconds: 4));
+          if (mRes.statusCode == 200) {
+            final rows = jsonDecode(mRes.body);
+            if (rows is List && rows.isNotEmpty) {
+              final row = rows.first as Map;
+              final tw = row['toss_winner_team_id']?.toString();
+              final td = row['toss_decision']?.toString();
+              if (tw != null && tw.isNotEmpty) tossWinnerId = tw;
+              if (td != null && td.isNotEmpty) tossDecision = td;
+            }
+          }
+        } catch (_) {}
+      }
       _liveMatch = MatchModel(
         id: current.id,
         tournamentId: current.tournamentId,
@@ -803,11 +869,12 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
         teamBId: current.teamBId,
         teamAName: current.teamAName,
         teamBName: current.teamBName,
-        tossWinnerTeamId: current.tossWinnerTeamId,
-        tossDecision: current.tossDecision,
+        tossWinnerTeamId: tossWinnerId,
+        tossDecision: tossDecision,
         tossRecordedBy: current.tossRecordedBy,
         tossRecordedAt: current.tossRecordedAt,
         youtubeLiveUrl: current.youtubeLiveUrl,
+        winnerTeamId: current.winnerTeamId,
         runs: pInt(raw['total_runs'] ?? raw['runs'], current.runs),
         wickets: pInt(raw['total_wickets'] ?? raw['wickets'], current.wickets),
         balls: pInt(raw['legal_balls'] ?? raw['balls'], current.balls),

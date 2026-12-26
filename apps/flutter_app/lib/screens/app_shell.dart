@@ -290,32 +290,12 @@ class _AppShellState extends State<AppShell> {
       }
     }
     if (canonical == 'scorer') {
-      String label = 'Assigned Matches';
-      IconData icon = Icons.assignment_ind_outlined;
+      String label = 'Scoring';
+      IconData icon = Icons.scoreboard_outlined;
       switch (section) {
-        case AppSection.upcoming:
-          label = 'Upcoming';
-          icon = Icons.schedule_outlined;
-          break;
-        case AppSection.live:
-          label = 'Live Scoring';
-          icon = Icons.sensors_outlined;
-          break;
         case AppSection.scorecard:
-          label = 'Scorecard';
+          label = 'Scorecards';
           icon = Icons.receipt_long_outlined;
-          break;
-        case AppSection.toss:
-          label = 'Toss';
-          icon = Icons.toll_outlined;
-          break;
-        case AppSection.playingXi:
-          label = 'Playing XI';
-          icon = Icons.groups_outlined;
-          break;
-        case AppSection.ballLog:
-          label = 'Ball Log';
-          icon = Icons.format_list_numbered_outlined;
           break;
         case AppSection.results:
           label = 'Results';
@@ -436,9 +416,8 @@ class _AppShellState extends State<AppShell> {
         ];
       case UserRole.scorer:
         return const [
-          _NavTarget(icon: Icons.assignment_ind_outlined, activeIcon: Icons.assignment_ind_rounded, label: 'Assigned', route: 'scorer_console', section: AppSection.assigned),
-          _NavTarget(icon: Icons.sensors_outlined, activeIcon: Icons.sensors_rounded, label: 'Live', route: 'scorer_console', section: AppSection.live),
-          _NavTarget(icon: Icons.receipt_long_outlined, activeIcon: Icons.receipt_long_rounded, label: 'Scorecard', route: 'scorer_console', section: AppSection.scorecard),
+          _NavTarget(icon: Icons.scoreboard_outlined, activeIcon: Icons.scoreboard_rounded, label: 'Scoring', route: 'scorer_console', section: AppSection.assigned),
+          _NavTarget(icon: Icons.receipt_long_outlined, activeIcon: Icons.receipt_long_rounded, label: 'Scorecards', route: 'scorer_console', section: AppSection.scorecard),
           _NavTarget(icon: Icons.emoji_events_outlined, activeIcon: Icons.emoji_events_rounded, label: 'Results', route: 'scorer_console', section: AppSection.results),
           _NavTarget(icon: Icons.person_outline_rounded, activeIcon: Icons.person_rounded, label: 'Profile', tabIndex: 4),
         ];

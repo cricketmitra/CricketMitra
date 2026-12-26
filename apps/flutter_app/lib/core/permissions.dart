@@ -153,12 +153,7 @@ const Map<String, List<AppSection>> _roleSections = {
   ],
   'scorer': [
     AppSection.assigned,
-    AppSection.upcoming,
-    AppSection.live,
     AppSection.scorecard,
-    AppSection.toss,
-    AppSection.playingXi,
-    AppSection.ballLog,
     AppSection.results,
   ],
   'team_manager': [
