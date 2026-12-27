@@ -4,7 +4,7 @@ import { useEffect, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { RefreshCw, WifiOff } from 'lucide-react';
 
-const AUTO_REFRESH_MS = 4000;
+const AUTO_REFRESH_MS = 2500;
 
 export function LiveMatchAutoRefresh({ isLive }: { isLive: boolean }) {
   const router = useRouter();
@@ -80,7 +80,7 @@ export function LiveMatchAutoRefresh({ isLive }: { isLive: boolean }) {
           ? 'bg-emerald-600/90 hover:bg-emerald-500 text-white border-emerald-400/50'
           : 'bg-amber-600 text-white border-amber-400/60'
       }`}
-      title={isOnline ? 'Auto-refreshes every 4 seconds. Tap to refresh now.' : 'Offline — will reconnect automatically'}
+      title={isOnline ? 'Auto-refreshes every 2.5 seconds. Tap to refresh now.' : 'Offline — will reconnect automatically'}
     >
       {isOnline ? (
         <RefreshCw size={13} className={isPending ? 'animate-spin' : ''} />

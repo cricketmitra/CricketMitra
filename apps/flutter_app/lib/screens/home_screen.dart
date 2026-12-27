@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
@@ -29,6 +30,8 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   bool _loading = true;
+  bool _refreshing = false;
+  Timer? _liveTimer;
   List<TournamentModel> _tournaments = [];
   List<MatchModel> _matches = [];
   List<RegistrationModel> _regs = [];
@@ -38,25 +41,45 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _load();
+    _liveTimer = Timer.periodic(const Duration(seconds: 4), (_) {
+      if (mounted) _load(silent: true);
+    });
   }
 
-  Future<void> _load() async {
-    setState(() => _loading = true);
-    final role = AuthService.instance.user.role;
-    final res = await Future.wait([
-      SupabaseService.instance.fetchTournaments(includeDrafts: role == UserRole.admin || role == UserRole.organizer),
-      SupabaseService.instance.fetchMatches(),
-      SupabaseService.instance.fetchRegistrations(),
-      if (role == UserRole.admin) SupabaseService.instance.fetchManagedAccounts() else Future.value(<ManagedAccountModel>[]),
-    ]);
-    if (!mounted) return;
-    setState(() {
-      _tournaments = res[0] as List<TournamentModel>;
-      _matches = res[1] as List<MatchModel>;
-      _regs = res[2] as List<RegistrationModel>;
-      _accounts = res[3] as List<ManagedAccountModel>;
-      _loading = false;
-    });
+  @override
+  void dispose() {
+    _liveTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _load({bool silent = false}) async {
+    if (_refreshing) return;
+    _refreshing = true;
+    if (!silent) {
+      setState(() => _loading = true);
+    }
+    try {
+      final role = AuthService.instance.user.role;
+      final res = await Future.wait([
+        SupabaseService.instance.fetchTournaments(includeDrafts: role == UserRole.admin || role == UserRole.organizer),
+        SupabaseService.instance.fetchMatches(),
+        SupabaseService.instance.fetchRegistrations(),
+        if (role == UserRole.admin) SupabaseService.instance.fetchManagedAccounts() else Future.value(<ManagedAccountModel>[]),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _tournaments = res[0] as List<TournamentModel>;
+        _matches = res[1] as List<MatchModel>;
+        _regs = res[2] as List<RegistrationModel>;
+        _accounts = res[3] as List<ManagedAccountModel>;
+        _loading = false;
+      });
+    } finally {
+      _refreshing = false;
+      if (mounted && _loading) {
+        setState(() => _loading = false);
+      }
+    }
   }
 
   bool _hasValidImg(String? url) {
