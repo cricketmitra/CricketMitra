@@ -17,11 +17,9 @@ export default function TournamentsHeaderHostButton() {
     return null;
   }
 
-  const targetUrl = session ? '/dashboard/tournaments/new' : '/login?role=organizer';
-
   return (
     <Link
-      href={targetUrl}
+      href="/dashboard/tournaments/new"
       className="inline-flex items-center gap-2 bg-[#16A36A] hover:bg-emerald-600 text-white font-bold px-4 py-2.5 rounded-xl text-xs sm:text-sm shadow transition-colors self-start sm:self-auto"
     >
       <PlusCircle size={16} />
