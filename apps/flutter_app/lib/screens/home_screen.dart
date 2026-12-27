@@ -6,6 +6,7 @@ import '../services/auth_service.dart';
 import '../services/supabase_service.dart';
 import '../widgets/match_vs_card.dart';
 import '../widgets/skeleton_loader.dart';
+import '../widgets/app_splash_overlay.dart';
 
 class HomeScreen extends StatefulWidget {
   final void Function(int tabIndex) onNavigateTab;
@@ -106,8 +107,13 @@ class _HomeScreenState extends State<HomeScreen> {
       if (_pendingReload && mounted) {
         _pendingReload = false;
         _load();
-      } else if (mounted && _loading) {
-        setState(() => _loading = false);
+      } else {
+        if (mounted && _loading) {
+          setState(() => _loading = false);
+        }
+        if (!appInitialDataReady.value) {
+          appInitialDataReady.value = true;
+        }
       }
     }
   }

@@ -7,6 +7,7 @@ import 'core/theme.dart';
 import 'screens/app_shell.dart';
 import 'services/auth_service.dart';
 import 'services/push_service.dart';
+import 'widgets/app_splash_overlay.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -48,7 +49,7 @@ class CricketMitraApp extends StatelessWidget {
         theme: buildCricketMitraTheme(),
         darkTheme: buildCricketMitraDarkTheme(),
         themeMode: mode,
-        home: const AppShell(),
+        home: const AppSplashOverlay(child: AppShell()),
       ),
     );
   }
