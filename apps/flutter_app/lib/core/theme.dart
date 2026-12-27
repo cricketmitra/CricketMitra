@@ -361,7 +361,7 @@ ThemeData buildCricketMitraTheme() {
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         foregroundColor: AppColors.emeraldDark,
-        backgroundColor: Colors.white,
+        backgroundColor: Colors.transparent,
         minimumSize: const Size(0, 42),
         side: const BorderSide(color: Color(0xFFCBD5E1), width: 1.2),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),

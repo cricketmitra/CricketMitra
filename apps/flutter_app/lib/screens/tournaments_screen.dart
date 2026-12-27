@@ -1054,7 +1054,11 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
                 ],
                 const SizedBox(height: 10),
                 OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: AppColors.gold)),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    backgroundColor: const Color(0xFF0A221B),
+                    side: const BorderSide(color: AppColors.gold, width: 1.4),
+                  ),
                   onPressed: () {
                     final teamsTxt = approvedTeams.isEmpty ? 'Registrations Open' : approvedTeams.map((e) => '• ${e.teamName}').join('\n');
                     final rulesTxt = activeRules.take(5).map((r) => '- $r').join('\n');
