@@ -258,6 +258,26 @@ ThemeData buildCricketMitraTheme() {
       surface: AppColors.surface,
     ),
     scaffoldBackgroundColor: AppColors.background,
+    dividerColor: AppColors.border,
+    textTheme: ThemeData.light().textTheme.apply(
+      bodyColor: AppColors.textPrimary,
+      displayColor: AppColors.emeraldDark,
+    ),
+    iconTheme: const IconThemeData(color: AppColors.emeraldDark),
+    listTileTheme: const ListTileThemeData(
+      textColor: AppColors.textPrimary,
+      iconColor: AppColors.emeraldDark,
+    ),
+    popupMenuTheme: const PopupMenuThemeData(
+      color: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      textStyle: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.w600, fontSize: 13),
+    ),
+    dropdownMenuTheme: const DropdownMenuThemeData(
+      menuStyle: MenuStyle(
+        backgroundColor: WidgetStatePropertyAll(Colors.white),
+      ),
+    ),
     dialogTheme: DialogThemeData(
       backgroundColor: Colors.white,
       surfaceTintColor: Colors.transparent,

@@ -1910,38 +1910,33 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                     );
                   },
                 ),
-          const SizedBox(height: 18),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'All Teams (${_teams.length})',
+          Builder(builder: (ctx) {
+            final regTeamNames = _regs.map((r) => r.teamName.trim().toLowerCase()).where((n) => n.isNotEmpty).toSet();
+            final otherTeams = _teams
+                .where((t) => !regTeamNames.contains(t.name.trim().toLowerCase()))
+                .toList();
+            if (otherTeams.isEmpty) return const SizedBox.shrink();
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 18),
+                Text(
+                  'Other Teams (${otherTeams.length})',
                   style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: adaptiveHeading(context)),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          if (_teams.isEmpty)
-            const Card(
-              child: Padding(
-                padding: EdgeInsets.all(14),
-                child: Text('No teams added yet.', style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
-              ),
-            )
-          else
-            ..._teams.map((t) => Card(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  child: ListTile(
-                    dense: true,
-                    leading: (t.logoUrl != null && t.logoUrl!.startsWith('http'))
-                        ? ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
-                            child: Image.network(t.logoUrl!, width: 34, height: 34, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.groups_outlined, color: AppColors.emerald)),
-                          )
-                        : const Icon(Icons.groups_outlined, color: AppColors.emerald),
-                    title: Text(t.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
-                    subtitle: Text('${t.shortName} • ${t.city.isEmpty ? '—' : t.city} • ${t.matchesWon} wins', style: const TextStyle(fontSize: 11)),
+                const SizedBox(height: 6),
+                ...otherTeams.map((t) => Card(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      child: ListTile(
+                        dense: true,
+                        leading: (t.logoUrl != null && t.logoUrl!.startsWith('http'))
+                            ? ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: Image.network(t.logoUrl!, width: 34, height: 34, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.groups_outlined, color: AppColors.emerald)),
+                              )
+                            : const Icon(Icons.groups_outlined, color: AppColors.emerald),
+                        title: Text(t.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                        subtitle: Text('${t.shortName} • ${t.city.isEmpty ? '—' : t.city} • ${t.matchesWon} wins', style: const TextStyle(fontSize: 11)),
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -2095,6 +2090,9 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                     ),
                   ),
                 )),
+              ],
+            );
+          }),
         ],
       ),
     );
