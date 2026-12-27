@@ -1196,15 +1196,36 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
             ),
           ),
           const SizedBox(height: 14),
-          ElevatedButton.icon(
-            onPressed: () {
-              _captainNameCtrl.text = user.role != UserRole.spectator ? user.name : '';
-              _phoneCtrl.text = user.phone;
-              setState(() => _showJoinForm = true);
-            },
-            icon: const Icon(Icons.group_add_outlined),
-            label: const Text('Join / Register My Team'),
-          ),
+          Builder(builder: (ctx) {
+            final override = t.prizeDetails['allow_team_entry'];
+            final entriesOpen =
+                override == true || (override != false && t.status == 'registration_open');
+            if (entriesOpen) {
+              return ElevatedButton.icon(
+                onPressed: () {
+                  _captainNameCtrl.text = user.role != UserRole.spectator ? user.name : '';
+                  _phoneCtrl.text = user.phone;
+                  setState(() => _showJoinForm = true);
+                },
+                icon: const Icon(Icons.group_add_outlined),
+                label: const Text('Join / Register My Team'),
+              );
+            }
+            return Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              decoration: BoxDecoration(
+                color: adaptiveWarningBg(ctx),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.gold.withValues(alpha: 0.6)),
+              ),
+              child: Text(
+                'Team Entries Closed (${t.status.replaceAll('_', ' ').toUpperCase()})',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: adaptiveWarningFg(ctx)),
+              ),
+            );
+          }),
         ],
       );
     }

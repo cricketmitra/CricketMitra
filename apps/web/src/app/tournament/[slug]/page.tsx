@@ -211,12 +211,20 @@ export default async function TournamentDetailPage({
             </div>
 
             <div className="md:col-span-1 flex flex-col items-end gap-2">
-              <Link
-                href={`/tournament/${tournament.slug}/register`}
-                className="w-full text-center bg-[#16A36A] hover:bg-emerald-500 text-white font-black py-3 px-4 rounded-xl text-xs sm:text-sm shadow-md transition-all active:scale-95"
-              >
-                Register Your Team
-              </Link>
+              {((tournament.prize_details as Record<string, unknown> | undefined)?.allow_team_entry === true ||
+                ((tournament.prize_details as Record<string, unknown> | undefined)?.allow_team_entry !== false &&
+                  tournament.status === 'registration_open')) ? (
+                <Link
+                  href={`/tournament/${tournament.slug}/register`}
+                  className="w-full text-center bg-[#16A36A] hover:bg-emerald-500 text-white font-black py-3 px-4 rounded-xl text-xs sm:text-sm shadow-md transition-all active:scale-95"
+                >
+                  Register Your Team
+                </Link>
+              ) : (
+                <div className="w-full text-center bg-emerald-950/90 text-emerald-200 border border-emerald-700 font-bold py-2.5 px-4 rounded-xl text-xs">
+                  Team Entries Closed
+                </div>
+              )}
               <TournamentPosterModal
                 name={tournament.name}
                 slug={tournament.slug}
@@ -515,22 +523,26 @@ export default async function TournamentDetailPage({
       </div>
 
       {/* Mobile Sticky Bottom Register CTA */}
-      <div className="sm:hidden fixed bottom-0 inset-x-0 z-40 bg-[#102D24] border-t border-emerald-800 px-4 py-3 flex items-center justify-between gap-3 shadow-2xl">
-        <div className="min-w-0">
-          <div className="text-xs font-black text-white truncate">
-            {Number(tournament.entry_fee || 0) > 0 ? `Entry ₹${tournament.entry_fee}` : 'FREE Entry'} • 1st ₹{prizeFirst.toLocaleString('en-IN')}
+      {((tournament.prize_details as Record<string, unknown> | undefined)?.allow_team_entry === true ||
+        ((tournament.prize_details as Record<string, unknown> | undefined)?.allow_team_entry !== false &&
+          tournament.status === 'registration_open')) && (
+        <div className="sm:hidden fixed bottom-0 inset-x-0 z-40 bg-[#102D24] border-t border-emerald-800 px-4 py-3 flex items-center justify-between gap-3 shadow-2xl">
+          <div className="min-w-0">
+            <div className="text-xs font-black text-white truncate">
+              {Number(tournament.entry_fee || 0) > 0 ? `Entry ₹${tournament.entry_fee}` : 'FREE Entry'} • 1st ₹{prizeFirst.toLocaleString('en-IN')}
+            </div>
+            <div className="text-[11px] font-bold text-[#F4B942]">
+              {slotsLeft > 0 ? `${slotsLeft} Slots Left (${joinedCount}/${teamLimit})` : 'Slots Full'}
+            </div>
           </div>
-          <div className="text-[11px] font-bold text-[#F4B942]">
-            {slotsLeft > 0 ? `${slotsLeft} Slots Left (${joinedCount}/${teamLimit})` : 'Slots Full'}
-          </div>
+          <Link
+            href={`/tournament/${tournament.slug}/register`}
+            className="shrink-0 bg-[#16A36A] hover:bg-emerald-500 text-white font-black px-4 py-2.5 rounded-xl text-xs shadow"
+          >
+            Join Now →
+          </Link>
         </div>
-        <Link
-          href={`/tournament/${tournament.slug}/register`}
-          className="shrink-0 bg-[#16A36A] hover:bg-emerald-500 text-white font-black px-4 py-2.5 rounded-xl text-xs shadow"
-        >
-          Join Now →
-        </Link>
-      </div>
+      )}
     </div>
   );
 }

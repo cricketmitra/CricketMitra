@@ -1145,9 +1145,17 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                             } else if (value == 'publish') {
                               _changeTournamentStatus(t, 'published', 'Publish');
                             } else if (value == 'open_entry') {
-                              _changeTournamentStatus(t, 'registration_open', 'Re-open Team Entry');
+                              final nextDetails = Map<String, dynamic>.from(t.prizeDetails)..['allow_team_entry'] = true;
+                              final ok = await SupabaseService.instance.updateTournament(t.id, {'prize_details': nextDetails});
+                              if (!mounted) return;
+                              _snack(ok ? 'Team Entry OPENED for "${t.name}"!' : 'Could not update team entry.');
+                              if (ok) _load(silent: true);
                             } else if (value == 'close_entry') {
-                              _changeTournamentStatus(t, 'registration_closed', 'Close Team Entry');
+                              final nextDetails = Map<String, dynamic>.from(t.prizeDetails)..['allow_team_entry'] = false;
+                              final ok = await SupabaseService.instance.updateTournament(t.id, {'prize_details': nextDetails});
+                              if (!mounted) return;
+                              _snack(ok ? 'Team Entry CLOSED for "${t.name}"!' : 'Could not update team entry.');
+                              if (ok) _load(silent: true);
                             } else if (value == 'pause') {
                               _changeTournamentStatus(t, 'suspended', 'Pause');
                             } else if (value == 'archive') {
@@ -1239,9 +1247,11 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                               const PopupMenuItem(value: 'owner', child: Text('Assign / transfer owner')),
                             if (t.status != 'draft' && t.status != 'suspended')
                               const PopupMenuItem(value: 'pause', child: Text('Pause / suspend')),
-                            if (t.status == 'ongoing' || t.status == 'registration_closed' || t.status == 'published')
+                            if (t.prizeDetails['allow_team_entry'] != true &&
+                                (t.status == 'ongoing' || t.status == 'live' || t.status == 'registration_closed' || t.status == 'published'))
                               const PopupMenuItem(value: 'open_entry', child: Text('Re-open Team Entry')),
-                            if (t.status == 'registration_open')
+                            if (t.prizeDetails['allow_team_entry'] == true ||
+                                (t.prizeDetails['allow_team_entry'] != false && t.status == 'registration_open'))
                               const PopupMenuItem(value: 'close_entry', child: Text('Close Team Entry')),
                             if (t.status == 'suspended' || t.status == 'postponed' || t.status == 'cancelled')
                               const PopupMenuItem(value: 'publish', child: Text('Publish / resume')),

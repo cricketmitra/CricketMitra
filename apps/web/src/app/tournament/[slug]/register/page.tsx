@@ -14,6 +14,34 @@ export default async function TournamentTeamRegisterPage({
   const tournament = await getTournamentBySlug(slug);
   if (!tournament) notFound();
 
+  const override = (tournament.prize_details as Record<string, unknown> | undefined)?.allow_team_entry;
+  const entriesOpen =
+    override === true ||
+    (override !== false && tournament.status === 'registration_open');
+
+  if (!entriesOpen) {
+    return (
+      <div className="max-w-xl mx-auto px-4 py-16 text-center space-y-4">
+        <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-8 space-y-4">
+          <div className="inline-flex items-center px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-black uppercase">
+            Entries Closed
+          </div>
+          <h1 className="text-2xl font-black text-[#102D24]">{tournament.name}</h1>
+          <p className="text-sm text-slate-600">
+            Is tournament mein team entry abhi band hai (tournament {String(tournament.status || 'ongoing').replace(/_/g, ' ')} hai).
+            Agar organizer entry dobara chalu karenge to yeh form automatic open ho jayega.
+          </p>
+          <a
+            href={`/tournament/${tournament.slug}`}
+            className="inline-flex items-center justify-center bg-[#102D24] hover:bg-emerald-900 text-white font-black px-5 py-3 rounded-xl text-xs"
+          >
+            ← Back to Tournament
+          </a>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <PublicTeamJoinClient
       tournamentId={tournament.id}

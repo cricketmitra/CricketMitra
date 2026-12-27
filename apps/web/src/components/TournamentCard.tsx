@@ -190,7 +190,13 @@ export default function TournamentCard({ tournament }: TournamentCardProps) {
 
       {/* Boxy Footer CTA */}
       <div className="p-4 pt-0">
-        {tournament.status === 'registration_open' ? (
+        {(() => {
+          const override = (tournament.prize_details as Record<string, unknown> | undefined)?.allow_team_entry;
+          const entriesOpen =
+            override === true ||
+            (override !== false && tournament.status === 'registration_open');
+          return entriesOpen;
+        })() ? (
           <div className="grid grid-cols-2 gap-2">
             <Link
               href={`/tournament/${tournament.slug}/register`}
