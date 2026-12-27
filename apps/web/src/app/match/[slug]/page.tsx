@@ -123,7 +123,7 @@ export default async function MatchDetailPage({
           </Link>
 
           <div className="flex items-center gap-2">
-            <LiveMatchAutoRefresh isLive={snapshot.status === 'in_progress'} />
+            <LiveMatchAutoRefresh isLive={snapshot.status === 'in_progress'} matchId={match.id} />
             <MatchShareButton
               matchId={match.id}
               teamA={match.team_a_name}

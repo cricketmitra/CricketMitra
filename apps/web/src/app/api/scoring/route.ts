@@ -631,6 +631,39 @@ export async function POST(req: Request) {
           );
         }
       }
+      // Fire-and-forget Supabase Realtime Broadcast (<200ms push, zero extra DB polling load)
+      try {
+        const broadcastController = new AbortController();
+        const broadcastTimer = setTimeout(() => broadcastController.abort(), 2000);
+        await fetch(`${cfg.url}/realtime/v1/api/broadcast`, {
+          method: 'POST',
+          headers: adminHeaders(cfg, { 'Content-Type': 'application/json' }),
+          signal: broadcastController.signal,
+          body: JSON.stringify({
+            messages: [
+              {
+                topic: `match:${matchId}`,
+                event: 'score_update',
+                payload: snapshot,
+              },
+              {
+                topic: 'live:all',
+                event: 'score_update',
+                payload: {
+                  match_id: matchId,
+                  total_runs: snapshot.total_runs,
+                  total_wickets: snapshot.total_wickets,
+                  legal_balls: snapshot.legal_balls,
+                  status: snapshot.status,
+                  updated_at: new Date().toISOString(),
+                },
+              },
+            ],
+          }),
+        }).finally(() => clearTimeout(broadcastTimer));
+      } catch {
+        // Non-fatal: snapshot is already safely persisted in Postgres.
+      }
       return NextResponse.json({ success: true });
     }
 

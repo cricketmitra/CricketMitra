@@ -199,6 +199,17 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
         },
         'ref': '1',
       }));
+      // Also subscribe to Supabase Realtime Broadcast channel (<200ms push, zero extra GET queries)
+      ws.add(jsonEncode({
+        'topic': 'realtime:match:${widget.match.id}',
+        'event': 'phx_join',
+        'payload': {
+          'config': {
+            'broadcast': {'self': false},
+          }
+        },
+        'ref': '2',
+      }));
       _rtHeartbeatTimer?.cancel();
       _rtHeartbeatTimer = Timer.periodic(const Duration(seconds: 25), (_) {
         try {
@@ -210,10 +221,26 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
           try {
             final msg = jsonDecode(rawMsg.toString());
             if (msg is Map) {
-              if (msg['event'] == 'phx_reply' && msg['ref'] == '1') {
+              if (msg['event'] == 'phx_reply' && (msg['ref'] == '1' || msg['ref'] == '2')) {
                 final ok = msg['payload'] is Map && msg['payload']['status'] == 'ok';
-                if (mounted) setState(() => _realtimeConnected = ok);
-                if (ok) _lastRealtimeAt = DateTime.now();
+                if (ok) {
+                  if (mounted) setState(() => _realtimeConnected = true);
+                  _lastRealtimeAt = DateTime.now();
+                } else if (msg['ref'] == '1' && !_realtimeConnected && mounted) {
+                  setState(() => _realtimeConnected = false);
+                }
+              } else if (msg['event'] == 'broadcast') {
+                final outerPayload = msg['payload'];
+                if (outerPayload is Map && outerPayload['event'] == 'score_update') {
+                  final snap = outerPayload['payload'];
+                  if (snap is Map) {
+                    _lastRealtimeAt = DateTime.now();
+                    _applyBroadcastSnapshot(snap);
+                    return;
+                  }
+                }
+                _lastRealtimeAt = DateTime.now();
+                _refreshScore();
               } else if (msg['event'] == 'postgres_changes') {
                 _lastRealtimeAt = DateTime.now();
                 _refreshScore();
@@ -234,6 +261,79 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
     } catch (_) {
       if (mounted) setState(() => _realtimeConnected = false);
     }
+  }
+
+  void _applyBroadcastSnapshot(Map raw) {
+    if (!mounted) return;
+    int pInt(dynamic v, [int fb = 0]) => v is num ? v.toInt() : (int.tryParse(v?.toString() ?? '') ?? fb);
+    final sObj = raw['current_striker'] is Map ? raw['current_striker'] as Map : null;
+    final nsObj = raw['current_non_striker'] is Map ? raw['current_non_striker'] as Map : null;
+    final bObj = raw['current_bowler'] is Map ? raw['current_bowler'] as Map : null;
+    final pObj = raw['partnership'] is Map ? raw['partnership'] as Map : null;
+    final current = _liveMatch;
+    final snapStatus = raw['status']?.toString();
+    final snapMargin = raw['result_text']?.toString() ?? raw['win_margin']?.toString();
+    final snapOvers = pInt(raw['max_overs'], current.overs);
+    _liveMatch = MatchModel(
+      id: current.id,
+      tournamentId: current.tournamentId,
+      roundName: current.roundName,
+      matchType: current.matchType,
+      venue: current.venue,
+      overs: snapOvers > 0 ? snapOvers : current.overs,
+      status: (snapStatus != null && snapStatus.isNotEmpty) ? snapStatus : current.status,
+      scorerId: current.scorerId,
+      teamAId: current.teamAId,
+      teamBId: current.teamBId,
+      teamAName: current.teamAName,
+      teamBName: current.teamBName,
+      tossWinnerTeamId: current.tossWinnerTeamId,
+      tossDecision: current.tossDecision,
+      tossRecordedBy: current.tossRecordedBy,
+      tossRecordedAt: current.tossRecordedAt,
+      youtubeLiveUrl: current.youtubeLiveUrl,
+      winnerTeamId: current.winnerTeamId,
+      runs: pInt(raw['total_runs'] ?? raw['runs'], current.runs),
+      wickets: pInt(raw['total_wickets'] ?? raw['wickets'], current.wickets),
+      balls: pInt(raw['legal_balls'] ?? raw['balls'], current.balls),
+      strikerName: (sObj?['player_name'] ?? raw['striker'])?.toString() ?? current.strikerName,
+      nonStrikerName: (nsObj?['player_name'] ?? raw['non_striker'])?.toString() ?? current.nonStrikerName,
+      bowlerName: (bObj?['player_name'] ?? raw['bowler'])?.toString() ?? current.bowlerName,
+      winMargin: (snapMargin != null && snapMargin.isNotEmpty) ? snapMargin : current.winMargin,
+      matchDate: current.matchDate,
+    );
+    _sRuns = pInt(sObj?['runs']);
+    _sBalls = pInt(sObj?['balls']);
+    _nsRuns = pInt(nsObj?['runs']);
+    _nsBalls = pInt(nsObj?['balls']);
+    _partnershipRuns = pInt(pObj?['runs'], _sRuns + _nsRuns);
+    _partnershipBalls = pInt(pObj?['balls'], _sBalls + _nsBalls);
+    _bWkts = pInt(bObj?['wickets']);
+    _bRuns = pInt(bObj?['runs_conceded'] ?? bObj?['runs']);
+    _bOvers = bObj?['overs_formatted']?.toString() ?? '';
+    _battingTeamName = raw['batting_team_name']?.toString() ?? _battingTeamName;
+    _bowlingTeamName = raw['bowling_team_name']?.toString() ?? _bowlingTeamName;
+    _isFreeHit = raw['is_free_hit'] == true;
+    final innVal = pInt(raw['current_innings'] ?? raw['innings']);
+    if (innVal > 0) _innings = innVal;
+    final tVal = pInt(raw['target_runs'] ?? raw['target']);
+    if (tVal > 0) _targetRuns = tVal;
+    final rb = raw['recent_balls'];
+    if (rb is List && rb.isNotEmpty) {
+      final isAsc = raw['recent_balls_order']?.toString() == 'asc';
+      final lastSix = isAsc
+          ? (rb.length > 6 ? rb.sublist(rb.length - 6) : rb)
+          : rb.take(6).toList().reversed.toList();
+      _latestBallTag = lastSix.isNotEmpty ? lastSix.last.toString().trim() : '';
+      _recentBallsText = lastSix
+          .map((e) {
+            final s = e.toString().trim();
+            return s == '0' ? '•' : s;
+          })
+          .join(' ');
+    }
+    _pushScoreToBurnIn();
+    if (mounted) setState(() {});
   }
 
   Future<dynamic> _handleNativeCameraEvent(MethodCall call) async {
