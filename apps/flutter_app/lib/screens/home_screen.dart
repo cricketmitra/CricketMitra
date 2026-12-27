@@ -32,6 +32,8 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   bool _loading = true;
   bool _refreshing = false;
+  bool _pendingReload = false;
+  UserRole _loadedForRole = AuthService.instance.user.role;
   Timer? _liveTimer;
   List<TournamentModel> _tournaments = [];
   List<MatchModel> _matches = [];
@@ -41,6 +43,8 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    _loadedForRole = AuthService.instance.user.role;
+    AuthService.instance.addListener(_onAuthChanged);
     _load();
     // Free-tier friendly: only auto-refresh every 15s when a match is actually live.
     _liveTimer = Timer.periodic(const Duration(seconds: 15), (_) {
@@ -54,8 +58,22 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
+  void _onAuthChanged() {
+    if (!mounted) return;
+    final nextRole = AuthService.instance.user.role;
+    if (nextRole != _loadedForRole) {
+      _loadedForRole = nextRole;
+      if (_refreshing) {
+        _pendingReload = true;
+      } else {
+        _load();
+      }
+    }
+  }
+
   @override
   void dispose() {
+    AuthService.instance.removeListener(_onAuthChanged);
     _liveTimer?.cancel();
     super.dispose();
   }
@@ -63,11 +81,12 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _load({bool silent = false}) async {
     if (_refreshing) return;
     _refreshing = true;
+    final role = AuthService.instance.user.role;
+    _loadedForRole = role;
     if (!silent) {
       setState(() => _loading = true);
     }
     try {
-      final role = AuthService.instance.user.role;
       final res = await Future.wait([
         SupabaseService.instance.fetchTournaments(includeDrafts: role == UserRole.admin || role == UserRole.organizer),
         SupabaseService.instance.fetchMatches(),
@@ -84,7 +103,10 @@ class _HomeScreenState extends State<HomeScreen> {
       });
     } finally {
       _refreshing = false;
-      if (mounted && _loading) {
+      if (_pendingReload && mounted) {
+        _pendingReload = false;
+        _load();
+      } else if (mounted && _loading) {
         setState(() => _loading = false);
       }
     }
