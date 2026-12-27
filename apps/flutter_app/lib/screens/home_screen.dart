@@ -5,6 +5,7 @@ import '../models/models.dart';
 import '../services/auth_service.dart';
 import '../services/supabase_service.dart';
 import '../widgets/match_vs_card.dart';
+import '../widgets/skeleton_loader.dart';
 
 class HomeScreen extends StatefulWidget {
   final void Function(int tabIndex) onNavigateTab;
@@ -41,8 +42,15 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _load();
-    _liveTimer = Timer.periodic(const Duration(seconds: 4), (_) {
-      if (mounted) _load(silent: true);
+    // Free-tier friendly: only auto-refresh every 15s when a match is actually live.
+    _liveTimer = Timer.periodic(const Duration(seconds: 15), (_) {
+      if (!mounted) return;
+      final hasLive = _matches.any((m) =>
+          m.status == 'in_progress' ||
+          m.status == 'innings_break' ||
+          m.status == 'super_over' ||
+          m.status == 'toss');
+      if (hasLive) _load(silent: true);
     });
   }
 
@@ -593,8 +601,13 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           if (_loading && _matches.isEmpty)
             const Padding(
-              padding: EdgeInsets.all(24),
-              child: Center(child: CircularProgressIndicator(color: AppColors.emerald)),
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: BoxySkeletonList(
+                count: 3,
+                height: 108,
+                shrinkWrap: true,
+                physics: NeverScrollableScrollPhysics(),
+              ),
             )
           else if (featuredMatches.isEmpty)
             const Card(
