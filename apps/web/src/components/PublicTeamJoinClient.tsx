@@ -125,10 +125,10 @@ export default function PublicTeamJoinClient({
           entity: 'tournament_registrations',
           payload: {
             tournament_id: tournamentId,
-            team_name: teamName.trim(),
-            captain_name: captainName.trim(),
+            team_name: teamName.trim().toUpperCase(),
+            captain_name: captainName.trim().toUpperCase(),
             captain_phone: captainPhone.trim(),
-            city_village: cityVillage.trim(),
+            city_village: cityVillage.trim().toUpperCase(),
             utr_number: utrNumber.trim(),
             amount_paid: entryFee > 0 && utrNumber.trim() ? entryFee : 0,
             payment_status: entryFee > 0 && utrNumber.trim() ? 'pending_verification' : 'unpaid',

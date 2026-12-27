@@ -116,12 +116,12 @@ export default function PublicTournamentCreateClient() {
         body: JSON.stringify({
           action: 'create',
           payload: {
-            name: tName.trim(),
+            name: tName.trim().toUpperCase(),
             format,
             overs: oversNum,
             match_type: oversNum === 20 ? 'T20' : oversNum === 10 ? 'T10' : 'CUSTOM',
             ball_type: ballType,
-            venue_name: venueName.trim(),
+            venue_name: venueName.trim().toUpperCase(),
             start_date: startDate || todayIst,
             end_date: endDate || startDate || todayIst,
             registration_start_date: todayIst,
