@@ -1779,8 +1779,8 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
                       gradient: RadialGradient(
                         radius: 0.95,
                         colors: [
-                          gradColors.last.withValues(alpha: 0.60),
-                          gradColors.first.withValues(alpha: 0.25),
+                          gradColors.last.withValues(alpha: 0.14),
+                          gradColors.first.withValues(alpha: 0.04),
                           Colors.transparent,
                         ],
                       ),
@@ -1792,17 +1792,20 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
                           padding: const EdgeInsets.symmetric(horizontal: 34, vertical: 20),
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
-                              colors: gradColors,
+                              colors: [
+                                gradColors.first.withValues(alpha: 0.56),
+                                gradColors.last.withValues(alpha: 0.48),
+                              ],
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight,
                             ),
                             borderRadius: BorderRadius.circular(28),
-                            border: Border.all(color: iplGold, width: 4),
+                            border: Border.all(color: iplGold, width: 3.5),
                             boxShadow: [
                               BoxShadow(
-                                color: gradColors.last.withValues(alpha: 0.72),
-                                blurRadius: 36,
-                                spreadRadius: 8,
+                                color: gradColors.last.withValues(alpha: 0.35),
+                                blurRadius: 24,
+                                spreadRadius: 4,
                               ),
                             ],
                           ),
@@ -1814,7 +1817,7 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
                                 width: 76,
                                 height: 76,
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFF091436),
+                                  color: const Color(0xFF091436).withValues(alpha: 0.72),
                                   shape: BoxShape.circle,
                                   border: Border.all(color: iplGold, width: 3.5),
                                 ),

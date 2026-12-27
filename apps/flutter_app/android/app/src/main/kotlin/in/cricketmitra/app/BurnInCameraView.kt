@@ -794,28 +794,28 @@ class BurnInCameraView(
             val isFour = flash.contains("FOUR", ignoreCase = true)
 
             val cStart = when {
-                isWkt -> Color.rgb(136, 19, 55)
-                isFreeHit && !isSix && !isFour -> Color.rgb(146, 64, 14)
-                isSix -> Color.rgb(76, 29, 149)
-                isFour -> Color.rgb(30, 58, 138)
-                else -> navyMid
+                isWkt -> Color.argb(138, 136, 19, 55)
+                isFreeHit && !isSix && !isFour -> Color.argb(138, 146, 64, 14)
+                isSix -> Color.argb(138, 76, 29, 149)
+                isFour -> Color.argb(138, 30, 58, 138)
+                else -> Color.argb(138, 18, 42, 108)
             }
             val cEnd = when {
-                isWkt -> crimsonRed
-                isFreeHit && !isSix && !isFour -> Color.rgb(245, 158, 11)
-                isSix -> Color.rgb(168, 85, 247)
-                isFour -> Color.rgb(14, 165, 233)
-                else -> Color.rgb(16, 185, 129)
+                isWkt -> Color.argb(158, 225, 29, 72)
+                isFreeHit && !isSix && !isFour -> Color.argb(158, 245, 158, 11)
+                isSix -> Color.argb(158, 168, 85, 247)
+                isFour -> Color.argb(158, 14, 165, 233)
+                else -> Color.argb(158, 16, 185, 129)
             }
 
-            // Animated radiating IPL burst halo behind card
+            // Animated radiating translucent IPL burst halo behind card
             for (i in 0 until 12) {
                 val ang = (i * 30.0 + animFrame * 3.5) * PI / 180.0
-                val r1 = 155f + 16f * pulse
-                val r2 = 220f + 22f * pulse
+                val r1 = 158f + 16f * pulse
+                val r2 = 224f + 22f * pulse
                 val pRay = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.argb((70 + 60 * pulse).toInt(), 255, 199, 0)
-                    strokeWidth = 6f
+                    color = Color.argb((65 + 55 * pulse).toInt(), 255, 199, 0)
+                    strokeWidth = 5.5f
                     strokeCap = Paint.Cap.ROUND
                 }
                 canvas.drawLine(
@@ -830,6 +830,7 @@ class BurnInCameraView(
             val cardPadX = 68f - 10f * pulse
             val cardPadY = 66f - 8f * pulse
             val cardRect = RectF(cardPadX, cardPadY, w - cardPadX, h - cardPadY)
+            // Translucent glass card fill so live match video shows clearly behind the animation
             canvas.drawRoundRect(cardRect, 36f, 36f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 shader = LinearGradient(cardRect.left, cardRect.top, cardRect.right, cardRect.bottom, intArrayOf(cStart, cEnd, cStart), null, Shader.TileMode.CLAMP)
             })
@@ -845,12 +846,12 @@ class BurnInCameraView(
                 lineTo(shineX - 100f, cardRect.bottom)
                 close()
             }
-            canvas.drawPath(shinePath, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(60, 255, 255, 255) })
+            canvas.drawPath(shinePath, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(65, 255, 255, 255) })
             canvas.restore()
 
             canvas.drawRoundRect(cardRect, 36f, 36f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
-                strokeWidth = 6f + 2.5f * pulse
+                strokeWidth = 5.5f + 2.5f * pulse
                 color = iplGold
             })
 
@@ -864,9 +865,10 @@ class BurnInCameraView(
             canvas.drawText(topLabel, w / 2f, cardRect.top + 52f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = iplGold; textSize = 24f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
                 textAlign = Paint.Align.CENTER; letterSpacing = 0.12f
+                setShadowLayer(8f, 0f, 2f, Color.argb(190, 0, 0, 0))
             })
 
-            // Big Left Icon / Number Badge
+            // Big Left Icon / Number Badge (translucent dark center)
             val badgeX = cardRect.left + 122f
             val badgeY = h / 2f + 12f
             if (isWkt) {
@@ -874,9 +876,10 @@ class BurnInCameraView(
             } else if (isSix || isFour) {
                 val rOuter = 66f + 6f * pulse
                 canvas.drawCircle(badgeX, badgeY, rOuter, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = iplGold })
-                canvas.drawCircle(badgeX, badgeY, rOuter - 8f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = navyDeep })
+                canvas.drawCircle(badgeX, badgeY, rOuter - 8f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(185, 9, 20, 54) })
                 canvas.drawText(if (isSix) "6" else "4", badgeX, badgeY + 30f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = iplGold; textSize = 86f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); textAlign = Paint.Align.CENTER
+                    setShadowLayer(8f, 0f, 2f, Color.argb(200, 0, 0, 0))
                 })
             } else {
                 drawBallIcon(canvas, badgeX, badgeY, 44f + 4f * pulse, (animFrame * 22f) % 360f)
@@ -886,34 +889,36 @@ class BurnInCameraView(
             val mainPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.WHITE; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
                 textAlign = Paint.Align.CENTER; letterSpacing = 0.04f
-                setShadowLayer(12f, 0f, 4f, Color.argb(180, 0, 0, 0))
+                setShadowLayer(14f, 0f, 4f, Color.argb(220, 0, 0, 0))
             }
             fitTextSize(mainPaint, flash.uppercase(), cardRect.width() - 280f, 74f, 38f)
             canvas.drawText(flash.uppercase(), cardRect.left + 210f + (cardRect.width() - 240f) / 2f, h / 2f + 32f, mainPaint)
 
             // Subtitle with live score
             val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.argb(235, 255, 255, 255); typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                color = Color.argb(245, 255, 255, 255); typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
                 textAlign = Paint.Align.CENTER
+                setShadowLayer(8f, 0f, 2f, Color.argb(200, 0, 0, 0))
             }
             val subStr = "$teams  •  $score ${overs.replace("(", "").replace(")", "")}".uppercase()
             fitTextSize(subPaint, subStr, cardRect.width() - 80f, 22f, 14f)
             canvas.drawText(subStr, w / 2f, cardRect.bottom - 28f, subPaint)
         } else if (showSummary) {
-            // Periodic IPL-Style Match Summary Card (Partnership, Batters, Bowler, CRR, Target/Need)
+            // Periodic IPL-Style Transparent Glass Match Summary Card (Partnership, Batters, Bowler, CRR, Target/Need)
             val cardRect = RectF(42f, 34f, (w - 42).toFloat(), (h - 34).toFloat())
             canvas.drawRoundRect(cardRect, 28f, 28f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                shader = LinearGradient(cardRect.left, cardRect.top, cardRect.right, cardRect.bottom, intArrayOf(Color.argb(238, 6, 14, 38), Color.argb(242, 18, 42, 108), Color.argb(238, 6, 14, 38)), null, Shader.TileMode.CLAMP)
+                shader = LinearGradient(cardRect.left, cardRect.top, cardRect.right, cardRect.bottom, intArrayOf(Color.argb(156, 6, 14, 38), Color.argb(168, 18, 42, 108), Color.argb(156, 6, 14, 38)), null, Shader.TileMode.CLAMP)
             })
             canvas.drawRoundRect(cardRect, 28f, 28f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE; strokeWidth = 4.5f; color = iplGold
             })
 
-            // Header bar
+            // Header bar (semi-transparent royal blue)
             val hdr = RectF(cardRect.left + 14f, cardRect.top + 14f, cardRect.right - 14f, cardRect.top + 66f)
-            canvas.drawRoundRect(hdr, 16f, 16f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(29, 78, 216) })
+            canvas.drawRoundRect(hdr, 16f, 16f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(175, 29, 78, 216) })
             val hdrText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = iplGold; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); textAlign = Paint.Align.CENTER; letterSpacing = 0.08f
+                setShadowLayer(6f, 0f, 2f, Color.argb(180, 0, 0, 0))
             }
             fitTextSize(hdrText, "MATCH SUMMARY  •  ${roundName.uppercase()}", hdr.width() - 40f, 22f, 14f)
             canvas.drawText("MATCH SUMMARY  •  ${roundName.uppercase()}", w / 2f, hdr.centerY() + 8f, hdrText)
@@ -921,12 +926,14 @@ class BurnInCameraView(
             // Teams & Big Score row
             val teamPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = cyanBright; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                setShadowLayer(6f, 0f, 2f, Color.argb(180, 0, 0, 0))
             }
             fitTextSize(teamPaint, teams.uppercase(), 480f, 26f, 16f)
             canvas.drawText(teams.uppercase(), cardRect.left + 34f, cardRect.top + 118f, teamPaint)
 
             val scPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.WHITE; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); textAlign = Paint.Align.RIGHT
+                setShadowLayer(8f, 0f, 2f, Color.argb(190, 0, 0, 0))
             }
             val scStr = "$score ${overs.replace("(", "").replace(")", "").uppercase()}"
             fitTextSize(scPaint, scStr, 360f, 34f, 20f)
@@ -934,15 +941,17 @@ class BurnInCameraView(
 
             // Divider
             canvas.drawLine(cardRect.left + 30f, cardRect.top + 140f, cardRect.right - 30f, cardRect.top + 140f, Paint().apply {
-                color = Color.argb(90, 255, 199, 0); strokeWidth = 2f
+                color = Color.argb(120, 255, 199, 0); strokeWidth = 2f
             })
 
             // Batters & Bowler Box
             val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = iplGold; textSize = 16f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); letterSpacing = 0.06f
+                setShadowLayer(6f, 0f, 2f, Color.argb(180, 0, 0, 0))
             }
             val rowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.WHITE; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                setShadowLayer(6f, 0f, 2f, Color.argb(190, 0, 0, 0))
             }
             canvas.drawText("ON CREASE", cardRect.left + 34f, cardRect.top + 174f, labelPaint)
             drawBatIcon(canvas, cardRect.left + 44f, cardRect.top + 206f, iplGold, -35f + 8f * sin(animFrame * 0.25f))
@@ -967,9 +976,9 @@ class BurnInCameraView(
                 canvas.drawText("OVER: $recentBalls", 520f, cardRect.top + 248f, rowPaint)
             }
 
-            // Bottom Partnership + Run Rate + Chase Strip
+            // Bottom Partnership + Run Rate + Chase Strip (semi-transparent)
             val footRect = RectF(cardRect.left + 18f, cardRect.bottom - 72f, cardRect.right - 18f, cardRect.bottom - 16f)
-            canvas.drawRoundRect(footRect, 14f, 14f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(12, 30, 74) })
+            canvas.drawRoundRect(footRect, 14f, 14f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(175, 12, 30, 74) })
             canvas.drawRoundRect(footRect, 14f, 14f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE; strokeWidth = 1.8f; color = cyanBright
             })
