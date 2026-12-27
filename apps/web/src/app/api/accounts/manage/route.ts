@@ -4,6 +4,7 @@ import { sendEmailViaGoogleAppsScript } from '../../../../lib/notificationEngine
 import { adminHeaders, authorizeRequest, getSupabaseAdminConfig, readSupabaseError, serverError } from '../../../../lib/apiAuth';
 import { canManageTournament } from '../../../../lib/tournamentOwnership';
 import { getSiteUrl } from '../../../../lib/siteConfig';
+import { sendAccountVerificationEmail } from '../../../../lib/emailVerification';
 
 const CORS = {
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
@@ -203,6 +204,15 @@ export async function POST(req: NextRequest) {
         }
       }
 
+      const needsVerification = role === 'organizer' || role === 'scorer';
+      if (needsVerification && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(username)) {
+        return authError(
+          req,
+          400,
+          'A valid email address is required for Organizer and Scorer accounts so we can send the verification link.'
+        );
+      }
+
       const assignedMatch = String(body.assignedMatch || '').trim().slice(0, 120);
       const res = await fetch(
         `${cfg.url}/rest/v1/organizer_managed_accounts?select=${SAFE_COLUMNS}`,
@@ -220,7 +230,7 @@ export async function POST(req: NextRequest) {
             phone,
             tournament_name: tournamentName,
             assigned_match: assignedMatch || (role === 'scorer' ? 'All Tournament Matches' : 'Official'),
-            status: 'active',
+            status: needsVerification ? 'pending_verification' : 'active',
           }),
         }
       );
@@ -237,27 +247,46 @@ export async function POST(req: NextRequest) {
       }
       const rows = await res.json();
       const created = Array.isArray(rows) ? rows[0] : rows;
+      if (needsVerification && created?.id) {
+        const dispatch = await sendAccountVerificationEmail({
+          id: String(created.id),
+          name,
+          email: username,
+          role,
+          tournamentName,
+          assignedMatch,
+        });
+        if (!dispatch.success) {
+          await fetch(`${cfg.url}/rest/v1/organizer_managed_accounts?id=eq.${encodeURIComponent(created.id)}`, {
+            method: 'DELETE',
+            headers: adminHeaders(cfg),
+          }).catch(() => {});
+          return authError(
+            req,
+            502,
+            'Could not send verification email right now. Account was not created — please try again shortly.'
+          );
+        }
+      }
       if (created?.id) {
         await auditAccount(cfg, session, 'ACCOUNT_CREATED', String(created.id), {
           role,
           username,
           organizerId,
+          requiresVerification: needsVerification,
         });
       }
-      if (role === 'scorer' && username.includes('@')) {
-        sendEmailViaGoogleAppsScript({
-          to: username,
-          subject: `Scorer Access Assigned: ${tournamentName}`,
-          title: 'Official Ground Scorer Access Granted',
-          message: `Hello ${name},\n\nYou have been assigned as an Official Ground Scorer for "${tournamentName}" on CricketMitra.`,
-          matchUrl: `${getSiteUrl()}/download`,
-          templateId: 'welcome',
-          templateData: { name, role: 'scorer', tournamentName },
-        }).catch((mailErr) => {
-          console.error('[accounts/manage] scorer welcome email failed', mailErr instanceof Error ? mailErr.message : 'unknown');
-        });
-      }
-      return NextResponse.json({ success: true, data: created }, { headers: cors(req) });
+      return NextResponse.json(
+        {
+          success: true,
+          requiresVerification: needsVerification,
+          data: created,
+          message: needsVerification
+            ? `Verification link sent to ${username}. Account will activate after the user clicks the link.`
+            : 'Account created.',
+        },
+        { headers: cors(req) }
+      );
     }
 
     if (!id || !UUID_RE.test(id)) return authError(req, 400, 'Valid account id is required');

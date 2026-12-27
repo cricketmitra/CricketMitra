@@ -96,6 +96,7 @@ export async function POST(req: Request) {
       if (candidates.length > 0) {
         let acc: any = null;
         let sawDisabled = false;
+        let sawPendingVerify = false;
         for (const row of candidates) {
           const rowUsername = String(row.username || '').toLowerCase().trim();
           const rowPhoneDigits = String(row.phone || '').replace(/\D/g, '');
@@ -103,6 +104,10 @@ export async function POST(req: Request) {
             ? rowUsername === safeId
             : rowUsername === safeId || (phoneFilter && rowPhoneDigits.endsWith(phoneFilter));
           if (!matched) continue;
+          if (row.status === 'pending_verification') {
+            sawPendingVerify = true;
+            continue;
+          }
           if (row.status === 'suspended' || row.status === 'disabled' || row.status === 'deactivated') {
             sawDisabled = true;
             continue;
@@ -113,6 +118,16 @@ export async function POST(req: Request) {
           }
         }
         if (!acc) {
+          if (sawPendingVerify && !sawDisabled) {
+            return NextResponse.json(
+              {
+                success: false,
+                requiresVerification: true,
+                message: 'Please verify your email address first by clicking the verification link sent to your email.',
+              },
+              { status: 403 }
+            );
+          }
           if (sawDisabled && candidates.length === 1) {
             return NextResponse.json({ success: false, message: 'This account is currently disabled.' }, { status: 403 });
           }

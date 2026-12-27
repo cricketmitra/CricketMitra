@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { hashPasswordSha256 } from '@cricketmitra/shared';
 import { createServerSession, SESSION_COOKIE_NAME, sessionCookieOptions } from '../../../../lib/serverSession';
 import { adminHeaders, getSupabaseAdminConfig, readSupabaseError, serverError } from '../../../../lib/apiAuth';
+import { sendAccountVerificationEmail } from '../../../../lib/emailVerification';
 
 const recent = new Map<string, number[]>();
 
@@ -44,6 +45,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, error: 'Invalid registration role.' }, { status: 400 });
     }
     const dbRole = roleChoice === 'both' ? 'organizer' : roleChoice;
+    const needsVerification = dbRole === 'organizer';
     const phone = String(body.phone || '').trim().slice(0, 30);
 
     const cfg = getSupabaseAdminConfig();
@@ -81,7 +83,7 @@ export async function POST(req: Request) {
           organizer_name: name,
           tournament_name: '',
           assigned_match: roleChoice === 'both' ? 'Dual Role (Organizer + Captain)' : 'Official',
-          status: 'active',
+          status: needsVerification ? 'pending_verification' : 'active',
         }),
       }
     );
@@ -92,6 +94,32 @@ export async function POST(req: Request) {
     const rows = await insertRes.json();
     const row = Array.isArray(rows) ? rows[0] : rows;
     if (!row) return NextResponse.json({ success: false, error: 'Registration failed.' }, { status: 502 });
+
+    if (needsVerification) {
+      const dispatch = await sendAccountVerificationEmail({
+        id: String(row.id),
+        name,
+        email,
+        role: dbRole,
+      });
+      if (!dispatch.success) {
+        // Fail closed: remove unverified pending row if email could not be sent
+        await fetch(`${cfg.url}/rest/v1/organizer_managed_accounts?id=eq.${encodeURIComponent(row.id)}`, {
+          method: 'DELETE',
+          headers: adminHeaders(cfg),
+        }).catch(() => {});
+        return NextResponse.json(
+          { success: false, error: 'Could not send verification email right now. Please try again shortly.' },
+          { status: 502 }
+        );
+      }
+      return NextResponse.json({
+        success: true,
+        requiresVerification: true,
+        email,
+        message: `Verification link sent to ${email}. Please click the link in your email to activate your Organizer account before signing in.`,
+      });
+    }
 
     const sessionToken = createServerSession({ id: row.id, username: row.username, role: dbRole });
     const response = NextResponse.json({

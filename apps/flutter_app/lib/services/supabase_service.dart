@@ -215,6 +215,13 @@ class SupabaseService {
       if (res.statusCode >= 300 || data is! Map<String, dynamic> || data['success'] != true) {
         return ActionResult(ok: false, error: _apiError(res, 'Registration failed.'));
       }
+      if (data['requiresVerification'] == true) {
+        return ActionResult(
+          ok: false,
+          error: data['message']?.toString() ??
+              'Verification link sent to your email. Please click the link to activate your account before signing in.',
+        );
+      }
       final token = data['sessionToken']?.toString();
       if (token != null && token.isNotEmpty) setSessionToken(token);
       final u = data['user'] is Map<String, dynamic> ? data['user'] as Map<String, dynamic> : <String, dynamic>{};

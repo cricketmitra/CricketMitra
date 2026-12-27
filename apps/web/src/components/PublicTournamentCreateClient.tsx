@@ -68,6 +68,15 @@ export default function PublicTournamentCreateClient() {
           }),
         });
         const json = await res.json().catch(() => ({}));
+        if (json.requiresVerification) {
+          setAuthMode('login');
+          setLoginId(email.trim().toLowerCase());
+          setAuthError(
+            json.message ||
+              `Verification link sent to ${email.trim().toLowerCase()}. Please click the link in your email to activate your account, then sign in.`
+          );
+          return;
+        }
         if (!res.ok || !json.success || !json.user) {
           setAuthError(json.error || json.message || 'Account creation failed. Please check details.');
           return;
