@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
 import '../services/supabase_service.dart';
+import '../widgets/skeleton_loader.dart';
 
 /// User-controlled low-noise notification settings backed by
 /// `/api/notifications/preferences`. The server enforces quiet hours, digest
@@ -127,7 +128,7 @@ class _NotificationPreferencesScreenState extends State<NotificationPreferencesS
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return const Center(child: CircularProgressIndicator(color: AppColors.emerald));
+      return const BoxySkeletonList(count: 4, height: 86);
     }
     if (_error != null) {
       return ListView(

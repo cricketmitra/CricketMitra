@@ -132,10 +132,15 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
             const SizedBox(height: 6),
-            Text(
-              value,
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: accent),
-            ),
+            if (_loading && _accounts.isEmpty && _tournaments.isEmpty && _matches.isEmpty)
+              const BoxySkeletonCard(height: 24, width: 56, borderRadius: BorderRadius.all(Radius.circular(8)))
+            else if (_loading && (label == 'Registered Users' && _accounts.isEmpty))
+              const BoxySkeletonCard(height: 24, width: 48, borderRadius: BorderRadius.all(Radius.circular(8)))
+            else
+              Text(
+                value,
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: accent),
+              ),
           ],
         ),
       ),

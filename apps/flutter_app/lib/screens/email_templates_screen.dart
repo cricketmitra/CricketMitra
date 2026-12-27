@@ -3,6 +3,7 @@ import '../core/theme.dart';
 import '../models/models.dart';
 import '../services/auth_service.dart';
 import '../services/supabase_service.dart';
+import '../widgets/skeleton_loader.dart';
 
 /// Admin-only preview screen for the 24 branded transactional email templates.
 /// It renders HTML and plain text through `/api/admin/email-templates` locally;
@@ -139,7 +140,7 @@ class _EmailTemplatesScreenState extends State<EmailTemplatesScreen> {
       );
     }
     if (_loading) {
-      return const Center(child: CircularProgressIndicator(color: AppColors.emerald));
+      return const BoxySkeletonList(count: 4, height: 96);
     }
     if (_error != null) {
       return ListView(

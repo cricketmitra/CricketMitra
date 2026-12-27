@@ -1844,16 +1844,22 @@ class SupabaseService {
   }
 
   Future<List<ManagedAccountModel>> fetchManagedAccounts() async {
-    try {
-      final res = await _apiGet('/api/accounts/manage');
-      if (res.statusCode != 200) return [];
-      final data = jsonDecode(res.body);
-      final list = data is Map<String, dynamic> ? data['accounts'] : null;
-      if (list is! List) return [];
-      return list.whereType<Map<String, dynamic>>().map(ManagedAccountModel.fromJson).toList();
-    } catch (_) {
-      return [];
+    for (var attempt = 0; attempt < 2; attempt++) {
+      try {
+        final res = await _apiGet('/api/accounts/manage');
+        if (res.statusCode == 200) {
+          final data = jsonDecode(res.body);
+          final list = data is Map<String, dynamic> ? data['accounts'] : null;
+          if (list is List) {
+            return list.whereType<Map<String, dynamic>>().map(ManagedAccountModel.fromJson).toList();
+          }
+        }
+      } catch (_) {}
+      if (attempt == 0) {
+        await Future<void>.delayed(const Duration(milliseconds: 400));
+      }
     }
+    return [];
   }
 
   Future<ActionResult<bool>> createManagedAccount({

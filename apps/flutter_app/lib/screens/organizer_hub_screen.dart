@@ -8,6 +8,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../core/permissions.dart';
+import '../widgets/skeleton_loader.dart';
 import '../core/supabase_config.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
@@ -515,7 +516,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
   @override
   Widget build(BuildContext context) {
     if (_loading && _tournaments.isEmpty && _regs.isEmpty) {
-      return const Center(child: CircularProgressIndicator(color: AppColors.emerald));
+      return const BoxySkeletonList(count: 5, height: 110);
     }
 
     switch (widget.section) {
