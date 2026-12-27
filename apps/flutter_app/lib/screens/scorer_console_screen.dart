@@ -857,9 +857,21 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
         ? _matchSquadNames()
         : (isBowler ? _teamSquadNames(bowlingTeam) : _teamSquadNames(battingTeam));
     if (isBatter) {
+      final dismissedLower = _dismissedBatters.map((e) => e.trim().toLowerCase()).toSet();
+      final otherLower = otherBatter.trim().toLowerCase();
+      final currentLower = ctrl.text.trim().toLowerCase();
       names = names
-          .where((n) => !_dismissedBatters.contains(n) && n.toLowerCase() != otherBatter.toLowerCase())
+          .where((n) {
+            final nl = n.trim().toLowerCase();
+            return !dismissedLower.contains(nl) && nl != otherLower && nl != currentLower;
+          })
           .toList();
+    } else if (isBowler && _active != null) {
+      final batLower = _teamSquadNames(battingTeam).map((e) => e.trim().toLowerCase()).toSet();
+      final onlyBowlers = names.where((n) => !batLower.contains(n.trim().toLowerCase())).toList();
+      if (onlyBowlers.isNotEmpty) {
+        names = onlyBowlers;
+      }
     }
 
     if (names.isEmpty) {
@@ -2276,10 +2288,144 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
   }
 
   Future<void> _openRainOversDialog() async {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('DLS target calculation is disabled because the heuristic is not official. Manual target/overs revisions require a server-side sanctioned correction.'),
+    if (_active == null) return;
+    HapticFeedback.selectionClick();
+    final currentOvers = _oversOverride ?? (_active!.overs > 0 ? _active!.overs : 10);
+    final oversCtrl = TextEditingController(text: '$currentOvers');
+    const quickOvers = [4, 5, 6, 8, 10, 12, 15, 20];
+    final selected = await showDialog<int>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Change Match Overs', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Current limit: $currentOvers overs (Played: ${_balls ~/ 6}.${_balls % 6})',
+              style: const TextStyle(fontSize: 12, color: Colors.grey),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: quickOvers.map((ov) {
+                return ActionChip(
+                  label: Text('$ov Ov', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                  onPressed: () {
+                    HapticFeedback.selectionClick();
+                    oversCtrl.text = '$ov';
+                  },
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: oversCtrl,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'New Total Overs (1–50)',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.emerald),
+            onPressed: () {
+              final n = int.tryParse(oversCtrl.text.trim());
+              if (n == null || n < 1 || n > 50) return;
+              Navigator.pop(ctx, n);
+            },
+            child: const Text('Update Overs'),
+          ),
+        ],
       ),
+    );
+    oversCtrl.dispose();
+    if (selected == null || !mounted) return;
+    HapticFeedback.mediumImpact();
+    setState(() {
+      _oversOverride = selected;
+    });
+    await SupabaseService.instance.updateMatch(_active!.id, {'overs': selected});
+    await _syncCurrent();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Match overs updated to $selected Ov & synced live!')),
+    );
+  }
+
+  Future<void> _openRestoreBatterDialog() async {
+    if (_active == null) return;
+    HapticFeedback.selectionClick();
+    if (_dismissedBatters.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Abhi koi dismissed/out batter nahi hai.')),
+      );
+      return;
+    }
+    final picked = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Restore Out Batter', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
+        content: SizedBox(
+          width: 300,
+          child: ListView(
+            shrinkWrap: true,
+            children: _dismissedBatters.map((name) {
+              return ListTile(
+                dense: true,
+                leading: const Icon(Icons.restore_rounded, color: AppColors.emerald),
+                title: Text(name, style: const TextStyle(fontWeight: FontWeight.w800)),
+                subtitle: const Text('Tap to restore without resetting match', style: TextStyle(fontSize: 11)),
+                onTap: () => Navigator.pop(ctx, name),
+              );
+            }).toList(),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+        ],
+      ),
+    );
+    if (picked == null || !mounted) return;
+    final confirmed = await showConfirmDialog(
+      context,
+      title: 'Restore "$picked"?',
+      message: 'Isse "$picked" ko out list se hata kar dobara batting par laya ja sakta hai. Match ka baaki record safe rahega.',
+      confirmLabel: 'Yes, Restore',
+    );
+    if (!confirmed || !mounted) return;
+    HapticFeedback.heavyImpact();
+    setState(() {
+      _dismissedBatters.removeWhere((e) => e.toLowerCase() == picked.toLowerCase());
+      final idx = _battingCard.lastIndexWhere((e) => (e['player_name'] ?? '').toString().toLowerCase() == picked.toLowerCase());
+      int restoredRuns = 0;
+      int restoredBalls = 0;
+      int restoredFours = 0;
+      int restoredSixes = 0;
+      if (idx >= 0) {
+        final row = _battingCard.removeAt(idx);
+        restoredRuns = (row['runs'] as num?)?.toInt() ?? 0;
+        restoredBalls = (row['balls'] as num?)?.toInt() ?? 0;
+        restoredFours = (row['fours'] as num?)?.toInt() ?? 0;
+        restoredSixes = (row['sixes'] as num?)?.toInt() ?? 0;
+      }
+      if (_wickets > 0) _wickets--;
+      _strikerCtrl.text = picked;
+      _strikerRuns = restoredRuns;
+      _strikerBalls = restoredBalls;
+      _strikerFours = restoredFours;
+      _strikerSixes = restoredSixes;
+      _needsNewBatter = false;
+    });
+    await _syncCurrent();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('"$picked" restored to crease safely!')),
     );
   }
 
@@ -2943,6 +3089,16 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                         final tag = completedRuns > 0 && wicketType == 'Run Out'
                             ? '$tagPrefix+$completedRuns ($wicketType)'
                             : '$tagPrefix ($wicketType)';
+                        HapticFeedback.heavyImpact();
+                        final confirmOut = await showConfirmDialog(
+                          ctx,
+                          title: '⚠️ Confirm Wicket (2/2)',
+                          message:
+                              'Kya aap sure hain ki "$outName" ($outRunsBefore runs, $outBallsBefore balls) ko "$wicketType" OUT dena hai?',
+                          confirmLabel: 'YES, OUT!',
+                        );
+                        if (!confirmOut || !ctx.mounted) return;
+                        HapticFeedback.heavyImpact();
                         Navigator.pop(ctx);
                         await _recordBall(
                           addRuns: totalRuns,
@@ -3647,20 +3803,25 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                 PopupMenuButton<String>(
                   tooltip: 'Match Options',
                   onSelected: (v) {
+                    HapticFeedback.selectionClick();
                     if (v == 'toss') _openManualTossDialog();
                     if (v == 'xi') _openPlayingXIDialog();
                     if (v == 'bowler_rule') _openBowlerRuleDialog();
                     if (v == 'motm') _openMotmShortlistDialog();
                     if (v == 'rain') _openRainOversDialog();
+                    if (v == 'restore_batter') _openRestoreBatterDialog();
                     if (v == 'walkover') _openWalkoverAbandonDialog();
                     if (v == 'discipline') _openDisciplineNotesDialog();
+                    if (v == 'youtube_live') _openYouTubeLiveSheet();
                   },
                   itemBuilder: (_) => const [
+                    PopupMenuItem(value: 'rain', child: Text('Change Match Overs (10 → 8 Ov)')),
+                    PopupMenuItem(value: 'restore_batter', child: Text('Restore Out Batter (No Reset)')),
+                    PopupMenuItem(value: 'youtube_live', child: Text('YouTube Live (Pause / End Stream)')),
                     PopupMenuItem(value: 'toss', child: Text('Toss Winner & Decision')),
                     PopupMenuItem(value: 'xi', child: Text('Select Playing XI (11)')),
                     PopupMenuItem(value: 'bowler_rule', child: Text('Bowler Over Limit Rule')),
                     PopupMenuItem(value: 'motm', child: Text('Man of the Match (MOTM)')),
-                    PopupMenuItem(value: 'rain', child: Text('Rain / Revise Overs & Target')),
                     PopupMenuItem(value: 'discipline', child: Text('Fair-Play / Discipline Notes')),
                     PopupMenuItem(value: 'walkover', child: Text('Walkover / Abandon Match')),
                   ],
@@ -3850,7 +4011,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                   if (_target != null) ...[
                     const SizedBox(height: 6),
                     Text(
-                      'Target: $_target • Need ${(_target! - _runs).clamp(0, 999)} in ${((_active!.overs * 6) - _balls).clamp(0, 999)} balls',
+                      'Target: $_target • Need ${(_target! - _runs).clamp(0, 999)} in ${(((_oversOverride ?? _active!.overs) * 6) - _balls).clamp(0, 999)} balls',
                       style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12),
                     ),
                   ],
@@ -4052,7 +4213,14 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                         side: BorderSide(color: hc ? AppColors.gold : Colors.transparent, width: hc ? 1.5 : 0),
                       ),
                     ),
-                    onPressed: () => _recordBall(addRuns: r, tag: '$r'),
+                    onPressed: () {
+                      if (r == 4 || r == 6) {
+                        HapticFeedback.mediumImpact();
+                      } else {
+                        HapticFeedback.lightImpact();
+                      }
+                      _recordBall(addRuns: r, tag: '$r');
+                    },
                     child: Text('$r', style: TextStyle(fontSize: hc ? 20 : 17, fontWeight: FontWeight.w900)),
                   ),
                 ElevatedButton(
@@ -4061,7 +4229,10 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
-                  onPressed: _openWideSheet,
+                  onPressed: () {
+                    HapticFeedback.mediumImpact();
+                    _openWideSheet();
+                  },
                   child: Text('WD', style: TextStyle(fontSize: hc ? 17 : 15, fontWeight: FontWeight.w900)),
                 ),
                 ElevatedButton(
@@ -4070,7 +4241,10 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
-                  onPressed: _openNoBallSheet,
+                  onPressed: () {
+                    HapticFeedback.mediumImpact();
+                    _openNoBallSheet();
+                  },
                   child: Text('NB', style: TextStyle(fontSize: hc ? 17 : 15, fontWeight: FontWeight.w900)),
                 ),
                 ElevatedButton(
@@ -4079,7 +4253,10 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
-                  onPressed: _openWicketSheet,
+                  onPressed: () {
+                    HapticFeedback.heavyImpact();
+                    _openWicketSheet();
+                  },
                   child: Text('OUT', style: TextStyle(fontSize: hc ? 17 : 15, fontWeight: FontWeight.w900)),
                 ),
                 ElevatedButton(
@@ -4088,7 +4265,10 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
-                  onPressed: () => _openByeSheet(isLegBye: false),
+                  onPressed: () {
+                    HapticFeedback.lightImpact();
+                    _openByeSheet(isLegBye: false);
+                  },
                   child: Text('BYE', style: TextStyle(fontSize: hc ? 16 : 14, fontWeight: FontWeight.w900)),
                 ),
                 ElevatedButton(
@@ -4097,7 +4277,10 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
-                  onPressed: () => _openByeSheet(isLegBye: true),
+                  onPressed: () {
+                    HapticFeedback.lightImpact();
+                    _openByeSheet(isLegBye: true);
+                  },
                   child: Text('LB', style: TextStyle(fontSize: hc ? 16 : 14, fontWeight: FontWeight.w900)),
                 ),
                 OutlinedButton(
@@ -4106,7 +4289,10 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                     side: BorderSide(color: hc ? AppColors.gold : adaptiveHeading(context)),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
-                  onPressed: () => setState(_swapStrike),
+                  onPressed: () {
+                    HapticFeedback.selectionClick();
+                    setState(_swapStrike);
+                  },
                   child: const Text('SWAP ★', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
                 ),
               ],
@@ -4120,6 +4306,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(backgroundColor: AppColors.emerald),
                   onPressed: () async {
+                    HapticFeedback.mediumImpact();
                     await _syncCurrent();
                     if (!context.mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
@@ -4130,7 +4317,12 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                   label: const Text('Start Match'),
                 ),
               OutlinedButton.icon(
-                onPressed: _history.isEmpty ? null : _undoLastBall,
+                onPressed: _history.isEmpty
+                    ? null
+                    : () {
+                        HapticFeedback.mediumImpact();
+                        _undoLastBall();
+                      },
                 icon: const Icon(Icons.undo_rounded, size: 16),
                 label: const Text('Undo Ball'),
               ),

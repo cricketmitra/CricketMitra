@@ -1462,131 +1462,192 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
     brandTp.paint(canvas, const Offset(148, 54));
 
     // Header: LIVE CRICKET • YEAR pill (right)
-    final liveText = 'LIVE CRICKET • $yr';
+    final liveText = 'LIVE NOW • $yr';
     final liveTp = makeTP(
       liveText,
-      const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w900, letterSpacing: 1.0),
+      const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w900, letterSpacing: 1.2),
     );
-    final livePillW = liveTp.width + 72;
-    final liveLeft = w - livePillW - 52;
+    final livePillW = liveTp.width + 78;
+    final liveLeft = w - livePillW - 48;
     final livePill = RRect.fromRectAndRadius(
-      Rect.fromLTWH(liveLeft, 44, livePillW, 58),
-      const Radius.circular(29),
+      Rect.fromLTWH(liveLeft, 38, livePillW, 64),
+      const Radius.circular(32),
     );
     canvas.drawRRect(livePill, Paint()..color = const Color(0xFFDC2626));
     canvas.drawRRect(
       livePill,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.5
+        ..strokeWidth = 3.5
         ..color = const Color(0xFFFDE047),
     );
-    canvas.drawCircle(Offset(liveLeft + 30, 73), 8, Paint()..color = Colors.white);
-    liveTp.paint(canvas, Offset(liveLeft + 50, 44 + (58 - liveTp.height) / 2));
+    canvas.drawCircle(Offset(liveLeft + 32, 70), 9.5, Paint()..color = Colors.white);
+    liveTp.paint(canvas, Offset(liveLeft + 54, 38 + (64 - liveTp.height) / 2));
 
-    // Prominent Stage / Round Badge centered near top
+    // Prominent high-contrast Stage / Round Banner centered near top
     final stageTp = makeTP(
-      stageLabel,
+      stageLabel.toUpperCase(),
       const TextStyle(
-        color: Color(0xFF071A14),
-        fontSize: 26,
+        color: Color(0xFF051811),
+        fontSize: 30,
         fontWeight: FontWeight.w900,
-        letterSpacing: 1.2,
+        letterSpacing: 1.5,
       ),
       maxWidth: 960,
       ellipsis: true,
     );
-    final stageW = stageTp.width + 74;
+    final stageW = stageTp.width + 84;
     final stageRect = RRect.fromRectAndRadius(
-      Rect.fromLTWH((w - stageW) / 2, 134, stageW, 54),
-      const Radius.circular(27),
+      Rect.fromLTWH((w - stageW) / 2, 126, stageW, 58),
+      const Radius.circular(29),
     );
-    canvas.drawRRect(stageRect, Paint()..color = const Color(0xFFF4B942));
-    stageTp.paint(canvas, Offset((w - stageTp.width) / 2, 134 + (54 - stageTp.height) / 2));
+    canvas.drawRRect(stageRect, Paint()..color = const Color(0xFFFDE047));
+    canvas.drawRRect(
+      stageRect,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3
+        ..color = Colors.white,
+    );
+    stageTp.paint(canvas, Offset((w - stageTp.width) / 2, 126 + (58 - stageTp.height) / 2));
 
-    void drawTeamPanel(String rawName, double top, Color edgeColor) {
-      final panel = RRect.fromRectAndRadius(
-        Rect.fromLTWH(166, top, w - 332, 122),
-        const Radius.circular(24),
+    // Subtle glowing center energy slash behind VS
+    final clashGlow = Paint()
+      ..shader = RadialGradient(
+        center: Alignment.center,
+        radius: 0.55,
+        colors: [
+          const Color(0xFFFDE047).withValues(alpha: 0.35),
+          const Color(0xFFF59E0B).withValues(alpha: 0.12),
+          Colors.transparent,
+        ],
+      ).createShader(const Rect.fromLTWH(280, 175, 720, 440));
+    canvas.drawOval(const Rect.fromLTWH(280, 175, 720, 440), clashGlow);
+
+    void drawTeamPanel(String rawName, double top, Color bgTop, Color bgBottom, Color edgeColor) {
+      final plateRect = Rect.fromLTWH(106, top, w - 212, 146);
+      final panel = RRect.fromRectAndRadius(plateRect, const Radius.circular(28));
+      // Drop shadow for crisp separation
+      canvas.drawRRect(
+        panel.shift(const Offset(0, 8)),
+        Paint()..color = Colors.black.withValues(alpha: 0.55),
       );
-      canvas.drawRRect(panel, Paint()..color = const Color(0xFF062018).withValues(alpha: 0.88));
+      canvas.drawRRect(
+        panel,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [bgTop, bgBottom],
+          ).createShader(plateRect),
+      );
       canvas.drawRRect(
         panel,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 3.5
+          ..strokeWidth = 5
           ..color = edgeColor,
       );
 
       final upper = (rawName.trim().isEmpty ? 'TEAM' : rawName.trim()).toUpperCase();
-      const maxW = w - 392;
-      double size = 68;
+      const maxW = w - 276;
+      double size = 82;
       late TextPainter tp;
       while (true) {
         tp = makeTP(
           upper,
-          TextStyle(color: Colors.white, fontSize: size, fontWeight: FontWeight.w900, letterSpacing: 0.8),
+          TextStyle(
+            color: Colors.white,
+            fontSize: size,
+            fontWeight: FontWeight.w900,
+            letterSpacing: 1.0,
+            shadows: const [
+              Shadow(color: Colors.black, blurRadius: 12, offset: Offset(0, 4)),
+            ],
+          ),
         );
-        if (tp.width <= maxW || size <= 30) break;
+        if (tp.width <= maxW || size <= 36) break;
         size -= 4;
       }
       if (tp.width > maxW) {
         tp = makeTP(
           upper,
-          TextStyle(color: Colors.white, fontSize: size, fontWeight: FontWeight.w900, letterSpacing: 0.8),
+          TextStyle(
+            color: Colors.white,
+            fontSize: size,
+            fontWeight: FontWeight.w900,
+            letterSpacing: 1.0,
+            shadows: const [
+              Shadow(color: Colors.black, blurRadius: 12, offset: Offset(0, 4)),
+            ],
+          ),
           maxWidth: maxW,
           ellipsis: true,
         );
       }
-      tp.paint(canvas, Offset((w - tp.width) / 2, top + (122 - tp.height) / 2));
+      tp.paint(canvas, Offset((w - tp.width) / 2, top + (146 - tp.height) / 2));
     }
 
-    drawTeamPanel(_liveMatch.teamAName, 224, const Color(0xFF16A36A));
+    // Royal Navy/Emerald Team A plate + Crimson/Gold-trimmed Team B plate
+    drawTeamPanel(
+      _liveMatch.teamAName,
+      210,
+      const Color(0xFF0A4D3C),
+      const Color(0xFF04221A),
+      const Color(0xFF34D399),
+    );
 
-    // VS badge with gold ring
+    // Bold glowing VS clash badge
     const vsCenter = Offset(640, 396);
-    canvas.drawCircle(vsCenter, 44, Paint()..color = const Color(0xFF062018));
-    canvas.drawCircle(vsCenter, 40, Paint()..color = const Color(0xFFF4B942));
+    canvas.drawCircle(vsCenter, 58, Paint()..color = const Color(0xFFFDE047).withValues(alpha: 0.35));
+    canvas.drawCircle(vsCenter, 50, Paint()..color = const Color(0xFF051811));
+    canvas.drawCircle(vsCenter, 44, Paint()..color = const Color(0xFFF59E0B));
     final vsTp = makeTP(
       'VS',
-      const TextStyle(color: Color(0xFF071A14), fontSize: 32, fontWeight: FontWeight.w900),
+      const TextStyle(color: Color(0xFF051811), fontSize: 38, fontWeight: FontWeight.w900, letterSpacing: 1.2),
     );
     vsTp.paint(canvas, Offset(vsCenter.dx - vsTp.width / 2, vsCenter.dy - vsTp.height / 2));
 
-    drawTeamPanel(_liveMatch.teamBName, 446, const Color(0xFFF4B942));
+    drawTeamPanel(
+      _liveMatch.teamBName,
+      436,
+      const Color(0xFF1E3A8A),
+      const Color(0xFF0C1B44),
+      const Color(0xFFFDE047),
+    );
 
-    // Footer meta: overs + venue
+    // High-visibility footer strip
     final metaParts = <String>[];
     if (_liveMatch.overs > 0) metaParts.add('${_liveMatch.overs} OVERS');
     final venue = _liveMatch.venue.trim();
     if (venue.isNotEmpty) metaParts.add(venue.toUpperCase());
-    metaParts.add('SAROTIYA PREMIER LEAGUE $yr');
+    metaParts.add('CRICKETMITRA.IN');
     final meta = metaParts.join('  •  ');
     final tp = makeTP(
       meta,
       const TextStyle(
-        color: Color(0xFFD1FAE5),
-        fontSize: 23,
+        color: Color(0xFFFEF08A),
+        fontSize: 25,
         fontWeight: FontWeight.w900,
-        letterSpacing: 0.8,
+        letterSpacing: 1.0,
       ),
-      maxWidth: 1080,
+      maxWidth: 1120,
       ellipsis: true,
     );
-    final pillW = tp.width + 64;
+    final pillW = tp.width + 72;
     final pill = RRect.fromRectAndRadius(
-      Rect.fromLTWH((w - pillW) / 2, 610, pillW, 56),
-      const Radius.circular(28),
+      Rect.fromLTWH((w - pillW) / 2, 612, pillW, 60),
+      const Radius.circular(30),
     );
-    canvas.drawRRect(pill, Paint()..color = const Color(0xFF071A14).withValues(alpha: 0.94));
+    canvas.drawRRect(pill, Paint()..color = const Color(0xFF04140F).withValues(alpha: 0.96));
     canvas.drawRRect(
       pill,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.5
-        ..color = const Color(0xFF16A36A),
+        ..strokeWidth = 3
+        ..color = const Color(0xFF34D399),
     );
-    tp.paint(canvas, Offset((w - tp.width) / 2, 610 + (56 - tp.height) / 2));
+    tp.paint(canvas, Offset((w - tp.width) / 2, 612 + (60 - tp.height) / 2));
 
     final img = await recorder.endRecording().toImage(w.toInt(), h.toInt());
     final data = await img.toByteData(format: ui.ImageByteFormat.png);
