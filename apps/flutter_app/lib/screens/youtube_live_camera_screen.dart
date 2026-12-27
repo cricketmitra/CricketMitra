@@ -43,10 +43,10 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
   bool _connectingYouTube = false;
   bool _muted = false;
   bool _lanternOn = false;
-  bool _is1080p = false;
+  bool _is1080p = true;
   bool _clarityFilterOn = true;
   bool _realtimeConnected = false;
-  String _telemetryText = '720p';
+  String _telemetryText = '1080p';
   int _innings = 1;
   int? _targetRuns;
   String _recentBallsText = '';
@@ -75,6 +75,9 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
   Map<String, dynamic> _lastBurnPayload = {};
   Timer? _celebrationTimer;
   Timer? _creditTimer;
+  Timer? _summaryTimer;
+  Timer? _summaryHideTimer;
+  bool _showSummaryCard = false;
   Timer? _inningsPauseTimer;
   Timer? _matchEndTimer;
   int _inningsPauseCountdown = 0;
@@ -96,6 +99,8 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
   int _sBalls = 0;
   int _nsRuns = 0;
   int _nsBalls = 0;
+  int _partnershipRuns = 0;
+  int _partnershipBalls = 0;
   int _bWkts = 0;
   int _bRuns = 0;
   String _bOvers = '';
@@ -147,6 +152,14 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
       if (!_realtimeConnected || staleRt) {
         _refreshScore();
       }
+    });
+    // Periodic IPL-style scoreboard summary card (partnership, batters, bowler, CRR/RRR/need to win)
+    _summaryTimer = Timer.periodic(const Duration(seconds: 28), (_) {
+      if (!mounted || !_showScoreOverlay || _paused) return;
+      if (_liveMatch.status.toLowerCase() == 'completed' || _inningsBreakCardActive) return;
+      if (_liveMatch.balls == 0 && _liveMatch.runs == 0) return;
+      if (_activeFlash.isNotEmpty || _activeCredit.isNotEmpty) return;
+      _triggerSummaryCard();
     });
   }
 
@@ -403,12 +416,31 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
     });
   }
 
+  void _triggerSummaryCard({Duration duration = const Duration(seconds: 6)}) {
+    _summaryHideTimer?.cancel();
+    if (mounted) {
+      setState(() => _showSummaryCard = true);
+    } else {
+      _showSummaryCard = true;
+    }
+    _repushLastPayload();
+    _summaryHideTimer = Timer(duration, () {
+      if (mounted) {
+        setState(() => _showSummaryCard = false);
+      } else {
+        _showSummaryCard = false;
+      }
+      _repushLastPayload();
+    });
+  }
+
   void _repushLastPayload() {
     if (_lastBurnPayload.isEmpty) return;
     final next = {
       ..._lastBurnPayload,
       'flash': _activeFlash,
       'credit': _activeCredit,
+      'showSummary': _showSummaryCard && _activeFlash.isEmpty && _activeCredit.isEmpty,
     };
     _lastBurnPayload = next;
     _cameraChannel.invokeMethod('updateScoreboard', next).catchError((_) {});
@@ -719,6 +751,10 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
       'crease': '$battersPart  |  $bowlerPart',
       'flash': _activeFlash,
       'credit': _activeCredit,
+      'partnership': _partnershipBalls > 0 || _partnershipRuns > 0
+          ? '$_partnershipRuns ($_partnershipBalls)'
+          : '',
+      'showSummary': _showSummaryCard && _activeFlash.isEmpty && _activeCredit.isEmpty && !isMatchCompleted && !isInnings1Complete,
     };
     _lastBurnPayload = payload;
     try {
@@ -896,6 +932,9 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
       _sBalls = pInt(sObj?['balls']);
       _nsRuns = pInt(nsObj?['runs']);
       _nsBalls = pInt(nsObj?['balls']);
+      final pObj = raw['partnership'] is Map ? raw['partnership'] as Map : null;
+      _partnershipRuns = pInt(pObj?['runs'], _sRuns + _nsRuns);
+      _partnershipBalls = pInt(pObj?['balls'], _sBalls + _nsBalls);
       _bWkts = pInt(bObj?['wickets']);
       _bRuns = pInt(bObj?['runs_conceded'] ?? bObj?['runs']);
       _bOvers = bObj?['overs_formatted']?.toString() ?? '';
@@ -1022,11 +1061,18 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
         'streamKey': widget.streamKey,
         'width': _is1080p ? 1920 : 1280,
         'height': _is1080p ? 1080 : 720,
-        'bitrate': _is1080p ? 4500000 : 3200000,
+        'bitrate': _is1080p ? 5500000 : 3200000,
         'portrait': false,
       });
       if (res is Map && mounted) {
-        setState(() => _telemetryText = '${res['resolution'] ?? '1080p'} • ${res['audio'] ?? '48kHz'}');
+        final actualRes = (res['resolution'] ?? '1080p').toString();
+        final actualAudio = (res['audio'] ?? '48kHz').toString();
+        setState(() => _telemetryText = '$actualRes • $actualAudio');
+        if (_is1080p && !actualRes.contains('1080')) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Device hardware fell back to $actualRes (1080p encoder unsupported on this phone).')),
+          );
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -1064,9 +1110,20 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
       );
       return;
     }
-    setState(() => _is1080p = !_is1080p);
+    final next1080 = !_is1080p;
+    setState(() {
+      _is1080p = next1080;
+      _telemetryText = next1080 ? '1080p' : '720p';
+    });
+    try {
+      await _cameraChannel.invokeMethod('setPreviewQuality', {
+        'width': next1080 ? 1920 : 1280,
+        'height': next1080 ? 1080 : 720,
+      });
+    } catch (_) {}
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Video quality set to ${_is1080p ? "1080p Full HD (4.5 Mbps)" : "720p HD (3.2 Mbps)"}')),
+      SnackBar(content: Text('Video quality set to ${next1080 ? "1080p Full HD (5.5 Mbps)" : "720p HD (3.2 Mbps)"}')),
     );
   }
 
@@ -1267,6 +1324,8 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
     _autoThumbTimer?.cancel();
     _celebrationTimer?.cancel();
     _creditTimer?.cancel();
+    _summaryTimer?.cancel();
+    _summaryHideTimer?.cancel();
     _inningsPauseTimer?.cancel();
     _matchEndTimer?.cancel();
     _scoreTimer?.cancel();
@@ -2153,6 +2212,21 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(content: Text(next ? 'HD+ Video Clarity Filter ON' : 'HD+ Video Clarity Filter OFF')),
                         );
+                      }
+                    },
+                  ),
+                  const SizedBox(width: 6),
+                  _pillBtn(
+                    label: 'CARD',
+                    icon: Icons.scoreboard_rounded,
+                    active: _showSummaryCard,
+                    onTap: () {
+                      if (_showSummaryCard) {
+                        _summaryHideTimer?.cancel();
+                        setState(() => _showSummaryCard = false);
+                        _repushLastPayload();
+                      } else {
+                        _triggerSummaryCard(duration: const Duration(seconds: 7));
                       }
                     },
                   ),

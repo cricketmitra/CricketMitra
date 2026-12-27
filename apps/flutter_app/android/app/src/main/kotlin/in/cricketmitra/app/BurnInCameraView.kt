@@ -29,6 +29,9 @@ import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.StandardMessageCodec
 import io.flutter.plugin.platform.PlatformView
 import io.flutter.plugin.platform.PlatformViewFactory
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 class BurnInCameraViewFactory(private val messenger: BinaryMessenger) :
     PlatformViewFactory(StandardMessageCodec.INSTANCE) {
@@ -47,15 +50,20 @@ class BurnInCameraView(
     private val channel: MethodChannel = MethodChannel(messenger, "in.cricketmitra.app/burnin_camera")
     private val mainHandler = Handler(Looper.getMainLooper())
     private var imageFilter: ImageObjectFilterRender? = null
+    private var centerFilter: ImageObjectFilterRender? = null
     private var clarityFilter: SharpnessFilterRender? = null
     private var clarityFilterEnabled: Boolean = true
-    private var maxVideoBitrate: Int = 4500000
-    private var currentVideoBitrate: Int = 4500000
-    private var activeResLabel: String = "1080p"
-    private var activeAudioLabel: String = "48kHz"
+    private var maxVideoBitrate: Int = 5500000
+    private var currentVideoBitrate: Int = 5500000
+    private var previewWidth: Int = 1920
+    private var previewHeight: Int = 1080
+    private var activeResLabel: String = "1080p 16:9"
+    private var activeAudioLabel: String = "48kHz Stereo • NS+EC"
     private var overlayUpdateCount: Int = 0
     private var lastScoreSignature: String = ""
+    private var lastCenterSignature: String = ""
     private var previousBitmap: Bitmap? = null
+    private var previousCenterBitmap: Bitmap? = null
     private var lanternOn = false
     private var surfaceReady = false
     private var overlayVisible = true
@@ -65,6 +73,28 @@ class BurnInCameraView(
     private var lastScoreArgs: Map<String, Any?> = emptyMap()
     private var currentZoom: Float = 1f
     private val scaleGestureDetector: ScaleGestureDetector
+    private var animFrame: Int = 0
+    private var animRunning: Boolean = false
+    private val animRunnable = object : Runnable {
+        override fun run() {
+            if (!surfaceReady || !overlayVisible) {
+                animRunning = false
+                return
+            }
+            animFrame = (animFrame + 1) % 360
+            val flashNow = (lastScoreArgs["flash"] as? String) ?: ""
+            val summaryNow = (lastScoreArgs["showSummary"] as? Boolean) == true
+            val isEventActive = flashNow.isNotEmpty() && !flashNow.contains("PAUSED", ignoreCase = true)
+            try {
+                renderScoreBitmap(forceAnim = true)
+                renderCenterBitmap(forceAnim = isEventActive || summaryNow)
+            } catch (_: Exception) {
+            }
+            // Faster ~12fps during exciting IPL center animations; calm ~4fps idle for animated icons
+            val delayMs = if (isEventActive) 80L else 250L
+            mainHandler.postDelayed(this, delayMs)
+        }
+    }
 
     init {
         rtmpCamera2 = RtmpCamera2(openGlView, this)
@@ -144,12 +174,43 @@ class BurnInCameraView(
         return if (sensorRot == 180) 180 else 0
     }
 
-    private fun startCameraPreview() {
+    private fun ensureAnimLoop() {
+        if (animRunning || !surfaceReady || !overlayVisible) return
+        animRunning = true
+        mainHandler.postDelayed(animRunnable, 120L)
+    }
+
+    private fun stopAnimLoop() {
+        animRunning = false
+        mainHandler.removeCallbacks(animRunnable)
+    }
+
+    private fun startCameraPreview(prefWidth: Int = previewWidth, prefHeight: Int = previewHeight) {
         try {
             if (rtmpCamera2.isStreaming) return
             if (rtmpCamera2.isOnPreview) rtmpCamera2.stopPreview()
             val rot = computeLandscapeRotation()
-            rtmpCamera2.startPreview(currentFacing, 1280, 720, rot)
+            var started = false
+            // Try requested resolution first (1080p), then safely fall back to 720p
+            try {
+                rtmpCamera2.startPreview(currentFacing, prefWidth, prefHeight, rot)
+                previewWidth = prefWidth
+                previewHeight = prefHeight
+                activeResLabel = "${minOf(prefWidth, prefHeight)}p 16:9"
+                started = true
+            } catch (_: Exception) {
+                if (prefWidth > 1280 || prefHeight > 720) {
+                    try {
+                        rtmpCamera2.startPreview(currentFacing, 1280, 720, rot)
+                        previewWidth = 1280
+                        previewHeight = 720
+                        activeResLabel = "720p 16:9"
+                        started = true
+                    } catch (_: Exception) {
+                    }
+                }
+            }
+            if (!started) return
             // Keep torch strictly OFF by default to prevent startup flash / indoor flicker
             try {
                 lanternOn = false
@@ -163,8 +224,11 @@ class BurnInCameraView(
             } catch (_: Exception) {
             }
             lastScoreSignature = ""
+            lastCenterSignature = ""
             attachScoreFilter()
             renderScoreBitmap()
+            renderCenterBitmap()
+            ensureAnimLoop()
         } catch (_: Exception) {
         }
     }
@@ -172,6 +236,7 @@ class BurnInCameraView(
     override fun surfaceDestroyed(holder: SurfaceHolder) {
         surfaceReady = false
         previewStarted = false
+        stopAnimLoop()
         try {
             if (rtmpCamera2.isStreaming) rtmpCamera2.stopStream()
             rtmpCamera2.stopPreview()
@@ -191,13 +256,14 @@ class BurnInCameraView(
         if (clarityFilterEnabled) {
             try {
                 val sharp = SharpnessFilterRender()
-                sharp.setSharpness(0.18f)
+                sharp.setSharpness(0.26f)
                 rtmpCamera2.glInterface.addFilter(sharp)
                 clarityFilter = sharp
             } catch (_: Exception) {
                 clarityFilter = null
             }
         }
+        // Bottom IPL-style lower-third scoreboard ticker
         try {
             val filter = ImageObjectFilterRender()
             filter.setScale(100f, overlayScaleHeight())
@@ -214,6 +280,17 @@ class BurnInCameraView(
             } catch (_: Exception) {
             }
         }
+        // Center IPL-style celebration & periodic scoreboard summary card
+        try {
+            val cFilter = ImageObjectFilterRender()
+            cFilter.setScale(76f, 52f)
+            cFilter.setPosition(TranslateTo.CENTER)
+            cFilter.setAlpha(0f)
+            rtmpCamera2.glInterface.addFilter(cFilter)
+            centerFilter = cFilter
+        } catch (_: Exception) {
+            centerFilter = null
+        }
     }
 
     private fun fitTextSize(paint: Paint, text: String, maxWidth: Float, startSize: Float, minSize: Float): Float {
@@ -226,10 +303,10 @@ class BurnInCameraView(
         return size
     }
 
-    private fun drawBatIcon(canvas: Canvas, cx: Float, cy: Float, color: Int) {
+    private fun drawBatIcon(canvas: Canvas, cx: Float, cy: Float, color: Int, angleDeg: Float = -35f) {
         canvas.save()
         canvas.translate(cx, cy)
-        canvas.rotate(-35f)
+        canvas.rotate(angleDeg)
         val blade = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
         canvas.drawRoundRect(RectF(-3.8f, -10f, 3.8f, 8f), 2f, 2f, blade)
         val handle = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = Color.WHITE }
@@ -237,9 +314,11 @@ class BurnInCameraView(
         canvas.restore()
     }
 
-    private fun drawBallIcon(canvas: Canvas, cx: Float, cy: Float, r: Float) {
+    private fun drawBallIcon(canvas: Canvas, cx: Float, cy: Float, r: Float, spinDeg: Float = -35f) {
         val ball = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(225, 29, 72) }
         canvas.drawCircle(cx, cy, r, ball)
+        val shine = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(90, 255, 255, 255) }
+        canvas.drawCircle(cx - r * 0.3f, cy - r * 0.32f, r * 0.25f, shine)
         val seam = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
             style = Paint.Style.STROKE
@@ -247,7 +326,7 @@ class BurnInCameraView(
         }
         canvas.save()
         canvas.translate(cx, cy)
-        canvas.rotate(-35f)
+        canvas.rotate(spinDeg)
         canvas.drawLine(-r * 0.85f, -1.2f, r * 0.85f, -1.2f, seam)
         canvas.drawLine(-r * 0.85f, 1.2f, r * 0.85f, 1.2f, seam)
         canvas.restore()
@@ -297,7 +376,7 @@ class BurnInCameraView(
         return clean
     }
 
-    private fun renderScoreBitmap() {
+    private fun renderScoreBitmap(forceAnim: Boolean = false) {
         if (!surfaceReady) return
         if (!overlayVisible) {
             imageFilter?.setAlpha(0f)
@@ -330,7 +409,7 @@ class BurnInCameraView(
         }
 
         val sig = "$roundName|$teams|$score|$overs|$crr|$proj|$chase|$recentBalls|$strikerLine|$nonStrikerLine|$bowlerLineArg|$crease|$toss|$flash|$inningsBreak|$credit|$motmText|$motsText|$overlayVisible"
-        if (sig == lastScoreSignature && imageFilter != null) {
+        if (!forceAnim && sig == lastScoreSignature && imageFilter != null) {
             imageFilter?.setAlpha(1f)
             return
         }
@@ -499,10 +578,15 @@ class BurnInCameraView(
                 style = Paint.Style.STROKE; strokeWidth = 2.5f; color = iplGold
             })
 
-            // Top slim header bar (LIVE dot + Stage + Year | Chase / CRR / Proj)
+            // Top slim header bar (Animated LIVE radar dot + Stage + Year | Chase / CRR / Proj)
+            val animPulse = 0.5f + 0.5f * sin(animFrame * 0.25f)
             val headerRect = RectF(10f, 6f, (w - 10).toFloat(), 38f)
             canvas.drawRoundRect(headerRect, 12f, 12f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(6, 14, 38) })
-            canvas.drawCircle(26f, 22f, 6f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = crimsonRed })
+            // Outer pulsing LIVE radar ring
+            canvas.drawCircle(26f, 22f, 6f + 5.5f * animPulse, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.argb(((1f - animPulse) * 145).toInt(), 225, 29, 72)
+            })
+            canvas.drawCircle(26f, 22f, 5.5f + 1.2f * animPulse, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = crimsonRed })
             val headerLeftPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = iplGold; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); letterSpacing = 0.04f
             }
@@ -549,13 +633,15 @@ class BurnInCameraView(
             fitTextSize(rightTagPaint, rightTagText, 128f, 22f, 13f)
             canvas.drawText(rightTagText, (w - 84).toFloat(), 99f, rightTagPaint)
 
-            // Center Hero Score Box (480..800) with glowing gold border
+            // Center Hero Score Box (480..800) with pulsing glowing gold border
             val centerRect = RectF(480f, 42f, 800f, (h - 8).toFloat())
             canvas.drawRoundRect(centerRect, 16f, 16f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 shader = LinearGradient(480f, 42f, 800f, (h - 8).toFloat(), Color.rgb(15, 23, 42), Color.rgb(30, 58, 138), Shader.TileMode.CLAMP)
             })
             canvas.drawRoundRect(centerRect, 16f, 16f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.STROKE; strokeWidth = 2.8f; color = iplGold
+                style = Paint.Style.STROKE
+                strokeWidth = 2.4f + 1.4f * animPulse
+                color = Color.argb((195 + 60 * animPulse).toInt(), 255, 199, 0)
             })
 
             if (flash.contains("PAUSED", ignoreCase = true)) {
@@ -575,8 +661,9 @@ class BurnInCameraView(
                 canvas.drawText(overs.replace("(", "").replace(")", "").uppercase(), 640f, 122f, oversPaint)
             }
 
-            // Left Info Panel (168..470) — Striker with BAT icon + Non-Striker (AUTO-FIT, never clipped!)
-            drawBatIcon(canvas, 178f, 71f, iplGold)
+            // Left Info Panel (168..470) — Striker with animated BAT icon + Non-Striker (AUTO-FIT, never clipped!)
+            val batAngle = -35f + 10f * sin(animFrame * 0.22f)
+            drawBatIcon(canvas, 178f, 71f, iplGold, batAngle)
             val bat1Paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.WHITE; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             }
@@ -590,8 +677,9 @@ class BurnInCameraView(
             fitTextSize(bat2Paint, bat2Text, 290f, 18f, 12f)
             canvas.drawText(bat2Text, 172f, 116f, bat2Paint)
 
-            // Right Info Panel (812..1114) — Bowler with BALL icon + Last Balls (AUTO-FIT, never clipped!)
-            drawBallIcon(canvas, 822f, 70f, 7.5f)
+            // Right Info Panel (812..1114) — Bowler with spinning BALL icon + Last Balls (AUTO-FIT, never clipped!)
+            val ballSpin = (animFrame * 14f) % 360f
+            drawBallIcon(canvas, 822f, 70f, 7.8f, ballSpin)
             val bowlPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.WHITE; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             }
@@ -639,6 +727,283 @@ class BurnInCameraView(
         }
     }
 
+    private fun renderCenterBitmap(forceAnim: Boolean = false) {
+        if (!surfaceReady) return
+        val cf = centerFilter ?: return
+        if (!overlayVisible) {
+            cf.setAlpha(0f)
+            return
+        }
+        val matchResult = (lastScoreArgs["result"] as? String) ?: ""
+        val inningsBreak = (lastScoreArgs["inningsBreak"] as? String) ?: ""
+        val flash = if (streamPaused) {
+            ""
+        } else if (matchResult.isNotEmpty()) {
+            ""
+        } else {
+            (lastScoreArgs["flash"] as? String) ?: ""
+        }
+        val showSummary = (lastScoreArgs["showSummary"] as? Boolean) == true &&
+            flash.isEmpty() && matchResult.isEmpty() && inningsBreak.isEmpty() && !streamPaused
+
+        // Hide center overlay cleanly when no event or periodic summary card is active
+        if (flash.isEmpty() && !showSummary) {
+            if (lastCenterSignature.isNotEmpty()) {
+                lastCenterSignature = ""
+                cf.setAlpha(0f)
+            }
+            return
+        }
+
+        val roundName = (lastScoreArgs["round"] as? String)?.ifEmpty { "LIVE" } ?: "LIVE"
+        val teams = (lastScoreArgs["teams"] as? String) ?: "TEAM A vs TEAM B"
+        val score = (lastScoreArgs["score"] as? String) ?: "0/0"
+        val overs = (lastScoreArgs["overs"] as? String) ?: "(0.0/10)"
+        val crr = (lastScoreArgs["crr"] as? String) ?: "CRR 0.00"
+        val proj = (lastScoreArgs["proj"] as? String) ?: ""
+        val chase = (lastScoreArgs["chase"] as? String) ?: ""
+        val recentBalls = (lastScoreArgs["recentBalls"] as? String) ?: ""
+        val strikerLine = (lastScoreArgs["strikerLine"] as? String) ?: ""
+        val nonStrikerLine = (lastScoreArgs["nonStrikerLine"] as? String) ?: ""
+        val bowlerLine = (lastScoreArgs["bowlerLine"] as? String) ?: ""
+        val partnership = (lastScoreArgs["partnership"] as? String) ?: ""
+
+        val sig = "$flash|$showSummary|$score|$overs|$crr|$chase|$strikerLine|$nonStrikerLine|$bowlerLine|$partnership|$recentBalls"
+        if (!forceAnim && sig == lastCenterSignature) {
+            cf.setAlpha(1f)
+            return
+        }
+        lastCenterSignature = sig
+
+        val w = 960
+        val h = 420
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val navyDeep = Color.rgb(9, 20, 54)
+        val navyMid = Color.rgb(18, 42, 108)
+        val iplGold = Color.rgb(255, 199, 0)
+        val cyanBright = Color.rgb(56, 189, 248)
+        val crimsonRed = Color.rgb(225, 29, 72)
+
+        val pulse = 0.5f + 0.5f * sin(animFrame * 0.45f)
+
+        if (flash.isNotEmpty()) {
+            val isWkt = flash.contains("WICKET", ignoreCase = true) || flash.contains("HAT-TRICK", ignoreCase = true)
+            val isFreeHit = flash.contains("FREE HIT", ignoreCase = true) || flash.contains("NO BALL", ignoreCase = true)
+            val isSix = flash.contains("SIX", ignoreCase = true)
+            val isFour = flash.contains("FOUR", ignoreCase = true)
+
+            val cStart = when {
+                isWkt -> Color.rgb(136, 19, 55)
+                isFreeHit && !isSix && !isFour -> Color.rgb(146, 64, 14)
+                isSix -> Color.rgb(76, 29, 149)
+                isFour -> Color.rgb(30, 58, 138)
+                else -> navyMid
+            }
+            val cEnd = when {
+                isWkt -> crimsonRed
+                isFreeHit && !isSix && !isFour -> Color.rgb(245, 158, 11)
+                isSix -> Color.rgb(168, 85, 247)
+                isFour -> Color.rgb(14, 165, 233)
+                else -> Color.rgb(16, 185, 129)
+            }
+
+            // Animated radiating IPL burst halo behind card
+            for (i in 0 until 12) {
+                val ang = (i * 30.0 + animFrame * 3.5) * PI / 180.0
+                val r1 = 155f + 16f * pulse
+                val r2 = 220f + 22f * pulse
+                val pRay = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.argb((70 + 60 * pulse).toInt(), 255, 199, 0)
+                    strokeWidth = 6f
+                    strokeCap = Paint.Cap.ROUND
+                }
+                canvas.drawLine(
+                    (w / 2f) + (cos(ang) * r1).toFloat(),
+                    (h / 2f) + (sin(ang) * r1 * 0.68f).toFloat(),
+                    (w / 2f) + (cos(ang) * r2).toFloat(),
+                    (h / 2f) + (sin(ang) * r2 * 0.68f).toFloat(),
+                    pRay
+                )
+            }
+
+            val cardPadX = 68f - 10f * pulse
+            val cardPadY = 66f - 8f * pulse
+            val cardRect = RectF(cardPadX, cardPadY, w - cardPadX, h - cardPadY)
+            canvas.drawRoundRect(cardRect, 36f, 36f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(cardRect.left, cardRect.top, cardRect.right, cardRect.bottom, intArrayOf(cStart, cEnd, cStart), null, Shader.TileMode.CLAMP)
+            })
+            // Sweeping diagonal broadcast shine
+            val shineX = cardRect.left + ((animFrame * 32) % (cardRect.width().toInt() + 260)) - 130
+            canvas.save()
+            val clipPath = Path().apply { addRoundRect(cardRect, 36f, 36f, Path.Direction.CW) }
+            canvas.clipPath(clipPath)
+            val shinePath = Path().apply {
+                moveTo(shineX.toFloat(), cardRect.top)
+                lineTo(shineX + 75f, cardRect.top)
+                lineTo(shineX - 25f, cardRect.bottom)
+                lineTo(shineX - 100f, cardRect.bottom)
+                close()
+            }
+            canvas.drawPath(shinePath, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(60, 255, 255, 255) })
+            canvas.restore()
+
+            canvas.drawRoundRect(cardRect, 36f, 36f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 6f + 2.5f * pulse
+                color = iplGold
+            })
+
+            val topLabel = when {
+                isWkt -> "CRICKETMITRA  •  HOWZZAT!"
+                isFreeHit && !isSix && !isFour -> "CRICKETMITRA  •  NO BALL"
+                isSix -> "CRICKETMITRA  •  MAXIMUM"
+                isFour -> "CRICKETMITRA  •  BOUNDARY"
+                else -> "CRICKETMITRA  •  LIVE EVENT"
+            }
+            canvas.drawText(topLabel, w / 2f, cardRect.top + 52f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = iplGold; textSize = 24f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                textAlign = Paint.Align.CENTER; letterSpacing = 0.12f
+            })
+
+            // Big Left Icon / Number Badge
+            val badgeX = cardRect.left + 122f
+            val badgeY = h / 2f + 12f
+            if (isWkt) {
+                drawStumpsIcon(canvas, badgeX, badgeY + 52f, 2.0f + 0.15f * pulse, Color.WHITE)
+            } else if (isSix || isFour) {
+                val rOuter = 66f + 6f * pulse
+                canvas.drawCircle(badgeX, badgeY, rOuter, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = iplGold })
+                canvas.drawCircle(badgeX, badgeY, rOuter - 8f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = navyDeep })
+                canvas.drawText(if (isSix) "6" else "4", badgeX, badgeY + 30f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = iplGold; textSize = 86f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); textAlign = Paint.Align.CENTER
+                })
+            } else {
+                drawBallIcon(canvas, badgeX, badgeY, 44f + 4f * pulse, (animFrame * 22f) % 360f)
+            }
+
+            // Main Hero Event Text
+            val mainPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                textAlign = Paint.Align.CENTER; letterSpacing = 0.04f
+                setShadowLayer(12f, 0f, 4f, Color.argb(180, 0, 0, 0))
+            }
+            fitTextSize(mainPaint, flash.uppercase(), cardRect.width() - 280f, 74f, 38f)
+            canvas.drawText(flash.uppercase(), cardRect.left + 210f + (cardRect.width() - 240f) / 2f, h / 2f + 32f, mainPaint)
+
+            // Subtitle with live score
+            val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.argb(235, 255, 255, 255); typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                textAlign = Paint.Align.CENTER
+            }
+            val subStr = "$teams  •  $score ${overs.replace("(", "").replace(")", "")}".uppercase()
+            fitTextSize(subPaint, subStr, cardRect.width() - 80f, 22f, 14f)
+            canvas.drawText(subStr, w / 2f, cardRect.bottom - 28f, subPaint)
+        } else if (showSummary) {
+            // Periodic IPL-Style Match Summary Card (Partnership, Batters, Bowler, CRR, Target/Need)
+            val cardRect = RectF(42f, 34f, (w - 42).toFloat(), (h - 34).toFloat())
+            canvas.drawRoundRect(cardRect, 28f, 28f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(cardRect.left, cardRect.top, cardRect.right, cardRect.bottom, intArrayOf(Color.argb(238, 6, 14, 38), Color.argb(242, 18, 42, 108), Color.argb(238, 6, 14, 38)), null, Shader.TileMode.CLAMP)
+            })
+            canvas.drawRoundRect(cardRect, 28f, 28f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE; strokeWidth = 4.5f; color = iplGold
+            })
+
+            // Header bar
+            val hdr = RectF(cardRect.left + 14f, cardRect.top + 14f, cardRect.right - 14f, cardRect.top + 66f)
+            canvas.drawRoundRect(hdr, 16f, 16f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(29, 78, 216) })
+            val hdrText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = iplGold; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); textAlign = Paint.Align.CENTER; letterSpacing = 0.08f
+            }
+            fitTextSize(hdrText, "MATCH SUMMARY  •  ${roundName.uppercase()}", hdr.width() - 40f, 22f, 14f)
+            canvas.drawText("MATCH SUMMARY  •  ${roundName.uppercase()}", w / 2f, hdr.centerY() + 8f, hdrText)
+
+            // Teams & Big Score row
+            val teamPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = cyanBright; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            }
+            fitTextSize(teamPaint, teams.uppercase(), 480f, 26f, 16f)
+            canvas.drawText(teams.uppercase(), cardRect.left + 34f, cardRect.top + 118f, teamPaint)
+
+            val scPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); textAlign = Paint.Align.RIGHT
+            }
+            val scStr = "$score ${overs.replace("(", "").replace(")", "").uppercase()}"
+            fitTextSize(scPaint, scStr, 360f, 34f, 20f)
+            canvas.drawText(scStr, cardRect.right - 34f, cardRect.top + 122f, scPaint)
+
+            // Divider
+            canvas.drawLine(cardRect.left + 30f, cardRect.top + 140f, cardRect.right - 30f, cardRect.top + 140f, Paint().apply {
+                color = Color.argb(90, 255, 199, 0); strokeWidth = 2f
+            })
+
+            // Batters & Bowler Box
+            val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = iplGold; textSize = 16f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); letterSpacing = 0.06f
+            }
+            val rowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            }
+            canvas.drawText("ON CREASE", cardRect.left + 34f, cardRect.top + 174f, labelPaint)
+            drawBatIcon(canvas, cardRect.left + 44f, cardRect.top + 206f, iplGold, -35f + 8f * sin(animFrame * 0.25f))
+            fitTextSize(rowPaint, strikerLine.ifEmpty { "BATTER UPDATING..." }, 420f, 24f, 15f)
+            canvas.drawText(strikerLine.ifEmpty { "BATTER UPDATING..." }, cardRect.left + 64f, cardRect.top + 212f, rowPaint)
+
+            fitTextSize(rowPaint, nonStrikerLine.ifEmpty { "" }, 420f, 22f, 14f)
+            rowPaint.color = cyanBright
+            if (nonStrikerLine.isNotEmpty()) {
+                canvas.drawText(nonStrikerLine, cardRect.left + 34f, cardRect.top + 248f, rowPaint)
+            }
+
+            // Right column: Current Bowler & Recent Balls
+            canvas.drawText("BOWLER", 520f, cardRect.top + 174f, labelPaint)
+            drawBallIcon(canvas, 530f, cardRect.top + 205f, 9f, (animFrame * 18f) % 360f)
+            rowPaint.color = Color.WHITE
+            fitTextSize(rowPaint, bowlerLine.ifEmpty { "BOWLER UPDATING..." }, 365f, 24f, 15f)
+            canvas.drawText(bowlerLine.ifEmpty { "BOWLER UPDATING..." }, 548f, cardRect.top + 212f, rowPaint)
+            if (recentBalls.isNotEmpty()) {
+                rowPaint.color = iplGold
+                fitTextSize(rowPaint, "OVER: $recentBalls", 370f, 20f, 13f)
+                canvas.drawText("OVER: $recentBalls", 520f, cardRect.top + 248f, rowPaint)
+            }
+
+            // Bottom Partnership + Run Rate + Chase Strip
+            val footRect = RectF(cardRect.left + 18f, cardRect.bottom - 72f, cardRect.right - 18f, cardRect.bottom - 16f)
+            canvas.drawRoundRect(footRect, 14f, 14f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(12, 30, 74) })
+            canvas.drawRoundRect(footRect, 14f, 14f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE; strokeWidth = 1.8f; color = cyanBright
+            })
+            val pText = if (partnership.isNotEmpty()) "PARTNERSHIP: $partnership" else crr
+            val rText = when {
+                chase.isNotEmpty() -> "$crr  •  $chase"
+                proj.isNotEmpty() -> "$crr  •  $proj"
+                else -> crr
+            }
+            val footPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = iplGold; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); textAlign = Paint.Align.CENTER
+            }
+            val combined = "$pText   |   $rText".uppercase()
+            fitTextSize(footPaint, combined, footRect.width() - 36f, 22f, 13f)
+            canvas.drawText(combined, w / 2f, footRect.centerY() + 8f, footPaint)
+        }
+
+        val oldBmp = previousCenterBitmap
+        previousCenterBitmap = bmp
+        try {
+            cf.setImage(bmp)
+            cf.setAlpha(1f)
+        } catch (_: Exception) {
+        }
+        if (oldBmp != null && oldBmp !== bmp && !oldBmp.isRecycled) {
+            mainHandler.postDelayed({
+                try {
+                    if (!oldBmp.isRecycled) oldBmp.recycle()
+                } catch (_: Exception) {
+                }
+            }, 1200)
+        }
+    }
+
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "setOrientationMode" -> {
@@ -647,6 +1012,16 @@ class BurnInCameraView(
                     mainHandler.post { startCameraPreview() }
                 }
                 result.success(true)
+            }
+            "setPreviewQuality" -> {
+                val reqW = call.argument<Int>("width") ?: 1920
+                val reqH = call.argument<Int>("height") ?: 1080
+                previewWidth = maxOf(reqW, reqH)
+                previewHeight = minOf(reqW, reqH)
+                if (!rtmpCamera2.isStreaming && surfaceReady) {
+                    mainHandler.post { startCameraPreview(previewWidth, previewHeight) }
+                }
+                result.success(mapOf("width" to previewWidth, "height" to previewHeight, "resolution" to activeResLabel))
             }
             "startStream" -> {
                 try {
@@ -660,9 +1035,9 @@ class BurnInCameraView(
                     }
                     val rtmpUrl = call.argument<String>("rtmpUrl") ?: ""
                     val streamKey = call.argument<String>("streamKey") ?: ""
-                    val width = call.argument<Int>("width") ?: 1280
-                    val height = call.argument<Int>("height") ?: 720
-                    val bitrate = call.argument<Int>("bitrate") ?: 2500000
+                    val width = call.argument<Int>("width") ?: 1920
+                    val height = call.argument<Int>("height") ?: 1080
+                    val bitrate = call.argument<Int>("bitrate") ?: 5500000
                     if (rtmpUrl.isEmpty() || streamKey.isEmpty()) {
                         result.error("INVALID_ARGS", "Missing RTMP URL or Stream Key", null)
                         return
@@ -670,9 +1045,26 @@ class BurnInCameraView(
                     // Strictly Landscape 16:9 broadcast output with 2s GOP keyframe interval (YouTube optimal sports motion)
                     val shortSide = minOf(width, height)
                     val longSide = maxOf(width, height)
-                    maxVideoBitrate = bitrate.coerceIn(1500000, 6000000)
+                    maxVideoBitrate = bitrate.coerceIn(1500000, 6500000)
                     currentVideoBitrate = maxVideoBitrate
                     val encoderRot = computeLandscapeRotation()
+
+                    // Match camera preview resolution to target encode resolution so 1080p is genuinely crisp 1080p
+                    if (previewWidth != longSide || previewHeight != shortSide) {
+                        try {
+                            if (rtmpCamera2.isOnPreview) rtmpCamera2.stopPreview()
+                            rtmpCamera2.startPreview(currentFacing, longSide, shortSide, encoderRot)
+                            previewWidth = longSide
+                            previewHeight = shortSide
+                        } catch (_: Exception) {
+                            try {
+                                rtmpCamera2.startPreview(currentFacing, 1280, 720, encoderRot)
+                                previewWidth = 1280
+                                previewHeight = 720
+                            } catch (_: Exception) {
+                            }
+                        }
+                    }
 
                     var videoOk = try {
                         rtmpCamera2.prepareVideo(longSide, shortSide, 30, maxVideoBitrate, 2, encoderRot)
@@ -710,13 +1102,22 @@ class BurnInCameraView(
                         activeResLabel = "480p 16:9"
                     }
 
-                    // 48kHz Stereo AAC-LC @ 192kbps + Hardware Echo Canceler & Noise Suppressor (best ground commentary & bat sound)
+                    // Prioritize hardware NoiseSuppressor + EchoCanceler (NS+EC) so ground wind/crowd noise is removed cleanly
                     var audioOk = try {
                         rtmpCamera2.prepareAudio(192000, 48000, true, true, true)
                     } catch (_: Exception) {
                         false
                     }
-                    activeAudioLabel = "48kHz Stereo HD"
+                    activeAudioLabel = "48kHz Stereo • NS+EC"
+                    if (!audioOk) {
+                        // Many Android phones reject stereo+NS; try Mono ClearVoice 48kHz WITH hardware NS+EC before disabling NS
+                        audioOk = try {
+                            rtmpCamera2.prepareAudio(160000, 48000, false, true, true)
+                        } catch (_: Exception) {
+                            false
+                        }
+                        activeAudioLabel = "48kHz ClearVoice • NS+EC"
+                    }
                     if (!audioOk) {
                         audioOk = try {
                             rtmpCamera2.prepareAudio(192000, 48000, true, false, false)
@@ -744,8 +1145,11 @@ class BurnInCameraView(
                         mainHandler.post {
                             try {
                                 lastScoreSignature = ""
-                                if (imageFilter == null) attachScoreFilter()
+                                lastCenterSignature = ""
+                                if (imageFilter == null || centerFilter == null) attachScoreFilter()
                                 renderScoreBitmap()
+                                renderCenterBitmap()
+                                ensureAnimLoop()
                             } catch (_: Exception) {
                             }
                         }
@@ -857,23 +1261,38 @@ class BurnInCameraView(
                 val args = call.arguments as? Map<String, Any?> ?: emptyMap()
                 lastScoreArgs = args
                 mainHandler.post {
-                    if (imageFilter == null) attachScoreFilter()
+                    if (imageFilter == null || centerFilter == null) attachScoreFilter()
                     renderScoreBitmap()
+                    renderCenterBitmap()
+                    ensureAnimLoop()
                 }
                 result.success(true)
             }
             "setOverlayVisible" -> {
                 overlayVisible = call.argument<Boolean>("visible") ?: true
                 lastScoreSignature = ""
-                mainHandler.post { renderScoreBitmap() }
+                lastCenterSignature = ""
+                mainHandler.post {
+                    if (overlayVisible) {
+                        renderScoreBitmap()
+                        renderCenterBitmap()
+                        ensureAnimLoop()
+                    } else {
+                        stopAnimLoop()
+                        imageFilter?.setAlpha(0f)
+                        centerFilter?.setAlpha(0f)
+                    }
+                }
                 result.success(true)
             }
             "setClarityFilter" -> {
                 clarityFilterEnabled = call.argument<Boolean>("enabled") ?: true
                 lastScoreSignature = ""
+                lastCenterSignature = ""
                 mainHandler.post {
                     attachScoreFilter()
                     renderScoreBitmap()
+                    renderCenterBitmap()
                 }
                 result.success(clarityFilterEnabled)
             }
@@ -933,6 +1352,7 @@ class BurnInCameraView(
     override fun onAuthSuccess() {}
 
     override fun dispose() {
+        stopAnimLoop()
         channel.setMethodCallHandler(null)
         mainHandler.removeCallbacksAndMessages(null)
         openGlView.holder.removeCallback(this)
@@ -946,6 +1366,12 @@ class BurnInCameraView(
             val bmp = previousBitmap
             previousBitmap = null
             if (bmp != null && !bmp.isRecycled) bmp.recycle()
+        } catch (_: Exception) {
+        }
+        try {
+            val cbmp = previousCenterBitmap
+            previousCenterBitmap = null
+            if (cbmp != null && !cbmp.isRecycled) cbmp.recycle()
         } catch (_: Exception) {
         }
     }
