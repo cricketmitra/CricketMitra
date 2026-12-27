@@ -1538,7 +1538,7 @@ class SupabaseService {
       final rrr = (runsNeeded != null && ballsRemaining > 0)
           ? double.parse(((runsNeeded * 6.0) / ballsRemaining).toStringAsFixed(2))
           : 0.0;
-      final res = await _apiPost('/api/scoring', {
+      final payload = {
         'action': 'save_snapshot',
         'matchId': matchId,
         'snapshot': {
@@ -1604,8 +1604,23 @@ class SupabaseService {
           'status': 'in_progress',
           'last_updated': DateTime.now().toIso8601String(),
         },
-      });
-      return res.statusCode < 300;
+      };
+
+      const retryDelays = [Duration(milliseconds: 350), Duration(milliseconds: 850)];
+      for (var attempt = 0; attempt <= retryDelays.length; attempt++) {
+        try {
+          final res = await _apiPost('/api/scoring', payload);
+          if (res.statusCode < 300) return true;
+          // Do not retry deterministic 4xx client errors (400/401/403/409).
+          if (res.statusCode >= 400 && res.statusCode < 500) return false;
+        } catch (_) {
+          // Transient network error — retry if attempts remain.
+        }
+        if (attempt < retryDelays.length) {
+          await Future<void>.delayed(retryDelays[attempt]);
+        }
+      }
+      return false;
     } catch (_) {
       return false;
     }

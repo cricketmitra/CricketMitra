@@ -1631,11 +1631,8 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
           idempotencyKey: eventKey,
         );
     try {
-      final results = await Future.wait<dynamic>([
-        _syncCurrent(),
-        postEvent(),
-      ]);
-      final eventOk = results.length > 1 && results[1] == true;
+      await _syncCurrent();
+      final eventOk = await postEvent();
       if (!eventOk) {
         _pendingEventRetry = postEvent;
         _pendingEventQueue.add({
