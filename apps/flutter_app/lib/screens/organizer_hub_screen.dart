@@ -2719,9 +2719,26 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                         );
                       },
                     ),
-                    TextField(controller: _mTeamACtrl, decoration: const InputDecoration(labelText: 'Team A *')),
+                    TextField(
+                      controller: _mTeamACtrl,
+                      readOnly: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Team A * (Select Only)',
+                        hintText: 'Tap an eligible team above',
+                        suffixIcon: Icon(Icons.lock_outline_rounded, size: 16),
+                      ),
+                    ),
                     const SizedBox(height: 8),
-                    TextField(controller: _mTeamBCtrl, decoration: const InputDecoration(labelText: 'Team B *')),
+                    TextField(
+                      controller: _mTeamBCtrl,
+                      readOnly: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Team B * (Select Only)',
+                        hintText: 'Tap an eligible team above',
+                        helperText: 'Team ka naam edit karne ke liye Teams tab mein jakar Edit karein.',
+                        suffixIcon: Icon(Icons.lock_outline_rounded, size: 16),
+                      ),
+                    ),
                     const SizedBox(height: 8),
                     TextField(controller: _mOversCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Overs')),
                     const SizedBox(height: 8),
@@ -3038,7 +3055,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
     );
   }
 
-  Future<void> _launchInAppYouTubeLive(MatchModel m) async {
+  Future<void> _launchInAppYouTubeLive(MatchModel m, {bool forceNewAfterEnd = false}) async {
     final st = m.status.toLowerCase();
     if (st == 'completed' || st == 'abandoned' || st == 'no_result' || st == 'cancelled') {
       _snack('Match complete ho chuka hai — YouTube Go Live unavailable hai.');
@@ -3056,6 +3073,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
           'title': '${m.teamAName} vs ${m.teamBName} • Live Cricket',
           'startedByEmail': user.username,
           'startedByRole': user.role.name,
+          if (forceNewAfterEnd) 'forceNewAfterEnd': true,
         }),
       );
       final data = jsonDecode(res.body);
@@ -3068,7 +3086,64 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
         }
         return;
       }
+      if (data['alreadyLive'] == true) {
+        final watchUrl = data['watchUrl']?.toString() ?? '';
+        await showDialog<void>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Match Pehle Se LIVE Hai!'),
+            content: Text(
+              data['error']?.toString() ??
+                  'Ye match pehle se YouTube par LIVE chal raha hai. Dusre mobile se naya live start nahi ho sakta.',
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
+              if (watchUrl.isNotEmpty)
+                ElevatedButton(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    launchUrl(Uri.parse(watchUrl), mode: LaunchMode.externalApplication);
+                  },
+                  child: const Text('Watch Live'),
+                ),
+            ],
+          ),
+        );
+        return;
+      }
+      if (data['alreadyEnded'] == true) {
+        final watchUrl = data['watchUrl']?.toString() ?? '';
+        final startNew = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Pichhla Live End Ho Chuka Hai'),
+            content: Text(
+              data['error']?.toString() ??
+                  'YouTube ended video ko dobara live nahi karne deta. Naya live link start karein?',
+            ),
+            actions: [
+              if (watchUrl.isNotEmpty)
+                TextButton(
+                  onPressed: () {
+                    Navigator.pop(ctx, false);
+                    launchUrl(Uri.parse(watchUrl), mode: LaunchMode.externalApplication);
+                  },
+                  child: const Text('Watch Video'),
+                ),
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+              ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Start New Live')),
+            ],
+          ),
+        );
+        if (startNew == true && mounted) {
+          await _launchInAppYouTubeLive(m, forceNewAfterEnd: true);
+        }
+        return;
+      }
       if (res.statusCode < 300 && data['success'] == true) {
+        if (data['reused'] == true) {
+          _snack('Existing match broadcast reused — same YouTube link!');
+        }
         Navigator.push(
           context,
           MaterialPageRoute(

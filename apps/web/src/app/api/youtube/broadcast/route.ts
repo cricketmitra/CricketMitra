@@ -44,7 +44,7 @@ export async function POST(req: Request) {
 
     // Verify match exists and caller may broadcast it.
     const matchCheck = await fetch(
-      `${cfg.url}/rest/v1/matches?id=eq.${encodeURIComponent(matchId)}&select=id,scorer_id,tournament_id,status&limit=1`,
+      `${cfg.url}/rest/v1/matches?id=eq.${encodeURIComponent(matchId)}&select=id,scorer_id,tournament_id,status,youtube_live_url,youtube_stream_url&limit=1`,
       { headers: adminHeaders(cfg), cache: 'no-store' }
     );
     if (!matchCheck.ok) {
@@ -204,6 +204,81 @@ export async function POST(req: Request) {
       Authorization: `Bearer ${accessToken}`,
       'Content-Type': 'application/json',
     };
+
+    // 1b. Reuse existing YouTube broadcast for this match or block duplicate live from another device
+    const forceNewAfterEnd = body?.forceNewAfterEnd === true;
+    const existingUrl = String(matchRow.youtube_live_url || matchRow.youtube_stream_url || '').trim();
+    const idMatch = existingUrl.match(/(?:v=|youtu\.be\/|live\/)([A-Za-z0-9_-]{11})/);
+    const existingBroadcastId = idMatch ? idMatch[1] : '';
+    if (existingBroadcastId) {
+      try {
+        const exRes = await fetch(
+          `https://www.googleapis.com/youtube/v3/liveBroadcasts?part=snippet,status,contentDetails&id=${encodeURIComponent(existingBroadcastId)}`,
+          { headers: ytHeaders, cache: 'no-store' }
+        );
+        if (exRes.ok) {
+          const exData = await exRes.json();
+          const ex = Array.isArray(exData?.items) ? exData.items[0] : null;
+          if (ex) {
+            const life = String(ex.status?.lifeCycleStatus || '').toLowerCase();
+            const watchUrl = `https://www.youtube.com/watch?v=${existingBroadcastId}`;
+            if (life === 'live' || life === 'livestarting') {
+              return NextResponse.json(
+                {
+                  success: false,
+                  alreadyLive: true,
+                  lifeCycleStatus: life,
+                  broadcastId: existingBroadcastId,
+                  watchUrl,
+                  error: 'Ye match pehle se YouTube par LIVE chal raha hai! Dusre mobile se naya live start nahi ho sakta.',
+                },
+                { status: 409 }
+              );
+            }
+            if (['created', 'ready', 'testing', 'teststarting'].includes(life)) {
+              const boundStreamId = String(ex.contentDetails?.boundStreamId || '').trim();
+              if (boundStreamId) {
+                const stRes = await fetch(
+                  `https://www.googleapis.com/youtube/v3/liveStreams?part=cdn,status&id=${encodeURIComponent(boundStreamId)}`,
+                  { headers: ytHeaders, cache: 'no-store' }
+                );
+                if (stRes.ok) {
+                  const stData = await stRes.json();
+                  const st = Array.isArray(stData?.items) ? stData.items[0] : null;
+                  const ing = st?.cdn?.ingestionInfo || {};
+                  if (ing.streamName) {
+                    return NextResponse.json({
+                      success: true,
+                      reused: true,
+                      lifeCycleStatus: life,
+                      broadcastId: existingBroadcastId,
+                      watchUrl,
+                      rtmpUrl: ing.ingestionAddress || 'rtmp://a.rtmp.youtube.com/live2',
+                      streamKey: ing.streamName,
+                    });
+                  }
+                }
+              }
+            }
+            if ((life === 'complete' || life === 'revoked') && !forceNewAfterEnd) {
+              return NextResponse.json(
+                {
+                  success: false,
+                  alreadyEnded: true,
+                  lifeCycleStatus: life,
+                  broadcastId: existingBroadcastId,
+                  watchUrl,
+                  error: 'Is match ka pichhla live video YouTube par end ho chuka hai. YouTube usi video ko dobara live nahi karne deta — naya live link start karne ke liye confirm karein.',
+                },
+                { status: 409 }
+              );
+            }
+          }
+        }
+      } catch (reuseErr: unknown) {
+        console.warn('[youtube/broadcast] existing broadcast check failed', reuseErr instanceof Error ? reuseErr.message : 'unknown');
+      }
+    }
 
     // 2. Create YouTube Live Broadcast
     const broadcastRes = await fetch(

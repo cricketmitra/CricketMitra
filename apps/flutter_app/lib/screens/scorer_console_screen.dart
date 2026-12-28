@@ -3352,7 +3352,62 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
         }
         return;
       }
+      if (data['alreadyLive'] == true) {
+        final watchUrl = data['watchUrl']?.toString() ?? '';
+        await showDialog<void>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Match Pehle Se LIVE Hai!'),
+            content: Text(
+              data['error']?.toString() ??
+                  'Ye match pehle se YouTube par LIVE chal raha hai. Dusre mobile se naya live start nahi ho sakta.',
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
+              if (watchUrl.isNotEmpty)
+                ElevatedButton(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    launchUrl(Uri.parse(watchUrl), mode: LaunchMode.externalApplication);
+                  },
+                  child: const Text('Watch Live'),
+                ),
+            ],
+          ),
+        );
+        return;
+      }
+      if (data['alreadyEnded'] == true) {
+        final watchUrl = data['watchUrl']?.toString() ?? '';
+        await showDialog<void>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Pichhla Live End Ho Chuka Hai'),
+            content: Text(
+              data['error']?.toString() ??
+                  'Is match ka pichhla live video YouTube par end ho chuka hai. YouTube usi video ko dobara live nahi karne deta.',
+            ),
+            actions: [
+              if (watchUrl.isNotEmpty)
+                TextButton(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    launchUrl(Uri.parse(watchUrl), mode: LaunchMode.externalApplication);
+                  },
+                  child: const Text('Watch Video'),
+                ),
+              ElevatedButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
+            ],
+          ),
+        );
+        return;
+      }
       if (res.statusCode < 300 && data['success'] == true) {
+        if (data['reused'] == true) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Existing match broadcast reused — same YouTube link!')),
+          );
+        }
         showModalBottomSheet<void>(
           context: context,
           shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
