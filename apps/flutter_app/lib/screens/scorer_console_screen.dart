@@ -3872,7 +3872,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 DropdownButtonFormField<String>(
-                  initialValue: stage,
+                  value: stage,
                   decoration: const InputDecoration(labelText: 'Match Stage *'),
                   items: const ['LEAGUE', 'QUARTER FINAL', 'SEMI FINAL', 'FINAL']
                       .map((s) => DropdownMenuItem(value: s, child: Text(s)))
@@ -3883,7 +3883,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                 ),
                 const SizedBox(height: 10),
                 DropdownButtonFormField<String>(
-                  initialValue: teamA,
+                  value: teamA,
                   decoration: const InputDecoration(labelText: 'Team A * (Select Only)'),
                   isExpanded: true,
                   items: teamsForTid
@@ -3901,7 +3901,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                 ),
                 const SizedBox(height: 10),
                 DropdownButtonFormField<String>(
-                  initialValue: teamB,
+                  value: teamB,
                   decoration: const InputDecoration(labelText: 'Team B * (Select Only)'),
                   isExpanded: true,
                   items: teamsForTid
