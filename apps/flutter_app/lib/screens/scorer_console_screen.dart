@@ -3815,6 +3815,158 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     );
   }
 
+  Future<void> _openScorerCreateMatchDialog() async {
+    final user = AuthService.instance.user;
+    final candidateTids = <String>{
+      ..._assignedTournamentIds,
+      ..._matches.map((m) => m.tournamentId).where((id) => id.isNotEmpty),
+      ..._regs.map((r) => r.tournamentId).where((id) => id.isNotEmpty),
+    }.toList();
+    if (candidateTids.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No assigned tournament found for creating a match.')),
+      );
+      return;
+    }
+    String selectedTid = _assignedTournamentIds.isNotEmpty
+        ? _assignedTournamentIds.first
+        : candidateTids.first;
+    final teamsForTid = () {
+      final approved = _regs
+          .where((r) => r.tournamentId == selectedTid && r.status == 'approved')
+          .map((r) => r.teamName.trim().toUpperCase())
+          .where((n) => n.isNotEmpty)
+          .toSet()
+          .toList()
+        ..sort();
+      if (approved.length >= 2) return approved;
+      return _regs
+          .where((r) => r.tournamentId == selectedTid)
+          .map((r) => r.teamName.trim().toUpperCase())
+          .where((n) => n.isNotEmpty)
+          .toSet()
+          .toList()
+        ..sort();
+    }();
+    if (teamsForTid.length < 2) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('At least 2 teams are needed in this tournament to create a match.')),
+      );
+      return;
+    }
+
+    String stage = 'LEAGUE';
+    String teamA = teamsForTid[0];
+    String teamB = teamsForTid[1];
+    final oversCtrl = TextEditingController(text: '10');
+    bool saving = false;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx2, setD) => AlertDialog(
+          title: const Text('Create New Match', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                DropdownButtonFormField<String>(
+                  initialValue: stage,
+                  decoration: const InputDecoration(labelText: 'Match Stage *'),
+                  items: const ['LEAGUE', 'QUARTER FINAL', 'SEMI FINAL', 'FINAL']
+                      .map((s) => DropdownMenuItem(value: s, child: Text(s)))
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) setD(() => stage = v);
+                  },
+                ),
+                const SizedBox(height: 10),
+                DropdownButtonFormField<String>(
+                  initialValue: teamA,
+                  decoration: const InputDecoration(labelText: 'Team A * (Select Only)'),
+                  isExpanded: true,
+                  items: teamsForTid
+                      .map((t) => DropdownMenuItem(value: t, child: Text(t, overflow: TextOverflow.ellipsis)))
+                      .toList(),
+                  onChanged: (v) {
+                    if (v == null) return;
+                    setD(() {
+                      teamA = v;
+                      if (teamB == teamA) {
+                        teamB = teamsForTid.firstWhere((x) => x != teamA, orElse: () => teamB);
+                      }
+                    });
+                  },
+                ),
+                const SizedBox(height: 10),
+                DropdownButtonFormField<String>(
+                  initialValue: teamB,
+                  decoration: const InputDecoration(labelText: 'Team B * (Select Only)'),
+                  isExpanded: true,
+                  items: teamsForTid
+                      .where((t) => t != teamA)
+                      .map((t) => DropdownMenuItem(value: t, child: Text(t, overflow: TextOverflow.ellipsis)))
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) setD(() => teamB = v);
+                  },
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: oversCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'Overs *'),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Same match dobara create nahi hoga jab tak purana match delete na ho.',
+                  style: TextStyle(fontSize: 11, color: adaptiveMuted(ctx2)),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: saving ? null : () => Navigator.pop(ctx), child: const Text('Cancel')),
+            ElevatedButton(
+              onPressed: saving
+                  ? null
+                  : () async {
+                      final overs = int.tryParse(oversCtrl.text.trim()) ?? 10;
+                      if (teamA == teamB || overs <= 0) return;
+                      setD(() => saving = true);
+                      final res = await SupabaseService.instance.createMatch(
+                        tournamentId: selectedTid,
+                        teamA: teamA,
+                        teamB: teamB,
+                        venue: _matches.isNotEmpty ? _matches.first.venue : 'Main Ground',
+                        overs: overs,
+                        roundName: stage,
+                        scorerId: user.role == UserRole.scorer ? user.id : null,
+                      );
+                      if (!ctx.mounted) return;
+                      setD(() => saving = false);
+                      if (res.ok) {
+                        Navigator.pop(ctx);
+                        if (!mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('Match created: $teamA vs $teamB ($stage)')),
+                        );
+                        _load();
+                      } else {
+                        ScaffoldMessenger.of(ctx).showSnackBar(
+                          SnackBar(content: Text(res.error ?? 'Could not create match.')),
+                        );
+                      }
+                    },
+              child: Text(saving ? 'Creating...' : 'Create Match'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_active != null) {
@@ -4651,6 +4803,19 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                   ),
                 ),
                 const SizedBox(height: 10),
+                if (AuthService.instance.user.role == UserRole.scorer ||
+                    AuthService.instance.user.role == UserRole.organizer ||
+                    AuthService.instance.user.role == UserRole.admin) ...[
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      onPressed: _openScorerCreateMatchDialog,
+                      icon: const Icon(Icons.add_circle_outline_rounded, size: 18),
+                      label: const Text('Create New Match', style: TextStyle(fontWeight: FontWeight.w800)),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ],
                 if (visibleMatches.isEmpty)
                   Card(
                     child: Padding(

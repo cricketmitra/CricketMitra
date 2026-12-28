@@ -213,13 +213,20 @@ export async function POST(req: NextRequest) {
     const allowedEntityRoles: Record<string, Set<string>> = {
       teams: new Set(['admin', 'organizer', 'team_manager', 'captain']),
       players: new Set(['admin', 'organizer', 'team_manager', 'captain', 'player']),
-      matches: new Set(['admin', 'organizer']),
+      matches: new Set(['admin', 'organizer', 'scorer']),
       tournament_registrations: new Set(['admin', 'organizer', 'team_manager', 'captain', 'player', 'scorer']),
       platform_settings: new Set(['admin', 'organizer']),
     };
     if (entity && allowedEntityRoles[entity] && !allowedEntityRoles[entity].has(session.role)) {
       return NextResponse.json(
         { success: false, error: 'This role cannot manage the requested entity' },
+        { status: 403, headers: corsHeaders(req) }
+      );
+    }
+    // Scorers may create matches (assigned tournament) and update assigned matches, never delete/restore or generate bulk fixtures.
+    if (entity === 'matches' && session.role === 'scorer' && !['create', 'update', 'list'].includes(String(action || ''))) {
+      return NextResponse.json(
+        { success: false, error: 'Scorers cannot delete or restore matches' },
         { status: 403, headers: corsHeaders(req) }
       );
     }
@@ -795,9 +802,37 @@ export async function POST(req: NextRequest) {
       }
       if (entity === 'players' && role === 'player') clean.user_id = session.sub;
       if (entity === 'matches') {
-        if (!(await tournamentOwned(clean.tournament_id))) {
+        const targetTid = String(clean.tournament_id || '').trim();
+        let allowed = await tournamentOwned(targetTid);
+        if (!allowed && role === 'scorer' && UUID_RE.test(targetTid)) {
+          try {
+            const scRes = await fetch(
+              `${cfg.url}/rest/v1/organizer_managed_accounts?id=eq.${encodeURIComponent(session.sub)}&select=id,tournament_id,name&limit=1`,
+              { headers: adminHeaders(cfg), cache: 'no-store' }
+            );
+            const scRows = scRes.ok ? await scRes.json() : [];
+            const sc = Array.isArray(scRows) ? scRows[0] : null;
+            if (sc && String(sc.tournament_id || '') === targetTid) {
+              allowed = true;
+            } else {
+              const exM = await fetch(
+                `${cfg.url}/rest/v1/matches?tournament_id=eq.${encodeURIComponent(targetTid)}&scorer_id=eq.${encodeURIComponent(session.sub)}&select=id&limit=1`,
+                { headers: adminHeaders(cfg), cache: 'no-store' }
+              );
+              const exMRows = exM.ok ? await exM.json() : [];
+              if (Array.isArray(exMRows) && exMRows.length > 0) allowed = true;
+            }
+            if (allowed) {
+              clean.scorer_id = session.sub;
+              if (sc?.name) clean.scorer_name = String(sc.name);
+            }
+          } catch {
+            allowed = false;
+          }
+        }
+        if (!allowed) {
           return NextResponse.json(
-            { success: false, error: 'You can only create matches for your tournaments' },
+            { success: false, error: 'You can only create matches for your assigned tournament(s)' },
             { status: 403, headers: corsHeaders(req) }
           );
         }
@@ -820,6 +855,29 @@ export async function POST(req: NextRequest) {
             { success: false, error: teamValidation.error || 'Invalid fixture teams' },
             { status: 400, headers: corsHeaders(req) }
           );
+        }
+        // Prevent creating a duplicate match in the same tournament & stage until the existing match is deleted/archived
+        const normRound = String(clean.round_name || '').trim().toUpperCase();
+        const dupRes = await fetch(
+          `${cfg.url}/rest/v1/matches?tournament_id=eq.${encodeURIComponent(targetTid)}&archived_at=is.null&or=(and(team_a_id.eq.${encodeURIComponent(teamAId)},team_b_id.eq.${encodeURIComponent(teamBId)}),and(team_a_id.eq.${encodeURIComponent(teamBId)},team_b_id.eq.${encodeURIComponent(teamAId)}))&select=id,round_name,status`,
+          { headers: adminHeaders(cfg), cache: 'no-store' }
+        );
+        if (dupRes.ok) {
+          const dupRows = (await dupRes.json()) as Array<{ id?: string; round_name?: string; status?: string }>;
+          const conflict = (Array.isArray(dupRows) ? dupRows : []).find(
+            (r) => String(r.round_name || '').trim().toUpperCase() === normRound
+          );
+          if (conflict) {
+            return NextResponse.json(
+              {
+                success: false,
+                duplicateMatch: true,
+                existingMatchId: conflict.id,
+                error: 'Ye match pehle se bana hua hai! Dobara create karne se pehle purana match delete karein.',
+              },
+              { status: 409, headers: corsHeaders(req) }
+            );
+          }
         }
         const scorerValidation = await validateScorerAssignment(clean.scorer_id);
         if (!scorerValidation.valid) {
