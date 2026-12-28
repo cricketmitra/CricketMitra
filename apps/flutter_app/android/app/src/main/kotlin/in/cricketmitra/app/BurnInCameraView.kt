@@ -75,6 +75,9 @@ class BurnInCameraView(
     private val scaleGestureDetector: ScaleGestureDetector
     private var animFrame: Int = 0
     private var animRunning: Boolean = false
+    private var activeCenterKey: String = ""
+    private var centerAnimStartMs: Long = 0L
+    private var centerAnimDurationMs: Long = 3000L
     private val animRunnable = object : Runnable {
         override fun run() {
             if (!surfaceReady || !overlayVisible) {
@@ -85,13 +88,20 @@ class BurnInCameraView(
             val flashNow = (lastScoreArgs["flash"] as? String) ?: ""
             val summaryNow = (lastScoreArgs["showSummary"] as? Boolean) == true
             val isEventActive = flashNow.isNotEmpty() && !flashNow.contains("PAUSED", ignoreCase = true)
+            val elapsedMs = if (activeCenterKey.isNotEmpty()) (System.currentTimeMillis() - centerAnimStartMs) else -1L
+            val inTransition = elapsedMs >= 0L && (elapsedMs < 460L || (centerAnimDurationMs - elapsedMs) < 520L)
             try {
                 renderScoreBitmap(forceAnim = true)
                 renderCenterBitmap(forceAnim = isEventActive || summaryNow)
             } catch (_: Exception) {
             }
-            // Faster ~12fps during exciting IPL center animations; calm ~4fps idle for animated icons
-            val delayMs = if (isEventActive) 80L else 250L
+            // Smooth ~20fps during IPL IN/OUT transitions; ~12fps during active flash; calm ~4fps idle
+            val delayMs = when {
+                inTransition -> 50L
+                isEventActive -> 85L
+                summaryNow -> 120L
+                else -> 250L
+            }
             mainHandler.postDelayed(this, delayMs)
         }
     }
@@ -748,11 +758,47 @@ class BurnInCameraView(
 
         // Hide center overlay cleanly when no event or periodic summary card is active
         if (flash.isEmpty() && !showSummary) {
-            if (lastCenterSignature.isNotEmpty()) {
+            if (lastCenterSignature.isNotEmpty() || activeCenterKey.isNotEmpty()) {
                 lastCenterSignature = ""
+                activeCenterKey = ""
                 cf.setAlpha(0f)
             }
             return
+        }
+
+        val summaryDurationMs = ((lastScoreArgs["summaryDurationMs"] as? Number)?.toLong() ?: 10000L).coerceIn(3000L, 15000L)
+        val centerKey = if (flash.isNotEmpty()) "flash:$flash" else "summary:${lastScoreArgs["summarySeq"] ?: 0}"
+        val nowMs = System.currentTimeMillis()
+        if (centerKey != activeCenterKey) {
+            activeCenterKey = centerKey
+            centerAnimStartMs = nowMs
+            centerAnimDurationMs = if (flash.isNotEmpty()) 3000L else summaryDurationMs
+        }
+        val elapsedMs = (nowMs - centerAnimStartMs).coerceAtLeast(0L)
+        val remainMs = (centerAnimDurationMs - elapsedMs).coerceAtLeast(0L)
+        val inMs = 420f
+        val outMs = 460f
+        var animScale = 1f
+        var animOffsetY = 0f
+        var animAlpha = 1f
+        if (elapsedMs < inMs) {
+            val u = (elapsedMs / inMs).coerceIn(0f, 1f)
+            val inv = 1f - u
+            // easeOutCubic for position/alpha, subtle easeOutBack for crisp IPL pop-in scale
+            val easeCubic = 1f - inv * inv * inv
+            val c1 = 1.45f
+            val c3 = c1 + 1f
+            val easeBack = 1f + c3 * inv * inv * (-inv) + c1 * inv * inv
+            animScale = 0.78f + 0.22f * easeBack.coerceIn(0f, 1.1f)
+            animOffsetY = 64f * (1f - easeCubic)
+            animAlpha = easeCubic
+        } else if (remainMs < outMs) {
+            val u = (remainMs / outMs).coerceIn(0f, 1f)
+            // easeOut from end (i.e. easeIn as remaining drops to 0)
+            val ease = u * u * u
+            animScale = 0.86f + 0.14f * ease
+            animOffsetY = 52f * (1f - ease)
+            animAlpha = ease
         }
 
         val roundName = (lastScoreArgs["round"] as? String)?.ifEmpty { "LIVE" } ?: "LIVE"
@@ -770,7 +816,7 @@ class BurnInCameraView(
 
         val sig = "$flash|$showSummary|$score|$overs|$crr|$chase|$strikerLine|$nonStrikerLine|$bowlerLine|$partnership|$recentBalls"
         if (!forceAnim && sig == lastCenterSignature) {
-            cf.setAlpha(1f)
+            cf.setAlpha(animAlpha)
             return
         }
         lastCenterSignature = sig
@@ -779,6 +825,10 @@ class BurnInCameraView(
         val h = 420
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
+        canvas.save()
+        canvas.translate(w / 2f, h / 2f + animOffsetY)
+        canvas.scale(animScale, animScale)
+        canvas.translate(-w / 2f, -h / 2f)
         val navyDeep = Color.rgb(9, 20, 54)
         val navyMid = Color.rgb(18, 42, 108)
         val iplGold = Color.rgb(255, 199, 0)
@@ -996,11 +1046,13 @@ class BurnInCameraView(
             canvas.drawText(combined, w / 2f, footRect.centerY() + 8f, footPaint)
         }
 
+        canvas.restore()
+
         val oldBmp = previousCenterBitmap
         previousCenterBitmap = bmp
         try {
             cf.setImage(bmp)
-            cf.setAlpha(1f)
+            cf.setAlpha(animAlpha)
         } catch (_: Exception) {
         }
         if (oldBmp != null && oldBmp !== bmp && !oldBmp.isRecycled) {

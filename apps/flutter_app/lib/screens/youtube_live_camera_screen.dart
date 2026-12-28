@@ -75,9 +75,10 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
   Map<String, dynamic> _lastBurnPayload = {};
   Timer? _celebrationTimer;
   Timer? _creditTimer;
-  Timer? _summaryTimer;
   Timer? _summaryHideTimer;
   bool _showSummaryCard = false;
+  int _summarySeq = 0;
+  String _lastSummaryOverKey = '';
   Timer? _inningsPauseTimer;
   Timer? _matchEndTimer;
   int _inningsPauseCountdown = 0;
@@ -152,14 +153,6 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
       if (!_realtimeConnected || staleRt) {
         _refreshScore();
       }
-    });
-    // Periodic IPL-style scoreboard summary card (partnership, batters, bowler, CRR/RRR/need to win)
-    _summaryTimer = Timer.periodic(const Duration(seconds: 28), (_) {
-      if (!mounted || !_showScoreOverlay || _paused) return;
-      if (_liveMatch.status.toLowerCase() == 'completed' || _inningsBreakCardActive) return;
-      if (_liveMatch.balls == 0 && _liveMatch.runs == 0) return;
-      if (_activeFlash.isNotEmpty || _activeCredit.isNotEmpty) return;
-      _triggerSummaryCard();
     });
   }
 
@@ -483,7 +476,11 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
     return '${base.toUpperCase()} • $yr';
   }
 
-  void _triggerFlashAnimation(String flash, {bool showCreditAfter = false}) {
+  void _triggerFlashAnimation(
+    String flash, {
+    bool showCreditAfter = false,
+    bool showSummaryAfter = false,
+  }) {
     const creditText = 'Designed & Developed by Muzaffar Iqbal Ishaati';
     _celebrationTimer?.cancel();
     _activeFlash = flash;
@@ -491,33 +488,41 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
     if (mounted) {
       setState(() => _celebrationLabel = flash);
     }
+    _repushLastPayload();
     _celebrationTimer = Timer(const Duration(seconds: 3), () {
       _activeFlash = '';
       if (mounted) setState(() => _celebrationLabel = '');
       if (showCreditAfter) {
-        _triggerCreditBanner(creditText);
+        _triggerCreditBanner(creditText, showSummaryAfter: showSummaryAfter);
+      } else if (showSummaryAfter) {
+        _triggerSummaryCard(duration: const Duration(seconds: 10));
       } else {
         _repushLastPayload();
       }
     });
   }
 
-  void _triggerCreditBanner(String creditText) {
+  void _triggerCreditBanner(String creditText, {bool showSummaryAfter = false}) {
     _creditTimer?.cancel();
     _activeCredit = creditText;
     if (mounted) {
       setState(() => _creditBannerText = creditText);
     }
     _repushLastPayload();
-    _creditTimer = Timer(const Duration(seconds: 5), () {
+    _creditTimer = Timer(const Duration(seconds: 4), () {
       _activeCredit = '';
       if (mounted) setState(() => _creditBannerText = '');
-      _repushLastPayload();
+      if (showSummaryAfter) {
+        _triggerSummaryCard(duration: const Duration(seconds: 10));
+      } else {
+        _repushLastPayload();
+      }
     });
   }
 
-  void _triggerSummaryCard({Duration duration = const Duration(seconds: 6)}) {
+  void _triggerSummaryCard({Duration duration = const Duration(seconds: 10)}) {
     _summaryHideTimer?.cancel();
+    _summarySeq++;
     if (mounted) {
       setState(() => _showSummaryCard = true);
     } else {
@@ -541,6 +546,8 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
       'flash': _activeFlash,
       'credit': _activeCredit,
       'showSummary': _showSummaryCard && _activeFlash.isEmpty && _activeCredit.isEmpty,
+      'summarySeq': _summarySeq,
+      'summaryDurationMs': 10000,
     };
     _lastBurnPayload = next;
     _cameraChannel.invokeMethod('updateScoreboard', next).catchError((_) {});
@@ -759,10 +766,22 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
     _lastBurnFreeHit = _isFreeHit;
 
     const creditText = 'Designed & Developed by Muzaffar Iqbal Ishaati';
+    final twoOversJustCompleted =
+        overJustCompleted && m.balls % 12 == 0 && _lastSummaryOverKey != '${_innings}_${m.balls}';
+    if (twoOversJustCompleted) {
+      _lastSummaryOverKey = '${_innings}_${m.balls}';
+    }
     if (flash.isNotEmpty) {
-      _triggerFlashAnimation(flash, showCreditAfter: overJustCompleted);
+      _triggerFlashAnimation(
+        flash,
+        showCreditAfter: overJustCompleted,
+        showSummaryAfter: twoOversJustCompleted,
+      );
     } else if (overJustCompleted) {
-      _triggerCreditBanner(creditText);
+      _triggerCreditBanner(
+        creditText,
+        showSummaryAfter: twoOversJustCompleted,
+      );
     }
 
     final isPp = m.balls < (m.overs <= 10 ? 18 : 36);
@@ -1424,7 +1443,6 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
     _autoThumbTimer?.cancel();
     _celebrationTimer?.cancel();
     _creditTimer?.cancel();
-    _summaryTimer?.cancel();
     _summaryHideTimer?.cancel();
     _inningsPauseTimer?.cancel();
     _matchEndTimer?.cancel();
@@ -1978,40 +1996,58 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
               ),
             ),
 
-          // End-of-over CricketMitra Developer Credit Banner
-          if (_creditBannerText.isNotEmpty && _celebrationLabel.isEmpty)
-            Positioned(
-              left: 24,
-              right: 24,
-              bottom: 72,
-              child: IgnorePointer(
-                child: Center(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF0B241C).withValues(alpha: 0.92),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: AppColors.gold, width: 2),
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Text(
-                          'CRICKETMITRA • LIVE BROADCAST',
-                          style: TextStyle(color: AppColors.gold, fontSize: 10.5, fontWeight: FontWeight.w900, letterSpacing: 1.2),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          _creditBannerText,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900),
-                        ),
-                      ],
-                    ),
+          // End-of-over CricketMitra Developer Credit Banner with smooth IPL IN & OUT animation
+          Positioned(
+            left: 24,
+            right: 24,
+            bottom: 72,
+            child: IgnorePointer(
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 420),
+                reverseDuration: const Duration(milliseconds: 380),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                transitionBuilder: (child, anim) => FadeTransition(
+                  opacity: anim,
+                  child: SlideTransition(
+                    position: Tween<Offset>(
+                      begin: const Offset(0, 0.35),
+                      end: Offset.zero,
+                    ).animate(anim),
+                    child: child,
                   ),
                 ),
+                child: (_creditBannerText.isNotEmpty && _celebrationLabel.isEmpty)
+                    ? Center(
+                        key: ValueKey('credit_$_creditBannerText'),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF0B241C).withValues(alpha: 0.78),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: AppColors.gold, width: 2),
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Text(
+                                'CRICKETMITRA • LIVE BROADCAST',
+                                style: TextStyle(color: AppColors.gold, fontSize: 10.5, fontWeight: FontWeight.w900, letterSpacing: 1.2),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                _creditBannerText,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900),
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                    : const SizedBox.shrink(key: ValueKey('credit_none')),
               ),
             ),
+          ),
 
           // Clear Innings Complete Summary Card + 60s Auto-Pause Countdown
           if (_inningsBreakCardActive && _liveMatch.status.toLowerCase() != 'completed')
@@ -2329,7 +2365,7 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
                         setState(() => _showSummaryCard = false);
                         _repushLastPayload();
                       } else {
-                        _triggerSummaryCard(duration: const Duration(seconds: 7));
+                        _triggerSummaryCard(duration: const Duration(seconds: 10));
                       }
                     },
                   ),
