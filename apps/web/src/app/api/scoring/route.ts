@@ -613,7 +613,7 @@ export async function POST(req: Request) {
               const safeTarget = incomingTarget > 1 ? incomingTarget : prevTarget > 1 ? prevTarget : inn1Runs > 0 ? inn1Runs + 1 : 0;
               if (safeTarget > 1 && incomingTarget <= 1) {
                 const curRuns = Number(merged.total_runs || 0);
-                const maxBalls = Number(merged.max_overs || match.overs || 10) * 6;
+                const maxBalls = Number(merged.max_overs || prevSnap.max_overs || 10) * 6;
                 const curBalls = Number(merged.legal_balls || 0);
                 const runsNeeded = Math.max(0, safeTarget - curRuns);
                 const ballsLeft = Math.max(0, maxBalls - curBalls);
