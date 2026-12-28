@@ -3831,7 +3831,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     String selectedTid = _assignedTournamentIds.isNotEmpty
         ? _assignedTournamentIds.first
         : candidateTids.first;
-    final teamsForTid = () {
+    final allTeamsForTid = () {
       final approved = _regs
           .where((r) => r.tournamentId == selectedTid && r.status == 'approved')
           .map((r) => r.teamName.trim().toUpperCase())
@@ -3848,14 +3848,43 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
           .toList()
         ..sort();
     }();
+    // Strictly hide any team that already lost a completed match in this tournament (knocked out)
+    final eliminatedNames = <String>{};
+    for (final m in _matches) {
+      if (m.tournamentId != selectedTid || m.status.toLowerCase() != 'completed') continue;
+      final aName = m.teamAName.trim().toUpperCase();
+      final bName = m.teamBName.trim().toUpperCase();
+      final wId = (m.winnerTeamId ?? '').trim();
+      if (wId.isNotEmpty) {
+        if (wId == m.teamAId && bName.isNotEmpty) {
+          eliminatedNames.add(bName);
+        } else if (wId == m.teamBId && aName.isNotEmpty) {
+          eliminatedNames.add(aName);
+        }
+      } else {
+        final wm = m.winMargin.toUpperCase();
+        if (wm.isNotEmpty && !wm.contains('TIED') && !wm.contains('NO RESULT') && !wm.contains('ABANDONED')) {
+          final aWin = aName.isNotEmpty && wm.contains(aName);
+          final bWin = bName.isNotEmpty && wm.contains(bName);
+          if (aWin && !bWin && bName.isNotEmpty) eliminatedNames.add(bName);
+          if (bWin && !aWin && aName.isNotEmpty) eliminatedNames.add(aName);
+        }
+      }
+    }
+    final teamsForTid = allTeamsForTid.where((t) => !eliminatedNames.contains(t)).toList();
+    final hiddenCount = allTeamsForTid.length - teamsForTid.length;
     if (teamsForTid.length < 2) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('At least 2 teams are needed in this tournament to create a match.')),
+        SnackBar(
+          content: Text(
+            'At least 2 eligible teams are needed (${hiddenCount > 0 ? "$hiddenCount knocked-out hidden" : "check registrations"}).',
+          ),
+        ),
       );
       return;
     }
 
-    String stage = 'LEAGUE';
+    String stage = teamsForTid.length <= 2 ? 'FINAL' : (teamsForTid.length <= 4 ? 'SEMI FINAL' : 'LEAGUE');
     String teamA = teamsForTid[0];
     String teamB = teamsForTid[1];
     final oversCtrl = TextEditingController(text: '10');
@@ -3871,6 +3900,14 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (hiddenCount > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      'Only eligible teams shown (${teamsForTid.length} active • $hiddenCount knocked-out hidden)',
+                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.emerald),
+                    ),
+                  ),
                 DropdownButtonFormField<String>(
                   value: stage,
                   decoration: const InputDecoration(labelText: 'Match Stage *'),

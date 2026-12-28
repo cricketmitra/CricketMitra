@@ -68,7 +68,6 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
   bool _savingMatch = false;
   String? _mTournamentId;
   String _mStage = 'League';
-  bool _mShowAllTeams = false;
   final _mTeamACtrl = TextEditingController();
   final _mTeamBCtrl = TextEditingController();
   final _mVenueCtrl = TextEditingController();
@@ -2619,7 +2618,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                       builder: (_) {
                         final tid = _mTournamentId ?? (_tournaments.isNotEmpty ? _tournaments.first.id : '');
                         final stageInfo = _eligibleTeamsForStage(tid, _mStage, approvedTeams);
-                        final displayTeams = _mShowAllTeams ? approvedTeams : stageInfo.teams;
+                        final displayTeams = stageInfo.teams;
                         const stages = [
                           'League',
                           'Group-A League',
@@ -2644,7 +2643,6 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                                   onSelected: (_) {
                                     setState(() {
                                       _mStage = st;
-                                      _mShowAllTeams = false;
                                       final nextEligible = _eligibleTeamsForStage(tid, st, approvedTeams).teams;
                                       if (_mTeamACtrl.text.isNotEmpty && !nextEligible.contains(_mTeamACtrl.text.trim())) {
                                         _mTeamACtrl.clear();
@@ -2659,28 +2657,9 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                             ),
                             const SizedBox(height: 8),
                             if (approvedTeams.isNotEmpty) ...[
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      stageInfo.hint,
-                                      style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: AppColors.emerald),
-                                    ),
-                                  ),
-                                  if (stageInfo.teams.length < approvedTeams.length)
-                                    TextButton(
-                                      onPressed: () => setState(() => _mShowAllTeams = !_mShowAllTeams),
-                                      style: TextButton.styleFrom(
-                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                        minimumSize: Size.zero,
-                                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                      ),
-                                      child: Text(
-                                        _mShowAllTeams ? 'Eligible Only' : 'Show All',
-                                        style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800),
-                                      ),
-                                    ),
-                                ],
+                              Text(
+                                stageInfo.hint,
+                                style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: AppColors.emerald),
                               ),
                               const SizedBox(height: 6),
                               const Text('2. Tap Eligible Teams:', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
@@ -2808,7 +2787,6 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                                 _mYoutubeCtrl.clear();
                                 setState(() {
                                   _showMatchForm = false;
-                                  _mShowAllTeams = false;
                                 });
                                 _snack('$_mStage fixture created!');
                                 _load(silent: true);

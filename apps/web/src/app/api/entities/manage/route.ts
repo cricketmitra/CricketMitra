@@ -879,6 +879,45 @@ export async function POST(req: NextRequest) {
             );
           }
         }
+        // In a knockout tournament, permanently block scheduling knocked-out (eliminated) teams
+        try {
+          const tFmtRes = await fetch(
+            `${cfg.url}/rest/v1/tournaments?id=eq.${encodeURIComponent(targetTid)}&select=format&limit=1`,
+            { headers: adminHeaders(cfg), cache: 'no-store' }
+          );
+          const tFmtRows = tFmtRes.ok ? await tFmtRes.json() : [];
+          const tFmt = String(Array.isArray(tFmtRows) ? tFmtRows[0]?.format || '' : '').toLowerCase();
+          if (tFmt.includes('knockout')) {
+            const lostRes = await fetch(
+              `${cfg.url}/rest/v1/matches?tournament_id=eq.${encodeURIComponent(targetTid)}&archived_at=is.null&status=eq.completed&winner_team_id=not.is.null&or=(team_a_id.eq.${encodeURIComponent(teamAId)},team_b_id.eq.${encodeURIComponent(teamBId)},team_a_id.eq.${encodeURIComponent(teamBId)},team_b_id.eq.${encodeURIComponent(teamAId)})&select=team_a_id,team_b_id,winner_team_id`,
+              { headers: adminHeaders(cfg), cache: 'no-store' }
+            );
+            if (lostRes.ok) {
+              const lostRows = (await lostRes.json()) as Array<{ team_a_id?: string; team_b_id?: string; winner_team_id?: string }>;
+              const eliminatedIds = new Set<string>();
+              for (const mr of Array.isArray(lostRows) ? lostRows : []) {
+                const w = String(mr.winner_team_id || '');
+                const a = String(mr.team_a_id || '');
+                const b = String(mr.team_b_id || '');
+                if (w && a && b) {
+                  if (w === a) eliminatedIds.add(b);
+                  else if (w === b) eliminatedIds.add(a);
+                }
+              }
+              if (eliminatedIds.has(teamAId) || eliminatedIds.has(teamBId)) {
+                return NextResponse.json(
+                  {
+                    success: false,
+                    error: 'Knocked-out team ka match create nahi ho sakta! Sirf eligible (jeeti hui) teams select karein.',
+                  },
+                  { status: 409, headers: corsHeaders(req) }
+                );
+              }
+            }
+          }
+        } catch {
+          // Non-fatal fallback: UI already filters out eliminated teams
+        }
         const scorerValidation = await validateScorerAssignment(clean.scorer_id);
         if (!scorerValidation.valid) {
           return NextResponse.json(
