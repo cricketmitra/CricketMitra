@@ -591,13 +591,51 @@ export async function POST(req: Request) {
           { status: 409 }
         );
       }
+      // Server-side multi-device safety: never let a fresh phone in 2nd innings wipe out innings_1_card or target_runs!
+      let finalSnapshot: Record<string, any> = snapshot as Record<string, any>;
+      if (Number(finalSnapshot.current_innings) >= 2 && (!finalSnapshot.innings_1_card || !finalSnapshot.target_runs || Number(finalSnapshot.target_runs) <= 1)) {
+        try {
+          const prevRes = await fetch(
+            `${cfg.url}/rest/v1/match_score_snapshots?match_id=eq.${encodeURIComponent(matchId)}&select=snapshot&limit=1`,
+            { headers: adminHeaders(cfg), cache: 'no-store' }
+          );
+          if (prevRes.ok) {
+            const prevRows = await prevRes.json();
+            const prevSnap = Array.isArray(prevRows) && prevRows[0]?.snapshot ? prevRows[0].snapshot : null;
+            if (prevSnap && typeof prevSnap === 'object') {
+              const merged = { ...finalSnapshot };
+              if (!merged.innings_1_card && prevSnap.innings_1_card) {
+                merged.innings_1_card = prevSnap.innings_1_card;
+              }
+              const prevTarget = Number(prevSnap.target_runs || 0);
+              const incomingTarget = Number(merged.target_runs || 0);
+              const inn1Runs = Number(merged.innings_1_card?.total_runs || 0);
+              const safeTarget = incomingTarget > 1 ? incomingTarget : prevTarget > 1 ? prevTarget : inn1Runs > 0 ? inn1Runs + 1 : 0;
+              if (safeTarget > 1 && incomingTarget <= 1) {
+                const curRuns = Number(merged.total_runs || 0);
+                const maxBalls = Number(merged.max_overs || match.overs || 10) * 6;
+                const curBalls = Number(merged.legal_balls || 0);
+                const runsNeeded = Math.max(0, safeTarget - curRuns);
+                const ballsLeft = Math.max(0, maxBalls - curBalls);
+                merged.target_runs = safeTarget;
+                merged.runs_needed = runsNeeded;
+                merged.balls_remaining = ballsLeft;
+                merged.required_run_rate = ballsLeft > 0 ? Number(((runsNeeded * 6) / ballsLeft).toFixed(2)) : 0;
+              }
+              finalSnapshot = merged;
+            }
+          }
+        } catch {
+          // Proceed with incoming snapshot if read fails transiently
+        }
+      }
       const res = await fetch(`${cfg.url}/rest/v1/match_score_snapshots?on_conflict=match_id`, {
         method: 'POST',
         headers,
         body: JSON.stringify([
           {
             match_id: matchId,
-            snapshot,
+            snapshot: finalSnapshot,
             updated_at: new Date().toISOString(),
           },
         ]),
@@ -644,17 +682,17 @@ export async function POST(req: Request) {
               {
                 topic: `match:${matchId}`,
                 event: 'score_update',
-                payload: snapshot,
+                payload: finalSnapshot,
               },
               {
                 topic: 'live:all',
                 event: 'score_update',
                 payload: {
                   match_id: matchId,
-                  total_runs: snapshot.total_runs,
-                  total_wickets: snapshot.total_wickets,
-                  legal_balls: snapshot.legal_balls,
-                  status: snapshot.status,
+                  total_runs: finalSnapshot.total_runs,
+                  total_wickets: finalSnapshot.total_wickets,
+                  legal_balls: finalSnapshot.legal_balls,
+                  status: finalSnapshot.status,
                   updated_at: new Date().toISOString(),
                 },
               },

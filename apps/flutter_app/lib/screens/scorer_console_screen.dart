@@ -1281,6 +1281,88 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       _bowlerCtrl.text = _sanitizePlayerName(m.bowlerName);
     });
     await _restoreLocalQueueIfAny(m.id);
+    await _hydrateFromServerSnapshot(m.id);
+  }
+
+  Future<void> _hydrateFromServerSnapshot(String matchId) async {
+    try {
+      final raw = await SupabaseService.instance.fetchRawScoreSnapshot(matchId);
+      if (!mounted || raw == null || _active?.id != matchId) return;
+      int pInt(dynamic v, [int fb = 0]) =>
+          v is num ? v.toInt() : (int.tryParse(v?.toString() ?? '') ?? fb);
+      final serverInn = pInt(raw['current_innings'] ?? raw['innings'], _innings);
+      final serverRuns = pInt(raw['total_runs'] ?? raw['runs'], _runs);
+      final serverWkts = pInt(raw['total_wickets'] ?? raw['wickets'], _wickets);
+      final serverBalls = pInt(raw['legal_balls'] ?? raw['balls'], _balls);
+      final serverTarget = pInt(raw['target_runs'] ?? raw['target'], 0);
+      final serverInn1 = raw['innings_1_card'];
+      final sObj = raw['current_striker'] is Map ? raw['current_striker'] as Map : null;
+      final nsObj = raw['current_non_striker'] is Map ? raw['current_non_striker'] as Map : null;
+      final bObj = raw['current_bowler'] is Map ? raw['current_bowler'] as Map : null;
+      final pObj = raw['partnership'] is Map ? raw['partnership'] as Map : null;
+      final rb = raw['recent_balls'];
+
+      setState(() {
+        // Always restore 1st innings card & target from server if missing locally
+        if (_innings1Card == null && serverInn1 is Map) {
+          _innings1Card = Map<String, dynamic>.from(serverInn1);
+        }
+        if ((_target == null || _target! <= 1) && serverTarget > 1) {
+          _target = serverTarget;
+        }
+        // Only advance local live counters if local device has no newer data
+        final serverIsAhead = serverInn > _innings ||
+            (serverInn == _innings &&
+                (serverBalls > _balls || serverRuns > _runs || serverWkts > _wickets));
+        if (serverIsAhead) {
+          _innings = serverInn >= 2 ? 2 : 1;
+          _runs = serverRuns;
+          _wickets = serverWkts;
+          _balls = serverBalls;
+          _extrasTotal = pInt(raw['extras_total'], _extrasTotal);
+          if (raw['last_wicket'] != null && raw['last_wicket'].toString().isNotEmpty) {
+            _lastWicketText = raw['last_wicket'].toString();
+          }
+          if (pObj != null) {
+            _partnershipRuns = pInt(pObj['runs'], _partnershipRuns);
+            _partnershipBalls = pInt(pObj['balls'], _partnershipBalls);
+          }
+          if (sObj != null) {
+            final sn = _sanitizePlayerName(sObj['player_name']?.toString() ?? '');
+            if (sn.isNotEmpty) _strikerCtrl.text = sn;
+            _strikerRuns = pInt(sObj['runs'], _strikerRuns);
+            _strikerBalls = pInt(sObj['balls'], _strikerBalls);
+            _strikerFours = pInt(sObj['fours'], _strikerFours);
+            _strikerSixes = pInt(sObj['sixes'], _strikerSixes);
+          }
+          if (nsObj != null) {
+            final nsn = _sanitizePlayerName(nsObj['player_name']?.toString() ?? '');
+            if (nsn.isNotEmpty) _nonStrikerCtrl.text = nsn;
+            _nonStrikerRuns = pInt(nsObj['runs'], _nonStrikerRuns);
+            _nonStrikerBalls = pInt(nsObj['balls'], _nonStrikerBalls);
+            _nonStrikerFours = pInt(nsObj['fours'], _nonStrikerFours);
+            _nonStrikerSixes = pInt(nsObj['sixes'], _nonStrikerSixes);
+          }
+          if (bObj != null) {
+            final bn = _sanitizePlayerName(bObj['player_name']?.toString() ?? '');
+            if (bn.isNotEmpty) _bowlerCtrl.text = bn;
+            _bowlerRuns = pInt(bObj['runs_conceded'] ?? bObj['runs'], _bowlerRuns);
+            _bowlerWickets = pInt(bObj['wickets'], _bowlerWickets);
+            _bowlerBalls = pInt(bObj['legal_balls'], _bowlerBalls);
+          }
+          if (rb is List && rb.isNotEmpty) {
+            final isAsc = raw['recent_balls_order']?.toString() == 'asc';
+            final items = rb.map((e) => e.toString()).toList();
+            _recentBalls
+              ..clear()
+              ..addAll(isAsc ? items.reversed : items);
+          }
+        }
+      });
+      await _persistLocalState();
+    } catch (_) {
+      // Non-fatal: keep local state if offline.
+    }
   }
 
   void _swapStrike() {
