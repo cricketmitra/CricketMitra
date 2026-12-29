@@ -4944,15 +4944,33 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                 ),
                 OutlinedButton(
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: hc ? AppColors.gold : adaptiveHeading(context),
-                    side: BorderSide(color: hc ? AppColors.gold : adaptiveHeading(context)),
+                    foregroundColor: _history.isEmpty
+                        ? (hc ? Colors.white38 : Colors.black38)
+                        : AppColors.warning,
+                    side: BorderSide(
+                      color: _history.isEmpty
+                          ? (hc ? Colors.white24 : Colors.black26)
+                          : AppColors.warning,
+                      width: _history.isEmpty ? 1 : 1.5,
+                    ),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    padding: EdgeInsets.zero,
                   ),
-                  onPressed: () {
-                    HapticFeedback.selectionClick();
-                    setState(_swapStrike);
-                  },
-                  child: const Text('SWAP ★', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
+                  onPressed: _history.isEmpty
+                      ? null
+                      : () {
+                          HapticFeedback.mediumImpact();
+                          _undoLastBall();
+                        },
+                  child: const Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.undo_rounded, size: 15),
+                      SizedBox(width: 3),
+                      Text('UNDO', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -4975,16 +4993,6 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                   icon: const Icon(Icons.play_arrow_rounded, size: 16),
                   label: const Text('Start Match'),
                 ),
-              OutlinedButton.icon(
-                onPressed: _history.isEmpty
-                    ? null
-                    : () {
-                        HapticFeedback.mediumImpact();
-                        _undoLastBall();
-                      },
-                icon: const Icon(Icons.undo_rounded, size: 16),
-                label: const Text('Undo Ball'),
-              ),
               OutlinedButton.icon(
                 onPressed: () async {
                   final ok = await showConfirmDialog(
