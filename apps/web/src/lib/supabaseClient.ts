@@ -844,7 +844,7 @@ export async function getConfirmedTournamentAwards(tournamentId?: string): Promi
       const pid = String(a?.player_id || '');
       const pname = nameMap.get(pid) || '';
       if (!pname) continue;
-      if (a.category === 'player_of_the_series' || a.category === 'man_of_the_series') {
+      if (a.category === 'player_of_series' || a.category === 'player_of_the_series' || a.category === 'man_of_the_series') {
         manOfTheSeries = {
           playerId: pid,
           playerName: pname,
