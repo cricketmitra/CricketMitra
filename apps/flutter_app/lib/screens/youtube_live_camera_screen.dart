@@ -495,7 +495,7 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
       if (showCreditAfter) {
         _triggerCreditBanner(creditText, showSummaryAfter: showSummaryAfter);
       } else if (showSummaryAfter) {
-        _triggerSummaryCard(duration: const Duration(seconds: 10));
+        _triggerSummaryCard(duration: const Duration(seconds: 15));
       } else {
         _repushLastPayload();
       }
@@ -513,14 +513,14 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
       _activeCredit = '';
       if (mounted) setState(() => _creditBannerText = '');
       if (showSummaryAfter) {
-        _triggerSummaryCard(duration: const Duration(seconds: 10));
+        _triggerSummaryCard(duration: const Duration(seconds: 15));
       } else {
         _repushLastPayload();
       }
     });
   }
 
-  void _triggerSummaryCard({Duration duration = const Duration(seconds: 10)}) {
+  void _triggerSummaryCard({Duration duration = const Duration(seconds: 15)}) {
     _summaryHideTimer?.cancel();
     _summarySeq++;
     if (mounted) {
@@ -547,7 +547,7 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
       'credit': _activeCredit,
       'showSummary': _showSummaryCard && _activeFlash.isEmpty && _activeCredit.isEmpty,
       'summarySeq': _summarySeq,
-      'summaryDurationMs': 10000,
+      'summaryDurationMs': 15000,
     };
     _lastBurnPayload = next;
     _cameraChannel.invokeMethod('updateScoreboard', next).catchError((_) {});
@@ -766,10 +766,16 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
     _lastBurnFreeHit = _isFreeHit;
 
     const creditText = 'Designed & Developed by Muzaffar Iqbal Ishaati';
+    final completedTwoOverBlock = m.balls >= 12 ? (m.balls ~/ 12) : 0;
+    final twoOverKey = '${_innings}_$completedTwoOverBlock';
     final twoOversJustCompleted =
-        overJustCompleted && m.balls % 12 == 0 && _lastSummaryOverKey != '${_innings}_${m.balls}';
+        !isMatchCompleted &&
+        !isInnings1Complete &&
+        completedTwoOverBlock > 0 &&
+        _lastSummaryOverKey != twoOverKey &&
+        (m.balls % 12 == 0 || m.balls % 12 == 1 || (overJustCompleted && m.balls % 12 == 0));
     if (twoOversJustCompleted) {
-      _lastSummaryOverKey = '${_innings}_${m.balls}';
+      _lastSummaryOverKey = twoOverKey;
     }
     if (flash.isNotEmpty) {
       _triggerFlashAnimation(
@@ -782,6 +788,8 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
         creditText,
         showSummaryAfter: twoOversJustCompleted,
       );
+    } else if (twoOversJustCompleted) {
+      _triggerSummaryCard(duration: const Duration(seconds: 15));
     }
 
     final isPp = m.balls < (m.overs <= 10 ? 18 : 36);
@@ -874,6 +882,8 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
           ? '$_partnershipRuns ($_partnershipBalls)'
           : '',
       'showSummary': _showSummaryCard && _activeFlash.isEmpty && _activeCredit.isEmpty && !isMatchCompleted && !isInnings1Complete,
+      'summarySeq': _summarySeq,
+      'summaryDurationMs': 15000,
     };
     _lastBurnPayload = payload;
     try {
@@ -2365,7 +2375,7 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
                         setState(() => _showSummaryCard = false);
                         _repushLastPayload();
                       } else {
-                        _triggerSummaryCard(duration: const Duration(seconds: 10));
+                        _triggerSummaryCard(duration: const Duration(seconds: 15));
                       }
                     },
                   ),

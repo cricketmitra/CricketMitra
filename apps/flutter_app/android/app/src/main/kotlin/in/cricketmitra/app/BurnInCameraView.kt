@@ -10,6 +10,7 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
+import android.media.MediaRecorder
 import android.os.Handler
 import android.os.Looper
 import android.view.MotionEvent
@@ -17,6 +18,7 @@ import android.view.ScaleGestureDetector
 import android.view.SurfaceHolder
 import android.view.View
 import com.pedro.common.ConnectChecker
+import com.pedro.encoder.input.audio.CustomAudioEffect
 import com.pedro.encoder.input.gl.render.filters.SharpnessFilterRender
 import com.pedro.encoder.input.gl.render.filters.`object`.ImageObjectFilterRender
 import com.pedro.encoder.input.video.CameraHelper
@@ -32,6 +34,7 @@ import io.flutter.plugin.platform.PlatformViewFactory
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.math.tanh
 
 class BurnInCameraViewFactory(private val messenger: BinaryMessenger) :
     PlatformViewFactory(StandardMessageCodec.INSTANCE) {
@@ -766,7 +769,7 @@ class BurnInCameraView(
             return
         }
 
-        val summaryDurationMs = ((lastScoreArgs["summaryDurationMs"] as? Number)?.toLong() ?: 10000L).coerceIn(3000L, 15000L)
+        val summaryDurationMs = ((lastScoreArgs["summaryDurationMs"] as? Number)?.toLong() ?: 15000L).coerceIn(3000L, 20000L)
         val centerKey = if (flash.isNotEmpty()) "flash:$flash" else "summary:${lastScoreArgs["summarySeq"] ?: 0}"
         val nowMs = System.currentTimeMillis()
         if (centerKey != activeCenterKey) {
@@ -970,8 +973,8 @@ class BurnInCameraView(
                 color = iplGold; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); textAlign = Paint.Align.CENTER; letterSpacing = 0.08f
                 setShadowLayer(6f, 0f, 2f, Color.argb(180, 0, 0, 0))
             }
-            fitTextSize(hdrText, "MATCH SUMMARY  •  ${roundName.uppercase()}", hdr.width() - 40f, 22f, 14f)
-            canvas.drawText("MATCH SUMMARY  •  ${roundName.uppercase()}", w / 2f, hdr.centerY() + 8f, hdrText)
+            fitTextSize(hdrText, "2-OVER SUMMARY  •  ${roundName.uppercase()}", hdr.width() - 40f, 22f, 14f)
+            canvas.drawText("2-OVER SUMMARY  •  ${roundName.uppercase()}", w / 2f, hdr.centerY() + 8f, hdrText)
 
             // Teams & Big Score row
             val teamPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -993,37 +996,41 @@ class BurnInCameraView(
             canvas.drawLine(cardRect.left + 30f, cardRect.top + 140f, cardRect.right - 30f, cardRect.top + 140f, Paint().apply {
                 color = Color.argb(120, 255, 199, 0); strokeWidth = 2f
             })
+            // Subtle center divider between BATTING & BOWLING
+            canvas.drawLine(495f, cardRect.top + 154f, 495f, cardRect.bottom - 88f, Paint().apply {
+                color = Color.argb(95, 56, 189, 248); strokeWidth = 2f
+            })
 
             // Batters & Bowler Box
             val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = iplGold; textSize = 16f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); letterSpacing = 0.06f
+                color = iplGold; textSize = 17f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); letterSpacing = 0.08f
                 setShadowLayer(6f, 0f, 2f, Color.argb(180, 0, 0, 0))
             }
             val rowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.WHITE; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
                 setShadowLayer(6f, 0f, 2f, Color.argb(190, 0, 0, 0))
             }
-            canvas.drawText("ON CREASE", cardRect.left + 34f, cardRect.top + 174f, labelPaint)
+            canvas.drawText("BATTING", cardRect.left + 34f, cardRect.top + 174f, labelPaint)
             drawBatIcon(canvas, cardRect.left + 44f, cardRect.top + 206f, iplGold, -35f + 8f * sin(animFrame * 0.25f))
-            fitTextSize(rowPaint, strikerLine.ifEmpty { "BATTER UPDATING..." }, 420f, 24f, 15f)
+            fitTextSize(rowPaint, strikerLine.ifEmpty { "BATTER UPDATING..." }, 415f, 24f, 15f)
             canvas.drawText(strikerLine.ifEmpty { "BATTER UPDATING..." }, cardRect.left + 64f, cardRect.top + 212f, rowPaint)
 
             fitTextSize(rowPaint, nonStrikerLine.ifEmpty { "" }, 420f, 22f, 14f)
             rowPaint.color = cyanBright
             if (nonStrikerLine.isNotEmpty()) {
-                canvas.drawText(nonStrikerLine, cardRect.left + 34f, cardRect.top + 248f, rowPaint)
+                canvas.drawText(nonStrikerLine, cardRect.left + 34f, cardRect.top + 250f, rowPaint)
             }
 
-            // Right column: Current Bowler & Recent Balls
-            canvas.drawText("BOWLER", 520f, cardRect.top + 174f, labelPaint)
+            // Right column: Bowling figure & Recent Balls
+            canvas.drawText("BOWLING", 520f, cardRect.top + 174f, labelPaint)
             drawBallIcon(canvas, 530f, cardRect.top + 205f, 9f, (animFrame * 18f) % 360f)
             rowPaint.color = Color.WHITE
             fitTextSize(rowPaint, bowlerLine.ifEmpty { "BOWLER UPDATING..." }, 365f, 24f, 15f)
             canvas.drawText(bowlerLine.ifEmpty { "BOWLER UPDATING..." }, 548f, cardRect.top + 212f, rowPaint)
             if (recentBalls.isNotEmpty()) {
                 rowPaint.color = iplGold
-                fitTextSize(rowPaint, "OVER: $recentBalls", 370f, 20f, 13f)
-                canvas.drawText("OVER: $recentBalls", 520f, cardRect.top + 248f, rowPaint)
+                fitTextSize(rowPaint, "THIS OVER: $recentBalls", 370f, 20f, 13f)
+                canvas.drawText("THIS OVER: $recentBalls", 520f, cardRect.top + 250f, rowPaint)
             }
 
             // Bottom Partnership + Run Rate + Chase Strip (semi-transparent)
@@ -1163,13 +1170,52 @@ class BurnInCameraView(
                         activeResLabel = "480p 16:9"
                     }
 
-                    // Prioritize hardware NoiseSuppressor + EchoCanceler (NS+EC) so ground wind/crowd noise is removed cleanly
+                    // Attach broadcast loudness booster + soft-knee limiter so field audio & commentary are loud and crisp without clipping
+                    try {
+                        rtmpCamera2.setCustomAudioEffect(object : CustomAudioEffect() {
+                            override fun process(pcmBuffer: ByteArray): ByteArray {
+                                val gain = 2.6
+                                var i = 0
+                                val limit = pcmBuffer.size - 1
+                                while (i < limit) {
+                                    val lo = pcmBuffer[i].toInt() and 0xFF
+                                    val hi = pcmBuffer[i + 1].toInt()
+                                    val sample = ((hi shl 8) or lo).toShort().toDouble()
+                                    val boosted = tanh((sample / 32768.0) * gain) * 31500.0
+                                    val out = boosted.toInt().coerceIn(-32768, 32767)
+                                    pcmBuffer[i] = (out and 0xFF).toByte()
+                                    pcmBuffer[i + 1] = ((out ushr 8) and 0xFF).toByte()
+                                    i += 2
+                                }
+                                return pcmBuffer
+                            }
+                        })
+                    } catch (_: Exception) {
+                    }
+
+                    // Prefer CAMCORDER mic (tuned louder for outdoor video on Android) + hardware NoiseSuppressor & EchoCanceler
                     var audioOk = try {
-                        rtmpCamera2.prepareAudio(192000, 48000, true, true, true)
+                        rtmpCamera2.prepareAudio(MediaRecorder.AudioSource.CAMCORDER, 192000, 48000, true, true, true)
                     } catch (_: Exception) {
                         false
                     }
-                    activeAudioLabel = "48kHz Stereo • NS+EC"
+                    activeAudioLabel = "48kHz Stereo • Boost+NS"
+                    if (!audioOk) {
+                        audioOk = try {
+                            rtmpCamera2.prepareAudio(MediaRecorder.AudioSource.CAMCORDER, 160000, 48000, false, true, true)
+                        } catch (_: Exception) {
+                            false
+                        }
+                        activeAudioLabel = "48kHz Voice • Boost+NS"
+                    }
+                    if (!audioOk) {
+                        audioOk = try {
+                            rtmpCamera2.prepareAudio(192000, 48000, true, true, true)
+                        } catch (_: Exception) {
+                            false
+                        }
+                        activeAudioLabel = "48kHz Stereo • Boost+NS"
+                    }
                     if (!audioOk) {
                         // Many Android phones reject stereo+NS; try Mono ClearVoice 48kHz WITH hardware NS+EC before disabling NS
                         audioOk = try {
@@ -1177,7 +1223,7 @@ class BurnInCameraView(
                         } catch (_: Exception) {
                             false
                         }
-                        activeAudioLabel = "48kHz ClearVoice • NS+EC"
+                        activeAudioLabel = "48kHz ClearVoice • Boost"
                     }
                     if (!audioOk) {
                         audioOk = try {
@@ -1185,7 +1231,7 @@ class BurnInCameraView(
                         } catch (_: Exception) {
                             false
                         }
-                        activeAudioLabel = "48kHz Stereo 192k"
+                        activeAudioLabel = "48kHz Stereo • Boost"
                     }
                     if (!audioOk) {
                         audioOk = try {
@@ -1193,7 +1239,7 @@ class BurnInCameraView(
                         } catch (_: Exception) {
                             false
                         }
-                        activeAudioLabel = "44.1kHz Mono 128k"
+                        activeAudioLabel = "44.1kHz Mono • Boost"
                     }
 
                     if (videoOk && audioOk) {

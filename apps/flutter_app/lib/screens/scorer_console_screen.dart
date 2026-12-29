@@ -752,6 +752,207 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     return true;
   }
 
+  Map<String, dynamic>? _findBattingCardRow(String name) {
+    final target = name.trim().toLowerCase();
+    if (target.isEmpty) return null;
+    for (var i = _battingCard.length - 1; i >= 0; i--) {
+      final rowName = (_battingCard[i]['player_name'] ?? '').toString().trim().toLowerCase();
+      if (rowName == target) return _battingCard[i];
+    }
+    return null;
+  }
+
+  bool _isBatterDismissed(String name) {
+    final target = name.trim().toLowerCase();
+    if (target.isEmpty) return false;
+    return _dismissedBatters.any((e) => e.trim().toLowerCase() == target);
+  }
+
+  void _saveOutgoingBatterToCardIfNeeded(TextEditingController ctrl, {String? replacingWith}) {
+    final outName = ctrl.text.trim();
+    if (outName.isEmpty || _isPlaceholderPlayer(outName)) return;
+    if (replacingWith != null && outName.toLowerCase() == replacingWith.trim().toLowerCase()) return;
+    if (_isBatterDismissed(outName)) return;
+
+    final isStriker = ctrl == _strikerCtrl;
+    final runs = isStriker ? _strikerRuns : _nonStrikerRuns;
+    final balls = isStriker ? _strikerBalls : _nonStrikerBalls;
+    final fours = isStriker ? _strikerFours : _nonStrikerFours;
+    final sixes = isStriker ? _strikerSixes : _nonStrikerSixes;
+    if (runs == 0 && balls == 0 && fours == 0 && sixes == 0) return;
+
+    final existingIdx = _battingCard.lastIndexWhere(
+      (e) => (e['player_name'] ?? '').toString().trim().toLowerCase() == outName.toLowerCase(),
+    );
+    final row = {
+      'player_name': outName,
+      'runs': runs,
+      'balls': balls,
+      'fours': fours,
+      'sixes': sixes,
+      'dismissal': 'Retired Hurt',
+    };
+    if (existingIdx >= 0) {
+      _battingCard[existingIdx] = row;
+    } else {
+      _battingCard.add(row);
+    }
+  }
+
+  Future<bool> _showOutBatterGuardAndMaybeRestore(
+    String name, {
+    TextEditingController? targetCtrl,
+  }) async {
+    final row = _findBattingCardRow(name);
+    final r = (row?['runs'] as num?)?.toInt() ?? 0;
+    final b = (row?['balls'] as num?)?.toInt() ?? 0;
+    final dismissal = (row?['dismissal'] ?? 'Out').toString();
+    final wantRestore = await showDialog<bool>(
+      context: context,
+      builder: (dCtx) => AlertDialog(
+        title: Row(
+          children: [
+            const Icon(Icons.block_rounded, color: AppColors.danger, size: 22),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                '$name Already OUT',
+                style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
+              ),
+            ),
+          ],
+        ),
+        content: Text(
+          '"$name" is match mein pehle hi OUT ho chuke hain ($r runs, $b balls • $dismissal).\n\n'
+          'Out khiladi dobara batting ke liye nahi aa sakta.\n\n'
+          'Agar galti se OUT diya gaya tha, to neeche "Restore" par tap karein — unka purana score safe wapas aa jayega.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dCtx, false),
+            child: const Text('Close'),
+          ),
+          ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.emerald),
+            onPressed: () => Navigator.pop(dCtx, true),
+            icon: const Icon(Icons.restore_rounded, size: 18),
+            label: const Text('Restore'),
+          ),
+        ],
+      ),
+    );
+    if (wantRestore != true || !mounted) return false;
+
+    final confirmed = await showConfirmDialog(
+      context,
+      title: 'Confirm Restore "$name"?',
+      message: 'Kya aap sure hain? "$name" ko OUT list se hata kar $r ($b) ke purane record ke saath wapas crease par laya jayega.',
+      confirmLabel: 'Yes, Restore',
+    );
+    if (!confirmed || !mounted) return false;
+
+    HapticFeedback.heavyImpact();
+    final ctrl = targetCtrl ?? _strikerCtrl;
+    setState(() {
+      _saveOutgoingBatterToCardIfNeeded(ctrl, replacingWith: name);
+      _dismissedBatters.removeWhere((e) => e.trim().toLowerCase() == name.trim().toLowerCase());
+      final idx = _battingCard.lastIndexWhere(
+        (e) => (e['player_name'] ?? '').toString().trim().toLowerCase() == name.trim().toLowerCase(),
+      );
+      int restoredRuns = r;
+      int restoredBalls = b;
+      int restoredFours = (row?['fours'] as num?)?.toInt() ?? 0;
+      int restoredSixes = (row?['sixes'] as num?)?.toInt() ?? 0;
+      if (idx >= 0) {
+        final removed = _battingCard.removeAt(idx);
+        restoredRuns = (removed['runs'] as num?)?.toInt() ?? restoredRuns;
+        restoredBalls = (removed['balls'] as num?)?.toInt() ?? restoredBalls;
+        restoredFours = (removed['fours'] as num?)?.toInt() ?? restoredFours;
+        restoredSixes = (removed['sixes'] as num?)?.toInt() ?? restoredSixes;
+      }
+      if (_wickets > 0) _wickets--;
+      ctrl.text = name;
+      if (ctrl == _strikerCtrl) {
+        _strikerRuns = restoredRuns;
+        _strikerBalls = restoredBalls;
+        _strikerFours = restoredFours;
+        _strikerSixes = restoredSixes;
+      } else {
+        _nonStrikerRuns = restoredRuns;
+        _nonStrikerBalls = restoredBalls;
+        _nonStrikerFours = restoredFours;
+        _nonStrikerSixes = restoredSixes;
+      }
+      _needsNewBatter = false;
+    });
+    await _syncCurrent();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('"$name" restored with $r ($b) safely!')),
+      );
+    }
+    return true;
+  }
+
+  Future<void> _selectBatterIntoSlot(TextEditingController ctrl, String name) async {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty || _isPlaceholderPlayer(trimmed)) return;
+    final otherBatter = ctrl == _strikerCtrl ? _nonStrikerCtrl.text.trim() : _strikerCtrl.text.trim();
+    if (!_isPlaceholderPlayer(otherBatter) && trimmed.toLowerCase() == otherBatter.toLowerCase()) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Striker and Non-Striker cannot be the same player.')),
+      );
+      return;
+    }
+    if (_isBatterDismissed(trimmed)) {
+      await _showOutBatterGuardAndMaybeRestore(trimmed, targetCtrl: ctrl);
+      return;
+    }
+
+    int nextRuns = 0;
+    int nextBalls = 0;
+    int nextFours = 0;
+    int nextSixes = 0;
+    bool resumedRetired = false;
+
+    setState(() {
+      _saveOutgoingBatterToCardIfNeeded(ctrl, replacingWith: trimmed);
+      final retIdx = _battingCard.lastIndexWhere(
+        (e) => (e['player_name'] ?? '').toString().trim().toLowerCase() == trimmed.toLowerCase(),
+      );
+      if (retIdx >= 0) {
+        final prev = _battingCard.removeAt(retIdx);
+        nextRuns = (prev['runs'] as num?)?.toInt() ?? 0;
+        nextBalls = (prev['balls'] as num?)?.toInt() ?? 0;
+        nextFours = (prev['fours'] as num?)?.toInt() ?? 0;
+        nextSixes = (prev['sixes'] as num?)?.toInt() ?? 0;
+        resumedRetired = true;
+      }
+      ctrl.text = trimmed;
+      _needsNewBatter = false;
+      if (ctrl == _strikerCtrl) {
+        _strikerRuns = nextRuns;
+        _strikerBalls = nextBalls;
+        _strikerFours = nextFours;
+        _strikerSixes = nextSixes;
+      } else if (ctrl == _nonStrikerCtrl) {
+        _nonStrikerRuns = nextRuns;
+        _nonStrikerBalls = nextBalls;
+        _nonStrikerFours = nextFours;
+        _nonStrikerSixes = nextSixes;
+      }
+    });
+    if (resumedRetired && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('"$trimmed" resumed batting with saved score $nextRuns ($nextBalls)!')),
+      );
+    }
+    await _syncCurrent();
+    if (_needsNewBowler && mounted) {
+      _showOverCompleteBowlerPrompt();
+    }
+  }
+
   Future<void> _promptManualPlayerName(
     TextEditingController ctrl,
     String title, {
@@ -783,11 +984,19 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
             child: const Text('Cancel'),
           ),
           ElevatedButton(
-            onPressed: () {
+            onPressed: () async {
               final entered = entryCtrl.text.trim();
               if (_isPlaceholderPlayer(entered)) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(content: Text('Please enter a valid player name.')),
+                );
+                return;
+              }
+              if (!isBowler && _isBatterDismissed(entered)) {
+                Navigator.pop(ctx);
+                await _showOutBatterGuardAndMaybeRestore(
+                  entered,
+                  targetCtrl: updateCreaseStats ? ctrl : null,
                 );
                 return;
               }
@@ -814,27 +1023,10 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
               }
               if (isBowler) {
                 _selectBowler(entered);
+              } else if (updateCreaseStats) {
+                await _selectBatterIntoSlot(ctrl, entered);
               } else {
-                setState(() {
-                  ctrl.text = entered;
-                  if (updateCreaseStats) {
-                    _needsNewBatter = false;
-                    if (ctrl == _strikerCtrl) {
-                      _strikerRuns = 0;
-                      _strikerBalls = 0;
-                      _strikerFours = 0;
-                      _strikerSixes = 0;
-                    } else if (ctrl == _nonStrikerCtrl) {
-                      _nonStrikerRuns = 0;
-                      _nonStrikerBalls = 0;
-                      _nonStrikerFours = 0;
-                      _nonStrikerSixes = 0;
-                    }
-                  }
-                });
-                if (updateCreaseStats && _needsNewBowler && mounted) {
-                  _showOverCompleteBowlerPrompt();
-                }
+                setState(() => ctrl.text = entered);
               }
             },
             child: const Text('Add & Select'),
@@ -857,15 +1049,23 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
         ? _matchSquadNames()
         : (isBowler ? _teamSquadNames(bowlingTeam) : _teamSquadNames(battingTeam));
     if (isBatter) {
-      final dismissedLower = _dismissedBatters.map((e) => e.trim().toLowerCase()).toSet();
       final otherLower = otherBatter.trim().toLowerCase();
       final currentLower = ctrl.text.trim().toLowerCase();
       names = names
           .where((n) {
             final nl = n.trim().toLowerCase();
-            return !dismissedLower.contains(nl) && nl != otherLower && nl != currentLower;
+            return nl != otherLower && nl != currentLower;
           })
           .toList();
+      // Keep available & retired batters at the top, already-OUT batters below
+      names.sort((a, b) {
+        final aOut = _isBatterDismissed(a) ? 1 : 0;
+        final bOut = _isBatterDismissed(b) ? 1 : 0;
+        if (aOut != bOut) return aOut.compareTo(bOut);
+        final aRet = _findBattingCardRow(a) != null && aOut == 0 ? 0 : 1;
+        final bRet = _findBattingCardRow(b) != null && bOut == 0 ? 0 : 1;
+        return aRet.compareTo(bRet);
+      });
     } else if (isBowler && _active != null) {
       final batLower = _teamSquadNames(battingTeam).map((e) => e.trim().toLowerCase()).toSet();
       final onlyBowlers = names.where((n) => !batLower.contains(n.trim().toLowerCase())).toList();
@@ -923,6 +1123,9 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                         ? {'balls': _bowlerBalls, 'runs': _bowlerRuns, 'wickets': _bowlerWickets}
                         : _bowlerStats[n])
                     : null;
+                final isOutBatter = isBatter && _isBatterDismissed(n);
+                final savedBatRow = isBatter ? _findBattingCardRow(n) : null;
+                final isRetiredBatter = isBatter && !isOutBatter && savedBatRow != null;
                 final isLastBowler = isBowler &&
                     _lastCompletedOverBowler != null &&
                     n.toLowerCase() == _lastCompletedOverBowler!.toLowerCase() &&
@@ -930,27 +1133,54 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                 final maxPerBowler = _effectiveMaxOversPerBowler;
                 final bowledOvers = (bStat?['balls'] ?? 0) ~/ 6;
                 final maxReached = isBowler && bowledOvers >= maxPerBowler;
-                final statusColor = isLastBowler
+                final statusColor = isOutBatter || isLastBowler
                     ? AppColors.danger
-                    : (maxReached ? AppColors.warning : AppColors.emerald);
-                final bSub = bStat != null
-                    ? '${_formatOvers(bStat['balls'] ?? 0)} Ov • ${bStat['runs'] ?? 0} R • ${bStat['wickets'] ?? 0} W${isLastBowler ? ' • Bowled Last Over (1-over gap required)' : ''}${maxReached && !isLastBowler ? ' • Quota Full ($bowledOvers/$maxPerBowler Ov)' : ''}'
-                    : (isLastBowler ? 'Bowled Last Over (1-over gap required)' : null);
+                    : (isRetiredBatter || maxReached ? AppColors.warning : AppColors.emerald);
+                final String? bSub;
+                if (isBowler) {
+                  bSub = bStat != null
+                      ? '${_formatOvers(bStat['balls'] ?? 0)} Ov • ${bStat['runs'] ?? 0} R • ${bStat['wickets'] ?? 0} W${isLastBowler ? ' • Bowled Last Over (1-over gap required)' : ''}${maxReached && !isLastBowler ? ' • Quota Full ($bowledOvers/$maxPerBowler Ov)' : ''}'
+                      : (isLastBowler ? 'Bowled Last Over (1-over gap required)' : null);
+                } else if (isOutBatter) {
+                  final r = (savedBatRow?['runs'] as num?)?.toInt() ?? 0;
+                  final b = (savedBatRow?['balls'] as num?)?.toInt() ?? 0;
+                  final d = (savedBatRow?['dismissal'] ?? 'Out').toString();
+                  bSub = 'OUT • $r ($b) • $d — Tap to Restore';
+                } else if (isRetiredBatter) {
+                  final r = (savedBatRow['runs'] as num?)?.toInt() ?? 0;
+                  final b = (savedBatRow['balls'] as num?)?.toInt() ?? 0;
+                  bSub = 'Retired Hurt • $r ($b) — Tap to Resume';
+                } else {
+                  bSub = null;
+                }
                 return ListTile(
                   dense: true,
                   leading: Icon(
-                    isBowler ? Icons.sports_baseball_outlined : Icons.person_outline,
+                    isBowler
+                        ? Icons.sports_baseball_outlined
+                        : (isOutBatter
+                            ? Icons.block_rounded
+                            : (isRetiredBatter ? Icons.healing_rounded : Icons.person_outline)),
                     color: statusColor,
                   ),
                   title: Text(
                     n,
                     style: TextStyle(
                       fontWeight: FontWeight.w700,
-                      color: isLastBowler ? AppColors.textMuted : null,
+                      color: (isLastBowler || isOutBatter) ? AppColors.textMuted : null,
+                      decoration: isOutBatter ? TextDecoration.lineThrough : null,
                     ),
                   ),
                   subtitle: bSub != null ? Text(bSub, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: statusColor)) : null,
+                  trailing: isOutBatter
+                      ? const Icon(Icons.restore_rounded, size: 18, color: AppColors.emerald)
+                      : null,
                   onTap: () async {
+                    if (isOutBatter) {
+                      Navigator.pop(ctx);
+                      await _showOutBatterGuardAndMaybeRestore(n, targetCtrl: ctrl);
+                      return;
+                    }
                     if (isLastBowler) {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(content: Text('$n bowled the last over. A 1-over gap is required — select a different bowler.')),
@@ -985,27 +1215,10 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                     if (ctx.mounted) Navigator.pop(ctx);
                     if (isBowler) {
                       _selectBowler(n, allowOverQuota: allowOverQuota);
+                    } else if (isBatter) {
+                      await _selectBatterIntoSlot(ctrl, n);
                     } else {
-                      setState(() {
-                        ctrl.text = n;
-                        if (isBatter) {
-                          _needsNewBatter = false;
-                          if (ctrl == _strikerCtrl) {
-                            _strikerRuns = 0;
-                            _strikerBalls = 0;
-                            _strikerFours = 0;
-                            _strikerSixes = 0;
-                          } else if (ctrl == _nonStrikerCtrl) {
-                            _nonStrikerRuns = 0;
-                            _nonStrikerBalls = 0;
-                            _nonStrikerFours = 0;
-                            _nonStrikerSixes = 0;
-                          }
-                        }
-                      });
-                      if (isBatter && _needsNewBowler && mounted) {
-                        _showOverCompleteBowlerPrompt();
-                      }
+                      setState(() => ctrl.text = n);
                     }
                   },
                 );
@@ -2455,11 +2668,15 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
           child: ListView(
             shrinkWrap: true,
             children: _dismissedBatters.map((name) {
+              final row = _findBattingCardRow(name);
+              final r = (row?['runs'] as num?)?.toInt() ?? 0;
+              final b = (row?['balls'] as num?)?.toInt() ?? 0;
+              final d = (row?['dismissal'] ?? 'Out').toString();
               return ListTile(
                 dense: true,
                 leading: const Icon(Icons.restore_rounded, color: AppColors.emerald),
                 title: Text(name, style: const TextStyle(fontWeight: FontWeight.w800)),
-                subtitle: const Text('Tap to restore without resetting match', style: TextStyle(fontSize: 11)),
+                subtitle: Text('$r ($b) • $d — Tap to restore safely', style: const TextStyle(fontSize: 11)),
                 onTap: () => Navigator.pop(ctx, name),
               );
             }).toList(),
@@ -2474,12 +2691,13 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     final confirmed = await showConfirmDialog(
       context,
       title: 'Restore "$picked"?',
-      message: 'Isse "$picked" ko out list se hata kar dobara batting par laya ja sakta hai. Match ka baaki record safe rahega.',
+      message: 'Isse "$picked" ko out list se hata kar unke purane record ke saath dobara batting par laya ja sakta hai. Match ka baaki record safe rahega.',
       confirmLabel: 'Yes, Restore',
     );
     if (!confirmed || !mounted) return;
     HapticFeedback.heavyImpact();
     setState(() {
+      _saveOutgoingBatterToCardIfNeeded(_strikerCtrl, replacingWith: picked);
       _dismissedBatters.removeWhere((e) => e.toLowerCase() == picked.toLowerCase());
       final idx = _battingCard.lastIndexWhere((e) => (e['player_name'] ?? '').toString().toLowerCase() == picked.toLowerCase());
       int restoredRuns = 0;
@@ -3195,27 +3413,51 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                       setState(() {
                         if (outName.isNotEmpty && !_isPlaceholderPlayer(outName)) {
                           _dismissedBatters.add(outName);
-                          _battingCard.add({
+                          final outRow = {
                             'player_name': outName,
                             'runs': outRunsBefore,
                             'balls': outBallsBefore,
                             'fours': outFoursBefore,
                             'sixes': outSixesBefore,
                             'dismissal': wicketType,
-                          });
+                          };
+                          final existingOutIdx = _battingCard.lastIndexWhere(
+                            (e) => (e['player_name'] ?? '').toString().trim().toLowerCase() == outName.toLowerCase(),
+                          );
+                          if (existingOutIdx >= 0) {
+                            _battingCard[existingOutIdx] = outRow;
+                          } else {
+                            _battingCard.add(outRow);
+                          }
+                        }
+                        int nextRuns = 0;
+                        int nextBalls = 0;
+                        int nextFours = 0;
+                        int nextSixes = 0;
+                        if (newName.isNotEmpty) {
+                          final retIdx = _battingCard.lastIndexWhere(
+                            (e) => (e['player_name'] ?? '').toString().trim().toLowerCase() == newName.toLowerCase(),
+                          );
+                          if (retIdx >= 0) {
+                            final prev = _battingCard.removeAt(retIdx);
+                            nextRuns = (prev['runs'] as num?)?.toInt() ?? 0;
+                            nextBalls = (prev['balls'] as num?)?.toInt() ?? 0;
+                            nextFours = (prev['fours'] as num?)?.toInt() ?? 0;
+                            nextSixes = (prev['sixes'] as num?)?.toInt() ?? 0;
+                          }
                         }
                         if (outTarget == 'striker') {
                           _strikerCtrl.text = newName;
-                          _strikerRuns = 0;
-                          _strikerBalls = 0;
-                          _strikerFours = 0;
-                          _strikerSixes = 0;
+                          _strikerRuns = nextRuns;
+                          _strikerBalls = nextBalls;
+                          _strikerFours = nextFours;
+                          _strikerSixes = nextSixes;
                         } else {
                           _nonStrikerCtrl.text = newName;
-                          _nonStrikerRuns = 0;
-                          _nonStrikerBalls = 0;
-                          _nonStrikerFours = 0;
-                          _nonStrikerSixes = 0;
+                          _nonStrikerRuns = nextRuns;
+                          _nonStrikerBalls = nextBalls;
+                          _nonStrikerFours = nextFours;
+                          _nonStrikerSixes = nextSixes;
                         }
                         if (newName.isEmpty && !inningsEnded) {
                           _needsNewBatter = true;
