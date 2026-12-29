@@ -28,7 +28,7 @@ export async function GET(req: Request) {
     const nowIso = new Date().toISOString();
     const soonIso = new Date(Date.now() + 60 * 60 * 1000).toISOString();
     const res = await fetch(
-      `${cfg.url}/rest/v1/matches?status=eq.upcoming&match_date=gte.${encodeURIComponent(
+      `${cfg.url}/rest/v1/matches?status=eq.scheduled&match_date=gte.${encodeURIComponent(
         nowIso
       )}&match_date=lte.${encodeURIComponent(soonIso)}&select=id&limit=1`,
       { headers: adminHeaders(cfg), cache: 'no-store' }

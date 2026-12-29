@@ -236,7 +236,7 @@ export async function authorizeRequest(
 }
 
 export async function isAdminOrServerSecretVerified(req: Request): Promise<boolean> {
-  if (hasValidServerSecret(req, ['ADMIN_API_SECRET', 'CRON_SECRET'])) return true;
+  if (hasValidServerSecret(req, ['ADMIN_API_SECRET'])) return true;
   const auth = await authorizeRequest(req, { roles: ['admin'] });
   return 'session' in auth;
 }

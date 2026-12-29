@@ -29,7 +29,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug } = await params;
   const match = await getMatchById(slug);
-  if (!match) return { title: 'Live Match | CricketMitra' };
+  if (!match) return { title: 'Match Scorecard' };
   const snapshot = await getScoreSnapshot(match.id);
   let streamUrl =
     (match as any)?.youtube_live_url ||
@@ -47,7 +47,12 @@ export async function generateMetadata({
       streamUrl = (streamRow as any).value.url;
     }
   }
-  const title = `${match.team_a_name} vs ${match.team_b_name} — ${snapshot.total_runs}/${snapshot.total_wickets} (${snapshot.overs_formatted} ov)`;
+  const hasScore = Number(snapshot.total_runs || 0) > 0 || Number(snapshot.total_wickets || 0) > 0 || Number(snapshot.legal_balls || 0) > 0;
+  const isDone = String(match.status || snapshot.status || '').toLowerCase() === 'completed';
+  const titleSuffix = isDone
+    ? (match.win_margin ? String(match.win_margin) : 'Final Result')
+    : (hasScore ? `${snapshot.total_runs}/${snapshot.total_wickets} (${snapshot.overs_formatted} ov)` : `${match.round_name || 'Match'} Scorecard`);
+  const title = `${match.team_a_name} vs ${match.team_b_name} — ${titleSuffix}`;
   const description = `${match.match_type} (${match.overs} Overs) at ${match.venue} • Live Scorecard on CricketMitra`;
   let posterImg = '';
   if (match.tournament_id && isSupabaseConfigured && supabase) {
@@ -64,6 +69,7 @@ export async function generateMetadata({
   return {
     title,
     description,
+    alternates: { canonical: `/match/${slug}` },
     openGraph: { title, description, type: 'article', ...(images ? { images } : {}) },
     twitter: { card: 'summary_large_image', title, description, ...(posterImg ? { images: [posterImg] } : {}) },
   };
@@ -85,8 +91,19 @@ export default async function MatchDetailPage({
     getScoreSnapshot(match.id),
     getConfirmedTournamentAwards(match.tournament_id),
   ]);
-  const roundLower = String(match.round_name || '').toLowerCase();
-  const isFinalMatch = roundLower.includes('final') && !roundLower.includes('semi') && !roundLower.includes('quarter');
+  const roundLower = String(match.round_name || '').toLowerCase().trim();
+  const isFinalMatch = /(grand\s*final|^final$|^final\s*match$|^finale$)/i.test(roundLower) && !roundLower.includes('semi') && !roundLower.includes('quarter');
+  const rawStatus = String(match.status || snapshot.status || 'scheduled').toLowerCase();
+  const isMatchLive = ['in_progress', 'live', 'innings_break', 'super_over', 'toss'].includes(rawStatus);
+  const statusBadgeText =
+    rawStatus === 'in_progress' || rawStatus === 'live'
+      ? 'LIVE'
+      : rawStatus.replace(/_/g, ' ').toUpperCase();
+  const statusBadgeClass = isMatchLive
+    ? 'bg-red-600 text-white'
+    : rawStatus === 'completed'
+    ? 'bg-emerald-700 text-white'
+    : 'bg-slate-600 text-white';
   const confirmedMotm = tournamentAwards.motmByMatchId[match.id];
   const officialMotmName = String(
     confirmedMotm?.playerName || (match as any)?.player_of_the_match_name || ''
@@ -123,13 +140,13 @@ export default async function MatchDetailPage({
           </Link>
 
           <div className="flex items-center gap-2">
-            <LiveMatchAutoRefresh isLive={snapshot.status === 'in_progress'} matchId={match.id} />
+            <LiveMatchAutoRefresh isLive={isMatchLive} matchId={match.id} />
             <MatchShareButton
               matchId={match.id}
               teamA={match.team_a_name}
               teamB={match.team_b_name}
               scoreSummary={`${snapshot.total_runs}/${snapshot.total_wickets} (${snapshot.overs_formatted} ov)`}
-              statusLabel={snapshot.status === 'in_progress' ? 'LIVE' : snapshot.status.toUpperCase()}
+              statusLabel={statusBadgeText}
               venue={match.venue}
             />
           </div>
@@ -160,12 +177,12 @@ export default async function MatchDetailPage({
         <div className="cm-card p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
             <div className="flex items-center gap-2">
-              <span className="text-xs font-black text-white bg-red-600 px-2 py-0.5 rounded-full flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>
-                {snapshot.status === 'in_progress' ? 'LIVE' : snapshot.status.toUpperCase()}
+              <span className={`text-xs font-black px-2 py-0.5 rounded-full flex items-center gap-1 ${statusBadgeClass}`}>
+                {isMatchLive && <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>}
+                {statusBadgeText}
               </span>
               <span className="text-xs text-slate-500 font-semibold">
-                {match.round_name || 'Match 3'} • {match.match_type} ({match.overs} Overs)
+                {match.round_name || 'Match'} • {match.match_type} ({match.overs} Overs)
               </span>
             </div>
             <a
@@ -327,7 +344,7 @@ export default async function MatchDetailPage({
               <div className="text-[10px] font-black uppercase text-slate-500">Run Rate &amp; Projection</div>
               <div className="text-sm font-black text-[#102D24] mt-0.5">
                 CRR: {Number(snapshot.current_run_rate || 0).toFixed(2)}
-                {!snapshot.target_runs && (
+                {!snapshot.target_runs && isMatchLive && (
                   <span className="text-xs font-bold text-[#16A36A] ml-2">
                     • Proj: {Math.round(Number(snapshot.current_run_rate || 0) * (match.overs || 10))}
                   </span>
@@ -349,7 +366,7 @@ export default async function MatchDetailPage({
           </div>
 
           {/* Target Equation */}
-          {snapshot.target_runs && snapshot.runs_needed !== undefined && (
+          {rawStatus !== 'completed' && snapshot.target_runs && snapshot.runs_needed !== undefined && Number(snapshot.runs_needed) > 0 && (
             <div className="bg-emerald-50 border border-emerald-300 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm">
               <div className="flex items-center gap-2 font-black text-[#102D24]">
                 <Zap size={18} className="text-[#16A36A]" />
@@ -371,7 +388,10 @@ export default async function MatchDetailPage({
           <div className="pt-2 flex items-center justify-between text-xs text-slate-600 border-t border-slate-100">
             <span className="font-bold">Ball-by-Ball Reel:</span>
             <div className="flex items-center gap-1.5 flex-wrap">
-              {(Array.isArray(snapshot.recent_balls) ? snapshot.recent_balls : []).map((b, i) => (
+              {(Array.isArray(snapshot.recent_balls) ? snapshot.recent_balls : []).map((rawBall, i) => {
+                const b = String(rawBall ?? '');
+                const bLow = b.toLowerCase();
+                return (
                 <span
                   key={i}
                   className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-black ${
@@ -381,14 +401,15 @@ export default async function MatchDetailPage({
                       ? 'bg-purple-600 text-white'
                       : b === '4'
                       ? 'bg-blue-600 text-white'
-                      : b.includes('wd') || b.includes('nb')
+                      : bLow.includes('wd') || bLow.includes('nb')
                       ? 'bg-amber-100 text-amber-900 border border-amber-300'
                       : 'bg-slate-200 text-slate-700'
                   }`}
                 >
                   {b}
                 </span>
-              ))}
+                );
+              })}
             </div>
           </div>
         </div>

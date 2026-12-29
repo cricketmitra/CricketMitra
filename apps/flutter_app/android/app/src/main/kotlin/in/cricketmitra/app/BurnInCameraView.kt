@@ -251,9 +251,11 @@ class BurnInCameraView(
         previewStarted = false
         stopAnimLoop()
         try {
-            if (rtmpCamera2.isStreaming) rtmpCamera2.stopStream()
-            rtmpCamera2.stopPreview()
-            BroadcastForegroundService.stop(context)
+            // Keep RTMP stream and BroadcastForegroundService alive when app backgrounds
+            // or screen locks; explicit stopStream() / onDisconnect() handles teardown.
+            if (!rtmpCamera2.isStreaming) {
+                rtmpCamera2.stopPreview()
+            }
         } catch (_: Exception) {
         }
     }
@@ -1357,48 +1359,54 @@ class BurnInCameraView(
                     }
 
                     // Clean broadcast voice processor:
-                    // 1) 2-pole cascaded ~180Hz HPF removes outdoor wind roar & mic bumps
+                    // 1) 2-pole cascaded ~180Hz HPF removes outdoor wind roar & mic bumps (independent L/R state)
                     // 2) Gentle ~10kHz LPF tames sharp hiss/static
                     // 3) RMS noise gate attenuates background wind/crowd murmur during pauses (prevents noise pumping)
                     // 4) Gentle RMS auto-gain (max 1.65x) keeps voice clear & steady with clean headroom
+                    var preparedSampleRate = 48000
+                    var preparedStereo = true
                     try {
                         rtmpCamera2.setCustomAudioEffect(object : CustomAudioEffect() {
-                            private var hp1PrevIn = 0.0
-                            private var hp1PrevOut = 0.0
-                            private var hp2PrevIn = 0.0
-                            private var hp2PrevOut = 0.0
-                            private var lpPrevOut = 0.0
+                            private val hp1PrevIn = DoubleArray(2)
+                            private val hp1PrevOut = DoubleArray(2)
+                            private val hp2PrevIn = DoubleArray(2)
+                            private val hp2PrevOut = DoubleArray(2)
+                            private val lpPrevOut = DoubleArray(2)
                             private var currentGain = 1.15
 
                             override fun process(pcmBuffer: ByteArray): ByteArray {
                                 val limit = pcmBuffer.size - 1
                                 if (limit <= 0) return pcmBuffer
                                 val sampleCount = (limit + 1) / 2
-                                val hpAlpha = 0.976 // ~180Hz @ 48kHz
-                                val lpAlpha = 0.58  // ~10kHz gentle de-hiss
+                                val chCount = if (preparedStereo) 2 else 1
+                                // Exact 1-pole RC alphas derived from active sample rate
+                                val hpAlpha = if (preparedSampleRate <= 44100) 0.974 else 0.976
+                                val lpAlpha = if (preparedSampleRate <= 44100) 0.61 else 0.58
                                 val gateThresholdRms = 520.0
                                 val targetRms = 4200.0
 
-                                // Pass 1: clean wind rumble + hiss and measure block RMS energy
+                                // Pass 1: clean wind rumble + hiss per channel and measure block RMS energy
                                 var sumSq = 0.0
                                 var peak = 0.0
+                                var sampleIdx = 0
                                 var i = 0
                                 while (i < limit) {
+                                    val ch = sampleIdx % chCount
                                     val lo = pcmBuffer[i].toInt() and 0xFF
                                     val hi = pcmBuffer[i + 1].toInt()
                                     val raw = ((hi shl 8) or lo).toShort().toDouble()
 
-                                    // 2-pole cascaded HPF
-                                    val h1 = hpAlpha * (hp1PrevOut + raw - hp1PrevIn)
-                                    hp1PrevIn = raw
-                                    hp1PrevOut = h1
-                                    val h2 = hpAlpha * (hp2PrevOut + h1 - hp2PrevIn)
-                                    hp2PrevIn = h1
-                                    hp2PrevOut = h2
+                                    // 2-pole cascaded HPF (per-channel state eliminates L/R crosstalk)
+                                    val h1 = hpAlpha * (hp1PrevOut[ch] + raw - hp1PrevIn[ch])
+                                    hp1PrevIn[ch] = raw
+                                    hp1PrevOut[ch] = h1
+                                    val h2 = hpAlpha * (hp2PrevOut[ch] + h1 - hp2PrevIn[ch])
+                                    hp2PrevIn[ch] = h1
+                                    hp2PrevOut[ch] = h2
 
                                     // Gentle de-hiss LPF
-                                    val clean = lpPrevOut + lpAlpha * (h2 - lpPrevOut)
-                                    lpPrevOut = clean
+                                    val clean = lpPrevOut[ch] + lpAlpha * (h2 - lpPrevOut[ch])
+                                    lpPrevOut[ch] = clean
 
                                     val s = clean.toInt().coerceIn(-32768, 32767)
                                     pcmBuffer[i] = (s and 0xFF).toByte()
@@ -1406,11 +1414,11 @@ class BurnInCameraView(
                                     sumSq += clean * clean
                                     val a = kotlin.math.abs(clean)
                                     if (a > peak) peak = a
+                                    sampleIdx += 1
                                     i += 2
                                 }
 
                                 val rms = kotlin.math.sqrt(sumSq / sampleCount.coerceAtLeast(1))
-                                // Noise gate / downward expander: quiet background noise drops cleanly instead of getting boosted
                                 val desiredGain = when {
                                     rms < gateThresholdRms -> {
                                         val ratio = (rms / gateThresholdRms).coerceIn(0.0, 1.0)
@@ -1418,7 +1426,6 @@ class BurnInCameraView(
                                     }
                                     else -> (targetRms / rms).coerceIn(0.75, 1.65)
                                 }
-                                // Fast attack on loud speech/cheers, smooth release so background never pumps
                                 val alpha = if (desiredGain < currentGain) 0.30 else 0.06
                                 currentGain += (desiredGain - currentGain) * alpha
 
@@ -1447,6 +1454,8 @@ class BurnInCameraView(
                     }
 
                     // Prefer MIC (less wind/ambient pickup than CAMCORDER) with NoiseSuppressor ON and EchoCanceler OFF
+                    preparedSampleRate = 48000
+                    preparedStereo = true
                     var audioOk = try {
                         rtmpCamera2.prepareAudio(MediaRecorder.AudioSource.MIC, 192000, 48000, true, false, true)
                     } catch (_: Exception) {
@@ -1454,6 +1463,7 @@ class BurnInCameraView(
                     }
                     activeAudioLabel = "48kHz Stereo • CleanVoice"
                     if (!audioOk) {
+                        preparedStereo = false
                         audioOk = try {
                             rtmpCamera2.prepareAudio(MediaRecorder.AudioSource.MIC, 160000, 48000, false, false, true)
                         } catch (_: Exception) {
@@ -1462,6 +1472,7 @@ class BurnInCameraView(
                         activeAudioLabel = "48kHz Mono • CleanVoice"
                     }
                     if (!audioOk) {
+                        preparedStereo = false
                         audioOk = try {
                             rtmpCamera2.prepareAudio(MediaRecorder.AudioSource.DEFAULT, 160000, 48000, false, false, true)
                         } catch (_: Exception) {
@@ -1470,6 +1481,7 @@ class BurnInCameraView(
                         activeAudioLabel = "48kHz Voice • NS"
                     }
                     if (!audioOk) {
+                        preparedStereo = false
                         audioOk = try {
                             rtmpCamera2.prepareAudio(MediaRecorder.AudioSource.CAMCORDER, 160000, 48000, false, false, true)
                         } catch (_: Exception) {
@@ -1478,6 +1490,7 @@ class BurnInCameraView(
                         activeAudioLabel = "48kHz Cam • CleanVoice"
                     }
                     if (!audioOk) {
+                        preparedStereo = true
                         audioOk = try {
                             rtmpCamera2.prepareAudio(192000, 48000, true, false, false)
                         } catch (_: Exception) {
@@ -1486,6 +1499,8 @@ class BurnInCameraView(
                         activeAudioLabel = "48kHz Stereo • Clean"
                     }
                     if (!audioOk) {
+                        preparedStereo = false
+                        preparedSampleRate = 44100
                         audioOk = try {
                             rtmpCamera2.prepareAudio(128000, 44100, false, false, false)
                         } catch (_: Exception) {
@@ -1495,6 +1510,7 @@ class BurnInCameraView(
                     }
 
                     if (videoOk && audioOk) {
+                        streamPaused = false
                         val fullUrl = if (rtmpUrl.endsWith("/")) "$rtmpUrl$streamKey" else "$rtmpUrl/$streamKey"
                         try {
                             BroadcastForegroundService.start(context, (lastScoreArgs["teams"] as? String) ?: "CricketMitra Live")
@@ -1517,6 +1533,10 @@ class BurnInCameraView(
                         result.error("PREPARE_FAILED", "Could not prepare video/audio encoder (video=$videoOk, audio=$audioOk). Check camera/mic permissions.", null)
                     }
                 } catch (e: Exception) {
+                    try {
+                        BroadcastForegroundService.stop(context)
+                    } catch (_: Exception) {
+                    }
                     result.error("STREAM_ERROR", e.message ?: "Live stream failed to start safely.", null)
                 }
             }
@@ -1539,6 +1559,8 @@ class BurnInCameraView(
                 result.success(true)
             }
             "stopStream" -> {
+                streamPaused = false
+                lanternOn = false
                 try {
                     if (rtmpCamera2.isStreaming) rtmpCamera2.stopStream()
                     BroadcastForegroundService.stop(context)
@@ -1701,7 +1723,13 @@ class BurnInCameraView(
     }
 
     override fun onDisconnect() {
-        mainHandler.post { channel.invokeMethod("onDisconnection", null) }
+        mainHandler.post {
+            try {
+                BroadcastForegroundService.stop(context)
+            } catch (_: Exception) {
+            }
+            channel.invokeMethod("onDisconnection", null)
+        }
     }
 
     override fun onAuthError() {

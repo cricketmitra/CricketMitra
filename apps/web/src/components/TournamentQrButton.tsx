@@ -15,7 +15,7 @@ export default function TournamentQrButton({ tournamentName, slug }: TournamentQ
   const publicUrl =
     typeof window !== 'undefined'
       ? `${window.location.origin}/tournament/${slug}`
-      : `https://cricketmitra.com/tournament/${slug}`;
+      : `https://cricketmitra.in/tournament/${slug}`;
 
   const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=280x280&data=${encodeURIComponent(publicUrl)}`;
 

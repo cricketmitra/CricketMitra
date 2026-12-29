@@ -171,9 +171,9 @@ export async function getLiveMatches(): Promise<Match[]> {
     try {
       const { data, error } = await supabase
         .from('matches')
-        .select('id, tournament_id, match_number, round_name, team_a_id, team_b_id, venue, match_date, overs, match_type, ball_type, status, current_innings, winner_team_id, win_margin, scorer_id')
+        .select('id, tournament_id, match_number, round_name, team_a_id, team_b_id, venue, match_date, overs, match_type, ball_type, toss_winner_team_id, toss_decision, status, result_type, current_innings, winner_team_id, win_margin, scorer_id, youtube_live_url, youtube_stream_url')
         .is('archived_at', null)
-        .eq('status', 'in_progress');
+        .in('status', ['in_progress', 'innings_break', 'super_over', 'toss']);
 
       if (!error && data) {
         return resolveTeamNamesOnMatches(data as any[]);
@@ -474,7 +474,7 @@ export async function createTournamentInDb(input: {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '')}-${Date.now().toString().slice(-4)}`;
-  const today = new Date().toISOString().split('T')[0];
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
   const res = await postJson('/api/tournaments/manage', {
     action: 'create',
     payload: {

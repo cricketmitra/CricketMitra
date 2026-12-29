@@ -64,7 +64,7 @@ export default async function PlayerDetailPage({
         <div className="flex flex-col sm:flex-row items-center gap-5 text-center sm:text-left">
           <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl bg-gradient-to-tr from-[#16A36A] to-[#F4B942] p-1 flex items-center justify-center shadow-xl shrink-0">
             <div className="w-full h-full bg-[#102D24] rounded-[20px] flex items-center justify-center font-black text-3xl text-[#F4B942]">
-              {player.full_name.charAt(0)}
+              {String(player.full_name || 'P').charAt(0).toUpperCase()}
             </div>
           </div>
 

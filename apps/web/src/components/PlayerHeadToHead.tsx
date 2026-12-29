@@ -24,7 +24,14 @@ export default function PlayerHeadToHead({ players }: PlayerHeadToHeadProps) {
     { label: 'Strike Rate', a: pA.batting_strike_rate, b: pB.batting_strike_rate, higherBetter: true, numA: Number(pA.batting_strike_rate), numB: Number(pB.batting_strike_rate) },
     { label: 'Sixes (6s)', a: pA.sixes, b: pB.sixes, higherBetter: true, numA: pA.sixes, numB: pB.sixes },
     { label: 'Wickets', a: pA.wickets, b: pB.wickets, higherBetter: true, numA: pA.wickets, numB: pB.wickets },
-    { label: 'Economy', a: pA.bowling_economy, b: pB.bowling_economy, higherBetter: false, numA: Number(pA.bowling_economy) || 99, numB: Number(pB.bowling_economy) || 99 },
+    {
+      label: 'Economy',
+      a: Number(pA.overs_bowled || 0) > 0 ? pA.bowling_economy : '—',
+      b: Number(pB.overs_bowled || 0) > 0 ? pB.bowling_economy : '—',
+      higherBetter: false,
+      numA: Number(pA.overs_bowled || 0) > 0 ? Number(pA.bowling_economy || 0) : 999,
+      numB: Number(pB.overs_bowled || 0) > 0 ? Number(pB.bowling_economy || 0) : 999,
+    },
   ];
 
   return (

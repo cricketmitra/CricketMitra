@@ -1742,6 +1742,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     bool isWicket = false,
     bool creditBowlerWicket = true,
     bool skipPlayerReadyCheck = false,
+    bool deferEndPrompts = false,
     required String tag,
   }) async {
     if (_active == null || _isRecordingBall) return;
@@ -1836,7 +1837,9 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
 
     setState(() {
       _runs += addRuns;
-      _partnershipRuns += addRuns;
+      if (!isPenalty) {
+        _partnershipRuns += addRuns;
+      }
       if (isExtra) {
         _extrasTotal += totalExtraForDisplay;
       }
@@ -1997,7 +2000,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       _isRecordingBall = false;
     }
 
-    if (!mounted) return;
+    if (!mounted || deferEndPrompts) return;
     if (_innings == 2 && _target != null && _runs >= _target!) {
       _showMatchFinishedPrompt(
         '${_active!.secondBattingTeamName} won by ${10 - _wickets} wickets!',
@@ -2349,11 +2352,11 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
         ..addAll(prev['recent'] as List<String>);
       _saveCurrentBowlerStats();
     });
-    await _syncCurrent();
     final eventDeleted = await SupabaseService.instance.deleteLastBallEvent(
       _active!.id,
       idempotencyKey: prevEventKey,
     );
+    await _syncCurrent();
     if (!eventDeleted && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Undo saved to score snapshot but the latest event log could not be removed.')),
@@ -2381,7 +2384,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       strikerId: _resolvePlayerId(_strikerCtrl.text.trim()),
       nonStrikerId: _resolvePlayerId(_nonStrikerCtrl.text.trim()),
       bowlerId: _resolvePlayerId(_bowlerCtrl.text.trim()),
-      maxOvers: _active!.overs,
+      maxOvers: _oversOverride ?? _active!.overs,
       innings: _innings,
       targetRuns: _target,
       strikerRuns: _strikerRuns,
@@ -2686,6 +2689,12 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
             onPressed: () {
               final n = int.tryParse(oversCtrl.text.trim());
               if (n == null || n < 1 || n > 50) return;
+              if (n * 6 < _balls) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('Cannot set overs below already bowled overs (${_formatOvers(_balls)}).')),
+                );
+                return;
+              }
               Navigator.pop(ctx, n);
             },
             child: const Text('Update Overs'),
@@ -3222,11 +3231,11 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       ),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModal) {
-          final onlyRunOut = _isFreeHit || extraOnBall == 'no_ball';
+          final onlyRunOut = _isFreeHit || extraOnBall == 'no_ball' || outTarget == 'non_striker';
           final allowedTypes = onlyRunOut
               ? const ['Run Out']
               : extraOnBall == 'wide'
-                  ? const ['Stumped', 'Run Out', 'Hit Wicket']
+                  ? const ['Stumped', 'Run Out']
                   : const ['Bowled', 'Caught', 'Run Out', 'Stumped', 'LBW', 'Hit Wicket'];
           if (!allowedTypes.contains(wicketType)) {
             wicketType = allowedTypes.first;
@@ -3445,7 +3454,10 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                         final isExtraBall = extraOnBall != 'none';
                         final isWideOrNoBall = extraOnBall == 'wide' || extraOnBall == 'no_ball';
                         final totalRuns = (isWideOrNoBall ? 1 : 0) + (wicketType == 'Run Out' ? completedRuns : 0);
-                        final runsOffBatForOut = extraOnBall == 'no_ball' && wicketType == 'Run Out' ? completedRuns : 0;
+                        final runsOffBatForOut =
+                            (extraOnBall == 'none' || extraOnBall == 'no_ball') && wicketType == 'Run Out'
+                                ? completedRuns
+                                : 0;
                         final outIsStriker = outTarget == 'striker';
                         final outRunsBefore = (outIsStriker ? _strikerRuns : _nonStrikerRuns) + (outIsStriker ? runsOffBatForOut : 0);
                         final outBallsBefore = (outIsStriker ? _strikerBalls : _nonStrikerBalls) + (outIsStriker && extraOnBall != 'wide' ? 1 : 0);
@@ -3482,6 +3494,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                           isWicket: true,
                           creditBowlerWicket: wicketType != 'Run Out',
                           skipPlayerReadyCheck: true,
+                          deferEndPrompts: true,
                           tag: tag,
                         );
                       if (!mounted) return;
@@ -3561,7 +3574,25 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                       });
                       await _syncCurrent();
                       if (!mounted) return;
-                      if (newName.isEmpty && !inningsEnded) {
+                      if (_innings == 2 && _target != null && _runs >= _target!) {
+                        _showMatchFinishedPrompt(
+                          '${_active!.secondBattingTeamName} won by ${10 - _wickets} wickets!',
+                          winnerTeamName: _active!.secondBattingTeamName,
+                        );
+                      } else if (_innings == 2 && (_balls >= maxBalls || _wickets >= 10)) {
+                        final margin = (_target ?? 0) - 1 - _runs;
+                        final msg = margin > 0
+                            ? '${_active!.firstBattingTeamName} won by $margin runs!'
+                            : (margin == 0 ? 'Match Tied!' : '${_active!.secondBattingTeamName} won!');
+                        _showMatchFinishedPrompt(
+                          msg,
+                          winnerTeamName: margin > 0
+                              ? _active!.firstBattingTeamName
+                              : (margin == 0 ? '' : _active!.secondBattingTeamName),
+                        );
+                      } else if (_innings == 1 && (_balls >= maxBalls || _wickets >= 10)) {
+                        _showInningsOneCompletePrompt();
+                      } else if (newName.isEmpty && !inningsEnded) {
                         final finalCtrl = _pendingBatterSlot == 'striker' ? _strikerCtrl : _nonStrikerCtrl;
                         _showWicketNewBatterPrompt(
                           outName: outName,
@@ -3886,7 +3917,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
         );
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(data['error']?.toString() ?? 'YouTube setup required in Vercel')),
+          SnackBar(content: Text(data['error']?.toString() ?? 'YouTube setup required on server')),
         );
       }
     } catch (e) {
@@ -4945,11 +4976,11 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                 OutlinedButton(
                   style: OutlinedButton.styleFrom(
                     foregroundColor: _history.isEmpty
-                        ? (hc ? Colors.white38 : Colors.black38)
+                        ? ((hc || Theme.of(context).brightness == Brightness.dark) ? Colors.white38 : Colors.black38)
                         : AppColors.warning,
                     side: BorderSide(
                       color: _history.isEmpty
-                          ? (hc ? Colors.white24 : Colors.black26)
+                          ? ((hc || Theme.of(context).brightness == Brightness.dark) ? Colors.white24 : Colors.black26)
                           : AppColors.warning,
                       width: _history.isEmpty ? 1 : 1.5,
                     ),
@@ -5021,31 +5052,75 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                   if (!confirmed || !mounted) return;
                   setState(() {
                     if (_innings == 1) {
+                      final fullBat = List<Map<String, dynamic>>.from(_battingCard);
+                      if (_strikerCtrl.text.trim().isNotEmpty) {
+                        fullBat.add({
+                          'player_name': _strikerCtrl.text.trim(),
+                          'runs': _strikerRuns,
+                          'balls': _strikerBalls,
+                          'fours': _strikerFours,
+                          'sixes': _strikerSixes,
+                          'dismissal': 'Not Out',
+                        });
+                      }
+                      if (_nonStrikerCtrl.text.trim().isNotEmpty) {
+                        fullBat.add({
+                          'player_name': _nonStrikerCtrl.text.trim(),
+                          'runs': _nonStrikerRuns,
+                          'balls': _nonStrikerBalls,
+                          'fours': _nonStrikerFours,
+                          'sixes': _nonStrikerSixes,
+                          'dismissal': 'Not Out',
+                        });
+                      }
+                      _innings1Card = {
+                        'batting_team_name': _active?.firstBattingTeamName ?? 'Team A',
+                        'bowling_team_name': _active?.secondBattingTeamName ?? 'Team B',
+                        'total_runs': _runs,
+                        'total_wickets': _wickets,
+                        'legal_balls': _balls,
+                        'overs_formatted': _formatOvers(_balls),
+                        'batting_card': fullBat,
+                        'bowling_card': _bowlerStats.entries
+                            .map((e) => {
+                                  'player_name': e.key,
+                                  'balls': e.value['balls'] ?? 0,
+                                  'runs': e.value['runs'] ?? 0,
+                                  'wickets': e.value['wickets'] ?? 0,
+                                })
+                            .toList(),
+                      };
                       _target = _runs + 1;
                       _innings = 2;
                     } else {
                       _innings += 1;
+                      _oversOverride = 1;
                     }
                     _runs = 0;
                     _wickets = 0;
                     _balls = 0;
                     _strikerRuns = 0;
                     _strikerBalls = 0;
+                    _strikerFours = 0;
+                    _strikerSixes = 0;
                     _nonStrikerRuns = 0;
                     _nonStrikerBalls = 0;
+                    _nonStrikerFours = 0;
+                    _nonStrikerSixes = 0;
                     _bowlerBalls = 0;
                     _bowlerRuns = 0;
                     _bowlerWickets = 0;
                     _isFreeHit = false;
                     _recentBalls.clear();
-                _partnershipRuns = 0;
-                _partnershipBalls = 0;
-                _extrasTotal = 0;
-                _lastWicketText = '';
+                    _partnershipRuns = 0;
+                    _partnershipBalls = 0;
+                    _extrasTotal = 0;
+                    _lastWicketText = '';
                     _history.clear();
                     _dismissedBatters.clear();
                     _bowlerStats.clear();
                     _battingCard.clear();
+                    _quotaOverrideBowlers.clear();
                     _strikerCtrl.text = '';
                     _nonStrikerCtrl.text = '';
                     _bowlerCtrl.text = '';

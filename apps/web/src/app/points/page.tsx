@@ -9,8 +9,9 @@ export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 export const metadata = {
-  title: 'Points Tables | CricketMitra',
+  title: 'Points Tables',
   description: 'Live grassroots cricket tournament standings, points and net run rate.',
+  alternates: { canonical: '/points' },
 };
 
 export default async function PointsPage() {

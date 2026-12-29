@@ -24,10 +24,10 @@ export default async function TeamsPage({
   const teams = query
     ? allTeams.filter(
         (t) =>
-          t.name.toLowerCase().includes(query) ||
-          t.city.toLowerCase().includes(query) ||
-          (t.district || '').toLowerCase().includes(query) ||
-          (t.captain_name || '').toLowerCase().includes(query)
+          String(t.name || '').toLowerCase().includes(query) ||
+          String(t.city || '').toLowerCase().includes(query) ||
+          String(t.district || '').toLowerCase().includes(query) ||
+          String(t.captain_name || '').toLowerCase().includes(query)
       )
     : allTeams;
 

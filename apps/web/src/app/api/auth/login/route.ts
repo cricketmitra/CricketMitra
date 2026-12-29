@@ -188,10 +188,11 @@ export async function POST(req: Request) {
       console.error('[auth/login] managed account lookup failed', managedRes.status);
     }
 
+    const userFilter = phoneFilter
+      ? `or=(email.eq.${encodeURIComponent(safeId)},phone.ilike.*${encodeURIComponent(phoneFilter)}*)`
+      : `email=eq.${encodeURIComponent(safeId)}`;
     const usersRes = await fetch(
-      `${cfg.url}/rest/v1/users?or=(email.ilike.${encodeURIComponent(
-        safeId
-      )},phone.ilike.*${encodeURIComponent(phoneFilter)}*)&select=id,name,email,phone,role,password_hash&limit=1`,
+      `${cfg.url}/rest/v1/users?${userFilter}&select=id,name,email,phone,role,password_hash&limit=1`,
       { headers: adminHeaders(cfg), cache: 'no-store' }
     );
 

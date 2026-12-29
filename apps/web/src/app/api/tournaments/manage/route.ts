@@ -573,8 +573,11 @@ export async function POST(req: NextRequest) {
       updateBody.prize_details = {
         ...currentDetails,
         approval_state: derivedApproval,
-        // Preserve organizer's explicit choice to re-open entries after start_date.
-        manual_registration_override: normalizedStatus === 'registration_open' ? true : false,
+        // Only lock registration open manually if explicitly requested via prize_details_patch.
+        manual_registration_override:
+          prize_details_patch && typeof prize_details_patch === 'object' && 'manual_registration_override' in prize_details_patch
+            ? Boolean((prize_details_patch as Record<string, unknown>).manual_registration_override)
+            : Boolean(currentDetails.manual_registration_override),
         ...(prize_details_patch && typeof prize_details_patch === 'object' ? prize_details_patch : {}),
       };
 

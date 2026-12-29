@@ -77,10 +77,20 @@ export function TournamentRulesTabs({
       {governance && (
         <div className="flex flex-wrap gap-2 text-[11px] font-bold">
           <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-900 border border-emerald-200">
-            LBW: {governance.lbw_rule || 'No LBW'}
+            LBW:{' '}
+            {governance.lbw_rule === 'no_lbw' || !governance.lbw_rule
+              ? 'No LBW'
+              : governance.lbw_rule === 'lbw_allowed' || governance.lbw_rule === 'allowed'
+              ? 'Allowed'
+              : governance.lbw_rule.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())}
           </span>
           <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-900 border border-emerald-200">
-            Free Hit: {governance.free_hit_rule || 'Yes'}
+            Free Hit:{' '}
+            {String(governance.free_hit_rule) === 'true' || !governance.free_hit_rule
+              ? 'Yes'
+              : String(governance.free_hit_rule) === 'false'
+              ? 'No'
+              : String(governance.free_hit_rule).replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())}
           </span>
           {governance.max_overs_per_bowler && (
             <span className="px-2.5 py-1 rounded-full bg-amber-50 text-amber-900 border border-amber-200">

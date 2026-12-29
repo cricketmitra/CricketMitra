@@ -32,10 +32,30 @@ export default function TournamentCard({ tournament }: TournamentCardProps) {
             COMPLETED
           </span>
         );
+      case 'registration_closed':
+        return (
+          <span className="bg-amber-700 text-white text-[10px] font-black px-2 py-0.5 rounded uppercase tracking-wider">
+            CLOSED
+          </span>
+        );
+      case 'cancelled':
+      case 'suspended':
+        return (
+          <span className="bg-red-700 text-white text-[10px] font-black px-2 py-0.5 rounded uppercase tracking-wider">
+            {String(tournament.status).toUpperCase()}
+          </span>
+        );
+      case 'postponed':
+      case 'draft':
+        return (
+          <span className="bg-slate-600 text-white text-[10px] font-black px-2 py-0.5 rounded uppercase tracking-wider">
+            {String(tournament.status).toUpperCase()}
+          </span>
+        );
       default:
         return (
           <span className="bg-[#16A36A] text-white text-[10px] font-black px-2 py-0.5 rounded uppercase tracking-wider">
-            APPROVED
+            {String(tournament.status || 'UPCOMING').replace(/_/g, ' ').toUpperCase()}
           </span>
         );
     }
@@ -192,9 +212,10 @@ export default function TournamentCard({ tournament }: TournamentCardProps) {
       <div className="p-4 pt-0">
         {(() => {
           const override = (tournament.prize_details as Record<string, unknown> | undefined)?.allow_team_entry;
+          const st = String(tournament.status || '').toLowerCase();
           const entriesOpen =
-            override === true ||
-            (override !== false && tournament.status === 'registration_open');
+            !['completed', 'cancelled', 'suspended', 'draft'].includes(st) &&
+            (override === true || (override !== false && st === 'registration_open'));
           return entriesOpen;
         })() ? (
           <div className="grid grid-cols-2 gap-2">

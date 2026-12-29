@@ -178,8 +178,8 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
     final userRole = AuthService.instance.user.role;
     final isHostDirect = userRole == UserRole.organizer || userRole == UserRole.admin;
     if (!isHostDirect) {
-      if (!_captainEmailCtrl.text.trim().contains('@') || _captainPassCtrl.text.trim().length < 6) {
-        _snack('Enter valid Captain Email & Password (min 6 chars) to create your Captain login ID.');
+      if (!_captainEmailCtrl.text.trim().contains('@') || _captainPassCtrl.text.trim().length < 8) {
+        _snack('Enter valid Captain Email & Password (min 8 chars) to create your Captain login ID.');
         return;
       }
     }
@@ -196,37 +196,58 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
             : (int.tryParse(_amountCtrl.text.trim()) ?? t.entryFee);
 
     setState(() => _submitting = true);
+    String? accountNote;
+    if (!isHostDirect) {
+      try {
+        final regRes = await http.post(
+          Uri.parse('${SupabaseConfig.webBaseUrl}/api/auth/register'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'email': _captainEmailCtrl.text.trim().toLowerCase(),
+            'password': _captainPassCtrl.text.trim(),
+            'name': _captainNameCtrl.text.trim().toUpperCase(),
+            'phone': _phoneCtrl.text.trim(),
+            'role': 'team_manager',
+          }),
+        );
+        if (regRes.statusCode >= 300) {
+          String err = 'Could not create Captain ID (HTTP ${regRes.statusCode}).';
+          try {
+            final d = jsonDecode(regRes.body);
+            if (d is Map && (d['error'] ?? d['message']) != null) {
+              err = (d['error'] ?? d['message']).toString();
+            }
+          } catch (_) {}
+          if (regRes.statusCode == 409) {
+            accountNote = 'Existing Captain account detected — login with your password after approval.';
+          } else {
+            if (!mounted) return;
+            setState(() => _submitting = false);
+            _snack(err);
+            return;
+          }
+        } else {
+          accountNote = 'Verification OTP sent to ${_captainEmailCtrl.text.trim().toLowerCase()} — verify email in Profile to login.';
+        }
+      } catch (_) {
+        if (!mounted) return;
+        setState(() => _submitting = false);
+        _snack('Network error while creating Captain account. Please try again.');
+        return;
+      }
+    }
     final res = await SupabaseService.instance.registerTeam(
       tournamentId: t.id,
-      teamName: _teamNameCtrl.text,
-      captainName: _captainNameCtrl.text,
+      teamName: _teamNameCtrl.text.trim().toUpperCase(),
+      captainName: _captainNameCtrl.text.trim().toUpperCase(),
       captainPhone: _phoneCtrl.text,
-      cityVillage: _cityCtrl.text,
+      cityVillage: _cityCtrl.text.trim().toUpperCase(),
       utrNumber: submitUtr,
       amountPaid: submitAmt,
       paymentMethod: t.entryFee == 0 ? 'cash' : _paymentMethod,
       logoUrl: _teamLogoUrl,
       squad: const [],
     );
-    if (res.ok && !isHostDirect) {
-      try {
-        await http.post(
-          Uri.parse('${SupabaseConfig.webBaseUrl}/api/accounts/manage'),
-          headers: SupabaseService.instance.apiHeaders,
-          body: jsonEncode({
-            'action': 'create',
-            'username': _captainEmailCtrl.text.trim().toLowerCase(),
-            'password': _captainPassCtrl.text.trim(),
-            'name': _captainNameCtrl.text.trim(),
-            'phone': _phoneCtrl.text.trim(),
-            'role': 'team_manager',
-            'tournament_id': t.id,
-            'tournament_name': t.name,
-            'team_name': _teamNameCtrl.text.trim(),
-          }),
-        );
-      } catch (_) {}
-    }
     if (!mounted) return;
     setState(() => _submitting = false);
 
@@ -242,7 +263,7 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
       });
       _snack(isHostDirect
           ? 'Team added directly by Host!'
-          : 'Team registered & Captain ID created! Login with your email & password to manage players.');
+          : 'Team registered! ${accountNote ?? ''}');
       _load(silent: true);
     } else {
       _snack(res.error ?? 'Could not register team.');

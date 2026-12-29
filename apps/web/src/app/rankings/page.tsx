@@ -43,11 +43,13 @@ export default function RankingsPage() {
       });
   }, []);
 
-  const localities = Array.from(new Set(players.map((p) => p.city).filter(Boolean))).sort();
+  const localities = Array.from(
+    new Set(players.map((p) => String(p.city || '').trim().toUpperCase()).filter(Boolean))
+  ).sort();
   const filteredPlayers =
     selectedLocality === 'ALL'
       ? players
-      : players.filter((p) => p.city === selectedLocality);
+      : players.filter((p) => String(p.city || '').trim().toUpperCase() === selectedLocality);
 
   // Top 10 Leaderboards
   const top10Runs = [...filteredPlayers].sort((a, b) => b.runs - a.runs).slice(0, 10);

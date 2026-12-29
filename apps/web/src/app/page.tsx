@@ -123,7 +123,9 @@ export default async function HomePage() {
           </span>
           <span className="inline-flex items-center gap-1">
             <CalendarDays className="w-3 h-3" aria-hidden="true" />{' '}
-            {m.match_date ? String(m.match_date).slice(0, 10) : 'Date TBC'}
+            {m.match_date
+              ? new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(m.match_date))
+              : 'Date TBC'}
           </span>
         </div>
         {winner && (

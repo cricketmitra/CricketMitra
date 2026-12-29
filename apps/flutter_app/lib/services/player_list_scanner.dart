@@ -57,12 +57,46 @@ class PlayerListScanner {
     );
     if (source == null || !context.mounted) return [];
 
-    final picked = await ImagePicker().pickImage(
-      source: source,
-      imageQuality: 92,
-      maxWidth: 1600,
-    );
+    XFile? picked;
+    try {
+      picked = await ImagePicker().pickImage(
+        source: source,
+        imageQuality: 92,
+        maxWidth: 1600,
+      );
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Camera/Gallery permission denied or unavailable.')),
+        );
+      }
+      return [];
+    }
     if (picked == null || !context.mounted) return [];
+
+    // Show brief loading indicator while on-device OCR runs
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const PopScope(
+        canPop: false,
+        child: Center(
+          child: Card(
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: 24, vertical: 18),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5)),
+                  SizedBox(width: 14),
+                  Text('Scanning player names...', style: TextStyle(fontWeight: FontWeight.w700)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
 
     final recognizer = TextRecognizer(script: TextRecognitionScript.latin);
     List<String> extracted = [];
@@ -72,6 +106,7 @@ class PlayerListScanner {
       extracted = _extractPlayerNames(recognized.text, existingNames: existingNames);
     } catch (_) {
       if (context.mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Could not read text from this photo. Try a clearer, well-lit image.')),
         );
@@ -82,6 +117,7 @@ class PlayerListScanner {
     }
 
     if (!context.mounted) return [];
+    Navigator.of(context, rootNavigator: true).pop();
     if (extracted.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('No player names detected in this photo. Try zooming closer to the list.')),
@@ -142,29 +178,36 @@ class PlayerListScanner {
     return result ?? [];
   }
 
+  static String _normalizeForDup(String input) =>
+      input.replaceAll(RegExp(r'[^A-Za-z0-9\s]'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim().toLowerCase();
+
   static List<String> _extractPlayerNames(
     String rawText, {
     Set<String> existingNames = const {},
   }) {
-    final existingLower = existingNames.map((e) => e.trim().toLowerCase()).toSet();
+    final existingNorm = existingNames.map(_normalizeForDup).where((e) => e.isNotEmpty).toSet();
     final seen = <String>{};
     final out = <String>[];
 
     for (final line in rawText.split(RegExp(r'[\r\n]+'))) {
       var clean = line.trim();
       if (clean.isEmpty) continue;
-      // Remove phone numbers and trailing role tags like (C), (VC), (WK)
+      // Remove phone numbers and common role tags like (C), (VC), (WK), - BATSMAN
       clean = clean.replaceAll(RegExp(r'\b\d{10,12}\b'), '');
-      clean = clean.replaceAll(RegExp(r'^[•*·\-–—]+\s*'), '');
+      clean = clean.replaceAll(RegExp(r'^[•*·\-–—.]+\s*'), '');
       clean = clean.replaceFirst(_leadingIndex, '');
-      clean = clean.replaceAll(RegExp(r'\s*\((c|vc|wk|capt|captain)\)\s*$', caseSensitive: false), '');
-      clean = clean.replaceAll(RegExp(r'[^A-Za-z\s.]'), ' ');
+      clean = clean.replaceAll(RegExp(r'^\((c|vc|wk|capt|captain)\)\s*', caseSensitive: false), '');
+      clean = clean.replaceAll(RegExp(r'\s*(\((c|vc|wk|capt|captain)\)\s*)+$', caseSensitive: false), '');
+      clean = clean.replaceAll(RegExp(r'\s*[-–—]\s*(batsman|batter|bowler|all\s*rounder|wk|keeper|captain|vc|c)\s*$', caseSensitive: false), '');
+      clean = clean.replaceAll(RegExp(r"[^A-Za-z\s.'-]"), ' ');
+      clean = clean.replaceAll(RegExp(r'^[\s.\-]+|[\s.\-]+$'), '');
       clean = clean.replaceAll(RegExp(r'\s+'), ' ').trim().toUpperCase();
-      if (clean.length < 2 || clean.length > 32) continue;
+      final letterCount = clean.replaceAll(RegExp(r'[^A-Z]'), '').length;
+      if (letterCount < 2 || clean.length > 32) continue;
       if (_noiseWords.hasMatch(clean)) continue;
-      final low = clean.toLowerCase();
-      if (existingLower.contains(low) || seen.contains(low)) continue;
-      seen.add(low);
+      final norm = _normalizeForDup(clean);
+      if (norm.isEmpty || existingNorm.contains(norm) || seen.contains(norm)) continue;
+      seen.add(norm);
       out.add(clean);
     }
     return out;

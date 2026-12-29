@@ -36,43 +36,53 @@ export default function TournamentCapsTracker({ players }: TournamentCapsTracker
   if (!hasAnyStats) return null;
 
   const cards = [
-    {
-      title: 'Orange Cap',
-      subtitle: 'Top Run Scorer',
-      name: getName(orange),
-      team: orange?.team_name,
-      metric: `${orange?.runs || 0} Runs`,
-      icon: Flame,
-      accent: 'text-amber-600 bg-amber-50 border-amber-200',
-    },
-    {
-      title: 'Purple Cap',
-      subtitle: 'Top Wicket Taker',
-      name: getName(purple),
-      team: purple?.team_name,
-      metric: `${purple?.wickets || 0} Wkts`,
-      icon: Trophy,
-      accent: 'text-purple-700 bg-purple-50 border-purple-200',
-    },
-    {
-      title: 'Most Sixes',
-      subtitle: 'Power Hitter',
-      name: getName(sixes),
-      team: sixes?.team_name,
-      metric: `${sixes?.sixes || 0} Sixes`,
-      icon: Target,
-      accent: 'text-red-600 bg-red-50 border-red-200',
-    },
-    {
-      title: 'Tournament MVP',
-      subtitle: 'Live Impact Leader',
-      name: getName(mvp),
-      team: mvp?.team_name,
-      metric: `${mvpScore(mvp)} Pts`,
-      icon: Crown,
-      accent: 'text-emerald-700 bg-emerald-50 border-emerald-200',
-    },
-  ];
+    (orange?.runs || 0) > 0
+      ? {
+          title: 'Orange Cap',
+          subtitle: 'Top Run Scorer',
+          name: getName(orange),
+          team: orange?.team_name,
+          metric: `${orange?.runs || 0} Runs`,
+          icon: Flame,
+          accent: 'text-amber-600 bg-amber-50 border-amber-200',
+        }
+      : null,
+    (purple?.wickets || 0) > 0
+      ? {
+          title: 'Purple Cap',
+          subtitle: 'Top Wicket Taker',
+          name: getName(purple),
+          team: purple?.team_name,
+          metric: `${purple?.wickets || 0} Wkts`,
+          icon: Trophy,
+          accent: 'text-purple-700 bg-purple-50 border-purple-200',
+        }
+      : null,
+    (sixes?.sixes || 0) > 0
+      ? {
+          title: 'Most Sixes',
+          subtitle: 'Power Hitter',
+          name: getName(sixes),
+          team: sixes?.team_name,
+          metric: `${sixes?.sixes || 0} Sixes`,
+          icon: Target,
+          accent: 'text-red-600 bg-red-50 border-red-200',
+        }
+      : null,
+    mvpScore(mvp || {}) > 0
+      ? {
+          title: 'Tournament MVP',
+          subtitle: 'Live Impact Leader',
+          name: getName(mvp),
+          team: mvp?.team_name,
+          metric: `${mvpScore(mvp)} Pts`,
+          icon: Crown,
+          accent: 'text-emerald-700 bg-emerald-50 border-emerald-200',
+        }
+      : null,
+  ].filter((c): c is NonNullable<typeof c> => Boolean(c));
+
+  if (cards.length === 0) return null;
 
   return (
     <section className="cm-card p-6 space-y-4">

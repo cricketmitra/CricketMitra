@@ -244,10 +244,10 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
           try {
             final msg = jsonDecode(rawMsg.toString());
             if (msg is Map) {
-              if (msg['event'] == 'phx_reply' && (msg['ref'] == '1' || msg['ref'] == '2')) {
+              if (msg['event'] == 'phx_reply' && (msg['ref'] == '1' || msg['ref'] == '2' || msg['ref'] == 'hb')) {
                 final ok = msg['payload'] is Map && msg['payload']['status'] == 'ok';
                 if (ok) {
-                  if (mounted) setState(() => _realtimeConnected = true);
+                  if (msg['ref'] != 'hb' && mounted) setState(() => _realtimeConnected = true);
                   _lastRealtimeAt = DateTime.now();
                 } else if (msg['ref'] == '1' && !_realtimeConnected && mounted) {
                   setState(() => _realtimeConnected = false);
@@ -879,6 +879,7 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
     final hasBowler = !isPlaceholder(m.bowlerName);
     final preMatch = !isMatchCompleted &&
         !isInnings1Complete &&
+        _innings <= 1 &&
         m.runs == 0 &&
         m.balls == 0 &&
         m.wickets == 0 &&
@@ -2430,7 +2431,9 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
             left: 14,
             right: 14,
             child: SafeArea(
-              child: Row(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
                 children: [
                   _topIconBtn(
                     icon: Icons.arrow_back_rounded,
@@ -2517,17 +2520,19 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
                   ),
                   const SizedBox(width: 6),
                   _pillBtn(
-                    label: (_liveMatch.status.toLowerCase() == 'completed' && _isFinalMatch(_liveMatch))
-                        ? (_hideResultCard ? 'SHOW PRIZE' : 'HIDE PRIZE')
+                    label: _liveMatch.status.toLowerCase() == 'completed'
+                        ? (_hideResultCard
+                            ? (_isFinalMatch(_liveMatch) ? 'SHOW PRIZE' : 'SHOW RESULT')
+                            : (_isFinalMatch(_liveMatch) ? 'HIDE PRIZE' : 'HIDE RESULT'))
                         : 'CARD',
-                    icon: (_liveMatch.status.toLowerCase() == 'completed' && _isFinalMatch(_liveMatch))
+                    icon: _liveMatch.status.toLowerCase() == 'completed'
                         ? Icons.emoji_events_rounded
                         : Icons.scoreboard_rounded,
-                    active: (_liveMatch.status.toLowerCase() == 'completed' && _isFinalMatch(_liveMatch))
+                    active: _liveMatch.status.toLowerCase() == 'completed'
                         ? !_hideResultCard
                         : _showSummaryCard,
                     onTap: () {
-                      if (_liveMatch.status.toLowerCase() == 'completed' && _isFinalMatch(_liveMatch)) {
+                      if (_liveMatch.status.toLowerCase() == 'completed') {
                         setState(() => _hideResultCard = !_hideResultCard);
                         _pushScoreToBurnIn();
                       } else if (_showSummaryCard) {
@@ -2539,7 +2544,7 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
                       }
                     },
                   ),
-                  const Spacer(),
+                  const SizedBox(width: 12),
                   _topIconBtn(
                     icon: _lanternOn ? Icons.flash_on_rounded : Icons.flash_off_rounded,
                     tooltip: _lanternOn ? 'Turn Off Flashlight' : 'Turn On Flashlight',
@@ -2595,6 +2600,7 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
                     ],
                   ],
                 ],
+                ),
               ),
             ),
           ),

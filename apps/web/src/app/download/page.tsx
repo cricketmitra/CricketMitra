@@ -217,7 +217,7 @@ export default async function DownloadAppPage() {
             <div className="font-black text-[#16A36A]">Step 1</div>
             <div className="font-bold text-[#102D24]">Download the APK</div>
             <p className="text-slate-600 text-xs">
-              Tap the &ldquo;Download Android APK&rdquo; button above to download `Cricket Mitra.apk`.
+              Tap the &ldquo;Download Android APK&rdquo; button above to download <span className="font-bold">Cricket Mitra.apk</span>.
             </p>
           </div>
 

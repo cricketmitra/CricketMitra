@@ -192,7 +192,6 @@ export default function MatchCenterTabs({
           sixes: snapshot.current_striker.sixes,
           isOut: false,
         },
-        fielding: { catches: 1, runOuts: 0, stumpings: 0 },
       }),
       calculatePlayerMVPPoints({
         playerId: snapshot.current_non_striker.player_id,
@@ -213,11 +212,16 @@ export default function MatchCenterTabs({
         teamId: snapshot.bowling_team_id,
         teamName: snapshot.bowling_team_name,
         bowling: {
-          overs: Math.max(1, parseFloat(snapshot.current_bowler.overs_formatted) || 2),
-          maidens: snapshot.current_bowler.maidens,
-          runsConceded: snapshot.current_bowler.runs_conceded,
-          wickets: snapshot.current_bowler.wickets,
-          dotBalls: 7,
+          overs: (() => {
+            const ov = parseFloat(snapshot.current_bowler.overs_formatted || '0') || 0;
+            const whole = Math.trunc(ov);
+            const balls = Math.round((ov - whole) * 10);
+            return whole + balls / 6;
+          })(),
+          maidens: snapshot.current_bowler.maidens || 0,
+          runsConceded: snapshot.current_bowler.runs_conceded || 0,
+          wickets: snapshot.current_bowler.wickets || 0,
+          dotBalls: 0,
         },
       }),
     ];

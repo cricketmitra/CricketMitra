@@ -74,7 +74,7 @@ export default async function TournamentsPage({
     const matchesCity =
       cityFilter === 'all'
         ? true
-        : t.venue_name.toLowerCase().includes(cityFilter.toLowerCase());
+        : String(t.venue_name || '').toLowerCase().includes(cityFilter.toLowerCase());
     const entryFeeVal = Number((t as any).entry_fee || 0);
     const matchesFee =
       feeFilter === 'all'
@@ -86,8 +86,8 @@ export default async function TournamentsPage({
     const matchesTiming =
       timingFilter === 'all' ? true : timingVal.toLowerCase() === timingFilter.toLowerCase();
     const matchesQuery = query
-      ? t.name.toLowerCase().includes(query) ||
-        t.venue_name.toLowerCase().includes(query)
+      ? String(t.name || '').toLowerCase().includes(query) ||
+        String(t.venue_name || '').toLowerCase().includes(query)
       : true;
     return matchesStatus && matchesBall && matchesCity && matchesFee && matchesTiming && matchesQuery;
   });

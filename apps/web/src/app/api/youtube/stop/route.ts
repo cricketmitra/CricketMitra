@@ -29,6 +29,24 @@ export async function POST(req: Request) {
     if (!cfg) return NextResponse.json({ success: false, error: 'Database not configured' }, { status: 500 });
     const headers = adminHeaders(cfg, { 'Content-Type': 'application/json' });
 
+    if (session.role !== 'admin') {
+      const email = String(session.username || '').toLowerCase().trim();
+      const permRes = await fetch(
+        `${cfg.url}/rest/v1/platform_settings?key=eq.youtube_allowed_organizers&select=value&limit=1`,
+        { headers, cache: 'no-store' }
+      );
+      if (!permRes.ok) {
+        return NextResponse.json({ success: false, error: await readSupabaseError(permRes, 'youtube/stop permissions') }, { status: 502 });
+      }
+      const permRows = await permRes.json();
+      const allowedList: string[] = Array.isArray(permRows) && Array.isArray(permRows[0]?.value?.allowed)
+        ? permRows[0].value.allowed.map((x: unknown) => String(x).toLowerCase())
+        : [];
+      if (!email || !allowedList.includes(email)) {
+        return NextResponse.json({ success: false, error: 'YouTube Live access is not enabled for your account.' }, { status: 403 });
+      }
+    }
+
     if (matchId) {
       const mRes = await fetch(
         `${cfg.url}/rest/v1/matches?id=eq.${encodeURIComponent(matchId)}&select=youtube_live_url,youtube_stream_url,scorer_id,tournament_id&limit=1`,
@@ -39,9 +57,6 @@ export async function POST(req: Request) {
       const matchRow = Array.isArray(mRows) ? mRows[0] : null;
       if (!matchRow) return NextResponse.json({ success: false, error: 'Match not found' }, { status: 404 });
       if (session.role !== 'admin') {
-        if (session.role === 'scorer' && matchRow.scorer_id !== session.sub) {
-          return NextResponse.json({ success: false, error: 'You can only stop broadcasts for assigned matches' }, { status: 403 });
-        }
         if (session.role === 'organizer') {
           const ownsTournament = await canManageTournament(cfg, session, String(matchRow.tournament_id || ''));
           if (!ownsTournament) {
@@ -51,6 +66,24 @@ export async function POST(req: Request) {
       }
       if (!broadcastId) {
         broadcastId = extractVideoId(matchRow.youtube_live_url || matchRow.youtube_stream_url);
+      }
+    } else if (session.role !== 'admin') {
+      // Non-admins must prove ownership of the match linked to this broadcastId
+      const lookupRes = await fetch(
+        `${cfg.url}/rest/v1/matches?or=(youtube_live_url.ilike.*${encodeURIComponent(broadcastId)}*,youtube_stream_url.ilike.*${encodeURIComponent(broadcastId)}*)&select=tournament_id&limit=1`,
+        { headers: adminHeaders(cfg), cache: 'no-store' }
+      );
+      if (!lookupRes.ok) {
+        return NextResponse.json({ success: false, error: await readSupabaseError(lookupRes, 'youtube/stop lookup') }, { status: 502 });
+      }
+      const lookupRows = await lookupRes.json();
+      const ownerMatch = Array.isArray(lookupRows) ? lookupRows[0] : null;
+      if (!ownerMatch) {
+        return NextResponse.json({ success: false, error: 'Broadcast is not linked to any match you manage' }, { status: 403 });
+      }
+      const ownsTournament = await canManageTournament(cfg, session, String(ownerMatch.tournament_id || ''));
+      if (!ownsTournament) {
+        return NextResponse.json({ success: false, error: 'You can only stop broadcasts for your tournaments' }, { status: 403 });
       }
     }
 

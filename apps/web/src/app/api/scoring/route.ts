@@ -125,8 +125,8 @@ async function canScoreMatch(
       }>;
       const sc = Array.isArray(sRows) ? sRows[0] : null;
       if (sc) {
-        if (sc.tournament_id && String(sc.tournament_id) === String(match.tournament_id)) {
-          return true;
+        if (sc.tournament_id) {
+          return String(sc.tournament_id) === String(match.tournament_id);
         }
         if (sc.organizer_id) {
           const isOwned = await canManageTournament(
@@ -1433,7 +1433,10 @@ export async function POST(req: Request) {
         prev.fours += Number(row.fours || 0);
         prev.sixes += Number(row.sixes || 0);
         prev.wickets += Number(row.wickets || 0);
-        prev.ballsBowled += Math.round(Number(row.overs_bowled || 0) * 6);
+        const ovRaw = Number(row.overs_bowled || 0);
+        const ovWhole = Math.trunc(ovRaw);
+        const ovBalls = Math.round((ovRaw - ovWhole) * 10);
+        prev.ballsBowled += ovWhole * 6 + Math.max(0, Math.min(5, ovBalls));
         prev.runsConceded += Number(row.runs_conceded || 0);
         prev.maidens = Number(prev.maidens || 0) + Number(row.maidens || 0);
         prev.catches += Number(row.catches || 0);

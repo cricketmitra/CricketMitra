@@ -62,8 +62,9 @@ export default function ParticipatingTeamsGrid({ teams }: { teams: ApprovedTeamR
                   {reg.team_name}
                 </div>
                 <div className="text-[11px] text-slate-500 truncate">
-                  Capt: {reg.captain_name}
-                  {reg.city_village ? ` • ${reg.city_village}` : ''}
+                  {[reg.captain_name?.trim() ? `Capt: ${reg.captain_name.trim()}` : '', reg.city_village?.trim() || '']
+                    .filter(Boolean)
+                    .join(' • ') || 'Registered Squad'}
                 </div>
               </div>
             </div>
@@ -83,7 +84,9 @@ export default function ParticipatingTeamsGrid({ teams }: { teams: ApprovedTeamR
                 <div className="min-w-0">
                   <h3 className="font-black text-base truncate">{selectedTeam.team_name}</h3>
                   <p className="text-[11px] text-emerald-200 truncate">
-                    Captain: {selectedTeam.captain_name} • {squadList.length} Squad Members
+                    {[selectedTeam.captain_name?.trim() ? `Captain: ${selectedTeam.captain_name.trim()}` : '', `${squadList.length} Squad Members`]
+                      .filter(Boolean)
+                      .join(' • ')}
                   </p>
                 </div>
               </div>
@@ -155,9 +158,6 @@ export default function ParticipatingTeamsGrid({ teams }: { teams: ApprovedTeamR
                         <div className="min-w-0">
                           <div className="font-semibold text-xs text-slate-700 truncate">
                             {p.name || p.full_name || `Sub ${idx + 1}`}
-                          </div>
-                          <div className="text-[10px] text-slate-400 truncate">
-                            {p.role || p.playing_role || 'Substitute'}
                           </div>
                         </div>
                       </div>

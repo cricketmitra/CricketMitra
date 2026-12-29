@@ -20,6 +20,14 @@ export default function TournamentExportActions({
     typeof window !== 'undefined'
       ? `${window.location.origin}/tournament/${tournament.slug}/register`
       : `https://cricketmitra.in/tournament/${tournament.slug}/register`;
+  const escapeXml = (val: unknown) =>
+    String(val ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&apos;');
+
   const handleDownloadPoster = () => {
     const matchLines = matches
       .slice(0, 4)
@@ -27,7 +35,7 @@ export default function TournamentExportActions({
         (m, i) =>
           `<text x="60" y="${250 + i * 38}" fill="#E2E8F0" font-size="16" font-weight="bold" font-family="sans-serif">${
             i + 1
-          }. ${m.team_a_name} vs ${m.team_b_name} (${m.round_name || 'Match'})</text>`
+          }. ${escapeXml(m.team_a_name)} vs ${escapeXml(m.team_b_name)} (${escapeXml(m.round_name || 'Match')})</text>`
       )
       .join('');
 
@@ -35,12 +43,12 @@ export default function TournamentExportActions({
       <rect width="800" height="460" rx="24" fill="#102D24"/>
       <rect x="16" y="16" width="768" height="428" rx="18" fill="none" stroke="#F4B942" stroke-width="3"/>
       <text x="60" y="70" fill="#16A36A" font-size="16" font-weight="900" font-family="sans-serif">CRICKETMITRA OFFICIAL TOURNAMENT</text>
-      <text x="60" y="115" fill="#FFFFFF" font-size="32" font-weight="900" font-family="sans-serif">${tournament.name.replace(/&/g, '&amp;')}</text>
-      <text x="60" y="150" fill="#F4B942" font-size="18" font-weight="bold" font-family="sans-serif">1st Prize: Rs. ${tournament.prize_first.toLocaleString('en-IN')} | 2nd Prize: Rs. ${(tournament.prize_second || 0).toLocaleString('en-IN')} | Entry: Rs. ${tournament.entry_fee.toLocaleString('en-IN')}</text>
-      <text x="60" y="185" fill="#A7F3D0" font-size="14" font-family="sans-serif">${tournament.start_date} to ${tournament.end_date} • ${tournament.overs} Overs</text>
+      <text x="60" y="115" fill="#FFFFFF" font-size="32" font-weight="900" font-family="sans-serif">${escapeXml(tournament.name)}</text>
+      <text x="60" y="150" fill="#F4B942" font-size="18" font-weight="bold" font-family="sans-serif">1st Prize: Rs. ${Number(tournament.prize_first || 0).toLocaleString('en-IN')} | 2nd Prize: Rs. ${Number(tournament.prize_second || 0).toLocaleString('en-IN')} | Entry: Rs. ${Number(tournament.entry_fee || 0).toLocaleString('en-IN')}</text>
+      <text x="60" y="185" fill="#A7F3D0" font-size="14" font-family="sans-serif">${escapeXml(tournament.start_date)} to ${escapeXml(tournament.end_date)} • ${escapeXml(tournament.overs)} Overs</text>
       <line x1="60" y1="210" x2="740" y2="210" stroke="#16A36A" stroke-width="2"/>
-      ${matchLines || '<text x="60" y="255" fill="#E2E8F0" font-size="16" font-family="sans-serif">Registrations Open Now!</text>'}
-      <text x="60" y="415" fill="#F4B942" font-size="14" font-weight="bold" font-family="sans-serif">Contact Organizer: ${tournament.contact_number}</text>
+      ${matchLines || '<text x="60" y="255" fill="#E2E8F0" font-size="16" font-family="sans-serif">Fixtures Coming Soon!</text>'}
+      <text x="60" y="415" fill="#F4B942" font-size="14" font-weight="bold" font-family="sans-serif">Contact Organizer: ${escapeXml(tournament.contact_number || '')}</text>
     </svg>`;
 
     const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
@@ -62,17 +70,6 @@ export default function TournamentExportActions({
         <FileText className="w-3.5 h-3.5 text-[#16A36A]" />
         <span>Print / Save PDF</span>
       </button>
-      <a
-        href={`https://wa.me/?text=${encodeURIComponent(
-          `🏆 *${tournament.name}*\n📍 ${tournament.venue_name}\n🥇 1st Prize: ₹${tournament.prize_first} | 🥈 2nd Prize: ₹${tournament.prize_second || 0}\n💰 Entry Fee: ₹${tournament.entry_fee} • ${tournament.overs} Overs\n\nRegister Your Team: ${registerUrl}`
-        )}`}
-        target="_blank"
-        rel="noreferrer"
-        className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#16A36A] hover:bg-[#128254] text-white text-xs font-black shadow-sm transition-colors"
-      >
-        <Share2 className="w-3.5 h-3.5" />
-        <span>WhatsApp Share</span>
-      </a>
 
       <button
         type="button"
@@ -85,7 +82,7 @@ export default function TournamentExportActions({
 
       <a
         href={`https://wa.me/?text=${encodeURIComponent(
-          `🏆 *${tournament.name}*\n📍 ${tournament.venue_name}\n📅 ${tournament.start_date} - ${tournament.end_date}\n🥇 1st Prize: ₹${tournament.prize_first.toLocaleString('en-IN')}\nRegister / View Fixtures: ${typeof window !== 'undefined' ? window.location.href : ''}`
+          `🏆 *${tournament.name}*\n📍 ${tournament.venue_name || ''}\n📅 ${tournament.start_date} - ${tournament.end_date}\n🥇 1st Prize: ₹${Number(tournament.prize_first || 0).toLocaleString('en-IN')}\nView Details: ${registerUrl}`
         )}`}
         target="_blank"
         rel="noopener noreferrer"

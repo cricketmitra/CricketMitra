@@ -148,7 +148,7 @@ export const EMAIL_TEMPLATE_DEFINITIONS: ReadonlyArray<TemplateDefinition> = [
       title: 'Verify Your Email Address',
       lines: [
         `Hello ${value(data, 'name', 'Member')},`,
-        `Use this verification code to confirm your CricketMitra email address: ${value(data, 'code', '------')}`,
+        `Use this verification code to confirm your CricketMitra email address: ${value(data, 'code', value(data, 'otp', '------'))}`,
         'This code expires in 10 minutes. Never share it with anyone, including someone claiming to be CricketMitra support.',
       ],
     }),

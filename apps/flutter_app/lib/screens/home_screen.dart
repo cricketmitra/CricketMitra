@@ -200,8 +200,10 @@ class _HomeScreenState extends State<HomeScreen> {
     final phoneDigits = user.phone.replaceAll(RegExp(r'\D'), '');
     final myCaptainRegs = _regs.where((r) {
       final regDigits = r.captainPhone.replaceAll(RegExp(r'\D'), '');
-      return (phoneDigits.length >= 10 && regDigits.endsWith(phoneDigits.substring(phoneDigits.length - 10))) ||
-          (user.name.isNotEmpty && r.captainName.toLowerCase() == user.name.toLowerCase());
+      if (phoneDigits.length < 10 || regDigits.length < 10) return false;
+      final p10 = phoneDigits.substring(phoneDigits.length - 10);
+      if (p10 == '0000000000') return false;
+      return regDigits.endsWith(p10);
     }).toList();
 
     final homeTournaments = (role == UserRole.admin || role == UserRole.organizer)

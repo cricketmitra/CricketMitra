@@ -346,7 +346,11 @@ export async function POST(req: NextRequest) {
         fours: num(target.fours) + num(source.fours),
         sixes: num(target.sixes) + num(source.sixes),
         wickets: num(target.wickets) + num(source.wickets),
-        overs_bowled: num(target.overs_bowled) + num(source.overs_bowled),
+        overs_bowled: (() => {
+          const toBalls = (ov: number) => Math.trunc(ov) * 6 + Math.max(0, Math.min(5, Math.round((ov - Math.trunc(ov)) * 10)));
+          const totalBalls = toBalls(num(target.overs_bowled)) + toBalls(num(source.overs_bowled));
+          return Number(`${Math.floor(totalBalls / 6)}.${totalBalls % 6}`);
+        })(),
         runs_conceded: num(target.runs_conceded) + num(source.runs_conceded),
         catches: num(target.catches) + num(source.catches),
         run_outs: num(target.run_outs) + num(source.run_outs),

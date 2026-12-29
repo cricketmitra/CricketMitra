@@ -675,7 +675,7 @@ export async function POST(req: NextRequest) {
         );
         const regRows = regRes.ok ? await regRes.json() : [];
         for (const reg of Array.isArray(regRows) ? regRows : []) {
-          const name = String(reg.team_name || '').trim();
+          const name = String(reg.team_name || '').trim().toUpperCase();
           if (!name) continue;
           let teamId = String(reg.team_id || '');
           if (!UUID_RE.test(teamId)) {
@@ -693,7 +693,7 @@ export async function POST(req: NextRequest) {
                   name: name.slice(0, 120),
                   short_name: name.replace(/[^a-zA-Z0-9\s]/g, '').split(/\s+/).filter(Boolean).map((w) => w[0]).join('').toUpperCase().slice(0, 4) || 'TM',
                   slug: `${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'team'}-${Date.now().toString(36)}`,
-                  city: 'Local Ground',
+                  city: 'LOCAL GROUND',
                   created_by_account_id: session.sub,
                 }),
               });
@@ -750,7 +750,7 @@ export async function POST(req: NextRequest) {
         );
       }
       const date = tournament.start_date
-        ? `${String(tournament.start_date)}T09:00:00.000Z`
+        ? `${String(tournament.start_date)}T09:00:00+05:30`
         : new Date().toISOString();
       const rows = fixtures.map((fx) => ({
         tournament_id: tournamentId,
@@ -799,7 +799,7 @@ export async function POST(req: NextRequest) {
       const allowedCreateRoles: Record<string, Set<string>> = {
         teams: new Set(['admin', 'organizer', 'team_manager', 'captain']),
         players: new Set(['admin', 'organizer', 'team_manager', 'captain', 'player']),
-        matches: new Set(['admin', 'organizer']),
+        matches: new Set(['admin', 'organizer', 'scorer']),
         tournament_registrations: new Set(['admin', 'organizer', 'team_manager', 'captain', 'player']),
       };
       if (!allowedCreateRoles[entity]?.has(role)) {

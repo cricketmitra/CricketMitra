@@ -9,8 +9,9 @@ export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 export const metadata = {
-  title: 'Recent Results | CricketMitra',
+  title: 'Recent Results',
   description: 'Completed grassroots cricket match results and scorecard links.',
+  alternates: { canonical: '/results' },
 };
 
 export default async function ResultsPage() {

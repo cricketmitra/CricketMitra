@@ -157,9 +157,19 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
     final shortlist = (data['shortlist'] is List ? data['shortlist'] as List : const [])
         .whereType<Map>()
         .toList();
+    final catsMap = data['categories'] is Map ? Map<String, dynamic>.from(data['categories'] as Map) : <String, dynamic>{};
     String category = 'player_of_series';
-    String selectedId = shortlist.isNotEmpty
-        ? (shortlist.first['playerId'] ?? shortlist.first['player_id'] ?? '').toString()
+    List<Map<String, dynamic>> shortlistFor(String cat) {
+      final rawCat = catsMap[cat];
+      final list = rawCat is List
+          ? rawCat
+          : (rawCat is Map && rawCat['shortlist'] is List ? rawCat['shortlist'] as List : (data['shortlist'] is List ? data['shortlist'] as List : const []));
+      return list.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+    }
+    var activeShortlist = shortlistFor(category);
+    if (activeShortlist.isEmpty) activeShortlist = shortlist.map((e) => Map<String, dynamic>.from(e)).toList();
+    String selectedId = activeShortlist.isNotEmpty
+        ? (activeShortlist.first['playerId'] ?? activeShortlist.first['player_id'] ?? '').toString()
         : '';
     final reasonCtrl = TextEditingController();
     bool busy = false;
@@ -171,7 +181,7 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
           title: Text('Confirm Series Award • ${t.name}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
           content: SizedBox(
             width: 360,
-            child: shortlist.isEmpty
+            child: activeShortlist.isEmpty
                 ? const Text('No player statistics recorded yet.')
                 : SingleChildScrollView(
                     child: Column(
@@ -187,10 +197,17 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                             DropdownMenuItem(value: 'best_bowler', child: Text('Best Bowler (Purple Cap)')),
                             DropdownMenuItem(value: 'best_allrounder', child: Text('Best All-Rounder')),
                           ],
-                          onChanged: (v) => setD(() => category = v ?? 'player_of_series'),
+                          onChanged: (v) => setD(() {
+                            category = v ?? 'player_of_series';
+                            final nextList = shortlistFor(category);
+                            activeShortlist = nextList.isNotEmpty ? nextList : shortlist.map((e) => Map<String, dynamic>.from(e)).toList();
+                            selectedId = activeShortlist.isNotEmpty
+                                ? (activeShortlist.first['playerId'] ?? activeShortlist.first['player_id'] ?? '').toString()
+                                : '';
+                          }),
                         ),
                         const SizedBox(height: 10),
-                        ...shortlist.take(5).map((entry) {
+                        ...activeShortlist.take(5).map((entry) {
                           final pid = (entry['playerId'] ?? entry['player_id'] ?? '').toString();
                           final name = (entry['playerName'] ?? entry['player_name'] ?? 'Player').toString();
                           final pts = entry['score'] ?? entry['points'] ?? 0;
@@ -219,15 +236,15 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
           ),
           actions: [
             TextButton(onPressed: busy ? null : () => Navigator.pop(ctx), child: const Text('Close')),
-            if (shortlist.isNotEmpty && selectedId.isNotEmpty)
+            if (activeShortlist.isNotEmpty && selectedId.isNotEmpty)
               ElevatedButton(
                 onPressed: busy
                     ? null
                     : () async {
                         setD(() => busy = true);
-                        final picked = shortlist.firstWhere(
+                        final picked = activeShortlist.firstWhere(
                           (e) => (e['playerId'] ?? e['player_id'] ?? '').toString() == selectedId,
-                          orElse: () => shortlist.first,
+                          orElse: () => activeShortlist.first,
                         );
                         final saveRes = await SupabaseService.instance.confirmSeriesAward(
                           matchId: tMatches.first.id,
@@ -235,7 +252,7 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                           playerId: selectedId,
                           summary: '${picked['playerName'] ?? picked['player_name'] ?? ''} • ${picked['summary'] ?? ''}',
                           stats: Map<String, dynamic>.from(picked),
-                          shortlist: shortlist.map((e) => Map<String, dynamic>.from(e)).toList(),
+                          shortlist: activeShortlist.map((e) => Map<String, dynamic>.from(e)).toList(),
                           reason: reasonCtrl.text.trim().isNotEmpty ? reasonCtrl.text.trim() : 'Confirmed from tournament rankings',
                         );
                         if (!mounted) return;

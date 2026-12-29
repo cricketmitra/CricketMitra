@@ -11,7 +11,7 @@ interface PointsTableProps {
 
 export default function PointsTable({
   standings,
-  tournamentName = 'Sarotiya Premier League 2026',
+  tournamentName = 'Tournament Points Table',
 }: PointsTableProps) {
   return (
     <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">

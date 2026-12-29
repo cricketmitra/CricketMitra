@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import { sendEmailViaGoogleAppsScript } from '@/lib/notificationEngine';
 import { createServerSession, SESSION_COOKIE_NAME, sessionCookieOptions } from '@/lib/serverSession';
 import { adminHeaders, getSupabaseAdminConfig, serverError, SupabaseAdminConfig } from '@/lib/apiAuth';
-import { hashPasswordSha256 } from '@cricketmitra/shared';
+import { hashPasswordSha256, isAllowedLoginRole, normalizeRole } from '@cricketmitra/shared';
 
 const OTP_TTL_MS = 10 * 60 * 1000;
 const RESEND_COOLDOWN_MS = 60 * 1000;
@@ -221,7 +221,7 @@ export async function POST(req: Request) {
       }
 
       const account = await resolveAccount(cfg, key);
-      if (!account || !account.email || ['suspended', 'disabled', 'deactivated'].includes(account.status)) {
+      if (!account || !account.email || ['pending_verification', 'suspended', 'disabled', 'deactivated'].includes(account.status)) {
         // Do not reveal whether the account exists.
         return NextResponse.json({ success: true, message: GENERIC_REQUEST_MESSAGE, cooldownSeconds: 60, expiresInMinutes: 10 });
       }
@@ -306,7 +306,7 @@ export async function POST(req: Request) {
       }
 
       const account = await resolveAccount(cfg, record.identifier);
-      if (!account || ['suspended', 'disabled', 'deactivated'].includes(account.status)) {
+      if (!account || ['pending_verification', 'suspended', 'disabled', 'deactivated'].includes(account.status)) {
         await deleteOtp(cfg, key);
         return NextResponse.json({ success: false, error: 'This account is currently unavailable.' }, { status: 403 });
       }
@@ -348,8 +348,13 @@ export async function POST(req: Request) {
         return NextResponse.json({ success: true, message: 'Password reset successfully.' });
       }
 
+      const canonicalRole = normalizeRole(account.role);
+      if (!isAllowedLoginRole(canonicalRole)) {
+        await deleteOtp(cfg, key);
+        return NextResponse.json({ success: false, error: 'This account role cannot sign in.' }, { status: 403 });
+      }
       await deleteOtp(cfg, key);
-      const sessionToken = createServerSession({ id: account.id, username: account.username, role: account.role });
+      const sessionToken = createServerSession({ id: account.id, username: account.username, role: canonicalRole });
       const response = NextResponse.json({
         success: true,
         verified: true,
@@ -359,7 +364,7 @@ export async function POST(req: Request) {
           loginId: account.username,
           username: account.username,
           name: account.name,
-          role: account.role,
+          role: canonicalRole,
           phone: account.phone,
           email: account.email,
           tournamentName: account.tournament_name,

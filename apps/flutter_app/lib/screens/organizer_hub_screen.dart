@@ -2330,7 +2330,12 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
   }
 
   Widget _buildMatches() {
-    final approvedTeams = _regs.where((r) => r.status == 'approved').map((r) => r.teamName).toSet().toList();
+    final targetTid = _mTournamentId ?? (_tournaments.isNotEmpty ? _tournaments.first.id : null);
+    final approvedTeams = _regs
+        .where((r) => r.status == 'approved' && (targetTid == null || r.tournamentId == targetTid))
+        .map((r) => r.teamName)
+        .toSet()
+        .toList();
 
     return RefreshIndicator(
       onRefresh: _load,
@@ -2939,9 +2944,9 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                                       ElevatedButton(
                                         onPressed: () async {
                                           final ok = await SupabaseService.instance.updateMatch(m.id, {
-                                            'round_name': '${teamACtrl.text.trim()} vs ${teamBCtrl.text.trim()}',
+                                            'round_name': m.roundName.trim().isNotEmpty ? m.roundName.trim() : '${teamACtrl.text.trim().toUpperCase()} vs ${teamBCtrl.text.trim().toUpperCase()}',
                                             'overs': int.tryParse(oversCtrl.text.trim()) ?? m.overs,
-                                            'match_date': editDate.toIso8601String(),
+                                            'match_date': editDate.toUtc().toIso8601String(),
                                           });
                                           if (!ctx.mounted) return;
                                           Navigator.pop(ctx);
@@ -4274,8 +4279,10 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
     final myRegs = _regs.where((r) {
       final phoneDigits = user.phone.replaceAll(RegExp(r'\D'), '');
       final regDigits = r.captainPhone.replaceAll(RegExp(r'\D'), '');
-      return (phoneDigits.length >= 10 && regDigits.endsWith(phoneDigits.substring(phoneDigits.length - 10))) ||
-          r.captainName.toLowerCase() == user.name.toLowerCase();
+      if (phoneDigits.length < 10 || regDigits.length < 10) return false;
+      final p10 = phoneDigits.substring(phoneDigits.length - 10);
+      if (p10 == '0000000000') return false;
+      return regDigits.endsWith(p10);
     }).toList();
     final list = isAdminOrOrg ? _regs : myRegs;
 

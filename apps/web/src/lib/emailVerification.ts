@@ -122,6 +122,7 @@ export async function sendAccountVerificationOtp(
     templateData: {
       name: input.name || roleLabel,
       role: roleLabel,
+      code: otp,
       otp,
       expires_minutes: '10',
       tournament_name: input.tournamentName || 'CricketMitra',
@@ -180,7 +181,7 @@ export async function verifyAccountVerificationOtp(
   const expectedHash = hashOtp(email, otp);
   if (!timingSafeHexEqual(String(record.otp_hash || ''), expectedHash)) {
     await fetch(
-      `${cfg.url}/rest/v1/password_reset_otps?identifier_hash=eq.${encodeURIComponent(idHash)}`,
+      `${cfg.url}/rest/v1/password_reset_otps?identifier_hash=eq.${encodeURIComponent(idHash)}&purpose=eq.verify_email&used=is.false`,
       {
         method: 'PATCH',
         headers: adminHeaders(cfg, { 'Content-Type': 'application/json', Prefer: 'return=minimal' }),
@@ -190,19 +191,26 @@ export async function verifyAccountVerificationOtp(
     return { ok: false, error: 'Invalid OTP. Please check the 6-digit code and try again.' };
   }
 
-  // Mark OTP used
-  await fetch(
-    `${cfg.url}/rest/v1/password_reset_otps?identifier_hash=eq.${encodeURIComponent(idHash)}`,
+  // Atomically consume OTP (prevents replay/race)
+  const consumeRes = await fetch(
+    `${cfg.url}/rest/v1/password_reset_otps?identifier_hash=eq.${encodeURIComponent(idHash)}&purpose=eq.verify_email&used=is.false&attempts=lt.${MAX_ATTEMPTS}`,
     {
       method: 'PATCH',
-      headers: adminHeaders(cfg, { 'Content-Type': 'application/json', Prefer: 'return=minimal' }),
+      headers: adminHeaders(cfg, { 'Content-Type': 'application/json', Prefer: 'return=representation' }),
       body: JSON.stringify({ used: true, attempts: attempts + 1 }),
     }
-  ).catch(() => {});
+  );
+  if (!consumeRes.ok) {
+    return { ok: false, error: 'Verification service temporarily unavailable.' };
+  }
+  const consumedRows = await consumeRes.json().catch(() => []);
+  if (!Array.isArray(consumedRows) || consumedRows.length === 0) {
+    return { ok: false, error: 'OTP already used or expired. Please request a new OTP.' };
+  }
 
-  // Activate pending account
+  // Activate ONLY pending_verification accounts (never reactivate suspended/disabled accounts)
   const patchRes = await fetch(
-    `${cfg.url}/rest/v1/organizer_managed_accounts?username=ilike.${encodeURIComponent(email)}&archived_at=is.null&select=id,role,name,username,phone,tournament_name,assigned_match,avatar_url,status`,
+    `${cfg.url}/rest/v1/organizer_managed_accounts?username=eq.${encodeURIComponent(email)}&status=eq.pending_verification&archived_at=is.null&select=id,role,name,username,phone,tournament_name,assigned_match,avatar_url,status`,
     {
       method: 'PATCH',
       headers: adminHeaders(cfg, {

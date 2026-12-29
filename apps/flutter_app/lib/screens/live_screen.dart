@@ -154,34 +154,41 @@ class _LiveScreenState extends State<LiveScreen> {
               const SizedBox(height: 12),
             ],
             if (m.status == 'completed') ...[
-              const SizedBox(height: 12),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.military_tech_rounded, color: AppColors.gold, size: 28),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'MAN OF THE MATCH (MVP)',
-                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: AppColors.gold),
+              Builder(builder: (_) {
+                final motmMatch = RegExp(r'MOTM:\s*([^•\n]+)', caseSensitive: false).firstMatch(m.winMargin);
+                final motmName = motmMatch?.group(1)?.trim() ?? '';
+                if (motmName.isEmpty) return const SizedBox.shrink();
+                return Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.military_tech_rounded, color: AppColors.gold, size: 28),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'MAN OF THE MATCH',
+                                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: AppColors.gold),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  motmName.toUpperCase(),
+                                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900),
+                                ),
+                              ],
                             ),
-                            const SizedBox(height: 2),
-                            Text(
-                              m.strikerName.isNotEmpty ? m.strikerName : m.bowlerName,
-                              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900),
-                            ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
-                ),
-              ),
+                );
+              }),
             ],
             if (m.status != 'completed')
               Card(

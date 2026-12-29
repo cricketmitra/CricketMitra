@@ -236,9 +236,12 @@ export function generateRoundRobinFixtures(
     for (let j = i + 1; j < unique.length; j++) {
       const a = unique[i];
       const b = unique[j];
+      const roundPrefix = groupName && !prefix.toLowerCase().endsWith(` ${groupName.toLowerCase()}`)
+        ? `${prefix} ${groupName}`
+        : prefix;
       fixtures.push({
         match_number: number++,
-        round_name: `${prefix}${groupName ? ` ${groupName}` : ''} - Match ${fixtures.length + 1}`,
+        round_name: `${roundPrefix} - Match ${fixtures.length + 1}`,
         stage,
         group_name: groupName,
         team_a_id: a.id,
@@ -249,7 +252,7 @@ export function generateRoundRobinFixtures(
       if (options.doubleRoundRobin) {
         fixtures.push({
           match_number: number++,
-          round_name: `${prefix}${groupName ? ` ${groupName}` : ''} - Return Match ${fixtures.length + 1}`,
+          round_name: `${roundPrefix} - Return Match ${fixtures.length + 1}`,
           stage,
           group_name: groupName,
           team_a_id: b.id,

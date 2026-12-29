@@ -17,17 +17,20 @@ export default function MatchCountdownBadge({ matchDate, status }: MatchCountdow
     const target = new Date(matchDate);
     if (isNaN(target.getTime())) return;
 
-    const d = String(target.getDate()).padStart(2, '0');
-    const m = String(target.getMonth() + 1).padStart(2, '0');
-    const y = target.getFullYear();
-    const h24 = target.getHours();
-    const h12 = String(h24 % 12 === 0 ? 12 : h24 % 12).padStart(2, '0');
-    const min = String(target.getMinutes()).padStart(2, '0');
-    const ampm = h24 >= 12 ? 'PM' : 'AM';
-    setFormattedDate(`${d}/${m}/${y} • ${h12}:${min} ${ampm}`);
+    const fmt = new Intl.DateTimeFormat('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+    });
+    const parts = Object.fromEntries(fmt.formatToParts(target).map((p) => [p.type, p.value]));
+    setFormattedDate(`${parts.day}/${parts.month}/${parts.year} • ${parts.hour}:${parts.minute} ${(parts.dayPeriod || '').toUpperCase()}`);
 
     const st = (status || '').toLowerCase();
-    if (st === 'live' || st === 'in_progress' || st === 'completed') {
+    if (['live', 'in_progress', 'innings_break', 'super_over', 'toss', 'completed', 'abandoned', 'cancelled', 'no_result'].includes(st)) {
       setCountdown('');
       return;
     }
@@ -36,7 +39,7 @@ export default function MatchCountdownBadge({ matchDate, status }: MatchCountdow
       const diffMs = target.getTime() - Date.now();
       if (diffMs <= 0) {
         setCountdown('Starting Soon');
-        return;
+        return false;
       }
       const totalSec = Math.floor(diffMs / 1000);
       const days = Math.floor(totalSec / 86400);
@@ -44,10 +47,11 @@ export default function MatchCountdownBadge({ matchDate, status }: MatchCountdow
       const mins = String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0');
       const secs = String(totalSec % 60).padStart(2, '0');
       setCountdown(days > 0 ? `Starts in ${days}d ${hrs}h ${mins}m` : `Starts in ${hrs}h ${mins}m ${secs}s`);
+      return days === 0;
     };
 
-    updateTimer();
-    const id = setInterval(updateTimer, 1000);
+    const needsSecondTick = updateTimer();
+    const id = setInterval(updateTimer, needsSecondTick ? 1000 : 60000);
     return () => clearInterval(id);
   }, [matchDate, status]);
 

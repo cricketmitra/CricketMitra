@@ -13,13 +13,13 @@ export const viewport: Viewport = {
   themeColor: '#091E16',
   width: 'device-width',
   initialScale: 1,
-  maximumScale: 1,
   viewportFit: 'cover',
 };
 
 const siteUrl = getSiteUrl();
 
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title: {
     default: 'CricketMitra – Live Cricket Scoring, Tournaments & Scorecards',
     template: '%s | CricketMitra',
@@ -29,9 +29,6 @@ export const metadata: Metadata = {
   manifest: '/manifest.json',
   category: 'sports',
   applicationName: 'CricketMitra',
-  alternates: {
-    canonical: siteUrl,
-  },
   robots: {
     index: true,
     follow: true,

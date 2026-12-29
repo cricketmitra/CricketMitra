@@ -827,7 +827,7 @@ class SupabaseService {
         if (res.statusCode == 200) {
           final decoded = jsonDecode(res.body);
           final list = decoded is Map<String, dynamic> ? decoded['data'] : null;
-          if (list is List && list.isNotEmpty) {
+          if (list is List) {
             return list
                 .whereType<Map<String, dynamic>>()
                 .map(RegistrationModel.fromJson)
@@ -867,27 +867,31 @@ class SupabaseService {
     List<Map<String, dynamic>> squad = const [],
   }) async {
     try {
+      final normTeam = teamName.trim().toUpperCase();
+      final normCaptain = captainName.trim().toUpperCase();
+      final normCity = cityVillage.trim().toUpperCase();
       final res = await _apiPost('/api/entities/manage', {
         'entity': 'tournament_registrations',
         'action': 'create',
         'payload': {
           'tournament_id': tournamentId,
-          'team_name': teamName.trim(),
-          'captain_name': captainName.trim(),
+          'team_name': normTeam,
+          'captain_name': normCaptain,
           'captain_phone': captainPhone.trim(),
-          'city_village': cityVillage.trim(),
+          'city_village': normCity,
           'utr_number': utrNumber.trim(),
           'payment_method': paymentMethod,
           'amount_paid': amountPaid,
           if (logoUrl != null && logoUrl.isNotEmpty) 'logo_url': logoUrl,
           'status': 'pending',
           'payment_status': 'pending',
+          if (squad.isNotEmpty) 'squad': squad,
         },
       });
       if (res.statusCode >= 300) {
         return ActionResult(ok: false, error: _apiError(res, 'Could not register team.'));
       }
-      final squadFailures = await syncSquadPlayersToDb(squad, cityVillage.trim());
+      final squadFailures = await syncSquadPlayersToDb(squad, normCity);
       if (squadFailures > 0) {
         debugPrint('[registration] $squadFailures squad player(s) failed to sync; team registration was saved.');
       }
@@ -899,12 +903,19 @@ class SupabaseService {
 
   Future<int> syncSquadPlayersToDb(List<Map<String, dynamic>> squad, String city) async {
     var failures = 0;
+    final seenInBatch = <String>{};
+    final normCity = city.trim().isEmpty ? 'LOCAL' : city.trim().toUpperCase();
     for (final p in squad) {
-      final name = p['name']?.toString().trim() ?? '';
-      if (name.isEmpty) continue;
-      final role = p['role']?.toString() ?? 'All-Rounder';
-      final bat = p['batting_style']?.toString() ?? 'Right-Handed';
-      final bowl = p['bowling_style']?.toString() ?? 'None';
+      final rawName = p['name']?.toString().trim() ?? '';
+      if (rawName.isEmpty) continue;
+      final name = rawName.toUpperCase();
+      p['name'] = name;
+      // CRITICAL: Skip players already linked to a DB player row so repeated
+      // squad edits / Playing XI toggles NEVER create duplicate player records!
+      final existingId = (p['player_id'] ?? p['id'])?.toString().trim() ?? '';
+      if (existingId.isNotEmpty || p['synced_to_db'] == true) continue;
+      if (seenInBatch.contains(name)) continue;
+      seenInBatch.add(name);
       final photo = p['photo_url']?.toString();
       try {
         final baseSlug = name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-').replaceAll(RegExp(r'^-|-$'), '');
@@ -915,16 +926,24 @@ class SupabaseService {
           'payload': {
             'full_name': name,
             'slug': slug,
-            'playing_role': role,
-            'batting_style': bat,
-            'bowling_style': bowl,
             if (photo != null && photo.isNotEmpty) 'profile_photo_url': photo,
-            'city': city.isEmpty ? 'Local' : city,
+            'city': normCity,
           },
         });
         if (res.statusCode >= 300) {
           failures += 1;
           debugPrint('[squad-sync] player "$name" could not be saved: HTTP ${res.statusCode}');
+        } else {
+          p['synced_to_db'] = true;
+          try {
+            final decoded = jsonDecode(res.body);
+            final data = decoded is Map ? decoded['data'] : null;
+            final created = data is List && data.isNotEmpty ? data.first : data;
+            final newId = created is Map ? created['id']?.toString() : null;
+            if (newId != null && newId.isNotEmpty) {
+              p['player_id'] = newId;
+            }
+          } catch (_) {}
         }
       } catch (e) {
         failures += 1;
@@ -942,25 +961,30 @@ class SupabaseService {
     required List<Map<String, dynamic>> squad,
   }) async {
     try {
+      final normTeam = teamName.trim().toUpperCase();
+      final normCity = cityVillage.trim().toUpperCase();
+      // Normalize names and sync only genuinely new players first so player_id
+      // is persisted back into tournament_registrations.squad (preventing duplicates).
+      for (final p in squad) {
+        final n = p['name']?.toString().trim() ?? '';
+        if (n.isNotEmpty) p['name'] = n.toUpperCase();
+      }
+      final failures = await syncSquadPlayersToDb(squad, normCity);
+      if (failures > 0) {
+        debugPrint('[registration] $failures new squad player(s) failed to sync before update.');
+      }
       final res = await _apiPost('/api/entities/manage', {
         'entity': 'tournament_registrations',
         'action': 'update',
         'id': id,
         'payload': {
-          'team_name': teamName.trim(),
-          'city_village': cityVillage.trim(),
+          'team_name': normTeam,
+          'city_village': normCity,
           if (logoUrl != null && logoUrl.isNotEmpty) 'logo_url': logoUrl,
           'squad': squad,
         },
       });
-      if (res.statusCode < 300) {
-        final failures = await syncSquadPlayersToDb(squad, cityVillage.trim());
-        if (failures > 0) {
-          debugPrint('[registration] $failures squad player(s) failed to sync after update.');
-        }
-        return true;
-      }
-      return false;
+      return res.statusCode < 300;
     } catch (_) {
       return false;
     }

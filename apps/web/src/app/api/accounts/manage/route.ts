@@ -209,7 +209,7 @@ export async function POST(req: NextRequest) {
         return authError(
           req,
           400,
-          'A valid email address is required for Organizer and Scorer accounts so we can send the verification link.'
+          'A valid email address is required for Organizer and Scorer accounts so we can send the 6-digit verification OTP.'
         );
       }
 
@@ -308,6 +308,9 @@ export async function POST(req: NextRequest) {
       const status = String(body.status || '').trim();
       if (!['active', 'disabled', 'suspended'].includes(status)) {
         return authError(req, 400, 'Invalid account status');
+      }
+      if (existing.status === 'pending_verification' && status === 'active' && session.role !== 'admin') {
+        return authError(req, 403, 'Account email must be verified via 6-digit OTP before activation');
       }
       const res = await fetch(
         `${cfg.url}/rest/v1/organizer_managed_accounts?id=eq.${encodeURIComponent(id)}`,

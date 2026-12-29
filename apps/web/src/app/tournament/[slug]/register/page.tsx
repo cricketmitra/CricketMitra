@@ -15,9 +15,10 @@ export default async function TournamentTeamRegisterPage({
   if (!tournament) notFound();
 
   const override = (tournament.prize_details as Record<string, unknown> | undefined)?.allow_team_entry;
+  const st = String(tournament.status || '').toLowerCase();
   const entriesOpen =
-    override === true ||
-    (override !== false && tournament.status === 'registration_open');
+    !['completed', 'cancelled', 'suspended', 'draft'].includes(st) &&
+    (override === true || (override !== false && st === 'registration_open'));
 
   if (!entriesOpen) {
     return (
