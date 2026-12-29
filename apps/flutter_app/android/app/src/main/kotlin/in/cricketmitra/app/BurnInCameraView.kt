@@ -34,7 +34,6 @@ import io.flutter.plugin.platform.PlatformViewFactory
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
-import kotlin.math.tanh
 
 class BurnInCameraViewFactory(private val messenger: BinaryMessenger) :
     PlatformViewFactory(StandardMessageCodec.INSTANCE) {
@@ -1256,19 +1255,65 @@ class BurnInCameraView(
                         activeResLabel = "480p 16:9"
                     }
 
-                    // Attach broadcast loudness booster + soft-knee limiter so field audio & commentary are loud and crisp without clipping
+                    // Studio-grade broadcast audio processor:
+                    // 1) ~110Hz high-pass filter removes wind rumble & handling "phad-phad"
+                    // 2) Smooth peak-tracking AGC boosts quiet speech cleanly up to 2.15x without pumping silence
+                    // 3) -1.6 dBFS headroom ceiling prevents AAC clipping/crackling on loud cheers
                     try {
                         rtmpCamera2.setCustomAudioEffect(object : CustomAudioEffect() {
+                            private var prevIn = 0.0
+                            private var prevOut = 0.0
+                            private var currentGain = 1.65
+
                             override fun process(pcmBuffer: ByteArray): ByteArray {
-                                val gain = 2.6
-                                var i = 0
                                 val limit = pcmBuffer.size - 1
+                                if (limit <= 0) return pcmBuffer
+                                val hpfAlpha = 0.985
+                                val targetPeak = 21500.0
+                                val maxSafePeak = 27200.0
+                                val noiseFloor = 260.0
+
+                                // Pass 1: clean DC/wind rumble with high-pass filter and measure peak
+                                var peak = 0.0
+                                var i = 0
                                 while (i < limit) {
                                     val lo = pcmBuffer[i].toInt() and 0xFF
                                     val hi = pcmBuffer[i + 1].toInt()
-                                    val sample = ((hi shl 8) or lo).toShort().toDouble()
-                                    val boosted = tanh((sample / 32768.0) * gain) * 31500.0
-                                    val out = boosted.toInt().coerceIn(-32768, 32767)
+                                    val raw = ((hi shl 8) or lo).toShort().toDouble()
+                                    val hp = hpfAlpha * (prevOut + raw - prevIn)
+                                    prevIn = raw
+                                    prevOut = hp
+                                    val s = hp.toInt().coerceIn(-32768, 32767)
+                                    pcmBuffer[i] = (s and 0xFF).toByte()
+                                    pcmBuffer[i + 1] = ((s ushr 8) and 0xFF).toByte()
+                                    val a = kotlin.math.abs(hp)
+                                    if (a > peak) peak = a
+                                    i += 2
+                                }
+
+                                // Compute smooth target gain (no noise pumping on quiet air)
+                                val desiredGain = when {
+                                    peak > noiseFloor -> (targetPeak / peak).coerceIn(0.85, 2.15)
+                                    else -> 1.15
+                                }
+                                // Fast attack if sudden shout/cheer would exceed headroom; smooth release otherwise
+                                val attack = if (desiredGain < currentGain) 0.35 else 0.08
+                                currentGain += (desiredGain - currentGain) * attack
+
+                                // Hard-headroom safety cap so this buffer never clips even on sudden clap/hit
+                                val blockGain = if (peak * currentGain > maxSafePeak && peak > 1.0) {
+                                    (maxSafePeak / peak).coerceAtMost(currentGain)
+                                } else {
+                                    currentGain
+                                }
+
+                                // Pass 2: apply clean linear gain (zero tanh harmonic crackle/fuzz)
+                                i = 0
+                                while (i < limit) {
+                                    val lo = pcmBuffer[i].toInt() and 0xFF
+                                    val hi = pcmBuffer[i + 1].toInt()
+                                    val s = ((hi shl 8) or lo).toShort().toDouble()
+                                    val out = (s * blockGain).toInt().coerceIn(-27500, 27500)
                                     pcmBuffer[i] = (out and 0xFF).toByte()
                                     pcmBuffer[i + 1] = ((out ushr 8) and 0xFF).toByte()
                                     i += 2
@@ -1279,37 +1324,36 @@ class BurnInCameraView(
                     } catch (_: Exception) {
                     }
 
-                    // Prefer CAMCORDER mic (tuned louder for outdoor video on Android) + hardware NoiseSuppressor & EchoCanceler
+                    // Prefer CAMCORDER mic with NoiseSuppressor ON and EchoCanceler OFF (EC causes fluttering/phad-padana on outdoor matches)
                     var audioOk = try {
-                        rtmpCamera2.prepareAudio(MediaRecorder.AudioSource.CAMCORDER, 192000, 48000, true, true, true)
+                        rtmpCamera2.prepareAudio(MediaRecorder.AudioSource.CAMCORDER, 192000, 48000, true, false, true)
                     } catch (_: Exception) {
                         false
                     }
-                    activeAudioLabel = "48kHz Stereo • Boost+NS"
+                    activeAudioLabel = "48kHz Stereo • ClearAGC"
                     if (!audioOk) {
                         audioOk = try {
-                            rtmpCamera2.prepareAudio(MediaRecorder.AudioSource.CAMCORDER, 160000, 48000, false, true, true)
+                            rtmpCamera2.prepareAudio(MediaRecorder.AudioSource.CAMCORDER, 160000, 48000, false, false, true)
                         } catch (_: Exception) {
                             false
                         }
-                        activeAudioLabel = "48kHz Voice • Boost+NS"
+                        activeAudioLabel = "48kHz Voice • ClearAGC"
                     }
                     if (!audioOk) {
                         audioOk = try {
-                            rtmpCamera2.prepareAudio(192000, 48000, true, true, true)
+                            rtmpCamera2.prepareAudio(192000, 48000, true, false, true)
                         } catch (_: Exception) {
                             false
                         }
-                        activeAudioLabel = "48kHz Stereo • Boost+NS"
+                        activeAudioLabel = "48kHz Stereo • ClearAGC"
                     }
                     if (!audioOk) {
-                        // Many Android phones reject stereo+NS; try Mono ClearVoice 48kHz WITH hardware NS+EC before disabling NS
                         audioOk = try {
-                            rtmpCamera2.prepareAudio(160000, 48000, false, true, true)
+                            rtmpCamera2.prepareAudio(160000, 48000, false, false, true)
                         } catch (_: Exception) {
                             false
                         }
-                        activeAudioLabel = "48kHz ClearVoice • Boost"
+                        activeAudioLabel = "48kHz ClearVoice • AGC"
                     }
                     if (!audioOk) {
                         audioOk = try {
@@ -1317,7 +1361,7 @@ class BurnInCameraView(
                         } catch (_: Exception) {
                             false
                         }
-                        activeAudioLabel = "48kHz Stereo • Boost"
+                        activeAudioLabel = "48kHz Stereo • AGC"
                     }
                     if (!audioOk) {
                         audioOk = try {
@@ -1325,7 +1369,7 @@ class BurnInCameraView(
                         } catch (_: Exception) {
                             false
                         }
-                        activeAudioLabel = "44.1kHz Mono • Boost"
+                        activeAudioLabel = "44.1kHz Mono • AGC"
                     }
 
                     if (videoOk && audioOk) {
