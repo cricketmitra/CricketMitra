@@ -337,13 +337,13 @@ export default async function MatchDetailPage({
             <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200">
               <div className="text-[10px] font-black uppercase text-emerald-700">Striker Spotlight</div>
               <div className="text-sm font-black text-[#102D24] mt-0.5 truncate">
-                {snapshot.current_striker.player_name} — {snapshot.current_striker.runs} ({snapshot.current_striker.balls}b)
+                {snapshot.current_striker?.player_name || '—'} — {snapshot.current_striker?.runs ?? 0} ({snapshot.current_striker?.balls ?? 0}b)
               </div>
             </div>
             <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200">
               <div className="text-[10px] font-black uppercase text-amber-800">Bowler Spotlight</div>
               <div className="text-sm font-black text-[#102D24] mt-0.5 truncate">
-                {snapshot.current_bowler.player_name} — {snapshot.current_bowler.wickets}/{snapshot.current_bowler.runs_conceded} ({snapshot.current_bowler.overs_formatted})
+                {snapshot.current_bowler?.player_name || '—'} — {snapshot.current_bowler?.wickets ?? 0}/{snapshot.current_bowler?.runs_conceded ?? 0} ({snapshot.current_bowler?.overs_formatted || '0.0'})
               </div>
             </div>
           </div>
@@ -371,7 +371,7 @@ export default async function MatchDetailPage({
           <div className="pt-2 flex items-center justify-between text-xs text-slate-600 border-t border-slate-100">
             <span className="font-bold">Ball-by-Ball Reel:</span>
             <div className="flex items-center gap-1.5 flex-wrap">
-              {snapshot.recent_balls.map((b, i) => (
+              {(Array.isArray(snapshot.recent_balls) ? snapshot.recent_balls : []).map((b, i) => (
                 <span
                   key={i}
                   className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-black ${
