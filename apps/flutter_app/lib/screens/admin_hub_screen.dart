@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -664,12 +665,24 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                       children: [
                         TextField(
                           controller: nameCtrl,
-                          decoration: const InputDecoration(labelText: 'Full Name *', hintText: 'Enter player name'),
+                          textCapitalization: TextCapitalization.characters,
+                          inputFormatters: [
+                            TextInputFormatter.withFunction(
+                              (oldValue, newValue) => newValue.copyWith(text: newValue.text.toUpperCase()),
+                            ),
+                          ],
+                          decoration: const InputDecoration(labelText: 'Full Name *', hintText: 'ENTER PLAYER NAME'),
                         ),
                         const SizedBox(height: 10),
                         TextField(
                           controller: cityCtrl,
-                          decoration: const InputDecoration(labelText: 'City / Locality', hintText: 'Enter city or ground'),
+                          textCapitalization: TextCapitalization.characters,
+                          inputFormatters: [
+                            TextInputFormatter.withFunction(
+                              (oldValue, newValue) => newValue.copyWith(text: newValue.text.toUpperCase()),
+                            ),
+                          ],
+                          decoration: const InputDecoration(labelText: 'City / Locality', hintText: 'ENTER CITY OR GROUND'),
                         ),
                         const SizedBox(height: 10),
                         TextField(
@@ -694,7 +707,8 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                           onPressed: saving
                               ? null
                               : () async {
-                                  final fullName = nameCtrl.text.trim();
+                                  final fullName = nameCtrl.text.trim().toUpperCase();
+                                  final cleanCity = cityCtrl.text.trim().toUpperCase();
                                   if (fullName.isEmpty) {
                                     _snack('Player name is required.');
                                     return;
@@ -706,7 +720,7 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                                           playingRole: role,
                                           battingStyle: batStyle,
                                           bowlingStyle: bowlStyle,
-                                          city: cityCtrl.text.trim(),
+                                          city: cleanCity,
                                           phone: phoneCtrl.text.trim(),
                                           status: status,
                                         )
@@ -715,7 +729,7 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                                           'playing_role': role,
                                           'batting_style': batStyle,
                                           'bowling_style': bowlStyle,
-                                          'city': cityCtrl.text.trim(),
+                                          'city': cleanCity,
                                           'phone': phoneCtrl.text.trim(),
                                           'status': status,
                                         });

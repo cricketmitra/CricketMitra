@@ -134,6 +134,26 @@ function sanitizeFields(table: string, raw: Record<string, any>) {
       clean[k] = v;
     }
   }
+  if (table === 'players') {
+    if (typeof clean.full_name === 'string') clean.full_name = clean.full_name.trim().toUpperCase();
+    if (typeof clean.city === 'string') clean.city = clean.city.trim().toUpperCase();
+  }
+  if (table === 'teams') {
+    if (typeof clean.name === 'string') clean.name = clean.name.trim().toUpperCase();
+    if (typeof clean.city === 'string') clean.city = clean.city.trim().toUpperCase();
+    if (typeof clean.short_name === 'string') clean.short_name = clean.short_name.trim().toUpperCase();
+  }
+  if (table === 'tournament_registrations') {
+    if (typeof clean.team_name === 'string') clean.team_name = clean.team_name.trim().toUpperCase();
+    if (typeof clean.city_village === 'string') clean.city_village = clean.city_village.trim().toUpperCase();
+    if (Array.isArray(clean.squad_members)) {
+      clean.squad_members = clean.squad_members.map((m: any) =>
+        m && typeof m === 'object' && typeof m.name === 'string'
+          ? { ...m, name: m.name.trim().toUpperCase() }
+          : m
+      );
+    }
+  }
   return clean;
 }
 

@@ -1865,7 +1865,7 @@ class SupabaseService {
     String phone = '',
     String status = 'active',
   }) async {
-    final cleanName = fullName.trim();
+    final cleanName = fullName.trim().toUpperCase();
     if (cleanName.isEmpty) {
       return const ActionResult(ok: false, error: 'Player name is required.');
     }
@@ -1884,7 +1884,7 @@ class SupabaseService {
           'playing_role': playingRole.trim().isEmpty ? 'All-Rounder' : playingRole.trim(),
           'batting_style': battingStyle.trim().isEmpty ? 'Right-Handed' : battingStyle.trim(),
           'bowling_style': bowlingStyle.trim().isEmpty ? 'Right-Arm Medium' : bowlingStyle.trim(),
-          'city': city.trim(),
+          'city': city.trim().toUpperCase(),
           'phone': phone.trim(),
           'status': status.trim().isEmpty ? 'active' : status.trim(),
         },
@@ -1902,11 +1902,18 @@ class SupabaseService {
 
   Future<ActionResult<bool>> updatePlayer(String id, Map<String, dynamic> updates) async {
     try {
+      final normalized = Map<String, dynamic>.from(updates);
+      if (normalized['full_name'] is String) {
+        normalized['full_name'] = (normalized['full_name'] as String).trim().toUpperCase();
+      }
+      if (normalized['city'] is String) {
+        normalized['city'] = (normalized['city'] as String).trim().toUpperCase();
+      }
       final res = await _apiPost('/api/entities/manage', {
         'entity': 'players',
         'action': 'update',
         'id': id,
-        'payload': updates,
+        'payload': normalized,
       });
       final ok = res.statusCode < 300;
       return ActionResult(

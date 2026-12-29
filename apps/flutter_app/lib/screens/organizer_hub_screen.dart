@@ -3798,13 +3798,40 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                   ],
                 ),
                 const SizedBox(height: 10),
-                TextField(controller: teamCtrl, decoration: const InputDecoration(labelText: 'Team Name *')),
+                TextField(
+                  controller: teamCtrl,
+                  textCapitalization: TextCapitalization.characters,
+                  inputFormatters: [
+                    TextInputFormatter.withFunction(
+                      (oldValue, newValue) => newValue.copyWith(text: newValue.text.toUpperCase()),
+                    ),
+                  ],
+                  decoration: const InputDecoration(labelText: 'Team Name *'),
+                ),
                 const SizedBox(height: 8),
-                TextField(controller: cityCtrl, decoration: const InputDecoration(labelText: 'City / Village')),
+                TextField(
+                  controller: cityCtrl,
+                  textCapitalization: TextCapitalization.characters,
+                  inputFormatters: [
+                    TextInputFormatter.withFunction(
+                      (oldValue, newValue) => newValue.copyWith(text: newValue.text.toUpperCase()),
+                    ),
+                  ],
+                  decoration: const InputDecoration(labelText: 'City / Village'),
+                ),
                 const Divider(height: 24),
                 const Text('Add Player (No Player Login Needed)', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
                 const SizedBox(height: 8),
-                TextField(controller: pNameCtrl, decoration: const InputDecoration(labelText: 'Player Full Name *')),
+                TextField(
+                  controller: pNameCtrl,
+                  textCapitalization: TextCapitalization.characters,
+                  inputFormatters: [
+                    TextInputFormatter.withFunction(
+                      (oldValue, newValue) => newValue.copyWith(text: newValue.text.toUpperCase()),
+                    ),
+                  ],
+                  decoration: const InputDecoration(labelText: 'Player Full Name *'),
+                ),
                 const SizedBox(height: 8),
                 Align(
                   alignment: Alignment.centerLeft,
@@ -3826,7 +3853,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                 const SizedBox(height: 8),
                 OutlinedButton.icon(
                   onPressed: () {
-                    final nm = pNameCtrl.text.trim();
+                    final nm = pNameCtrl.text.trim().toUpperCase();
                     if (nm.isEmpty) return;
                     setDlg(() {
                       squad.add({
@@ -3889,7 +3916,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                                               final alreadyAdded = squad.any((e) => e['name']?.toString().toLowerCase() == pl.fullName.toLowerCase());
                                               return ListTile(
                                                 dense: true,
-                                                title: Text(pl.fullName, style: const TextStyle(fontWeight: FontWeight.w800)),
+                                                title: Text(pl.fullName.toUpperCase(), style: const TextStyle(fontWeight: FontWeight.w800)),
                                                 subtitle: Text('${pl.city.isNotEmpty ? '${pl.city} • ' : ''}${pl.runs}R / ${pl.wickets}W', style: const TextStyle(fontSize: 11)),
                                                 trailing: alreadyAdded
                                                     ? const Text('Added', style: TextStyle(color: AppColors.emerald, fontWeight: FontWeight.w800, fontSize: 11))
@@ -3900,7 +3927,7 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                                                         setDlg(() {
                                                           squad.add({
                                                             'player_id': pl.id,
-                                                            'name': pl.fullName,
+                                                            'name': pl.fullName.toUpperCase(),
                                                             'role': pl.playingRole,
                                                             'batting_style': pl.battingStyle,
                                                             'bowling_style': pl.bowlingStyle,

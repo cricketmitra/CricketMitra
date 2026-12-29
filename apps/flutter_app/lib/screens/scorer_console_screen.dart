@@ -972,10 +972,15 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
         content: TextField(
           controller: entryCtrl,
           autofocus: true,
-          textCapitalization: TextCapitalization.words,
+          textCapitalization: TextCapitalization.characters,
+          inputFormatters: [
+            TextInputFormatter.withFunction(
+              (oldValue, newValue) => newValue.copyWith(text: newValue.text.toUpperCase()),
+            ),
+          ],
           decoration: InputDecoration(
             labelText: '$title Name',
-            hintText: 'Type player name',
+            hintText: 'TYPE PLAYER NAME',
             border: const OutlineInputBorder(),
           ),
         ),
@@ -986,7 +991,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
           ),
           ElevatedButton(
             onPressed: () async {
-              final entered = entryCtrl.text.trim();
+              final entered = entryCtrl.text.trim().toUpperCase();
               if (_isPlaceholderPlayer(entered)) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(content: Text('Please enter a valid player name.')),
