@@ -118,7 +118,7 @@ export async function sendAccountVerificationOtp(
       `OTP: ${otp}\n\n` +
       `Enter this OTP in the CricketMitra App or Website to verify and activate your account.\n` +
       `This OTP is valid for 10 minutes. Do NOT share it with anyone.`,
-    templateId: 'email_verification_otp',
+    templateId: 'email_verification',
     templateData: {
       name: input.name || roleLabel,
       role: roleLabel,
