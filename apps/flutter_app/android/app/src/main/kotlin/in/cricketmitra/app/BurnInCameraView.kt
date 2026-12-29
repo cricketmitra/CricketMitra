@@ -750,6 +750,12 @@ class BurnInCameraView(
         val matchResult = (lastScoreArgs["result"] as? String) ?: ""
         val motmText = (lastScoreArgs["motm"] as? String) ?: ""
         val motsText = (lastScoreArgs["mots"] as? String) ?: ""
+        val isFinalCard = (lastScoreArgs["isFinal"] as? Boolean) == true
+        val hideResultCard = (lastScoreArgs["hideResultCard"] as? Boolean) == true
+        val winnerTeam = (lastScoreArgs["winnerTeam"] as? String) ?: ""
+        val loserTeam = (lastScoreArgs["loserTeam"] as? String) ?: ""
+        val prizeFirst = (lastScoreArgs["prizeFirst"] as? String) ?: ""
+        val prizeSecond = (lastScoreArgs["prizeSecond"] as? String) ?: ""
         val inningsBreak = (lastScoreArgs["inningsBreak"] as? String) ?: ""
         val flash = if (streamPaused) {
             ""
@@ -758,9 +764,9 @@ class BurnInCameraView(
         } else {
             (lastScoreArgs["flash"] as? String) ?: ""
         }
-        val showResultCard = matchResult.isNotEmpty()
+        val showResultCard = matchResult.isNotEmpty() && !hideResultCard
         val showSummary = (lastScoreArgs["showSummary"] as? Boolean) == true &&
-            flash.isEmpty() && !showResultCard && inningsBreak.isEmpty() && !streamPaused
+            flash.isEmpty() && matchResult.isEmpty() && inningsBreak.isEmpty() && !streamPaused
 
         // Hide center overlay cleanly when no event, match result, or periodic summary card is active
         if (flash.isEmpty() && !showSummary && !showResultCard) {
@@ -774,7 +780,7 @@ class BurnInCameraView(
 
         val summaryDurationMs = ((lastScoreArgs["summaryDurationMs"] as? Number)?.toLong() ?: 15000L).coerceIn(3000L, 20000L)
         val centerKey = when {
-            showResultCard -> "result:$matchResult"
+            showResultCard -> "result:$isFinalCard:$matchResult"
             flash.isNotEmpty() -> "flash:$flash"
             else -> "summary:${lastScoreArgs["summarySeq"] ?: 0}"
         }
@@ -783,7 +789,7 @@ class BurnInCameraView(
             activeCenterKey = centerKey
             centerAnimStartMs = nowMs
             centerAnimDurationMs = when {
-                showResultCard -> 65000L
+                showResultCard -> 3600000L // stays ON smoothly during Final prize ceremony
                 flash.isNotEmpty() -> 3000L
                 else -> summaryDurationMs
             }
@@ -828,7 +834,7 @@ class BurnInCameraView(
         val bowlerLine = (lastScoreArgs["bowlerLine"] as? String) ?: ""
         val partnership = (lastScoreArgs["partnership"] as? String) ?: ""
 
-        val sig = "$matchResult|$motmText|$motsText|$flash|$showSummary|$score|$overs|$crr|$chase|$strikerLine|$nonStrikerLine|$bowlerLine|$partnership|$recentBalls"
+        val sig = "$isFinalCard|$hideResultCard|$winnerTeam|$loserTeam|$prizeFirst|$prizeSecond|$matchResult|$motmText|$motsText|$flash|$showSummary|$score|$overs|$crr|$chase|$strikerLine|$nonStrikerLine|$bowlerLine|$partnership|$recentBalls"
         if (!forceAnim && sig == lastCenterSignature) {
             cf.setAlpha(animAlpha)
             return
@@ -851,7 +857,102 @@ class BurnInCameraView(
 
         val pulse = 0.5f + 0.5f * sin(animFrame * 0.45f)
 
-        if (showResultCard) {
+        if (showResultCard && isFinalCard) {
+            // GRAND FINAL: Champion + Runner-Up + Prize Money + MOTM/MOTS + Ceremony Banner
+            val cardRect = RectF(32f, 22f, (w - 32).toFloat(), (h - 22).toFloat())
+            canvas.drawRoundRect(cardRect, 30f, 30f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(
+                    cardRect.left, cardRect.top, cardRect.right, cardRect.bottom,
+                    intArrayOf(Color.argb(222, 6, 14, 38), Color.argb(232, 18, 42, 108), Color.argb(222, 6, 14, 38)),
+                    null, Shader.TileMode.CLAMP
+                )
+            })
+            canvas.drawRoundRect(cardRect, 30f, 30f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE; strokeWidth = 6f; color = iplGold
+            })
+
+            // Header Banner
+            val hdr = RectF(cardRect.left + 16f, cardRect.top + 14f, cardRect.right - 16f, cardRect.top + 66f)
+            canvas.drawRoundRect(hdr, 16f, 16f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(230, 146, 64, 14) })
+            val hdrText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = iplGold; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                textAlign = Paint.Align.CENTER; letterSpacing = 0.08f
+                setShadowLayer(6f, 0f, 2f, Color.argb(200, 0, 0, 0))
+            }
+            fitTextSize(hdrText, "GRAND FINAL • CHAMPION & PRIZE DISTRIBUTION", hdr.width() - 32f, 22f, 14f)
+            canvas.drawText("GRAND FINAL • CHAMPION & PRIZE DISTRIBUTION", w / 2f, hdr.centerY() + 8f, hdrText)
+
+            // Champion (Winner) Box
+            val winBox = RectF(cardRect.left + 26f, cardRect.top + 82f, cardRect.right - 26f, cardRect.top + 150f)
+            canvas.drawRoundRect(winBox, 16f, 16f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.argb(190, 22, 101, 52)
+            })
+            canvas.drawRoundRect(winBox, 16f, 16f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE; strokeWidth = 3f; color = iplGold
+            })
+            drawTrophyIcon(canvas, winBox.left + 40f, winBox.centerY(), 1.05f + 0.06f * pulse, iplGold)
+            val champLabel = if (winnerTeam.isNotEmpty()) "WINNER: ${winnerTeam.uppercase()}" else "CHAMPION"
+            val champFull = if (prizeFirst.isNotEmpty()) "$champLabel   •   PRIZE: $prizeFirst" else champLabel
+            val champPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                textAlign = Paint.Align.LEFT
+                setShadowLayer(8f, 0f, 2f, Color.argb(200, 0, 0, 0))
+            }
+            fitTextSize(champPaint, champFull, winBox.width() - 102f, 30f, 17f)
+            canvas.drawText(champFull, winBox.left + 78f, winBox.centerY() + 10f, champPaint)
+
+            // Runner-Up (Lost Final) Box
+            val runBox = RectF(cardRect.left + 26f, cardRect.top + 162f, cardRect.right - 26f, cardRect.top + 224f)
+            canvas.drawRoundRect(runBox, 16f, 16f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.argb(185, 30, 58, 138)
+            })
+            canvas.drawRoundRect(runBox, 16f, 16f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE; strokeWidth = 2.2f; color = cyanBright
+            })
+            val runLabel = if (loserTeam.isNotEmpty()) "RUNNER-UP: ${loserTeam.uppercase()}" else "RUNNER-UP"
+            val runFull = if (prizeSecond.isNotEmpty()) "$runLabel   •   PRIZE: $prizeSecond" else runLabel
+            val runPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(226, 232, 240); typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                textAlign = Paint.Align.CENTER
+                setShadowLayer(6f, 0f, 2f, Color.argb(190, 0, 0, 0))
+            }
+            fitTextSize(runPaint, runFull, runBox.width() - 40f, 26f, 15f)
+            canvas.drawText(runFull, w / 2f, runBox.centerY() + 9f, runPaint)
+
+            // Result margin line
+            val marginPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = cyanBright; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                textAlign = Paint.Align.CENTER
+            }
+            fitTextSize(marginPaint, matchResult.uppercase(), cardRect.width() - 64f, 22f, 14f)
+            canvas.drawText(matchResult.uppercase(), w / 2f, cardRect.top + 258f, marginPaint)
+
+            // Awards (MOTM / MOTS)
+            val awardsList = mutableListOf<String>()
+            if (motmText.isNotEmpty()) awardsList.add("★ MOTM: ${motmText.uppercase()}")
+            if (motsText.isNotEmpty()) awardsList.add("★ MOTS: ${motsText.uppercase()}")
+            if (awardsList.isNotEmpty()) {
+                val awPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = iplGold; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                    textAlign = Paint.Align.CENTER
+                }
+                val awStr = awardsList.joinToString("   •   ")
+                fitTextSize(awPaint, awStr, cardRect.width() - 64f, 23f, 14f)
+                canvas.drawText(awStr, w / 2f, cardRect.top + 294f, awPaint)
+            }
+
+            // Bottom Strip
+            val footRect = RectF(cardRect.left + 20f, cardRect.bottom - 62f, cardRect.right - 20f, cardRect.bottom - 14f)
+            canvas.drawRoundRect(footRect, 14f, 14f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(200, 12, 30, 74) })
+            canvas.drawRoundRect(footRect, 14f, 14f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE; strokeWidth = 2f; color = iplGold
+            })
+            val footPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = iplGold; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); textAlign = Paint.Align.CENTER
+            }
+            fitTextSize(footPaint, "PRIZE DISTRIBUTION LIVE  •  ${roundName.uppercase()}", footRect.width() - 32f, 19f, 12f)
+            canvas.drawText("PRIZE DISTRIBUTION LIVE  •  ${roundName.uppercase()}", w / 2f, footRect.centerY() + 7f, footPaint)
+        } else if (showResultCard) {
             // Crystal-Clear 60-Second Match Complete Result Card (Winner + Margin + Teams + Score + Awards)
             val cardRect = RectF(36f, 26f, (w - 36).toFloat(), (h - 26).toFloat())
             canvas.drawRoundRect(cardRect, 30f, 30f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -1255,65 +1356,86 @@ class BurnInCameraView(
                         activeResLabel = "480p 16:9"
                     }
 
-                    // Studio-grade broadcast audio processor:
-                    // 1) ~110Hz high-pass filter removes wind rumble & handling "phad-phad"
-                    // 2) Smooth peak-tracking AGC boosts quiet speech cleanly up to 2.15x without pumping silence
-                    // 3) -1.6 dBFS headroom ceiling prevents AAC clipping/crackling on loud cheers
+                    // Clean broadcast voice processor:
+                    // 1) 2-pole cascaded ~180Hz HPF removes outdoor wind roar & mic bumps
+                    // 2) Gentle ~10kHz LPF tames sharp hiss/static
+                    // 3) RMS noise gate attenuates background wind/crowd murmur during pauses (prevents noise pumping)
+                    // 4) Gentle RMS auto-gain (max 1.65x) keeps voice clear & steady with clean headroom
                     try {
                         rtmpCamera2.setCustomAudioEffect(object : CustomAudioEffect() {
-                            private var prevIn = 0.0
-                            private var prevOut = 0.0
-                            private var currentGain = 1.65
+                            private var hp1PrevIn = 0.0
+                            private var hp1PrevOut = 0.0
+                            private var hp2PrevIn = 0.0
+                            private var hp2PrevOut = 0.0
+                            private var lpPrevOut = 0.0
+                            private var currentGain = 1.15
 
                             override fun process(pcmBuffer: ByteArray): ByteArray {
                                 val limit = pcmBuffer.size - 1
                                 if (limit <= 0) return pcmBuffer
-                                val hpfAlpha = 0.985
-                                val targetPeak = 21500.0
-                                val maxSafePeak = 27200.0
-                                val noiseFloor = 260.0
+                                val sampleCount = (limit + 1) / 2
+                                val hpAlpha = 0.976 // ~180Hz @ 48kHz
+                                val lpAlpha = 0.58  // ~10kHz gentle de-hiss
+                                val gateThresholdRms = 520.0
+                                val targetRms = 4200.0
 
-                                // Pass 1: clean DC/wind rumble with high-pass filter and measure peak
+                                // Pass 1: clean wind rumble + hiss and measure block RMS energy
+                                var sumSq = 0.0
                                 var peak = 0.0
                                 var i = 0
                                 while (i < limit) {
                                     val lo = pcmBuffer[i].toInt() and 0xFF
                                     val hi = pcmBuffer[i + 1].toInt()
                                     val raw = ((hi shl 8) or lo).toShort().toDouble()
-                                    val hp = hpfAlpha * (prevOut + raw - prevIn)
-                                    prevIn = raw
-                                    prevOut = hp
-                                    val s = hp.toInt().coerceIn(-32768, 32767)
+
+                                    // 2-pole cascaded HPF
+                                    val h1 = hpAlpha * (hp1PrevOut + raw - hp1PrevIn)
+                                    hp1PrevIn = raw
+                                    hp1PrevOut = h1
+                                    val h2 = hpAlpha * (hp2PrevOut + h1 - hp2PrevIn)
+                                    hp2PrevIn = h1
+                                    hp2PrevOut = h2
+
+                                    // Gentle de-hiss LPF
+                                    val clean = lpPrevOut + lpAlpha * (h2 - lpPrevOut)
+                                    lpPrevOut = clean
+
+                                    val s = clean.toInt().coerceIn(-32768, 32767)
                                     pcmBuffer[i] = (s and 0xFF).toByte()
                                     pcmBuffer[i + 1] = ((s ushr 8) and 0xFF).toByte()
-                                    val a = kotlin.math.abs(hp)
+                                    sumSq += clean * clean
+                                    val a = kotlin.math.abs(clean)
                                     if (a > peak) peak = a
                                     i += 2
                                 }
 
-                                // Compute smooth target gain (no noise pumping on quiet air)
+                                val rms = kotlin.math.sqrt(sumSq / sampleCount.coerceAtLeast(1))
+                                // Noise gate / downward expander: quiet background noise drops cleanly instead of getting boosted
                                 val desiredGain = when {
-                                    peak > noiseFloor -> (targetPeak / peak).coerceIn(0.85, 2.15)
-                                    else -> 1.15
+                                    rms < gateThresholdRms -> {
+                                        val ratio = (rms / gateThresholdRms).coerceIn(0.0, 1.0)
+                                        0.30 + 0.70 * ratio * ratio
+                                    }
+                                    else -> (targetRms / rms).coerceIn(0.75, 1.65)
                                 }
-                                // Fast attack if sudden shout/cheer would exceed headroom; smooth release otherwise
-                                val attack = if (desiredGain < currentGain) 0.35 else 0.08
-                                currentGain += (desiredGain - currentGain) * attack
+                                // Fast attack on loud speech/cheers, smooth release so background never pumps
+                                val alpha = if (desiredGain < currentGain) 0.30 else 0.06
+                                currentGain += (desiredGain - currentGain) * alpha
 
-                                // Hard-headroom safety cap so this buffer never clips even on sudden clap/hit
+                                val maxSafePeak = 26500.0
                                 val blockGain = if (peak * currentGain > maxSafePeak && peak > 1.0) {
                                     (maxSafePeak / peak).coerceAtMost(currentGain)
                                 } else {
                                     currentGain
                                 }
 
-                                // Pass 2: apply clean linear gain (zero tanh harmonic crackle/fuzz)
+                                // Pass 2: apply smooth linear gain
                                 i = 0
                                 while (i < limit) {
                                     val lo = pcmBuffer[i].toInt() and 0xFF
                                     val hi = pcmBuffer[i + 1].toInt()
                                     val s = ((hi shl 8) or lo).toShort().toDouble()
-                                    val out = (s * blockGain).toInt().coerceIn(-27500, 27500)
+                                    val out = (s * blockGain).toInt().coerceIn(-26800, 26800)
                                     pcmBuffer[i] = (out and 0xFF).toByte()
                                     pcmBuffer[i + 1] = ((out ushr 8) and 0xFF).toByte()
                                     i += 2
@@ -1324,36 +1446,36 @@ class BurnInCameraView(
                     } catch (_: Exception) {
                     }
 
-                    // Prefer CAMCORDER mic with NoiseSuppressor ON and EchoCanceler OFF (EC causes fluttering/phad-padana on outdoor matches)
+                    // Prefer MIC (less wind/ambient pickup than CAMCORDER) with NoiseSuppressor ON and EchoCanceler OFF
                     var audioOk = try {
-                        rtmpCamera2.prepareAudio(MediaRecorder.AudioSource.CAMCORDER, 192000, 48000, true, false, true)
+                        rtmpCamera2.prepareAudio(MediaRecorder.AudioSource.MIC, 192000, 48000, true, false, true)
                     } catch (_: Exception) {
                         false
                     }
-                    activeAudioLabel = "48kHz Stereo • ClearAGC"
+                    activeAudioLabel = "48kHz Stereo • CleanVoice"
+                    if (!audioOk) {
+                        audioOk = try {
+                            rtmpCamera2.prepareAudio(MediaRecorder.AudioSource.MIC, 160000, 48000, false, false, true)
+                        } catch (_: Exception) {
+                            false
+                        }
+                        activeAudioLabel = "48kHz Mono • CleanVoice"
+                    }
+                    if (!audioOk) {
+                        audioOk = try {
+                            rtmpCamera2.prepareAudio(MediaRecorder.AudioSource.DEFAULT, 160000, 48000, false, false, true)
+                        } catch (_: Exception) {
+                            false
+                        }
+                        activeAudioLabel = "48kHz Voice • NS"
+                    }
                     if (!audioOk) {
                         audioOk = try {
                             rtmpCamera2.prepareAudio(MediaRecorder.AudioSource.CAMCORDER, 160000, 48000, false, false, true)
                         } catch (_: Exception) {
                             false
                         }
-                        activeAudioLabel = "48kHz Voice • ClearAGC"
-                    }
-                    if (!audioOk) {
-                        audioOk = try {
-                            rtmpCamera2.prepareAudio(192000, 48000, true, false, true)
-                        } catch (_: Exception) {
-                            false
-                        }
-                        activeAudioLabel = "48kHz Stereo • ClearAGC"
-                    }
-                    if (!audioOk) {
-                        audioOk = try {
-                            rtmpCamera2.prepareAudio(160000, 48000, false, false, true)
-                        } catch (_: Exception) {
-                            false
-                        }
-                        activeAudioLabel = "48kHz ClearVoice • AGC"
+                        activeAudioLabel = "48kHz Cam • CleanVoice"
                     }
                     if (!audioOk) {
                         audioOk = try {
@@ -1361,7 +1483,7 @@ class BurnInCameraView(
                         } catch (_: Exception) {
                             false
                         }
-                        activeAudioLabel = "48kHz Stereo • AGC"
+                        activeAudioLabel = "48kHz Stereo • Clean"
                     }
                     if (!audioOk) {
                         audioOk = try {
@@ -1369,7 +1491,7 @@ class BurnInCameraView(
                         } catch (_: Exception) {
                             false
                         }
-                        activeAudioLabel = "44.1kHz Mono • AGC"
+                        activeAudioLabel = "44.1kHz Mono • Clean"
                     }
 
                     if (videoOk && audioOk) {

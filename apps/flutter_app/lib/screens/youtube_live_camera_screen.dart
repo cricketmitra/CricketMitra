@@ -73,6 +73,9 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
   String _activeFlash = '';
   String _activeCredit = '';
   String _tournamentName = '';
+  int _prizeFirst = 0;
+  int _prizeSecond = 0;
+  bool _hideResultCard = false;
   Map<String, dynamic> _lastBurnPayload = {};
   Timer? _celebrationTimer;
   Timer? _creditTimer;
@@ -166,9 +169,15 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
       for (final t in list) {
         if (t.id == tid && t.name.trim().isNotEmpty) {
           if (mounted) {
-            setState(() => _tournamentName = t.name.trim());
+            setState(() {
+              _tournamentName = t.name.trim();
+              _prizeFirst = t.prizeFirst;
+              _prizeSecond = t.prizeSecond;
+            });
           } else {
             _tournamentName = t.name.trim();
+            _prizeFirst = t.prizeFirst;
+            _prizeSecond = t.prizeSecond;
           }
           _pushScoreToBurnIn();
           break;
@@ -624,9 +633,34 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
     if (mounted) setState(() => _inningsPauseCountdown = 0);
   }
 
+  bool _isFinalMatch(MatchModel m) {
+    final rLow = m.roundName.toLowerCase();
+    return rLow.contains('final') && !rLow.contains('semi') && !rLow.contains('quarter');
+  }
+
+  String _formatInr(int amount) {
+    if (amount <= 0) return '';
+    final digits = amount.toString();
+    if (digits.length <= 3) return '₹$digits';
+    final last3 = digits.substring(digits.length - 3);
+    final rest = digits.substring(0, digits.length - 3);
+    final buf = StringBuffer();
+    for (var i = 0; i < rest.length; i++) {
+      if (i > 0 && (rest.length - i) % 2 == 0) buf.write(',');
+      buf.write(rest[i]);
+    }
+    return '₹$buf,$last3';
+  }
+
   void _startMatchEndAutoStopCountdown() {
     if (_matchEndTimer != null || _matchAutoEndTriggered) return;
     if (!_streaming) return;
+    // Never auto-end a Final match — keep live ON for Prize Distribution Ceremony!
+    if (_isFinalMatch(_liveMatch)) {
+      _pushScoreToBurnIn();
+      if (mounted) setState(() {});
+      return;
+    }
     _matchEndCountdown = 60;
     _pushScoreToBurnIn();
     if (mounted) setState(() {});
@@ -878,10 +912,32 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
         ? '$_inningsCompletedTeam $_inningsCompletedRuns/$_inningsCompletedWickets ($_inningsCompletedOvers) • TARGET ${_inningsCompletedRuns + 1}'
         : '';
 
-    final rLow = m.roundName.toLowerCase();
-    final isFinalMatch = rLow.contains('final') && !rLow.contains('semi') && !rLow.contains('quarter');
+    final isFinalMatch = _isFinalMatch(m);
     final motmFromMargin = RegExp(r'motm\s*:\s*([^•|\n]+)', caseSensitive: false).firstMatch(m.winMargin)?.group(1)?.trim() ?? '';
     final effectiveMotm = _motmName.isNotEmpty ? _motmName : motmFromMargin;
+    String winnerTeam = '';
+    String loserTeam = '';
+    if (isMatchCompleted) {
+      if (m.winnerTeamId != null && m.winnerTeamId!.isNotEmpty) {
+        if (m.winnerTeamId == m.teamAId) {
+          winnerTeam = m.teamAName;
+          loserTeam = m.teamBName;
+        } else if (m.winnerTeamId == m.teamBId) {
+          winnerTeam = m.teamBName;
+          loserTeam = m.teamAName;
+        }
+      }
+      if (winnerTeam.isEmpty && m.winMargin.isNotEmpty) {
+        final wmLow = m.winMargin.toLowerCase();
+        if (wmLow.contains(m.teamAName.toLowerCase())) {
+          winnerTeam = m.teamAName;
+          loserTeam = m.teamBName;
+        } else if (wmLow.contains(m.teamBName.toLowerCase())) {
+          winnerTeam = m.teamBName;
+          loserTeam = m.teamAName;
+        }
+      }
+    }
     final payload = {
       'round': roundTag,
       'teams': teamsLabel,
@@ -901,6 +957,12 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
           : '',
       'motm': isMatchCompleted ? effectiveMotm : '',
       'mots': (isMatchCompleted && isFinalMatch) ? _motsName : '',
+      'isFinal': isFinalMatch,
+      'hideResultCard': _hideResultCard,
+      'winnerTeam': winnerTeam,
+      'loserTeam': loserTeam,
+      'prizeFirst': isFinalMatch ? _formatInr(_prizeFirst) : '',
+      'prizeSecond': isFinalMatch ? _formatInr(_prizeSecond) : '',
       'crease': '$battersPart  |  $bowlerPart',
       'flash': _activeFlash,
       'credit': _activeCredit,
@@ -2172,8 +2234,8 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
               ),
             ),
 
-          // Clear Match Complete Winner Card + 60s Auto-End Countdown
-          if (_liveMatch.status.toLowerCase() == 'completed')
+          // Clear Match Complete Winner Card + 60s Auto-End Countdown (No auto-end on Final for Prize Ceremony)
+          if (_liveMatch.status.toLowerCase() == 'completed' && !_hideResultCard)
             Center(
               child: Container(
                 margin: const EdgeInsets.symmetric(horizontal: 40),
@@ -2196,7 +2258,9 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
                     const Icon(Icons.emoji_events_rounded, color: AppColors.gold, size: 40),
                     const SizedBox(height: 6),
                     Text(
-                      'MATCH COMPLETE • ${_stageWithYear(_liveMatch)}',
+                      _isFinalMatch(_liveMatch)
+                          ? 'GRAND FINAL • CHAMPION & PRIZES'
+                          : 'MATCH COMPLETE • ${_stageWithYear(_liveMatch)}',
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         color: AppColors.gold,
@@ -2215,6 +2279,42 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
                         fontWeight: FontWeight.w900,
                       ),
                     ),
+                    if (_isFinalMatch(_liveMatch) && (_prizeFirst > 0 || _prizeSecond > 0)) ...[
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        alignment: WrapAlignment.center,
+                        children: [
+                          if (_prizeFirst > 0)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                              decoration: BoxDecoration(
+                                color: AppColors.gold.withValues(alpha: 0.22),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: AppColors.gold),
+                              ),
+                              child: Text(
+                                '🥇 1ST PRIZE: ${_formatInr(_prizeFirst)}',
+                                style: const TextStyle(color: AppColors.gold, fontSize: 12, fontWeight: FontWeight.w900),
+                              ),
+                            ),
+                          if (_prizeSecond > 0)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                              decoration: BoxDecoration(
+                                color: Colors.white12,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: const Color(0xFF38BDF8)),
+                              ),
+                              child: Text(
+                                '🥈 2ND PRIZE: ${_formatInr(_prizeSecond)}',
+                                style: const TextStyle(color: Color(0xFFBAE6FD), fontSize: 12, fontWeight: FontWeight.w900),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
                     const SizedBox(height: 6),
                     Text(
                       '${_liveMatch.teamAName} vs ${_liveMatch.teamBName}  •  FINAL ${_liveMatch.runs}/${_liveMatch.wickets} (${_liveMatch.oversFormatted} ov)',
@@ -2245,10 +2345,7 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
                                 style: const TextStyle(color: AppColors.gold, fontSize: 12, fontWeight: FontWeight.w900),
                               ),
                             ),
-                          if (_motsName.isNotEmpty &&
-                              _liveMatch.roundName.toLowerCase().contains('final') &&
-                              !_liveMatch.roundName.toLowerCase().contains('semi') &&
-                              !_liveMatch.roundName.toLowerCase().contains('quarter'))
+                          if (_motsName.isNotEmpty && _isFinalMatch(_liveMatch))
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                               decoration: BoxDecoration(
@@ -2264,7 +2361,35 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
                         ],
                       ),
                     ],
-                    if (_matchEndCountdown > 0 && _streaming) ...[
+                    if (_isFinalMatch(_liveMatch) && _streaming) ...[
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 6,
+                        alignment: WrapAlignment.center,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          const Text(
+                            '🏆 Live stays ON for Prize Ceremony',
+                            style: TextStyle(color: AppColors.gold, fontSize: 12, fontWeight: FontWeight.w800),
+                          ),
+                          TextButton(
+                            onPressed: () {
+                              setState(() => _hideResultCard = true);
+                              _pushScoreToBurnIn();
+                            },
+                            style: TextButton.styleFrom(
+                              backgroundColor: Colors.white12,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            child: const Text('Hide Card', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                          ),
+                        ],
+                      ),
+                    ] else if (_matchEndCountdown > 0 && _streaming) ...[
                       const SizedBox(height: 12),
                       Row(
                         mainAxisSize: MainAxisSize.min,
@@ -2392,11 +2517,20 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
                   ),
                   const SizedBox(width: 6),
                   _pillBtn(
-                    label: 'CARD',
-                    icon: Icons.scoreboard_rounded,
-                    active: _showSummaryCard,
+                    label: (_liveMatch.status.toLowerCase() == 'completed' && _isFinalMatch(_liveMatch))
+                        ? (_hideResultCard ? 'SHOW PRIZE' : 'HIDE PRIZE')
+                        : 'CARD',
+                    icon: (_liveMatch.status.toLowerCase() == 'completed' && _isFinalMatch(_liveMatch))
+                        ? Icons.emoji_events_rounded
+                        : Icons.scoreboard_rounded,
+                    active: (_liveMatch.status.toLowerCase() == 'completed' && _isFinalMatch(_liveMatch))
+                        ? !_hideResultCard
+                        : _showSummaryCard,
                     onTap: () {
-                      if (_showSummaryCard) {
+                      if (_liveMatch.status.toLowerCase() == 'completed' && _isFinalMatch(_liveMatch)) {
+                        setState(() => _hideResultCard = !_hideResultCard);
+                        _pushScoreToBurnIn();
+                      } else if (_showSummaryCard) {
                         _summaryHideTimer?.cancel();
                         setState(() => _showSummaryCard = false);
                         _repushLastPayload();
