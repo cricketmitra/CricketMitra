@@ -56,10 +56,126 @@ class _ProfileScreenState extends State<ProfileScreen> {
         SnackBar(content: Text('Welcome back, ${res.data!.name}!')),
       );
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(res.error ?? 'Login failed')),
-      );
+      final err = res.error ?? 'Login failed';
+      if (err.toLowerCase().contains('otp') && err.toLowerCase().contains('verify')) {
+        await _showEmailVerificationOtpDialog(
+          _idCtrl.text.trim().toLowerCase(),
+          initialMessage: err,
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(err)),
+        );
+      }
     }
+  }
+
+  Future<void> _showEmailVerificationOtpDialog(
+    String email, {
+    String? initialMessage,
+  }) async {
+    final otpCtrl = TextEditingController();
+    String statusMsg = initialMessage ?? '6-digit OTP sent to $email.';
+    bool isErr = false;
+    bool busy = false;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          title: const Text(
+            'Verify Email OTP',
+            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                statusMsg,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: isErr ? Colors.red.shade700 : Colors.grey.shade700,
+                ),
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: otpCtrl,
+                keyboardType: TextInputType.number,
+                maxLength: 6,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: 8),
+                decoration: const InputDecoration(
+                  labelText: 'Enter 6-digit OTP',
+                  counterText: '',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: busy
+                      ? null
+                      : () async {
+                          setDlg(() {
+                            busy = true;
+                            isErr = false;
+                            statusMsg = 'Sending fresh OTP...';
+                          });
+                          final rs = await SupabaseService.instance.resendEmailVerificationOtp(email);
+                          setDlg(() {
+                            busy = false;
+                            isErr = !rs.ok;
+                            statusMsg = rs.ok ? (rs.data ?? 'Fresh OTP sent!') : (rs.error ?? 'Failed to resend OTP.');
+                          });
+                        },
+                  child: const Text('Resend OTP'),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: busy ? null : () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: busy
+                  ? null
+                  : () async {
+                      setDlg(() {
+                        busy = true;
+                        isErr = false;
+                      });
+                      final vr = await SupabaseService.instance.verifyEmailOtp(
+                        email: email,
+                        otp: otpCtrl.text,
+                      );
+                      if (!vr.ok || vr.data == null) {
+                        setDlg(() {
+                          busy = false;
+                          isErr = true;
+                          statusMsg = vr.error ?? 'Invalid OTP.';
+                        });
+                        return;
+                      }
+                      await AuthService.instance.setUser(vr.data!);
+                      if (ctx.mounted) Navigator.pop(ctx);
+                      if (mounted) {
+                        setState(() => _mode = 'view');
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('Email verified! Welcome, ${vr.data!.name}!')),
+                        );
+                      }
+                    },
+              child: Text(busy ? 'Verifying...' : 'Verify & Activate'),
+            ),
+          ],
+        ),
+      ),
+    );
+    otpCtrl.dispose();
   }
 
   Future<void> _handleRegister() async {
@@ -81,9 +197,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
         const SnackBar(content: Text('Account registered and synced!')),
       );
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(res.error ?? 'Registration failed')),
-      );
+      final err = res.error ?? 'Registration failed';
+      if (err.startsWith('VERIFY_OTP_REQUIRED::')) {
+        final parts = err.split('::');
+        final email = parts.length > 1 ? parts[1] : _emailCtrl.text.trim().toLowerCase();
+        final msg = parts.length > 2 ? parts[2] : '6-digit OTP sent to $email.';
+        await _showEmailVerificationOtpDialog(email, initialMessage: msg);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(err)),
+        );
+      }
     }
   }
 

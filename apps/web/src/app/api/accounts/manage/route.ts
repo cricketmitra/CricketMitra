@@ -4,7 +4,7 @@ import { sendEmailViaGoogleAppsScript } from '../../../../lib/notificationEngine
 import { adminHeaders, authorizeRequest, getSupabaseAdminConfig, readSupabaseError, serverError } from '../../../../lib/apiAuth';
 import { canManageTournament } from '../../../../lib/tournamentOwnership';
 import { getSiteUrl } from '../../../../lib/siteConfig';
-import { sendAccountVerificationEmail } from '../../../../lib/emailVerification';
+import { sendAccountVerificationOtp } from '../../../../lib/emailVerification';
 
 const CORS = {
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
@@ -248,7 +248,7 @@ export async function POST(req: NextRequest) {
       const rows = await res.json();
       const created = Array.isArray(rows) ? rows[0] : rows;
       if (needsVerification && created?.id) {
-        const dispatch = await sendAccountVerificationEmail({
+        const dispatch = await sendAccountVerificationOtp(cfg, {
           id: String(created.id),
           name,
           email: username,
@@ -264,7 +264,7 @@ export async function POST(req: NextRequest) {
           return authError(
             req,
             502,
-            'Could not send verification email right now. Account was not created — please try again shortly.'
+            dispatch.error || 'Could not send verification OTP email right now. Account was not created — please try again shortly.'
           );
         }
       }
@@ -282,7 +282,7 @@ export async function POST(req: NextRequest) {
           requiresVerification: needsVerification,
           data: created,
           message: needsVerification
-            ? `Verification link sent to ${username}. Account will activate after the user clicks the link.`
+            ? `6-digit verification OTP sent to ${username}. Account will activate once the user verifies the OTP.`
             : 'Account created.',
         },
         { headers: cors(req) }

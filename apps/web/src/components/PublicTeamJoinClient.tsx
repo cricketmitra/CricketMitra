@@ -34,6 +34,9 @@ export default function PublicTeamJoinClient({
   const [password, setPassword] = useState('');
   const [loginId, setLoginId] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
+  const [pendingOtpEmail, setPendingOtpEmail] = useState('');
+  const [otpInput, setOtpInput] = useState('');
+  const [otpInfo, setOtpInfo] = useState('');
 
   // Team Registration fields (matching app)
   const [teamName, setTeamName] = useState('');
@@ -74,6 +77,12 @@ export default function PublicTeamJoinClient({
           }),
         });
         const json = await res.json().catch(() => ({}));
+        if (json.requiresVerification) {
+          setPendingOtpEmail(email.trim().toLowerCase());
+          setOtpInput('');
+          setOtpInfo(json.message || `6-digit OTP sent to ${email.trim().toLowerCase()}.`);
+          return;
+        }
         if (!res.ok || !json.success || !json.user) {
           setAuthError(json.error || json.message || 'Account creation failed.');
           return;
@@ -92,6 +101,12 @@ export default function PublicTeamJoinClient({
           }),
         });
         const json = await res.json().catch(() => ({}));
+        if (json.requiresVerification) {
+          setPendingOtpEmail(loginId.trim().toLowerCase());
+          setOtpInput('');
+          setOtpInfo(json.message || 'Please enter the 6-digit OTP sent to your email.');
+          return;
+        }
         if (!res.ok || !json.success || !json.user) {
           setAuthError(json.message || json.error || 'Invalid Login ID or Password.');
           return;
@@ -101,6 +116,58 @@ export default function PublicTeamJoinClient({
         setCaptainName(json.user.name || '');
         setCaptainPhone(json.user.phone || '');
       }
+    } catch {
+      setAuthError('Network error. Please try again.');
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleVerifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError('');
+    setAuthLoading(true);
+    try {
+      const res = await fetch('/api/auth/verify-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: pendingOtpEmail, otp: otpInput.replace(/\D/g, '') }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.success || !json.user) {
+        setAuthError(json.error || 'Invalid or expired OTP.');
+        return;
+      }
+      saveSession(json.user);
+      setSession(json.user);
+      setCaptainName(json.user.name || fullName.trim());
+      setCaptainPhone(json.user.phone || phone.trim());
+      setPendingOtpEmail('');
+      setOtpInput('');
+      setOtpInfo('');
+    } catch {
+      setAuthError('Network error. Please try again.');
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleResendOtp = async () => {
+    setAuthError('');
+    setOtpInfo('');
+    setAuthLoading(true);
+    try {
+      const res = await fetch('/api/auth/verify-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: pendingOtpEmail, resend: true }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.success) {
+        setAuthError(json.error || 'Could not resend OTP.');
+        return;
+      }
+      setOtpInfo(json.message || 'Fresh 6-digit OTP sent to your email.');
     } catch {
       setAuthError('Network error. Please try again.');
     } finally {
@@ -256,6 +323,59 @@ export default function PublicTeamJoinClient({
             </div>
           )}
 
+          {otpInfo && !authError && (
+            <div className="flex items-start gap-2 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl p-3 text-xs font-semibold">
+              <CheckCircle2 size={16} className="shrink-0 mt-0.5" />
+              <span>{otpInfo}</span>
+            </div>
+          )}
+
+          {pendingOtpEmail ? (
+            <form onSubmit={handleVerifyOtp} className="space-y-4">
+              <div className="text-xs text-slate-600 font-semibold">
+                Enter the <strong>6-digit OTP</strong> sent to <strong>{pendingOtpEmail}</strong> to activate your account.
+              </div>
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={6}
+                required
+                value={otpInput}
+                onChange={(e) => setOtpInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                placeholder="Enter 6-digit OTP"
+                className="w-full px-4 py-3 rounded-xl border-2 border-emerald-300 bg-[#F4F7F5] text-center text-2xl font-black tracking-[0.5em] text-[#102D24] focus:outline-none focus:border-[#16A36A]"
+              />
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="submit"
+                  disabled={authLoading || otpInput.length !== 6}
+                  className="flex-1 py-3 rounded-xl bg-[#16A36A] hover:bg-emerald-700 disabled:opacity-60 text-white font-black text-sm shadow transition-colors"
+                >
+                  {authLoading ? 'Verifying...' : 'Verify OTP & Continue'}
+                </button>
+                <button
+                  type="button"
+                  disabled={authLoading}
+                  onClick={handleResendOtp}
+                  className="px-4 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs"
+                >
+                  Resend OTP
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPendingOtpEmail('');
+                    setOtpInput('');
+                    setOtpInfo('');
+                    setAuthError('');
+                  }}
+                  className="px-4 py-3 rounded-xl border border-slate-200 text-slate-500 font-bold text-xs"
+                >
+                  Change Email
+                </button>
+              </div>
+            </form>
+          ) : (
           <form onSubmit={handleAuth} className="space-y-4">
             {authMode === 'signup' ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -344,6 +464,7 @@ export default function PublicTeamJoinClient({
                 : 'Login & Register Team →'}
             </button>
           </form>
+          )}
         </div>
       )}
 

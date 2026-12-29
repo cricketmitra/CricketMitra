@@ -123,7 +123,7 @@ export async function POST(req: Request) {
               {
                 success: false,
                 requiresVerification: true,
-                message: 'Please verify your email address first by clicking the verification link sent to your email.',
+                message: 'Please verify your email address first using the 6-digit OTP sent to your email.',
               },
               { status: 403 }
             );

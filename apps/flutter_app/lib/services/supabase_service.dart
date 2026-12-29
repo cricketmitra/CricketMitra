@@ -216,10 +216,11 @@ class SupabaseService {
         return ActionResult(ok: false, error: _apiError(res, 'Registration failed.'));
       }
       if (data['requiresVerification'] == true) {
+        final msg = data['message']?.toString() ??
+            '6-digit OTP sent to your email. Enter the OTP to verify and activate your account.';
         return ActionResult(
           ok: false,
-          error: data['message']?.toString() ??
-              'Verification link sent to your email. Please click the link to activate your account before signing in.',
+          error: 'VERIFY_OTP_REQUIRED::$cleanEmail::$msg',
         );
       }
       final token = data['sessionToken']?.toString();
@@ -237,6 +238,74 @@ class SupabaseService {
           assignedMatch: u['assignedMatch']?.toString() ?? '',
           hasDualRole: u['hasDualRole'] == true,
         ),
+      );
+    } catch (_) {
+      return const ActionResult(ok: false, error: 'Network error. Please try again.');
+    }
+  }
+
+  Future<ActionResult<UserSession>> verifyEmailOtp({
+    required String email,
+    required String otp,
+  }) async {
+    final cleanEmail = email.trim().toLowerCase();
+    final cleanOtp = otp.replaceAll(RegExp(r'\D'), '');
+    if (cleanOtp.length != 6) {
+      return const ActionResult(ok: false, error: 'Please enter the 6-digit OTP.');
+    }
+    try {
+      final res = await _httpClient
+          .post(
+            Uri.parse('${SupabaseConfig.webBaseUrl}/api/auth/verify-email'),
+            headers: const {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'email': cleanEmail,
+              'otp': cleanOtp,
+            }),
+          )
+          .timeout(_requestTimeout);
+      final data = jsonDecode(res.body);
+      if (res.statusCode >= 300 || data is! Map<String, dynamic> || data['success'] != true) {
+        return ActionResult(ok: false, error: _apiError(res, 'Invalid or expired OTP.'));
+      }
+      final token = data['sessionToken']?.toString();
+      if (token != null && token.isNotEmpty) setSessionToken(token);
+      final u = data['user'] is Map<String, dynamic> ? data['user'] as Map<String, dynamic> : <String, dynamic>{};
+      return ActionResult(
+        ok: true,
+        data: UserSession(
+          id: u['id']?.toString() ?? '',
+          username: u['username']?.toString() ?? cleanEmail,
+          name: u['name']?.toString() ?? '',
+          phone: u['phone']?.toString() ?? '',
+          role: parseRole(u['role']?.toString()),
+          tournamentName: u['tournamentName']?.toString() ?? '',
+          assignedMatch: u['assignedMatch']?.toString() ?? '',
+          hasDualRole: u['hasDualRole'] == true,
+        ),
+      );
+    } catch (_) {
+      return const ActionResult(ok: false, error: 'Network error. Please try again.');
+    }
+  }
+
+  Future<ActionResult<String>> resendEmailVerificationOtp(String email) async {
+    final cleanEmail = email.trim().toLowerCase();
+    try {
+      final res = await _httpClient
+          .post(
+            Uri.parse('${SupabaseConfig.webBaseUrl}/api/auth/verify-email'),
+            headers: const {'Content-Type': 'application/json'},
+            body: jsonEncode({'email': cleanEmail, 'resend': true}),
+          )
+          .timeout(_requestTimeout);
+      final data = jsonDecode(res.body);
+      if (res.statusCode >= 300 || data is! Map<String, dynamic> || data['success'] != true) {
+        return ActionResult(ok: false, error: _apiError(res, 'Could not resend OTP.'));
+      }
+      return ActionResult(
+        ok: true,
+        data: data['message']?.toString() ?? 'A fresh 6-digit OTP has been sent.',
       );
     } catch (_) {
       return const ActionResult(ok: false, error: 'Network error. Please try again.');
