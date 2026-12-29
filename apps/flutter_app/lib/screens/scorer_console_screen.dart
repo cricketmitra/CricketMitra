@@ -3289,6 +3289,22 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                           wicketType = 'Run Out';
                         }),
                       ),
+                      ChoiceChip(
+                        label: const Text('Bye (B)', style: TextStyle(fontSize: 11)),
+                        selected: extraOnBall == 'bye',
+                        onSelected: (_) => setModal(() {
+                          extraOnBall = 'bye';
+                          wicketType = 'Run Out';
+                        }),
+                      ),
+                      ChoiceChip(
+                        label: const Text('Leg Bye (LB)', style: TextStyle(fontSize: 11)),
+                        selected: extraOnBall == 'leg_bye',
+                        onSelected: (_) => setModal(() {
+                          extraOnBall = 'leg_bye';
+                          wicketType = 'Run Out';
+                        }),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 10),
@@ -3426,9 +3442,9 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                           }
                         }
                         final outName = outTarget == 'striker' ? _strikerCtrl.text.trim() : _nonStrikerCtrl.text.trim();
-                        final targetCtrl = outTarget == 'striker' ? _strikerCtrl : _nonStrikerCtrl;
                         final isExtraBall = extraOnBall != 'none';
-                        final totalRuns = (isExtraBall ? 1 : 0) + (wicketType == 'Run Out' ? completedRuns : 0);
+                        final isWideOrNoBall = extraOnBall == 'wide' || extraOnBall == 'no_ball';
+                        final totalRuns = (isWideOrNoBall ? 1 : 0) + (wicketType == 'Run Out' ? completedRuns : 0);
                         final runsOffBatForOut = extraOnBall == 'no_ball' && wicketType == 'Run Out' ? completedRuns : 0;
                         final outIsStriker = outTarget == 'striker';
                         final outRunsBefore = (outIsStriker ? _strikerRuns : _nonStrikerRuns) + (outIsStriker ? runsOffBatForOut : 0);
@@ -3439,7 +3455,11 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                             ? 'WD+W'
                             : extraOnBall == 'no_ball'
                                 ? 'NB+W'
-                                : 'W';
+                                : extraOnBall == 'bye'
+                                    ? 'B+W'
+                                    : extraOnBall == 'leg_bye'
+                                        ? 'LB+W'
+                                        : 'W';
                         final tag = completedRuns > 0 && wicketType == 'Run Out'
                             ? '$tagPrefix+$completedRuns ($wicketType)'
                             : '$tagPrefix ($wicketType)';
@@ -3515,7 +3535,6 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                             ? true
                             : (nsMatchesOut ? false : outTarget == 'striker');
                         final postSwapSlot = replaceStrikerNow ? 'striker' : 'nonStriker';
-                        final postSwapCtrl = replaceStrikerNow ? _strikerCtrl : _nonStrikerCtrl;
                         if (replaceStrikerNow) {
                           _strikerCtrl.text = newName;
                           _strikerRuns = nextRuns;
@@ -3538,10 +3557,6 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                         // Also keep _lastWicketText accurate for the dismissed player
                         if (outName.isNotEmpty) {
                           _lastWicketText = '$outName $outRunsBefore($outBallsBefore) • $_runs/$_wickets';
-                        }
-                        // Update pending targetCtrl ref for prompt after await
-                        if (targetCtrl != postSwapCtrl) {
-                          // handled below via postSwapCtrl lookup
                         }
                       });
                       await _syncCurrent();

@@ -13,6 +13,7 @@ import '../core/supabase_config.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
 import '../services/auth_service.dart';
+import '../services/player_list_scanner.dart';
 import '../services/supabase_service.dart';
 import '../widgets/match_vs_card.dart';
 import 'notification_preferences_screen.dart';
@@ -3872,6 +3873,37 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                   },
                   icon: const Icon(Icons.person_add_outlined, size: 16),
                   label: const Text('Add Player'),
+                ),
+                const SizedBox(height: 6),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    final existing = squad.map((e) => (e['name'] ?? '').toString()).toSet();
+                    final scanned = await PlayerListScanner.scanAndPickNames(
+                      context,
+                      existingNames: existing,
+                    );
+                    if (scanned.isEmpty) return;
+                    setDlg(() {
+                      for (final nm in scanned) {
+                        squad.add({
+                          'name': nm,
+                          'role': pRole,
+                          'batting_style': pBat,
+                          'bowling_style': pBowl,
+                          'is_playing_xi': squad.where((e) => e['is_playing_xi'] == true).length < 11,
+                          'is_captain': false,
+                          'is_vice_captain': false,
+                        });
+                      }
+                    });
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('${scanned.length} player(s) added from photo!')),
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.document_scanner_rounded, size: 16, color: AppColors.emerald),
+                  label: const Text('Scan List Photo (Auto-Add)', style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.emerald)),
                 ),
                 const SizedBox(height: 6),
                 OutlinedButton.icon(
