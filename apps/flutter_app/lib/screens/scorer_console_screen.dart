@@ -1793,6 +1793,12 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       'pBalls': _partnershipBalls,
       'extrasTotal': _extrasTotal,
       'lastWicket': _lastWicketText,
+      'strikerName': _strikerCtrl.text,
+      'nonStrikerName': _nonStrikerCtrl.text,
+      'bowlerName': _bowlerCtrl.text,
+      'lastCompletedOverBowler': _lastCompletedOverBowler,
+      'dismissedBatters': _dismissedBatters.toList(),
+      'battingCard': _battingCard.map((e) => Map<String, dynamic>.from(e)).toList(),
       'freeHit': _isFreeHit,
       'recent': List<String>.from(_recentBalls),
     });
@@ -1888,7 +1894,9 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       _bowlerRuns += bowlerRunsDelta;
       if (isWicket && _wickets < 10) {
         _wickets += 1;
-        _bowlerWickets += 1;
+        if (creditBowlerWicket) {
+          _bowlerWickets += 1;
+        }
         _lastWicketText = '$sNameBefore $_strikerRuns($_strikerBalls) • $_runs/$_wickets';
         _partnershipRuns = 0;
         _partnershipBalls = 0;
@@ -2292,10 +2300,29 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
     _pendingEventRetry = null;
     final prevWkts = prev['wickets'] as int;
     setState(() {
-      if (prevWkts < _wickets && _battingCard.isNotEmpty) {
+      if (prev['dismissedBatters'] is List) {
+        _dismissedBatters
+          ..clear()
+          ..addAll((prev['dismissedBatters'] as List).map((e) => e.toString()));
+      } else if (prevWkts < _wickets && _battingCard.isNotEmpty) {
         final removed = _battingCard.removeLast();
         _dismissedBatters.remove((removed['player_name'] ?? '').toString());
       }
+      if (prev['battingCard'] is List) {
+        _battingCard
+          ..clear()
+          ..addAll((prev['battingCard'] as List).whereType<Map>().map((e) => Map<String, dynamic>.from(e)));
+      }
+      if (prev['strikerName'] != null) {
+        _strikerCtrl.text = prev['strikerName'].toString();
+      }
+      if (prev['nonStrikerName'] != null) {
+        _nonStrikerCtrl.text = prev['nonStrikerName'].toString();
+      }
+      if (prev['bowlerName'] != null) {
+        _bowlerCtrl.text = prev['bowlerName'].toString();
+      }
+      _lastCompletedOverBowler = prev['lastCompletedOverBowler']?.toString();
       _runs = prev['runs'] as int;
       _wickets = prevWkts;
       _balls = prev['balls'] as int;
@@ -3476,7 +3503,20 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                             nextSixes = (prev['sixes'] as num?)?.toInt() ?? 0;
                           }
                         }
-                        if (outTarget == 'striker') {
+                        // CRITICAL FIX: _recordBall() may have rotated strike (e.g., last ball of over
+                        // or odd runs on a Run Out). Match by outName so ONLY the dismissed batter is
+                        // replaced and the NOT-OUT batter is NEVER overwritten!
+                        final outLower = outName.trim().toLowerCase();
+                        final sMatchesOut = outLower.isNotEmpty &&
+                            _strikerCtrl.text.trim().toLowerCase() == outLower;
+                        final nsMatchesOut = outLower.isNotEmpty &&
+                            _nonStrikerCtrl.text.trim().toLowerCase() == outLower;
+                        final replaceStrikerNow = sMatchesOut
+                            ? true
+                            : (nsMatchesOut ? false : outTarget == 'striker');
+                        final postSwapSlot = replaceStrikerNow ? 'striker' : 'nonStriker';
+                        final postSwapCtrl = replaceStrikerNow ? _strikerCtrl : _nonStrikerCtrl;
+                        if (replaceStrikerNow) {
                           _strikerCtrl.text = newName;
                           _strikerRuns = nextRuns;
                           _strikerBalls = nextBalls;
@@ -3491,18 +3531,27 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
                         }
                         if (newName.isEmpty && !inningsEnded) {
                           _needsNewBatter = true;
-                          _pendingBatterSlot = outTarget;
+                          _pendingBatterSlot = postSwapSlot;
                         } else {
                           _needsNewBatter = false;
+                        }
+                        // Also keep _lastWicketText accurate for the dismissed player
+                        if (outName.isNotEmpty) {
+                          _lastWicketText = '$outName $outRunsBefore($outBallsBefore) • $_runs/$_wickets';
+                        }
+                        // Update pending targetCtrl ref for prompt after await
+                        if (targetCtrl != postSwapCtrl) {
+                          // handled below via postSwapCtrl lookup
                         }
                       });
                       await _syncCurrent();
                       if (!mounted) return;
                       if (newName.isEmpty && !inningsEnded) {
+                        final finalCtrl = _pendingBatterSlot == 'striker' ? _strikerCtrl : _nonStrikerCtrl;
                         _showWicketNewBatterPrompt(
                           outName: outName,
                           wicketType: wicketType,
-                          targetCtrl: targetCtrl,
+                          targetCtrl: finalCtrl,
                         );
                       } else if (_needsNewBowler && !inningsEnded) {
                         _showOverCompleteBowlerPrompt();
