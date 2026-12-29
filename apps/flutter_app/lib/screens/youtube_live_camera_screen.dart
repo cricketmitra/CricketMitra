@@ -72,6 +72,7 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
   String _creditBannerText = '';
   String _activeFlash = '';
   String _activeCredit = '';
+  String _tournamentName = '';
   Map<String, dynamic> _lastBurnPayload = {};
   Timer? _celebrationTimer;
   Timer? _creditTimer;
@@ -137,6 +138,7 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
     _setKeepScreenOn(true);
     _requestPermissions();
     _runSpeedCheck();
+    _loadTournamentName();
     _refreshScore();
     _connectSupabaseRealtime();
     // Automatically set a "Team A vs Team B" YouTube thumbnail as soon as the
@@ -154,6 +156,25 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
         _refreshScore();
       }
     });
+  }
+
+  Future<void> _loadTournamentName() async {
+    final tid = widget.match.tournamentId.trim();
+    if (tid.isEmpty) return;
+    try {
+      final list = await SupabaseService.instance.fetchTournaments();
+      for (final t in list) {
+        if (t.id == tid && t.name.trim().isNotEmpty) {
+          if (mounted) {
+            setState(() => _tournamentName = t.name.trim());
+          } else {
+            _tournamentName = t.name.trim();
+          }
+          _pushScoreToBurnIn();
+          break;
+        }
+      }
+    } catch (_) {}
   }
 
   Future<void> _connectSupabaseRealtime() async {
@@ -470,10 +491,14 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
   }
 
   String _stageWithYear(MatchModel m) {
+    final stage = m.roundName.trim().isNotEmpty ? m.roundName.trim().toUpperCase() : 'LIVE MATCH';
+    final tName = _tournamentName.trim().toUpperCase();
+    if (tName.isNotEmpty) {
+      return '$tName • $stage';
+    }
     final yr = _matchYearText(m);
-    final base = m.roundName.trim().isNotEmpty ? m.roundName.trim() : 'LIVE MATCH';
-    if (base.contains(yr)) return base.toUpperCase();
-    return '${base.toUpperCase()} • $yr';
+    if (stage.contains(yr)) return stage;
+    return '$stage • $yr';
   }
 
   void _triggerFlashAnimation(
@@ -838,10 +863,10 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
     } else {
       sLabel = hasStriker
           ? '${m.strikerName}* $_sRuns ($_sBalls)'
-          : 'NEXT BATTER TO COME';
+          : (m.runs == 0 && m.balls == 0 ? 'STRIKER UPDATING...' : 'NEXT BATTER TO COME');
       nsLabel = hasNonStriker
           ? '${m.nonStrikerName} $_nsRuns ($_nsBalls)'
-          : (m.runs == 0 && m.balls == 0 ? 'LINEUP UPDATING...' : '');
+          : (m.runs == 0 && m.balls == 0 ? 'NON-STRIKER UPDATING...' : '');
       bowlerPart = hasBowler
           ? '${m.bowlerName} $_bWkts-$_bRuns$bowlerOversPart'
           : 'BOWLER UPDATING...';

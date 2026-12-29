@@ -749,6 +749,7 @@ class _ScorerConsoleScreenState extends State<ScorerConsoleScreen> {
       _bowlerRuns = prev?['runs'] ?? 0;
       _bowlerWickets = prev?['wickets'] ?? 0;
     });
+    _syncCurrent();
     return true;
   }
 

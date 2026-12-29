@@ -604,7 +604,7 @@ class BurnInCameraView(
                 color = iplGold; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); letterSpacing = 0.04f
             }
             val hLeftText = roundName.uppercase()
-            fitTextSize(headerLeftPaint, hLeftText, 640f, 15.5f, 11.5f)
+            fitTextSize(headerLeftPaint, hLeftText, 690f, 15.5f, 11f)
             canvas.drawText(hLeftText, 40f, 27f, headerLeftPaint)
 
             val headerRightText = when {
@@ -616,7 +616,7 @@ class BurnInCameraView(
             val headerRightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = cyanBright; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); textAlign = Paint.Align.RIGHT
             }
-            fitTextSize(headerRightPaint, headerRightText, 540f, 15.5f, 11.5f)
+            fitTextSize(headerRightPaint, headerRightText, 490f, 15.5f, 11f)
             canvas.drawText(headerRightText, (w - 22).toFloat(), 27f, headerRightPaint)
 
             // Left Team Badge (Royal Blue gradient + Gold edge) — auto-fit full smart name
