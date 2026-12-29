@@ -4106,7 +4106,65 @@ class _OrganizerHubScreenState extends State<OrganizerHubScreen> {
                                 ),
                               ),
                               IconButton(
+                                tooltip: 'Edit Player',
+                                icon: Icon(Icons.edit_outlined, color: isDark ? AppColors.gold : AppColors.emeraldDark, size: 18),
+                                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                                padding: EdgeInsets.zero,
+                                onPressed: () async {
+                                  final oldName = p['name']?.toString().trim() ?? '';
+                                  final editCtrl = TextEditingController(text: oldName.toUpperCase());
+                                  final updated = await showDialog<String>(
+                                    context: ctx,
+                                    builder: (eCtx) => AlertDialog(
+                                      title: const Text('Edit Player Name'),
+                                      content: TextField(
+                                        controller: editCtrl,
+                                        autofocus: true,
+                                        textCapitalization: TextCapitalization.characters,
+                                        decoration: const InputDecoration(
+                                          labelText: 'Player Full Name',
+                                          border: OutlineInputBorder(),
+                                        ),
+                                        onChanged: (v) {
+                                          final upper = v.toUpperCase();
+                                          if (v != upper) {
+                                            editCtrl.value = editCtrl.value.copyWith(
+                                              text: upper,
+                                              selection: TextSelection.collapsed(offset: upper.length),
+                                            );
+                                          }
+                                        },
+                                        onSubmitted: (v) => Navigator.pop(eCtx, v.trim().toUpperCase()),
+                                      ),
+                                      actions: [
+                                        TextButton(
+                                          onPressed: () => Navigator.pop(eCtx),
+                                          child: const Text('Cancel'),
+                                        ),
+                                        ElevatedButton(
+                                          onPressed: () => Navigator.pop(eCtx, editCtrl.text.trim().toUpperCase()),
+                                          child: const Text('Save'),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                  editCtrl.dispose();
+                                  if (updated == null || updated.isEmpty) return;
+                                  final isDup = squad.asMap().entries.any(
+                                        (e) => e.key != idx && (e.value['name']?.toString().trim().toUpperCase() ?? '') == updated,
+                                      );
+                                  if (isDup) {
+                                    _snack('$updated is already in this squad');
+                                    return;
+                                  }
+                                  setDlg(() => p['name'] = updated);
+                                },
+                              ),
+                              IconButton(
+                                tooltip: 'Delete Player',
                                 icon: const Icon(Icons.delete_outline, color: AppColors.danger, size: 18),
+                                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                                padding: EdgeInsets.zero,
                                 onPressed: () => setDlg(() => squad.removeAt(idx)),
                               ),
                             ],
