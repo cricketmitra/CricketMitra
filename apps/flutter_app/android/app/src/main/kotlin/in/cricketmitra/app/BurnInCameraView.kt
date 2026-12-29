@@ -90,19 +90,20 @@ class BurnInCameraView(
             animFrame = (animFrame + 1) % 360
             val flashNow = (lastScoreArgs["flash"] as? String) ?: ""
             val summaryNow = (lastScoreArgs["showSummary"] as? Boolean) == true
+            val resultNow = ((lastScoreArgs["result"] as? String) ?: "").isNotEmpty()
             val isEventActive = flashNow.isNotEmpty() && !flashNow.contains("PAUSED", ignoreCase = true)
             val elapsedMs = if (activeCenterKey.isNotEmpty()) (System.currentTimeMillis() - centerAnimStartMs) else -1L
-            val inTransition = elapsedMs >= 0L && (elapsedMs < 460L || (centerAnimDurationMs - elapsedMs) < 520L)
+            val inTransition = elapsedMs >= 0L && (elapsedMs < 460L || (!resultNow && (centerAnimDurationMs - elapsedMs) < 520L))
             try {
                 renderScoreBitmap(forceAnim = true)
-                renderCenterBitmap(forceAnim = isEventActive || summaryNow)
+                renderCenterBitmap(forceAnim = isEventActive || summaryNow || resultNow)
             } catch (_: Exception) {
             }
             // Smooth ~20fps during IPL IN/OUT transitions; ~12fps during active flash; calm ~4fps idle
             val delayMs = when {
                 inTransition -> 50L
                 isEventActive -> 85L
-                summaryNow -> 120L
+                summaryNow || resultNow -> 120L
                 else -> 250L
             }
             mainHandler.postDelayed(this, delayMs)
@@ -748,6 +749,8 @@ class BurnInCameraView(
             return
         }
         val matchResult = (lastScoreArgs["result"] as? String) ?: ""
+        val motmText = (lastScoreArgs["motm"] as? String) ?: ""
+        val motsText = (lastScoreArgs["mots"] as? String) ?: ""
         val inningsBreak = (lastScoreArgs["inningsBreak"] as? String) ?: ""
         val flash = if (streamPaused) {
             ""
@@ -756,11 +759,12 @@ class BurnInCameraView(
         } else {
             (lastScoreArgs["flash"] as? String) ?: ""
         }
+        val showResultCard = matchResult.isNotEmpty()
         val showSummary = (lastScoreArgs["showSummary"] as? Boolean) == true &&
-            flash.isEmpty() && matchResult.isEmpty() && inningsBreak.isEmpty() && !streamPaused
+            flash.isEmpty() && !showResultCard && inningsBreak.isEmpty() && !streamPaused
 
-        // Hide center overlay cleanly when no event or periodic summary card is active
-        if (flash.isEmpty() && !showSummary) {
+        // Hide center overlay cleanly when no event, match result, or periodic summary card is active
+        if (flash.isEmpty() && !showSummary && !showResultCard) {
             if (lastCenterSignature.isNotEmpty() || activeCenterKey.isNotEmpty()) {
                 lastCenterSignature = ""
                 activeCenterKey = ""
@@ -770,12 +774,20 @@ class BurnInCameraView(
         }
 
         val summaryDurationMs = ((lastScoreArgs["summaryDurationMs"] as? Number)?.toLong() ?: 15000L).coerceIn(3000L, 20000L)
-        val centerKey = if (flash.isNotEmpty()) "flash:$flash" else "summary:${lastScoreArgs["summarySeq"] ?: 0}"
+        val centerKey = when {
+            showResultCard -> "result:$matchResult"
+            flash.isNotEmpty() -> "flash:$flash"
+            else -> "summary:${lastScoreArgs["summarySeq"] ?: 0}"
+        }
         val nowMs = System.currentTimeMillis()
         if (centerKey != activeCenterKey) {
             activeCenterKey = centerKey
             centerAnimStartMs = nowMs
-            centerAnimDurationMs = if (flash.isNotEmpty()) 3000L else summaryDurationMs
+            centerAnimDurationMs = when {
+                showResultCard -> 65000L
+                flash.isNotEmpty() -> 3000L
+                else -> summaryDurationMs
+            }
         }
         val elapsedMs = (nowMs - centerAnimStartMs).coerceAtLeast(0L)
         val remainMs = (centerAnimDurationMs - elapsedMs).coerceAtLeast(0L)
@@ -795,7 +807,7 @@ class BurnInCameraView(
             animScale = 0.78f + 0.22f * easeBack.coerceIn(0f, 1.1f)
             animOffsetY = 64f * (1f - easeCubic)
             animAlpha = easeCubic
-        } else if (remainMs < outMs) {
+        } else if (!showResultCard && remainMs < outMs) {
             val u = (remainMs / outMs).coerceIn(0f, 1f)
             // easeOut from end (i.e. easeIn as remaining drops to 0)
             val ease = u * u * u
@@ -817,7 +829,7 @@ class BurnInCameraView(
         val bowlerLine = (lastScoreArgs["bowlerLine"] as? String) ?: ""
         val partnership = (lastScoreArgs["partnership"] as? String) ?: ""
 
-        val sig = "$flash|$showSummary|$score|$overs|$crr|$chase|$strikerLine|$nonStrikerLine|$bowlerLine|$partnership|$recentBalls"
+        val sig = "$matchResult|$motmText|$motsText|$flash|$showSummary|$score|$overs|$crr|$chase|$strikerLine|$nonStrikerLine|$bowlerLine|$partnership|$recentBalls"
         if (!forceAnim && sig == lastCenterSignature) {
             cf.setAlpha(animAlpha)
             return
@@ -840,7 +852,81 @@ class BurnInCameraView(
 
         val pulse = 0.5f + 0.5f * sin(animFrame * 0.45f)
 
-        if (flash.isNotEmpty()) {
+        if (showResultCard) {
+            // Crystal-Clear 60-Second Match Complete Result Card (Winner + Margin + Teams + Score + Awards)
+            val cardRect = RectF(36f, 26f, (w - 36).toFloat(), (h - 26).toFloat())
+            canvas.drawRoundRect(cardRect, 30f, 30f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(
+                    cardRect.left, cardRect.top, cardRect.right, cardRect.bottom,
+                    intArrayOf(Color.argb(215, 6, 14, 38), Color.argb(228, 18, 42, 108), Color.argb(215, 6, 14, 38)),
+                    null, Shader.TileMode.CLAMP
+                )
+            })
+            canvas.drawRoundRect(cardRect, 30f, 30f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE; strokeWidth = 5.5f; color = iplGold
+            })
+
+            // Header Banner
+            val hdr = RectF(cardRect.left + 18f, cardRect.top + 16f, cardRect.right - 18f, cardRect.top + 70f)
+            canvas.drawRoundRect(hdr, 16f, 16f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(225, 29, 78, 216) })
+            val hdrText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = iplGold; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                textAlign = Paint.Align.CENTER; letterSpacing = 0.08f
+                setShadowLayer(6f, 0f, 2f, Color.argb(190, 0, 0, 0))
+            }
+            fitTextSize(hdrText, "MATCH COMPLETE  •  ${roundName.uppercase()}", hdr.width() - 36f, 23f, 14f)
+            canvas.drawText("MATCH COMPLETE  •  ${roundName.uppercase()}", w / 2f, hdr.centerY() + 8f, hdrText)
+
+            // Flanking Gold Trophies
+            drawTrophyIcon(canvas, cardRect.left + 72f, h / 2f - 18f, 1.55f + 0.08f * pulse, iplGold)
+            drawTrophyIcon(canvas, cardRect.right - 72f, h / 2f - 18f, 1.55f + 0.08f * pulse, iplGold)
+
+            // Hero Winner + Margin (Runs / Wickets) Text
+            val winPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                textAlign = Paint.Align.CENTER
+                setShadowLayer(12f, 0f, 3f, Color.argb(220, 0, 0, 0))
+            }
+            fitTextSize(winPaint, matchResult.uppercase(), cardRect.width() - 210f, 44f, 22f)
+            canvas.drawText(matchResult.uppercase(), w / 2f, cardRect.top + 158f, winPaint)
+
+            // Teams & Final Score Line
+            val scorePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = cyanBright; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                textAlign = Paint.Align.CENTER
+                setShadowLayer(8f, 0f, 2f, Color.argb(190, 0, 0, 0))
+            }
+            val scoreLine = "${teams.uppercase()}   •   $score ${overs.replace("(", "").replace(")", "").uppercase()}"
+            fitTextSize(scorePaint, scoreLine, cardRect.width() - 80f, 26f, 16f)
+            canvas.drawText(scoreLine, w / 2f, cardRect.top + 220f, scorePaint)
+
+            // Awards (MOTM / MOTS) when available
+            val awardsList = mutableListOf<String>()
+            if (motmText.isNotEmpty()) awardsList.add("★ MOTM: ${motmText.uppercase()}")
+            if (motsText.isNotEmpty()) awardsList.add("★ MOTS: ${motsText.uppercase()}")
+            if (awardsList.isNotEmpty()) {
+                val awPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = iplGold; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                    textAlign = Paint.Align.CENTER
+                    setShadowLayer(8f, 0f, 2f, Color.argb(190, 0, 0, 0))
+                }
+                val awStr = awardsList.joinToString("   •   ")
+                fitTextSize(awPaint, awStr, cardRect.width() - 72f, 25f, 15f)
+                canvas.drawText(awStr, w / 2f, cardRect.top + 278f, awPaint)
+            }
+
+            // Bottom Thank You Strip
+            val footRect = RectF(cardRect.left + 20f, cardRect.bottom - 70f, cardRect.right - 20f, cardRect.bottom - 18f)
+            canvas.drawRoundRect(footRect, 14f, 14f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(200, 12, 30, 74) })
+            canvas.drawRoundRect(footRect, 14f, 14f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE; strokeWidth = 2f; color = cyanBright
+            })
+            val footPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = iplGold; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); textAlign = Paint.Align.CENTER
+            }
+            fitTextSize(footPaint, "CRICKETMITRA.IN  •  THANK YOU FOR WATCHING", footRect.width() - 36f, 20f, 13f)
+            canvas.drawText("CRICKETMITRA.IN  •  THANK YOU FOR WATCHING", w / 2f, footRect.centerY() + 7f, footPaint)
+        } else if (flash.isNotEmpty()) {
             val isWkt = flash.contains("WICKET", ignoreCase = true) || flash.contains("HAT-TRICK", ignoreCase = true)
             val isFreeHit = flash.contains("FREE HIT", ignoreCase = true) || flash.contains("NO BALL", ignoreCase = true)
             val isSix = flash.contains("SIX", ignoreCase = true)

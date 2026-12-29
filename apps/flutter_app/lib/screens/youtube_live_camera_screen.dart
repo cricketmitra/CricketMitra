@@ -628,6 +628,7 @@ class _YouTubeLiveCameraScreenState extends State<YouTubeLiveCameraScreen> with 
     if (_matchEndTimer != null || _matchAutoEndTriggered) return;
     if (!_streaming) return;
     _matchEndCountdown = 60;
+    _pushScoreToBurnIn();
     if (mounted) setState(() {});
     _matchEndTimer = Timer.periodic(const Duration(seconds: 1), (timer) async {
       if (!mounted || !_streaming) {
