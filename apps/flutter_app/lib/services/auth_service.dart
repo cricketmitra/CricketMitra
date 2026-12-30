@@ -38,21 +38,26 @@ class AuthService extends ChangeNotifier {
         return;
       }
 
-      // Never trust a cached role/session: ask the server to validate the
-      // signed token and return the current account profile/role.
-      final fresh = await SupabaseService.instance.syncSession(stored);
-      if (fresh == null) {
+      // Restore local session immediately so weak ground networks never cause
+      // false auto-logouts, then validate/refresh in the background with server.
+      _user = stored;
+      notifyListeners();
+
+      final result = await SupabaseService.instance.syncSession(stored);
+      if (result.unauthorized) {
         await _clearLocal(prefs);
         _user = UserSession.guest();
         notifyListeners();
         return;
       }
-      await _persist(prefs, fresh, token);
-      _user = fresh;
-      notifyListeners();
+      if (result.session != null) {
+        final activeToken = SupabaseService.instance.sessionToken ?? token;
+        await _persist(prefs, result.session!, activeToken);
+        _user = result.session!;
+        notifyListeners();
+      }
     } catch (_) {
-      _user = UserSession.guest();
-      notifyListeners();
+      // Keep current session state on unexpected transient error.
     }
   }
 

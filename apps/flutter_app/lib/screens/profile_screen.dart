@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
+import '../services/app_lock_service.dart';
 import '../services/auth_service.dart';
 import '../services/supabase_service.dart';
 import '../services/updater_service.dart';
@@ -788,6 +789,42 @@ class _ProfileScreenState extends State<ProfileScreen> {
               _newPassCtrl.clear();
               setState(() => _mode = 'change_password');
             },
+          ),
+          const SizedBox(height: 10),
+          ListenableBuilder(
+            listenable: AppLockService.instance,
+            builder: (_, __) => SwitchListTile(
+              tileColor: Theme.of(context).cardTheme.color,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              secondary: Icon(Icons.fingerprint_rounded, color: adaptiveHeading(context)),
+              title: const Text('App Lock (Fingerprint / PIN)', style: TextStyle(fontWeight: FontWeight.w800)),
+              subtitle: const Text('Verify phone lock to open app', style: TextStyle(fontSize: 12)),
+              value: AppLockService.instance.enabled,
+              onChanged: (v) async {
+                if (v) {
+                  final secure = await AppLockService.instance.isDeviceSecure();
+                  if (!secure) {
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Set a Fingerprint or Screen PIN in your phone Settings first.')),
+                    );
+                    return;
+                  }
+                  await AppLockService.instance.setEnabled(true);
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('App Lock ON — Fingerprint/PIN required on open.')),
+                  );
+                } else {
+                  final ok = await AppLockService.instance.authenticate(
+                    title: 'Disable App Lock',
+                    subtitle: 'Verify your identity to turn off App Lock',
+                  );
+                  if (!ok) return;
+                  await AppLockService.instance.setEnabled(false);
+                }
+              },
+            ),
           ),
           const SizedBox(height: 10),
         ],

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getServerSession, SESSION_COOKIE_NAME, sessionCookieOptions } from '../../../../lib/serverSession';
+import { createServerSession, getServerSession, SESSION_COOKIE_NAME, sessionCookieOptions } from '../../../../lib/serverSession';
 import { adminHeaders, fetchActiveAccountState, getSupabaseAdminConfig } from '../../../../lib/apiAuth';
 
 export async function GET(req: NextRequest) {
@@ -91,7 +91,14 @@ export async function GET(req: NextRequest) {
     avatar_url: profile?.avatar_url || null,
   };
 
-  return NextResponse.json({ success: true, authenticated: true, user }, { headers: { 'Cache-Control': 'no-store' } });
+  // Sliding refresh: active users automatically receive a fresh 30-day session.
+  const refreshedToken = createServerSession({ id: session.sub, username, role: state.account.role });
+  const response = NextResponse.json(
+    { success: true, authenticated: true, sessionToken: refreshedToken, user },
+    { headers: { 'Cache-Control': 'no-store' } }
+  );
+  response.cookies.set(SESSION_COOKIE_NAME, refreshedToken, sessionCookieOptions());
+  return response;
 }
 
 export async function DELETE() {

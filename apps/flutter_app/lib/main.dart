@@ -5,8 +5,10 @@ import 'package:flutter/material.dart';
 
 import 'core/theme.dart';
 import 'screens/app_shell.dart';
+import 'services/app_lock_service.dart';
 import 'services/auth_service.dart';
 import 'services/push_service.dart';
+import 'widgets/app_lock_gate.dart';
 import 'widgets/app_splash_overlay.dart';
 
 Future<void> main() async {
@@ -23,6 +25,11 @@ Future<void> main() async {
     await hydrateThemeMode();
   } catch (e) {
     debugPrint('hydrateThemeMode failed: $e');
+  }
+  try {
+    await AppLockService.instance.hydrate();
+  } catch (e) {
+    debugPrint('AppLockService hydrate failed: $e');
   }
   runApp(const CricketMitraApp());
   unawaited(
@@ -49,7 +56,7 @@ class CricketMitraApp extends StatelessWidget {
         theme: buildCricketMitraTheme(),
         darkTheme: buildCricketMitraDarkTheme(),
         themeMode: mode,
-        home: const AppSplashOverlay(child: AppShell()),
+        home: const AppSplashOverlay(child: AppLockGate(child: AppShell())),
       ),
     );
   }

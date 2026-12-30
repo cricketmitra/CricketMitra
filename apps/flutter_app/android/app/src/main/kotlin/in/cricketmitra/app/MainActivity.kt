@@ -1,5 +1,7 @@
 package `in`.cricketmitra.app
 
+import android.app.Activity
+import android.app.KeyguardManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
@@ -23,9 +25,58 @@ import java.security.MessageDigest
 class MainActivity : FlutterActivity() {
     private val channelName = "in.cricketmitra.app/updater"
     private val broadcastChannelName = "in.cricketmitra.app/broadcast"
+    private val securityChannelName = "in.cricketmitra.app/security"
+    private val deviceLockRequestCode = 4091
+    private var pendingLockResult: MethodChannel.Result? = null
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == deviceLockRequestCode) {
+            val cb = pendingLockResult
+            pendingLockResult = null
+            cb?.success(resultCode == Activity.RESULT_OK)
+        }
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, securityChannelName)
+            .setMethodCallHandler { call, result ->
+                val km = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+                when (call.method) {
+                    "isDeviceSecure" -> {
+                        val secure = km?.isDeviceSecure == true
+                        result.success(secure)
+                    }
+                    "authenticateDevice" -> {
+                        if (km == null || !km.isDeviceSecure) {
+                            result.success(true)
+                            return@setMethodCallHandler
+                        }
+                        if (pendingLockResult != null) {
+                            result.success(false)
+                            return@setMethodCallHandler
+                        }
+                        val title = call.argument<String>("title") ?: "Unlock Cricket Mitra"
+                        val subtitle = call.argument<String>("subtitle") ?: "Verify with Fingerprint, Face or Phone PIN"
+                        @Suppress("DEPRECATION")
+                        val intent = km.createConfirmDeviceCredentialIntent(title, subtitle)
+                        if (intent == null) {
+                            result.success(true)
+                            return@setMethodCallHandler
+                        }
+                        pendingLockResult = result
+                        try {
+                            @Suppress("DEPRECATION")
+                            startActivityForResult(intent, deviceLockRequestCode)
+                        } catch (_: Exception) {
+                            pendingLockResult = null
+                            result.success(true)
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
         flutterEngine.platformViewsController.registry.registerViewFactory(
             "in.cricketmitra.app/burnin_camera_view",
             BurnInCameraViewFactory(flutterEngine.dartExecutor.binaryMessenger)

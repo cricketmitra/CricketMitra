@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
 export const SESSION_COOKIE_NAME = 'cricketmitra_session';
-const SESSION_TTL_SECONDS = 8 * 60 * 60;
+const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60; // 30 days with sliding refresh
 
 export type ServerSession = {
   sub: string;

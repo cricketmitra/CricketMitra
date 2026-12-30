@@ -439,19 +439,34 @@ class SupabaseService {
     }
   }
 
-  Future<UserSession?> syncSession(UserSession current) async {
+  /// Returns:
+  /// - `unauthorized`: true only when server explicitly returned 401/403 (token expired/disabled)
+  /// - `session`: updated UserSession on HTTP 200
+  /// - both false/null on temporary network/5xx errors so users stay logged in offline!
+  Future<({UserSession? session, bool unauthorized})> syncSession(UserSession current) async {
     final token = _sessionToken;
-    if (token == null || token.isEmpty) return null;
+    if (token == null || token.isEmpty) {
+      return (session: null, unauthorized: true);
+    }
     try {
       final res = await _apiGet('/api/auth/session');
+      if (res.statusCode == 401 || res.statusCode == 403) {
+        setSessionToken(null);
+        return (session: null, unauthorized: true);
+      }
       if (res.statusCode != 200) {
-        if (res.statusCode == 401 || res.statusCode == 403) setSessionToken(null);
-        return null;
+        return (session: null, unauthorized: false);
       }
       final data = jsonDecode(res.body);
-      if (data is! Map<String, dynamic> || data['success'] == false) return null;
+      if (data is! Map<String, dynamic> || data['success'] == false) {
+        return (session: null, unauthorized: false);
+      }
+      final refreshed = data['sessionToken']?.toString().trim() ?? '';
+      if (refreshed.isNotEmpty) {
+        setSessionToken(refreshed);
+      }
       final u = data['user'] is Map<String, dynamic> ? data['user'] as Map<String, dynamic> : data;
-      return current.copyWith(
+      final fresh = current.copyWith(
         name: u['name']?.toString() ?? current.name,
         phone: u['phone']?.toString() ?? current.phone,
         role: parseRole(u['role']?.toString()),
@@ -459,8 +474,10 @@ class SupabaseService {
         assignedMatch: (u['assignedMatch'] ?? u['assigned_match'])?.toString() ?? current.assignedMatch,
         avatarUrl: (u['avatarUrl'] ?? u['avatar_url'])?.toString() ?? current.avatarUrl,
       );
+      return (session: fresh, unauthorized: false);
     } catch (_) {
-      return null;
+      // Transient network error / timeout: NEVER wipe the user's saved session!
+      return (session: null, unauthorized: false);
     }
   }
 
