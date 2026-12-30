@@ -19,7 +19,6 @@ export const viewport: Viewport = {
 const siteUrl = getSiteUrl();
 
 export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl),
   title: {
     default: 'CricketMitra – Live Cricket Scoring, Tournaments & Scorecards',
     template: '%s | CricketMitra',
