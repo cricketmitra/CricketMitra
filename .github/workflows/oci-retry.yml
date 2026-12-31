@@ -2,7 +2,7 @@ name: Oracle VM Auto Retry
 
 on:
   schedule:
-    - cron: '*/15 * * * *'
+    - cron: '0 * * * *'
   workflow_dispatch:
 
 concurrency:
@@ -12,7 +12,7 @@ concurrency:
 jobs:
   apply-stack:
     runs-on: ubuntu-latest
-    timeout-minutes: 14
+    timeout-minutes: 56
     env:
       STACK_ID: ocid1.ormstack.oc1.ap-mumbai-1.amaaaaaan3nyaeqaxjkvfzjelblpt7jfztt7hrxaj2mhhbz5jghq4wkgs3xq
       OCI_REGION: ap-mumbai-1
@@ -57,10 +57,10 @@ jobs:
           EOF
           chmod 600 ~/.oci/config
 
-      - name: Continuous retry loop (every ~60s for 12 min)
+      - name: Continuous retry loop (every ~60s for 50 min)
         if: steps.check_secrets.outputs.configured == 'true'
         run: |
-          END_TIME=$(( $(date +%s) + 720 ))
+          END_TIME=$(( $(date +%s) + 3000 ))
 
           while [ "$(date +%s)" -lt "$END_TIME" ]; do
             DONE=$(oci resource-manager job list \
