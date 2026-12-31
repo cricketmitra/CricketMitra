@@ -1,0 +1,94 @@
+name: Oracle VM Auto Retry
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: oci-auto-retry
+  cancel-in-progress: false
+
+jobs:
+  apply-stack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      STACK_ID: ocid1.ormstack.oc1.ap-mumbai-1.amaaaaaan3nyaeqaxjkvfzjelblpt7jfztt7hrxaj2mhhbz5jghq4wkgs3xq
+      OCI_REGION: ap-mumbai-1
+    steps:
+      - name: Check required secrets
+        id: check_secrets
+        env:
+          OCI_USER_OCID: ${{ secrets.OCI_USER_OCID }}
+          OCI_TENANCY_OCID: ${{ secrets.OCI_TENANCY_OCID }}
+          OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
+          OCI_PRIVATE_KEY: ${{ secrets.OCI_PRIVATE_KEY }}
+        run: |
+          if [ -z "$OCI_USER_OCID" ] || [ -z "$OCI_TENANCY_OCID" ] || [ -z "$OCI_FINGERPRINT" ] || [ -z "$OCI_PRIVATE_KEY" ]; then
+            echo "OCI secrets abhi add nahi hue hain. Settings -> Secrets and variables -> Actions mein add karein."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install OCI CLI
+        if: steps.check_secrets.outputs.configured == 'true'
+        run: python3 -m pip install --quiet oci-cli
+
+      - name: Configure OCI credentials
+        if: steps.check_secrets.outputs.configured == 'true'
+        env:
+          OCI_USER_OCID: ${{ secrets.OCI_USER_OCID }}
+          OCI_TENANCY_OCID: ${{ secrets.OCI_TENANCY_OCID }}
+          OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
+          OCI_PRIVATE_KEY: ${{ secrets.OCI_PRIVATE_KEY }}
+        run: |
+          mkdir -p ~/.oci
+          python3 -c 'import os; open(os.path.expanduser("~/.oci/oci_api_key.pem"), "w").write(os.environ["OCI_PRIVATE_KEY"].strip() + "\n")'
+          chmod 600 ~/.oci/oci_api_key.pem
+          cat <<EOF > ~/.oci/config
+          [DEFAULT]
+          user=${OCI_USER_OCID}
+          fingerprint=${OCI_FINGERPRINT}
+          tenancy=${OCI_TENANCY_OCID}
+          region=${OCI_REGION}
+          key_file=${HOME}/.oci/oci_api_key.pem
+          EOF
+          chmod 600 ~/.oci/config
+
+      - name: Check stack status & trigger apply job
+        if: steps.check_secrets.outputs.configured == 'true'
+        run: |
+          DONE=$(oci resource-manager job list \
+            --stack-id "$STACK_ID" \
+            --lifecycle-state SUCCEEDED \
+            --query "length(data)" --raw-output)
+          if [ "${DONE:-0}" -ge 1 ]; then
+            echo "SUCCESS: Stack pehle hi succeed ho chuka hai! Compute -> Instances check karein."
+            exit 0
+          fi
+
+          RUNNING=$(oci resource-manager job list \
+            --stack-id "$STACK_ID" \
+            --lifecycle-state IN_PROGRESS \
+            --query "length(data)" --raw-output)
+          if [ "${RUNNING:-0}" -ge 1 ]; then
+            echo "Ek Apply job abhi chal raha hai, skip kar rahe hain."
+            exit 0
+          fi
+
+          ACCEPTED=$(oci resource-manager job list \
+            --stack-id "$STACK_ID" \
+            --lifecycle-state ACCEPTED \
+            --query "length(data)" --raw-output)
+          if [ "${ACCEPTED:-0}" -ge 1 ]; then
+            echo "Ek Apply job queue mein hai, skip kar rahe hain."
+            exit 0
+          fi
+
+          echo "Naya Apply job start kar rahe hain..."
+          oci resource-manager job create-apply-job \
+            --stack-id "$STACK_ID" \
+            --execution-plan-strategy AUTO_APPROVED \
+            --query "data.{id:id,state:\"lifecycle-state\"}"
